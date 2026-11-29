@@ -63,4 +63,55 @@ public final class HttpBytes {
         }
         return null;
     }
+
+    /** V_11.7: the message with a header added (or replaced) right after the request / status line. */
+    public static byte[] withHeader(byte[] msg, String name, String value) {
+        byte[] clean = withoutHeader(msg, name);
+        int eol = -1;
+        for (int i = 0; i + 1 < clean.length; i++) {
+            if (clean[i] == '\r' && clean[i + 1] == '\n') {
+                eol = i;
+                break;
+            }
+        }
+        if (eol < 0) {
+            return clean;
+        }
+        byte[] h = ("\r\n" + name + ": " + value).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        byte[] out = new byte[clean.length + h.length];
+        System.arraycopy(clean, 0, out, 0, eol);
+        System.arraycopy(h, 0, out, eol, h.length);
+        System.arraycopy(clean, eol, out, eol + h.length, clean.length - eol);
+        return out;
+    }
+
+    /** V_11.7: the message without any header of that name (head only; the body is untouched). */
+    public static byte[] withoutHeader(byte[] msg, String name) {
+        if (msg == null) {
+            return null;
+        }
+        int body = bodyOffset(msg);
+        int headEnd = body > 0 ? body : msg.length;
+        String head = new String(msg, 0, headEnd, java.nio.charset.StandardCharsets.ISO_8859_1);
+        String lower = "\r\n" + name.toLowerCase(java.util.Locale.ROOT) + ":";
+        if (!head.toLowerCase(java.util.Locale.ROOT).contains(lower)) {
+            return msg;
+        }
+        StringBuilder sb = new StringBuilder();
+        String[] lines = head.split("\r\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0 && lines[i].toLowerCase(java.util.Locale.ROOT).startsWith(name.toLowerCase(java.util.Locale.ROOT) + ":")) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append("\r\n");
+            }
+            sb.append(lines[i]);
+        }
+        byte[] h = sb.toString().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        byte[] out = new byte[h.length + msg.length - headEnd];
+        System.arraycopy(h, 0, out, 0, h.length);
+        System.arraycopy(msg, headEnd, out, h.length, msg.length - headEnd);
+        return out;
+    }
 }

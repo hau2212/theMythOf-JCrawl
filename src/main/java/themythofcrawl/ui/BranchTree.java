@@ -76,6 +76,9 @@ public final class BranchTree {
      */
     public static volatile java.util.function.Supplier<Map<String, List<themythofcrawl.project.ProjectData.Row>>> missingSource;
     private final Map<Node, Node> missingRows = new HashMap<>();
+    /** V_11.7: lines only the tracking server has, by branch key (from the server "name"). */
+    public static volatile java.util.function.Supplier<Map<String, List<themythofcrawl.project.ProjectData.Row>>> serverOnlySource;
+    private final Map<Node, Node> serverRows = new HashMap<>();
 
     public BranchTree(Engine engine) {
         this.engine = engine;
@@ -580,6 +583,37 @@ public final class BranchTree {
                 missingRows.put(folder, mn);
             });
         }
+        serverRows.clear();
+        var so = serverOnlySource;
+        Map<String, List<themythofcrawl.project.ProjectData.Row>> srv = so == null ? null : so.get();
+        if (srv != null) {
+            srv.forEach((fkey, rows) -> {
+                Node folder = null;
+                String k = fkey;
+                while (folder == null && k != null && !k.isEmpty()) {
+                    folder = nodes.get("F" + k);
+                    int cut = k.lastIndexOf(Hierarchy.SEP);
+                    k = cut > 0 ? k.substring(0, cut) : null;
+                }
+                if (folder == null) {
+                    folder = nodes.values().stream().filter(x -> x.kind == Node.Kind.FOLDER).findFirst().orElse(null);
+                }
+                if (folder == null || rows.isEmpty()) {
+                    return;
+                }
+                Node prev = serverRows.get(folder);
+                List<themythofcrawl.project.ProjectData.Row> all = new ArrayList<>(rows);
+                if (prev != null) {
+                    @SuppressWarnings("unchecked")
+                    List<themythofcrawl.project.ProjectData.Row> p0 = (List<themythofcrawl.project.ProjectData.Row>) prev.payload;
+                    all.addAll(p0);
+                }
+                Node sn = new Node(Node.Kind.MISSINGS, all, all.size() + " API chỉ có trên server (người khác đẩy, JCrawl chưa có)",
+                        AuditLevel.NONE, "SV" + fkey, 0);
+                nodes.put(sn.key, sn);
+                serverRows.put(folder, sn);
+            });
+        }
         layoutFolders(nodes, ownApis, ghostRows, heldFolderKeys, reachable, expand);
         restoring = true;
         try {
@@ -769,8 +803,10 @@ public final class BranchTree {
                 }
                 apiParent.add(n);
             }
-            Node missRow = missingRows.get(folder);
-            if (missRow != null) {
+            for (Node missRow : new Node[] {missingRows.get(folder), serverRows.get(folder)}) {
+                if (missRow == null) {
+                    continue;
+                }
                 if (folderOpen && expanded.contains(missRow.key)) {
                     fillMissing(missRow, nodes);
                     expand.add(missRow);
@@ -867,7 +903,8 @@ public final class BranchTree {
     private void fillMissing(Node n, Map<Object, Node> nodes) {
         n.removeAllChildren();
         for (themythofcrawl.project.ProjectData.Row r : (List<themythofcrawl.project.ProjectData.Row>) n.payload) {
-            String label = (r.stt.isEmpty() ? "" : r.stt + ". ") + r.method + " " + Text.shortPath(r.path, 60) + "   ·   chưa gọi";
+            String label = r.fromServer() ? r.method + " " + Text.shortPath(r.path, 70) + "   ·   " + r.note
+                    : (r.stt.isEmpty() ? "" : r.stt + ". ") + r.method + " " + Text.shortPath(r.path, 60) + "   ·   chưa gọi";
             Node c = new Node(Node.Kind.MISSING, r, label, AuditLevel.NONE, "MI" + r.id, 0);
             n.add(c);
             if (nodes != null) {

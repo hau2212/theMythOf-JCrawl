@@ -1997,10 +1997,15 @@ public final class Engine {
     }
 
     /** Proxy capture: a cheap check here, the rest on the single capture thread (stable API numbers). */
-    public void onProxyMessage(Message m) {
+    public void onProxyMessage(Message msg) {
+        Message m = msg;
         Config c = config;
         if (!c.captureEnabled || closed) {
             return;
+        }
+        if (m.request() != null && HttpBytes.header(m.request(), SKIP_HEADER) != null) {
+            // V_11.7: JCrawl's own upload marker is not part of the captured API
+            m = new Message(m.service(), HttpBytes.withoutHeader(m.request(), SKIP_HEADER), m.response(), m.url());
         }
         if (m.response() != null && "true".equalsIgnoreCase(HttpBytes.header(m.response(), "X-JCrawl-Held"))) {
             // Đã được bắt bởi onProxyHeldRequest (Phương pháp 1: HOLD_AT_PROXY)
@@ -2016,7 +2021,8 @@ public final class Engine {
             return;
         }
         int dest = activeBranch().id();
-        captureExec.execute(() -> safely(() -> process(m, "Proxy", true, dest)));
+        Message mm = m;
+        captureExec.execute(() -> safely(() -> process(mm, "Proxy", true, dest)));
     }
 
     private static final String DEFAULT_HOLD_SPOOF_RESPONSE =
@@ -3717,6 +3723,47 @@ public final class Engine {
         return null;
     }
 
+    /**
+     * V_11.7 "Bảo vệ round": the server tracking counts every request Logger++ uploads. The guard decides which sends
+     * must NOT create a line there (tests, a GET that only differs in parameter values); those carry
+     * {@code X-JCrawl-Skip: 1} and Logger++'s Elastic filter leaves them out.
+     */
+    public interface TrackingGuard {
+        boolean skipUpload(String method, Service s, String pathWithQuery, boolean test);
+
+        default void sent(int gid, String method, Service s, String pathWithQuery, boolean counted) {
+        }
+
+        /** A browser request that went through the Proxy unmarked (it will be uploaded): its path is now known. */
+        default void seen(String method, Service s, String pathWithQuery) {
+        }
+    }
+
+    public static final String SKIP_HEADER = "X-JCrawl-Skip";
+    public static final String ROUTE_SKIP = "qua Burp, KHÔNG tính lên server (X-JCrawl-Skip)";
+    private volatile TrackingGuard trackingGuard;
+
+    public void setTrackingGuard(TrackingGuard g) {
+        trackingGuard = g;
+    }
+
+    public TrackingGuard trackingGuard() {
+        return trackingGuard;
+    }
+
+    /** Request bytes with the skip header when the guard says this one must not reach the server. */
+    public byte[] guardUpload(byte[] request, String method, Service s, String path, boolean test) {
+        TrackingGuard tg = trackingGuard;
+        if (tg == null || request == null || s == null) {
+            return request;
+        }
+        try {
+            return tg.skipUpload(method, s, path, test) ? HttpBytes.withHeader(request, SKIP_HEADER, "1") : request;
+        } catch (RuntimeException e) {
+            return request;
+        }
+    }
+
     /** V_11.6: which way a request went out (shown next to every send, so a missing Logger++ line is explained). */
     public static final String ROUTE_BURP = "qua Burp (Logger++ thấy)";
     public static final String ROUTE_PROXY = "qua Proxy";
@@ -3776,7 +3823,20 @@ public final class Engine {
             byte[] request = work.override() != null ? work.override()
                     : forceRaw ? baseReq : prepareActionRequestBeforeSend(g, baseReq, mode);
             boolean quiet = work.quiet() || config.quietSend;
+            boolean test = !r.original() || work.override() == null && !java.util.Arrays.equals(request, baseReq);
+            if (!quiet) {
+                request = guardUpload(request, g.method(), g.service(), g.path(), test);
+            }
+            boolean skipped = !quiet && HttpBytes.header(request, SKIP_HEADER) != null;
             Bridge.Sent sent = quiet ? bridge.sendQuiet(g.service(), request) : bridge.send(g.service(), request);
+            TrackingGuard tg = trackingGuard;
+            if (tg != null && !quiet) {
+                try {
+                    tg.sent(g.gid(), g.method(), g.service(), g.path(), !skipped);
+                } catch (RuntimeException ignored) {
+                    // never break a send
+                }
+            }
             byte[] resp = sent.response();
             Integer firstSt = HttpBytes.statusCode(resp);
             if (!forceRaw && firstSt != null) {
@@ -3794,7 +3854,7 @@ public final class Engine {
             r.incSent();
             // V_8.2: keep what was REALLY sent when it differs from the built request (ID swapped, unique refresh...),
             // so the viewer, HAR and Repeater show the request that produced this response.
-            String via = quiet ? ROUTE_QUIET : ROUTE_BURP;
+            String via = quiet ? ROUTE_QUIET : skipped ? ROUTE_SKIP : ROUTE_BURP;
             if (java.util.Arrays.equals(request, baseReq)) {
                 r.setSentRequest(null);
                 r.setSentNote(withRoute(work.note(), via));
