@@ -86,16 +86,12 @@ jobs:
           ## theMythOf-JCrawl \`${TAG}\` (${CHANNEL})
 
           > Phát hành **bất biến (immutable)** từ commit \`${GITHUB_SHA:0:7}\`. Mọi bản phát hành trước đó được giữ nguyên tuyệt đối, không chỉnh sửa hay ghi đè.
-          > Theo \`VERSIONING.md\`: tính năng mới trên kiến trúc 11 -> **\`V_11.7\`** (kênh stable).
+          > Theo \`VERSIONING.md\`: sửa lỗi trên kiến trúc 11 -> **\`V_11.8\`** (kênh stable).
 
           ### Điểm mới trong \`${TAG}\`
 
-          1. **Tab Server**: round trên server tracking là nguồn sự thật: tổng quan, danh sách, theo nhánh, đối chiếu (chỉ server có / chưa lên server / lệch / khớp), cần xử lý, thay đổi.
-          2. **Cài đặt server**: token chỉ trên máy này, gọi server không qua Burp; Round ID = ô Index của Logger++ (theo project Burp); chống lấy nhầm round.
-          3. **Cây**: chip Server cho từng API và dòng "API chỉ có trên server" ở đúng nhánh; chip Round trên thanh trên.
-          4. **Xuất Excel round** 12 sheet.
-          5. **Bảo vệ round**: gửi kiểm thử / GET trùng tham số mang X-JCrawl-Skip, kèm bộ lọc Logger++; nút kiểm tra bộ lọc.
-          6. **Xác nhận đã lên server** sau mỗi lần gửi; gửi lại các API chưa lên.
+          1. Sửa hộp thoại **Server tracking**: các ô không còn bị bóp nhỏ, Địa chỉ server và Đường dẫn round không còn bị khuất; chia phần, có giải thích dưới từng ô, có thanh cuộn.
+          2. Kế thừa toàn bộ V_11.7 (tab Server, đối chiếu round, Bảo vệ round, Excel round).
 
           Tải file \`${JAR}\` rồi nạp vào Burp (\`Extensions > Installed > Add > Java\`).
           EOF

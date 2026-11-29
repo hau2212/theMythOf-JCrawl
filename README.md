@@ -1,9 +1,14 @@
-# theMythOf-JCrawl (Java / Montoya) - V_11.7
+# theMythOf-JCrawl (Java / Montoya) - V_11.8
 
 Burp Suite extension viết bằng **Java 21 + Montoya API**: bản viết lại toàn bộ của
 [theMythOf-PCrawl](https://github.com/hau2212/theMythOfCrawl) (bản Python / Jython) - đủ mọi chức năng,
 nhanh hơn, có lưu dữ liệu ra đĩa (workspace), **không cần Jython**, và giao diện tự thích ứng cả
 **Light / Dark theme** của Burp Suite (icon vẽ hoàn toàn bằng Java2D, không phụ thuộc emoji).
+
+## Điểm mới V_11.8
+
+- Sửa hộp thoại **Server tracking**: mỗi ô một dòng (không còn bị bóp / bị khuất Địa chỉ server, Đường dẫn round), chia phần
+  Kết nối server · Round · Bảo vệ round, có giải thích dưới từng ô và thanh cuộn.
 
 ## Điểm mới V_11.7: Server tracking (round) là nguồn sự thật
 
