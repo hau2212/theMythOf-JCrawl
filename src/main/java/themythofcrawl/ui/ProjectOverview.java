@@ -46,8 +46,14 @@ final class ProjectOverview {
         track.setLayout(new BorderLayout());
         track.add(body, BorderLayout.NORTH);
         panel.add(MainPanel.scroll(track), BorderLayout.CENTER);
-        ui.project.addListener(this::reload);
-        reload();
+        ui.project.addListener(() -> reload(false));
+        // the project opens when the user first sees this tab
+        panel.addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && panel.isShowing() && !ui.project.ready()) {
+                javax.swing.SwingUtilities.invokeLater(() -> reload(true));
+            }
+        });
+        reload(false);
     }
 
     // ------------------------------------------------------------------ seen marker
@@ -89,10 +95,15 @@ final class ProjectOverview {
 
     // ------------------------------------------------------------------ view
     void reload() {
+        reload(true);
+    }
+
+    /** {@code open}: open the project now if it is not yet (only when the user looks at the tab, never while building the UI). */
+    void reload(boolean open) {
         body.removeAll();
         ProjectService ps = ui.project;
-        if (!ps.ready() && ps.store() == null) {
-            body.add(Ui.muted("Chưa có dự án: mở hoặc tạo workspace trước (nút Dự án trên thanh trên cùng)."));
+        if (!ps.ready() && (!open || ps.store() == null)) {
+            body.add(Ui.muted("Đang tải dự án... (nếu không thấy gì: mở hoặc tạo dự án ở nút Dự án trên thanh trên cùng)."));
             body.revalidate();
             return;
         }
