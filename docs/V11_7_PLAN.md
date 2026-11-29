@@ -1,4 +1,4 @@
-# Plan V_11.7: Đối chiếu với Server tracking (Round): CHƯA LÀM, chờ duyệt
+# Plan V_11.7: Server tracking (Round) là nguồn sự thật: CHƯA LÀM, chờ duyệt
 
 > Thêm tính năng nên tăng MINOR: **V_11.7**.
 > Mục tiêu: **server tracking là nguồn sự thật**. JCrawl đọc dữ liệu của round trên server rồi so với dữ liệu trong JCrawl để biết:
@@ -194,3 +194,103 @@ Sau mỗi lần bấm **Gửi lên Server** (kể cả request đang chặn), n�
 4. `status` trên server có những giá trị nào ngoài `Todo`?
 5. Header đúng là `Authorization: Token <token>` (không phải Bearer)?
 6. Bảng ghép tên: `haunt60` = bạn (hau), còn `khangvtm2` là ai trong nhóm?
+
+
+---
+
+# PHẦN MỞ RỘNG: Server là nguồn sự thật
+
+> Nguyên tắc: **trên server có bao nhiêu API thì tính bấy nhiêu**. Những gì chỉ có trong JCrawl hoặc nằm ngoài server đều **chưa được tính**.
+> Mọi con số "đã crawl", độ phủ, thống kê theo người và báo cáo đều lấy server làm gốc. JCrawl chỉ là công cụ để **đưa đủ API lên server và kiểm tra lại**.
+
+## 13. Tab riêng: **Server** (tab chính, đặt cạnh tab Excel)
+
+| Tab con | Nội dung |
+|---|---|
+| **Tổng quan round** | Thẻ số liệu: **Tổng API trên server** (số chính), API của tôi, của từng người, theo host, theo status code (2xx/4xx/5xx), theo trạng thái (Todo / …), vulnerable, chưa đặt tên (`name` trống), **độ phủ Excel chuẩn tính theo server** (dòng Excel nào đã có trên server), biểu đồ số API theo ngày và theo người |
+| **Danh sách server** | Đủ mọi dòng server **theo đúng `round_order`**, đủ cột (id, method, url, status, user, name, status, vulnerable, số lần gửi, time, updated); lọc / tìm / nhóm theo host, người, nhánh, trạng thái; nhấp đúp để xem chi tiết + lịch sử |
+| **Theo nhánh** | Cây dựng từ `name` của server (tách theo ` > ` và ` -> `), mỗi nút có số API; nhánh nào trên Cây JCrawl chưa có trên server thì hiện đỏ |
+| **Đối chiếu** | 4 nhóm ở mục 5.2: Chỉ server có · Chưa lên server · Lệch · Khớp |
+| **Cần xử lý** | Việc phải làm để server đủ và đúng: chưa lên server, `name` trống (kèm chữ nhánh JCrawl để **chép dán** lên server), status lệch, vulnerable chưa có lỗi trong JCrawl, API trên Excel chuẩn chưa có trên server |
+| **Thay đổi** | So với lần lấy trước: API mới (của ai), `name` mới, trạng thái đổi, System đặt vulnerable, API bị xóa |
+
+## 14. File Excel riêng cho round: `Round_4902_<ngày>.xlsx`
+
+Bấm **Xuất Excel round** (ở tab Server hoặc Báo cáo & Xuất). Các sheet:
+
+1. **Tổng quan**: các số ở mục 13 (tính bằng công thức COUNTIFS trên sheet Danh sách, sửa tay vẫn tự tính lại) + biểu đồ theo người và theo ngày.
+2. **Danh sách server**: mọi dòng, đúng thứ tự `round_order`, đủ trường, có bộ lọc, tô màu theo status code.
+3. **Theo người**: mỗi người upload một khối (số API, 2xx/4xx, vulnerable, chưa đặt tên).
+4. **Theo nhánh**: `name` → số API, danh sách API.
+5. **Excel chuẩn × Server**: từng dòng Excel chuẩn có trên server chưa, ở dòng server nào, ai đẩy.
+6. **Chưa lên server**: API JCrawl có mà server không có (để đẩy tiếp).
+7. **Chỉ server có**: API server có mà JCrawl không có.
+8. **Lệch**: status / name / vulnerable khác nhau.
+9. **Vulnerable**: các API có cờ vulnerable kèm lịch sử ai đặt.
+10. **Cần đặt tên**: API có `name` trống kèm gợi ý tên lấy từ nhánh JCrawl.
+11. **Lịch sử**: `history` trải phẳng (ai, lúc nào, trường nào, cũ → mới).
+12. **Thay đổi từ lần trước**: so 2 snapshot gần nhất.
+
+File được lưu ở `bao-cao/server/` trong thư mục dự án. Có thể chọn sheet như báo cáo dự án hiện có.
+
+## 15. Cây và mọi chỗ khác đều theo server
+
+**Icon trên Cây** (mỗi API, cạnh chip Excel):
+
+| Icon | Nghĩa |
+|---|---|
+| Mây xanh có dấu ✓ | **Đã lên server, khớp** (tooltip: ai đẩy, lúc nào, bao nhiêu lần, status trên server) |
+| Mây vàng | Đã lên server nhưng **lệch**: status khác, `name` trống, hoặc server có nhiều bản do ID khác |
+| Mây đỏ gạch chéo | **Chưa lên server**: chưa được tính |
+| Dòng mờ có mây xám | **Chỉ server có**: API người khác đẩy, hiện ở đúng nhánh theo `name` (giống dòng "API còn thiếu") |
+| Chấm đỏ trên mây | Server đặt **vulnerable** |
+
+- **Mỗi nhánh** có thêm số `12/15 lên server` (đỏ nếu chưa đủ).
+- Bảng API có cột **Server**; bộ lọc **Chưa lên server**, **Lệch**, **Chỉ server có**.
+- Tab dự án (bảng tài khoản web): cột **Server**. Tùy chọn **"Chỉ tính đã crawl khi có trên server"** (**mặc định bật**, theo đúng nguyên tắc ở trên): ô `Done (an)` chưa lên server sẽ hiện `Done (an) · chưa lên server` và **không được tính** vào số Done.
+- Excel chuẩn: tỷ lệ phủ hiện **2 số**: "JCrawl đã bắt" và "**Server đã có**" (số chính).
+- Tổng quan dự án và báo cáo: số chính là **số trên server**.
+
+## 16. Bảo vệ con số trên server (quan trọng)
+
+Vì server tính mọi thứ được đẩy lên, JCrawl phải **không làm sai lệch** con số:
+
+1. **Gửi lại theo vai trò / đổi ID / gửi thử** (kiểm BAC, IDOR) cũng đi qua Logger++. Nếu URL khác (ID khác, path khác) thì server **tạo dòng mới**, làm phình số API và trộn API kiểm thử vào. Đề xuất chế độ **"Bảo vệ round"** (bật khi đã cấu hình round):
+   - **Gửi API gốc** (lần crawl chính): qua Burp, lên server như bình thường.
+   - **Gửi kiểm thử** (vai trò khác, ID khác, gửi lại hàng loạt): mặc định **Gửi riêng** (không qua Logger++), hoặc hỏi trước nếu URL chưa có trên server.
+   - Mỗi lần gửi ghi rõ có tính lên server hay không.
+2. **Kiểm tra đường lên server** không được tạo dòng rác: thay vì gửi `?jcrawl-check` (thành 1 API mới trên server), JCrawl **gửi lại một API đã có trên server**, rồi chờ `es_requests_len` của API đó tăng lên.
+3. Trước khi gửi hàng loạt, JCrawl báo trước: "Sẽ tạo thêm N dòng mới trên server".
+
+## 17. Logger++: những gì cần đúng để API lên server
+
+Trường `es_requests` cho thấy server lấy dữ liệu từ **Elasticsearch**, và Logger++ có bộ xuất (exporter) lên Elasticsearch. (Mình chưa tìm được tài liệu chính thức về từng ô cài đặt của bộ xuất Logger++ trên mạng. Phần dưới đây theo hiểu biết chung về Logger++, cần bạn đối chiếu với cài đặt thật.)
+
+- Logger++ phải **ghi tool Extensions** (JCrawl gửi bằng tool này), và nếu có tùy chọn "chỉ ghi trong scope" thì URL phải nằm trong Scope của Burp.
+- **Bộ lọc của bộ xuất** (nếu có) không được loại request của Extensions.
+- Bộ xuất **đẩy theo đợt** (có khoảng thời gian giữa các lần đẩy). Vì vậy JCrawl sẽ để bạn nhập **"Logger++ đẩy mỗi N giây"** và chờ N + 15 giây trước khi kết luận "chưa lên server" (thay vì cố định 30 giây).
+- Tắt Burp khi Logger++ chưa đẩy hết thì có thể **mất đợt cuối**. JCrawl sẽ cảnh báo nếu còn API "vừa gửi, chưa thấy trên server" lúc bạn đóng.
+- JCrawl có **danh sách kiểm tra Logger++** (bật Extensions, bộ xuất đang chạy, tần suất đẩy) kèm nút kiểm tra thật như mục 16.2.
+
+## 18. Đồng bộ hai chiều (nếu server có thêm API)
+
+Hiện chỉ có API **đọc danh sách**. Nếu server có thêm các API dưới đây thì JCrawl làm được nhiều hơn:
+
+| API server (nếu có) | JCrawl làm được |
+|---|---|
+| Lấy **request / response** theo `es_requests` id | "Chỉ server có" thành **API thật trên Cây** (nhập đủ request/response của người khác, gửi lại theo vai trò được) |
+| **Danh sách round / thông tin round** | Chọn round từ danh sách, kiểm đúng dự án chắc chắn hơn |
+| **Sửa `name` / `status` / `note`** | Đẩy nhánh JCrawl lên `name` trống bằng 1 nút; đặt Checked khi xong |
+| Phân trang / lọc theo `updated_at` | Lấy phần thay đổi nhanh cho round lớn |
+
+## 19. Công thức `hash` của server
+
+62/120 dòng khớp `md5(METHOD + host + path)`. Dòng có query hoặc có ID dùng công thức khác. Nếu hỏi được người làm server công thức đầy đủ, JCrawl có thể **dự đoán trước** "gửi request này sẽ tạo dòng mới hay gộp vào dòng cũ" (rất có ích cho mục 16). Chưa có thì JCrawl ghép theo URL/path như mục 5.1.
+
+## 20. Câu hỏi thêm
+
+7. Có API lấy **request / response** theo `es_requests` id không (mục 18)?
+8. Có API **sửa** `name` / `status` không, hay chỉ sửa trên web?
+9. Bật **"Bảo vệ round"** mặc định (gửi kiểm thử không lên server) có đúng ý bạn không, hay gửi kiểm thử cũng phải lên server?
+10. Tab **Server** để thành tab chính (cạnh Excel) hay tab con trong Excel?
+11. Logger++ của bạn đang đẩy lên server mỗi bao nhiêu giây?
