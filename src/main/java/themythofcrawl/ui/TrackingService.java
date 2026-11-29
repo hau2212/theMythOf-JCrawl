@@ -424,6 +424,11 @@ final class TrackingService implements Engine.TrackingGuard {
 
     void close() {
         timer.shutdownNow();
+        try {
+            timer.awaitTermination(5, TimeUnit.SECONDS);    // a fetch may still be writing a snapshot
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         if (current == this) {
             current = null;
             BranchTree.serverOnlySource = null;
