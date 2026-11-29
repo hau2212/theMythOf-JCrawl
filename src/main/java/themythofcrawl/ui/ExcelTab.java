@@ -86,6 +86,11 @@ final class ExcelTab {
     FamilyTab familyTab;
     ProjectTab projectTab;
     private javax.swing.JTabbedPane modeTabs;
+    private JPanel standardNorth;
+    ProjectOverview overview;
+    ClientRoundsPanel rounds;
+    private Segmented listSwitch;
+    private Segmented clientSwitch;
 
     ExcelTab(MainPanel ui) {
         this.ui = ui;
@@ -127,7 +132,8 @@ final class ExcelTab {
         north.setBorder(BorderFactory.createEmptyBorder(2, Theme.SPACE_1, 2, Theme.SPACE_1));
         north.add(filterStrip, BorderLayout.CENTER);
         north.add(rightBar, BorderLayout.EAST);
-        panel.add(north, BorderLayout.NORTH);
+        // V_11.6: the standard-file toolbar belongs to the "File Excel chuẩn" view only (not above every tab)
+        standardNorth = north;
 
         JPanel kpiGrid = new JPanel(new GridLayout(1, 4, Theme.SPACE_2, 0));
         kpiGrid.setOpaque(false);
@@ -240,28 +246,32 @@ final class ExcelTab {
         deck.setOpaque(false);
         deck.add(emptyState, CARD_EMPTY);
         deck.add(loadedView, CARD_LOADED);
+        JPanel standardView = new JPanel(new BorderLayout());
+        standardView.add(standardNorth, BorderLayout.NORTH);
+        standardView.add(deck, BorderLayout.CENTER);
 
         inventoryBoard = new InventoryBoardPanel(ui);
-        javax.swing.JTabbedPane excelModeTabs = new javax.swing.JTabbedPane();
-        excelModeTabs.addTab("Xuất & làm việc nhóm", inventoryBoard);
-        excelModeTabs.addTab("Đối chiếu file Excel", deck);
         qaTab = new QaTab(ui);
         familyTab = new FamilyTab(ui);
         projectTab = new ProjectTab(ui);
-        excelModeTabs.insertTab("Dự án", null, projectTab.panel,
-                "Danh sách chuẩn x mọi tài khoản, làm chung (Google Sheet), báo cáo, gửi khách hàng, sao lưu", 0);
-        excelModeTabs.addTab("Hỏi đáp", null, qaTab.panel, "Q&A / Info của từng API: câu hỏi, ảnh theo bước, câu trả lời; xuất Excel Q&A");
-        excelModeTabs.setTitleAt(excelModeTabs.indexOfComponent(inventoryBoard), "Đồng đội (cũ)");
+        overview = new ProjectOverview(ui);
+        rounds = new ClientRoundsPanel(ui);
+        // V_11.6: four tabs only. Tổng quan · Danh sách API (dự án | file Excel chuẩn) · Hỏi đáp & Khách hàng · Báo cáo & Xuất.
+        listSwitch = new Segmented("Theo dự án (mọi tài khoản web)", projectTab.panel,
+                "File Excel chuẩn (đối chiếu, lượt gặp)", standardView);
+        clientSwitch = new Segmented("Câu hỏi (Q&A / Info)", qaTab.panel, "Vòng gửi khách hàng", rounds.panel);
+        javax.swing.JTabbedPane excelModeTabs = new javax.swing.JTabbedPane();
+        excelModeTabs.addTab("Tổng quan", null, overview.panel, "Bạn là ai, việc cần làm, số liệu, nhật ký nhóm");
+        excelModeTabs.addTab("Danh sách API", null, listSwitch.panel,
+                "Danh sách chuẩn x mọi tài khoản web (dự án) hoặc đối chiếu với file Excel chuẩn");
+        excelModeTabs.addTab("Hỏi đáp & Khách hàng", null, clientSwitch.panel,
+                "Q&A / Info của từng API; gửi khách hàng hỏi và nhận câu trả lời");
+        excelModeTabs.addTab("Báo cáo & Xuất", null, reportsPanel(), "Xuất báo cáo, sao lưu, công cụ nâng cao");
         excelModeTabs.setSelectedIndex(0);
         modeTabs = excelModeTabs;
-        excelModeTabs.addChangeListener(e -> {
-            java.awt.Component sel = excelModeTabs.getSelectedComponent();
-            if (sel == qaTab.panel) {
-                qaTab.reload();
-            } else if (sel == projectTab.panel) {
-                projectTab.reload();
-            }
-        });
+        excelModeTabs.addChangeListener(e -> refreshSelected());
+        listSwitch.onChange(this::refreshSelected);
+        clientSwitch.onChange(this::refreshSelected);
         panel.add(excelModeTabs, BorderLayout.CENTER);
 
         controls(engine.groups());
@@ -269,7 +279,152 @@ final class ExcelTab {
 
     void showProject() {
         if (modeTabs != null) {
-            modeTabs.setSelectedComponent(projectTab.panel);
+            modeTabs.setSelectedComponent(listSwitch.panel);
+            listSwitch.select(0);
+        }
+    }
+
+    /** V_11.6: the standard Excel file view (coverage + hits). */
+    void showStandard() {
+        if (modeTabs != null) {
+            modeTabs.setSelectedComponent(listSwitch.panel);
+            listSwitch.select(1);
+        }
+    }
+
+    void showClient() {
+        if (modeTabs != null) {
+            modeTabs.setSelectedComponent(clientSwitch.panel);
+            clientSwitch.select(1);
+        }
+    }
+
+    void showQa() {
+        if (modeTabs != null) {
+            modeTabs.setSelectedComponent(clientSwitch.panel);
+            clientSwitch.select(0);
+        }
+    }
+
+    void showOverview() {
+        if (modeTabs != null) {
+            modeTabs.setSelectedComponent(overview.panel);
+        }
+        overview.reload();
+    }
+
+    private void refreshSelected() {
+        if (modeTabs == null) {
+            return;
+        }
+        java.awt.Component sel = modeTabs.getSelectedComponent();
+        if (sel == overview.panel) {
+            overview.reload();
+        } else if (sel == listSwitch.panel && listSwitch.selected() == 0) {
+            projectTab.reload();
+        } else if (sel == clientSwitch.panel) {
+            if (clientSwitch.selected() == 0) {
+                qaTab.reload();
+            } else {
+                rounds.reload();
+            }
+        }
+    }
+
+    /** V_11.6 "Báo cáo & Xuất": every export in one place; the old team tools are under Nâng cao. */
+    private JPanel reportsPanel() {
+        JPanel p = new JPanel();
+        p.setLayout(new javax.swing.BoxLayout(p, javax.swing.BoxLayout.Y_AXIS));
+        p.setBorder(BorderFactory.createEmptyBorder(10, 14, 12, 14));
+        Object[][] items = {
+            {"Xuất báo cáo dự án (.xlsx)...", "Mọi tài khoản web, theo người, theo tài khoản, phân tích chi tiết", (Runnable) () -> ProjectDialogs.export(ui)},
+            {"Gửi khách hàng (tạo vòng hỏi mới)...", "Xuất file để khách trả lời qua link OneDrive hoặc mail", (Runnable) () -> ProjectDialogs.sendClient(ui)},
+            {"Nhập file khách gửi lại...", "Khách trả lời qua mail: chọn file, JCrawl tự nhận ra vòng", (Runnable) () -> rounds.importReturned()},
+            {"Xuất Excel độ phủ so với file chuẩn (.xlsx)...", "Từng dòng Excel chuẩn: đã bắt chưa, ở API nào", (Runnable) ui::exportExcel},
+            {"Sao lưu & khôi phục...", "Bản sao lưu dữ liệu nhóm trong thư mục dự án", (Runnable) () -> ProjectDialogs.backups(ui)},
+            {"Sheet trong file báo cáo...", "Chọn sheet và cột xuất ra", (Runnable) () -> ProjectDialogs.sheets(ui)},
+            {"Mở thư mục báo cáo", "bao-cao/ trong thư mục dự án", (Runnable) () -> openFolder("bao-cao")},
+        };
+        for (Object[] it : items) {
+            JButton b = Ui.secondaryBtn((String) it[0], t -> Icons.excel(t.fg, 13), (Runnable) it[2]);
+            JPanel row = Ui.flow(java.awt.FlowLayout.LEFT, b, Ui.muted((String) it[1]));
+            row.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+            p.add(row);
+        }
+        p.add(javax.swing.Box.createVerticalStrut(12));
+        JButton adv = Ui.secondaryBtn("Nâng cao: Đồng đội (cũ) / Phòng LAN...", t -> Icons.users(t.fg, 13), this::openOldTeam);
+        JPanel row = Ui.flow(java.awt.FlowLayout.LEFT, adv,
+                Ui.muted("Cách làm chung kiểu cũ (thư mục chung / LAN). Dự án mới dùng nút Làm chung ở Tổng quan."));
+        row.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+        p.add(row);
+        JPanel wrap = new JPanel(new BorderLayout());
+        wrap.add(p, BorderLayout.NORTH);
+        return wrap;
+    }
+
+    private void openFolder(String sub) {
+        try {
+            java.awt.Desktop.getDesktop().open(ui.project.store().folder(sub).toFile());
+        } catch (Exception e) {
+            ui.flash("Không mở được thư mục: " + e.getMessage());
+        }
+    }
+
+    /** The old "Đồng đội" board (shared folder / LAN room), kept for teams that still use it. */
+    void openOldTeam() {
+        javax.swing.JDialog dlg = new javax.swing.JDialog(Ui.ownerWindow(ui.root()), "Đồng đội (cũ) / Phòng LAN",
+                java.awt.Dialog.ModalityType.MODELESS);
+        if (inventoryBoard.getParent() != null) {
+            inventoryBoard.getParent().remove(inventoryBoard);
+        }
+        dlg.getContentPane().add(inventoryBoard);
+        dlg.setSize(1100, 720);
+        dlg.setLocationRelativeTo(ui.root());
+        dlg.setVisible(true);
+    }
+
+    /** Two views under one tab with a small switch on top. */
+    static final class Segmented {
+        final JPanel panel = new JPanel(new BorderLayout(0, 4));
+        private final java.awt.CardLayout cards = new java.awt.CardLayout();
+        private final JPanel deck = new JPanel(cards);
+        private final javax.swing.JToggleButton[] buttons = new javax.swing.JToggleButton[2];
+        private int selected;
+        private Runnable onChange;
+
+        Segmented(String a, java.awt.Component ca, String b, java.awt.Component cb) {
+            javax.swing.ButtonGroup g = new javax.swing.ButtonGroup();
+            JPanel bar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 2));
+            String[] names = {a, b};
+            java.awt.Component[] cs = {ca, cb};
+            for (int i = 0; i < 2; i++) {
+                int idx = i;
+                buttons[i] = new javax.swing.JToggleButton(names[i]);
+                g.add(buttons[i]);
+                buttons[i].addActionListener(Ui.safe(e -> select(idx)));
+                bar.add(buttons[i]);
+                deck.add(cs[i], "c" + i);
+            }
+            buttons[0].setSelected(true);
+            panel.add(bar, BorderLayout.NORTH);
+            panel.add(deck, BorderLayout.CENTER);
+        }
+
+        void select(int i) {
+            selected = i;
+            buttons[i].setSelected(true);
+            cards.show(deck, "c" + i);
+            if (onChange != null) {
+                onChange.run();
+            }
+        }
+
+        int selected() {
+            return selected;
+        }
+
+        void onChange(Runnable r) {
+            onChange = r;
         }
     }
 
@@ -342,7 +497,7 @@ final class ExcelTab {
                 index = sheets.indexOf(pick);
             }
             Xlsx.Sheet s = Xlsx.read(f.toPath(), index);
-            t = TargetList.fromRows(s.rows(), f.getName(), s.name());
+            t = TargetList.fromRows(s.rows(), f.getName(), s.name()).withFile(f.getAbsolutePath(), keepCopy(f), index);
         } catch (Exception e) {
             ui.error("Không đọc được file Excel: " + e.getMessage());
             return;
@@ -362,6 +517,24 @@ final class ExcelTab {
                 == JOptionPane.YES_OPTION;
         setTargetOnly(only);
         ui.selectTab(panel);
+    }
+
+    /** V_11.6: a copy of the standard Excel file in the project folder (excel-chuan/), so it still opens after a move. */
+    private String keepCopy(File f) {
+        try {
+            if (ui.project != null && ui.project.ready()) {
+                java.nio.file.Path dir = ui.project.store().dir().resolve("excel-chuan");
+                java.nio.file.Files.createDirectories(dir);
+                java.nio.file.Path dst = dir.resolve(f.getName());
+                if (!dst.toAbsolutePath().normalize().equals(f.toPath().toAbsolutePath().normalize())) {
+                    java.nio.file.Files.copy(f.toPath(), dst, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+                return dst.toAbsolutePath().toString();
+            }
+        } catch (Exception e) {
+            engine.log("Không chép được file Excel chuẩn vào thư mục dự án: " + e.getMessage(), null);
+        }
+        return "";
     }
 
     private void clear() {
@@ -406,6 +579,7 @@ final class ExcelTab {
         if (e == null) {
             return;
         }
+        showStandard();
         stale = true;
         nextOk = 0;
         if (filterIndex != 0) {

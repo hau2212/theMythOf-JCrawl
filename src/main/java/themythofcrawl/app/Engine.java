@@ -26,6 +26,7 @@ import themythofcrawl.core.ActionPolicyLedger;
 import themythofcrawl.core.Audit;
 import themythofcrawl.core.AuditLevel;
 import themythofcrawl.core.Config;
+import themythofcrawl.core.GateScope;
 import themythofcrawl.core.CopyFormat;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.HttpBytes;
@@ -1773,8 +1774,73 @@ public final class Engine {
 
     // =================================================================== capture
     public String placeKey(String method, Service s, String path) {
+        // V_11.6: requests that fall on the same Excel row of the same host are ONE API, whatever the IDs, a base
+        // path in front of the Excel path or the query look like (another host stays its own API).
+        TargetEntry t = targets == null ? null : targetMatch(method, path, s.host());
+        if (t != null) {
+            return Text.dedupKey(method, s.protocol(), s.host(), s.port(), rowKeyPath(t), false);
+        }
         return Text.dedupKey(method, s.protocol(), s.host(), s.port(), canonicalPath(method, path, s.host()),
                 config.dedupNormalizeIds);
+    }
+
+    /** V_11.6: the path part of the "same API" key of an Excel row: its template (+ query names when it has some). */
+    static String rowKeyPath(TargetEntry t) {
+        String n = t.norm();
+        StringBuilder sb = new StringBuilder(n.isEmpty() ? "/" : n.startsWith("/") ? n : "/" + n);
+        if (!t.query().isEmpty()) {
+            java.util.List<String> names = new java.util.ArrayList<>();
+            for (String[] q : t.query()) {
+                names.add(q[0]);
+            }
+            java.util.Collections.sort(names);
+            sb.append("?").append(String.join("&", names));
+        }
+        return sb.toString();
+    }
+
+    /** V_11.6 "Vì sao là API mới / trùng?": the key, the Excel row (or why none matched) and the captures. */
+    public String explainSameApi(ApiGroup g) {
+        if (g == null || g.service() == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        String key = placeKey(g.method(), g.service(), g.path());
+        TargetEntry t = targets == null ? null : targetMatch(g.method(), g.path(), g.host());
+        sb.append("Khóa \"cùng 1 API\": ").append(g.method()).append(" ").append(g.host())
+                .append(g.service().port() == (g.service().secure() ? 443 : 80) ? "" : ":" + g.service().port())
+                .append(" ").append(key.substring(key.lastIndexOf('|') + 1)).append("\n");
+        if (t != null) {
+            sb.append("Khớp dòng Excel ").append(t.rowNo()).append(" (STT ").append(t.sttText()).append("): ")
+                    .append(t.path()).append(" -> mọi request khớp dòng này trên host ").append(g.host())
+                    .append(" là cùng 1 API.\n");
+        } else if (targets == null) {
+            sb.append("Chưa tải file Excel chuẩn: gộp theo path, số / UUID tự thành {id}; ID dạng chữ cần mẫu \"Cùng 1 API\".\n");
+        } else {
+            sb.append("Không khớp dòng Excel nào");
+            TargetEntry other = targets.match(g.method(), g.path(), true, null, true, TargetList.QueryMode.IGNORE);
+            TargetEntry anyMethod = targets.match("*", g.path(), true, null, true, TargetList.QueryMode.IGNORE);
+            if (other != null && other.host() != null) {
+                sb.append(": dòng ").append(other.rowNo()).append(" chỉ dành cho host ").append(other.host());
+            } else if (other != null) {
+                sb.append(": dòng ").append(other.rowNo()).append(" chỉ khớp khi bật \"cho phép tiền tố\" / ID là tham số");
+            } else if (anyMethod != null) {
+                sb.append(": dòng ").append(anyMethod.rowNo()).append(" khác method (").append(anyMethod.methodLabel()).append(")");
+            }
+            sb.append(".\n");
+        }
+        List<ApiGroup> cps = copiesOf(g.bookKey());
+        ApiGroup o = originOf(g.bookKey());
+        if (cps.size() > 1) {
+            sb.append("Có ").append(cps.size()).append(" lần bắt chung khóa này; bản gốc là ")
+                    .append(Text.apiLabel(o != null ? o.gid() : cps.get(0).gid())).append(".");
+        } else {
+            sb.append("Chưa có lần bắt nào khác cùng khóa.");
+        }
+        if (!java.util.Objects.equals(key, g.bookKey())) {
+            sb.append("\nKhóa đã lưu khác khóa hiện tại (Excel / mẫu vừa đổi): bấm \"Gộp lại theo Excel\".");
+        }
+        return sb.toString();
     }
 
     /**
@@ -1860,9 +1926,7 @@ public final class Engine {
                 continue;
             }
             String nk = placeKey(g.method(), g.service(), g.path());
-            String raw = Text.dedupKey(g.method(), g.service().protocol(), g.service().host(), g.service().port(), g.path(),
-                    c.dedupNormalizeIds);
-            if (nk.equals(old) || !(old.equals(raw) || nk.equals(raw) || old.contains("{"))) {
+            if (nk.equals(old)) {
                 continue;
             }
             synchronized (this) {
@@ -1978,6 +2042,28 @@ public final class Engine {
      * Đồng thời mọi request thuộc giao thức Action (hoặc khớp chính sách) đều được ghi vào
      * {@link ActionGateAuditLog} (cả Bị Chặn lẫn Cho Qua) để người dùng dò &amp; căn chỉnh chính xác.
      */
+    private volatile String lastGateSkip = "";
+
+    /** V_11.6: the last request the Chặn gate let through because of its extra scope, and why. */
+    public String lastGateSkip() {
+        return lastGateSkip;
+    }
+
+    /** V_11.6: would the gate's extra scope hold this request? Null = yes, else the reason it passes. */
+    public String gateScopeCheck(String method, String host, int port, String path, String url) {
+        return GateScope.of(config).rejects(host, port, path, new GateScope.Facts() {
+            @Override
+            public boolean inBurpScope() {
+                return url != null && bridge.inScope(url);
+            }
+
+            @Override
+            public boolean inExcel() {
+                return targetMatch(method, path, host) != null;
+            }
+        });
+    }
+
     public ProxyInterceptOutcome evaluateProxyIntercept(Service svc, byte[] request, String url) {
         Config c = config;
         if (closed || svc == null || request == null) {
@@ -1994,8 +2080,27 @@ public final class Engine {
         ActionGateAuditLog auditLog = actionEngine.gateAuditLog();
 
         // 1. Evaluate Unified ActionPolicyLedger FIRST (deterministic priority + explicit ALLOW cuts off all lower rules)
+        GateScope gs = GateScope.of(c);
+        java.util.function.Predicate<ActionPolicy> skipGate = null;
+        if (gs.active()) {
+            String why = gs.rejects(svc.host(), svc.port(), path, new GateScope.Facts() {
+                @Override
+                public boolean inBurpScope() {
+                    return url != null && bridge.inScope(url);
+                }
+
+                @Override
+                public boolean inExcel() {
+                    return targetMatch(method, path, svc.host()) != null;
+                }
+            });
+            if (why != null) {
+                lastGateSkip = method + " " + Text.stripQuery(path) + ": " + why;
+                skipGate = p -> themythofcrawl.core.ProxyGate.ID.equals(p.id());
+            }
+        }
         ActionPolicyLedger.EvaluationResult ledgerEval = actionEngine.policyLedger()
-                .evaluateProxy(activeBranchName, svc.host(), method, path, null);
+                .evaluateProxy(activeBranchName, svc.host(), method, path, null, skipGate);
         if (ledgerEval.matched()) {
             ActionPolicy win = ledgerEval.winningPolicy();
             if (c.ignoreStatic && "GET".equalsIgnoreCase(method) && Text.isStaticPath(path, staticExts)
@@ -2110,10 +2215,16 @@ public final class Engine {
         Config c = config;
         String m = Text.nz(method).trim().toUpperCase(java.util.Locale.ROOT);
         String b = Text.blank(branch) ? activeBranch().name() : branch;
-        ActionPolicyLedger.EvaluationResult ev = actionEngine.policyLedger().evaluateProxy(b, Text.nz(host), m, path, null);
+        String scopeWhy = Text.blank(host) ? null : gateScopeCheck(m, host, 443, path, "https://" + host + Text.nz(path));
+        ActionPolicyLedger.EvaluationResult ev = actionEngine.policyLedger().evaluateProxy(b, Text.nz(host), m, path, null,
+                scopeWhy == null ? null : p -> themythofcrawl.core.ProxyGate.ID.equals(p.id()));
+        String scopeNote = scopeWhy == null ? "" : " (Cổng chặn chung bỏ qua: " + scopeWhy + ")";
+        if (!ev.matched() && scopeWhy != null) {
+            return "Cho đi bình thường" + scopeNote;
+        }
         if (ev.matched()) {
             ActionPolicy win = ev.winningPolicy();
-            return themythofcrawl.core.DataProtection.Choice.of(win.proxyEffect()).label + " — theo luật: \""
+            return themythofcrawl.core.DataProtection.Choice.of(win.proxyEffect()).label + scopeNote + " — theo luật: \""
                     + themythofcrawl.core.DataProtection.sentence(win) + "\""
                     + (ev.allMatched().size() > 1 ? " (thắng " + (ev.allMatched().size() - 1) + " luật khác khớp nhưng ưu tiên thấp hơn)" : "");
         }
@@ -3606,6 +3717,41 @@ public final class Engine {
         return null;
     }
 
+    /** V_11.6: which way a request went out (shown next to every send, so a missing Logger++ line is explained). */
+    public static final String ROUTE_BURP = "qua Burp (Logger++ thấy)";
+    public static final String ROUTE_PROXY = "qua Proxy";
+    public static final String ROUTE_QUIET = "gửi riêng (Logger++ KHÔNG thấy)";
+
+    /** V_11.6 "Kiểm tra Logger++": a harmless GET {@code /?jcrawl-check=tag} sent the way every JCrawl send goes. */
+    public String sendLoggerCheck(String base, String tag) {
+        try {
+            java.net.URI u = java.net.URI.create(base.contains("://") ? base : "https://" + base);
+            boolean tls = !"http".equalsIgnoreCase(u.getScheme());
+            int port = u.getPort() > 0 ? u.getPort() : tls ? 443 : 80;
+            String host = u.getHost();
+            if (Text.blank(host)) {
+                return "host không hợp lệ";
+            }
+            String hostHdr = host + (port == (tls ? 443 : 80) ? "" : ":" + port);
+            byte[] req = ("GET /?jcrawl-check=" + tag + " HTTP/1.1\r\nHost: " + hostHdr
+                    + "\r\nUser-Agent: JCrawl-check\r\nAccept: */*\r\nConnection: close\r\n\r\n")
+                    .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+            Service s = new Service(host, port, tls);
+            Bridge.Sent sent = config.quietSend ? bridge.sendQuiet(s, req) : bridge.send(s, req);
+            Integer st = HttpBytes.statusCode(sent.response());
+            log("Kiểm tra Logger++: GET " + hostHdr + "/?jcrawl-check=" + tag + " -> "
+                    + (st != null ? "HTTP " + st : Text.nz(sent.error())), null);
+            return st != null ? "HTTP " + st : "không có phản hồi (" + Text.nz(sent.error()) + ")";
+        } catch (RuntimeException e) {
+            return "lỗi: " + e.getMessage();
+        }
+    }
+
+    static String withRoute(String note, String via) {
+        String n = Text.nz(note).trim();
+        return n.isEmpty() ? via : n + " · " + via;
+    }
+
     private void runJob(SendDispatcher.Job<Work> job) {
         ApiGroup g = job.payload.group();
         RoleResult r = job.payload.result();
@@ -3648,12 +3794,13 @@ public final class Engine {
             r.incSent();
             // V_8.2: keep what was REALLY sent when it differs from the built request (ID swapped, unique refresh...),
             // so the viewer, HAR and Repeater show the request that produced this response.
+            String via = quiet ? ROUTE_QUIET : ROUTE_BURP;
             if (java.util.Arrays.equals(request, baseReq)) {
                 r.setSentRequest(null);
-                r.setSentNote(work.note());
+                r.setSentNote(withRoute(work.note(), via));
             } else {
                 r.setSentRequest(storage.put(g.gid(), GroupCodec.sentReqName(r), request));
-                r.setSentNote(!Text.blank(work.note()) ? work.note() : Text.nz(g.activeIdNote()));
+                r.setSentNote(withRoute(!Text.blank(work.note()) ? work.note() : Text.nz(g.activeIdNote()), via));
             }
             Blob stored = resp == null || resp.length == 0 ? null : storage.put(g.gid(), GroupCodec.respName(r), resp);
             synchronized (g) {   // a result is written whole before anyone evaluates it (see Audit.recalc)
@@ -4412,6 +4559,11 @@ public final class Engine {
             stateDirty = true;
         }
         retag();
+        // V_11.6: a new / changed Excel list always re-decides "same API" for what is already captured
+        int moved = regroup();
+        if (moved > 0) {
+            log("Excel chuẩn: đã gộp lại " + moved + " API theo dòng Excel (cùng host = cùng 1 API).", null);
+        }
     }
 
     /** Cập nhật đường dẫn mẫu (gắn thêm {placeholder}) của một dòng Excel rồi khớp lại toàn bộ API. */
@@ -4429,6 +4581,7 @@ public final class Engine {
             stateDirty = true;
         }
         retag();
+        regroup();
         log("Đã cập nhật mẫu đường dẫn Excel dòng #" + rowNo + " -> " + newPath.trim(), null);
         return true;
     }

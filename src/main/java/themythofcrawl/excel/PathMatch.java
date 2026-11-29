@@ -213,6 +213,12 @@ public final class PathMatch {
         int offset = req.size() - tpl.size();
         List<String> out = new ArrayList<>(req);
         boolean any = false;
+        // V_11.6: IDs in a base path in front of the template (/tenant/55/api/...) do not make another API
+        for (int i = 0; i < offset; i++) {
+            if (Text.isIdSegment(out.get(i))) {
+                out.set(i, "{id}");
+            }
+        }
         for (int i = 0; i < tpl.size(); i++) {
             Segment s = segment(tpl.get(i), idsAsParams);
             if (s.literal()) {

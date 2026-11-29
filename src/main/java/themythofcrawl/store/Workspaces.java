@@ -290,16 +290,94 @@ public final class Workspaces {
         }
     }
 
+    /** V_11.6: how {@link #start} chose the workspace (LAST_ANY = a guess the user is asked to confirm). */
+    public enum StartReason { LINKED, LAST_OF_PROJECT, LAST_ANY, NEW }
+
+    private volatile StartReason lastStartReason = StartReason.NEW;
+
+    public StartReason lastStartReason() {
+        return lastStartReason;
+    }
+
     /** The project's linked workspace, its last one, the last one at all, else a new 'Default'. */
     public FileStorage start(String projectId, String projectName) {
         String[] candidates = {project == null ? null : project.get(PROJECT_LINK), prefs.get(PREF_LAST + projectId),
             prefs.get(PREF_LAST_ANY)};
-        for (String c : candidates) {
+        StartReason[] why = {StartReason.LINKED, StartReason.LAST_OF_PROJECT, StartReason.LAST_ANY};
+        for (int i = 0; i < candidates.length; i++) {
+            String c = candidates[i];
             if (c != null && !c.isBlank() && info(Paths.get(c)) != null) {
+                lastStartReason = why[i];
                 return open(Paths.get(c));
             }
         }
+        lastStartReason = StartReason.NEW;
         Path def = base().resolve(safe(projectName)).resolve("Default");
         return info(def) != null ? open(def) : create(projectName, "Default");
+    }
+
+    /** V_11.6 "Dự án mới": the first workspace of a project in a folder the user chose (the folder = the project). */
+    public FileStorage createIn(Path projectDir, String projectName, String name) {
+        Path dir = projectDir.resolve(safe(name));
+        int n = 2;
+        while (Files.exists(dir.resolve(FileStorage.META))) {
+            dir = projectDir.resolve(safe(name) + " (" + n++ + ")");
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("name", name);
+        m.put("project", projectName);
+        m.put("created", Clock.stamp());
+        m.put("version", 2);
+        FileStorage.writeAtomic(dir.resolve(FileStorage.META), Json.pretty(m).getBytes(StandardCharsets.UTF_8));
+        return new FileStorage(dir, name);
+    }
+
+    /** Every workspace directly inside a project folder. */
+    public static List<Info> inProject(Path projectDir) {
+        List<Info> out = new ArrayList<>();
+        if (projectDir == null || !Files.isDirectory(projectDir)) {
+            return out;
+        }
+        try (DirectoryStream<Path> ws = Files.newDirectoryStream(projectDir, Files::isDirectory)) {
+            for (Path w : ws) {
+                Info i = info(w);
+                if (i != null) {
+                    out.add(i);
+                }
+            }
+        } catch (IOException ignored) {
+            // unreadable
+        }
+        out.sort(java.util.Comparator.comparing(i -> i.name().toLowerCase(java.util.Locale.ROOT)));
+        return out;
+    }
+
+    static final String PREF_RECENT = "tmoc.recentProjects";
+
+    /** V_11.6: up to 6 project folders opened lately (newest first). */
+    public List<Path> recentProjects() {
+        List<Path> out = new ArrayList<>();
+        for (String l : String.valueOf(prefs.get(PREF_RECENT) == null ? "" : prefs.get(PREF_RECENT)).split("\n")) {
+            if (!l.isBlank() && Files.isDirectory(Paths.get(l.trim()))) {
+                out.add(Paths.get(l.trim()));
+            }
+        }
+        return out;
+    }
+
+    public void rememberProject(Path projectDir) {
+        if (projectDir == null) {
+            return;
+        }
+        String d = projectDir.toAbsolutePath().normalize().toString();
+        List<String> keep = new ArrayList<>();
+        keep.add(d);
+        for (Path p : recentProjects()) {
+            String s = p.toAbsolutePath().normalize().toString();
+            if (!s.equals(d) && keep.size() < 6) {
+                keep.add(s);
+            }
+        }
+        prefs.set(PREF_RECENT, String.join("\n", keep));
     }
 }

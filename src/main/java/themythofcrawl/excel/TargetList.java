@@ -28,6 +28,10 @@ public final class TargetList {
     private final String sheet;
     private final List<String> headers;
     private final Map<String, List<TargetEntry>> byMethod = new HashMap<>();
+    /** V_11.6: where the file lives (full path), a copy kept in the project folder, and the sheet index. */
+    private volatile String file = "";
+    private volatile String copy = "";
+    private volatile int sheetIndex;
 
     public TargetList(List<TargetEntry> entries, String source, String sheet, List<String> headers) {
         this.entries = List.copyOf(entries);
@@ -43,6 +47,17 @@ public final class TargetList {
 
     public List<TargetEntry> entries() { return entries; }
     public String source() { return source; }
+    public String file() { return file; }
+    public String copy() { return copy; }
+    public int sheetIndex() { return sheetIndex; }
+
+    /** V_11.6: remembers the file this list was read from (so an API can open it at its row). */
+    public TargetList withFile(String path, String projectCopy, int index) {
+        file = Text.nz(path);
+        copy = Text.nz(projectCopy);
+        sheetIndex = Math.max(0, index);
+        return this;
+    }
     public String sheet() { return sheet; }
     public List<String> headers() { return headers; }
     public int size() { return entries.size(); }
@@ -58,7 +73,7 @@ public final class TargetList {
         for (TargetEntry e : entries) {
             next.add(e.rowNo() == rowNo ? e.withPath(newPath) : e);
         }
-        return new TargetList(next, source, sheet, headers);
+        return new TargetList(next, source, sheet, headers).withFile(file, copy, sheetIndex);
     }
 
     /**
@@ -89,10 +104,10 @@ public final class TargetList {
                 continue;
             }
             boolean useQuery = queryMode != QueryMode.IGNORE && !e.query().isEmpty();
-            if (useQuery && !e.queryOk(params, queryMode == QueryMode.NAMES ? "names" : "values")) {
-                continue;
-            }
-            int[] key = {kind, e.host() != null && reqHost != null ? 1 : 0, useQuery ? e.query().size() : 0,
+            // V_11.6: the query only CHOOSES between rows of the same path; a row whose query does not fit still
+            // matches when no better row does (so /x?type=2 is not a "new API" when the sheet only lists /x?type=1)
+            boolean queryFits = !useQuery || e.queryOk(params, queryMode == QueryMode.NAMES ? "names" : "values");
+            int[] key = {queryFits ? 1 : 0, kind, e.host() != null && reqHost != null ? 1 : 0, useQuery && queryFits ? e.query().size() : 0,
                 e.patterns(idsAsParams).literal(), -e.rowNo()};
             if (bestKey == null || compare(key, bestKey) > 0) {
                 best = e;
@@ -135,6 +150,9 @@ public final class TargetList {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("source", source);
         m.put("sheet", sheet);
+        m.put("file", file);
+        m.put("copy", copy);
+        m.put("sheet_index", sheetIndex);
         m.put("headers", headers);
         List<Object> es = new ArrayList<>();
         for (TargetEntry e : entries) {
@@ -166,7 +184,8 @@ public final class TargetList {
         for (Object o : Json.list(m, "headers")) {
             headers.add(String.valueOf(o));
         }
-        return new TargetList(es, Json.str(m, "source", ""), Json.str(m, "sheet", ""), headers.isEmpty() ? null : headers);
+        return new TargetList(es, Json.str(m, "source", ""), Json.str(m, "sheet", ""), headers.isEmpty() ? null : headers)
+                .withFile(Json.str(m, "file", ""), Json.str(m, "copy", ""), (int) Json.num(m, "sheet_index", 0));
     }
 
     /** Header row index (-1 when none), column of each field, header texts. */

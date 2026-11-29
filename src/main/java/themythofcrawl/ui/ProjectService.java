@@ -190,6 +190,54 @@ final class ProjectService {
         return ready() ? config().resolve(myLetter()) : myLetter();
     }
 
+    /** V_11.6 "Tên của bạn": rename a person (yourself, or anyone when you are the PIC); every machine follows. */
+    String rename(String target, String newName) {
+        ProjectStore s = store();
+        if (s == null) {
+            return "Chưa mở dự án";
+        }
+        ProjectConfig c = s.config();
+        String from = c.canonical(Text.blank(target) ? me() : target);
+        String to = Text.nz(newName).trim();
+        if (to.isEmpty() || to.equalsIgnoreCase(from)) {
+            return "Tên mới trống hoặc không đổi";
+        }
+        if (!c.canRename(me(), from)) {
+            return c.renameByPicOnly ? "Chỉ PIC được đổi tên (PIC đã bật khóa tên)" : "Bạn chỉ đổi được tên của chính mình";
+        }
+        for (ProjectConfig.Member m : c.members) {
+            if (c.canonical(m.name()).equalsIgnoreCase(to) && !c.canonical(m.name()).equalsIgnoreCase(from)) {
+                return "Đã có người tên " + to + " trong nhóm";
+            }
+        }
+        boolean self = from.equalsIgnoreCase(c.canonical(me()));
+        java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("from", from);
+        data.put("to", to);
+        s.putLocal(themythofcrawl.project.SyncRecord.of(themythofcrawl.project.SyncRecord.RENAME + ":"
+                + from.toLowerCase(java.util.Locale.ROOT), from, "", data, me()));
+        // the member list (PIC side) and this machine's own name follow at once
+        ProjectConfig.Member m = c.member(from);
+        if (m != null && c.canManage(me())) {
+            c.putMember(new ProjectConfig.Member(to, m.role(), m.accounts(), m.note()));
+            c.members.removeIf(x -> x != c.member(to) && x.name().equalsIgnoreCase(from));
+        }
+        if (self) {
+            c.me = to;
+        }
+        c.applyRenameRecords(s.records());
+        s.save();
+        s.saveRecords();
+        s.log(me(), "rename", from, "Đổi tên " + from + " -> " + to);
+        if (c.canManage(me())) {
+            c.touch(me());
+            s.save();
+        }
+        syncSoon();
+        fire();
+        return null;
+    }
+
     void saveConfig(String what) {
         ProjectConfig c = config();
         c.touch(me());
@@ -340,6 +388,45 @@ final class ProjectService {
         @Override
         public void changed(ProjectData d, ProjectSync.Status s) {
             // listeners fire on the EDT
+        }
+
+        @Override
+        public void targetsChanged(String targetsJson) {
+            SwingUtilities.invokeLater(() -> {
+                try {
+                    themythofcrawl.excel.TargetList t = themythofcrawl.excel.TargetList.fromJson(targetsJson);
+                    themythofcrawl.excel.TargetList cur = ui.engine.targets();
+                    if (cur == null || !cur.toJson().equals(t.toJson())) {
+                        ui.engine.setTargets(t);
+                        ui.flash("Nhóm: PIC đã đổi Excel chuẩn (" + t.size() + " API, " + t.source() + ")");
+                        ui.tick(true);
+                    }
+                } catch (RuntimeException ignored) {
+                    // unreadable list: keep the current one
+                }
+            });
+        }
+
+        @Override
+        public List<String> patterns() {
+            return ui.engine.pathPatterns();
+        }
+
+        @Override
+        public void patternsChanged(java.util.Set<String> add, java.util.Set<String> remove) {
+            SwingUtilities.invokeLater(() -> {
+                int merged = 0;
+                for (String pp : add) {
+                    int sp = pp.indexOf(' ');
+                    merged += sp > 0 ? ui.engine.addPathPattern(pp.substring(0, sp), pp.substring(sp + 1)) : ui.engine.addPathPattern("*", pp);
+                }
+                for (String pp : remove) {
+                    ui.engine.removePathPattern(pp);
+                }
+                ui.flash("Nhóm: " + (add.isEmpty() ? "" : "nhận " + add.size() + " mẫu Cùng 1 API" + (merged > 0 ? " (gộp " + merged + " API)" : ""))
+                        + (remove.isEmpty() ? "" : (add.isEmpty() ? "" : ", ") + "bỏ " + remove.size() + " mẫu"));
+                ui.tick(true);
+            });
         }
     };
 }

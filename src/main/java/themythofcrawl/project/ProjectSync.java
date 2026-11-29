@@ -71,6 +71,19 @@ public final class ProjectSync implements AutoCloseable {
 
         default void changed(ProjectData d, Status s) {
         }
+
+        /** V_11.6: the "Cùng 1 API" path patterns of the open workspace ("GET /api/u/{id}/orders"), or null. */
+        default List<String> patterns() {
+            return null;
+        }
+
+        /** V_11.6: the PIC changed the standard Excel list (shared in the project settings). */
+        default void targetsChanged(String targetsJson) {
+        }
+
+        /** V_11.6: a teammate added / removed a pattern. */
+        default void patternsChanged(Set<String> add, Set<String> remove) {
+        }
     }
 
     private final ProjectStore store;
@@ -214,6 +227,7 @@ public final class ProjectSync implements AutoCloseable {
         cfg.applyAccountRecords(store.records());
         registerLocalAccounts(locals, me);
         autoMerge(me);
+        syncPatterns(me);
         ProjectData d = ProjectData.build(cfg, locals, store.records(), me);
         int conflicts = 0;
         if (hubOn()) {
@@ -227,6 +241,7 @@ public final class ProjectSync implements AutoCloseable {
                         locals = ProjectData.loadLocal(ws);
                     }
                     autoMerge(me);
+                    syncPatterns(me);
                     d = ProjectData.build(cfg, locals, store.records(), me);
                     renderIfElected(d, me);
                     failures = 0;
@@ -255,6 +270,71 @@ public final class ProjectSync implements AutoCloseable {
         saveState();
         host.changed(d, status);
         fire();
+    }
+
+    // ------------------------------------------------------------------ "Cùng 1 API" patterns (V_11.6)
+    /** Patterns this machine already has in step with the team (to tell "someone removed it" from "new here"). */
+    private final Set<String> knownPatterns = new LinkedHashSet<>();
+
+    public static String patternId(String pattern) {
+        String norm = Text.nz(pattern).trim();
+        return SyncRecord.PATTERN + ":" + Integer.toHexString(norm.toLowerCase(java.util.Locale.ROOT).hashCode());
+    }
+
+    private void syncPatterns(String me) {
+        List<String> local = host.patterns();
+        if (local == null) {
+            return;
+        }
+        Set<String> mine = new LinkedHashSet<>();
+        for (String p : local) {
+            if (!Text.blank(p)) {
+                mine.add(p.trim());
+            }
+        }
+        Map<String, Boolean> team = new LinkedHashMap<>();   // pattern -> alive
+        for (SyncRecord r : store.records().values()) {
+            if (SyncRecord.PATTERN.equals(r.type()) && !r.str("pattern").isEmpty()) {
+                team.put(r.str("pattern").trim(), !r.deleted());
+            }
+        }
+        Set<String> add = new LinkedHashSet<>();
+        Set<String> remove = new LinkedHashSet<>();
+        for (String p : mine) {
+            Boolean alive = team.get(p);
+            if (Boolean.TRUE.equals(alive)) {
+                knownPatterns.add(p);
+            } else if (alive != null && knownPatterns.contains(p)) {
+                remove.add(p);                      // a teammate removed it
+                knownPatterns.remove(p);
+            } else {
+                Map<String, Object> data = new LinkedHashMap<>();
+                data.put("pattern", p);
+                store.putLocal(SyncRecord.of(patternId(p), me, "", data, me));
+                store.log(me, "pattern", p, "Thêm mẫu Cùng 1 API: " + p);
+                knownPatterns.add(p);
+            }
+        }
+        for (Map.Entry<String, Boolean> e : team.entrySet()) {
+            String p = e.getKey();
+            if (!e.getValue() || mine.contains(p)) {
+                continue;
+            }
+            if (knownPatterns.contains(p)) {
+                // removed here: remove it for the team
+                Map<String, Object> data = new LinkedHashMap<>();
+                data.put("pattern", p);
+                store.putLocal(new SyncRecord(patternId(p), SyncRecord.PATTERN, me, "", data, System.currentTimeMillis(), me, true, 0L));
+                store.log(me, "pattern", p, "Bỏ mẫu Cùng 1 API: " + p);
+                knownPatterns.remove(p);
+            } else {
+                add.add(p);                         // a teammate's pattern, new here
+                knownPatterns.add(p);
+            }
+        }
+        if (!add.isEmpty() || !remove.isEmpty()) {
+            host.patternsChanged(add, remove);
+        }
     }
 
     // ------------------------------------------------------------------ web accounts (V_11.5)
@@ -690,7 +770,11 @@ public final class ProjectSync implements AutoCloseable {
             if (SyncRecord.PROJECT.equals(r.type()) && !r.deleted() && !r.by().equalsIgnoreCase(me)) {
                 long theirs = r.num("updated_at");
                 if (theirs > cfg.updatedAt && cfg.canManage(r.by()) || cfg.updatedAt == 0) {
+                    String beforeTargets = cfg.targetsJson;
                     cfg.applyShared(new LinkedHashMap<>(r.data()));
+                    if (cfg.targetsJson != null && !cfg.targetsJson.equals(beforeTargets)) {
+                        host.targetsChanged(cfg.targetsJson);
+                    }
                     projectPushedAt = cfg.updatedAt;
                     store.save();
                     store.log(r.by(), "project", "project", "Nhận cài đặt dự án từ " + r.by());
@@ -954,6 +1038,9 @@ public final class ProjectSync implements AutoCloseable {
             for (Object o : Json.list(m, "created")) {
                 createdLetters.add(String.valueOf(o));
             }
+            for (Object o : Json.list(m, "patterns")) {
+                knownPatterns.add(String.valueOf(o));
+            }
         } catch (IOException | RuntimeException ignored) {
             // start fresh: a full push / pull
         }
@@ -969,6 +1056,7 @@ public final class ProjectSync implements AutoCloseable {
         m.put("answers", new LinkedHashMap<>(appliedAnswers));
         m.put("details", new LinkedHashMap<>(details));
         m.put("created", new ArrayList<>(createdLetters));
+        m.put("patterns", new ArrayList<>(knownPatterns));
         try {
             ProjectStore.write(stateFile(), Json.write(m).getBytes(StandardCharsets.UTF_8));
         } catch (RuntimeException ignored) {

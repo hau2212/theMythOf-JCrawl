@@ -31,6 +31,21 @@ final class PathPatternDialog {
     private PathPatternDialog() {
     }
 
+    /** V_11.6: why this API is a new API or a capture of another one, with the two fixes at hand. */
+    static void why(MainPanel ui, ApiGroup g) {
+        String text = ui.engine.explainSameApi(g);
+        Object[] opts = {"Gộp lại theo Excel", "Cùng 1 API: đoạn path này là ID...", "Đóng"};
+        int r = javax.swing.JOptionPane.showOptionDialog(ui.root(), text, "Vì sao là API mới / trùng? - " + Text.apiLabel(g.gid()),
+                javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.INFORMATION_MESSAGE, null, opts, opts[2]);
+        if (r == 0) {
+            int n = ui.engine.regroup();
+            ui.tick(true);
+            ui.flash(n > 0 ? "Đã gộp " + n + " API theo dòng Excel / mẫu" : "Không có API nào cần gộp");
+        } else if (r == 1) {
+            open(ui, List.of(g));
+        }
+    }
+
     static void open(MainPanel ui, List<ApiGroup> gs) {
         JDialog dlg = new JDialog(Ui.ownerWindow(ui.root()), "Cùng 1 API (ID dạng chữ)", java.awt.Dialog.ModalityType.MODELESS);
         JPanel root = new JPanel(new BorderLayout(0, Theme.SPACE_2));

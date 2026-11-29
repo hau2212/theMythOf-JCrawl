@@ -146,7 +146,33 @@ public final class ProjectWorkbook {
         for (SheetDef def : enabled) {
             out.addAll(built.getOrDefault(def, List.of()));
         }
+        if (o.forClient()) {
+            out.add(0, clientGuide(unique(names, GUIDE_SHEET)));
+        }
         return out;
+    }
+
+    /** V_11.6: first sheet of a file sent to the client: how to answer, in plain words. */
+    public static final String GUIDE_SHEET = "Hướng dẫn";
+
+    static Table clientGuide(String name) {
+        List<List<Object>> rows = new ArrayList<>();
+        for (String line : List.of(
+                "CÁCH TRẢ LỜI",
+                "",
+                "1. Mở các sheet có cột \"" + ANSWER_HEADER + "\" (sheet Hỏi đáp và các sheet tài khoản).",
+                "2. Ghi câu trả lời vào cột \"" + ANSWER_HEADER + "\" trên đúng dòng câu hỏi. Có thể ghi nhiều dòng trong 1 ô (Alt+Enter).",
+                "3. Muốn gửi ảnh: dán ảnh (Ctrl+V) vào ngay dòng của câu hỏi đó.",
+                "4. Có thể sửa cột trạng thái / ghi chú nếu thấy chưa đúng.",
+                "5. KHÔNG xóa và KHÔNG sửa cột \"Mã\" (dùng để ghép câu trả lời với câu hỏi). Không cần xóa dòng.",
+                "6. Lưu file. Nếu mở bằng link OneDrive / Excel trên web: file tự lưu, chúng tôi nhận ngay, không cần gửi lại.",
+                "   Nếu nhận file qua mail: lưu rồi gửi lại file này (đổi tên file cũng được).",
+                "",
+                "Cảm ơn quý khách!")) {
+            rows.add(List.of(line));
+        }
+        return new Table(name, SheetDef.Type.BLANK, List.of(), rows, new int[] {120}, Set.of(), List.of(), null, false, Map.of(),
+                Map.of());
     }
 
     private static boolean hasData(ProjectData.Row r, String l) {

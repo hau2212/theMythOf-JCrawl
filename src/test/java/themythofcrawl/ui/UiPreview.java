@@ -575,6 +575,24 @@ public final class UiPreview {
             shot(fr, out.resolve("only_prj.png").toFile());
             return;
         }
+        if (only.equals("prjover") || only.equals("prjround") || only.equals("prjreport") || only.equals("prjstd")) {
+            SwingUtilities.invokeAndWait(() -> {
+                switch (only) {
+                    case "prjover" -> ui.excel.showOverview();
+                    case "prjround" -> ui.excel.showClient();
+                    case "prjstd" -> ui.excel.showStandard();
+                    default -> {
+                        javax.swing.JTabbedPane mt = find(ui.excel.panel, javax.swing.JTabbedPane.class);
+                        if (mt != null) {
+                            mt.setSelectedIndex(3);
+                        }
+                    }
+                }
+            });
+            Thread.sleep(1200);
+            shot(fr, out.resolve("only_" + only + ".png").toFile());
+            return;
+        }
         SwingUtilities.invokeLater(() -> {
             switch (only) {
                 case "prjwiz" -> TeamWizard.open(ui);

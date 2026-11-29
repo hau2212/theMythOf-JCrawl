@@ -273,6 +273,10 @@ public final class ProjectConfig {
      * results and the branch tree, so everyone can open teammates' workspaces read-only. Off by default.
      */
     public boolean shareDetails = false;
+    /** V_11.6: only the PIC may change people's names (default: everyone renames themself, the PIC anyone). */
+    public boolean renameByPicOnly = false;
+    /** V_11.6: old name (lower case) -> new name, from the team's rename records (not saved: rebuilt from them). */
+    public final Map<String, String> renames = new LinkedHashMap<>();
 
     public ProjectConfig() {
         profiles.addAll(Columns.presets());
@@ -324,12 +328,54 @@ public final class ProjectConfig {
     }
 
     public Member member(String who) {
+        String w = canonical(who);
         for (Member m : members) {
-            if (m.name().equalsIgnoreCase(Text.nz(who).trim())) {
+            if (canonical(m.name()).equalsIgnoreCase(w)) {
                 return m;
             }
         }
         return null;
+    }
+
+    /** V_11.6: the current name of a person (follows renames: an -> An Nguyễn -> An N.). */
+    public String canonical(String name) {
+        String n = Text.nz(name).trim();
+        for (int i = 0; i < 12 && !n.isEmpty(); i++) {
+            String to = renames.get(n.toLowerCase(java.util.Locale.ROOT));
+            if (to == null || to.equalsIgnoreCase(n)) {
+                break;
+            }
+            n = to;
+        }
+        return n;
+    }
+
+    /** V_11.6: rebuilds {@link #renames} from the rename records (oldest first, so the last rename wins). */
+    public void applyRenameRecords(Map<String, SyncRecord> records) {
+        List<SyncRecord> rs = new ArrayList<>();
+        for (SyncRecord r : records.values()) {
+            if (SyncRecord.RENAME.equals(r.type()) && !r.deleted()) {
+                rs.add(r);
+            }
+        }
+        rs.sort(java.util.Comparator.comparingLong(SyncRecord::at));
+        renames.clear();
+        for (SyncRecord r : rs) {
+            String from = r.str("from").trim();
+            String to = r.str("to").trim();
+            if (!from.isEmpty() && !to.isEmpty() && !from.equalsIgnoreCase(to)) {
+                renames.remove(to.toLowerCase(java.util.Locale.ROOT));   // a later rename back undoes the loop
+                renames.put(from.toLowerCase(java.util.Locale.ROOT), to);
+            }
+        }
+    }
+
+    /** V_11.6: may {@code who} rename {@code target}? */
+    public boolean canRename(String who, String target) {
+        if (isPic(who)) {
+            return true;
+        }
+        return !renameByPicOnly && canonical(who).equalsIgnoreCase(canonical(target));
     }
 
     public Role roleOf(String who) {
@@ -465,6 +511,7 @@ public final class ProjectConfig {
             m.put("targets", targetsJson);
         }
         m.put("share_details", shareDetails);
+        m.put("rename_pic_only", renameByPicOnly);
         m.put("updated_at", updatedAt);
         m.put("updated_by", updatedBy);
         if (!shared) {
@@ -582,6 +629,7 @@ public final class ProjectConfig {
             targetsJson = ts;
         }
         shareDetails = Json.bool(m, "share_details", shareDetails);
+        renameByPicOnly = Json.bool(m, "rename_pic_only", renameByPicOnly);
         updatedAt = Json.num(m, "updated_at", updatedAt);
         updatedBy = Json.str(m, "updated_by", updatedBy);
     }

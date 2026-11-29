@@ -1110,6 +1110,16 @@ final class ApiTab {
             List<ApiGroup> sameSel = selectedGroups().contains(g) ? selectedGroups() : List.of(g);
             m.add(Ui.item(sameSel.size() > 1 ? "Cùng 1 API (" + sameSel.size() + " path khác nhau ở ID)..." : "Cùng 1 API: đoạn path này là ID...",
                     Icons::dup, () -> PathPatternDialog.open(ui, sameSel)));
+            m.add(Ui.item("Vì sao là API mới / trùng?", t -> Icons.info(t.info.text()), () -> PathPatternDialog.why(ui, g)));
+            if (g.target() != null) {
+                themythofcrawl.excel.TargetEntry tg = g.target();
+                javax.swing.JMenu xm = new javax.swing.JMenu("Excel dòng " + tg.rowNo() + " (STT " + tg.sttText() + ")");
+                xm.add(Ui.item("Mở file Excel tại dòng " + tg.rowNo(), Icons::excel, () -> ExcelJump.open(ui, tg)));
+                xm.add(Ui.item("Xem dòng trong tab Excel", Icons::excel, () -> ui.jumpToTarget(tg)));
+                xm.add(Ui.item("Chép vị trí (" + ExcelJump.where(ui.engine.targets(), tg) + ")", Icons::dup,
+                        () -> Ui.copyToClipboard(ExcelJump.where(ui.engine.targets(), tg))));
+                m.add(xm);
+            }
             m.add(Ui.item("Đánh dấu lỗi..." + (g.openBugCount() > 0 ? "   (đang có " + g.openBugCount() + ")" : ""),
                     t -> Icons.alertMark(t.danger.text(), 13), () -> BugsTab.BugMarkDialog.mark(ui, g, null,
                             curRole != null && !curRole.original() ? curRole.roleKey() : "", "")));

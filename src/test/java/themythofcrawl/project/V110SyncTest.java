@@ -413,4 +413,75 @@ class V110SyncTest {
             p.sync().close();
         }
     }
+
+    /** V_11.6: a person renames themself on one machine; every machine shows the new name; the PIC sees it in the team log. */
+    @Test
+    void renamePatternsAndTeamLog(@TempDir Path dir) throws Exception {
+        startHub(dir);
+        Person hau = person(dir, "hau", "A", "system", "u1", new String[][] {{"GET", "/api/users/15", "200"}});
+        hau.store().config().putMember(new ProjectConfig.Member("hau", ProjectConfig.Role.PIC, List.of("A"), ""));
+        hau.store().config().putMember(new ProjectConfig.Member("an", ProjectConfig.Role.MEMBER, List.of("A"), ""));
+        hau.store().config().touch("hau");
+        Person an = person(dir, "an", "A", "system", "u1", new String[][] {{"GET", "/api/admin/stats", "403"}});
+        List<String> hauPatterns = new CopyOnWriteArrayList<>();
+        List<String> anPatterns = new CopyOnWriteArrayList<>(List.of("GET /api/u/{id}/orders"));
+        ProjectSync hs = new ProjectSync(hau.store(), new PatternHost(hau.ws(), hauPatterns));
+        ProjectSync as = new ProjectSync(an.store(), new PatternHost(an.ws(), anPatterns));
+        for (int round = 0; round < 3; round++) {
+            hs.cycle();
+            as.cycle();
+        }
+        assertEquals("Denied (an) 403", row(hs.data(), "/api/admin/stats").cell("A").text("A"));
+        assertTrue(hauPatterns.contains("GET /api/u/{id}/orders"), "an's pattern reached hau: " + hauPatterns);
+
+        // an renames themself
+        ProjectConfig ac = an.store().config();
+        assertTrue(ac.canRename("an", "an"));
+        assertFalse(ac.canRename("an", "hau"), "a member only renames themself");
+        an.store().putLocal(SyncRecord.of(SyncRecord.RENAME + ":an", "an", "", Map.of("from", "an", "to", "An Nguyễn"), "an"));
+        ac.me = "An Nguyễn";
+        // hau removes the pattern
+        hauPatterns.clear();
+        for (int round = 0; round < 3; round++) {
+            hs.cycle();
+            as.cycle();
+        }
+        assertEquals("Denied (An Nguyễn) 403", row(hs.data(), "/api/admin/stats").cell("A").text("A"), "the PIC sees the new name");
+        assertEquals("Denied (An Nguyễn) 403", row(as.data(), "/api/admin/stats").cell("A").text("A"));
+        assertEquals(ProjectConfig.Role.MEMBER, hau.store().config().roleOf("An Nguyễn"), "same member after the rename");
+        assertTrue(hs.data().people().stream().anyMatch(x -> x.person().equals("An Nguyễn")));
+        assertFalse(hs.data().people().stream().anyMatch(x -> x.person().equals("an")), "no ghost of the old name");
+        assertFalse(anPatterns.contains("GET /api/u/{id}/orders"), "the removal reached an: " + anPatterns);
+
+        List<TeamLog.Entry> log = TeamLog.of(hau.store().records(), hau.store().config());
+        assertTrue(log.stream().anyMatch(e -> e.kind() == TeamLog.Kind.RENAME && e.text().contains("An Nguyễn")), log.toString());
+        assertTrue(log.stream().anyMatch(e -> e.kind() == TeamLog.Kind.PATTERN && e.text().startsWith("bỏ mẫu") && e.by().equals("hau")), log.toString());
+        assertTrue(log.stream().anyMatch(e -> e.kind() == TeamLog.Kind.ACCOUNT && e.text().contains("system")), log.toString());
+        assertFalse(TeamLog.unseen(log, 0, "hau", hau.store().config()).isEmpty());
+        assertTrue(TeamLog.unseen(log, Long.MAX_VALUE, "hau", hau.store().config()).isEmpty());
+        hau.store().config().renameByPicOnly = true;
+        assertFalse(hau.store().config().canRename("An Nguyễn", "An Nguyễn"), "PIC locked names");
+        assertTrue(hau.store().config().canRename("hau", "An Nguyễn"));
+        hs.close();
+        as.close();
+    }
+
+    static final class PatternHost implements ProjectSync.Host {
+        final Path ws;
+        final List<String> patterns;
+
+        PatternHost(Path ws, List<String> patterns) {
+            this.ws = ws;
+            this.patterns = patterns;
+        }
+
+        @Override public Path workspaceDir() { return ws; }
+        @Override public void flush() { }
+        @Override public boolean applyAnswer(String qaId, QaItem.Msg msg) { return false; }
+        @Override public List<String> patterns() { return new ArrayList<>(patterns); }
+        @Override public void patternsChanged(java.util.Set<String> add, java.util.Set<String> remove) {
+            patterns.addAll(add);
+            patterns.removeAll(remove);
+        }
+    }
 }

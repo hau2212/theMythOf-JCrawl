@@ -485,6 +485,10 @@ final class ProjectTab {
         m.add(Ui.item("Gửi khách hàng (tạo vòng mới)...", Icons::send, () -> ProjectDialogs.sendClient(ui)));
         m.add(Ui.item("Nhập phản hồi của khách hàng...", Icons::upload, () -> ProjectDialogs.importClient(ui)));
         m.addSeparator();
+        m.add(Ui.item("Gợi ý gộp API (ID dạng chữ, không có Excel chuẩn)...", Icons::dup, () -> ProjectDialogs.suggestMerges(ui)));
+        m.add(Ui.item("Lấy danh sách hiện tại làm Excel chuẩn (PIC)...", t -> Icons.excel(t.fg, 13), ui.project.canManage(),
+                () -> ProjectDialogs.listAsStandard(ui)));
+        m.addSeparator();
         m.add(Ui.item("Mở Excel của tôi (cả nhóm, tự cập nhật)", t -> Icons.excel(t.fg, 13), () -> {
             Path f = ui.project.store().mirrorFile();
             if (!Files.isRegularFile(f)) {

@@ -1,9 +1,51 @@
-# theMythOf-JCrawl (Java / Montoya) - V_11.5
+# theMythOf-JCrawl (Java / Montoya) - V_11.6
 
 Burp Suite extension viết bằng **Java 21 + Montoya API**: bản viết lại toàn bộ của
 [theMythOf-PCrawl](https://github.com/hau2212/theMythOfCrawl) (bản Python / Jython) - đủ mọi chức năng,
 nhanh hơn, có lưu dữ liệu ra đĩa (workspace), **không cần Jython**, và giao diện tự thích ứng cả
 **Light / Dark theme** của Burp Suite (icon vẽ hoàn toàn bằng Java2D, không phụ thuộc emoji).
+
+## Điểm mới V_11.6
+
+Plan chi tiết: `docs/V11_6_PLAN.md`.
+
+### Chặn & gửi lên Server
+
+- **Request đang chặn -> "Gửi lên Server"**: JCrawl tự gửi qua Burp (giống gửi lại API đã xong) nên request **luôn tới server và hiện
+  trong Logger++** (tool Extensions), kể cả khi trình duyệt đã bỏ kết nối trong lúc bạn duyệt; response thật được trả lại cho trình duyệt.
+  Cách cũ (trả về Proxy Burp tự gửi) vẫn có trong Cài đặt > Gửi request; khi đó nếu sau 20 giây không có response, JCrawl gửi bù 1 lần.
+- Mỗi lần gửi ghi rõ đường đi: `qua Burp (Logger++ thấy)` / `gửi riêng (Logger++ KHÔNG thấy)`. Khi "Gửi riêng" đang bật, thanh trên có chip
+  cảnh báo (bấm để tắt). Nút **Kiểm tra Logger++** gửi 1 GET vô hại `?jcrawl-check=...` để tìm trong Logger++.
+- **Phạm vi chặn thêm** (Chặn > Bước 1b): **Trong Scope của Burp**, **danh sách host / domain** (`*.shop.vn`, `api.x.com:8443`), **Loại trừ**
+  (không bao giờ chặn), **Chỉ path** (`/api/*`, `/admin/**`), **Chỉ API trong file Excel chuẩn**. Phần "Thử với 1 request" cho biết vì sao.
+
+### Excel chuẩn & cây
+
+- **Cùng 1 dòng Excel trên cùng host = 1 API**: `/api/a/{id}/c/{id}` với ID bất kỳ (số, chữ, uuid), có tiền tố (`/v2/...`, `/tenant/55/...`)
+  hay query khác vẫn là 1 API; **khác host luôn tách riêng**. Tải / đổi / bỏ Excel thì JCrawl tự gộp lại (hoặc tách lại) các API đã bắt.
+  Chuột phải API > **Vì sao là API mới / trùng?** giải thích khóa gộp và dòng Excel đã khớp.
+- **Chip Excel** trên Cây / bảng API **mở thẳng file Excel tại đúng dòng** (bản sao đã chọn sẵn dòng; file gốc giữ nguyên). Chuột phải >
+  Excel dòng N: mở file / xem trong tab Excel / chép vị trí. JCrawl giữ đường dẫn file và 1 bản trong `excel-chuan/` của dự án.
+- Chip **Q&A n**, **Lỗi n**, kết luận trên Cây bấm được, dẫn thẳng tới chỗ đó; **Alt+← / Alt+→** quay lại / tiến.
+
+### Dự án, Excel, nhóm
+
+- Nút **Dự án** trên thanh trên (thay nút Workspace): **Dự án mới...** (thư mục mới, không cho tạo trong dự án đang mở), **Mở dự án...**,
+  **Dự án gần đây**, **Workspace của dự án này** (mỗi tài khoản web 1 workspace), Tổng quan, Làm chung, Nâng cao. Project Burp chưa gắn
+  dự án thì JCrawl **hỏi** thay vì tự mở lại dự án cũ.
+- Tab **Excel** chỉ còn 4 tab: **Tổng quan** (bạn là ai, việc cần làm, số liệu, nhật ký nhóm) · **Danh sách API** (theo dự án | file Excel
+  chuẩn) · **Hỏi đáp & Khách hàng** (Q&A | vòng gửi khách) · **Báo cáo & Xuất**. Đồng đội (cũ) / Phòng LAN chuyển vào Nâng cao.
+- **Đổi tên người làm**: ai cũng tự đổi tên mình (PIC đổi được mọi người, có thể khóa); mọi máy đổi theo (`Done (an)` -> `Done (An Nguyễn)`).
+- **Nhật ký nhóm**: ai thêm / sửa / gộp tài khoản web, đổi tên, thêm / bỏ mẫu, đổi cài đặt; chấm trên nút Dự án khi có thay đổi chưa xem.
+- **Không có Excel chuẩn**: mẫu "Cùng 1 API" **đồng bộ cho cả nhóm**; **Gợi ý gộp API** (các API chỉ khác 1 đoạn path); PIC **Lấy danh sách
+  hiện tại làm Excel chuẩn** (cả nhóm tự nhận).
+
+### Hỏi khách hàng
+
+- File gửi khách có sheet **Hướng dẫn** đầu tiên và **mã vòng ẩn**. Khách trả lời qua **link OneDrive** (JCrawl tự thấy file đổi, mỗi phút)
+  hoặc **gửi lại qua mail** (Nhập file khách gửi lại... / kéo thả: JCrawl tự nhận ra vòng, kể cả khi khách đổi tên file).
+- **Vòng gửi khách hàng**: mỗi vòng 1 dòng: ngày gửi, người gửi, số câu, đã trả lời, **chờ nhận**, trạng thái; thông báo "Khách hàng đã sửa
+  vòng N: k mục mới". Mục đã nhận được nhớ, lần sau không hiện lại.
 
 ## Điểm mới V_11.5
 

@@ -276,6 +276,34 @@ public class V110ProjectTest {
         assertEquals(AccStatus.OOS, row(d, "/api/orders").cell("B").status);
         assertTrue(row(d, "/api/orders").cell("B").manualVia.startsWith("Khách hàng"));
         assertEquals("Đúng thiết kế", d.allQa().get(0).item().answer(), "the client's answer shows on the Q&A");
+
+        // V_11.6: the file opens on a guide sheet; the round tag is hidden in the original
+        assertEquals(ProjectWorkbook.GUIDE_SHEET, Xlsx.sheetNames(sent.original()).get(0));
+        assertTrue(Xlsx.readTag(sent.original()).startsWith(ClientRound.TAG_PREFIX + store.config().id + "/vong-1_"),
+                Xlsx.readTag(sent.original()));
+        // mailed back under another name: recognised by the tag
+        Path mailed = sent.dir().getParent().getParent().resolve("traloi_khach_final.xlsx");
+        Files.write(mailed, Xlsx.withTag(Files.readAllBytes(sent.shared()), Xlsx.readTag(sent.original())));
+        assertEquals(sent.dir(), ClientRound.findRound(store, mailed));
+        // no tag (an app that dropped it) but the round's file name -> still found
+        Path sameName = Files.createDirectories(sent.dir().getParent().getParent().resolve("mail")).resolve("BaoCao_Shop.xlsx");
+        Files.write(sameName, Files.readAllBytes(sent.shared()));
+        assertEquals(sent.dir(), ClientRound.findRound(store, sameName));
+        // the board: answered, waiting; after accepting, nothing waits
+        ClientRound.Status st = ClientRound.status(sent.dir(), store.config());
+        assertEquals("", st.error());
+        assertTrue(st.answered() >= 1 && st.waiting() >= 2, st.toString());
+        assertTrue(st.state().contains("chờ nhận"), st.state());
+        Path kept = ClientRound.keepReturned(sent.dir(), mailed);
+        assertTrue(kept.startsWith(sent.dir().resolve(ClientRound.RETURNED)));
+        List<ClientRound.Change> again = ClientRound.diff(sent.original(), ClientRound.latestAnswer(sent.dir()), store.config());
+        ClientRound.apply(store, again.stream().filter(c -> c.kind() != ClientRound.Kind.DELETED_ROW).toList(),
+                sent.dir().getFileName().toString(), "PIC", (id, img) -> true);
+        ClientRound.Status after = ClientRound.status(sent.dir(), store.config());
+        assertEquals(0, after.waiting(), after.toString());
+        assertTrue(ClientRound.pending(sent.dir(), again).stream().allMatch(c -> c.kind() == ClientRound.Kind.DELETED_ROW
+                || c.kind() == ClientRound.Kind.NEW_ROW || c.kind() == ClientRound.Kind.OTHER));
+        assertFalse(ClientRound.signature(sent.dir()).isEmpty());
     }
 
     @Test
