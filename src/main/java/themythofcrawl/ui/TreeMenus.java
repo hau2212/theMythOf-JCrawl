@@ -318,7 +318,11 @@ final class TreeMenus {
                     ui.selectTab(ui.excel.panel);
                     ui.excel.showProject();
                 }));
-                if (n.kind == Node.Kind.MISSING && n.payload instanceof themythofcrawl.project.ProjectData.Row r) {
+                if (n.kind == Node.Kind.MISSING && n.payload instanceof themythofcrawl.project.ProjectData.Row sr && sr.fromServer()) {
+                    m.add(Ui.item("Chép URL / path", t -> Icons.copy(t.muted), () -> Ui.copyToClipboard(sr.path)));
+                    m.add(Ui.item("Mở tab Server", Icons::upload, () -> ui.selectTab(ui.server.panel)));
+                }
+                if (n.kind == Node.Kind.MISSING && n.payload instanceof themythofcrawl.project.ProjectData.Row r && !r.fromServer()) {
                     String me = ui.project.myLetter();
                     m.add(Ui.item("Đặt OOS cho tài khoản " + me + " (ngoài phạm vi)", Icons::hide,
                             () -> ui.project.mark(r.id, me, themythofcrawl.project.AccStatus.OOS, "")));

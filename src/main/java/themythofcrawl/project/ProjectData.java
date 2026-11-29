@@ -184,6 +184,21 @@ public final class ProjectData {
             this.source = source;
         }
 
+        /** V_11.7: a line that exists only on the tracking server (shown dimmed on the tree, id "srv:..."). */
+        public static Row serverOnly(String serverId, String method, String path, String host, String branch, String note) {
+            Row r = new Row("srv:" + serverId, Source.OUTSIDE);
+            r.method = method;
+            r.path = path;
+            r.host = host;
+            r.branch = branch;
+            r.note = note;
+            return r;
+        }
+
+        public boolean fromServer() {
+            return id.startsWith("srv:");
+        }
+
         public Cell cell(String letter) {
             return cells.computeIfAbsent(letter, k -> new Cell());
         }
@@ -326,7 +341,18 @@ public final class ProjectData {
     /** Account workspaces on this machine: the family of {@code anyWorkspace} (A = root unless the meta says otherwise). */
     public static List<LocalAccount> loadLocal(Path anyWorkspace) {
         List<LocalAccount> out = new ArrayList<>();
-        List<Workspaces.Info> fam = Workspaces.family(anyWorkspace);
+        List<Workspaces.Info> fam = new ArrayList<>(Workspaces.family(anyWorkspace));
+        // V_11.7: every workspace of the project folder counts, also one created empty (no parent link)
+        java.util.Set<Path> seen = new java.util.HashSet<>();
+        for (Workspaces.Info i : fam) {
+            seen.add(i.dir().toAbsolutePath().normalize());
+        }
+        Path pd = anyWorkspace == null ? null : anyWorkspace.toAbsolutePath().normalize().getParent();
+        for (Workspaces.Info i : Workspaces.inProject(pd)) {
+            if (seen.add(i.dir().toAbsolutePath().normalize())) {
+                fam.add(i);
+            }
+        }
         Set<String> used = new LinkedHashSet<>();
         for (Workspaces.Info i : fam) {
             String l = Workspaces.metaValue(i.dir(), "letter").trim().toUpperCase(Locale.ROOT);

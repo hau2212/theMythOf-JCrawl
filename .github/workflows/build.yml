@@ -86,17 +86,16 @@ jobs:
           ## theMythOf-JCrawl \`${TAG}\` (${CHANNEL})
 
           > Phát hành **bất biến (immutable)** từ commit \`${GITHUB_SHA:0:7}\`. Mọi bản phát hành trước đó được giữ nguyên tuyệt đối, không chỉnh sửa hay ghi đè.
-          > Theo \`VERSIONING.md\`: tính năng mới trên kiến trúc 11 -> **\`V_11.6\`** (kênh stable).
+          > Theo \`VERSIONING.md\`: tính năng mới trên kiến trúc 11 -> **\`V_11.7\`** (kênh stable).
 
           ### Điểm mới trong \`${TAG}\`
 
-          1. **Gửi lên Server khi đang chặn**: JCrawl tự gửi qua Burp, luôn tới server và hiện trong Logger++; nhãn đường gửi, chip cảnh báo Gửi riêng, nút Kiểm tra Logger++.
-          2. **Phạm vi chặn**: Scope Burp, danh sách host / domain (wildcard, cổng), loại trừ, chỉ path, chỉ API trong Excel.
-          3. **Cùng dòng Excel trên cùng host = 1 API** (ID chữ / số, tiền tố, query); "Vì sao là API mới / trùng?".
-          4. **Chip Excel mở file Excel tại đúng dòng**; chip Q&A / Lỗi / kết luận dẫn thẳng tới chỗ đó; Alt+← / Alt+→.
-          5. **Dự án mới / Mở dự án / gần đây**, không tự mở lại dự án cũ; tab Excel gọn còn 4 tab.
-          6. **Đổi tên người làm** đồng bộ, **nhật ký nhóm**, mẫu Cùng 1 API đồng bộ, gợi ý gộp, lấy danh sách làm Excel chuẩn.
-          7. **Vòng gửi khách hàng**: sheet Hướng dẫn, mã vòng ẩn, tự phát hiện khách trả lời (OneDrive), nhập file gửi lại qua mail, đếm mục chờ nhận.
+          1. **Tab Server**: round trên server tracking là nguồn sự thật: tổng quan, danh sách, theo nhánh, đối chiếu (chỉ server có / chưa lên server / lệch / khớp), cần xử lý, thay đổi.
+          2. **Cài đặt server**: token chỉ trên máy này, gọi server không qua Burp; Round ID = ô Index của Logger++ (theo project Burp); chống lấy nhầm round.
+          3. **Cây**: chip Server cho từng API và dòng "API chỉ có trên server" ở đúng nhánh; chip Round trên thanh trên.
+          4. **Xuất Excel round** 12 sheet.
+          5. **Bảo vệ round**: gửi kiểm thử / GET trùng tham số mang X-JCrawl-Skip, kèm bộ lọc Logger++; nút kiểm tra bộ lọc.
+          6. **Xác nhận đã lên server** sau mỗi lần gửi; gửi lại các API chưa lên.
 
           Tải file \`${JAR}\` rồi nạp vào Burp (\`Extensions > Installed > Add > Java\`).
           EOF

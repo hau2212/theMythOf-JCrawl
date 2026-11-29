@@ -105,12 +105,12 @@ final class V36RealtimeInterceptTest {
             props.load(in);
         }
         assertEquals("11", props.getProperty("major"));
-        assertEquals("6", props.getProperty("minor"));
-        assertEquals("V_11.6", props.getProperty("releaseTag"));
-        assertEquals("11.6", props.getProperty("versionName"));
-        assertEquals("theMythOf-JCrawl_V_11.6.jar", props.getProperty("jarName"));
-        assertEquals("11.6", Extension.VERSION);
-        assertEquals("11.6", Diagnostics.VERSION);
+        assertEquals("7", props.getProperty("minor"));
+        assertEquals("V_11.7", props.getProperty("releaseTag"));
+        assertEquals("11.7", props.getProperty("versionName"));
+        assertEquals("theMythOf-JCrawl_V_11.7.jar", props.getProperty("jarName"));
+        assertEquals("11.7", Extension.VERSION);
+        assertEquals("11.7", Diagnostics.VERSION);
 
         String wf = Files.readString(Path.of(".github/workflows/build.yml"), StandardCharsets.UTF_8);
         assertTrue(wf.contains("IMMUTABLE GUARD"), "CI workflow must preserve immutable release guard");

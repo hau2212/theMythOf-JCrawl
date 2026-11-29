@@ -256,6 +256,36 @@ public final class UiPreview {
         });
         javax.swing.JTabbedPane tabs = find(ui[0].root(), javax.swing.JTabbedPane.class);
         String only = System.getProperty("only");
+        if ("server".equals(only) || "servertree".equals(only)) {
+            SwingUtilities.invokeAndWait(() -> {
+                ui[0].tracking.setConfig(themythofcrawl.server.TrackingConfig.defaults().withRound("4902"));
+                List<themythofcrawl.server.ServerItem> its = new java.util.ArrayList<>();
+                int k = 0;
+                for (themythofcrawl.model.ApiGroup g : e.groups()) {
+                    if (k++ % 3 == 2) {
+                        continue;                               // some JCrawl APIs not on the server
+                    }
+                    java.util.Map<String, Object> m = V117ServerTest.line("s" + k, "4902", g.method(), "https://" + g.host() + g.path(),
+                            g.origResult() != null && g.origResult().status() != null ? g.origResult().status() : 200,
+                            k % 2 == 0 ? "haunt60" : "khangvtm2", k % 4 == 0 ? "" : "Home -> " + g.branch().replace(" > ", " -> "), 1 + k % 3);
+                    its.add(themythofcrawl.server.ServerItem.from(m));
+                }
+                its.add(themythofcrawl.server.ServerItem.from(V117ServerTest.line("s90", "4902", "POST",
+                        "https://api.example.test/api/v1/export/report", 200, "khangvtm2", "Toppage > menu > Users", 2)));
+                its.add(themythofcrawl.server.ServerItem.from(V117ServerTest.line("s91", "4902", "GET",
+                        "https://api.example.test/api/v1/audit-log?page=2", 403, "khangvtm2", "", 1)));
+                ui[0].tracking.loadItems(its);
+                for (int i = 0; i < tabs.getTabCount(); i++) {
+                    if (tabs.getTitleAt(i).equals("server".equals(only) ? "Server" : "Cây")) {
+                        tabs.setSelectedIndex(i);
+                    }
+                }
+                ui[0].syncHeader();
+            });
+            Thread.sleep(1500);
+            shot(fr[0], out.resolve("only_" + only + ".png").toFile());
+            return;
+        }
         if ("gate".equals(only)) {
             SwingUtilities.invokeAndWait(() -> {
                 e.setProxyGate(new themythofcrawl.core.ProxyGate.Settings(true, themythofcrawl.core.ProxyGate.Scope.HOST_PATH,

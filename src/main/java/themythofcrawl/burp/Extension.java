@@ -50,7 +50,7 @@ import themythofcrawl.ui.MainPanel;
 
 /** Burp entry point (Montoya API). */
 public final class Extension implements BurpExtension {
-    public static final String VERSION = "11.6";
+    public static final String VERSION = "11.7";
 
     private static final long BRIDGE_TTL_MS = 15_000L;
     private static final Method SPOOF_METHOD = resolveStaticMethod(
@@ -183,6 +183,16 @@ public final class Extension implements BurpExtension {
                     String url = req.url();
                     Engine.ProxyInterceptOutcome outcome = engine.evaluateProxyIntercept(service, raw, url);
                     if (outcome == null || outcome.effect() == ActionInterceptRule.Effect.ALLOW) {
+                        // V_11.7 "Bảo vệ round": a browser request that would only add a duplicate line on the
+                        // tracking server (same path, other parameter values) carries the skip header
+                        String[] rl0 = Text.requestLine(raw);
+                        if (rl0 != null && engine.trackingGuard() != null) {
+                            byte[] marked = engine.guardUpload(raw, rl0[0], service, rl0[1], false);
+                            if (marked != raw) {
+                                return ProxyRequestReceivedAction.continueWith(req.withAddedHeader(Engine.SKIP_HEADER, "1"));
+                            }
+                            engine.trackingGuard().seen(rl0[0], service, rl0[1]);
+                        }
                         return ProxyRequestReceivedAction.continueWith(req);
                     }
 
@@ -211,7 +221,9 @@ public final class Extension implements BurpExtension {
                                 engine.recordGateAuditOutcome(outcome.auditSeq(), "Đã bấm Gửi lên Server");
                                 engine.log("ĐÃ GỬI LÊN SERVER [" + method + " " + path + "] từ Hàng chờ Chặn.", null);
                                 int msgId = req.messageId();
-                                byte[] fallbackBytes = Arrays.copyOf(finalBytes, finalBytes.length);
+                                byte[] fallbackBytesInit = Arrays.copyOf(finalBytes, finalBytes.length);
+                                byte[] fallbackBytes = engine.config().quietSend ? fallbackBytesInit
+                                        : engine.guardUpload(fallbackBytesInit, method, service, path, false);
                                 if (!engine.config().heldForwardViaProxy) {
                                     // V_11.6: JCrawl sends it itself through Burp's HTTP client (like a re-send of a
                                     // finished API): it always reaches the server and Logger++ (tool Extensions),
@@ -222,7 +234,12 @@ public final class Extension implements BurpExtension {
                                     byte[] respBytes = sent.response();
                                     Integer stc = respBytes == null ? null : themythofcrawl.core.HttpBytes.statusCode(respBytes);
                                     int st = stc == null ? 0 : stc;
-                                    String via = quietAll ? Engine.ROUTE_QUIET : Engine.ROUTE_BURP;
+                                    boolean skipped = !quietAll && themythofcrawl.core.HttpBytes.header(fallbackBytes, Engine.SKIP_HEADER) != null;
+                                    String via = quietAll ? Engine.ROUTE_QUIET : skipped ? Engine.ROUTE_SKIP : Engine.ROUTE_BURP;
+                                    Engine.TrackingGuard tg = engine.trackingGuard();
+                                    if (tg != null && !quietAll && respBytes != null) {
+                                        tg.sent(-1, method, service, path, !skipped);
+                                    }
                                     engine.recordGateAuditOutcome(outcome.auditSeq(), "Đã gửi lên Server " + via + " -> HTTP " + st);
                                     engine.log("ĐÃ GỬI LÊN SERVER [" + method + " " + path + "] " + via + " -> HTTP " + st
                                             + (sent.error() != null ? " (" + sent.error() + ")" : "") + ".", null);

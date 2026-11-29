@@ -48,6 +48,16 @@ public final class Workspaces {
         this.extensionFile = extensionFile;
     }
 
+    /** Burp's global preferences (this machine). */
+    public Prefs prefs() {
+        return prefs;
+    }
+
+    /** The open Burp project's own store (null when Burp has no project file). */
+    public Prefs projectPrefs() {
+        return project;
+    }
+
     /** Folder that holds theMythOfCrawl_workspace. */
     public Path root() {
         String chosen = prefs.get(PREF_ROOT);
