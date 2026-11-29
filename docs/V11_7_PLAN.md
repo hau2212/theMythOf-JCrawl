@@ -334,3 +334,13 @@ Kèm theo:
 - Cột "Server: sẽ tính / không tính" trên mỗi lần gửi.
 - JCrawl **tự kiểm tra** bộ lọc đã đặt đúng: gửi 1 request có header rồi xác nhận nó **không** xuất hiện trên server.
 - Dòng thừa đã có sẵn trên server: tab Server hiện "N dòng server = 1 API thật". Muốn xóa hoặc gộp thì cần API sửa của web tracking (giống cách A).
+
+### 21.3 Round ID = ô *Index* của Logger++ (bạn đã xác nhận)
+
+- Trong Logger++, ô *Index* (`esIndex`) được lưu **theo từng project Burp**, giống ô Filter và Delay. Nên **mỗi project Burp có round riêng**: mở project Burp khác thì Logger++ tự dùng round của project đó.
+- JCrawl làm giống vậy: round của JCrawl **gắn với project Burp đang mở** (JCrawl đã gắn project Burp với dự án JCrawl từ V_11.6), đồng thời lưu ở dự án để nhóm dùng chung.
+- JCrawl **không đọc được cài đặt của Logger++** (Burp tách riêng dữ liệu của từng extension). Vì vậy:
+  - Khi bạn nhập round trong JCrawl, JCrawl nhắc: "Logger++ > Export > Elastic > Index phải đúng là `4902`".
+  - **Tự phát hiện lệch:** sau khi gửi, nếu request có response mà sau thời gian chờ vẫn không thấy trên round của JCrawl, trong khi các request khác vẫn lên bình thường, JCrawl báo: *"Có thể Logger++ đang đẩy vào round khác (ô Index khác `4902`), hoặc bộ lọc Elastic đã loại request này"*.
+  - Lần đầu lấy một round, phần tóm tắt có dòng "API của bạn trong round này: N". Nếu N = 0 dù bạn đã crawl nhiều, JCrawl cảnh báo nhầm round.
+- Lưu ý: tên index trên Elasticsearch chỉ được viết thường. Round là số nên không ảnh hưởng.
