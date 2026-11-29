@@ -103,6 +103,12 @@ final class BugsTab {
                 + " Nhấp đúp 1 dòng để mở API."), BorderLayout.SOUTH);
     }
 
+    /** V_11.6: from a "Lỗi n" chip: the tab shows only that API's bugs. */
+    void showFor(themythofcrawl.model.ApiGroup g) {
+        search.setText(themythofcrawl.core.Text.stripQuery(g.path()));
+        reload();
+    }
+
     void refreshIfVisible() {
         if (stale && ui.isShowing(panel)) {
             reload();

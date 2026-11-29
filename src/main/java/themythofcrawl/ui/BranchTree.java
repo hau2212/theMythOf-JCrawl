@@ -51,7 +51,7 @@ import themythofcrawl.ui.kit.ThemedTree;
  * opened. Several rows can be selected (Ctrl / Shift + click).
  */
 public final class BranchTree {
-    public enum Chip { COPY, EXCEL, DUP }
+    public enum Chip { COPY, EXCEL, DUP, QA, BUG, VERDICT }
 
     /** Clicks on the copy glyph / [Excel #STT] / duplicate badge [#n/m] of an API row. */
     public interface ChipHandler {

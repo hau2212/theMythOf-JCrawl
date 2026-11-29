@@ -127,6 +127,12 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         int excelX1 = -1;
         int dupX0 = -1;
         int dupX1 = -1;
+        int qaX0 = -1;
+        int qaX1 = -1;
+        int bugX0 = -1;
+        int bugX1 = -1;
+        int verdictX0 = -1;
+        int verdictX1 = -1;
 
         void resetChips() {
             if (chips == null) {
@@ -140,6 +146,12 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             excelX1 = -1;
             dupX0 = -1;
             dupX1 = -1;
+            qaX0 = -1;
+            qaX1 = -1;
+            bugX0 = -1;
+            bugX1 = -1;
+            verdictX0 = -1;
+            verdictX1 = -1;
             copyX0 = -1;
             copyX1 = -1;
             copyIcon = null;
@@ -214,6 +226,15 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         }
         if (nl.dupX0 >= 0 && relX >= nl.dupX0 - 2 && relX <= nl.dupX1 + 2) {
             return BranchTree.Chip.DUP;
+        }
+        if (nl.qaX0 >= 0 && relX >= nl.qaX0 - 2 && relX <= nl.qaX1 + 2) {
+            return BranchTree.Chip.QA;
+        }
+        if (nl.bugX0 >= 0 && relX >= nl.bugX0 - 2 && relX <= nl.bugX1 + 2) {
+            return BranchTree.Chip.BUG;
+        }
+        if (nl.verdictX0 >= 0 && relX >= nl.verdictX0 - 2 && relX <= nl.verdictX1 + 2) {
+            return BranchTree.Chip.VERDICT;
         }
         return null;
     }
@@ -697,9 +718,12 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             AuditLevel auditLvl = Audit.level(g);
             Theme.Token at = g.results().isEmpty() ? th.orig : th.audit(auditLvl);
             Icon ic = g.results().isEmpty() ? Icons.pin(at.text(), 11) : Icons.forAudit(auditLvl, at.text());
+            nl.verdictX0 = x;
             x = addChip(th, nl, compactVerdict(summary), th.smallBoldFont, at.fill(), at.border(), at.text(), ic, true, x,
                     th.scaled(4));
+            nl.verdictX1 = x - th.scaled(4);
         }
+        x = addQaBugChips(th, nl, g, x);
         if (g.activeIdNote() != null && !g.activeIdNote().isBlank()) {
             x = addChip(th, nl, Text.shortPath(g.activeIdNote(), 22), th.smallBoldFont,
                     th.accent.fill(), th.accent.border(), th.accent.text(), null, true, x, th.scaled(4));
@@ -723,6 +747,23 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             shownTags++;
         }
         return Math.max(x, vx + th.scaled(20));
+    }
+
+    /** V_11.6: clickable Q&A and bug chips (they lead straight to the Q&A / the Lỗi tab). */
+    private int addQaBugChips(Theme th, NodeLayout nl, ApiGroup g, int x) {
+        if (!g.qa().isEmpty()) {
+            nl.qaX0 = x;
+            x = addChip(th, nl, "Q&A " + g.qa().size(), th.smallBoldFont, th.info.fill(), th.info.border(), th.info.text(),
+                    Icons.info(th.info.text(), 10), true, x, th.scaled(4));
+            nl.qaX1 = x - th.scaled(4);
+        }
+        if (g.openBugCount() > 0) {
+            nl.bugX0 = x;
+            x = addChip(th, nl, "Lỗi " + g.openBugCount(), th.smallBoldFont, th.danger.fill(), th.danger.border(), th.danger.text(),
+                    Icons.alertMark(th.danger.text(), 10), true, x, th.scaled(4));
+            nl.bugX1 = x - th.scaled(4);
+        }
+        return x;
     }
 
     private boolean lastGroupEdited;
@@ -896,9 +937,12 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         if (summary != null && !summary.isEmpty()) {
             Theme.Token at = g.results().isEmpty() ? th.orig : th.audit(auditLvl);
             Icon ic = g.results().isEmpty() ? Icons.pin(at.text(), 11) : Icons.forAudit(auditLvl, at.text());
+            nl.verdictX0 = x;
             x = addChip(th, nl, compactVerdict(summary), th.smallBoldFont,
                     at.fill(), at.border(), at.text(), ic, true, x, th.scaled(4));
+            nl.verdictX1 = x - th.scaled(4);
         }
+        x = addQaBugChips(th, nl, g, x);
 
         // Action / ID Protection status chip (when proxy-held or ID substituted/restored)
         if (g.activeIdNote() != null && !g.activeIdNote().isBlank()) {

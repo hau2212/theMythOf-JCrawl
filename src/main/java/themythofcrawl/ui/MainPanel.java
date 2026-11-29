@@ -2090,7 +2090,52 @@ public final class MainPanel {
         }
     }
 
+    // =================================================================== V_11.6: Quay lại / Tiến (Alt+Left / Alt+Right)
+    private record NavPoint(Component tab, ApiGroup group) {
+    }
+
+    private final java.util.ArrayDeque<NavPoint> navBack = new java.util.ArrayDeque<>();
+    private final java.util.ArrayDeque<NavPoint> navFwd = new java.util.ArrayDeque<>();
+
+    /** Remember where the user is before a chip takes them elsewhere. */
+    void pushNav(ApiGroup g) {
+        NavPoint p = new NavPoint(selectedTab(), g != null ? g : api == null ? null : api.currentGroup());
+        if (!navBack.isEmpty() && navBack.peekFirst().equals(p)) {
+            return;
+        }
+        navBack.addFirst(p);
+        while (navBack.size() > 50) {
+            navBack.removeLast();
+        }
+        navFwd.clear();
+    }
+
+    boolean navBack() {
+        return nav(navBack, navFwd, "Quay lại");
+    }
+
+    boolean navForward() {
+        return nav(navFwd, navBack, "Tiến");
+    }
+
+    private boolean nav(java.util.ArrayDeque<NavPoint> from, java.util.ArrayDeque<NavPoint> to, String what) {
+        NavPoint p = from.pollFirst();
+        if (p == null) {
+            flash(what + ": không còn chỗ nào");
+            return false;
+        }
+        to.addFirst(new NavPoint(selectedTab(), api == null ? null : api.currentGroup()));
+        if (p.tab() != null) {
+            selectTab(p.tab());
+        }
+        if (p.group() != null && p.tab() == api.panel) {
+            api.showGroup(p.group());
+        }
+        return true;
+    }
+
     void jumpToTarget(TargetEntry e) {
+        pushNav(null);
         selectTab(excel.panel);
         excel.select(e);
     }
@@ -2108,6 +2153,16 @@ public final class MainPanel {
     // =================================================================== global shortcuts
     private void installShortcuts() {
         registerRootShortcut("ctrl K", "tmoc.spotlight", () -> spotlight.toggle());
+        registerRootShortcut("alt LEFT", "tmoc.nav.back", () -> {
+            if (!isTextEditingFocus()) {
+                navBack();
+            }
+        });
+        registerRootShortcut("alt RIGHT", "tmoc.nav.fwd", () -> {
+            if (!isTextEditingFocus()) {
+                navForward();
+            }
+        });
         registerRootShortcut("ctrl F", "tmoc.find", () -> {
             if (spotlight.isVisible()) {
                 spotlight.close();
@@ -2279,13 +2334,29 @@ public final class MainPanel {
             case COPY -> copy(List.of(g));
             case EXCEL -> {
                 if (g.target() != null) {
-                    jumpToTarget(g.target());
+                    pushNav(g);
+                    ExcelJump.open(this, g.target());
                 }
             }
             case DUP -> {
                 if (g.dupTotal() > 1) {
+                    pushNav(g);
                     LineageDialog.showFloating(this, g);
                 }
+            }
+            case QA -> {
+                pushNav(g);
+                QaDialog.open(this, g, null);
+            }
+            case BUG -> {
+                pushNav(g);
+                selectTab(bugs.panel);
+                bugs.showFor(g);
+            }
+            case VERDICT -> {
+                pushNav(g);
+                selectTab(api.panel);
+                api.showGroup(g);
             }
             default -> { }
         }

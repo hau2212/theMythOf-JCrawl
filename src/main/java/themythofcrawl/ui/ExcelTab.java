@@ -342,7 +342,7 @@ final class ExcelTab {
                 index = sheets.indexOf(pick);
             }
             Xlsx.Sheet s = Xlsx.read(f.toPath(), index);
-            t = TargetList.fromRows(s.rows(), f.getName(), s.name());
+            t = TargetList.fromRows(s.rows(), f.getName(), s.name()).withFile(f.getAbsolutePath(), keepCopy(f), index);
         } catch (Exception e) {
             ui.error("Không đọc được file Excel: " + e.getMessage());
             return;
@@ -362,6 +362,24 @@ final class ExcelTab {
                 == JOptionPane.YES_OPTION;
         setTargetOnly(only);
         ui.selectTab(panel);
+    }
+
+    /** V_11.6: a copy of the standard Excel file in the project folder (excel-chuan/), so it still opens after a move. */
+    private String keepCopy(File f) {
+        try {
+            if (ui.project != null && ui.project.ready()) {
+                java.nio.file.Path dir = ui.project.store().dir().resolve("excel-chuan");
+                java.nio.file.Files.createDirectories(dir);
+                java.nio.file.Path dst = dir.resolve(f.getName());
+                if (!dst.toAbsolutePath().normalize().equals(f.toPath().toAbsolutePath().normalize())) {
+                    java.nio.file.Files.copy(f.toPath(), dst, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+                return dst.toAbsolutePath().toString();
+            }
+        } catch (Exception e) {
+            engine.log("Không chép được file Excel chuẩn vào thư mục dự án: " + e.getMessage(), null);
+        }
+        return "";
     }
 
     private void clear() {

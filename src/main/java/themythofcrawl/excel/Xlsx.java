@@ -213,6 +213,14 @@ public final class Xlsx {
             }
             List<List<Object>> rows = new ArrayList<>();
             for (Element row : descendants(part(z, partName), "row")) {
+                // V_11.6: rows missing from the XML (blank rows) keep their place, so index + 1 = the Excel row number
+                String rn = row.getAttribute("r");
+                if (rn.matches("\\d+")) {
+                    int want = Integer.parseInt(rn) - 1;
+                    while (rows.size() < want && rows.size() < 1_048_576) {
+                        rows.add(new ArrayList<>());
+                    }
+                }
                 List<Object> cells = new ArrayList<>();
                 int seq = 0;
                 for (Element c : children(row, "c")) {
@@ -242,6 +250,129 @@ public final class Xlsx {
             }
             return new Sheet(sheet.getAttribute("name"), rows);
         }
+    }
+
+    /**
+     * V_11.6: a copy of {@code src} that opens on sheet {@code sheetIndex} with Excel row {@code row} (1-based) selected
+     * and scrolled into view. The original file is never touched. Frozen panes are kept.
+     */
+    public static void copyAtRow(Path src, int sheetIndex, int row, Path out) throws IOException {
+        String sheetPart;
+        int count;
+        try (ZipFile z = new ZipFile(src.toFile())) {
+            List<Element> sheets = descendants(part(z, "xl/workbook.xml"), "sheet");
+            count = sheets.size();
+            if (count == 0) {
+                throw new IOException("File không có sheet nào");
+            }
+            int idx = Math.max(0, Math.min(sheetIndex, count - 1));
+            sheetIndex = idx;
+            Element sheet = sheets.get(idx);
+            String relId = sheet.getAttributeNS(NS_REL, "id");
+            if (relId.isEmpty()) {
+                relId = sheet.getAttributeNS("http://purl.oclc.org/ooxml/officeDocument/relationships", "id");
+            }
+            String target = "worksheets/sheet" + (idx + 1) + ".xml";
+            if (!relId.isEmpty() && z.getEntry("xl/_rels/workbook.xml.rels") != null) {
+                for (Element rel : descendants(part(z, "xl/_rels/workbook.xml.rels"), "Relationship")) {
+                    if (relId.equals(rel.getAttribute("Id"))) {
+                        target = rel.getAttribute("Target");
+                    }
+                }
+            }
+            sheetPart = target.startsWith("/") ? target.substring(1) : "xl/" + target;
+        }
+        int r = Math.max(1, row);
+        java.nio.file.Files.createDirectories(out.toAbsolutePath().getParent());
+        try (java.util.zip.ZipInputStream in = new java.util.zip.ZipInputStream(java.nio.file.Files.newInputStream(src));
+             java.util.zip.ZipOutputStream zo = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(out))) {
+            java.util.zip.ZipEntry e;
+            while ((e = in.getNextEntry()) != null) {
+                byte[] data = in.readAllBytes();
+                String name = e.getName();
+                if (name.equals("xl/workbook.xml")) {
+                    data = activeTab(new String(data, java.nio.charset.StandardCharsets.UTF_8), sheetIndex)
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                } else if (name.equals(sheetPart)) {
+                    data = selectRow(new String(data, java.nio.charset.StandardCharsets.UTF_8), r, true)
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                } else if (name.startsWith("xl/worksheets/") && name.endsWith(".xml")) {
+                    data = new String(data, java.nio.charset.StandardCharsets.UTF_8).replaceAll("\\stabSelected=\"(1|true)\"", "")
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                }
+                zo.putNextEntry(new java.util.zip.ZipEntry(name));
+                zo.write(data);
+                zo.closeEntry();
+            }
+        }
+    }
+
+    public static String selectRowForTest(String xml, int row) {
+        return selectRow(xml, row, true);
+    }
+
+    static String activeTab(String wb, int index) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("<(\\w+:)?workbookView\\b[^>]*?/?>").matcher(wb);
+        if (!m.find()) {
+            String view = "<bookViews><workbookView activeTab=\"" + index + "\"/></bookViews>";
+            int sheetsAt = wb.indexOf("<sheets");
+            return sheetsAt < 0 ? wb : wb.substring(0, sheetsAt) + view + wb.substring(sheetsAt);
+        }
+        String tag = m.group();
+        String t2 = tag.replaceAll("\\sactiveTab=\"\\d+\"", "").replaceAll("\\sfirstSheet=\"\\d+\"", "");
+        int cut = t2.endsWith("/>") ? t2.length() - 2 : t2.length() - 1;
+        t2 = t2.substring(0, cut) + " activeTab=\"" + index + "\"" + t2.substring(cut);
+        return wb.substring(0, m.start()) + t2 + wb.substring(m.end());
+    }
+
+    static String selectRow(String xml, int row, boolean selected) {
+        String cell = "A" + row;
+        String sq = "A" + row + ":XFD" + row;
+        java.util.regex.Matcher pane = java.util.regex.Pattern.compile("<(\\w+:)?pane\\b[^>]*/>").matcher(xml);
+        String paneTag = "";
+        String activePane = "";
+        int ySplit = 0;
+        if (pane.find() && pane.group().contains("frozen")) {
+            paneTag = pane.group();
+            java.util.regex.Matcher ap = java.util.regex.Pattern.compile("activePane=\"(\\w+)\"").matcher(paneTag);
+            activePane = ap.find() ? ap.group(1) : "bottomLeft";
+            java.util.regex.Matcher ys = java.util.regex.Pattern.compile("ySplit=\"(\\d+)").matcher(paneTag);
+            ySplit = ys.find() ? Integer.parseInt(ys.group(1)) : 0;
+            int top = Math.max(ySplit + 1, row - 4);
+            paneTag = paneTag.replaceAll("\\stopLeftCell=\"[A-Z]+\\d+\"", "");
+            paneTag = paneTag.substring(0, paneTag.length() - 2) + " topLeftCell=\"A" + top + "\"/>";
+            if (paneTag.startsWith("<x:")) {
+                paneTag = paneTag.replace("<x:pane", "<pane");
+            }
+        }
+        int top = Math.max(1, row - 4);
+        String view = "<sheetViews><sheetView" + (selected ? " tabSelected=\"1\"" : "")
+                + (paneTag.isEmpty() ? " topLeftCell=\"A" + top + "\"" : "") + " workbookViewId=\"0\">" + paneTag
+                + "<selection" + (activePane.isEmpty() ? "" : " pane=\"" + activePane + "\"") + " activeCell=\"" + cell
+                + "\" sqref=\"" + sq + "\"/></sheetView></sheetViews>";
+        java.util.regex.Matcher sv = java.util.regex.Pattern.compile("<sheetViews\\b[^>]*?(/>|>.*?</sheetViews>)",
+                java.util.regex.Pattern.DOTALL).matcher(xml);
+        if (sv.find()) {
+            return xml.substring(0, sv.start()) + view + xml.substring(sv.end());
+        }
+        // sheetViews comes after sheetPr and dimension
+        int at = -1;
+        for (String after : new String[] {"<dimension", "<sheetPr"}) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(after)
+                    + "\\b[^>]*?(/>|>.*?</" + after.substring(1) + ">)", java.util.regex.Pattern.DOTALL).matcher(xml);
+            if (m.find()) {
+                at = m.end();
+                break;
+            }
+        }
+        if (at < 0) {
+            java.util.regex.Matcher ws = java.util.regex.Pattern.compile("<worksheet\\b[^>]*>").matcher(xml);
+            if (!ws.find()) {
+                return xml;
+            }
+            at = ws.end();
+        }
+        return xml.substring(0, at) + view + xml.substring(at);
     }
 
     /** V_11.4: every sheet of a workbook (name + rows). */
