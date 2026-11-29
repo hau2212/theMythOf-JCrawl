@@ -325,7 +325,7 @@ final class TrackingService implements Engine.TrackingGuard {
         RoundGuard.Check ch = guard.check(System.currentTimeMillis(), (cfg.loggerDelaySec() + 15) * 1000L);
         for (RoundGuard.Pending p : ch.arrived()) {
             confirmations.put(p.urlKey(), "đã lên server");
-            ui.engine.log("Đã lên server ✓ " + p.label(), null);
+            ui.engine.log("Đã lên server " + p.label(), null);
         }
         for (RoundGuard.Pending p : ch.missing()) {
             confirmations.put(p.urlKey(), "chưa thấy trên server");

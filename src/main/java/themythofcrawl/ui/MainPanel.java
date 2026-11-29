@@ -156,6 +156,8 @@ public final class MainPanel {
     private final Pill skippedChip = new Pill("Bỏ qua 0", t -> t.neutral, t -> Icons.filter(t.muted, 12));
     /** V_11.6: always-visible warning while "Gửi riêng" is on (Logger++ / the logging server see nothing). */
     private final Pill quietChip = new Pill("Gửi riêng: Logger++ không thấy", t -> t.warning, t -> Icons.warn(t.warning.text(), 12));
+    /** V_11.7: "Round 4902 · 120 trên server · 118/120 của tôi" (red on error). */
+    private final Pill roundChip = new Pill("Round", t -> t.info, t -> Icons.upload(t.info.text(), 12));
     private final Pill excelChip = new Pill("Excel 0/0", t -> t.info, t -> Icons.excel(t.info.text(), 12));
     private final JLabel diagBadge = Ui.muted("");
 
@@ -202,6 +204,8 @@ public final class MainPanel {
     final AuditTab audit;
     final AccessMatrixTab matrix;
     final BugsTab bugs;
+    final TrackingService tracking;
+    final ServerTab server;
 
     public MainPanel(Engine engine, Workspaces workspaces, UiHost host, String projectId) {
         this.engine = engine;
@@ -232,6 +236,8 @@ public final class MainPanel {
         audit = new AuditTab(this);
         matrix = new AccessMatrixTab(this);
         bugs = new BugsTab(this);
+        tracking = new TrackingService(this);
+        server = new ServerTab(this, tracking);
         // V_7.0 tab groups: Cây first (where most of the work happens), reports and settings grouped
         treeViews.add(treeTab.panel, "branch");
         treeViews.add(history.panel, "time");
@@ -245,7 +251,8 @@ public final class MainPanel {
             {"Excel", excel.panel, "Xuất Excel, làm việc nhóm, đối chiếu danh sách API từ file Excel (Alt+5)"},
             {"Vai trò", roles.panel, "Tài khoản test: token / cookie / JWT của từng vai trò (Alt+6)"},
             {"Cần xử lý", audit.panel, "API mới chờ xác nhận chỗ, giữ chỗ, lần bắt trùng, hoạt động (Alt+7)"},
-            {"Cài đặt", settingsTabs, "Cấu hình và hoạt động của app (Alt+8)"}};
+            {"Cài đặt", settingsTabs, "Cấu hình và hoạt động của app (Alt+8)"},
+            {"Server", server.panel, "Round trên server tracking (nguồn sự thật): đối chiếu, chưa lên server, Excel round (Alt+9)"}};
         for (Object[] x : t) {
             tabs.addTab((String) x[0], null, (Component) x[1], (String) x[2]);
         }
@@ -499,6 +506,7 @@ public final class MainPanel {
     public void dispose() {
         watching = false;
         project.close();
+        tracking.close();
         timer.stop();
         if (clickLog != null) {
             try {
@@ -842,6 +850,12 @@ public final class MainPanel {
             syncHeader();
             flash("Đã tắt Gửi riêng: từ giờ JCrawl gửi qua Burp (Logger++ thấy).");
         });
+        roundChip.setAlignmentY(Component.CENTER_ALIGNMENT);
+        roundChip.setPadding(1, 7, 1, 7);
+        roundChip.setVisible(false);
+        roundChip.onClick(() -> selectTab(server.panel));
+        headerRightFull.add(roundChip);
+        headerRightFull.add(Box.createHorizontalStrut(2));
         headerRightFull.add(quietChip);
         headerRightFull.add(Box.createHorizontalStrut(2));
         headerRightFull.add(status);
@@ -1193,6 +1207,16 @@ public final class MainPanel {
                 + (unseen > 0 ? " · " + unseen + " thay đổi mới của nhóm" : "") + " | " + diag + " | " + engine.workspaceLocation());
 
         quietChip.setVisible(engine.config().quietSend);
+        if (tracking != null) {
+            String rc = tracking.chip();
+            roundChip.setVisible(!rc.isEmpty());
+            if (!rc.isEmpty()) {
+                String shortRc = rc.length() > 34 ? "Round " + tracking.config().round() : rc;
+                roundChip.setText(shortRc);
+                roundChip.setToken(tracking.error() ? t -> t.danger : t -> t.info);
+                roundChip.setToolTipText(rc + " · " + tracking.status() + " · bấm để mở tab Server");
+            }
+        }
         rolesChip.setText("Vai trò " + engine.roles().enabledCount() + "/" + engine.roles().count());
         branchChip.setText("Nhánh " + st.branches());
         status.setText("API " + st.apis() + " · " + st.branches() + " nhánh");
@@ -1721,6 +1745,9 @@ public final class MainPanel {
         }
         if (!b.added().isEmpty() || !b.dirty().isEmpty() || b.structure()) {
             api.apply(b);
+        }
+        if ((b.structure() || !b.added().isEmpty()) && tracking != null && tracking.result() != null) {
+            tracking.reconcile();       // V_11.7: new / moved APIs get their server state at once
         }
         if (b.structure() || !b.added().isEmpty()) {
             treeTab.stale = true;
@@ -2497,6 +2524,10 @@ public final class MainPanel {
                 pushNav(g);
                 selectTab(bugs.panel);
                 bugs.showFor(g);
+            }
+            case SERVER -> {
+                pushNav(g);
+                selectTab(server.panel);
             }
             case VERDICT -> {
                 pushNav(g);

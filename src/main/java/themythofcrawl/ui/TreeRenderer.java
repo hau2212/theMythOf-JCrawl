@@ -133,6 +133,8 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         int bugX1 = -1;
         int verdictX0 = -1;
         int verdictX1 = -1;
+        int serverX0 = -1;
+        int serverX1 = -1;
 
         void resetChips() {
             if (chips == null) {
@@ -152,6 +154,8 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             bugX1 = -1;
             verdictX0 = -1;
             verdictX1 = -1;
+            serverX0 = -1;
+            serverX1 = -1;
             copyX0 = -1;
             copyX1 = -1;
             copyIcon = null;
@@ -235,6 +239,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         }
         if (nl.verdictX0 >= 0 && relX >= nl.verdictX0 - 2 && relX <= nl.verdictX1 + 2) {
             return BranchTree.Chip.VERDICT;
+        }
+        if (nl.serverX0 >= 0 && relX >= nl.serverX0 - 2 && relX <= nl.serverX1 + 2) {
+            return BranchTree.Chip.SERVER;
         }
         return null;
     }
@@ -749,8 +756,20 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         return Math.max(x, vx + th.scaled(20));
     }
 
-    /** V_11.6: clickable Q&A and bug chips (they lead straight to the Q&A / the Lỗi tab). */
+    /** V_11.6: clickable Q&A and bug chips (they lead straight to the Q&A / the Lỗi tab). V_11.7: + the server state. */
     private int addQaBugChips(Theme th, NodeLayout nl, ApiGroup g, int x) {
+        themythofcrawl.server.Reconcile.GroupState ss = TrackingService.stateOf(g.gid());
+        if (ss != null) {
+            Theme.Token tk = switch (ss.state()) {
+                case SYNCED -> th.success;
+                case MISMATCH -> th.warning;
+                default -> th.danger;
+            };
+            nl.serverX0 = x;
+            x = addChip(th, nl, ss.chip() + (ss.vulnerable() ? " · VULN" : ""), th.smallBoldFont, tk.fill(), tk.border(), tk.text(),
+                    Icons.upload(tk.text(), 10), true, x, th.scaled(4));
+            nl.serverX1 = x - th.scaled(4);
+        }
         if (!g.qa().isEmpty()) {
             nl.qaX0 = x;
             x = addChip(th, nl, "Q&A " + g.qa().size(), th.smallBoldFont, th.info.fill(), th.info.border(), th.info.text(),

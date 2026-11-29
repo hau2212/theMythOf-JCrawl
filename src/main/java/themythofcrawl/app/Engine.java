@@ -3794,6 +3794,11 @@ public final class Engine {
         }
     }
 
+    /** V_11.7: one raw send through Burp (Logger++ sees it), used by the Logger++ filter self-check. */
+    public Bridge.Sent sendRaw(Service s, byte[] request) {
+        return bridge.send(s, request);
+    }
+
     static String withRoute(String note, String via) {
         String n = Text.nz(note).trim();
         return n.isEmpty() ? via : n + " · " + via;
