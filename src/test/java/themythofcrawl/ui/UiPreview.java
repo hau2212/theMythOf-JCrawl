@@ -256,6 +256,16 @@ public final class UiPreview {
         });
         javax.swing.JTabbedPane tabs = find(ui[0].root(), javax.swing.JTabbedPane.class);
         String only = System.getProperty("only");
+        if ("trackdlg".equals(only)) {
+            SwingUtilities.invokeLater(() -> TrackingDialog.open(ui[0], ui[0].tracking));
+            Thread.sleep(1500);
+            for (java.awt.Window w : java.awt.Window.getWindows()) {
+                if (w instanceof javax.swing.JDialog d && d.isVisible()) {
+                    shotWindow(d, out.resolve("only_trackdlg.png").toFile());
+                }
+            }
+            System.exit(0);
+        }
         if ("server".equals(only) || "servertree".equals(only)) {
             SwingUtilities.invokeAndWait(() -> {
                 ui[0].tracking.setConfig(themythofcrawl.server.TrackingConfig.defaults().withRound("4902"));
