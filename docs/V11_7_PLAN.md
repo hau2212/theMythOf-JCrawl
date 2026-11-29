@@ -294,3 +294,43 @@ Hiện chỉ có API **đọc danh sách**. Nếu server có thêm các API dư�
 9. Bật **"Bảo vệ round"** mặc định (gửi kiểm thử không lên server) có đúng ý bạn không, hay gửi kiểm thử cũng phải lên server?
 10. Tab **Server** để thành tab chính (cạnh Excel) hay tab con trong Excel?
 11. Logger++ của bạn đang đẩy lên server mỗi bao nhiêu giây?
+
+---
+
+## 21. Kết quả đọc file jar Logger++ của bạn (`LoggerPlusPlus_12_Dec_2023.jar`)
+
+Đọc bằng `javap` (có sẵn trong JDK), không chạy file jar.
+
+| Điều tìm được | Ý nghĩa cho JCrawl |
+|---|---|
+| Đây là **bản gốc của NCC Group (12/2023)**, không phải bản công ty tự sửa. Trong code không có `round`, `user`, `tracking` | `round` và `user` không do Logger++ tạo ra. Nhiều khả năng **round = tên index** bạn nhập ở ô *Index* của bộ xuất Elastic, còn **user = tài khoản Elasticsearch** (ô Username). Bạn mở Logger++ > Export > Elastic xem giúp |
+| Logger++ bắt request qua HttpHandler của Burp (mọi tool) và Proxy. Tool **Extensions bật sẵn** (`logextender` mặc định = true) | Request JCrawl gửi qua Burp **được** ghi. Nếu ai đó tắt "Log Extensions" thì sẽ không lên server |
+| Chỉ đẩy request **đã có response**. Có 2 bộ lọc: "Do not log if matches" (toàn cục) và **bộ lọc riêng của bộ xuất Elastic** (`esFilter`) | Request không có response (timeout, bị drop) **không bao giờ lên server** |
+| Đẩy theo chu kỳ `esDelay` (mặc định **5**, theo đơn vị của ô Delay), mỗi gói tối đa `elasticMaxBulkSize` (mặc định 5) | JCrawl chờ theo đúng giá trị này + 15 giây trước khi kết luận "chưa lên server" |
+| Mỗi lần đẩy là **một document mới** trên Elasticsearch (không có id cố định). Ghi lại cùng request, hoặc sửa Comment trong bảng Logger++, đều tạo thêm document | Khớp với `es_requests` có 2–3 phần tử. **Việc gộp thành 1 dòng là do server** (theo `hash`), không phải Logger++ |
+| Document là object phẳng, khóa có dạng `Nhóm.Tên` (`Request.URL`, `Request.Method`, `Response.Status`, `Request.Headers`…), chỉ gồm các trường bạn chọn ở *Exported Fields* | Biết được server nhận gì |
+| **Comment** chỉ có khi bạn **tự gõ trong bảng Logger++** (hoặc khi Logger++ ghi lỗi). Logger++ **không đọc ghi chú (annotation) của Burp** | JCrawl **không thể** tự gắn `name` thông qua Logger++ bản gốc |
+
+### 21.1 Đẩy `name` lên server: các cách còn khả thi
+
+| Cách | Cần gì | Đánh giá |
+|---|---|---|
+| **A. Gọi API sửa của web tracking** (khuyên dùng) | Bạn bắt request lúc sửa `name` trên web tracking (che token) | Chắc chắn nhất; JCrawl chỉ điền `name` khi đang trống, giữ tên đặt ban đầu |
+| **B. Header đánh dấu** | JCrawl thêm header `X-JCrawl-Name: <tên nhánh mã hóa>` vào request lần đầu; bạn bật `Request.Headers` trong *Exported Fields*; **người làm server** đọc header này làm `name` khi còn trống | Phải sửa phía server. Header cũng tới web đang test (vô hại nhưng lộ tên nhánh) |
+| **C. JCrawl tự đẩy lên Elasticsearch** đúng định dạng của Logger++ (cùng index, cùng tài khoản) | Thông tin Elastic (địa chỉ, index, tài khoản) và **1 document mẫu** để khớp 100% định dạng | JCrawl kiểm soát được mọi thứ (không trùng, không rác, thêm trường). Nhưng nếu lệch định dạng sẽ làm bẩn dữ liệu gốc, và server vẫn phải đọc trường name. Để sau |
+| Sửa và build lại Logger++ | — | Không làm (cả nhóm phải cài bản riêng) |
+
+### 21.2 Chặn GET khác giá trị tham số tạo dòng mới: làm được ngay với Logger++ bản gốc
+
+Bộ lọc riêng của bộ xuất Elastic (`esFilter`) được chạy trên từng request trước khi đẩy. Cách làm:
+
+1. Với request **sẽ tạo dòng thừa** (cùng path đã có trên server, chỉ khác giá trị tham số; và các request kiểm thử như gửi theo vai trò, đổi ID), JCrawl gắn thêm header **`X-JCrawl-Skip: 1`**.
+   - Áp dụng cho cả request JCrawl tự gửi lẫn request bạn bấm trên trình duyệt (đi qua Proxy).
+2. Bạn đặt bộ lọc Elastic trong Logger++ (một lần): `!(Request.Headers CONTAINS "X-JCrawl-Skip")`.
+3. Kết quả: request vẫn tới web và JCrawl vẫn bắt như thường, Logger++ vẫn hiện trong bảng, **nhưng không đẩy lên server**, nên không có dòng thừa.
+
+Kèm theo:
+- **Bật/tắt theo từng loại** trong JCrawl: trùng tham số / gửi theo vai trò / đổi ID / gửi thử.
+- Cột "Server: sẽ tính / không tính" trên mỗi lần gửi.
+- JCrawl **tự kiểm tra** bộ lọc đã đặt đúng: gửi 1 request có header rồi xác nhận nó **không** xuất hiện trên server.
+- Dòng thừa đã có sẵn trên server: tab Server hiện "N dòng server = 1 API thật". Muốn xóa hoặc gộp thì cần API sửa của web tracking (giống cách A).
