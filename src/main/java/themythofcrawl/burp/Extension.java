@@ -50,7 +50,7 @@ import themythofcrawl.ui.MainPanel;
 
 /** Burp entry point (Montoya API). */
 public final class Extension implements BurpExtension {
-    public static final String VERSION = "11.5";
+    public static final String VERSION = "11.6";
 
     private static final long BRIDGE_TTL_MS = 15_000L;
     private static final Method SPOOF_METHOD = resolveStaticMethod(
@@ -143,7 +143,10 @@ public final class Extension implements BurpExtension {
         try {
             FileStorage st = workspaces.start(projectId, projectName);
             engine.open(st);
-            workspaces.remember(projectId, st);
+            // V_11.6: a workspace of ANOTHER Burp project is only a guess: not linked until the user confirms it
+            if (workspaces.lastStartReason() != Workspaces.StartReason.LAST_ANY) {
+                workspaces.remember(projectId, st);
+            }
         } catch (RuntimeException e) {
             api.logging().logToError(Text.EXT_NAME + ": không mở được workspace (" + e + "), dữ liệu chỉ nằm trong bộ nhớ.");
         }
@@ -154,6 +157,7 @@ public final class Extension implements BurpExtension {
             panel[0] = new MainPanel(engine, workspaces, new MontoyaUiHost(api), projectId);
             api.userInterface().registerSuiteTab(Text.EXT_NAME, panel[0].root());
             loadLine[0] = themythofcrawl.ui.Diagnostics.loadLogLine();
+            SwingUtilities.invokeLater(() -> panel[0].askAboutGuessedProject());
         };
         try {
             SwingUtilities.invokeAndWait(build);

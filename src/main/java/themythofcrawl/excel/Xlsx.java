@@ -307,6 +307,66 @@ public final class Xlsx {
         }
     }
 
+    /**
+     * V_11.6: writes {@code tag} into the workbook's document properties (keywords), which Excel desktop and Excel
+     * Online keep when the client saves: a file sent back by mail is recognised even under another name.
+     */
+    public static byte[] withTag(byte[] xlsx, String tag) throws IOException {
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(xlsx.length + 1024);
+        boolean hadCore = false;
+        try (java.util.zip.ZipInputStream in = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(xlsx));
+             java.util.zip.ZipOutputStream zo = new java.util.zip.ZipOutputStream(bo)) {
+            java.util.zip.ZipEntry e;
+            List<String> names = new ArrayList<>();
+            List<byte[]> datas = new ArrayList<>();
+            while ((e = in.getNextEntry()) != null) {
+                names.add(e.getName());
+                datas.add(in.readAllBytes());
+            }
+            hadCore = names.contains("docProps/core.xml");
+            for (int i = 0; i < names.size(); i++) {
+                String n = names.get(i);
+                String txt = null;
+                if (n.equals("docProps/core.xml")) {
+                    txt = new String(datas.get(i), java.nio.charset.StandardCharsets.UTF_8)
+                            .replaceAll("<cp:keywords>.*?</cp:keywords>|<cp:keywords/>", "");
+                    txt = txt.replace("</cp:coreProperties>", "<cp:keywords>" + esc(tag) + "</cp:keywords></cp:coreProperties>");
+                } else if (!hadCore && n.equals("[Content_Types].xml")) {
+                    txt = new String(datas.get(i), java.nio.charset.StandardCharsets.UTF_8).replace("</Types>",
+                            "<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/></Types>");
+                } else if (!hadCore && n.equals("_rels/.rels")) {
+                    txt = new String(datas.get(i), java.nio.charset.StandardCharsets.UTF_8).replace("</Relationships>",
+                            "<Relationship Id=\"rIdCore\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/></Relationships>");
+                }
+                zo.putNextEntry(new java.util.zip.ZipEntry(n));
+                zo.write(txt == null ? datas.get(i) : txt.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                zo.closeEntry();
+            }
+            if (!hadCore) {
+                zo.putNextEntry(new java.util.zip.ZipEntry("docProps/core.xml"));
+                zo.write(("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><cp:coreProperties"
+                        + " xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\""
+                        + " xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>JCrawl</dc:title><cp:keywords>" + esc(tag)
+                        + "</cp:keywords></cp:coreProperties>").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                zo.closeEntry();
+            }
+        }
+        return bo.toByteArray();
+    }
+
+    /** The keywords written by {@link #withTag} (or "" when the file has none). */
+    public static String readTag(Path file) {
+        try (ZipFile z = new ZipFile(file.toFile())) {
+            if (z.getEntry("docProps/core.xml") == null) {
+                return "";
+            }
+            List<Element> k = descendants(part(z, "docProps/core.xml"), "keywords");
+            return k.isEmpty() ? "" : k.get(0).getTextContent().trim();
+        } catch (IOException | RuntimeException e) {
+            return "";
+        }
+    }
+
     public static String selectRowForTest(String xml, int row) {
         return selectRow(xml, row, true);
     }

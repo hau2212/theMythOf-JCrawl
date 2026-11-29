@@ -1,4 +1,4 @@
-# Plan V_11.6 — CHƯA LÀM, chờ duyệt
+# Plan V_11.6 — ĐÃ TRIỂN KHAI (xem phần "Đã làm" cuối file)
 
 > Quy tắc phiên bản: các mục dưới đây là thay đổi tính năng nên tăng MINOR thành **V_11.6**.
 > Nếu bạn coi việc dựng lại tab Excel/Workspace (mục C) là đổi kiến trúc thì đổi thành **V_12.6**.
@@ -240,3 +240,19 @@ Thứ tự làm (mỗi bước build + test):
 6. Đổi tên người: **ai cũng tự đổi tên mình** (khuyên dùng) hay chỉ PIC đổi?
 7. ~~Khách trả lời qua Google Sheet~~ — **Đã chốt: bỏ, khách chỉ dùng Microsoft** (link OneDrive hoặc file gửi mail).
 8. Phiên bản: **V_11.6** hay V_12.6?
+
+---
+
+## Đã làm (V_11.6)
+
+Đã chốt: (1) JCrawl tự gửi qua Burp · (2) khác host luôn tách · (3) chip Excel mở file tại dòng · (4) ẩn Đồng đội cũ / LAN vào Nâng cao ·
+(5) tài khoản web mới chỉ báo PIC (nhật ký + chấm) · (6) ai cũng tự đổi tên mình (PIC có thể khóa) · (7) bỏ Google Sheet cho khách ·
+(8) V_11.6.
+
+Khác với plan:
+
+- A2.2 chờ response **20 giây** (thay vì 5) để không gửi 2 lần với server chậm.
+- E4: có sheet **Hướng dẫn**; chưa khóa các cột khác / tô vàng cột trả lời (cần sửa styles của file xuất, để bản sau).
+- E5 "Hỏi lại": mở Gửi khách hàng (vòng mới) kèm hướng dẫn; chưa có chọn riêng từng câu để hỏi lại.
+- P4: dữ liệu Đồng đội (cũ) không tự chuyển; vẫn mở được ở Báo cáo & Xuất > Nâng cao.
+- Nhật ký nhóm dựng từ trạng thái hiện tại của bản ghi nhóm (một tài khoản / mẫu bị sửa nhiều lần chỉ hiện lần mới nhất + lúc tạo).

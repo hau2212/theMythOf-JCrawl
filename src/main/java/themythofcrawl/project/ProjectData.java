@@ -510,8 +510,21 @@ public final class ProjectData {
      * @param records every team record known here (may be empty)
      */
     public static ProjectData build(ProjectConfig cfg, List<LocalAccount> locals, Map<String, SyncRecord> records, String me) {
-        String who = Text.nz(me);
         Map<String, SyncRecord> recs = records == null ? Map.of() : records;
+        // V_11.6: people who renamed themselves show under their current name everywhere (cells, stats, filters)
+        cfg.applyRenameRecords(recs);
+        String who = cfg.canonical(Text.nz(me));
+        if (!cfg.renames.isEmpty()) {
+            Map<String, SyncRecord> mapped = new LinkedHashMap<>();
+            for (Map.Entry<String, SyncRecord> e : recs.entrySet()) {
+                SyncRecord r = e.getValue();
+                String o = cfg.canonical(r.owner());
+                String b = cfg.canonical(r.by());
+                mapped.put(e.getKey(), o.equals(r.owner()) && b.equals(r.by()) ? r
+                        : new SyncRecord(r.id(), r.type(), o, r.account(), r.data(), r.at(), b, r.deleted(), r.base()));
+            }
+            recs = mapped;
+        }
         // accounts: configured + local + seen in records (registered in the project settings)
         for (LocalAccount l : locals) {
             ProjectConfig.Account a = cfg.ensureAccount(l.letter(), l.name());

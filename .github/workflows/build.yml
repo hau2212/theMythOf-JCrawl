@@ -86,15 +86,17 @@ jobs:
           ## theMythOf-JCrawl \`${TAG}\` (${CHANNEL})
 
           > Phát hành **bất biến (immutable)** từ commit \`${GITHUB_SHA:0:7}\`. Mọi bản phát hành trước đó được giữ nguyên tuyệt đối, không chỉnh sửa hay ghi đè.
-          > Theo \`VERSIONING.md\`: tính năng mới trên kiến trúc 11 -> **\`V_11.5\`** (kênh stable).
+          > Theo \`VERSIONING.md\`: tính năng mới trên kiến trúc 11 -> **\`V_11.6\`** (kênh stable).
 
           ### Điểm mới trong \`${TAG}\`
 
-          1. **Đồng bộ thêm** (luôn bật): lỗi đã đánh dấu, tag, kết quả gửi lại theo vai trò; cột Lỗi đã đánh dấu / Tag / Kết quả theo vai trò; lọc "Có lỗi".
-          2. **Chia sẻ chi tiết** (mặc định tắt, PIC bật): request / response đã che token, cookie, mật khẩu + Cây của từng người; **Xem workspace đồng đội (chỉ xem)**.
-          3. **Ảnh khách hàng** dán trong file phản hồi tới đúng người tạo Q&A và Excel của mọi người.
-          4. **Thành viên** tự gửi khách hàng / nhập phản hồi cho tài khoản của mình.
-          5. **Tài khoản web dùng chung** (ai cũng sửa, đồng bộ cho cả nhóm), ô ghi người làm: Done (an), tự gộp khi cùng người đăng nhập, tự đổi chữ khi trùng, gộp / tách tay, thống kê theo người làm. Kế thừa V_11.4.
+          1. **Gửi lên Server khi đang chặn**: JCrawl tự gửi qua Burp, luôn tới server và hiện trong Logger++; nhãn đường gửi, chip cảnh báo Gửi riêng, nút Kiểm tra Logger++.
+          2. **Phạm vi chặn**: Scope Burp, danh sách host / domain (wildcard, cổng), loại trừ, chỉ path, chỉ API trong Excel.
+          3. **Cùng dòng Excel trên cùng host = 1 API** (ID chữ / số, tiền tố, query); "Vì sao là API mới / trùng?".
+          4. **Chip Excel mở file Excel tại đúng dòng**; chip Q&A / Lỗi / kết luận dẫn thẳng tới chỗ đó; Alt+← / Alt+→.
+          5. **Dự án mới / Mở dự án / gần đây**, không tự mở lại dự án cũ; tab Excel gọn còn 4 tab.
+          6. **Đổi tên người làm** đồng bộ, **nhật ký nhóm**, mẫu Cùng 1 API đồng bộ, gợi ý gộp, lấy danh sách làm Excel chuẩn.
+          7. **Vòng gửi khách hàng**: sheet Hướng dẫn, mã vòng ẩn, tự phát hiện khách trả lời (OneDrive), nhập file gửi lại qua mail, đếm mục chờ nhận.
 
           Tải file \`${JAR}\` rồi nạp vào Burp (\`Extensions > Installed > Add > Java\`).
           EOF

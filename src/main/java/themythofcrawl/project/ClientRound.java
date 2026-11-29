@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -38,10 +39,18 @@ public final class ClientRound {
         String name = Text.blank(fileName) ? "BaoCao_" + ProjectStore.safe(store.config().name) + ".xlsx" : fileName;
         Path goc = dir.resolve(ORIGINAL).resolve(name);
         Path share = dir.resolve(SHARED).resolve(name);
+        // V_11.6: the round is written inside the file, so a copy mailed back under another name is still recognised
+        String tag = tagOf(store.config().id, dir.getFileName().toString());
+        try {
+            workbook = Xlsx.withTag(workbook, tag);
+        } catch (IOException ignored) {
+            // untagged: the file name / manual pick still works
+        }
         ProjectStore.write(goc, workbook);
         ProjectStore.write(share, workbook);
         Map<String, Object> m = new LinkedHashMap<>(info == null ? Map.of() : info);
         m.put("file", name);
+        m.put("tag", tag);
         m.put("by", Text.nz(by));
         m.put("at", System.currentTimeMillis());
         ProjectStore.write(dir.resolve("vong.json"), Json.pretty(m).getBytes(StandardCharsets.UTF_8));
@@ -52,6 +61,210 @@ public final class ClientRound {
         }
         store.log(by, "round", dir.getFileName().toString(), "Gửi khách hàng: " + name);
         return new Sent(dir, goc, share);
+    }
+
+    // ------------------------------------------------------------------ V_11.6: rounds board, mailed-back files
+    public static final String TAG_PREFIX = "JCRAWL-VONG:";
+    public static final String RETURNED = "tra-loi";
+
+    public static String tagOf(String projectId, String roundDir) {
+        return TAG_PREFIX + Text.nz(projectId) + "/" + Text.nz(roundDir);
+    }
+
+    /** The round a returned file belongs to: its hidden tag, else the same file name as a round's file. Null if none. */
+    public static Path findRound(ProjectStore store, Path returned) {
+        String tag = Xlsx.readTag(returned);
+        List<Path> rounds = store.rounds();
+        if (tag.startsWith(TAG_PREFIX)) {
+            String rest = tag.substring(TAG_PREFIX.length());
+            int slash = rest.indexOf('/');
+            String pid = slash < 0 ? "" : rest.substring(0, slash);
+            String dir = slash < 0 ? rest : rest.substring(slash + 1);
+            if (pid.isEmpty() || pid.equals(store.config().id)) {
+                for (Path r : rounds) {
+                    if (r.getFileName().toString().equals(dir)) {
+                        return r;
+                    }
+                }
+            }
+            return null;
+        }
+        String fn = returned.getFileName().toString();
+        for (int i = rounds.size() - 1; i >= 0; i--) {
+            try {
+                Path o = originalFile(rounds.get(i));
+                if (o != null && o.getFileName().toString().equalsIgnoreCase(fn)) {
+                    return rounds.get(i);
+                }
+            } catch (IOException ignored) {
+                // next
+            }
+        }
+        return null;
+    }
+
+    /** Keeps a mailed-back file in the round (tra-loi/), never over the shared copy. */
+    public static Path keepReturned(Path round, Path returned) throws IOException {
+        Path dir = round.resolve(RETURNED);
+        Files.createDirectories(dir);
+        String stamp = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(java.time.LocalDateTime.now());
+        Path dst = dir.resolve(stamp + "_" + returned.getFileName());
+        Files.copy(returned, dst, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        return dst;
+    }
+
+    /** The client's latest version of a round: the newest of the shared copy and the files mailed back. */
+    public static Path latestAnswer(Path round) throws IOException {
+        Path best = sharedFile(round);
+        long bestAt = best == null ? Long.MIN_VALUE : Files.getLastModifiedTime(best).toMillis();
+        Path dir = round.resolve(RETURNED);
+        if (Files.isDirectory(dir)) {
+            try (var st = Files.list(dir)) {
+                for (Path p : st.filter(x -> x.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".xlsx")
+                        && !x.getFileName().toString().startsWith("~$")).toList()) {
+                    long at = Files.getLastModifiedTime(p).toMillis();
+                    if (at >= bestAt) {
+                        best = p;
+                        bestAt = at;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /** "size|mtime" of the client's latest file (what the watcher compares). */
+    public static String signature(Path round) {
+        try {
+            Path p = latestAnswer(round);
+            return p == null ? "" : p.getFileName() + "|" + Files.size(p) + "|" + Files.getLastModifiedTime(p).toMillis();
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    public static String key(Change c) {
+        return c.kind() + "|" + c.sheet() + "|" + c.target() + "|" + c.column() + "|" + c.letter() + "|"
+                + (c.image() != null ? sha(c.image()).substring(0, 16) : Text.nz(c.after()));
+    }
+
+    /** Keys of the changes already accepted from a round. */
+    public static Set<String> accepted(Path round) {
+        Set<String> out = new LinkedHashSet<>();
+        Path f = round.resolve("da-nhan.json");
+        try {
+            if (Files.isRegularFile(f)) {
+                for (Object o : Json.list(Json.parseObject(Files.readString(f, StandardCharsets.UTF_8)), "keys")) {
+                    out.add(String.valueOf(o));
+                }
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // none
+        }
+        return out;
+    }
+
+    static void markAccepted(Path round, Collection<Change> cs) {
+        if (round == null || !Files.isDirectory(round)) {
+            return;
+        }
+        Set<String> keys = accepted(round);
+        for (Change c : cs) {
+            keys.add(key(c));
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("keys", new ArrayList<>(keys));
+        ProjectStore.write(round.resolve("da-nhan.json"), Json.pretty(m).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Only the changes the PIC has not accepted yet (ignored kinds: other cells / deleted rows are listed anyway). */
+    public static List<Change> pending(Path round, List<Change> all) {
+        Set<String> done = accepted(round);
+        List<Change> out = new ArrayList<>();
+        for (Change c : all) {
+            if (!done.contains(key(c))) {
+                out.add(c);
+            }
+        }
+        return out;
+    }
+
+    /** One line of the rounds board. */
+    public record Status(Path dir, String name, int number, long sentAt, String by, int questions, int answered, int waiting,
+                         int acceptedCount, boolean clientEdited, String latestFile, String error) {
+        public String state() {
+            if (!error.isEmpty()) {
+                return "Không đọc được file (" + error + ")";
+            }
+            if (waiting > 0) {
+                return "Khách đã sửa file · " + waiting + " mục chờ nhận";
+            }
+            if (acceptedCount > 0 && answered >= questions && questions > 0) {
+                return "Đã nhận hết";
+            }
+            if (acceptedCount > 0) {
+                return "Đã nhận " + acceptedCount + " mục";
+            }
+            return clientEdited ? "Khách đã mở / sửa (chưa có câu trả lời mới)" : "Chờ khách trả lời";
+        }
+    }
+
+    public static Status status(Path round, ProjectConfig cfg) {
+        String name = round.getFileName().toString();
+        int number = 0;
+        try {
+            int us = name.indexOf('_');
+            number = Integer.parseInt(name.substring(5, us < 0 ? name.length() : us));
+        } catch (RuntimeException ignored) {
+            // odd folder name
+        }
+        long sentAt = 0;
+        String by = "";
+        try {
+            Path info = round.resolve("vong.json");
+            if (Files.isRegularFile(info)) {
+                Map<String, Object> m = Json.parseObject(Files.readString(info, StandardCharsets.UTF_8));
+                sentAt = Json.num(m, "at", 0);
+                by = Json.str(m, "by", "");
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // no info
+        }
+        try {
+            Path goc = originalFile(round);
+            Path back = latestAnswer(round);
+            if (goc == null || back == null) {
+                return new Status(round, name, number, sentAt, by, 0, 0, 0, 0, false, "", "thiếu file goc/ hoặc chia-se/");
+            }
+            int questions = 0;
+            for (Xlsx.Sheet sh : Xlsx.readAll(goc)) {
+                if (!sh.rows().isEmpty() && "Mã".equals(str(sh.rows().get(0), 0))) {
+                    for (List<Object> r : sh.rows().subList(1, sh.rows().size())) {
+                        if (str(r, 0).toUpperCase(java.util.Locale.ROOT).startsWith("Q")) {
+                            questions++;
+                        }
+                    }
+                }
+            }
+            List<Change> all = diff(goc, back, cfg);
+            Set<String> answeredIds = new LinkedHashSet<>();
+            int waiting = 0;
+            Set<String> done = accepted(round);
+            for (Change c : all) {
+                if (c.kind() == Kind.ANSWER) {
+                    answeredIds.add(c.target());
+                }
+                boolean counts = c.kind() == Kind.ANSWER || c.kind() == Kind.MARK || c.kind() == Kind.NOTE || c.kind() == Kind.IMAGE;
+                if (counts && !done.contains(key(c))) {
+                    waiting++;
+                }
+            }
+            boolean edited = Files.getLastModifiedTime(back).toMillis() > sentAt + 5000 || !back.startsWith(round.resolve(SHARED));
+            return new Status(round, name, number, sentAt, by, Math.max(questions, answeredIds.size()), answeredIds.size(), waiting,
+                    done.size(), edited, back.getFileName().toString(), "");
+        } catch (IOException | RuntimeException e) {
+            return new Status(round, name, number, sentAt, by, 0, 0, 0, 0, false, "", Text.nz(e.getMessage()));
+        }
     }
 
     /** What one change means once accepted. */
@@ -249,6 +462,9 @@ public final class ClientRound {
             }
         }
         store.log(by, "round", round, "Nhận " + n + " thay đổi của khách hàng");
+        if (!Text.blank(round)) {
+            markAccepted(store.reportsDir("khach-hang").resolve(round), chosen);
+        }
         return n;
     }
 

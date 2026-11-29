@@ -608,7 +608,11 @@ final class ProjectDialogs {
                   3. Nên đặt ngày hết hạn cho link. CHỈ share file / thư mục chia-se, không share cả thư mục dự án.
                   4. Khách hàng mở link bằng Excel trên web, xem ảnh, ghi vào cột "Khách hàng trả lời", có thể dán ảnh.
 
-                Khi khách hàng trả lời xong: Báo cáo -> Nhập phản hồi của khách hàng (bản gốc trong goc/ không bao giờ bị sửa).
+                Khách gửi lại qua mail thay vì sửa trên OneDrive? Excel -> Hỏi đáp & Khách hàng -> Vòng gửi khách -> "Nhập file khách gửi lại..."
+                (JCrawl tự nhận ra vòng nhờ mã ẩn trong file, kể cả khi khách đổi tên file).
+
+                JCrawl tự kiểm file mỗi phút: khi khách trả lời sẽ có thông báo "Khách hàng đã sửa vòng ..." và bảng
+                Vòng gửi khách hiện số mục chờ nhận. Bấm vào để nhận từng mục (bản gốc trong goc/ không bao giờ bị sửa).
                 """.formatted(s.dir().getFileName()));
         how.setEditable(false);
         how.setLineWrap(true);
@@ -623,6 +627,11 @@ final class ProjectDialogs {
     }
 
     static void importClient(MainPanel ui) {
+        importClient(ui, null, null);
+    }
+
+    /** V_11.6: {@code round} / {@code file} preselect a round and a file the client mailed back. */
+    static void importClient(MainPanel ui, Path round, Path file) {
         ProjectService ps = ui.project;
         ProjectStore store = ps.store();
         List<Path> rounds = store.rounds();
@@ -630,8 +639,11 @@ final class ProjectDialogs {
         for (int i = rounds.size() - 1; i >= 0; i--) {
             pick.addItem(rounds.get(i).getFileName().toString());
         }
-        Path[] other = new Path[1];
-        JLabel otherLbl = Ui.muted("(file khách hàng sửa trong chia-se/ của vòng)");
+        if (round != null) {
+            pick.setSelectedItem(round.getFileName().toString());
+        }
+        Path[] other = {file};
+        JLabel otherLbl = Ui.muted(file != null ? file.getFileName().toString() : "(bản mới nhất của khách: chia-se/ hoặc file gửi lại)");
         JButton choose = Ui.button("Chọn file khách hàng gửi lại...", Icons::upload, "Khách hàng gửi file qua email: chọn file đó",
                 () -> {
                     JFileChooser fc = new JFileChooser();
@@ -664,7 +676,8 @@ final class ProjectDialogs {
             roundName[0] = dir.getFileName().toString();
             try {
                 Path goc = ClientRound.originalFile(dir);
-                Path back = other[0] != null ? other[0] : ClientRound.sharedFile(dir);
+                Path back = other[0] != null ? other[0] : ClientRound.latestAnswer(dir);
+                java.util.Set<String> done = ClientRound.accepted(dir);
                 if (goc == null || back == null) {
                     Ui.hint(pick, "Thiếu file trong goc/ hoặc chia-se/");
                     return;
@@ -673,9 +686,10 @@ final class ProjectDialogs {
                 changes.addAll(ClientRound.diff(goc, back, ps.config()));
                 m.setRowCount(0);
                 for (ClientRound.Change c : changes) {
-                    boolean on = c.kind() == ClientRound.Kind.ANSWER || c.kind() == ClientRound.Kind.MARK || c.kind() == ClientRound.Kind.NOTE
-                            || c.kind() == ClientRound.Kind.IMAGE;
-                    m.addRow(new Object[] {on, c.kind().label, c.sheet(), c.target(), c.column(), Text.shortPath(c.before(), 80),
+                    boolean already = done.contains(ClientRound.key(c));
+                    boolean on = !already && (c.kind() == ClientRound.Kind.ANSWER || c.kind() == ClientRound.Kind.MARK
+                            || c.kind() == ClientRound.Kind.NOTE || c.kind() == ClientRound.Kind.IMAGE);
+                    m.addRow(new Object[] {on, c.kind().label + (already ? " (đã nhận)" : ""), c.sheet(), c.target(), c.column(), Text.shortPath(c.before(), 80),
                         c.kind() == ClientRound.Kind.IMAGE ? "(ảnh " + (c.image() == null ? 0 : c.image().length / 1024) + " KB)"
                                 : Text.shortPath(c.kind() == ClientRound.Kind.DELETED_ROW ? c.describe() : c.after(), 120)});
                 }
@@ -710,6 +724,106 @@ final class ProjectDialogs {
                 body, 1060, 600);
         ref[0].setVisible(true);
         compare.run();
+    }
+
+    /** V_11.6, no standard Excel: suggests "Cùng 1 API" patterns from the team's list; chosen ones sync to everyone. */
+    static void suggestMerges(MainPanel ui) {
+        ProjectData d = ui.project.data();
+        if (d == null) {
+            return;
+        }
+        List<String[]> apis = new ArrayList<>();
+        for (ProjectData.Row r : d.listRows()) {
+            apis.add(new String[] {r.method, r.path});
+        }
+        java.util.Set<String> already = new java.util.LinkedHashSet<>(ui.engine.pathPatterns());
+        List<themythofcrawl.excel.PatternSuggest.Suggestion> sug = themythofcrawl.excel.PatternSuggest.suggest(apis, 2, already);
+        if (sug.isEmpty()) {
+            ui.info("Không thấy API nào chỉ khác nhau ở 1 đoạn path. (Đã có " + already.size() + " mẫu Cùng 1 API.)");
+            return;
+        }
+        DefaultTableModel m = new DefaultTableModel(new Object[] {"Gộp", "Mẫu", "Số dòng", "Ví dụ"}, 0) {
+            @Override
+            public Class<?> getColumnClass(int c) {
+                return c == 0 ? Boolean.class : Object.class;
+            }
+
+            @Override
+            public boolean isCellEditable(int r, int c) {
+                return c == 0;
+            }
+        };
+        for (themythofcrawl.excel.PatternSuggest.Suggestion x : sug) {
+            m.addRow(new Object[] {false, x.line(), x.paths().size(), Text.shortPath(String.join("  ·  ", x.paths()), 140)});
+        }
+        javax.swing.JTable t = new javax.swing.JTable(m);
+        Ui.widths(t, 46, 300, 70, 520);
+        JDialog[] ref = new JDialog[1];
+        JPanel body = new JPanel(new BorderLayout(0, Theme.SPACE_2));
+        body.add(MainPanel.scroll(t), BorderLayout.CENTER);
+        body.add(Ui.flow(FlowLayout.RIGHT, Ui.muted("Chỉ chọn khi đoạn {id} thật sự là ID (tên người, mã...). Mẫu được gửi cho cả nhóm."),
+                Ui.secondaryBtn("Đóng", null, () -> ref[0].dispose()),
+                Ui.accent("Gộp các mẫu đã chọn", t2 -> Icons.check(t2.accent.onSolid()), t2 -> t2.accent, () -> {
+                    int pats = 0;
+                    int moved = 0;
+                    for (int i = 0; i < sug.size(); i++) {
+                        if (Boolean.TRUE.equals(m.getValueAt(i, 0))) {
+                            moved += ui.engine.addPathPattern(sug.get(i).method(), sug.get(i).pattern());
+                            pats++;
+                        }
+                    }
+                    ui.project.syncSoon();
+                    ui.tick(true);
+                    ui.flash("Đã thêm " + pats + " mẫu Cùng 1 API (gộp " + moved + " API ở máy này; nhóm nhận ở lần đồng bộ tới)");
+                    ref[0].dispose();
+                })), BorderLayout.SOUTH);
+        ref[0] = dialog(ui, "Gợi ý gộp API", "Không có Excel chuẩn: các API chỉ khác 1 đoạn path có thể là 1 API với ID dạng chữ.",
+                body, 980, 520);
+        ref[0].setVisible(true);
+    }
+
+    /** V_11.6 (PIC): the team's current list (merged) becomes the standard Excel list for everyone. */
+    static void listAsStandard(MainPanel ui) {
+        ProjectService ps = ui.project;
+        ProjectData d = ps.data();
+        if (d == null || !ps.canManage()) {
+            ui.flash("Chỉ PIC / PIC phụ làm được việc này");
+            return;
+        }
+        List<List<Object>> rows = new ArrayList<>();
+        rows.add(List.of("STT", "PROTOCOL", "PATH", "POSITION"));
+        int n = 1;
+        for (ProjectData.Row r : d.listRows()) {
+            if (r.excluded) {
+                continue;
+            }
+            rows.add(List.of(String.valueOf(n++), r.method, r.path, Text.nz(r.branch)));
+        }
+        if (!ui.confirmDialog("Tạo Excel chuẩn từ " + (n - 1) + " API đang có trong danh sách dự án (đã gộp)?\n"
+                + "File được lưu ở excel-chuan/ trong thư mục dự án và gửi cho cả nhóm.")) {
+            return;
+        }
+        try {
+            List<Object> hdr = rows.get(0);
+            List<String> header = new ArrayList<>();
+            for (Object o : hdr) {
+                header.add(String.valueOf(o));
+            }
+            byte[] x = themythofcrawl.excel.Xlsx.write(List.of(new themythofcrawl.excel.Xlsx.OutSheet("API", header,
+                    rows.subList(1, rows.size()), new int[] {6, 10, 60, 40})));
+            Path f = ps.store().dir().resolve("excel-chuan").resolve("Danh_sach_chuan_" + ProjectStore.safe(ps.config().name) + ".xlsx");
+            ProjectStore.write(f, x);
+            themythofcrawl.excel.Xlsx.Sheet s = themythofcrawl.excel.Xlsx.read(f, 0);
+            themythofcrawl.excel.TargetList tl = themythofcrawl.excel.TargetList.fromRows(s.rows(), f.getFileName().toString(), s.name())
+                    .withFile(f.toString(), f.toString(), 0);
+            ui.engine.setTargets(tl);
+            ps.config().targetsJson = tl.toJson();
+            ps.saveConfig("Lấy danh sách hiện tại làm Excel chuẩn (" + tl.size() + " API)");
+            ui.flash("Đã tạo Excel chuẩn " + tl.size() + " API: " + f);
+            ui.tick(true);
+        } catch (IOException | RuntimeException e) {
+            ui.info("Không tạo được: " + rootMessage(e));
+        }
     }
 
     /** A screenshot the client pasted next to a Q&A of the open workspace: added to that Q&A as "Ảnh khách hàng". */

@@ -39,6 +39,10 @@ public record SyncRecord(String id, String type, String owner, String account, M
     public static final String QAIMG = "qaimg";
     /** V_11.5: one web account of the shared list ("acct:<letter>"): name, other names, merged into, fingerprints. */
     public static final String ACCT = "acct";
+    /** V_11.6: "rename:<old>" a person changed their name (from, to): every cell / stat follows. */
+    public static final String RENAME = "rename";
+    /** V_11.6: "pattern:<hash>" a "Cùng 1 API" path pattern shared by the team ("GET /api/u/{id}/orders"). */
+    public static final String PATTERN = "pattern";
 
     public SyncRecord {
         id = Text.nz(id);

@@ -731,8 +731,8 @@ public final class MainPanel {
         workspace.setIcon(Icons.themed(t -> Icons.withChevron(Icons.folder(t.fg), t.fg)));
         workspace.setHorizontalTextPosition(SwingConstants.LEADING);
         workspace.setMargin(new Insets(0, 1, 0, 1));
-        workspace.setPreferredSize(new Dimension(Theme.current().scaled(42), h24));
-        workspace.setMaximumSize(new Dimension(Theme.current().scaled(54), h24));
+        workspace.setPreferredSize(new Dimension(Theme.current().scaled(70), h24));
+        workspace.setMaximumSize(new Dimension(Theme.current().scaled(96), h24));
         workspace.addActionListener(Ui.safe(e -> workspaceMenu()));
         themythofcrawl.ui.kit.RichHoverCard.install(workspace, new themythofcrawl.ui.kit.RichHoverCard.Spec(
                 "Workspace (Phiên làm việc)",
@@ -1184,8 +1184,13 @@ public final class MainPanel {
 
         String diag = Diagnostics.summary();
         String wsName = engine.workspaceName();
-        workspace.setText(wsName.length() <= 8 ? wsName : wsName.substring(0, 7) + "..");
-        workspace.setToolTipText(diag + " | Workspace: " + engine.workspaceLocation());
+        // V_11.6: the button is the project ("Dự án"), with a dot when teammates changed something you have not seen
+        String prjName = project != null && project.ready() ? project.config().name : wsName;
+        String shown = prjName.length() <= 8 ? prjName : prjName.substring(0, 7) + "..";
+        int unseen = excel != null && excel.overview != null ? excel.overview.lastUnseen() : 0;
+        workspace.setText(unseen > 0 ? shown + " •" : shown);
+        workspace.setToolTipText("Dự án " + prjName + " · workspace (tài khoản web) " + wsName
+                + (unseen > 0 ? " · " + unseen + " thay đổi mới của nhóm" : "") + " | " + diag + " | " + engine.workspaceLocation());
 
         quietChip.setVisible(engine.config().quietSend);
         rolesChip.setText("Vai trò " + engine.roles().enabledCount() + "/" + engine.roles().count());
@@ -1420,39 +1425,75 @@ public final class MainPanel {
     // =================================================================== workspace
     private void workspaceMenu() {
         JPopupMenu m = new JPopupMenu();
-        m.add(Ui.item("Đang mở: " + engine.workspaceName() + " - " + engine.workspaceLocation(), false, () -> { }));
+        java.nio.file.Path ws = java.nio.file.Path.of(engine.workspaceLocation());
+        java.nio.file.Path prjDir = themythofcrawl.project.ProjectStore.projectDirOf(ws);
+        String prjName = project.ready() ? project.config().name : prjDir.getFileName().toString();
+        m.add(Ui.item("Dự án: " + prjName + "  ·  đang mở: " + engine.workspaceName(), false, () -> { }));
         m.addSeparator();
-        m.add(Ui.item("Tài khoản tiếp theo (workspace con, giữ cây nhánh + Excel)...", Icons::plus, () -> {
+        m.add(Ui.item("Dự án mới... (thư mục mới, tách hẳn dự án cũ)", Icons::plus, this::newProject));
+        m.add(Ui.item("Mở dự án...", Icons::folder, this::openProjectDialog));
+        JMenu recent = new JMenu("Dự án gần đây");
+        recent.setIcon(Icons.themed(t -> Icons.clock(t.fg)));
+        for (java.nio.file.Path p : workspaces.recentProjects()) {
+            if (!p.toAbsolutePath().normalize().equals(prjDir.toAbsolutePath().normalize())) {
+                recent.add(Ui.item(p.getFileName() + "   (" + p + ")", () -> openProject(p)));
+            }
+        }
+        if (recent.getItemCount() == 0) {
+            recent.add(Ui.item("(chưa có)", false, () -> { }));
+        }
+        m.add(recent);
+        m.addSeparator();
+        JMenu mine = new JMenu("Workspace của dự án này (mỗi tài khoản web 1 workspace)");
+        mine.setIcon(Icons.themed(t -> Icons.folder(t.fg)));
+        for (Workspaces.Info i : Workspaces.inProject(prjDir)) {
+            boolean cur = i.dir().toAbsolutePath().normalize().equals(ws.toAbsolutePath().normalize());
+            mine.add(Ui.item((cur ? "Đang mở: " : "") + i.name() + "  (" + i.apis() + " API)", !cur, () -> openWorkspace(workspaces.open(i.dir()))));
+        }
+        mine.addSeparator();
+        mine.add(Ui.item("+ Tài khoản web tiếp theo (giữ cây nhánh + Excel)...", Icons::plus, () -> {
             if (excel != null && excel.familyTab != null) {
                 excel.familyTab.createChild();
             }
         }));
-        m.add(Ui.item("Dự án: so sánh tài khoản, báo cáo, làm chung...", Icons::excel, () -> {
+        mine.add(Ui.item("+ Workspace trống trong dự án này...", Icons::plus, () -> {
+            String n = ask("Tên workspace mới (tài khoản web, vd staff) trong dự án " + prjName + ":", "staff");
+            if (n != null && !n.isBlank()) {
+                openWorkspace(workspaces.createIn(prjDir, prjName, n.trim()));
+            }
+        }));
+        m.add(mine);
+        m.add(Ui.item("Tổng quan dự án (việc cần làm, nhật ký nhóm)" + (excel != null && excel.overview != null
+                && excel.overview.lastUnseen() > 0 ? "   (" + excel.overview.lastUnseen() + " mới)" : ""), Icons::excel, () -> {
             selectTab(excel.panel);
-            excel.showProject();
+            excel.showOverview();
         }));
         m.add(Ui.item("Làm chung (Google Sheet, PIC, thành viên)...", t -> Icons.users(t.fg, 13), () -> TeamWizard.open(this)));
-        m.add(Ui.item("Chuyển dự án sang OneDrive / thư mục khác...", Icons::move, () -> ProjectDialogs.moveProject(this)));
-        m.add(Ui.item("Workspace mới...", Icons::plus, () -> {
-            String n = ask("Tên workspace mới (thuộc project '" + host.projectName() + "'):", "Workspace mới");
-            if (n != null && !n.isBlank()) {
-                openWorkspace(workspaces.create(host.projectName(), n.trim()));
+        m.add(Ui.item("Mở thư mục dự án", Icons::folder, () -> {
+            try {
+                Desktop.getDesktop().open(prjDir.toFile());
+            } catch (Exception e) {
+                Ui.copyToClipboard(prjDir.toString());
+                flash("Đã copy đường dẫn dự án: " + prjDir);
             }
         }));
-        JMenu open = new JMenu("Mở workspace khác");
-        open.setIcon(Icons.themed(t -> Icons.folder(t.fg)));
-        try {
-            for (Workspaces.Info i : workspaces.list()) {
-                open.add(Ui.item(i.project() + " / " + i.name() + "  (" + i.apis() + " API)", () -> openWorkspace(workspaces.open(i.dir()))));
+        m.add(Ui.item("Chuyển dự án sang OneDrive / thư mục khác...", Icons::move, () -> ProjectDialogs.moveProject(this)));
+        JMenu adv = new JMenu("Nâng cao");
+        adv.add(Ui.item("Mở workspace bất kỳ trong thư mục gốc...", Icons::folder, () -> {
+            List<Workspaces.Info> list = workspaces.list();
+            if (list.isEmpty()) {
+                info("Chưa có workspace nào trong " + workspaces.base());
+                return;
             }
-        } catch (RuntimeException e) {
-            open.add(Ui.item("(không đọc được thư mục: " + e.getMessage() + ")", false, () -> { }));
-        }
-        if (open.getItemCount() == 0) {
-            open.add(Ui.item("(chưa có)", false, () -> { }));
-        }
-        m.add(open);
-        m.add(Ui.item("Mở thư mục workspace trong máy", Icons::folder, () -> {
+            Object pick = JOptionPane.showInputDialog(Ui.ownerWindow(root), "Mở workspace:", Text.EXT_NAME, JOptionPane.QUESTION_MESSAGE,
+                    null, list.stream().map(i -> i.project() + " / " + i.name() + "  (" + i.apis() + " API)").toArray(), null);
+            if (pick != null) {
+                Workspaces.Info i = list.stream().filter(x -> (x.project() + " / " + x.name() + "  (" + x.apis() + " API)").equals(pick))
+                        .findFirst().get();
+                openWorkspace(workspaces.open(i.dir()));
+            }
+        }));
+        adv.add(Ui.item("Mở thư mục workspace đang mở", Icons::folder, () -> {
             try {
                 Desktop.getDesktop().open(new File(engine.workspaceLocation()));
             } catch (Exception e) {
@@ -1460,7 +1501,7 @@ public final class MainPanel {
                 flash("Đã copy đường dẫn workspace: " + engine.workspaceLocation());
             }
         }));
-        m.add(Ui.item("Đổi thư mục gốc (nơi tạo theMythOfCrawl_workspace)...", Icons::pin, () -> {
+        adv.add(Ui.item("Đổi thư mục gốc (nơi tạo theMythOfCrawl_workspace)...", Icons::pin, () -> {
             JFileChooser fc = new JFileChooser(workspaces.root().toFile());
             fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
             if (fc.showOpenDialog(root) == JFileChooser.APPROVE_OPTION) {
@@ -1468,7 +1509,7 @@ public final class MainPanel {
                 openWorkspace(workspaces.start(projectId, host.projectName()));
             }
         }));
-        m.add(Ui.item("Xóa một workspace khác...", t -> Icons.trash(t.danger.text()), () -> {
+        adv.add(Ui.item("Xóa một workspace khác...", t -> Icons.trash(t.danger.text()), () -> {
             List<Workspaces.Info> list = workspaces.list().stream()
                     .filter(i -> !i.dir().toAbsolutePath().toString().equals(engine.workspaceLocation())).toList();
             if (list.isEmpty()) {
@@ -1485,12 +1526,116 @@ public final class MainPanel {
                 }
             }
         }));
+        m.add(adv);
         m.show(workspace, 0, workspace.getHeight());
+    }
+
+    /** V_11.6 "Dự án mới": a NEW folder (never inside the open project), its name, the first web account. */
+    void newProject() {
+        JFileChooser fc = new JFileChooser(workspaces.root().toFile());
+        fc.setDialogTitle("Chọn (hoặc tạo) thư mục cho dự án mới - nên là thư mục trống, có thể nằm trong OneDrive");
+        fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if (fc.showOpenDialog(root) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        java.nio.file.Path dir = fc.getSelectedFile().toPath();
+        String err = newProjectProblem(dir, java.nio.file.Path.of(engine.workspaceLocation()));
+        if (err != null) {
+            info(err);
+            return;
+        }
+        String name = ask("Tên dự án:", dir.getFileName().toString());
+        if (name == null || name.isBlank()) {
+            return;
+        }
+        String acc = ask("Tài khoản web đầu tiên bạn crawl (vd system, admin):", "system");
+        if (acc == null || acc.isBlank()) {
+            return;
+        }
+        FileStorage st = workspaces.createIn(dir, name.trim(), acc.trim());
+        openWorkspace(st);
+        if (project.ready()) {
+            project.config().name = name.trim();
+            project.saveConfig("Tạo dự án " + name.trim());
+        }
+        workspaces.rememberProject(dir);
+        selectTab(excel.panel);
+        excel.showOverview();
+        flash("Đã tạo dự án " + name.trim() + " ở " + dir + " (tách hẳn dự án cũ)");
+    }
+
+    /** Why a folder cannot hold a new project (it is / is inside the open project, or already a project). */
+    static String newProjectProblem(java.nio.file.Path dir, java.nio.file.Path openWorkspace) {
+        java.nio.file.Path d = dir.toAbsolutePath().normalize();
+        java.nio.file.Path cur = themythofcrawl.project.ProjectStore.projectDirOf(openWorkspace).toAbsolutePath().normalize();
+        if (d.equals(cur) || d.startsWith(cur) && !d.equals(cur.getRoot())) {
+            return "Thư mục này là (hoặc nằm trong) dự án đang mở: " + cur + "\nChọn một thư mục khác để hai dự án không trộn vào nhau.";
+        }
+        if (java.nio.file.Files.isRegularFile(d.resolve("du-an.json")) || !Workspaces.inProject(d).isEmpty()) {
+            return "Thư mục này đã là một dự án. Dùng \"Mở dự án...\" để mở nó.";
+        }
+        if (Workspaces.info(d) != null) {
+            return "Đây là thư mục của một workspace. Chọn thư mục khác (dự án = thư mục chứa các workspace).";
+        }
+        return null;
+    }
+
+    void openProjectDialog() {
+        JFileChooser fc = new JFileChooser(workspaces.root().toFile());
+        fc.setDialogTitle("Chọn thư mục dự án (thư mục có du-an.json / chứa các workspace)");
+        fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if (fc.showOpenDialog(root) == JFileChooser.APPROVE_OPTION) {
+            openProject(fc.getSelectedFile().toPath());
+        }
+    }
+
+    /** Opens a project folder: its last used workspace (or the first one). A workspace folder opens its own project. */
+    void openProject(java.nio.file.Path dir) {
+        java.nio.file.Path d = Workspaces.info(dir) != null ? dir.toAbsolutePath().getParent() : dir;
+        List<Workspaces.Info> ws = Workspaces.inProject(d);
+        if (ws.isEmpty()) {
+            info("Không thấy workspace nào trong " + d + ".\nDùng \"Dự án mới...\" để tạo dự án ở thư mục này.");
+            return;
+        }
+        Workspaces.Info pick = ws.get(0);
+        String last = uiPrefs == null ? null : uiPrefs.get("tmoc.project.last." + d.toAbsolutePath().normalize());
+        for (Workspaces.Info i : ws) {
+            if (last != null && i.dir().toAbsolutePath().normalize().toString().equals(last)) {
+                pick = i;
+            }
+        }
+        openWorkspace(workspaces.open(pick.dir()));
+        workspaces.rememberProject(d);
+    }
+
+    /** V_11.6: Burp opened a workspace of ANOTHER Burp project (a guess): ask instead of silently reusing it. */
+    public void askAboutGuessedProject() {
+        if (workspaces.lastStartReason() != Workspaces.StartReason.LAST_ANY || java.awt.GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        String cur = engine.workspaceName() + " (" + themythofcrawl.project.ProjectStore.projectDirOf(
+                java.nio.file.Path.of(engine.workspaceLocation())) + ")";
+        Object[] opts = {"Tiếp tục dự án này", "Dự án mới...", "Mở dự án khác..."};
+        int r = JOptionPane.showOptionDialog(root, "Project Burp này chưa gắn với dự án JCrawl nào.\nĐang mở tạm workspace lần trước: " + cur
+                + "\n\nĐây có phải dự án bạn muốn làm tiếp?", Text.EXT_NAME, JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
+                null, opts, opts[0]);
+        if (r == 1) {
+            newProject();
+        } else if (r == 2) {
+            openProjectDialog();
+        } else {
+            workspaces.remember(projectId, workspaces.open(java.nio.file.Path.of(engine.workspaceLocation())));
+        }
     }
 
     private void openWorkspace(FileStorage st) {
         engine.open(st);
         workspaces.remember(projectId, st);
+        java.nio.file.Path pd = themythofcrawl.project.ProjectStore.projectDirOf(st.dir());
+        workspaces.rememberProject(pd);
+        if (uiPrefs != null) {
+            uiPrefs.set("tmoc.project.last." + pd.toAbsolutePath().normalize(), st.dir().toAbsolutePath().normalize().toString());
+        }
         FamilyTab.applyReference(this);
         project.workspaceChanged();
         api.reloadAll();
