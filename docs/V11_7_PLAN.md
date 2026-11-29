@@ -344,3 +344,18 @@ Kèm theo:
   - **Tự phát hiện lệch:** sau khi gửi, nếu request có response mà sau thời gian chờ vẫn không thấy trên round của JCrawl, trong khi các request khác vẫn lên bình thường, JCrawl báo: *"Có thể Logger++ đang đẩy vào round khác (ô Index khác `4902`), hoặc bộ lọc Elastic đã loại request này"*.
   - Lần đầu lấy một round, phần tóm tắt có dòng "API của bạn trong round này: N". Nếu N = 0 dù bạn đã crawl nhiều, JCrawl cảnh báo nhầm round.
 - Lưu ý: tên index trên Elasticsearch chỉ được viết thường. Round là số nên không ảnh hưởng.
+
+---
+
+## Đã làm (V_11.7)
+
+Đã làm: mục 2–8, 13 (tab Server), 14 (Excel round), 15 (chip Server trên Cây, dòng "chỉ có trên server", chip Round), 16 (Bảo vệ round
+bằng `X-JCrawl-Skip` cho gửi kiểm thử và GET trùng tham số, kèm nút kiểm tra bộ lọc), 17 (chờ theo Delay của Logger++), 5.3 (xác nhận
+đã lên server), 10 (sửa đồng bộ workspace trống), 21.2, 21.3.
+
+Chưa làm / để sau:
+- Đẩy `name` lên server (21.1): cần request sửa `name` của web tracking.
+- Cột "Server" trong bảng dự án và tùy chọn "chỉ tính Done khi có trên server" (bảng dự án dùng chung hệ thống cột với file Excel dự án).
+- Bảng ghép tên server ↔ người làm dùng chung cho nhóm (hiện mỗi người tự nhập "tên server của tôi").
+- Chia sẻ ảnh chụp round cho nhóm qua hub.
+- Chế độ "Trả về Proxy" (cũ) chưa gắn `X-JCrawl-Skip`.

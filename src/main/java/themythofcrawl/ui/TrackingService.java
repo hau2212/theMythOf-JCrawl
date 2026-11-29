@@ -339,6 +339,15 @@ final class TrackingService implements Engine.TrackingGuard {
         }
     }
 
+    /** Shows these lines without fetching or saving (previews / tests). */
+    void loadItems(List<ServerItem> it) {
+        apply(it, false, null);
+        fetchedAt = System.currentTimeMillis();
+        error = false;
+        status = "Round " + cfg.round() + ": " + it.size() + " API (dữ liệu mẫu)";
+        fire();
+    }
+
     void reconcile() {
         Engine e = ui.engine;
         result = Reconcile.run(cfg.round(), items, new Reconcile.Side() {

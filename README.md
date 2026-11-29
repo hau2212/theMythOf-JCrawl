@@ -1,9 +1,32 @@
-# theMythOf-JCrawl (Java / Montoya) - V_11.6
+# theMythOf-JCrawl (Java / Montoya) - V_11.7
 
 Burp Suite extension viết bằng **Java 21 + Montoya API**: bản viết lại toàn bộ của
 [theMythOf-PCrawl](https://github.com/hau2212/theMythOfCrawl) (bản Python / Jython) - đủ mọi chức năng,
 nhanh hơn, có lưu dữ liệu ra đĩa (workspace), **không cần Jython**, và giao diện tự thích ứng cả
 **Light / Dark theme** của Burp Suite (icon vẽ hoàn toàn bằng Java2D, không phụ thuộc emoji).
+
+## Điểm mới V_11.7: Server tracking (round) là nguồn sự thật
+
+Plan chi tiết: `docs/V11_7_PLAN.md`. Trên server có bao nhiêu API thì tính bấy nhiêu; JCrawl đọc round về để đối chiếu.
+
+- **Tab Server** (Alt+9): Tổng quan (tổng API trên server, theo người đẩy / host / status / ngày, độ phủ Excel chuẩn theo server),
+  Danh sách server (đúng thứ tự round), Theo nhánh (từ `name`), **Đối chiếu** (Chỉ có trên server · Chưa lên server · Lệch · Khớp),
+  Cần xử lý (chưa lên server, name trống kèm gợi ý tên nhánh, status lệch, vulnerable, dòng Excel chuẩn chưa có), Thay đổi từ lần lấy trước.
+- **Cài đặt server**: địa chỉ, đường dẫn round, header (`Authorization: Token {token}`), **token chỉ lưu trên máy này** (không đồng bộ,
+  không ghi file / log; gọi server **không qua Burp** để Logger++ không ghi lại token), **Round ID = ô Index của Logger++ > Export > Elastic**
+  (lưu theo project Burp), tên server của bạn, tự lấy lại, Logger++ đẩy mỗi N giây.
+- **Chống lấy nhầm round**: chỉ nhận số; lần đầu hiện tóm tắt round (số API, người đẩy, host, thời gian, API của bạn) để xác nhận; dòng ghi
+  round khác bị loại; cảnh báo khi host không trùng; không đi theo chuyển hướng, không gửi token sang host khác.
+- **Cây**: mỗi API có chip **Server** (xanh: đã lên · vàng: lệch status · đỏ: chưa lên server, chưa được tính; `VULN` khi server đánh dấu);
+  dòng mờ **"API chỉ có trên server"** ở đúng nhánh theo `name`. Thanh trên có chip **Round 4902**.
+- **Xuất Excel round** (`bao-cao/server/Round_<round>_<ngày>.xlsx`): Tổng quan (công thức), Danh sách server, Theo người, Theo nhánh,
+  Excel chuẩn × Server, Chưa lên server, Chỉ có trên server, Lệch, Vulnerable, Cần đặt tên, Lịch sử, Thay đổi từ lần trước.
+- **Bảo vệ round** (mặc định bật): gửi kiểm thử (vai trò khác, đổi ID, gửi hàng loạt) và GET trùng path chỉ khác giá trị tham số mang header
+  `X-JCrawl-Skip: 1`; đặt một lần trong Logger++ > Export > Elastic > Filter: `!(Request.Headers CONTAINS "X-JCrawl-Skip")` thì chúng **không
+  tạo dòng thừa** trên server. Nút **Kiểm tra bộ lọc Logger++** tự thử.
+- **Xác nhận đã lên server**: sau mỗi lần gửi được tính, JCrawl chờ (Delay của Logger++ + 15 giây), lấy lại round và báo "Đã lên server" /
+  "CHƯA thấy trên server" kèm nguyên nhân thường gặp. **Gửi lại lên server các API chưa lên** ở tab Đối chiếu.
+- Sửa: workspace tạo bằng "+ Workspace trống trong dự án" giờ cũng được đồng bộ nhóm.
 
 ## Điểm mới V_11.6
 
