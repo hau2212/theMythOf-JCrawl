@@ -166,15 +166,36 @@ public final class ProjectSync implements AutoCloseable {
             task.cancel(false);
             task = null;
         }
-        if (timer != null) {
-            timer.shutdownNow();
-            timer = null;
+        ScheduledExecutorService t = timer;
+        timer = null;
+        if (t != null) {
+            t.shutdownNow();
+            // a cycle that is running keeps writing files: wait for it (never from the sync thread itself)
+            if (!Thread.currentThread().getName().startsWith("jcrawl-project-sync")) {
+                try {
+                    t.awaitTermination(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
         }
     }
 
+    private volatile boolean closed;
+
     @Override
     public void close() {
+        closed = true;
         stop();
+        long until = System.currentTimeMillis() + 5000;
+        while (running.get() && System.currentTimeMillis() < until) {
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
         saveState();
     }
 
@@ -191,7 +212,7 @@ public final class ProjectSync implements AutoCloseable {
     }
 
     private void safeCycle() {
-        if (!running.compareAndSet(false, true)) {
+        if (closed || !running.compareAndSet(false, true)) {
             return;
         }
         try {
