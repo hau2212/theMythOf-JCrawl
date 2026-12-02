@@ -1,6 +1,5 @@
 package themythofcrawl.ui;
 
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.util.ArrayList;
@@ -8,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-import javax.swing.plaf.basic.BasicTreeUI;
 import javax.swing.tree.TreePath;
 
 import themythofcrawl.app.Engine;
@@ -20,9 +18,10 @@ import themythofcrawl.ui.theme.Theme;
 
 /**
  * V_12.8 "Màu nhánh": every branch gets one colour (its icon colour, a palette colour per big branch, or the one
- * the user picked). A coloured rail runs down from the branch's icon along everything inside it, and (style
- * "Dải màu + nền nhạt") the rows of the branch get a light tint of the same colour, so a long tree reads as
- * blocks instead of one grey list. Theme tokens keep it readable on light and dark Burp themes.
+ * the user picked). Every row of the branch shows it as a strip on the tree's left edge and (style
+ * "Dải màu + nền nhạt") a light tint of the whole row, so a long tree reads as blocks instead of one grey list.
+ * V_12.9: nothing is drawn inside the indentation (it collided with the expand arrows in Burp's own theme).
+ * Theme tokens keep it readable on light and dark Burp themes.
  */
 final class BranchColorPainter implements ThemedTree.RowDecorator {
     private final Engine engine;
@@ -40,50 +39,40 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         if (style == BranchColors.Style.OFF) {
             return;
         }
-        BranchColors.Source source = BranchColors.Source.of(c.treeColorSource);
+        Theme.Token tok = rowColor(path, BranchColors.Source.of(c.treeColorSource), tree);
+        if (tok == null) {
+            return;
+        }
+        // V_12.9: nothing is drawn inside the indentation any more (Burp's tight indent put the rails on top of the
+        // expand arrows); the colour is a strip on the tree's left edge plus, optionally, a light tint of the row
+        if (style == BranchColors.Style.RAIL_TINT) {
+            g.setColor(Theme.mix(tree.getBackground(), tok.fill(), 0.6));
+            g.fillRect(0, b.y, tree.getWidth(), b.height);
+        }
+        g.setColor(tok.base());
+        g.fillRect(0, b.y, stripWidth(tree), b.height);
+    }
+
+    /** Width of the colour strip on the tree's left edge (fits in the margin before the first expand arrow). */
+    static int stripWidth(ThemedTree tree) {
+        return Math.max(3, Theme.of(tree.getBackground(), tree.getForeground()).scaled(3));
+    }
+
+    /** The colour of a row: its own branch's, else the nearest coloured parent branch's; null = none. */
+    Theme.Token rowColor(TreePath path, BranchColors.Source source, ThemedTree tree) {
         Theme th = Theme.of(tree.getBackground(), tree.getForeground());
         Object[] nodes = path.getPath();
-        int level = nodes.length - 1;
-        int indent = indent(tree, th);
-        int railW = Math.max(2, th.scaled(3));
-        int iconCenter = th.scaled(6) + th.scaled(7);
-
-        List<int[]> rails = new ArrayList<>();
-        List<Color> railColors = new ArrayList<>();
-        Theme.Token tint = null;
-        int tintX = -1;
-        for (int i = 0; i < nodes.length; i++) {
+        for (int i = nodes.length - 1; i >= 0; i--) {
             if (!(nodes[i] instanceof Node n) || n.kind != Node.Kind.FOLDER || !(n.payload instanceof String p)) {
                 continue;
             }
             String key = BranchColors.ownColor(p, source, engine::explicitBranchColor, engine::iconColorKey,
                     q -> topColor(n, q));
-            if (key == null) {
-                continue;
+            if (key != null) {
+                return token(th, key, n.depth);
             }
-            Theme.Token tok = token(th, key, n.depth);
-            int x = b.x - (level - i) * indent + iconCenter - railW / 2;
-            boolean self = i == level;
-            if (!self) {
-                rails.add(new int[] {x, b.y, b.height});
-                railColors.add(tok.base());
-            } else if (tree.isExpanded(path) && n.getChildCount() > 0) {
-                int top = b.y + b.height * 3 / 4;
-                rails.add(new int[] {x, top, b.y + b.height - top});
-                railColors.add(tok.base());
-            }
-            tint = tok;
-            tintX = x;
         }
-        if (style == BranchColors.Style.RAIL_TINT && tint != null) {
-            g.setColor(Theme.mix(tree.getBackground(), tint.fill(), 0.6));
-            g.fillRect(Math.max(0, tintX), b.y, Math.max(0, tree.getWidth() - tintX), b.height);
-        }
-        for (int i = 0; i < rails.size(); i++) {
-            int[] r = rails.get(i);
-            g.setColor(railColors.get(i));
-            g.fillRect(r[0], r[1], railW, r[2]);
-        }
+        return null;
     }
 
     private String topColor(Node n, String path) {
@@ -118,15 +107,5 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
             return th.tokenForColorKey(null, key);
         }
         return th.tokenForColorKey(key, null);
-    }
-
-    private static int indent(ThemedTree tree, Theme th) {
-        if (tree.getUI() instanceof BasicTreeUI bui) {
-            int v = bui.getLeftChildIndent() + bui.getRightChildIndent();
-            if (v > 0) {
-                return v;
-            }
-        }
-        return th.scaled(20);
     }
 }

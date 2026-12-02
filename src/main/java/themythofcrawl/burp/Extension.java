@@ -20,7 +20,7 @@ import themythofcrawl.ui.MainPanel;
 
 /** Burp entry point (Montoya API). */
 public final class Extension implements BurpExtension {
-    public static final String VERSION = "12.8";
+    public static final String VERSION = "12.9";
 
     private static final Method SPOOF_METHOD = resolveStaticMethod(
             RequestToBeSentAction.class, "spoof", HttpResponse.class);
@@ -81,6 +81,8 @@ public final class Extension implements BurpExtension {
         }
         Engine engine = new Engine(new MontoyaBridge(api), prefs, RoleRules.INSTANCE);
         Workspaces workspaces = new Workspaces(prefs, project, safeFilename(api));
+        // V_12.9: a recent list outside Burp's settings, so removing / re-adding the jar never loses the workspace
+        workspaces.useRecentFile(Workspaces.defaultRecentFile());
         String projectId = projectId(api);
         String projectName = new MontoyaUiHost(api).projectName();
         try {

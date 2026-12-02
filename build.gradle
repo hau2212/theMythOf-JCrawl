@@ -38,6 +38,8 @@ test {
     environment 'LC_ALL', 'C.UTF-8'
     systemProperty 'sun.jnu.encoding', 'UTF-8'
     systemProperty 'file.encoding', 'UTF-8'
+    // never write the real ~/.theMythOfCrawl from a test
+    systemProperty 'jcrawl.recentFile', layout.buildDirectory.file('tmp/test-recent-workspaces.txt').get().asFile.absolutePath
     testLogging {
         events 'failed'
         exceptionFormat 'full'

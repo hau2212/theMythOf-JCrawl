@@ -24,8 +24,8 @@ public final class BranchColors {
     /** How much colour the tree shows. */
     public enum Style {
         OFF("Tắt"),
-        RAIL("Dải màu dọc theo nhánh"),
-        RAIL_TINT("Dải màu + nền nhạt");
+        RAIL("Dải màu bên trái"),
+        RAIL_TINT("Dải màu bên trái + nền nhạt");
 
         public final String label;
 

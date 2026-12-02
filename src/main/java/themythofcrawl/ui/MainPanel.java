@@ -1456,6 +1456,7 @@ public final class MainPanel {
         m.addSeparator();
         m.add(Ui.item("Dự án mới... (thư mục mới, tách hẳn dự án cũ)", Icons::plus, this::newProject));
         m.add(Ui.item("Mở dự án...", Icons::folder, this::openProjectDialog));
+        m.add(Ui.item("Tìm workspace cũ trên máy...", Icons::folder, this::findOldWorkspaces));
         JMenu recent = new JMenu("Dự án gần đây");
         recent.setIcon(Icons.themed(t -> Icons.clock(t.fg)));
         for (java.nio.file.Path p : workspaces.recentProjects()) {
@@ -1650,6 +1651,54 @@ public final class MainPanel {
         } else {
             workspaces.remember(projectId, workspaces.open(java.nio.file.Path.of(engine.workspaceLocation())));
         }
+    }
+
+    /** V_12.9: lists every JCrawl workspace found on this computer (most APIs first) and opens the chosen one. */
+    void findOldWorkspaces() {
+        flash("Đang tìm workspace JCrawl trên máy...");
+        List<java.nio.file.Path> roots = new ArrayList<>();
+        roots.add(workspaces.root());
+        for (java.nio.file.Path p : workspaces.recentProjects()) {
+            if (p.getParent() != null && p.getParent().getParent() != null) {
+                roots.add(p.getParent().getParent());
+            }
+        }
+        roots.add(java.nio.file.Path.of(System.getProperty("user.home")));
+        new javax.swing.SwingWorker<List<Workspaces.Info>, Void>() {
+            @Override
+            protected List<Workspaces.Info> doInBackground() {
+                return workspaces.findOnDisk(roots);
+            }
+
+            @Override
+            protected void done() {
+                List<Workspaces.Info> found;
+                try {
+                    found = get();
+                } catch (Exception e) {
+                    info("Không tìm được: " + e.getMessage());
+                    return;
+                }
+                if (found.isEmpty()) {
+                    info("Không thấy workspace JCrawl nào trong thư mục người dùng. Nếu bạn để jar ở ổ khác, dùng Dự án > Mở dự án...");
+                    return;
+                }
+                String[] labels = new String[found.size()];
+                for (int i = 0; i < found.size(); i++) {
+                    Workspaces.Info w = found.get(i);
+                    labels[i] = w.project() + " / " + w.name() + "  (" + w.apis() + " API)  -  " + w.dir();
+                }
+                Object pick = JOptionPane.showInputDialog(Ui.ownerWindow(root),
+                        "Tìm thấy " + found.size() + " workspace (nhiều API nhất ở trên). Chọn để mở:", Text.EXT_NAME,
+                        JOptionPane.QUESTION_MESSAGE, null, labels, labels[0]);
+                for (int i = 0; i < labels.length; i++) {
+                    if (labels[i].equals(pick)) {
+                        openWorkspace(workspaces.open(found.get(i).dir()));
+                        flash("Đã mở " + found.get(i).project() + " / " + found.get(i).name());
+                    }
+                }
+            }
+        }.execute();
     }
 
     private void openWorkspace(FileStorage st) {

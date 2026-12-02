@@ -1,9 +1,17 @@
-# theMythOf-JCrawl (Java / Montoya) - V_12.8
+# theMythOf-JCrawl (Java / Montoya) - V_12.9
 
 Burp Suite extension viết bằng **Java 21 + Montoya API**: bản viết lại toàn bộ của
 [theMythOf-PCrawl](https://github.com/hau2212/theMythOfCrawl) (bản Python / Jython) - đủ mọi chức năng,
 nhanh hơn, có lưu dữ liệu ra đĩa (workspace), **không cần Jython**, và giao diện tự thích ứng cả
 **Light / Dark theme** của Burp Suite (icon vẽ hoàn toàn bằng Java2D, không phụ thuộc emoji).
+
+## Điểm mới V_12.9
+
+- **Màu nhánh**: không còn vẽ trong phần thụt lề (trong giao diện của Burp dải màu đè lên mũi tên mở / đóng nhánh).
+  Màu giờ là 1 dải ở mép trái cây + nền nhạt cả dòng (Cài đặt > Giao diện > Màu nhánh trên cây).
+- **Tìm lại workspace**: JCrawl tự ghi danh sách workspace đã dùng ra `~/.theMythOfCrawl/recent-workspaces.txt`. Gỡ jar rồi gắn
+  lại (kể cả ở thư mục khác) mà Burp quên liên kết thì JCrawl vẫn mở workspace cũ và hỏi xác nhận.
+- **Dự án > Tìm workspace cũ trên máy...**: liệt kê mọi workspace JCrawl tìm thấy (nhiều API nhất ở trên) để mở lại.
 
 ## Điểm mới V_12.8 (đổi kiến trúc: 11 -> 12)
 

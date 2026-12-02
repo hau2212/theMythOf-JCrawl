@@ -298,6 +298,7 @@ public final class Workspaces {
         if (project != null) {
             project.set(PROJECT_LINK, d);
         }
+        rememberRecent(st.dir());
     }
 
     /** V_11.6: how {@link #start} chose the workspace (LAST_ANY = a guess the user is asked to confirm). */
@@ -309,7 +310,10 @@ public final class Workspaces {
         return lastStartReason;
     }
 
-    /** The project's linked workspace, its last one, the last one at all, else a new 'Default'. */
+    /**
+     * The project's linked workspace, its last one, the last one at all, (V_12.9) the last one in the file kept outside
+     * Burp's settings, else a new 'Default'.
+     */
     public FileStorage start(String projectId, String projectName) {
         String[] candidates = {project == null ? null : project.get(PROJECT_LINK), prefs.get(PREF_LAST + projectId),
             prefs.get(PREF_LAST_ANY)};
@@ -319,6 +323,15 @@ public final class Workspaces {
             if (c != null && !c.isBlank() && info(Paths.get(c)) != null) {
                 lastStartReason = why[i];
                 return open(Paths.get(c));
+            }
+        }
+        // Burp's settings lost the link (extension removed and added again, another machine profile...): the
+        // recent list JCrawl keeps itself still knows; the user is asked to confirm (LAST_ANY)
+        Path def0 = base().resolve(safe(projectName)).resolve("Default");
+        if (info(def0) == null) {
+            for (Path p : recentWorkspaces()) {
+                lastStartReason = StartReason.LAST_ANY;
+                return open(p);
             }
         }
         lastStartReason = StartReason.NEW;
@@ -365,6 +378,120 @@ public final class Workspaces {
     static final String PREF_RECENT = "tmoc.recentProjects";
 
     /** V_11.6: up to 6 project folders opened lately (newest first). */
+    // ------------------------------------------------------------------ V_12.9 recent list outside Burp's settings
+    private volatile Path recentFile;
+
+    /** Also keep the recent workspaces in this file (survives Burp losing the extension's settings). Null = off. */
+    public void useRecentFile(Path file) {
+        this.recentFile = file;
+    }
+
+    /** {@code ~/.theMythOfCrawl/recent-workspaces.txt} (the build's tests point {@code jcrawl.recentFile} elsewhere). */
+    public static Path defaultRecentFile() {
+        String override = System.getProperty("jcrawl.recentFile");
+        if (override != null && !override.isBlank()) {
+            return Paths.get(override);
+        }
+        return Paths.get(System.getProperty("user.home"), ".theMythOfCrawl", "recent-workspaces.txt");
+    }
+
+    /** Workspaces opened before, most recent first, that still exist. */
+    public List<Path> recentWorkspaces() {
+        List<Path> out = new ArrayList<>();
+        Path f = recentFile;
+        if (f == null || !Files.isRegularFile(f)) {
+            return out;
+        }
+        try {
+            for (String l : Files.readAllLines(f, StandardCharsets.UTF_8)) {
+                String t = l.trim();
+                if (!t.isEmpty() && info(Paths.get(t)) != null && out.stream().noneMatch(p -> p.toString().equals(t))) {
+                    out.add(Paths.get(t));
+                }
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // unreadable: nothing remembered
+        }
+        return out;
+    }
+
+    private void rememberRecent(Path dir) {
+        Path f = recentFile;
+        if (f == null || dir == null) {
+            return;
+        }
+        String d = dir.toAbsolutePath().normalize().toString();
+        List<String> keep = new ArrayList<>();
+        keep.add(d);
+        for (Path p : recentWorkspaces()) {
+            String s = p.toAbsolutePath().normalize().toString();
+            if (!s.equals(d) && keep.size() < 30) {
+                keep.add(s);
+            }
+        }
+        try {
+            Files.createDirectories(f.getParent());
+            Files.write(f, keep, StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException ignored) {
+            // best effort: Burp's settings still have the link
+        }
+    }
+
+    /**
+     * V_12.9 "Tìm workspace cũ trên máy": every workspace in a {@code theMythOfCrawl_workspace} folder found under
+     * these folders (a few levels deep, bounded), plus the recent list. Slow-ish: call it off the EDT.
+     */
+    public List<Info> findOnDisk(List<Path> roots) {
+        java.util.LinkedHashMap<String, Info> found = new java.util.LinkedHashMap<>();
+        for (Path p : recentWorkspaces()) {
+            Info i = info(p);
+            if (i != null) {
+                found.putIfAbsent(p.toAbsolutePath().normalize().toString(), i);
+            }
+        }
+        int[] budget = {4000};
+        for (Path r : roots) {
+            scan(r, 0, budget, found);
+        }
+        List<Info> out = new ArrayList<>(found.values());
+        out.sort(Comparator.comparingInt(Info::apis).reversed().thenComparing(Info::project).thenComparing(Info::name));
+        return out;
+    }
+
+    private static void scan(Path dir, int depth, int[] budget, Map<String, Info> found) {
+        if (dir == null || depth > 3 || budget[0]-- <= 0 || !Files.isDirectory(dir)) {
+            return;
+        }
+        Path base = dir.resolve(FOLDER);
+        if (Files.isDirectory(base)) {
+            try (DirectoryStream<Path> projects = Files.newDirectoryStream(base, Files::isDirectory)) {
+                for (Path p : projects) {
+                    for (Info i : inProject(p)) {
+                        found.putIfAbsent(i.dir().toAbsolutePath().normalize().toString(), i);
+                    }
+                }
+            } catch (IOException | RuntimeException ignored) {
+                // unreadable
+            }
+        }
+        if (depth == 3) {
+            return;
+        }
+        try (DirectoryStream<Path> kids = Files.newDirectoryStream(dir, k -> Files.isDirectory(k)
+                && !k.getFileName().toString().startsWith(".") && !k.getFileName().toString().equals(FOLDER)
+                && !k.getFileName().toString().equalsIgnoreCase("node_modules")
+                && !k.getFileName().toString().equalsIgnoreCase("AppData"))) {
+            for (Path k : kids) {
+                if (budget[0] <= 0) {
+                    return;
+                }
+                scan(k, depth + 1, budget, found);
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // no access
+        }
+    }
+
     public List<Path> recentProjects() {
         List<Path> out = new ArrayList<>();
         for (String l : String.valueOf(prefs.get(PREF_RECENT) == null ? "" : prefs.get(PREF_RECENT)).split("\n")) {
