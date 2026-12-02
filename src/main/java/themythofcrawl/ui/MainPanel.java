@@ -1860,16 +1860,21 @@ public final class MainPanel {
     /** V_10.4: release many held requests at once (normally, or "Gửi riêng" outside Burp / Logger++). */
     void forwardHeld(Collection<themythofcrawl.core.ProxyInterceptQueue.PendingRequest> held, boolean quiet) {
         int n = 0;
+        int late = 0;
+        var kind = quiet ? themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET
+                : themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD;
         for (var pr : new ArrayList<>(held)) {
-            if (engine.proxyQueue().resolve(pr.id(), quiet
-                    ? themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET
-                    : themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD, pr.originalRequest())) {
+            Engine.HeldRelease r = engine.releaseHeld(pr, kind, pr.originalRequest());
+            if (r == Engine.HeldRelease.RELEASED) {
                 n++;
+            } else if (r == Engine.HeldRelease.SENT_LATE) {
+                late++;
             }
         }
         syncHeader();
         tick(true);
-        flash(n == 0 ? "Không còn request nào đang chờ" : (quiet ? "Đã gửi riêng " : "Đã gửi ") + n + " request đang chờ");
+        flash(n + late == 0 ? "Không còn request nào đang chờ" : (quiet ? "Đã gửi riêng " : "Đã gửi ") + (n + late)
+                + " request đang chờ" + (late > 0 ? " (" + late + " đã hết giờ chờ, JCrawl gửi muộn)" : ""));
     }
 
     /** Push with the Repeater mode chosen in the 'Burp Repeater' menu. */
@@ -2180,9 +2185,15 @@ public final class MainPanel {
     }
 
     void renameBranchDialog(String prefix) {
-        String n = ask("Đổi tên nhánh '" + prefix + "' (tự động cập nhật toàn bộ các nhánh con bên dưới):", prefix);
+        if (prefix == null || prefix.isBlank()) {
+            return;
+        }
+        // V_12.8: compact dialog (edit the last name only, preview what follows) instead of the full path in a prompt
+        String n = RenameBranchDialog.ask(this, prefix);
         if (n != null && !n.isBlank()) {
             engine.renamePrefix(prefix, n);
+            tick(true);
+            flash("Đã đổi tên nhánh thành " + RenameBranchDialog.shortPath(n, RenameBranchDialog.SHOWN_PATH_CHARS));
         }
     }
 

@@ -109,6 +109,8 @@ final class SettingsTab {
     private final JCheckBox number = new JCheckBox("Thêm số thứ tự vai trò vào tên tab (01_, 02_ ...) nếu tên chưa có");
     private final JCheckBox branchInTab = new JCheckBox("Gắn mã Nhánh vào tên tab: [F01-G01:POST /v1/...] thay vì [G01:POST /v1/...]");
     private final JTextField pathLen = new JTextField(6);
+    /** V_12.8: minutes a request waits in "Chờ duyệt" before it is kept on the tree (unsent). */
+    private final JTextField heldWait = new JTextField(6);
     private final JCheckBox targetOnly = new JCheckBox("Chỉ bắt API có trong danh sách Excel (thay cho bộ lọc Regex)");
     private final JCheckBox targetPosition = new JCheckBox("Tự xếp API vào nhánh theo cột POSITION của file (nếu ô đó có giá trị)");
     private final JCheckBox targetPrefix = new JCheckBox("Cho phép path thực tế có thêm tiền tố phía trước (vd /api/v1 + /apt/test)");
@@ -191,7 +193,7 @@ final class SettingsTab {
                 }
             }));
         }
-        for (JTextField nf : List.of(delay, jitter, concurrency, retries, threads, pathLen)) {
+        for (JTextField nf : List.of(delay, jitter, concurrency, retries, threads, pathLen, heldWait)) {
             nf.setMinimumSize(new Dimension(76, 26));
             nf.setPreferredSize(new Dimension(92, 26));
         }
@@ -208,6 +210,7 @@ final class SettingsTab {
         retries.putClientProperty("JTextField.placeholderText", "2");
         threads.putClientProperty("JTextField.placeholderText", "8");
         pathLen.putClientProperty("JTextField.placeholderText", "36");
+        heldWait.putClientProperty("JTextField.placeholderText", "10");
         copyFormat.putClientProperty("JTextField.placeholderText", "{stt}. {path}");
         regexError.setFont(Theme.current().smallBoldFont);
 
@@ -232,6 +235,8 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
                 row(sendOriginal),
                 row(quietSend),
                 row(heldViaProxy),
+                field("Chờ duyệt tối đa (phút):", heldWait,
+                        Ui.muted("hết giờ: KHÔNG gửi, giữ request trên cây để gửi sau")),
                 pair(Ui.button("Kiểm tra Logger++", Icons::send, this::checkLogger),
                         Ui.muted("gửi 1 GET vô hại có ?jcrawl-check=... rồi tìm trong Logger++")),
                 field("Chế độ thao tác:", actionModeBox, Ui.muted("rê chuột để xem")),
@@ -417,7 +422,7 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
             @Override
             public void changedUpdate(DocumentEvent e) { validateRegexOutline(); }
         });
-        for (JTextField f : new JTextField[] {staticExt, regex, delay, jitter, concurrency, retries, threads, pathLen, copyFormat}) {
+        for (JTextField f : new JTextField[] {staticExt, regex, delay, jitter, concurrency, retries, threads, pathLen, heldWait, copyFormat}) {
             f.addActionListener(Ui.safe(e -> apply()));
             f.addFocusListener(new java.awt.event.FocusAdapter() {
                 @Override
@@ -548,6 +553,7 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
             sendOriginal.setSelected(c.autoSendOriginal);
             quietSend.setSelected(c.quietSend);
             heldViaProxy.setSelected(c.heldForwardViaProxy);
+            heldWait.setText(String.valueOf(c.heldWaitMinutes));
             actionModeBox.setSelectedIndex(c.actionMode.ordinal());
             lock2xxStrategyBox.setSelectedIndex(c.lock2xxStrategy.ordinal());
             holdActionProxyChk.setSelected(c.holdActionAtProxy);
@@ -650,6 +656,7 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
         c.autoSendOriginal = sendOriginal.isSelected();
         c.quietSend = quietSend.isSelected();
         c.heldForwardViaProxy = heldViaProxy.isSelected();
+        c.heldWaitMinutes = Math.max(1, Math.min(120, num(heldWait, c.heldWaitMinutes)));
         c.actionMode = themythofcrawl.core.ActionEngine.ActionMode.values()[Math.max(0, actionModeBox.getSelectedIndex())];
         c.lock2xxStrategy = themythofcrawl.core.ActionEngine.Lock2xxStrategy.values()[Math.max(0, lock2xxStrategyBox.getSelectedIndex())];
         c.holdActionAtProxy = holdActionProxyChk.isSelected();

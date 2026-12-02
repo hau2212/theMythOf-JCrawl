@@ -821,9 +821,10 @@ final class ApiTab {
         }
         shownHeld = null;
         heldStrip.setVisible(false);
-        engine.proxyQueue().resolve(pr.id(), kind, payload);
+        // V_12.8: say what really happened (a card left open after the wait ran out used to report a send that never went)
+        Engine.HeldRelease r = engine.releaseHeld(pr, kind, payload);
         ui.syncHeader();
-        String msg = switch (kind) {
+        String msg = r != Engine.HeldRelease.RELEASED ? Engine.releaseNote(r, kind, pr) : switch (kind) {
             case FORWARD -> "Đã gửi request #" + pr.id() + " (" + pr.method() + " " + pr.path() + ") lên Server.";
             case HOLD_AND_SPOOF -> "Đã lưu nháp request #" + pr.id() + " vào cây (không đẩy Server).";
             case DROP -> "Đã hủy (Drop) request #" + pr.id() + ".";

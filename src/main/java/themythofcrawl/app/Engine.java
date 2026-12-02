@@ -3799,6 +3799,132 @@ public final class Engine {
         return bridge.send(s, request);
     }
 
+    /** V_12.8: what happened to a request released from the gate ("Chờ duyệt"). */
+    public record ReleasedSend(Bridge.Sent sent, byte[] sentRequest, String via, int status) {
+        public byte[] response() {
+            return sent == null ? null : sent.response();
+        }
+    }
+
+    /**
+     * V_12.8: the ONE send path of a request released from the gate (Gửi lên Server / Gửi riêng, the "qua Proxy"
+     * fallback and a late send of a request whose wait ran out). Blocking: never call it on the Proxy thread or the
+     * EDT. Through Burp (Logger++ sees it) unless {@code quiet} or the global "Gửi riêng" is on; the "Bảo vệ round"
+     * skip header is added as for every JCrawl send; the result is captured like a Proxy message; every step goes
+     * to the Nhật ký so a missing request can be traced.
+     */
+    public ReleasedSend sendReleased(Service s, byte[] request, String method, String path, String url, long auditSeq,
+                                     boolean quiet, String trigger) {
+        boolean quietAll = quiet || config.quietSend;
+        byte[] copy = java.util.Arrays.copyOf(request, request.length);
+        byte[] bytes = quietAll ? copy : guardUpload(copy, method, s, path, false);
+        boolean skipped = !quietAll && HttpBytes.header(bytes, SKIP_HEADER) != null;
+        String via = quietAll ? ROUTE_QUIET : skipped ? ROUTE_SKIP : ROUTE_BURP;
+        String label = "[" + method + " " + path + "]";
+        String why = Text.blank(trigger) ? "" : " (" + trigger + ")";
+        log("ĐANG GỬI " + label + why + " " + via + " ...", null);
+        Bridge.Sent sent;
+        try {
+            sent = quietAll ? bridge.sendQuiet(s, bytes) : bridge.send(s, bytes);
+        } catch (RuntimeException e) {
+            sent = new Bridge.Sent(null, 0, String.valueOf(e.getMessage() != null ? e.getMessage() : e));
+        }
+        if (sent == null) {
+            sent = new Bridge.Sent(null, 0, "no result");
+        }
+        byte[] resp = sent.response();
+        Integer stc = resp == null ? null : HttpBytes.statusCode(resp);
+        int st = stc == null ? 0 : stc;
+        TrackingGuard tg = trackingGuard;
+        if (tg != null && !quietAll && resp != null) {
+            try {
+                tg.sent(-1, method, s, path, !skipped);
+            } catch (RuntimeException ignored) {
+                // never break a send
+            }
+        }
+        String result = resp != null ? "HTTP " + st : "KHÔNG có phản hồi";
+        recordGateAuditOutcome(auditSeq, (quietAll ? "Gửi riêng" : "Đã gửi lên Server") + why + " " + via + " -> " + result);
+        log((quietAll ? "ĐÃ GỬI RIÊNG " : "ĐÃ GỬI LÊN SERVER ") + label + why + " " + via + " -> " + result
+                + (sent.error() != null ? " (" + sent.error() + ")" : "")
+                + (sent.elapsedMs() > 0 ? " · " + sent.elapsedMs() + " ms" : "") + ".", null);
+        if (resp != null) {
+            onProxyMessage(new Message(s, bytes, resp, url));
+        }
+        return new ReleasedSend(sent, bytes, via, st);
+    }
+
+    /** V_12.8: what a button press on a held request really did (the UI never reports a send that did not happen). */
+    public enum HeldRelease {
+        /** The waiting Proxy thread got the decision. */
+        RELEASED,
+        /** Its wait had run out: JCrawl sends it now, late. */
+        SENT_LATE,
+        /** Its wait had run out: it is kept on the tree, unsent (Hủy / Lưu nháp on an expired request). */
+        KEPT_ON_TREE,
+        /** Somebody already decided (or it was already sent late): nothing was done. */
+        ALREADY_HANDLED
+    }
+
+    /** V_12.8: the one way every button releases a held request. */
+    public HeldRelease releaseHeld(ProxyInterceptQueue.PendingRequest pr, ProxyInterceptQueue.ResolutionKind kind,
+                                   byte[] payload) {
+        if (pr == null || kind == null) {
+            return HeldRelease.ALREADY_HANDLED;
+        }
+        if (proxyQueue.resolve(pr.id(), kind, payload)) {
+            return HeldRelease.RELEASED;
+        }
+        if (pr.timedOut()) {
+            if (kind == ProxyInterceptQueue.ResolutionKind.FORWARD || kind == ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET) {
+                return sendLateHeld(pr, payload, kind == ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET)
+                        ? HeldRelease.SENT_LATE : HeldRelease.ALREADY_HANDLED;
+            }
+            return HeldRelease.KEPT_ON_TREE;
+        }
+        return HeldRelease.ALREADY_HANDLED;
+    }
+
+    /** V_12.8: the sentence shown after {@link #releaseHeld}. */
+    public static String releaseNote(HeldRelease r, ProxyInterceptQueue.ResolutionKind kind,
+                                     ProxyInterceptQueue.PendingRequest pr) {
+        String what = "#" + pr.id() + " " + pr.method() + " " + Text.shortPath(pr.path(), 42);
+        return switch (r) {
+            case RELEASED -> kind.label + ": " + what;
+            case SENT_LATE -> "Request " + what + " đã hết giờ chờ (trình duyệt đã bỏ kết nối) -> JCrawl gửi muộn"
+                    + (kind == ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET ? " (gửi riêng)." : " qua Burp (Logger++ thấy).")
+                    + " Xem kết quả trong Nhật ký.";
+            case KEPT_ON_TREE -> "Request " + what + " đã hết giờ chờ trước đó: nó đang được giữ trên cây (chưa gửi), không cần làm gì thêm.";
+            case ALREADY_HANDLED -> {
+                ProxyInterceptQueue.Resolution done = pr.resolution();
+                yield "Request " + what + " đã được xử lý trước đó"
+                        + (done != null ? " (" + done.kind().label + (done.timedOut() ? ", gửi muộn rồi" : "") + ")" : "")
+                        + ": không gửi thêm lần nữa.";
+            }
+        };
+    }
+
+    /**
+     * V_12.8: "Gửi" pressed on a request whose wait ran out (the browser connection is gone, JCrawl already kept it on
+     * the tree): send it once, late, on a JCrawl send thread. False when it was not timed out or was already sent.
+     */
+    public boolean sendLateHeld(ProxyInterceptQueue.PendingRequest pr, byte[] payload, boolean quiet) {
+        if (pr == null || closed || !pr.claimLateSend()) {
+            return false;
+        }
+        byte[] bytes = payload != null && payload.length > 0 ? payload : pr.originalRequest();
+        log("Request #" + pr.id() + " [" + pr.method() + " " + pr.path() + "] đã hết giờ chờ trước khi bấm Gửi -> JCrawl gửi muộn.",
+                null);
+        try {
+            sendExec.execute(() -> safely(() -> sendReleased(pr.service(), bytes, pr.method(), pr.path(), pr.url(), 0L,
+                    quiet, "gửi muộn sau khi hết giờ chờ")));
+            return true;
+        } catch (RuntimeException rejected) {
+            log("Không xếp được lượt gửi muộn #" + pr.id() + ": " + rejected, null);
+            return false;
+        }
+    }
+
     static String withRoute(String note, String via) {
         String n = Text.nz(note).trim();
         return n.isEmpty() ? via : n + " · " + via;
