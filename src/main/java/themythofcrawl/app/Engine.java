@@ -172,6 +172,8 @@ public final class Engine {
     private Storage storage = new MemoryStorage();
     private final List<Branch> branches = new ArrayList<>();
     private final Map<String, String> pathNodeTypes = new LinkedHashMap<>();
+    /** V_12.8: colour the user picked per branch (key = Hierarchy.key(path), value = BranchColors key). */
+    private final Map<String, String> pathColors = new LinkedHashMap<>();
     private final List<GroupCluster> clusters = new ArrayList<>();
     private int nextClusterId = 1;
     private final java.util.Deque<RecentAction> recentActions = new java.util.ArrayDeque<>();
@@ -829,6 +831,13 @@ public final class Engine {
             }
             pathNodeTypes.clear();
             pathNodeTypes.putAll(updatedTypes);
+            Map<String, String> updatedColors = new LinkedHashMap<>();
+            for (Map.Entry<String, String> e : pathColors.entrySet()) {
+                String k = e.getKey();
+                updatedColors.put(Hierarchy.matchesPrefix(k, o) ? Hierarchy.key(Hierarchy.replacePrefix(k, o, n)) : k, e.getValue());
+            }
+            pathColors.clear();
+            pathColors.putAll(updatedColors);
             for (GroupCluster cl : clusters) {
                 if (Hierarchy.matchesPrefix(cl.branchPath(), o)) {
                     cl.setBranchPath(Hierarchy.replacePrefix(cl.branchPath(), o, n));
@@ -854,6 +863,7 @@ public final class Engine {
             branches.removeIf(b -> Hierarchy.matchesPrefix(b.name(), clean));
             clusters.removeIf(cl -> Hierarchy.matchesPrefix(cl.branchPath(), clean));
             pathNodeTypes.entrySet().removeIf(e -> Hierarchy.matchesPrefix(e.getKey(), clean));
+            pathColors.entrySet().removeIf(e -> Hierarchy.matchesPrefix(e.getKey(), clean));
             if (branches.isEmpty()) {
                 branches.add(new Branch(nextBranchId++, parent, null));
             }
@@ -932,6 +942,44 @@ public final class Engine {
         }
         changes.structure();
         changes.status();
+    }
+
+    // =================================================================== V_12.8 branch colours
+    /** The colour the user picked for exactly this branch (palette key, #hex or "none"), or null. */
+    public synchronized String explicitBranchColor(String path) {
+        if (Text.blank(path)) {
+            return null;
+        }
+        return pathColors.get(Hierarchy.key(path));
+    }
+
+    /** Picks a colour for a branch and everything inside it; null / blank = back to automatic. */
+    public void setBranchColor(String path, String colorKey) {
+        if (Text.blank(path)) {
+            return;
+        }
+        String key = Hierarchy.key(path);
+        String c = themythofcrawl.core.BranchColors.clean(colorKey);
+        synchronized (this) {
+            if (c == null) {
+                pathColors.remove(key);
+            } else {
+                pathColors.put(key, c);
+            }
+            stateDirty = true;
+        }
+        changes.structure();
+    }
+
+    /** The colour of a branch's icon: the node type colour, or {@code level:N} for a plain folder. */
+    public String iconColorKey(String path) {
+        NodeTypeCatalog.NodeType nt = nodeTypeOf(path);
+        if (NodeTypeCatalog.DEFAULT_ID.equals(nt.id()) && nt.monogram().isEmpty() && nt.imagePath().isEmpty()
+                && "folder".equals(nt.iconKind())) {
+            return themythofcrawl.core.BranchColors.LEVEL_PREFIX + Math.max(1, Hierarchy.depth(path));
+        }
+        String hex = nt.customHex();
+        return hex != null && !hex.isBlank() ? hex.toLowerCase(java.util.Locale.ROOT) : nt.colorKey();
     }
 
     // =================================================================== visual clusters (GroupCluster — zero path mutation)
@@ -3799,6 +3847,132 @@ public final class Engine {
         return bridge.send(s, request);
     }
 
+    /** V_12.8: what happened to a request released from the gate ("Chờ duyệt"). */
+    public record ReleasedSend(Bridge.Sent sent, byte[] sentRequest, String via, int status) {
+        public byte[] response() {
+            return sent == null ? null : sent.response();
+        }
+    }
+
+    /**
+     * V_12.8: the ONE send path of a request released from the gate (Gửi lên Server / Gửi riêng, the "qua Proxy"
+     * fallback and a late send of a request whose wait ran out). Blocking: never call it on the Proxy thread or the
+     * EDT. Through Burp (Logger++ sees it) unless {@code quiet} or the global "Gửi riêng" is on; the "Bảo vệ round"
+     * skip header is added as for every JCrawl send; the result is captured like a Proxy message; every step goes
+     * to the Nhật ký so a missing request can be traced.
+     */
+    public ReleasedSend sendReleased(Service s, byte[] request, String method, String path, String url, long auditSeq,
+                                     boolean quiet, String trigger) {
+        boolean quietAll = quiet || config.quietSend;
+        byte[] copy = java.util.Arrays.copyOf(request, request.length);
+        byte[] bytes = quietAll ? copy : guardUpload(copy, method, s, path, false);
+        boolean skipped = !quietAll && HttpBytes.header(bytes, SKIP_HEADER) != null;
+        String via = quietAll ? ROUTE_QUIET : skipped ? ROUTE_SKIP : ROUTE_BURP;
+        String label = "[" + method + " " + path + "]";
+        String why = Text.blank(trigger) ? "" : " (" + trigger + ")";
+        log("ĐANG GỬI " + label + why + " " + via + " ...", null);
+        Bridge.Sent sent;
+        try {
+            sent = quietAll ? bridge.sendQuiet(s, bytes) : bridge.send(s, bytes);
+        } catch (RuntimeException e) {
+            sent = new Bridge.Sent(null, 0, String.valueOf(e.getMessage() != null ? e.getMessage() : e));
+        }
+        if (sent == null) {
+            sent = new Bridge.Sent(null, 0, "no result");
+        }
+        byte[] resp = sent.response();
+        Integer stc = resp == null ? null : HttpBytes.statusCode(resp);
+        int st = stc == null ? 0 : stc;
+        TrackingGuard tg = trackingGuard;
+        if (tg != null && !quietAll && resp != null) {
+            try {
+                tg.sent(-1, method, s, path, !skipped);
+            } catch (RuntimeException ignored) {
+                // never break a send
+            }
+        }
+        String result = resp != null ? "HTTP " + st : "KHÔNG có phản hồi";
+        recordGateAuditOutcome(auditSeq, (quietAll ? "Gửi riêng" : "Đã gửi lên Server") + why + " " + via + " -> " + result);
+        log((quietAll ? "ĐÃ GỬI RIÊNG " : "ĐÃ GỬI LÊN SERVER ") + label + why + " " + via + " -> " + result
+                + (sent.error() != null ? " (" + sent.error() + ")" : "")
+                + (sent.elapsedMs() > 0 ? " · " + sent.elapsedMs() + " ms" : "") + ".", null);
+        if (resp != null) {
+            onProxyMessage(new Message(s, bytes, resp, url));
+        }
+        return new ReleasedSend(sent, bytes, via, st);
+    }
+
+    /** V_12.8: what a button press on a held request really did (the UI never reports a send that did not happen). */
+    public enum HeldRelease {
+        /** The waiting Proxy thread got the decision. */
+        RELEASED,
+        /** Its wait had run out: JCrawl sends it now, late. */
+        SENT_LATE,
+        /** Its wait had run out: it is kept on the tree, unsent (Hủy / Lưu nháp on an expired request). */
+        KEPT_ON_TREE,
+        /** Somebody already decided (or it was already sent late): nothing was done. */
+        ALREADY_HANDLED
+    }
+
+    /** V_12.8: the one way every button releases a held request. */
+    public HeldRelease releaseHeld(ProxyInterceptQueue.PendingRequest pr, ProxyInterceptQueue.ResolutionKind kind,
+                                   byte[] payload) {
+        if (pr == null || kind == null) {
+            return HeldRelease.ALREADY_HANDLED;
+        }
+        if (proxyQueue.resolve(pr.id(), kind, payload)) {
+            return HeldRelease.RELEASED;
+        }
+        if (pr.timedOut()) {
+            if (kind == ProxyInterceptQueue.ResolutionKind.FORWARD || kind == ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET) {
+                return sendLateHeld(pr, payload, kind == ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET)
+                        ? HeldRelease.SENT_LATE : HeldRelease.ALREADY_HANDLED;
+            }
+            return HeldRelease.KEPT_ON_TREE;
+        }
+        return HeldRelease.ALREADY_HANDLED;
+    }
+
+    /** V_12.8: the sentence shown after {@link #releaseHeld}. */
+    public static String releaseNote(HeldRelease r, ProxyInterceptQueue.ResolutionKind kind,
+                                     ProxyInterceptQueue.PendingRequest pr) {
+        String what = "#" + pr.id() + " " + pr.method() + " " + Text.shortPath(pr.path(), 42);
+        return switch (r) {
+            case RELEASED -> kind.label + ": " + what;
+            case SENT_LATE -> "Request " + what + " đã hết giờ chờ (trình duyệt đã bỏ kết nối) -> JCrawl gửi muộn"
+                    + (kind == ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET ? " (gửi riêng)." : " qua Burp (Logger++ thấy).")
+                    + " Xem kết quả trong Nhật ký.";
+            case KEPT_ON_TREE -> "Request " + what + " đã hết giờ chờ trước đó: nó đang được giữ trên cây (chưa gửi), không cần làm gì thêm.";
+            case ALREADY_HANDLED -> {
+                ProxyInterceptQueue.Resolution done = pr.resolution();
+                yield "Request " + what + " đã được xử lý trước đó"
+                        + (done != null ? " (" + done.kind().label + (done.timedOut() ? ", gửi muộn rồi" : "") + ")" : "")
+                        + ": không gửi thêm lần nữa.";
+            }
+        };
+    }
+
+    /**
+     * V_12.8: "Gửi" pressed on a request whose wait ran out (the browser connection is gone, JCrawl already kept it on
+     * the tree): send it once, late, on a JCrawl send thread. False when it was not timed out or was already sent.
+     */
+    public boolean sendLateHeld(ProxyInterceptQueue.PendingRequest pr, byte[] payload, boolean quiet) {
+        if (pr == null || closed || !pr.claimLateSend()) {
+            return false;
+        }
+        byte[] bytes = payload != null && payload.length > 0 ? payload : pr.originalRequest();
+        log("Request #" + pr.id() + " [" + pr.method() + " " + pr.path() + "] đã hết giờ chờ trước khi bấm Gửi -> JCrawl gửi muộn.",
+                null);
+        try {
+            sendExec.execute(() -> safely(() -> sendReleased(pr.service(), bytes, pr.method(), pr.path(), pr.url(), 0L,
+                    quiet, "gửi muộn sau khi hết giờ chờ")));
+            return true;
+        } catch (RuntimeException rejected) {
+            log("Không xếp được lượt gửi muộn #" + pr.id() + ": " + rejected, null);
+            return false;
+        }
+    }
+
     static String withRoute(String note, String via) {
         String n = Text.nz(note).trim();
         return n.isEmpty() ? via : n + " · " + via;
@@ -4597,6 +4771,7 @@ public final class Engine {
             clusters.clear();
             nextClusterId = 1;
             pathNodeTypes.clear();
+            pathColors.clear();
             recentActions.clear();
             stateDirty = true;
         }
@@ -4845,6 +5020,7 @@ public final class Engine {
         }
         m.put("branch_rules", rules);
         m.put("path_node_types", new LinkedHashMap<>(pathNodeTypes));
+        m.put("path_colors", new LinkedHashMap<>(pathColors));
         List<Object> cls = new ArrayList<>();
         for (GroupCluster cl : clusters) {
             cls.add(cl.toMap());
@@ -4906,6 +5082,7 @@ public final class Engine {
             copies.clear();
             branches.clear();
             pathNodeTypes.clear();
+            pathColors.clear();
             clusters.clear();
             recentActions.clear();
             seenKeys.clear();
@@ -4944,6 +5121,12 @@ public final class Engine {
             Json.obj(m, "path_node_types").forEach((k, v) -> {
                 if (v != null && !String.valueOf(v).isBlank()) {
                     pathNodeTypes.put(k, String.valueOf(v));
+                }
+            });
+            Json.obj(m, "path_colors").forEach((k, v) -> {
+                String c = themythofcrawl.core.BranchColors.clean(v == null ? null : String.valueOf(v));
+                if (c != null) {
+                    pathColors.put(k, c);
                 }
             });
             for (Object o : Json.list(m, "clusters")) {

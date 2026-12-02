@@ -1,12 +1,16 @@
 package themythofcrawl.ui.kit;
 
 import java.awt.Component;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
 
 import javax.swing.JComponent;
 import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.TreeCellRenderer;
 import javax.swing.tree.TreeModel;
+import javax.swing.tree.TreePath;
 
 /**
  * {@link JTree} that retains the extension's cell renderer, row height and interaction settings when
@@ -16,6 +20,61 @@ import javax.swing.tree.TreeModel;
 public class ThemedTree extends JTree {
     /** Marker interface for custom tree/table renderers owned by this extension. */
     public interface ExtensionRenderer {
+    }
+
+    /**
+     * V_12.8: paints behind the rows (full tree width, under the indentation and the cells), e.g. branch colours.
+     * Called for the visible rows only, on the EDT, before the tree paints its lines and cells.
+     */
+    public interface RowDecorator {
+        void paintRow(Graphics2D g, ThemedTree tree, int row, TreePath path, Rectangle rowBounds);
+    }
+
+    private RowDecorator rowDecorator;
+
+    public void setRowDecorator(RowDecorator d) {
+        this.rowDecorator = d;
+        repaint();
+    }
+
+    public RowDecorator rowDecorator() {
+        return rowDecorator;
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        RowDecorator d = rowDecorator;
+        if (d == null || ui == null) {
+            super.paintComponent(g);
+            return;
+        }
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            if (isOpaque()) {
+                g2.setColor(getBackground());
+                g2.fillRect(0, 0, getWidth(), getHeight());
+            }
+            Rectangle clip = g2.getClipBounds() != null ? g2.getClipBounds() : new Rectangle(0, 0, getWidth(), getHeight());
+            int first = getClosestRowForLocation(0, clip.y);
+            int last = getClosestRowForLocation(0, clip.y + clip.height);
+            if (first >= 0 && last >= first) {
+                for (int r = first; r <= last; r++) {
+                    Rectangle b = getRowBounds(r);
+                    TreePath p = getPathForRow(r);
+                    if (b != null && p != null) {
+                        try {
+                            d.paintRow(g2, this, r, p, b);
+                        } catch (RuntimeException ignored) {
+                            // decoration must never break the tree
+                        }
+                    }
+                }
+            }
+            // the tree itself without its own background fill (that would hide the decoration)
+            ui.paint(g2, this);
+        } finally {
+            g2.dispose();
+        }
     }
 
     private final boolean ready;

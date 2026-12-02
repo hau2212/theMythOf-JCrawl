@@ -865,10 +865,14 @@ public final class ProxyInterceptDialog {
             }
         }
         draftEdits.remove(pr.id());
-        queue.resolve(pr.id(), kind, payload);
+        Engine.HeldRelease r = ui != null ? ui.engine.releaseHeld(pr, kind, payload)
+                : queue.resolve(pr.id(), kind, payload) ? Engine.HeldRelease.RELEASED : Engine.HeldRelease.ALREADY_HANDLED;
         refresh.run();
         if (ui != null) {
             ui.syncHeader();
+            if (r != Engine.HeldRelease.RELEASED) {
+                ui.flash(Engine.releaseNote(r, kind, pr));
+            }
         }
     }
 

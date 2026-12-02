@@ -1,9 +1,45 @@
-# theMythOf-JCrawl (Java / Montoya) - V_11.8
+# theMythOf-JCrawl (Java / Montoya) - V_12.8
 
 Burp Suite extension viết bằng **Java 21 + Montoya API**: bản viết lại toàn bộ của
 [theMythOf-PCrawl](https://github.com/hau2212/theMythOfCrawl) (bản Python / Jython) - đủ mọi chức năng,
 nhanh hơn, có lưu dữ liệu ra đĩa (workspace), **không cần Jython**, và giao diện tự thích ứng cả
 **Light / Dark theme** của Burp Suite (icon vẽ hoàn toàn bằng Java2D, không phụ thuộc emoji).
+
+## Điểm mới V_12.8 (đổi kiến trúc: 11 -> 12)
+
+### Request bị chặn, bấm "Gửi lên Server"
+- JCrawl gửi ở luồng riêng qua Burp (Logger++ thấy, tool Extensions); luồng Proxy chỉ chờ tối đa 60 giây để trả
+  response thật về trình duyệt. Server trả chậm hơn vẫn được ghi lại.
+- Nhật ký ghi từng bước: `CHẶN CHỜ DUYỆT` -> `ĐANG GỬI ... qua Burp (Logger++ thấy)` -> `ĐÃ GỬI LÊN SERVER ... -> HTTP xxx`.
+  Không thấy trong Logger++ thì nhìn dòng này để biết đi đường nào (qua Burp / gửi riêng / X-JCrawl-Skip).
+- **Hết giờ chờ duyệt** (Cài đặt > Gửi request > *Chờ duyệt tối đa*, mặc định 10 phút): request KHÔNG gửi và được
+  **giữ lại trên cây** (trước đây bị hủy không báo, đây là lý do "bấm Gửi mà không thấy gì").
+- Bấm Gửi trên thẻ request đã hết giờ (thẻ còn mở): JCrawl **gửi muộn đúng 1 lần** qua Burp; request đã Hủy / đã gửi
+  thì báo rõ, không gửi thêm. Không còn thông báo "đã gửi" khi thật ra chưa gửi.
+- Request đang bị chặn mà JCrawl gặp lỗi: giữ lại trên cây, không lọt lên server.
+
+### Cây dễ nhìn hơn
+- **Mỗi nhánh 1 màu**: dải màu dọc từ icon nhánh xuống hết các mục bên trong, kèm nền nhạt cùng màu.
+  Cài đặt > Giao diện: *Màu nhánh trên cây* (Tắt / Dải màu / Dải màu + nền nhạt) và *Màu lấy từ*
+  (màu icon / mỗi nhánh lớn 1 màu / chỉ nhánh tôi chọn màu).
+- Chuột phải nhánh > **Màu nhánh**: Tự động, 12 màu, hoặc Không tô. Màu đi theo khi đổi tên nhánh.
+- *Chỉ mở nhánh đang xem*: mở 1 nhánh thì các nhánh bên cạnh tự đóng.
+- Tên nhánh quá dài được rút gọn ở giữa; rê chuột xem đường dẫn đầy đủ.
+
+| Sáng | Tối |
+|---|---|
+| ![Cây - màu nhánh, sáng](docs/images/v128-cay-mau-nhanh-light.png) | ![Cây - màu nhánh, tối](docs/images/v128-cay-mau-nhanh-dark.png) |
+
+- **Đổi tên nhánh**: hộp gọn (rộng cố định), chỉ sửa tên cuối, thấy "Nằm trong: ...", xem trước *Thành: ...* và số
+  nhánh con / API đi theo. Muốn chuyển sang nhánh cha khác thì tích *Sửa cả đường dẫn*.
+
+  ![Đổi tên nhánh](docs/images/v128-doi-ten-nhanh.png)
+
+### Viết lại theo chuẩn PortSwigger (logic giữ nguyên)
+- `Extension.initialize()` chỉ lắp ráp; mỗi handler là 1 lớp (`ProxyGateHandler`, `SpoofHttpHandler`,
+  `ProxyCaptureHandler`, `CloneMenuProvider`).
+- Gỡ extension dừng mọi luồng `JCrawl-...`; jar không kèm Montoya (`verifyJar`); xuất Excel / mở Excel chạy nền.
+- `CLAUDE.md` và [`docs/STANDARDS.md`](docs/STANDARDS.md): 12 tiêu chí BApp Store, các ngoại lệ có chủ đích, cách test.
 
 ## Điểm mới V_11.8
 

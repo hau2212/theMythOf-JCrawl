@@ -77,8 +77,9 @@ final class TreeMenus {
                     List<themythofcrawl.core.ProxyInterceptQueue.PendingRequest> held = tree.selectedHeld();
                     int forwarded = 0;
                     for (var pr : held) {
-                        if (engine.proxyQueue().resolve(pr.id(),
-                                themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD, pr.originalRequest())) {
+                        Engine.HeldRelease r = engine.releaseHeld(pr,
+                                themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD, pr.originalRequest());
+                        if (r == Engine.HeldRelease.RELEASED || r == Engine.HeldRelease.SENT_LATE) {
                             forwarded++;
                         }
                     }
@@ -97,6 +98,7 @@ final class TreeMenus {
                     m.addSeparator();
                     m.add(Ui.item("Đổi tên Nhánh \"" + title + "\" (Cập nhật cả cấp con)...", Icons::edit,
                             () -> ui.renameBranchDialog(prefix)));
+                    m.add(branchColorMenu(ui, engine, prefix, title));
                     m.add(Ui.item("Đẩy Nhánh \"" + title + "\" sang Burp Repeater", Icons::repeater, () -> ui.push(many)));
                     m.add(Ui.item("Đẩy / Gửi Nhánh \"" + title + "\" có chọn vai trò...", Icons::target,
                             () -> ui.pushDialog(false, many, "Nhánh \"" + title + "\"")));
@@ -134,10 +136,10 @@ final class TreeMenus {
                     m.add(Ui.item(engine.classifyHeld(pr), false, () -> { }));
                     m.addSeparator();
                     m.add(Ui.item("Gửi riêng (không qua Logger++)", t -> Icons.send(t.info.text(), 13), () -> {
-                        engine.proxyQueue().resolve(pr.id(),
-                                themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET, pr.originalRequest());
+                        var kind = themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET;
+                        Engine.HeldRelease r = engine.releaseHeld(pr, kind, pr.originalRequest());
                         ui.syncHeader();
-                        ui.flash("Đã gửi riêng: " + pr.method() + " " + Text.shortPath(pr.path(), 40));
+                        ui.flash(r == Engine.HeldRelease.RELEASED ? "Đã gửi riêng: " + pr.method() + " " + Text.shortPath(pr.path(), 40) : Engine.releaseNote(r, kind, pr));
                     }));
                     int heldAll = engine.proxyQueue().pendingCount();
                     List<themythofcrawl.core.ProxyInterceptQueue.PendingRequest> heldSel = tree.selectedHeld();
@@ -155,22 +157,22 @@ final class TreeMenus {
                     }
                     m.addSeparator();
                     m.add(Ui.item("Gửi lên server ngay", t -> Icons.send(t.accent.text(), 13), () -> {
-                        engine.proxyQueue().resolve(pr.id(),
-                                themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD, pr.originalRequest());
+                        var kind = themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD;
+                        Engine.HeldRelease r = engine.releaseHeld(pr, kind, pr.originalRequest());
                         ui.syncHeader();
-                        ui.flash("Đã gửi lên Server: " + pr.method() + " " + Text.shortPath(pr.path(), 40));
+                        ui.flash(r == Engine.HeldRelease.RELEASED ? "Đã gửi lên Server: " + pr.method() + " " + Text.shortPath(pr.path(), 40) : Engine.releaseNote(r, kind, pr));
                     }));
                     m.add(Ui.item("Lưu nháp vào Cây & Giữ (Không đẩy Server)", t -> Icons.strategyShield(t.warning.text(), 13), () -> {
-                        engine.proxyQueue().resolve(pr.id(),
-                                themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.HOLD_AND_SPOOF, pr.originalRequest());
+                        var kind = themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.HOLD_AND_SPOOF;
+                        Engine.HeldRelease r = engine.releaseHeld(pr, kind, pr.originalRequest());
                         ui.syncHeader();
-                        ui.flash("Đã lưu nháp vào Cây (không gửi lên Server): " + pr.method() + " " + Text.shortPath(pr.path(), 40));
+                        ui.flash(r == Engine.HeldRelease.RELEASED ? "Đã lưu nháp vào Cây (không gửi lên Server): " + pr.method() + " " + Text.shortPath(pr.path(), 40) : Engine.releaseNote(r, kind, pr));
                     }));
                     m.add(Ui.item("Hủy bỏ (Drop — không gửi)", t -> Icons.stop(t.danger.text(), 13), () -> {
-                        engine.proxyQueue().resolve(pr.id(),
-                                themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.DROP, null);
+                        var kind = themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.DROP;
+                        Engine.HeldRelease r = engine.releaseHeld(pr, kind, null);
                         ui.syncHeader();
-                        ui.flash("Đã hủy bỏ (Drop): " + pr.method() + " " + Text.shortPath(pr.path(), 40));
+                        ui.flash(r == Engine.HeldRelease.RELEASED ? "Đã hủy bỏ (Drop): " + pr.method() + " " + Text.shortPath(pr.path(), 40) : Engine.releaseNote(r, kind, pr));
                     }));
                     m.addSeparator();
                     m.add(Ui.item("+ Cho API này đi thẳng & Gửi", t -> Icons.check(t.success.text(), 13), () -> {
@@ -178,10 +180,10 @@ final class TreeMenus {
                         engine.actionEngine().policyLedger().createAtTop(
                                 themythofcrawl.model.ActionPolicy.quickAllowPath(host, pr.path(), List.of(pr.method()), "Cây chính"));
                         engine.saveActionPolicies();
-                        engine.proxyQueue().resolve(pr.id(),
-                                themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD, pr.originalRequest());
+                        var kind = themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD;
+                        Engine.HeldRelease r = engine.releaseHeld(pr, kind, pr.originalRequest());
                         ui.syncHeader();
-                        ui.flash("Đã thêm ngoại lệ ALLOW & gửi lên Server!");
+                        ui.flash(r == Engine.HeldRelease.RELEASED ? "Đã thêm ngoại lệ ALLOW & gửi lên Server!" : Engine.releaseNote(r, kind, pr));
                     }));
                     m.add(Ui.item("Mở Hàng chờ Chặn chi tiết...", Icons::strategyShield,
                             () -> ProxyInterceptDialog.showFloating(ui)));
@@ -340,5 +342,34 @@ final class TreeMenus {
             }
         }
         m.show(c, x, y);
+    }
+
+    /** V_12.8 "Màu nhánh": pick one colour for a branch and everything inside it. */
+    static javax.swing.JMenu branchColorMenu(MainPanel ui, Engine engine, String prefix, String title) {
+        javax.swing.JMenu cm = new javax.swing.JMenu("Màu nhánh \"" + title + "\"");
+        cm.setIcon(Icons.palette(themythofcrawl.ui.theme.Theme.current()));
+        String cur = engine.explicitBranchColor(prefix);
+        cm.add(Ui.item((cur == null ? "[đang dùng] " : "") + "Tự động (" + themythofcrawl.core.BranchColors.Source
+                .of(engine.config().treeColorSource).label.toLowerCase(java.util.Locale.ROOT) + ")", () -> {
+                    engine.setBranchColor(prefix, null);
+                    ui.tick(true);
+                }));
+        cm.addSeparator();
+        for (int i = 0; i < themythofcrawl.core.BranchColors.PALETTE.size(); i++) {
+            String key = themythofcrawl.core.BranchColors.PALETTE.get(i);
+            String name = themythofcrawl.core.BranchColors.PALETTE_NAMES.get(i);
+            cm.add(Ui.item((key.equals(cur) ? "[đang dùng] " : "") + name,
+                    t -> Icons.palette(BranchColorPainter.token(t, key, 1).base(), 14), () -> {
+                        engine.setBranchColor(prefix, key);
+                        ui.tick(true);
+                        ui.flash("Nhánh \"" + title + "\": màu " + name);
+                    }));
+        }
+        cm.addSeparator();
+        cm.add(Ui.item((themythofcrawl.core.BranchColors.NONE.equals(cur) ? "[đang dùng] " : "") + "Không tô nhánh này", () -> {
+            engine.setBranchColor(prefix, themythofcrawl.core.BranchColors.NONE);
+            ui.tick(true);
+        }));
+        return cm;
     }
 }

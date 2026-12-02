@@ -60,26 +60,43 @@ final class ExcelJump {
         }
         String where = where(tl, t);
         Ui.copyToClipboard(where);
-        try {
-            if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-                throw new UnsupportedOperationException("không mở được ứng dụng ngoài");
-            }
-            Path dir = Path.of(System.getProperty("java.io.tmpdir"), "JCrawl-excel");
-            Files.createDirectories(dir);
-            Path out = prepare(tl, t, dir);
-            if (out == null) {
-                ui.jumpToTarget(t);
-                ui.flash("Không thấy file Excel " + tl.source() + " trên máy (đã đổi chỗ?). Đang xem dòng " + t.rowNo()
-                        + " trong tab Excel; nạp lại file để mở thẳng Excel.");
-                return;
-            }
-            Desktop.getDesktop().open(out.toFile());
-            ui.flash("Mở Excel tại dòng " + t.rowNo() + (Text.blank(tl.sheet()) ? "" : ", sheet " + tl.sheet())
-                    + " (bản sao, file gốc giữ nguyên). Đã chép " + where + " - nếu Excel không nhảy tới thì bấm Ctrl+G rồi dán.");
-            ui.engine.log("Mở file Excel tại dòng " + t.rowNo() + ": " + out, null);
-        } catch (Exception e) {
+        if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
             ui.jumpToTarget(t);
-            ui.flash("Không mở được Excel (" + Text.nz(e.getMessage()) + "). Đang xem dòng " + t.rowNo() + " trong tab Excel.");
+            ui.flash("Không mở được Excel (không mở được ứng dụng ngoài). Đang xem dòng " + t.rowNo() + " trong tab Excel.");
+            return;
         }
+        // V_12.8: the copy is written and opened off the EDT (a big workbook never freezes Burp)
+        new javax.swing.SwingWorker<Path, Void>() {
+            @Override
+            protected Path doInBackground() throws Exception {
+                Path dir = Path.of(System.getProperty("java.io.tmpdir"), "JCrawl-excel");
+                Files.createDirectories(dir);
+                Path out = prepare(tl, t, dir);
+                if (out != null) {
+                    Desktop.getDesktop().open(out.toFile());
+                }
+                return out;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    Path out = get();
+                    if (out == null) {
+                        ui.jumpToTarget(t);
+                        ui.flash("Không thấy file Excel " + tl.source() + " trên máy (đã đổi chỗ?). Đang xem dòng " + t.rowNo()
+                                + " trong tab Excel; nạp lại file để mở thẳng Excel.");
+                        return;
+                    }
+                    ui.flash("Mở Excel tại dòng " + t.rowNo() + (Text.blank(tl.sheet()) ? "" : ", sheet " + tl.sheet())
+                            + " (bản sao, file gốc giữ nguyên). Đã chép " + where + " - nếu Excel không nhảy tới thì bấm Ctrl+G rồi dán.");
+                    ui.engine.log("Mở file Excel tại dòng " + t.rowNo() + ": " + out, null);
+                } catch (Exception e) {
+                    Throwable c = e.getCause() != null ? e.getCause() : e;
+                    ui.jumpToTarget(t);
+                    ui.flash("Không mở được Excel (" + Text.nz(c.getMessage()) + "). Đang xem dòng " + t.rowNo() + " trong tab Excel.");
+                }
+            }
+        }.execute();
     }
 }

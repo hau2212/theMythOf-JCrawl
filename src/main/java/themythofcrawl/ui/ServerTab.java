@@ -485,21 +485,25 @@ final class ServerTab {
             ui.info("Chưa có dữ liệu round. Bấm Lấy round ngay trước.");
             return;
         }
-        try {
-            byte[] x = RoundWorkbook.build(svc.config(), svc.items(), svc.result(), svc.changes(), ui.engine);
+        // V_12.8: the workbook is built and written off the EDT
+        var cfg = svc.config();
+        var items = svc.items();
+        var result = svc.result();
+        var changes = svc.changes();
+        boolean inProject = ui.project.ready();
+        ProjectDialogs.background(ui, "Đang xuất Excel round " + cfg.round() + "...", () -> {
+            byte[] x = RoundWorkbook.build(cfg, items, result, changes, ui.engine);
             String day = java.time.LocalDate.now().toString();
-            Path dir = ui.project.ready() ? ui.project.store().folder("bao-cao", "server") : Path.of(ui.engine.workspaceLocation());
+            Path dir = inProject ? ui.project.store().folder("bao-cao", "server") : Path.of(ui.engine.workspaceLocation());
             Files.createDirectories(dir);
-            Path f = dir.resolve("Round_" + svc.config().round() + "_" + day + ".xlsx");
+            Path f = dir.resolve("Round_" + cfg.round() + "_" + day + ".xlsx");
             Files.write(f, x);
-            ui.flash("Đã xuất " + f);
             try {
                 java.awt.Desktop.getDesktop().open(f.toFile());
             } catch (Exception ignored) {
                 // headless / no Excel
             }
-        } catch (Exception e) {
-            ui.info("Không xuất được: " + e.getMessage());
-        }
+            return "Đã xuất " + f;
+        });
     }
 }

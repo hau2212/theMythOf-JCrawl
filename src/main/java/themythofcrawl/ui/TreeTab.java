@@ -444,29 +444,35 @@ final class TreeTab {
         List<PendingRequest> heldSel = tree.selectedHeld();
         List<ApiGroup> groupSel = tree.selectedGroups();
         int forwarded = 0;
+        String note = null;
         if (!heldSel.isEmpty()) {
             PendingRequest activeShown = shownHeld;
             for (PendingRequest pr : heldSel) {
                 byte[] payload = (activeShown != null && activeShown.id() == pr.id())
                         ? currentEditorBytes(pr.originalRequest())
                         : pr.originalRequest();
-                if (engine.proxyQueue().resolve(pr.id(), ResolutionKind.FORWARD, payload)) {
+                Engine.HeldRelease r = engine.releaseHeld(pr, ResolutionKind.FORWARD, payload);
+                boolean sent = r == Engine.HeldRelease.RELEASED || r == Engine.HeldRelease.SENT_LATE;
+                if (sent) {
                     forwarded++;
-                    if (activeShown != null && activeShown.id() == pr.id()) {
-                        shownHeld = null;
-                        inlineCardLayout.show(inlineActionBar, CARD_API);
-                        respLabel.setText(" Response — đang đẩy lên Server...");
-                    }
+                }
+                if (r != Engine.HeldRelease.RELEASED) {
+                    note = Engine.releaseNote(r, ResolutionKind.FORWARD, pr);
+                }
+                if (activeShown != null && activeShown.id() == pr.id()) {
+                    shownHeld = null;
+                    inlineCardLayout.show(inlineActionBar, CARD_API);
+                    respLabel.setText(sent ? " Response — đang đẩy lên Server..." : " Response");
                 }
             }
         }
         if (!groupSel.isEmpty()) {
             ui.send(groupSel);
         }
-        if (forwarded > 0) {
+        if (forwarded > 0 || note != null) {
             ui.syncHeader();
             tree.rebuild(engine.config().showGhosts);
-            ui.flash("Đã gửi lên Server " + forwarded + " request chờ duyệt"
+            ui.flash(note != null && forwarded <= 1 ? note : "Đã gửi lên Server " + forwarded + " request chờ duyệt"
                     + (!groupSel.isEmpty() ? " + " + groupSel.size() + " API" : "") + ".");
         } else if (groupSel.isEmpty()) {
             ui.flash("Hãy chọn ít nhất 1 mục [Chờ duyệt], API hoặc Nhánh trên cây để gửi.");
@@ -479,17 +485,16 @@ final class TreeTab {
             return;
         }
         byte[] payload = (kind == ResolutionKind.DROP) ? null : currentEditorBytes(pr.originalRequest());
-        boolean ok = engine.proxyQueue().resolve(pr.id(), kind, payload);
-        if (ok) {
-            shownHeld = null;
-            inlineCardLayout.show(inlineActionBar, CARD_API);
-            if (kind == ResolutionKind.FORWARD) {
-                respLabel.setText(" Response — đang đẩy lên Server...");
-            }
-            ui.syncHeader();
-            tree.rebuild(engine.config().showGhosts);
-            ui.flash(kind.label + ": " + pr.method() + " " + Text.shortPath(pr.path(), 42));
+        // V_12.8: a card left open after the wait ran out is no longer silently ignored
+        Engine.HeldRelease r = engine.releaseHeld(pr, kind, payload);
+        shownHeld = null;
+        inlineCardLayout.show(inlineActionBar, CARD_API);
+        if (r == Engine.HeldRelease.RELEASED && kind == ResolutionKind.FORWARD || r == Engine.HeldRelease.SENT_LATE) {
+            respLabel.setText(" Response — đang đẩy lên Server...");
         }
+        ui.syncHeader();
+        tree.rebuild(engine.config().showGhosts);
+        ui.flash(Engine.releaseNote(r, kind, pr));
     }
 
     private void quickSendCurrent() {

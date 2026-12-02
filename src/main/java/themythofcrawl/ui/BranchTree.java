@@ -87,6 +87,11 @@ public final class BranchTree {
         tree = new ThemedTree(model, new TreeRenderer(engine));
         tree.setRowHeight(themythofcrawl.ui.theme.Theme.ROW_TREE);
         tree.setLargeModel(true);
+        if (engine != null) {
+            // V_12.8: one colour per branch (rail + light tint), see BranchColorPainter
+            ((ThemedTree) tree).setRowDecorator(new BranchColorPainter(engine));
+        }
+        javax.swing.ToolTipManager.sharedInstance().registerComponent(tree);
         tree.getSelectionModel().setSelectionMode(TreeSelectionModel.DISCONTIGUOUS_TREE_SELECTION);
         tree.setToggleClickCount(2);
         if (!java.awt.GraphicsEnvironment.isHeadless()) {
@@ -116,6 +121,10 @@ public final class BranchTree {
                     expanded.add(n.key);
                     if (n.kind == Node.Kind.CLUSTER && n.payload instanceof themythofcrawl.model.GroupCluster cl && cl.collapsed()) {
                         cl.setCollapsed(false);
+                    }
+                    if (engine != null && engine.config().treeAccordion && n.kind == Node.Kind.FOLDER) {
+                        TreePath opened = e.getPath();
+                        SwingUtilities.invokeLater(() -> collapseSiblings(opened));
                     }
                 }
             }
@@ -416,6 +425,23 @@ public final class BranchTree {
 
     // ------------------------------------------------------------------ build
     /** Rebuild from the engine, keeping open folders / APIs and the selection. */
+    /** V_12.8 "Chỉ mở nhánh đang xem": opening a branch closes the other open branches next to it. */
+    void collapseSiblings(TreePath opened) {
+        TreePath parentPath = opened == null ? null : opened.getParentPath();
+        if (parentPath == null || !(parentPath.getLastPathComponent() instanceof Node parent)) {
+            return;
+        }
+        Object me = opened.getLastPathComponent();
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            if (parent.getChildAt(i) instanceof Node sib && sib != me && sib.kind == Node.Kind.FOLDER) {
+                TreePath sp = parentPath.pathByAddingChild(sib);
+                if (tree.isExpanded(sp)) {
+                    tree.collapsePath(sp);
+                }
+            }
+        }
+    }
+
     public void rebuild(boolean showGhosts) {
         List<Object> selected = new ArrayList<>();
         TreePath[] sel = tree.getSelectionPaths();

@@ -41,11 +41,23 @@ public final class ProxyInterceptQueue {
         }
     }
 
-    public record Resolution(ResolutionKind kind, byte[] editedRequest, String spoofResponse) {
+    /**
+     * How a held request ended. {@code timedOut} is true when nobody decided before the wait ran out
+     * (V_12.8: the caller then keeps the request instead of losing it silently).
+     */
+    public record Resolution(ResolutionKind kind, byte[] editedRequest, String spoofResponse, boolean timedOut) {
+        public Resolution(ResolutionKind kind, byte[] editedRequest, String spoofResponse) {
+            this(kind, editedRequest, spoofResponse, false);
+        }
+
         public static Resolution of(ResolutionKind kind, byte[] editedRequest, String spoofResponse) {
+            return of(kind, editedRequest, spoofResponse, false);
+        }
+
+        public static Resolution of(ResolutionKind kind, byte[] editedRequest, String spoofResponse, boolean timedOut) {
             return new Resolution(kind == null ? ResolutionKind.DROP : kind,
                     editedRequest == null ? null : Arrays.copyOf(editedRequest, editedRequest.length),
-                    spoofResponse);
+                    spoofResponse, timedOut);
         }
     }
 
@@ -62,6 +74,7 @@ public final class ProxyInterceptQueue {
         private final long createdAtMs;
         private final String timeHms;
         private final CompletableFuture<Resolution> future = new CompletableFuture<>();
+        private final java.util.concurrent.atomic.AtomicBoolean lateSendClaimed = new java.util.concurrent.atomic.AtomicBoolean();
 
         PendingRequest(
                 long id,
@@ -98,6 +111,25 @@ public final class ProxyInterceptQueue {
         public long createdAtMs() { return createdAtMs; }
         public String timeHms() { return timeHms; }
         public boolean isDone() { return future.isDone(); }
+
+        /** V_12.8: how it ended, or null while it is still waiting. */
+        public Resolution resolution() {
+            return future.isDone() ? future.getNow(null) : null;
+        }
+
+        /** V_12.8: true when the wait ran out before anybody pressed Gửi / Hủy. */
+        public boolean timedOut() {
+            Resolution r = resolution();
+            return r != null && r.timedOut();
+        }
+
+        /**
+         * V_12.8: a "Gửi" pressed on a request whose wait already ran out sends it once, late (the browser connection
+         * is gone). True only for the first caller, so a double click never sends twice.
+         */
+        public boolean claimLateSend() {
+            return timedOut() && lateSendClaimed.compareAndSet(false, true);
+        }
 
         CompletableFuture<Resolution> future() {
             return future;
@@ -157,7 +189,7 @@ public final class ProxyInterceptQueue {
         return item;
     }
 
-    /** Enqueues a request and blocks the calling Proxy worker thread until resolved or timed out. */
+    /** Enqueues a request and blocks the calling Proxy worker thread until resolved or timed out (timeout = DROP). */
     public Resolution enqueueAndAwait(
             Service service,
             String method,
@@ -168,22 +200,49 @@ public final class ProxyInterceptQueue {
             String spoofResponse,
             byte[] originalRequest,
             long timeoutMs) {
+        return enqueueAndAwait(service, method, path, url, branchName, reason, spoofResponse, originalRequest,
+                timeoutMs, ResolutionKind.DROP);
+    }
+
+    /**
+     * Enqueues a request and blocks the calling Proxy worker thread until resolved or timed out.
+     * On timeout the result is {@code onTimeout} with {@link Resolution#timedOut()} set; a timeout never sends to the
+     * Server, so only {@link ResolutionKind#DROP} or {@link ResolutionKind#DROP_AND_SAVE} are accepted (anything else
+     * falls back to DROP).
+     */
+    public Resolution enqueueAndAwait(
+            Service service,
+            String method,
+            String path,
+            String url,
+            String branchName,
+            String reason,
+            String spoofResponse,
+            byte[] originalRequest,
+            long timeoutMs,
+            ResolutionKind onTimeout) {
         PendingRequest item = enqueue(service, method, path, url, branchName, reason, spoofResponse, originalRequest);
         long wait = timeoutMs > 0 ? timeoutMs : DEFAULT_TIMEOUT_MS;
+        ResolutionKind expired = onTimeout == ResolutionKind.DROP_AND_SAVE ? ResolutionKind.DROP_AND_SAVE : ResolutionKind.DROP;
         try {
             Resolution res = item.future().get(wait, TimeUnit.MILLISECONDS);
             return res != null ? res : Resolution.of(ResolutionKind.DROP, null, spoofResponse);
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
-            items.remove(item);
-            notifyListeners();
-            return Resolution.of(ResolutionKind.DROP, null, spoofResponse);
+            return expire(item, expired, spoofResponse);
         } catch (Exception timeoutOrCancel) {
-            items.remove(item);
-            notifyListeners();
-            // Fail-safe on timeout: DROP so destructive action never silently reaches Server
-            return Resolution.of(ResolutionKind.DROP, null, spoofResponse);
+            // Fail-safe on timeout: never silently reaches the Server
+            return expire(item, expired, spoofResponse);
         }
+    }
+
+    private Resolution expire(PendingRequest item, ResolutionKind kind, String spoofResponse) {
+        items.remove(item);
+        Resolution timedOut = Resolution.of(kind, item.originalRequest(), spoofResponse, true);
+        // a user decision that landed at the very same moment wins
+        Resolution res = item.future().complete(timedOut) ? timedOut : item.future().getNow(timedOut);
+        notifyListeners();
+        return res;
     }
 
     /** Resolves a specific pending request by ID and wakes its Proxy worker thread immediately. */
