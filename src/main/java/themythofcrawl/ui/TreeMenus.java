@@ -98,6 +98,7 @@ final class TreeMenus {
                     m.addSeparator();
                     m.add(Ui.item("Đổi tên Nhánh \"" + title + "\" (Cập nhật cả cấp con)...", Icons::edit,
                             () -> ui.renameBranchDialog(prefix)));
+                    m.add(branchColorMenu(ui, engine, prefix, title));
                     m.add(Ui.item("Đẩy Nhánh \"" + title + "\" sang Burp Repeater", Icons::repeater, () -> ui.push(many)));
                     m.add(Ui.item("Đẩy / Gửi Nhánh \"" + title + "\" có chọn vai trò...", Icons::target,
                             () -> ui.pushDialog(false, many, "Nhánh \"" + title + "\"")));
@@ -341,5 +342,34 @@ final class TreeMenus {
             }
         }
         m.show(c, x, y);
+    }
+
+    /** V_12.8 "Màu nhánh": pick one colour for a branch and everything inside it. */
+    static javax.swing.JMenu branchColorMenu(MainPanel ui, Engine engine, String prefix, String title) {
+        javax.swing.JMenu cm = new javax.swing.JMenu("Màu nhánh \"" + title + "\"");
+        cm.setIcon(Icons.palette(themythofcrawl.ui.theme.Theme.current()));
+        String cur = engine.explicitBranchColor(prefix);
+        cm.add(Ui.item((cur == null ? "[đang dùng] " : "") + "Tự động (" + themythofcrawl.core.BranchColors.Source
+                .of(engine.config().treeColorSource).label.toLowerCase(java.util.Locale.ROOT) + ")", () -> {
+                    engine.setBranchColor(prefix, null);
+                    ui.tick(true);
+                }));
+        cm.addSeparator();
+        for (int i = 0; i < themythofcrawl.core.BranchColors.PALETTE.size(); i++) {
+            String key = themythofcrawl.core.BranchColors.PALETTE.get(i);
+            String name = themythofcrawl.core.BranchColors.PALETTE_NAMES.get(i);
+            cm.add(Ui.item((key.equals(cur) ? "[đang dùng] " : "") + name,
+                    t -> Icons.palette(BranchColorPainter.token(t, key, 1).base(), 14), () -> {
+                        engine.setBranchColor(prefix, key);
+                        ui.tick(true);
+                        ui.flash("Nhánh \"" + title + "\": màu " + name);
+                    }));
+        }
+        cm.addSeparator();
+        cm.add(Ui.item((themythofcrawl.core.BranchColors.NONE.equals(cur) ? "[đang dùng] " : "") + "Không tô nhánh này", () -> {
+            engine.setBranchColor(prefix, themythofcrawl.core.BranchColors.NONE);
+            ui.tick(true);
+        }));
+        return cm;
     }
 }

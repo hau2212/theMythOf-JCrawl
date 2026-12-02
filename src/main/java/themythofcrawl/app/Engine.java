@@ -172,6 +172,8 @@ public final class Engine {
     private Storage storage = new MemoryStorage();
     private final List<Branch> branches = new ArrayList<>();
     private final Map<String, String> pathNodeTypes = new LinkedHashMap<>();
+    /** V_12.8: colour the user picked per branch (key = Hierarchy.key(path), value = BranchColors key). */
+    private final Map<String, String> pathColors = new LinkedHashMap<>();
     private final List<GroupCluster> clusters = new ArrayList<>();
     private int nextClusterId = 1;
     private final java.util.Deque<RecentAction> recentActions = new java.util.ArrayDeque<>();
@@ -829,6 +831,13 @@ public final class Engine {
             }
             pathNodeTypes.clear();
             pathNodeTypes.putAll(updatedTypes);
+            Map<String, String> updatedColors = new LinkedHashMap<>();
+            for (Map.Entry<String, String> e : pathColors.entrySet()) {
+                String k = e.getKey();
+                updatedColors.put(Hierarchy.matchesPrefix(k, o) ? Hierarchy.key(Hierarchy.replacePrefix(k, o, n)) : k, e.getValue());
+            }
+            pathColors.clear();
+            pathColors.putAll(updatedColors);
             for (GroupCluster cl : clusters) {
                 if (Hierarchy.matchesPrefix(cl.branchPath(), o)) {
                     cl.setBranchPath(Hierarchy.replacePrefix(cl.branchPath(), o, n));
@@ -854,6 +863,7 @@ public final class Engine {
             branches.removeIf(b -> Hierarchy.matchesPrefix(b.name(), clean));
             clusters.removeIf(cl -> Hierarchy.matchesPrefix(cl.branchPath(), clean));
             pathNodeTypes.entrySet().removeIf(e -> Hierarchy.matchesPrefix(e.getKey(), clean));
+            pathColors.entrySet().removeIf(e -> Hierarchy.matchesPrefix(e.getKey(), clean));
             if (branches.isEmpty()) {
                 branches.add(new Branch(nextBranchId++, parent, null));
             }
@@ -932,6 +942,44 @@ public final class Engine {
         }
         changes.structure();
         changes.status();
+    }
+
+    // =================================================================== V_12.8 branch colours
+    /** The colour the user picked for exactly this branch (palette key, #hex or "none"), or null. */
+    public synchronized String explicitBranchColor(String path) {
+        if (Text.blank(path)) {
+            return null;
+        }
+        return pathColors.get(Hierarchy.key(path));
+    }
+
+    /** Picks a colour for a branch and everything inside it; null / blank = back to automatic. */
+    public void setBranchColor(String path, String colorKey) {
+        if (Text.blank(path)) {
+            return;
+        }
+        String key = Hierarchy.key(path);
+        String c = themythofcrawl.core.BranchColors.clean(colorKey);
+        synchronized (this) {
+            if (c == null) {
+                pathColors.remove(key);
+            } else {
+                pathColors.put(key, c);
+            }
+            stateDirty = true;
+        }
+        changes.structure();
+    }
+
+    /** The colour of a branch's icon: the node type colour, or {@code level:N} for a plain folder. */
+    public String iconColorKey(String path) {
+        NodeTypeCatalog.NodeType nt = nodeTypeOf(path);
+        if (NodeTypeCatalog.DEFAULT_ID.equals(nt.id()) && nt.monogram().isEmpty() && nt.imagePath().isEmpty()
+                && "folder".equals(nt.iconKind())) {
+            return themythofcrawl.core.BranchColors.LEVEL_PREFIX + Math.max(1, Hierarchy.depth(path));
+        }
+        String hex = nt.customHex();
+        return hex != null && !hex.isBlank() ? hex.toLowerCase(java.util.Locale.ROOT) : nt.colorKey();
     }
 
     // =================================================================== visual clusters (GroupCluster — zero path mutation)
@@ -4723,6 +4771,7 @@ public final class Engine {
             clusters.clear();
             nextClusterId = 1;
             pathNodeTypes.clear();
+            pathColors.clear();
             recentActions.clear();
             stateDirty = true;
         }
@@ -4971,6 +5020,7 @@ public final class Engine {
         }
         m.put("branch_rules", rules);
         m.put("path_node_types", new LinkedHashMap<>(pathNodeTypes));
+        m.put("path_colors", new LinkedHashMap<>(pathColors));
         List<Object> cls = new ArrayList<>();
         for (GroupCluster cl : clusters) {
             cls.add(cl.toMap());
@@ -5032,6 +5082,7 @@ public final class Engine {
             copies.clear();
             branches.clear();
             pathNodeTypes.clear();
+            pathColors.clear();
             clusters.clear();
             recentActions.clear();
             seenKeys.clear();
@@ -5070,6 +5121,12 @@ public final class Engine {
             Json.obj(m, "path_node_types").forEach((k, v) -> {
                 if (v != null && !String.valueOf(v).isBlank()) {
                     pathNodeTypes.put(k, String.valueOf(v));
+                }
+            });
+            Json.obj(m, "path_colors").forEach((k, v) -> {
+                String c = themythofcrawl.core.BranchColors.clean(v == null ? null : String.valueOf(v));
+                if (c != null) {
+                    pathColors.put(k, c);
                 }
             });
             for (Object o : Json.list(m, "clusters")) {

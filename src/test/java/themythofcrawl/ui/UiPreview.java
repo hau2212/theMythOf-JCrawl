@@ -362,6 +362,18 @@ public final class UiPreview {
             shot(fr[0], out.resolve("only_wb.png").toFile());
             System.exit(0);
         }
+        if ("rename".equals(only)) {
+            // V_12.8: the compact rename dialog on a branch with children
+            String target = e.groups().isEmpty() ? "Toppage > menu" : themythofcrawl.core.Hierarchy.parent(e.groups().get(0).branch());
+            SwingUtilities.invokeLater(() -> RenameBranchDialog.ask(ui[0], target));
+            Thread.sleep(1200);
+            for (java.awt.Window w : java.awt.Window.getWindows()) {
+                if (w instanceof javax.swing.JDialog d && d.isVisible()) {
+                    shotWindow(d, out.resolve("only_rename.png").toFile());
+                }
+            }
+            System.exit(0);
+        }
         if ("dp".equals(only)) {
             SwingUtilities.invokeAndWait(() -> {
                 JFrame f = new JFrame("dp");

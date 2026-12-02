@@ -95,6 +95,10 @@ public final class Config {
     public String gatePaths = "";
     public boolean gateExcelOnly = false;
     public boolean showGhosts = true;
+    /** V_12.8 tree: branch colours (BranchColors.Style / Source names) and "only the branch being viewed stays open". */
+    public String treeColorStyle = BranchColors.Style.RAIL_TINT.name();
+    public String treeColorSource = BranchColors.Source.ICON.name();
+    public boolean treeAccordion = false;
     // sending
     public boolean autoRepeater = false;
     public boolean autoSend = false;
@@ -178,6 +182,9 @@ public final class Config {
         m.put("quiet_send", quietSend);
         m.put("held_forward_via_proxy", heldForwardViaProxy);
         m.put("held_wait_minutes", heldWaitMinutes);
+        m.put("tree_color_style", treeColorStyle);
+        m.put("tree_color_source", treeColorSource);
+        m.put("tree_accordion", treeAccordion);
         m.put("gate_burp_scope", gateBurpScope);
         m.put("gate_hosts", gateHosts);
         m.put("gate_exclude", gateExclude);
@@ -234,6 +241,9 @@ public final class Config {
         c.quietSend = b(m, "quiet_send", c.quietSend);
         c.heldForwardViaProxy = b(m, "held_forward_via_proxy", c.heldForwardViaProxy);
         c.heldWaitMinutes = Math.max(1, Math.min(120, i(m, "held_wait_minutes", c.heldWaitMinutes)));
+        c.treeColorStyle = BranchColors.Style.of(s(m, "tree_color_style", c.treeColorStyle)).name();
+        c.treeColorSource = BranchColors.Source.of(s(m, "tree_color_source", c.treeColorSource)).name();
+        c.treeAccordion = b(m, "tree_accordion", c.treeAccordion);
         c.gateBurpScope = b(m, "gate_burp_scope", c.gateBurpScope);
         c.gateHosts = s(m, "gate_hosts", c.gateHosts);
         c.gateExclude = s(m, "gate_exclude", c.gateExclude);

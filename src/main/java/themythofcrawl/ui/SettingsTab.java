@@ -92,6 +92,10 @@ final class SettingsTab {
     private final JCheckBox dupNew = new JCheckBox("Gặp API trùng ở chỗ mới: tạo bản #2, #3 ... và hỏi giữ hay ẩn (màu tím)");
     private final JCheckBox ghosts = new JCheckBox("Hiện API đã xóa (giữ chỗ) trong cây");
     private final JComboBox<String> refreshPolicyBox = new JComboBox<>();
+    /** V_12.8 tree: branch colours and "only the branch being viewed stays open". */
+    private final JComboBox<String> treeColorStyleBox = new JComboBox<>();
+    private final JComboBox<String> treeColorSourceBox = new JComboBox<>();
+    private final JCheckBox treeAccordionChk = new JCheckBox("Chỉ mở nhánh đang xem (mở 1 nhánh thì đóng các nhánh bên cạnh)");
     private final JCheckBox autoDetectRefreshChk = new JCheckBox("Tự phát hiện API GET xuất hiện ngay sau hành động (<= 2.5s) & gợi ý tag Tải lại?");
     private final JComboBox<String> profile = new JComboBox<>();
     private final JTextField delay = new JTextField(6);
@@ -140,6 +144,12 @@ final class SettingsTab {
         for (Config.RefreshPolicy rp : Config.RefreshPolicy.values()) {
             refreshPolicyBox.addItem(rp.label);
         }
+        for (themythofcrawl.core.BranchColors.Style st : themythofcrawl.core.BranchColors.Style.values()) {
+            treeColorStyleBox.addItem(st.label);
+        }
+        for (themythofcrawl.core.BranchColors.Source so : themythofcrawl.core.BranchColors.Source.values()) {
+            treeColorSourceBox.addItem(so.label);
+        }
         for (Config.SendProfile p : Config.SendProfile.values()) {
             profile.addItem(p.label);
         }
@@ -183,7 +193,7 @@ final class SettingsTab {
         }
 
         for (JComboBox<String> cb : List.of(refreshPolicyBox, profile, actionModeBox, lock2xxStrategyBox,
-                queryMode, copyFallback, uiFontBox, monoFontBox, displayModeBox, fontScaleBox)) {
+                queryMode, copyFallback, uiFontBox, monoFontBox, displayModeBox, fontScaleBox, treeColorStyleBox, treeColorSourceBox)) {
             cb.setPrototypeDisplayValue("Chế độ tiêu chuẩn (mặc định)");
             cb.setMinimumSize(new Dimension(150, 26));
             cb.addActionListener(Ui.safe(ev -> {
@@ -286,6 +296,9 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
                 field("Font giao diện:", uiFontBox, Ui.muted("Be Vietnam Pro / IBM Plex")),
                 field("Font mã / URL:", monoFontBox, Ui.muted("JetBrains Mono")),
                 field("Cỡ chữ:", fontScaleBox, Ui.muted("áp dụng ngay")),
+                field("Màu nhánh trên cây:", treeColorStyleBox, Ui.muted("mỗi nhánh 1 màu cho dễ nhìn")),
+                field("Màu lấy từ:", treeColorSourceBox, Ui.muted("chuột phải nhánh > Màu nhánh để tự chọn")),
+                row(treeAccordionChk),
                 row(animationsBox),
                 field("Phiên bản:", diagVersion, null),
                 field("Sáng / tối:", diagLaf, Ui.muted("theo Burp")),
@@ -347,7 +360,8 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
         });
 
         for (JCheckBox b : new JCheckBox[] {scope, ignoreStatic, regexOn, options, dedup, dedupIds, dedupBranch, confirmNew, restore, dupNew,
-            ghosts, autoDetectRefreshChk, sendOriginal, quietSend, heldViaProxy, holdActionProxyChk, number, branchInTab, targetOnly, targetPosition, targetPrefix, targetIds, positionCopy}) {
+            ghosts, autoDetectRefreshChk, sendOriginal, quietSend, heldViaProxy, holdActionProxyChk, number, branchInTab, targetOnly, targetPosition, targetPrefix, targetIds, positionCopy,
+            treeAccordionChk}) {
             b.addActionListener(Ui.safe(e -> apply()));
             b.setOpaque(false);
         }
@@ -411,7 +425,8 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
                 }
             }
         }));
-        for (JComboBox<?> c : new JComboBox<?>[] {refreshPolicyBox, profile, actionModeBox, lock2xxStrategyBox, queryMode, copyFallback}) {
+        for (JComboBox<?> c : new JComboBox<?>[] {refreshPolicyBox, profile, actionModeBox, lock2xxStrategyBox, queryMode, copyFallback,
+            treeColorStyleBox, treeColorSourceBox}) {
             c.addActionListener(Ui.safe(e -> apply()));
         }
         regex.getDocument().addDocumentListener(new DocumentListener() {
@@ -543,6 +558,9 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
             dupNew.setSelected(c.dupNewPlace);
             ghosts.setSelected(c.showGhosts);
             refreshPolicyBox.setSelectedIndex(c.refreshPolicy.ordinal());
+            treeColorStyleBox.setSelectedIndex(themythofcrawl.core.BranchColors.Style.of(c.treeColorStyle).ordinal());
+            treeColorSourceBox.setSelectedIndex(themythofcrawl.core.BranchColors.Source.of(c.treeColorSource).ordinal());
+            treeAccordionChk.setSelected(c.treeAccordion);
             autoDetectRefreshChk.setSelected(c.autoDetectRefresh);
             profile.setSelectedIndex(c.sendProfile.ordinal());
             delay.setText(String.valueOf(c.sendDelayMs));
@@ -639,6 +657,9 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
         c.dupNewPlace = dupNew.isSelected();
         c.showGhosts = ghosts.isSelected();
         c.refreshPolicy = Config.RefreshPolicy.values()[Math.max(0, refreshPolicyBox.getSelectedIndex())];
+        c.treeColorStyle = themythofcrawl.core.BranchColors.Style.values()[Math.max(0, treeColorStyleBox.getSelectedIndex())].name();
+        c.treeColorSource = themythofcrawl.core.BranchColors.Source.values()[Math.max(0, treeColorSourceBox.getSelectedIndex())].name();
+        c.treeAccordion = treeAccordionChk.isSelected();
         c.autoDetectRefresh = autoDetectRefreshChk.isSelected();
         Config.SendProfile p = Config.SendProfile.values()[Math.max(0, profile.getSelectedIndex())];
         int d = num(delay, c.sendDelayMs);
@@ -679,6 +700,7 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
         load();
         ui.syncHeader();
         ui.excel.stale = true;
+        ui.root().repaint(); // V_12.8: branch colours are read at paint time
     }
 
     // ---- Test / inspection helpers ----

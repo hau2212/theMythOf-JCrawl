@@ -267,6 +267,8 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         }
         NodeLayout nl = ensureLayout(tree, n, th);
         this.active = nl;
+        // V_12.8: the full path on hover (long names are shortened on the row)
+        setToolTipText(n.kind == Node.Kind.FOLDER && n.payload instanceof String p ? p : null);
         this.currentText = nl.primaryText != null ? nl.primaryText : Icons.stripLeadingSymbol(n.label);
         this.currentIcon = nl.leadIcon != null ? nl.leadIcon : nl.midIcon;
         return this;
@@ -440,7 +442,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         }
 
         if (meta != null) {
-            x = addPrimary(nl, meta.name(), th.boldFont, th.fg, x, gap);
+            x = addPrimary(nl, shortName(meta.name()), th.boldFont, th.fg, x, gap);
             if (meta.countChip() != null && !meta.countChip().isEmpty()) {
                 x = addTail(nl, th, meta.countChip(), x, gap);
             }
@@ -462,6 +464,18 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             x = addPrimary(nl, Icons.stripLeadingSymbol(n.label), th.boldFont, th.fg, x, th.scaled(4));
         }
         return x;
+    }
+
+    /** V_12.8: a branch name longer than this is shortened in the middle on the tree row. */
+    static final int MAX_NAME_CHARS = 48;
+
+    static String shortName(String name) {
+        if (name == null || name.length() <= MAX_NAME_CHARS) {
+            return name;
+        }
+        int head = MAX_NAME_CHARS * 2 / 3;
+        int tail = MAX_NAME_CHARS - head - 3;
+        return name.substring(0, head) + "..." + name.substring(name.length() - tail);
     }
 
     /** Visual Cluster row: distinct cluster glyph, [CỤM] rectangular badge, and dashed outline (never a folder). */
