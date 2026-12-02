@@ -57,7 +57,19 @@ final class ProjectService {
     }
 
     // ------------------------------------------------------------------ lifecycle
+    /** V_12.8: set once the extension's UI is closed; a late callback must not reopen the project (files, sync thread). */
+    private volatile boolean disposed;
+
+    /** Closes the project for good (extension unload / UI disposed), unlike {@link #close()} used on a workspace switch. */
+    synchronized void shutdown() {
+        disposed = true;
+        close();
+    }
+
     synchronized void workspaceChanged() {
+        if (disposed) {
+            return;
+        }
         Path ws;
         try {
             ws = Path.of(ui.engine.workspaceLocation());
@@ -123,14 +135,14 @@ final class ProjectService {
     }
 
     ProjectStore store() {
-        if (store == null) {
+        if (store == null && !disposed) {
             workspaceChanged();
         }
         return store;
     }
 
     ProjectSync sync() {
-        if (sync == null) {
+        if (sync == null && !disposed) {
             workspaceChanged();
         }
         return sync;
