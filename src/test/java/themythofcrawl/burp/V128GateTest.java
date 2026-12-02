@@ -298,11 +298,15 @@ class V128GateTest {
         Engine e = engine(b, true);
         FakeActions act = new FakeActions();
         byte[] del = raw("DELETE", "/api/orders/9", "");
-        try (ProxyGateHandler gate = new ProxyGateHandler(e, act, b::err, new ForwardDeliveryGuard(), 5_000L, 150L)) {
+        // the queue tells its listeners on enqueue: catch the item even if it times out before a poll would see it
+        List<PendingRequest> seen = new CopyOnWriteArrayList<>();
+        e.proxyQueue().addListener(() -> seen.addAll(e.proxyQueue().pending()));
+        try (ProxyGateHandler gate = new ProxyGateHandler(e, act, b::err, new ForwardDeliveryGuard(), 5_000L, 300L)) {
             AtomicReference<String> chosen = new AtomicReference<>();
             Thread t = proxyThread(gate, request(new String(del, StandardCharsets.ISO_8859_1), 3, null), chosen);
-            PendingRequest pr = awaitPending(e);
             t.join(5000);
+            assertFalse(seen.isEmpty(), "the request waited in Chờ duyệt");
+            PendingRequest pr = seen.get(0);
             assertEquals("drop", chosen.get(), "the browser is freed, nothing reached the server");
             assertEquals(0, b.sends.get());
             assertEquals(0, e.proxyQueue().pendingCount());

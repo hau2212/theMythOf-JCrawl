@@ -86,12 +86,14 @@ jobs:
           ## theMythOf-JCrawl \`${TAG}\` (${CHANNEL})
 
           > Phát hành **bất biến (immutable)** từ commit \`${GITHUB_SHA:0:7}\`. Mọi bản phát hành trước đó được giữ nguyên tuyệt đối, không chỉnh sửa hay ghi đè.
-          > Theo \`VERSIONING.md\`: sửa lỗi trên kiến trúc 11 -> **\`V_11.8\`** (kênh stable).
+          > Theo \`VERSIONING.md\`: đổi kiến trúc (cổng chặn Proxy tách lớp riêng, theo chuẩn PortSwigger) -> **\`V_12.8\`** (kênh stable).
 
           ### Điểm mới trong \`${TAG}\`
 
-          1. Sửa hộp thoại **Server tracking**: các ô không còn bị bóp nhỏ, Địa chỉ server và Đường dẫn round không còn bị khuất; chia phần, có giải thích dưới từng ô, có thanh cuộn.
-          2. Kế thừa toàn bộ V_11.7 (tab Server, đối chiếu round, Bảo vệ round, Excel round).
+          1. **Request bị chặn, bấm Gửi lên Server**: JCrawl gửi ở luồng riêng qua Burp (Logger++ thấy), luồng Proxy chờ tối đa 60 giây, Nhật ký ghi từng bước. Hết giờ chờ duyệt: request được **giữ trên cây** (trước đây bị hủy không báo); bấm Gửi trên thẻ còn mở thì JCrawl gửi muộn đúng 1 lần, không còn báo "đã gửi" khi thật ra chưa gửi. Thời gian chờ chỉnh trong Cài đặt.
+          2. **Cây**: mỗi nhánh 1 màu (dải màu dọc + nền nhạt), theo màu icon, mỗi nhánh lớn 1 màu, hoặc tự chọn (chuột phải nhánh > Màu nhánh). Tùy chọn "Chỉ mở nhánh đang xem". Tên nhánh dài được rút gọn, rê chuột xem đủ.
+          3. **Đổi tên nhánh**: hộp gọn, chỉ sửa tên cuối, xem trước số nhánh con / API đi theo; không còn kéo dài theo đường dẫn.
+          4. **Chuẩn PortSwigger**: \`Extension\` chỉ lắp ráp, mỗi handler 1 lớp; gỡ extension dừng mọi luồng; jar không kèm Montoya; xuất Excel chạy nền; \`CLAUDE.md\` và \`docs/STANDARDS.md\`.
 
           Tải file \`${JAR}\` rồi nạp vào Burp (\`Extensions > Installed > Add > Java\`).
           EOF

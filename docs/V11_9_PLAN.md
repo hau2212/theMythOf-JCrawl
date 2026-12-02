@@ -1,4 +1,28 @@
-# Plan V_11.9: CHƯA LÀM, chờ duyệt
+# Plan V_11.9 -> đã làm trong V_12.8
+
+## Kết quả (V_12.8)
+
+Chưa có câu trả lời cho 5 câu ở mục D nên đã chọn mặc định sau (đổi được trong Cài đặt):
+
+| Câu | Đã chọn |
+|---|---|
+| 3. Màu nhánh | **Dải màu + nền nhạt**, màu **theo icon**; thêm lựa chọn "mỗi nhánh lớn 1 màu" và "chỉ nhánh tôi chọn màu" |
+| 4. Làm C luôn? | Có: làm cả A + B + C, nên là **V_12.8** (đổi kiến trúc) |
+| 5. Gradle Kotlin DSL | **Không đổi** (giữ `build.gradle` Groovy, chỉ thêm bước `verifyJar`) |
+
+Đã làm:
+- **A**: `ProxyGateHandler` riêng; gửi ở luồng `JCrawl-held-send`, luồng Proxy chờ tối đa 60 giây; hết giờ chờ duyệt thì giữ trên
+  cây (thời gian chỉnh trong Cài đặt, 1-120 phút); bấm Gửi trên thẻ đã hết giờ thì gửi muộn 1 lần; Nhật ký ghi
+  `ĐANG GỬI` / `ĐÃ GỬI LÊN SERVER ... -> HTTP` / `HẾT GIỜ CHỜ`; lỗi khi đang chặn thì giữ lại, không lọt lên server.
+  Đã sửa thêm 1 lỗi tìm thấy khi đọc code: tab API báo "Đã gửi request lên Server" cả khi request đã hết giờ (không gửi gì).
+- **B1, B3, một phần B2**: màu nhánh, hộp đổi tên mới, "Chỉ mở nhánh đang xem", rút gọn tên dài.
+- **C**: xem `docs/STANDARDS.md`.
+
+Để sau: thanh đường dẫn dính trên đầu Cây và ô lọc nhanh (B2); hiện dấu vết gửi ngay trên dòng của Cây và nút "Chép dấu vết" (A4,
+hiện dấu vết nằm trong Nhật ký).
+
+---
+
 
 Bốn phần:
 
