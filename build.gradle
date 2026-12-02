@@ -49,4 +49,18 @@ jar {
     manifest {
         attributes('Implementation-Title': 'theMythOf-JCrawl', 'Implementation-Version': project.version)
     }
+    finalizedBy 'verifyJar'
+}
+
+// BApp criteria: Burp provides the Montoya API at runtime; a bundled copy breaks other extensions
+tasks.register('verifyJar') {
+    dependsOn 'jar'
+    def jarFile = tasks.named('jar').flatMap { it.archiveFile }
+    inputs.file(jarFile)
+    doLast {
+        def bundled = zipTree(jarFile.get().asFile).matching { include 'burp/api/montoya/**' }.files
+        if (!bundled.isEmpty()) {
+            throw new GradleException("The jar must not bundle Montoya API classes: " + bundled.size() + " found")
+        }
+    }
 }

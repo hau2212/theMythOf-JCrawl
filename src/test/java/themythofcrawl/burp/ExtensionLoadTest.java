@@ -168,6 +168,15 @@ class ExtensionLoadTest {
         Thread.sleep(500);
         unload.run();
 
+        // V_12.8 (BApp criteria): unloading stops every thread the extension started
+        long deadline = System.currentTimeMillis() + 5000;
+        List<String> left = jcrawlThreads();
+        while (!left.isEmpty() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50);
+            left = jcrawlThreads();
+        }
+        assertTrue(left.isEmpty(), "threads still running after unload: " + left);
+
         Path base = dir.resolve(Workspaces.FOLDER);
         assertTrue(Files.isDirectory(base), "workspace folder next to the project of the jar");
         List<Workspaces.Info> found = new ArrayList<>();
@@ -187,6 +196,16 @@ class ExtensionLoadTest {
         assertEquals("Demo project", found.get(0).project());
         assertEquals(1, found.get(0).apis());
         assertNotNull(stub.prefs.get(Engine_PREF_CONFIG));
+    }
+
+    static List<String> jcrawlThreads() {
+        List<String> out = new ArrayList<>();
+        for (Thread t : Thread.getAllStackTraces().keySet()) {
+            if (t.isAlive() && t.getName().toLowerCase(java.util.Locale.ROOT).contains("jcrawl")) {
+                out.add(t.getName());
+            }
+        }
+        return out;
     }
 
     static final String Engine_PREF_CONFIG = themythofcrawl.app.Engine.PREF_CONFIG;

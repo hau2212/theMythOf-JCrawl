@@ -33,7 +33,7 @@ import themythofcrawl.model.Service;
 
 /**
  * V_12.8 adapter-contract test of the Proxy gate: Montoya types are JDK-proxy fakes, Montoya's static factories
- * come in through {@link ProxyGateHandler.Actions}; no Burp and no {@code burp.api.montoya.internal}.
+ * come in through {@link ProxyGateHandler.Actions}; no running Burp and no Montoya internals.
  */
 class V128GateTest {
 
