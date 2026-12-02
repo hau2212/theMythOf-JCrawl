@@ -5247,14 +5247,38 @@ public final class Engine {
         googleSheets.close();
         proxyQueue.releaseAll(ProxyInterceptQueue.ResolutionKind.DROP);
         dispatcher.cancelAll();
-        flushQuietly();
-        persistActivity();
+        // V_12.8: stop AND wait for the background threads first (a periodic flush or a capture still running used to
+        // write into the workspace after close returned), then the last flush, then close the storage
         captureExec.shutdownNow();
         loggerExec.shutdownNow();
         sendExec.shutdownNow();
         scheduler.shutdownNow();
+        awaitStopped(4_000L, scheduler, captureExec, loggerExec, sendExec);
+        flushQuietly();
+        persistActivity();
         synchronized (this) {
             storage.close();
+        }
+    }
+
+    private static void awaitStopped(long budgetMs, ExecutorService... pools) {
+        String me = Thread.currentThread().getName();
+        if (me.startsWith("JCrawl-capture") || me.startsWith("JCrawl-send") || me.startsWith("JCrawl-timer")
+                || me.startsWith("JCrawl-logger-push")) {
+            return; // closing from one of these threads: it cannot wait for itself
+        }
+        long deadline = System.currentTimeMillis() + budgetMs;
+        for (ExecutorService p : pools) {
+            long left = deadline - System.currentTimeMillis();
+            if (left <= 0) {
+                return;
+            }
+            try {
+                p.awaitTermination(left, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                return;
+            }
         }
     }
 }

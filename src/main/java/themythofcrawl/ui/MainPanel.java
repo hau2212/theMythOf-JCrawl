@@ -505,7 +505,7 @@ public final class MainPanel {
 
     public void dispose() {
         watching = false;
-        project.close();
+        project.shutdown();
         tracking.close();
         timer.stop();
         if (clickLog != null) {
