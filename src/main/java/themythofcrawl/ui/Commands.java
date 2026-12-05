@@ -1,0 +1,126 @@
+package themythofcrawl.ui;
+
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * V_14.10 Ctrl+K commands (plan V13_9 mục 5.6): every area, every old tab (by its old name, so habits still work) and
+ * the main actions, including the server / Logger++ / Tự đẩy features. Searched without accents ("tu day" finds
+ * "Tự đẩy").
+ */
+final class Commands {
+
+    /** One command: what the user reads, extra words it is found by, its shortcut, what it does. */
+    record Command(String title, String hint, String keywords, String keys, Runnable run) {
+        String haystack() {
+            return fold(title + " " + Commands.nz(keywords));
+        }
+    }
+
+    private Commands() {
+    }
+
+    static String nz(String s) {
+        return s == null ? "" : s;
+    }
+
+    /** Lower case, no Vietnamese accents (đ -> d). */
+    static String fold(String s) {
+        String n = Normalizer.normalize(nz(s), Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        return n.replace('đ', 'd').replace('Đ', 'D').toLowerCase(Locale.ROOT);
+    }
+
+    /** -1 = no match; lower = better. */
+    static int score(Command c, String query) {
+        String q = fold(query).trim();
+        if (q.isEmpty()) {
+            return -1;
+        }
+        String t = fold(c.title());
+        if (t.equals(q)) {
+            return 1;
+        }
+        if (t.startsWith(q)) {
+            return 4;
+        }
+        String h = c.haystack();
+        if (h.contains(q)) {
+            return 9;
+        }
+        // every word somewhere
+        for (String w : q.split("\\s+")) {
+            if (!h.contains(w)) {
+                return -1;
+            }
+        }
+        return 13;
+    }
+
+    static List<Command> all(MainPanel ui) {
+        List<Command> l = new ArrayList<>();
+        for (Shell.Area a : Shell.Area.values()) {
+            l.add(new Command("Mở " + a.title, a.tip, "khu vuc area", "Ctrl+" + (a.ordinal() + 1), () -> ui.shell.select(a)));
+        }
+        // old tab names -> new place
+        l.add(new Command("Cây", "Thu thập > Cây (tab Cây cũ)", "tab cay nhanh branch tree", "Alt+1", () -> ui.selectTab(ui.treeTab.panel)));
+        l.add(new Command("Theo thời gian", "Thu thập > Cây, xem theo thứ tự crawl (tab Lịch sử cũ)", "lich su history time", null,
+                () -> ui.selectTab(ui.history.panel)));
+        l.add(new Command("Danh sách API", "Thu thập > API (tab API cũ)", "tab api bang burp history", "Alt+2",
+                () -> ui.selectTab(ui.api.panel)));
+        l.add(new Command("Ma trận phân quyền", "Phân quyền > Ma trận (tab Phân quyền cũ)", "matrix access bac idor", "Alt+3",
+                () -> ui.selectTab(ui.matrix.panel)));
+        l.add(new Command("Lỗi", "Phân quyền > Lỗi (tab Lỗi cũ)", "bug loi vuln", "Alt+4", () -> ui.selectTab(ui.bugs.panel)));
+        l.add(new Command("File Excel", "Dự án > Excel (tab Excel cũ)", "excel du an project nhom team", "Alt+5",
+                () -> ui.selectTab(ui.excel.panel)));
+        l.add(new Command("Vai trò", "Phân quyền > Vai trò: token / cookie / JWT", "role token cookie jwt tai khoan", "Alt+6",
+                () -> ui.selectTab(ui.roles.panel)));
+        l.add(new Command("Cần xử lý", "Hộp việc > Cần xử lý (xếp chỗ, giữ chỗ, trùng)", "audit xep cho giu cho trung", "Alt+7",
+                () -> ui.selectTab(ui.audit.panel)));
+        l.add(new Command("Cấu hình", "Cài đặt > Cấu hình", "settings cau hinh", "Alt+8", () -> ui.selectTab(ui.settings.panel)));
+        l.add(new Command("Nhật ký", "Cài đặt > Hoạt động", "log hoat dong nhat ky", null, () -> ui.selectTab(ui.log.panel)));
+        l.add(new Command("Server round", "Dự án > Server (tab Server cũ)", "tracking server round", "Alt+9",
+                () -> ui.selectTab(ui.server.panel)));
+        l.add(new Command("Hộp việc: tổng hợp", "Mọi việc đang chờ bạn", "inbox viec", null, () -> ui.selectTab(ui.inbox.panel)));
+        // capture / gate
+        l.add(new Command("Bật / tắt Bắt request", "Bắt API qua Proxy vào Cây", "capture bat tat", null, () -> {
+            boolean on = !ui.engine.config().captureEnabled;
+            ui.update(x -> x.captureEnabled = on);
+            ui.syncHeader();
+            ui.flash(on ? "Đã bật Bắt" : "Đã tắt Bắt");
+        }));
+        l.add(new Command("Cổng chặn Proxy...", "Chặn request nào, làm gì với request bị chặn", "gate chan intercept proxy", null,
+                () -> ProxyGateDialog.show(ui)));
+        l.add(new Command("Hàng chờ duyệt", "Request đang bị giữ ở Proxy", "held cho duyet chan queue", null,
+                () -> ProxyInterceptDialog.showFloating(ui)));
+        // server tracking
+        l.add(new Command("Lấy round ngay", "Đọc lại round từ server tracking (chỉ đọc)", "fetch refresh server", null,
+                () -> ui.tracking.refresh(true)));
+        l.add(new Command("Cài đặt server tracking...", "Địa chỉ, round, token, proxy", "server tracking token proxy", null,
+                () -> TrackingDialog.open(ui, ui.tracking)));
+        l.add(new Command("Đặt tên trên server theo nhánh JCrawl...", "Đổi name các item server theo nhánh (hỏi trước)",
+                "name ten server nhanh", null, () -> ServerEditor.nameMany(ui, ui.tracking.items())));
+        l.add(new Command("Kiểu tên server...", "Quản lý các kiểu đặt tên (jcrawl, server-like, leaf...)", "name style kieu ten", null,
+                () -> ServerEditor.manageStyles(ui)));
+        l.add(new Command("Hoàn tác lần sửa server cuối", "Trả lại name / note / owner vừa sửa", "undo hoan tac server", null,
+                () -> ServerEditor.undoLast(ui)));
+        // auto-push
+        l.add(new Command("Tự đẩy lên server...", "Bật / tắt, điều kiện, kết nối Elastic (không gửi lại)", "auto push elastic logger",
+                null, () -> AutoPushDialog.open(ui)));
+        l.add(new Command("Chờ đẩy lên server", "Request Tự đẩy đang hỏi: Đẩy / Bỏ", "pending push day bo", null,
+                () -> ui.selectTab(ui.autoPushQueue.panel)));
+        l.add(new Command("Bật / tắt Tự đẩy lên server", "Công tắc chính của Tự đẩy", "auto push on off", null, () -> {
+            themythofcrawl.server.AutoPush.Settings s = ui.autoPush.settings();
+            ui.autoPush.setSettings(new themythofcrawl.server.AutoPush.Settings(!s.enabled(), s.burpScopeOnly(), s.hosts(), s.excludes(),
+                    s.paths(), s.excelOnly(), s.notInExcel(), s.status(), s.methods(), s.skipStatic(), s.duplicate(),
+                    s.onlyWhenCapturing()));
+            ui.flash(ui.autoPush.statusLine());
+        }));
+        // misc
+        l.add(new Command("Báo lỗi JCrawl...", "Gửi mô tả lỗi kèm nhật ký (đã che dữ liệu)", "report bug bao loi", "Ctrl+Alt+E",
+                () -> ReportIssueDialog.open(ui.root(), "Ctrl+K")));
+        l.add(new Command("Ẩn / hiện đầu trang", "Thêm chỗ cho bảng", "header dau trang", "Ctrl+Alt+H", () -> ui.setHeaderVisible(!ui.headerVisible())));
+        return l;
+    }
+}

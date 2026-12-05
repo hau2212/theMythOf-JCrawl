@@ -59,6 +59,8 @@ final class ServerTab {
     private final Table todo = new Table("Việc", "Method", "Path", "Chi tiết", "Gợi ý / thao tác");
     private final Table changes = new Table("Thay đổi", "Method", "Path", "Người đẩy", "Trước", "Sau");
     private final SearchField search = new SearchField("Tìm path, người, vị trí...", 18);
+    /** V_14.10 "Tự đẩy lên server": its status and the exchanges waiting for Đẩy / Bỏ. */
+    private final JLabel autoLbl = new JLabel(" ");
 
     ServerTab(MainPanel ui, TrackingService svc) {
         this.ui = ui;
@@ -67,8 +69,13 @@ final class ServerTab {
                 Ui.accent("Lấy round ngay", t -> Icons.refresh(t.accent.onSolid(), 13), t -> t.accent, () -> svc.refresh(true)),
                 Ui.secondaryBtn("Cài đặt server...", Icons::sliders, () -> TrackingDialog.open(ui, svc)),
                 Ui.secondaryBtn("Xuất Excel round", t -> Icons.excel(t.fg, 13), this::exportExcel),
+                Ui.secondaryBtn("Tự đẩy lên server...", Icons::send, () -> AutoPushDialog.open(ui)),
                 statusLbl, statusCountsLbl);
-        panel.add(bar, BorderLayout.NORTH);
+        JPanel north = new JPanel(new BorderLayout());
+        north.add(bar, BorderLayout.NORTH);
+        autoLbl.setBorder(BorderFactory.createEmptyBorder(0, 8, 2, 8));
+        north.add(autoLbl, BorderLayout.SOUTH);
+        panel.add(north, BorderLayout.NORTH);
         overview.setEditable(false);
         overview.setLineWrap(true);
         overview.setWrapStyleWord(true);
@@ -112,7 +119,21 @@ final class ServerTab {
         Ui.onDoubleClick(todo.table, () -> open(todo.selected()));
         Ui.onDoubleClick(changes.table, () -> open(changes.selected()));
         svc.addListener(this::reload);
+        ui.autoPush.addListener(this::reloadWaiting);
         reload();
+        reloadWaiting();
+    }
+
+    void reloadWaiting() {
+        autoLbl.setText(ui.autoPush.statusLine());
+        autoLbl.setForeground(themythofcrawl.ui.theme.Theme.current().muted);
+    }
+
+    /** V_14.10: opens one of the sub-tabs (0 Tổng quan .. 5 Thay đổi). */
+    void showSub(int i) {
+        if (i >= 0 && i < sub.getTabCount()) {
+            sub.setSelectedIndex(i);
+        }
     }
 
     // ------------------------------------------------------------------ tables

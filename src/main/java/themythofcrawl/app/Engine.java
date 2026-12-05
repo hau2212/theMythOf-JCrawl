@@ -3837,6 +3837,43 @@ public final class Engine {
         }
     }
 
+    // =================================================================== V_14.10 "Tự đẩy lên server" tap
+    /** Sees every browser exchange that went through the Proxy (request + response as they happened). */
+    public interface ProxyTap {
+        void exchange(Message m, long atMs);
+    }
+
+    private volatile ProxyTap proxyTap;
+
+    public void setProxyTap(ProxyTap t) {
+        proxyTap = t;
+    }
+
+    /** Called by the Proxy response handler for browser traffic only (never for JCrawl's own sends). Never blocks. */
+    public void tapProxy(Message m) {
+        ProxyTap t = proxyTap;
+        if (t == null || closed || m == null) {
+            return;
+        }
+        try {
+            t.exchange(m, System.currentTimeMillis());
+        } catch (RuntimeException ignored) {
+            // the tap must never break the Proxy
+        }
+    }
+
+    public boolean inBurpScope(String url) {
+        try {
+            return url != null && bridge.inScope(url);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    public boolean isStaticPath(String path) {
+        return Text.isStaticPath(path, staticExts);
+    }
+
     /** V_11.7: one raw send through Burp (Logger++ sees it), used by the Logger++ filter self-check. */
     public Bridge.Sent sendRaw(Service s, byte[] request) {
         return bridge.send(s, request);

@@ -10,10 +10,17 @@ import themythofcrawl.core.Text;
 public final class TokenStore {
     static final String PREF = "tmoc.tracking.token";
     private final Prefs global;
+    private final String key;
     private volatile String sessionToken;
 
     public TokenStore(Prefs global) {
+        this(global, PREF);
+    }
+
+    /** V_14.10: another secret (e.g. the Elastic password) under its own preference key. */
+    public TokenStore(Prefs global, String key) {
         this.global = global;
+        this.key = key;
     }
 
     public String get() {
@@ -21,7 +28,7 @@ public final class TokenStore {
         if (!Text.blank(s)) {
             return s;
         }
-        return global == null ? "" : Text.nz(global.get(PREF));
+        return global == null ? "" : Text.nz(global.get(key));
     }
 
     public void set(String token, boolean sessionOnly) {
@@ -29,12 +36,12 @@ public final class TokenStore {
         if (sessionOnly) {
             sessionToken = t;
             if (global != null) {
-                global.set(PREF, null);
+                global.set(key, null);
             }
         } else {
             sessionToken = null;
             if (global != null) {
-                global.set(PREF, t.isEmpty() ? null : t);
+                global.set(key, t.isEmpty() ? null : t);
             }
         }
     }

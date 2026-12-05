@@ -106,6 +106,11 @@ final class CloneMenuProvider implements ContextMenuItemsProvider {
                     + withResponse + " request)");
             lp.addActionListener(e -> themythofcrawl.ui.LoggerExportDialog.open(panel.get(), originals(sel, toolName)));
             items.add(lp);
+            // V_14.10: straight to the round's Elastic index (as Logger++ writes), no resend, no Logger++ step
+            JMenuItem sv = new JMenuItem(Text.EXT_NAME + ": Đẩy lên server ngay (KHÔNG gửi lại) (" + withResponse + " request)"
+                    + (panel.get().autoPushReady() ? "" : " - cần cấu hình"));
+            sv.addActionListener(e -> panel.get().pushToServerNow(originals(sel, toolName)));
+            items.add(sv);
         }
         items.add(a);
         items.add(b);

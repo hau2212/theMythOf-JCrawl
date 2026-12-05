@@ -48,7 +48,7 @@ import themythofcrawl.ui.theme.Theme;
  * Searches across captured APIs (#gid, method, path, Excel STT), Branches, and Roles.
  */
 public final class SpotlightDialog extends JPanel {
-    enum Kind { API, BRANCH, ROLE }
+    enum Kind { API, BRANCH, ROLE, COMMAND }
 
     record Match(Kind kind, String title, String subtitle, String badge, AuditLevel audit, int rank, Runnable action) {
     }
@@ -58,7 +58,7 @@ public final class SpotlightDialog extends JPanel {
     private final MainPanel ui;
     private final Engine engine;
     private final Card card = new Card(t -> t.accent, false);
-    private final SearchField search = new SearchField("Tìm nhanh API (#, method, path), Nhánh hoặc vai trò...", 32);
+    private final SearchField search = new SearchField("Tìm API, nhánh, vai trò hoặc lệnh (vd: tự đẩy, server, cổng chặn)...", 32);
     private final Pill shortcutPill = new Pill("Ctrl+K", t -> t.accent);
     private final DefaultListModel<Match> model = new DefaultListModel<>();
     private final JList<Match> list = new JList<>(model);
@@ -272,6 +272,15 @@ public final class SpotlightDialog extends JPanel {
             }
         }
 
+        // 4. V_14.10 commands (areas, old tab names, actions); listed after the data when the query is empty
+        for (Commands.Command c : commands()) {
+            int rank = q.isEmpty() ? 40 : Commands.score(c, q);
+            if (rank >= 0) {
+                hits.add(new Match(Kind.COMMAND, c.title(), c.hint(), c.keys() == null ? "" : c.keys(), AuditLevel.NONE, rank,
+                        c.run()));
+            }
+        }
+
         hits.sort((a, b) -> Integer.compare(a.rank(), b.rank()));
         model.clear();
         int shown = Math.min(MAX_RESULTS, hits.size());
@@ -283,6 +292,15 @@ public final class SpotlightDialog extends JPanel {
             list.ensureIndexIsVisible(0);
         }
         countLabel.setText(hits.size() > shown ? shown + " / " + hits.size() + " kết quả" : hits.size() + " kết quả");
+    }
+
+    private List<Commands.Command> commandCache;
+
+    private List<Commands.Command> commands() {
+        if (commandCache == null) {
+            commandCache = Commands.all(ui);
+        }
+        return commandCache;
     }
 
     private static int scoreApi(ApiGroup g, String q, String digits, boolean numericQuery) {
@@ -461,6 +479,11 @@ public final class SpotlightDialog extends JPanel {
                     icon.setIcon(Icons.role(selected ? th.selectionFg : th.dup.text(), 13));
                     kindPill.setToken(t -> t.dup).setText("Vai trò");
                     rightBadge.setToken(t -> t.audit(m.audit())).setText(m.badge());
+                }
+                case COMMAND -> {
+                    icon.setIcon(Icons.bolt(selected ? th.selectionFg : th.accent.text(), 13));
+                    kindPill.setToken(t -> t.accent).setText("Lệnh");
+                    rightBadge.setToken(t -> t.neutral).setText(m.badge());
                 }
             }
             title.setFont(m.kind() == Kind.API ? th.monoBoldFont : th.boldFont);
