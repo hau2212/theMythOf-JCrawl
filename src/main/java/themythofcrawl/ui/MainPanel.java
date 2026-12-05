@@ -205,6 +205,18 @@ public final class MainPanel {
     final AccessMatrixTab matrix;
     final BugsTab bugs;
     final TrackingService tracking;
+    /** V_14.10 "Tự đẩy lên server". */
+    /** V_14.10 for Burp's right-click menu: is "Đẩy lên server ngay" usable (Elastic configured)? */
+    public boolean autoPushReady() {
+        return autoPush.ready();
+    }
+
+    /** V_14.10 "Đẩy lên server ngay (không gửi lại)": asks, then writes the exchanges as they happened. EDT. */
+    public void pushToServerNow(List<LoggerExportDialog.Row> rows) {
+        AutoPushDialog.pushNow(this, rows);
+    }
+
+    final AutoPushService autoPush;
     final ServerTab server;
 
     public MainPanel(Engine engine, Workspaces workspaces, UiHost host, String projectId) {
@@ -237,6 +249,7 @@ public final class MainPanel {
         matrix = new AccessMatrixTab(this);
         bugs = new BugsTab(this);
         tracking = new TrackingService(this);
+        autoPush = new AutoPushService(this);
         server = new ServerTab(this, tracking);
         // V_7.0 tab groups: Cây first (where most of the work happens), reports and settings grouped
         treeViews.add(treeTab.panel, "branch");
@@ -506,6 +519,7 @@ public final class MainPanel {
     public void dispose() {
         watching = false;
         project.shutdown();
+        autoPush.close();
         tracking.close();
         timer.stop();
         if (clickLog != null) {

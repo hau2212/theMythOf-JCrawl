@@ -59,6 +59,10 @@ final class ServerTab {
     private final Table todo = new Table("Việc", "Method", "Path", "Chi tiết", "Gợi ý / thao tác");
     private final Table changes = new Table("Thay đổi", "Method", "Path", "Người đẩy", "Trước", "Sau");
     private final SearchField search = new SearchField("Tìm path, người, vị trí...", 18);
+    /** V_14.10 "Tự đẩy lên server": its status and the exchanges waiting for Đẩy / Bỏ. */
+    private final JLabel autoLbl = new JLabel(" ");
+    private final Table waiting = new Table("Lúc", "Method", "Host", "Path", "Status", "Lý do hỏi");
+    private int waitingTab = -1;
 
     ServerTab(MainPanel ui, TrackingService svc) {
         this.ui = ui;
@@ -67,8 +71,13 @@ final class ServerTab {
                 Ui.accent("Lấy round ngay", t -> Icons.refresh(t.accent.onSolid(), 13), t -> t.accent, () -> svc.refresh(true)),
                 Ui.secondaryBtn("Cài đặt server...", Icons::sliders, () -> TrackingDialog.open(ui, svc)),
                 Ui.secondaryBtn("Xuất Excel round", t -> Icons.excel(t.fg, 13), this::exportExcel),
+                Ui.secondaryBtn("Tự đẩy lên server...", Icons::send, () -> AutoPushDialog.open(ui)),
                 statusLbl, statusCountsLbl);
-        panel.add(bar, BorderLayout.NORTH);
+        JPanel north = new JPanel(new BorderLayout());
+        north.add(bar, BorderLayout.NORTH);
+        autoLbl.setBorder(BorderFactory.createEmptyBorder(0, 8, 2, 8));
+        north.add(autoLbl, BorderLayout.SOUTH);
+        panel.add(north, BorderLayout.NORTH);
         overview.setEditable(false);
         overview.setLineWrap(true);
         overview.setWrapStyleWord(true);
@@ -100,6 +109,8 @@ final class ServerTab {
         sub.addTab("Đối chiếu", rp);
         sub.addTab("Cần xử lý", MainPanel.scroll(todo.table));
         sub.addTab("Thay đổi", MainPanel.scroll(changes.table));
+        sub.addTab("Chờ đẩy (0)", waitingPanel());
+        waitingTab = sub.getTabCount() - 1;
         panel.add(sub, BorderLayout.CENTER);
         search.onChange(q -> reloadList());
         reconFilter.addActionListener(Ui.safe(e -> reloadRecon()));
@@ -112,7 +123,66 @@ final class ServerTab {
         Ui.onDoubleClick(todo.table, () -> open(todo.selected()));
         Ui.onDoubleClick(changes.table, () -> open(changes.selected()));
         svc.addListener(this::reload);
+        ui.autoPush.addListener(this::reloadWaiting);
         reload();
+        reloadWaiting();
+    }
+
+    // ------------------------------------------------------------------ V_14.10 Chờ đẩy
+    private JPanel waitingPanel() {
+        JPanel p = new JPanel(new BorderLayout(0, 4));
+        p.add(Ui.flow(FlowLayout.LEFT,
+                Ui.accent("Đẩy", t -> Icons.send(t.accent.onSolid()), t -> t.accent, () -> decideWaiting(true, false)),
+                Ui.button("Bỏ", Icons::trash, () -> decideWaiting(false, false)),
+                Ui.button("Luôn đẩy API này", Icons::check, () -> decideWaiting(true, true)),
+                Ui.button("Không bao giờ đẩy API này", Icons::trash, () -> decideWaiting(false, true)),
+                Ui.muted("Request đã tới web bình thường; đây chỉ là có ghi lên server hay không. Chọn nhiều dòng được.")),
+                BorderLayout.NORTH);
+        p.add(MainPanel.scroll(waiting.table), BorderLayout.CENTER);
+        Ui.widths(waiting.table, 70, 60, 160, 380, 54, 420);
+        return p;
+    }
+
+    private List<AutoPushService.Pending> selectedWaiting() {
+        List<AutoPushService.Pending> out = new ArrayList<>();
+        for (Object o : waiting.selectedAll()) {
+            if (o instanceof AutoPushService.Pending pd) {
+                out.add(pd);
+            }
+        }
+        return out;
+    }
+
+    private void decideWaiting(boolean push, boolean remember) {
+        List<AutoPushService.Pending> sel = selectedWaiting();
+        if (sel.isEmpty()) {
+            ui.flash("Chọn ít nhất 1 dòng trong Chờ đẩy");
+            return;
+        }
+        if (push && !ui.autoPush.ready()) {
+            ui.flash("Chưa cấu hình Elastic (Tự đẩy lên server...): chưa đẩy được");
+            return;
+        }
+        if (push) {
+            ui.autoPush.approve(sel, remember);
+        } else {
+            ui.autoPush.reject(sel, remember);
+        }
+    }
+
+    void reloadWaiting() {
+        autoLbl.setText(ui.autoPush.statusLine());
+        autoLbl.setForeground(themythofcrawl.ui.theme.Theme.current().muted);
+        List<AutoPushService.Pending> all = ui.autoPush.pending();
+        waiting.clear();
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss");
+        for (AutoPushService.Pending pd : all) {
+            waiting.add(pd, java.time.Instant.ofEpochMilli(pd.atMs()).atZone(java.time.ZoneId.systemDefault()).format(f),
+                    pd.method(), pd.service().host(), pd.path(), pd.status(), pd.reason());
+        }
+        if (waitingTab >= 0) {
+            sub.setTitleAt(waitingTab, "Chờ đẩy (" + all.size() + ")");
+        }
     }
 
     // ------------------------------------------------------------------ tables

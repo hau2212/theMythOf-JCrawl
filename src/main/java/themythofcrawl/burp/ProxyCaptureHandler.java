@@ -44,8 +44,10 @@ final class ProxyCaptureHandler implements ProxyResponseHandler {
             }
             var req = r.initiatingRequest();
             var svc = req.httpService();
-            engine.onProxyMessage(new Engine.Message(new Service(svc.host(), svc.port(), svc.secure()),
-                    req.toByteArray().getBytes(), r.toByteArray().getBytes(), req.url()));
+            Engine.Message m = new Engine.Message(new Service(svc.host(), svc.port(), svc.secure()),
+                    req.toByteArray().getBytes(), r.toByteArray().getBytes(), req.url());
+            engine.tapProxy(m);          // V_14.10 "Tự đẩy lên server" (queued, never blocks the Proxy)
+            engine.onProxyMessage(m);
         } catch (RuntimeException e) {
             errorLog.accept(Text.EXT_NAME + " capture: " + e);
         }
