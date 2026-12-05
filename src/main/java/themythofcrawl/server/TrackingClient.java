@@ -34,6 +34,21 @@ public final class TrackingClient {
     public record Page(int status, String body, String location) {
     }
 
+    /**
+     * V_13.9: the ONLY write JCrawl does on the tracking server: {@code PATCH .../path/{id}/} with some of
+     * {@link #WRITABLE}. Never PUT, never DELETE (the server allows both; JCrawl must not use them).
+     */
+    public interface Writer {
+        Page patch(String url, String headerName, String headerValue, String jsonBody) throws IOException;
+    }
+
+    /** Fields JCrawl may change on an item, nothing else. */
+    public static final Set<String> WRITABLE = Set.of("name", "note", "owner");
+
+    /** Result of one item update. */
+    public record Update(boolean ok, int httpStatus, String error, ServerItem item) {
+    }
+
     public record Result(List<ServerItem> items, int rejectedOtherRound, int total, String error, int httpStatus) {
         public boolean ok() {
             return error == null;
@@ -41,9 +56,15 @@ public final class TrackingClient {
     }
 
     private final Transport transport;
+    private final Writer writer;
 
     public TrackingClient(Transport transport) {
+        this(transport, null);
+    }
+
+    public TrackingClient(Transport transport, Writer writer) {
         this.transport = transport;
+        this.writer = writer;
     }
 
     public static TrackingClient http(TrackingConfig cfg) {
@@ -55,6 +76,21 @@ public final class TrackingClient {
             b.proxy(ProxySelector.of(new InetSocketAddress(hp[0], hp.length > 1 ? Integer.parseInt(hp[1].trim()) : 8080)));
         }
         HttpClient c = b.build();
+        Writer w = (url, hn, hv, body) -> {
+            try {
+                HttpRequest.Builder rb = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60))
+                        .method("PATCH", HttpRequest.BodyPublishers.ofString(body, java.nio.charset.StandardCharsets.UTF_8))
+                        .header("Accept", "application/json").header("Content-Type", "application/json");
+                if (!Text.blank(hv)) {
+                    rb.header(hn, hv);
+                }
+                HttpResponse<String> r = c.send(rb.build(), HttpResponse.BodyHandlers.ofString());
+                return new Page(r.statusCode(), r.body(), r.headers().firstValue("Location").orElse(""));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("bị ngắt", e);
+            }
+        };
         return new TrackingClient((url, hn, hv) -> {
             try {
                 HttpRequest.Builder rb = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60)).GET()
@@ -68,7 +104,156 @@ public final class TrackingClient {
                 Thread.currentThread().interrupt();
                 throw new IOException("bị ngắt", e);
             }
-        });
+        }, w);
+    }
+
+    /** {@code .../round/{round}/path/{id}/}; null when the id is not a plain server id. */
+    public static String itemUrl(TrackingConfig cfg, String id) {
+        if (Text.blank(id) || !id.matches("[A-Za-z0-9_-]{1,64}")) {
+            return null;
+        }
+        String base = cfg.roundUrl();
+        return base + (base.endsWith("/") ? "" : "/") + id + "/";
+    }
+
+    /** {@code .../round/{round}/status/} (the template's {@code path/} replaced by {@code status/}). */
+    public static String statusUrl(TrackingConfig cfg) {
+        String base = cfg.roundUrl().replaceAll("/+$", "");
+        int i = base.lastIndexOf('/');
+        return (i > 0 ? base.substring(0, i) : base) + "/status/";
+    }
+
+    /**
+     * V_13.9: changes {@code name} / {@code note} / {@code owner} of ONE item of the configured round. Refuses any
+     * other field, an id that is not a plain id, another host or a redirect. The caller asks the user first.
+     */
+    @SuppressWarnings("unchecked")
+    public Update update(TrackingConfig cfg, String token, String itemId, Map<String, String> fields) {
+        if (writer == null) {
+            return new Update(false, 0, "Không có kết nối ghi tới server", null);
+        }
+        if (!cfg.ready() || !cfg.baseUrl().toLowerCase(java.util.Locale.ROOT).startsWith("https://")) {
+            return new Update(false, 0, "Chưa cấu hình server HTTPS hoặc round", null);
+        }
+        if (fields == null || fields.isEmpty()) {
+            return new Update(false, 0, "Không có gì để đổi", null);
+        }
+        for (String k : fields.keySet()) {
+            if (!WRITABLE.contains(k)) {
+                return new Update(false, 0, "JCrawl không được sửa trường '" + k + "' (chỉ name, note, owner)", null);
+            }
+        }
+        String url = itemUrl(cfg, itemId);
+        if (url == null) {
+            return new Update(false, 0, "ID item không hợp lệ: " + itemId, null);
+        }
+        String host;
+        try {
+            host = URI.create(url).getHost();
+        } catch (RuntimeException e) {
+            return new Update(false, 0, "Địa chỉ không hợp lệ", null);
+        }
+        if (!Text.nz(host).equalsIgnoreCase(cfg.host())) {
+            return new Update(false, 0, "Sai host, không gửi token", null);
+        }
+        String headerValue = Text.blank(token) ? "" : cfg.headerValue().replace("{token}", token.trim());
+        Map<String, Object> body = new LinkedHashMap<>(fields);
+        Page p;
+        try {
+            p = writer.patch(url, cfg.headerName(), headerValue, Json.write(body));
+        } catch (IOException | RuntimeException e) {
+            return new Update(false, 0, "Không kết nối được server: " + Text.nz(e.getMessage()), null);
+        }
+        if (p.status() >= 300 && p.status() < 400) {
+            return new Update(false, p.status(), "Server chuyển hướng: không đi theo để giữ an toàn token", null);
+        }
+        if (p.status() == 401 || p.status() == 403) {
+            return new Update(false, p.status(), "Không có quyền sửa (HTTP " + p.status() + ")", null);
+        }
+        if (p.status() != 200) {
+            return new Update(false, p.status(), "Server trả HTTP " + p.status(), null);
+        }
+        ServerItem it = null;
+        try {
+            Object root = Json.parse(p.body());
+            if (root instanceof Map<?, ?> m) {
+                it = ServerItem.from(new LinkedHashMap<>((Map<String, Object>) m));
+                if (!it.round().isEmpty() && !it.round().equals(cfg.round())) {
+                    return new Update(false, 200, "Server trả item của round khác", null);
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // the change went through; the item is read again with the round
+        }
+        return new Update(true, 200, null, it);
+    }
+
+    /** V_13.9: reads ONE item again (just before a write: was it changed by someone meanwhile?). Null on any error. */
+    @SuppressWarnings("unchecked")
+    public ServerItem item(TrackingConfig cfg, String token, String itemId) {
+        String url = itemUrl(cfg, itemId);
+        if (url == null || !cfg.baseUrl().toLowerCase(java.util.Locale.ROOT).startsWith("https://")) {
+            return null;
+        }
+        String headerValue = Text.blank(token) ? "" : cfg.headerValue().replace("{token}", token.trim());
+        try {
+            Page p = transport.get(url, cfg.headerName(), headerValue);
+            if (p.status() != 200) {
+                return null;
+            }
+            Object root = Json.parse(p.body());
+            if (root instanceof Map<?, ?> m) {
+                ServerItem it = ServerItem.from(new LinkedHashMap<>((Map<String, Object>) m));
+                return it.round().isEmpty() || it.round().equals(cfg.round()) ? it : null;
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // treated as "could not check"
+        }
+        return null;
+    }
+
+    /** Result of {@code GET .../status/}: count per item status (Todo, Doing, Reviewed...). */
+    public record Status(Map<String, Integer> counts, String error) {
+        public boolean ok() {
+            return error == null;
+        }
+
+        public int total() {
+            return counts.values().stream().mapToInt(Integer::intValue).sum();
+        }
+    }
+
+    /** V_13.9: read-only status counts of the round. */
+    @SuppressWarnings("unchecked")
+    public Status status(TrackingConfig cfg, String token) {
+        if (!cfg.ready() || !cfg.baseUrl().toLowerCase(java.util.Locale.ROOT).startsWith("https://")) {
+            return new Status(Map.of(), "Chưa cấu hình server HTTPS hoặc round");
+        }
+        String headerValue = Text.blank(token) ? "" : cfg.headerValue().replace("{token}", token.trim());
+        Page p;
+        try {
+            p = transport.get(statusUrl(cfg), cfg.headerName(), headerValue);
+        } catch (IOException | RuntimeException e) {
+            return new Status(Map.of(), "Không kết nối được server: " + Text.nz(e.getMessage()));
+        }
+        if (p.status() != 200) {
+            return new Status(Map.of(), "Server trả HTTP " + p.status());
+        }
+        try {
+            Object root = Json.parse(p.body());
+            if (!(root instanceof Map<?, ?> m)) {
+                return new Status(Map.of(), "Không hiểu dữ liệu trạng thái");
+            }
+            Map<String, Integer> out = new LinkedHashMap<>();
+            for (Map.Entry<String, Object> e : ((Map<String, Object>) m).entrySet()) {
+                if (e.getValue() instanceof Number n) {
+                    out.put(e.getKey(), n.intValue());
+                }
+            }
+            return new Status(out, null);
+        } catch (RuntimeException e) {
+            return new Status(Map.of(), "Server không trả JSON");
+        }
     }
 
     /** Every line of the configured round; lines of another round are dropped (and counted). */

@@ -15,7 +15,7 @@ import themythofcrawl.core.Text;
 public record ServerItem(String id, String round, String method, String url, String host, int port, boolean secure, String path,
                          String query, int statusCode, String user, String name, String status, boolean vulnerable,
                          int esCount, String time, double order, String updatedAt, String updatedBy, String hash,
-                         List<Map<String, Object>> history, boolean deleted) {
+                         List<Map<String, Object>> history, boolean deleted, String note, String owner) {
 
     /** "GET host/path" without the query. */
     public String pathKey() {
@@ -100,7 +100,7 @@ public record ServerItem(String id, String round, String method, String url, Str
         return new ServerItem(str(m.get("id")), str(m.get("round")), str(m.get("method")).toUpperCase(Locale.ROOT), url, host, port,
                 secure, path, query, code, str(m.get("user")), str(m.get("name")), str(m.get("status")),
                 Boolean.TRUE.equals(m.get("vulnerable")), esLen, str(m.get("time")), order, str(m.get("updated_at")),
-                str(m.get("updated_by")), str(m.get("hash")), List.copyOf(hist), deleted);
+                str(m.get("updated_by")), str(m.get("hash")), List.copyOf(hist), deleted, str(m.get("note")), str(m.get("owner")));
     }
 
     static String str(Object o) {

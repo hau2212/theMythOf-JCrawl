@@ -362,6 +362,16 @@ public final class UiPreview {
             shot(fr[0], out.resolve("only_wb.png").toFile());
             System.exit(0);
         }
+        if ("loggerexp".equals(only)) {
+            SwingUtilities.invokeLater(() -> LoggerExportDialog.open(ui[0], LoggerExportDialog.fromGroups(e.groups())));
+            Thread.sleep(1200);
+            for (java.awt.Window w : java.awt.Window.getWindows()) {
+                if (w instanceof javax.swing.JDialog d && d.isVisible()) {
+                    shotWindow(d, out.resolve("only_loggerexp.png").toFile());
+                }
+            }
+            System.exit(0);
+        }
         if ("rename".equals(only)) {
             // V_12.8: the compact rename dialog on a branch with children
             String target = e.groups().isEmpty() ? "Toppage > menu" : themythofcrawl.core.Hierarchy.parent(e.groups().get(0).branch());

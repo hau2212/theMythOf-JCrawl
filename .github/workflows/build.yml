@@ -86,13 +86,14 @@ jobs:
           ## theMythOf-JCrawl \`${TAG}\` (${CHANNEL})
 
           > Phát hành **bất biến (immutable)** từ commit \`${GITHUB_SHA:0:7}\`. Mọi bản phát hành trước đó được giữ nguyên tuyệt đối, không chỉnh sửa hay ghi đè.
-          > Theo \`VERSIONING.md\`: sửa lỗi trên kiến trúc 12 -> **\`V_12.9\`** (kênh stable).
+          > Theo \`VERSIONING.md\`: tính năng mới trên kiến trúc 12 -> **\`V_12.10\`** (kênh stable).
 
           ### Điểm mới trong \`${TAG}\`
 
-          1. **Màu nhánh**: không còn vẽ dải màu trong phần thụt lề (đè lên mũi tên mở / đóng nhánh trong giao diện của Burp). Màu giờ là 1 dải ở mép trái cây + nền nhạt cả dòng.
-          2. **Tìm lại workspace**: JCrawl tự ghi danh sách workspace đã dùng ra \`~/.theMythOfCrawl/recent-workspaces.txt\`; gỡ jar rồi gắn lại (kể cả ở thư mục khác) vẫn mở lại đúng workspace cũ (hỏi xác nhận). Thêm **Dự án > Tìm workspace cũ trên máy...**.
-          3. Kế thừa toàn bộ V_12.8.
+          1. **Đưa bản gốc sang Logger++ (không gửi lại):** chuột phải request trong Burp Proxy history / Logger / Target / Repeater hoặc API trên cây JCrawl > *Đưa bản gốc sang Logger++*. JCrawl tạo file cho Logger++ (đúng thời gian gốc, response gốc, đánh dấu chưa xuất); trong Logger++: Options > Import Json rồi Re Push là lên server. Không gửi gì tới web.
+          2. **Sửa trên server tracking:** tab Server > Sửa tên / Ghi chú / Người phụ trách (hỏi xác nhận, cảnh báo item của người khác, kiểm tra lại trước khi ghi, hoàn tác). *Đặt tên theo nhánh JCrawl* hàng loạt với nhiều kiểu tên (chuẩn JCrawl mặc định, giống server, bỏ gốc, cấp cuối, STT, tự tạo). Cột Ghi chú, Phụ trách, Tên khớp nhánh. Trạng thái round (Todo / Doing / Reviewed...). Chỉ PATCH name / note / owner, không bao giờ PUT / DELETE.
+          3. **Quy tắc mới: JCrawl không thêm bất cứ thứ gì vào request.** "Bảo vệ round" (header X-JCrawl-Skip) đã tắt.
+          4. Kế thừa toàn bộ V_12.9.
 
           Tải file \`${JAR}\` rồi nạp vào Burp (\`Extensions > Installed > Add > Java\`).
           EOF

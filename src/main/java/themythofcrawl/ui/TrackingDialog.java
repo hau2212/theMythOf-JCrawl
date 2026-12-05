@@ -127,14 +127,15 @@ final class TrackingDialog {
         f.row("Tự lấy lại (phút)", refresh, "0 = tắt, chỉ lấy khi bấm \"Lấy round ngay\"");
         f.row("Logger++ đẩy mỗi (giây)", delay, "Ô Delay của Logger++ Elastic; JCrawl chờ thêm 15 giây trước khi báo \"chưa lên server\"");
 
-        f.section("Bảo vệ round");
-        f.row("", protect, "Gắn header X-JCrawl-Skip: 1 vào các request dưới đây; Logger++ (có bộ lọc bên dưới) sẽ không đẩy chúng lên server");
-        f.row("", tests, null);
-        f.row("", dup, null);
-        JPanel fl = new JPanel(new BorderLayout(6, 0));
-        fl.add(filter, BorderLayout.CENTER);
-        fl.add(Ui.secondaryBtn("Chép", Icons::copy, () -> Ui.copyToClipboard(TrackingConfig.LOGGER_FILTER)), BorderLayout.EAST);
-        f.row("Bộ lọc Logger++", fl, "Dán một lần vào Logger++ > Export > Elastic > Filter (KHÔNG phải bộ lọc \"Do not log\")");
+        // V_13.9 rule "JCrawl never adds anything to a request": the X-JCrawl-Skip header of "Bảo vệ round" is gone
+        protect.setSelected(false);
+        tests.setSelected(false);
+        dup.setSelected(false);
+        f.section("Bảo vệ round (đã tắt)");
+        f.row("", Ui.muted("Đã tắt theo quy tắc: JCrawl không thêm bất cứ thứ gì vào request gửi tới web. "
+                + "Nếu Logger++ của bạn còn bộ lọc X-JCrawl-Skip thì để nguyên cũng không sao."), null);
+        f.row("Proxy công ty", Ui.muted("Trình duyệt vào tracking qua proxy (vd 10.16.32.14:8080)? Điền vào ô Proxy ở trên; "
+                + "còn lỗi PKIX thì thêm -Djavax.net.ssl.trustStoreType=Windows-ROOT vào file .vmoptions của Burp."), null);
         f.end();
         JDialog[] ref = new JDialog[1];
         Runnable save = () -> {

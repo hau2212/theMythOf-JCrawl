@@ -2037,6 +2037,8 @@ final class ApiTab {
             m.add(SendMenus.build(ui, listOf(g), selectedResult()));
             m.add(Ui.item("Đẩy API " + Text.groupId(g.gid()) + " sang Repeater (tên gọn)",
                     Icons::repeater, () -> ui.push(g)));
+            m.add(Ui.item("Đưa bản gốc sang Logger++ (lên server, KHÔNG gửi lại)",
+                    Icons::send, () -> LoggerExportDialog.open(ui, LoggerExportDialog.fromGroups(listOf(g)))));
             m.addSeparator();
         }
         m.add(Ui.item(expandedTabs ? "Thu gọn dải nút tab vai trò ngang (Gọn giao diện)" : "Mở rộng dải nút tab vai trò ngang",
