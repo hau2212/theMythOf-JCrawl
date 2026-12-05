@@ -42,7 +42,28 @@ public final class LoggerPlusPlusJson {
         for (Pair p : pairs) {
             out.add(entry(p, fmt));
         }
-        return Json.pretty(out);
+        return oneAsciiLine(Json.write(out));
+    }
+
+    /**
+     * V_14.11: Logger++ Import Json reads ONLY THE FIRST LINE of the file ({@code readFile(path).get(0)}), so the
+     * whole array must sit on one line (a pretty-printed file imports 0 entries). Non-ASCII characters are written as
+     * {@code \\uXXXX} so the file reads the same whatever charset Logger++'s FileReader uses.
+     */
+    static String oneAsciiLine(String json) {
+        StringBuilder sb = new StringBuilder(json.length() + 16);
+        for (int i = 0; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (c == '\n' || c == '\r') {
+                continue;   // structural whitespace only: line breaks inside strings are already escaped
+            }
+            if (c > 0x7E) {
+                sb.append(String.format("\\u%04x", (int) c));
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     static Map<String, Object> entry(Pair p, SimpleDateFormat fmt) {

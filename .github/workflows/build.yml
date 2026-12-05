@@ -86,14 +86,12 @@ jobs:
           ## theMythOf-JCrawl \`${TAG}\` (${CHANNEL})
 
           > Phát hành **bất biến (immutable)** từ commit \`${GITHUB_SHA:0:7}\`. Mọi bản phát hành trước đó được giữ nguyên tuyệt đối, không chỉnh sửa hay ghi đè.
-          > Theo \`VERSIONING.md\`: giao diện mới (đổi kiến trúc giao diện 12 -> 14, bạn chọn số 14) -> **\`V_14.10\`** (kênh stable).
+          > Theo \`VERSIONING.md\`: bản sửa lỗi trên kiến trúc 14 -> **\`V_14.11\`** (kênh stable).
 
           ### Điểm mới trong \`${TAG}\`
 
-          1. **Tự đẩy lên server (mới, mặc định TẮT):** request bạn bấm trên trình duyệt (đi qua Proxy) khớp điều kiện (Burp Scope, host / path, có trong Excel, status, method) được JCrawl ghi thẳng vào Elastic của round, đúng như Logger++ ghi (cùng tên trường, Index = round). Không gửi lại, không đổi request. API đúp (server đã có / đã đẩy / cùng dòng Excel): Hỏi tôi / Luôn đẩy / Không đẩy; "Hỏi tôi" không chặn trình duyệt, dòng vào Hộp việc > Chờ đẩy lên server (Đẩy / Bỏ / Luôn đẩy API này / Không bao giờ). Bản y hệt đã đẩy thì không đẩy lại. Elastic chỉ GET 1 bản ghi mẫu + POST thêm bản ghi; không sửa, không xóa.
-          2. **Đẩy lên server ngay (không gửi lại):** chuột phải request trong Burp > theMythOf-JCrawl: Đẩy lên server ngay. Hỏi trước, ghi đúng bản đã xảy ra.
-          3. **Giao diện mới (giai đoạn 1):** thanh dọc 5 khu vực (Thu thập, Phân quyền, Hộp việc, Dự án, Cài đặt; Ctrl+1..5), trang Hộp việc gom mọi việc đang chờ (số đỏ trên thanh), thanh trạng thái dưới cùng, Ctrl+K chạy được lệnh (gõ không dấu cũng tìm được). Các tab cũ nằm nguyên trong khu vực mới, Alt+1..9 vẫn dùng được.
-          4. Kế thừa toàn bộ V_12.10 (Đưa bản gốc sang Logger++, sửa tên / ghi chú / người phụ trách trên server, không thêm gì vào request).
+          1. **Sửa "Đưa bản gốc sang Logger++":** Logger++ Import Json chỉ đọc dòng đầu tiên của file, file JCrawl cũ nhiều dòng nên Logger++ báo "Imported 0 entries". File giờ nằm trên 1 dòng, chỉ ký tự ASCII. Tạo lại file rồi Import Json, Re Push.
+          2. Kế thừa toàn bộ V_14.10 (giao diện mới 5 khu vực, Hộp việc, Ctrl+K; Tự đẩy lên server).
 
           Tải file \`${JAR}\` rồi nạp vào Burp (\`Extensions > Installed > Add > Java\`).
           EOF
