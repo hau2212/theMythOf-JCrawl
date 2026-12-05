@@ -3799,17 +3799,12 @@ public final class Engine {
         return trackingGuard;
     }
 
-    /** Request bytes with the skip header when the guard says this one must not reach the server. */
+    /**
+     * V_13.9 rule "JCrawl never adds anything to a request sent to the tested web site": the request is returned
+     * unchanged. (V_11.7 "Bảo vệ round" added an {@code X-JCrawl-Skip} header here; that is no longer allowed.)
+     */
     public byte[] guardUpload(byte[] request, String method, Service s, String path, boolean test) {
-        TrackingGuard tg = trackingGuard;
-        if (tg == null || request == null || s == null) {
-            return request;
-        }
-        try {
-            return tg.skipUpload(method, s, path, test) ? HttpBytes.withHeader(request, SKIP_HEADER, "1") : request;
-        } catch (RuntimeException e) {
-            return request;
-        }
+        return request;
     }
 
     /** V_11.6: which way a request went out (shown next to every send, so a missing Logger++ line is explained). */

@@ -1,4 +1,4 @@
-# Plan V_13.9: thiết kế lại toàn bộ giao diện (CHƯA LÀM, chờ duyệt)
+# Plan V_13.9: thiết kế lại toàn bộ giao diện + Server tracking + Logger++ (ĐÃ DUYỆT, đang làm)
 
 > Mục tiêu: **đầy đủ và bao phủ** (không mất chức năng nào) nhưng **tối giản và hiện đại**: nhìn vào là biết đang ở đâu, việc gì
 > cần làm, bấm vào đâu. Sẵn sàng đập lớp giao diện ra xây lại; **lõi xử lý (Engine, cổng chặn, gửi theo vai trò, Excel, server)
@@ -306,3 +306,84 @@ Status 2xx chữ thường, 4xx / 5xx chữ đỏ. Kết quả vai trò: ô nh�
 5. Mật độ mặc định: **Gọn (hàng 24 px)** hay **Thoáng (28 px)**?
 6. Có cần nút **"Giao diện cũ"** trong 1-2 bản đầu để quay lại khi chưa quen không?
 7. Có màn hình / thao tác nào bạn dùng nhiều nhất mà ảnh mẫu chưa thể hiện đúng không (để ưu tiên làm trước)?
+
+---
+
+## 9. Đã chốt (trả lời của bạn + mặc định mình chọn)
+
+| Câu | Chốt |
+|---|---|
+| Làm theo giai đoạn hay 1 lần | Gộp thành plan lớn, **làm luôn theo các giai đoạn** ở mục 6, mỗi giai đoạn chạy được |
+| Thanh dọc trái / tab ngang | Thanh dọc trái 5 khu vực (mặc định của plan) |
+| Gộp Cây + API | Gộp thành Thu thập |
+| Chi tiết bên phải / dưới | Bên phải (đổi được: dưới / ẩn) |
+| Mật độ | Gọn (hàng 24 px), đổi được trong Giao diện |
+| Nút "Giao diện cũ" | Không: ở P1 các tab cũ đặt nguyên trong khu vực mới nên không mất gì |
+
+### Quy tắc bắt buộc (cho mọi plan)
+1. **JCrawl không thêm bất cứ thứ gì vào request** gửi tới web đang test. Cấm 100%. => "Bảo vệ round" (header `X-JCrawl-Skip`) **đã tắt hẳn** (`Engine.guardUpload` trả nguyên request).
+2. Đẩy bản gốc **không gửi lại** tới web.
+3. Server tracking: chỉ `GET` và `PATCH` các trường `name`, `note`, `owner`. **Không PUT, không DELETE.**
+4. Token không ghi ra file / log / Excel / Sheet, gọi server không qua Burp.
+
+---
+
+## 10. Server tracking trong giao diện mới (gộp từ plan V_12.10)
+
+Đã biết từ DevTools của bạn: `PATCH .../round/{round}/path/{id}/` body `{"name": ...}` hoặc `{"note": ...}`; item có `owner`, `status`
+(Todo / Doing / Reviewed...), `note`, `es_requests`; `GET .../round/{round}/status/` đếm theo trạng thái. Web vào tracking qua proxy
+công ty `10.16.32.14:8080`.
+
+**Lõi đã làm** (`server/TrackingClient.update` / `status`, `server/NameStyle`, có test `V139ServerCoreTest`):
+chỉ cho `name` / `note` / `owner`, ID item phải là ID trơn, đúng host, không theo chuyển hướng, chỉ HTTPS.
+
+### 10.1 Chỗ thao tác (giao diện mới)
+| Chỗ | Việc |
+|---|---|
+| **Dự án > Server round** (bảng item) | Nhấp đúp ô **Tên / Ghi chú / Người phụ trách** để sửa -> **hỏi xác nhận** -> đẩy lên ngay. Chọn nhiều -> "Đặt tên theo nhánh" |
+| **Thu thập** > chi tiết API > tab Tổng quan > khung Server | Tên trên server, ghi chú, người phụ trách, trạng thái, số lần gọi; nút **Đặt tên theo nhánh này** |
+| **Chuột phải nhánh trên cây** | "Đặt tên trên server cho các API trong nhánh..." |
+| **Hộp việc** > nhóm "Server: chưa đặt tên" | Item trống tên có gợi ý tên từ nhánh, 1 nút **Đặt tên** |
+| Thanh trạng thái + thẻ Dự án | `Round 4903 · Todo 718 · Doing 98 · Reviewed 274` (đọc `status/`) |
+
+### 10.2 Kiểu đặt tên (đa dạng)
+- **Mặc định: Chuẩn JCrawl** (đúng đường dẫn nhánh). Có sẵn: Giống server (Toppage -> Home Page), Bỏ cấp gốc, Chỉ cấp cuối, 2 cấp cuối,
+  STT Excel + đường dẫn.
+- **Tự tạo**: dấu nối, đổi tên gốc, đổi chữ (vd `button` -> `Click button`), chữ trước / sau với `{method}` `{stt}` `{account}` `{leaf}`,
+  độ dài tối đa. Lưu theo dự án.
+- **Lấy nguyên tên đã đặt trên cây** (path nhánh) hoặc **tự gõ**.
+- **Đối chiếu**: cột "Khớp nhánh?" so tên server với nhánh JCrawl bỏ qua khác biệt dấu cách / dấu nối / hoa thường
+  (`Home Page > A >B` = `home page>A > B`); lọc "Tên khác nhánh".
+
+### 10.3 Hỏi trước (theo yêu cầu)
+- **Mọi lần ghi** (tên, ghi chú, người phụ trách) hiện hộp xác nhận: item, trường, **giá trị cũ -> mới**.
+- Item **của người khác** (owner / user không phải bạn): hộp xác nhận có cảnh báo riêng.
+- Đọc lại item ngay trước khi ghi; ai đó vừa đổi thì hỏi lại. **Hoàn tác** = ghi lại giá trị cũ. Mọi lần ghi vào Nhật ký + nhật ký nhóm.
+- Người phụ trách: `PATCH {"owner": ...}` theo cùng mẫu với note; **lần đầu dùng sẽ kiểm tra lại** bằng cách đọc item sau khi ghi.
+
+---
+
+## 11. Đưa bản gốc sang Logger++ (đẩy request + response đã xảy ra)
+
+Đã kiểm chứng trong file Logger++ của bạn và file mẫu `LoggerPlusPlus.json`:
+- **Import Json** đọc mảng `{Entry, Request, Response}`; lấy `Request.AsBase64`, `Response.AsBase64`, `Request.Time`, `Response.Time`,
+  `Entry.Exported`, `Entry.Tool`; thời gian theo mẫu `MMM d, yyyy, h:mm:ss a`. Không tự đẩy, nhưng **giữ cờ Exported**.
+- **Re Push** đẩy mọi dòng **chưa xuất**.
+- Lõi đã làm: `export/LoggerPlusPlusJson` ghi đúng định dạng đó, `Exported = false`, thời gian gốc (có test).
+
+| Chỗ | Việc |
+|---|---|
+| **Burp > Proxy history / Logger / Target / Repeater**: chọn dòng -> chuột phải | **JCrawl: Đưa bản gốc sang Logger++** |
+| **Thu thập**: chuột phải API | **Đưa bản gốc sang Logger++** (bản lúc bắt, ưu tiên bản 2xx đầu tiên) |
+
+JCrawl: kiểm tra status (không phải 2xx thì cảnh báo), đối chiếu round, ghi file vào thư mục dự án, hiện 3 bước
+(**Logger++ > Options > Import Json** -> kiểm tra cột Exported -> **Re Push**), rồi tự lấy lại round để xác nhận. Không gửi gì tới web.
+Lưu ý trên hộp hướng dẫn: Re Push đẩy **mọi** dòng chưa xuất, kể cả dòng khác.
+
+---
+
+## 12. Ghi chú: "Gửi lên Server" ở V_11.8 không thấy trong Logger++
+- Bản V_11.8 còn lỗi đã sửa ở **V_12.8 / V_12.9** (hết giờ chờ bị hủy âm thầm, thẻ cũ báo "đã gửi" khi chưa gửi). Cập nhật lên V_12.9.
+- Trong Logger++ > Options > Log From: **In scope items only** đang tích. Request JCrawl gửi là tool **Extensions**;
+  host web phải nằm trong **Burp Target scope**, nếu không Logger++ bỏ qua. Kiểm tra Target > Scope có host đó.
+- Log From đang tích Repeater và Extender (đúng). Proxy không tích: nếu chọn "trả về Proxy Burp tự gửi" thì Logger++ không ghi.

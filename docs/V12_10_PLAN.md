@@ -1,4 +1,4 @@
-# Plan V_12.10: Server tracking - đặt tên, trạng thái round, đẩy bản gốc từ quá khứ (CHƯA LÀM, chờ duyệt)
+# Plan V_12.10: Server tracking - đặt tên, trạng thái round, đẩy bản gốc từ quá khứ (ĐÃ GỘP vào docs/V13_9_PLAN.md mục 9-12)
 
 Ba phần:
 

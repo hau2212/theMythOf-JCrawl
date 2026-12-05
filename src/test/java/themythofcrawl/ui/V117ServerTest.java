@@ -235,7 +235,8 @@ class V117ServerTest {
             V70MultiRoleTeamTest.waitSends(e);
             assertFalse(srv.sent.isEmpty());
             for (String req : srv.sent) {
-                assertTrue(req.contains(Engine.SKIP_HEADER + ": 1"), "role re-send must not reach the server round:\n" + req);
+                // V_13.9 rule: JCrawl never adds anything to a request (the V_11.7 skip header is gone)
+                assertFalse(req.contains(Engine.SKIP_HEADER), "nothing is added to a request:\n" + req);
             }
             srv.sent.clear();
             e.replay(users, List.of(users.origResult()));
