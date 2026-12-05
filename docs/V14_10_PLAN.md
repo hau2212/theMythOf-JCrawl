@@ -1,4 +1,4 @@
-# Plan V_14.10: giao diện mới + Tự đẩy lên server (ĐÃ DUYỆT, đang làm)
+# Plan V_14.10: giao diện mới + Tự đẩy lên server (ĐÃ DUYỆT, V_14.10 đã làm mục 4.1-4.3)
 
 Gộp toàn bộ:
 - giao diện mới (chi tiết ở `docs/V13_9_PLAN.md` mục 0-8, giữ nguyên thiết kế, ảnh mẫu `docs/images/v139-*.png`);
@@ -90,3 +90,14 @@ Không đổi thiết kế; thêm chỗ cho tính năng mới:
 3. Khung giao diện mới (P1 của V13_9_PLAN): thanh dọc 5 khu vực, đầu trang 1 dòng, thanh trạng thái, Ctrl+K; các tab cũ đặt vào khu vực mới.
 4. Thu thập, Hộp việc, Phân quyền, Dự án, Cài đặt theo V13_9_PLAN (P2-P5), chuyển các chức năng server vào đúng chỗ.
 5. Test, ảnh, tài liệu, phát hành V_14.10.
+
+## 5. Đã làm ở V_14.10 và còn lại
+| Mục | Trạng thái |
+|---|---|
+| Tự đẩy lên server: luật, đúp, Elastic (định dạng Logger++, học từ index), hàng đợi, thử lại | Xong (`server/AutoPush`, `server/ElasticPush`, `ui/AutoPushService`; test `V1410AutoPushTest`, `V1410ShellAutoPushTest`) |
+| Cài đặt tự đẩy, Hộp việc > Chờ đẩy lên server, menu Burp "Đẩy lên server ngay" | Xong |
+| Khung mới P1: thanh dọc 5 khu vực, thanh trạng thái, Hộp việc > Tổng hợp, Ctrl+K có lệnh | Xong (`ui/Shell`, `ui/Inbox`, `ui/Commands`) |
+| Phím khu vực | **Ctrl+1..5** (không dùng Alt+1..5 vì Alt+1..9 vẫn mở tab cũ, tránh làm quen tay sai) |
+| Đầu trang | Giữ đầu trang hiện có (màn rộng đã là 1 dòng; hẹp thì thu gọn như cũ) |
+| P2 Thu thập (gộp Cây + API, chi tiết bên phải), P3 Hộp việc đầy đủ (sửa request ngay trong chi tiết, J/K), P4 Phân quyền / Dự án / Cài đặt, P5 gom hộp thoại | Còn lại: bản V_14.11 trở đi, mỗi giai đoạn 1 bản |
+| "Đã đẩy lên server lúc ..." trên từng API của cây | Còn lại (làm cùng P2, khung chi tiết API) |

@@ -20,7 +20,7 @@ import themythofcrawl.ui.MainPanel;
 
 /** Burp entry point (Montoya API). */
 public final class Extension implements BurpExtension {
-    public static final String VERSION = "12.10";
+    public static final String VERSION = "14.10";
 
     private static final Method SPOOF_METHOD = resolveStaticMethod(
             RequestToBeSentAction.class, "spoof", HttpResponse.class);

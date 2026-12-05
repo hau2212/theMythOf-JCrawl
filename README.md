@@ -1,9 +1,35 @@
-# theMythOf-JCrawl (Java / Montoya) - V_12.10
+# theMythOf-JCrawl (Java / Montoya) - V_14.10
 
 Burp Suite extension viết bằng **Java 21 + Montoya API**: bản viết lại toàn bộ của
 [theMythOf-PCrawl](https://github.com/hau2212/theMythOfCrawl) (bản Python / Jython) - đủ mọi chức năng,
 nhanh hơn, có lưu dữ liệu ra đĩa (workspace), **không cần Jython**, và giao diện tự thích ứng cả
 **Light / Dark theme** của Burp Suite (icon vẽ hoàn toàn bằng Java2D, không phụ thuộc emoji).
+
+## Điểm mới V_14.10 (giao diện mới, số 14)
+
+### Tự đẩy lên server (mặc định TẮT, bật / tắt tùy ý)
+Logger++ của nhóm ghi Repeater + Extender, không ghi Proxy: request bấm trên trình duyệt không lên server, gửi lại thì nhiều API lỗi.
+JCrawl giờ ghi **chính request + response vừa xảy ra** thẳng vào Elastic của round, đúng như Logger++ ghi (cùng tên trường, Index = round).
+Không gửi lại, không đổi request.
+1. **Dự án > Server > Tự đẩy lên server...** (hoặc Ctrl+K gõ "tu day"): bật công tắc, chọn điều kiện:
+   chỉ Burp Scope, host / path (`*.shop.vn`, `/api/**`), trừ, **chỉ API có trong Excel** (API ngoài Excel: Hỏi / Đẩy / Bỏ),
+   status (2xx / 2xx + 3xx / mọi), method, bỏ file tĩnh, chỉ khi đang Bắt.
+2. **API đúp** (server đã có, JCrawl đã đẩy, cùng dòng Excel): **Hỏi tôi** (mặc định) / Luôn đẩy / Không đẩy.
+   Hỏi tôi không chặn trình duyệt: dòng vào **Hộp việc > Chờ đẩy lên server** với nút Đẩy / Bỏ / Luôn đẩy API này / Không bao giờ đẩy API này.
+   Bản y hệt đã đẩy thì không bao giờ đẩy lại.
+3. Kết nối Elastic giống ô Elastic Exporter của Logger++ (địa chỉ, port, Basic / API key, mật khẩu lưu trên máy hoặc chỉ phiên này, proxy công ty).
+   **Kiểm tra kết nối** đọc 1 bản ghi mẫu để ghi đúng định dạng Logger++ đang dùng.
+4. Chuột phải request trong Burp > **theMythOf-JCrawl: Đẩy lên server ngay (KHÔNG gửi lại)**: hỏi trước rồi ghi.
+
+Elastic: chỉ đọc 1 bản ghi mẫu và **thêm** bản ghi; không sửa, không xóa. Mật khẩu không ghi ra file / log. Gọi Elastic không qua Burp.
+
+### Giao diện mới (giai đoạn 1 của `docs/V13_9_PLAN.md`)
+- **Thanh dọc bên trái 5 khu vực**: Thu thập (Cây, API) · Phân quyền (Ma trận, Lỗi, Vai trò) · **Hộp việc** · Dự án (Excel, Server) · Cài đặt.
+  **Ctrl+1 .. Ctrl+5** mở khu vực (mở lại trang dùng gần nhất); Alt+1..9 vẫn mở tab cũ.
+- **Hộp việc > Tổng hợp**: chờ duyệt, API mới chờ xếp chỗ, lần bắt trùng, chờ đẩy lên server, chưa lên server, chưa đặt tên, lỗi đang mở;
+  mỗi loại 1 nút chính. Số đỏ trên thanh dọc = tổng việc.
+- **Thanh trạng thái** dưới cùng: Bắt, số API, hàng đợi gửi (bấm để hủy), gửi qua Burp / gửi riêng, round server, Tự đẩy, phiên bản.
+- **Ctrl+K** tìm API / nhánh / vai trò và **chạy lệnh** (mọi khu vực, tên tab cũ, server, Tự đẩy, Cổng chặn...); gõ không dấu cũng được.
 
 ## Điểm mới V_12.10
 
