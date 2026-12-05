@@ -20,7 +20,7 @@ import themythofcrawl.ui.MainPanel;
 
 /** Burp entry point (Montoya API). */
 public final class Extension implements BurpExtension {
-    public static final String VERSION = "12.9";
+    public static final String VERSION = "12.10";
 
     private static final Method SPOOF_METHOD = resolveStaticMethod(
             RequestToBeSentAction.class, "spoof", HttpResponse.class);
@@ -116,7 +116,7 @@ public final class Extension implements BurpExtension {
         api.proxy().registerRequestHandler(gate);
         api.http().registerHttpHandler(new SpoofHttpHandler(gate, errorLog));
         api.proxy().registerResponseHandler(new ProxyCaptureHandler(engine, gate, errorLog));
-        api.userInterface().registerContextMenuItemsProvider(new CloneMenuProvider(engine, () -> dialogParent(api, panel[0])));
+        api.userInterface().registerContextMenuItemsProvider(new CloneMenuProvider(engine, () -> dialogParent(api, panel[0]), () -> panel[0]));
 
         api.extension().registerUnloadingHandler(() -> {
             // free every held browser request first, then stop every JCrawl thread (BApp: unload leaves nothing behind)

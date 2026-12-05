@@ -20,10 +20,46 @@ import themythofcrawl.model.Service;
 final class CloneMenuProvider implements ContextMenuItemsProvider {
     private final Engine engine;
     private final Supplier<Component> dialogParent;
+    private final Supplier<themythofcrawl.ui.MainPanel> panel;
 
     CloneMenuProvider(Engine engine, Supplier<Component> dialogParent) {
+        this(engine, dialogParent, () -> null);
+    }
+
+    CloneMenuProvider(Engine engine, Supplier<Component> dialogParent, Supplier<themythofcrawl.ui.MainPanel> panel) {
         this.engine = engine;
         this.dialogParent = dialogParent;
+        this.panel = panel;
+    }
+
+    /**
+     * V_13.9 "Đưa bản gốc sang Logger++": the selected messages AS THEY HAPPENED (original request, original response,
+     * original time from Burp's timing data). Nothing is sent again.
+     */
+    static List<themythofcrawl.ui.LoggerExportDialog.Row> originals(List<HttpRequestResponse> sel, String tool) {
+        List<themythofcrawl.ui.LoggerExportDialog.Row> out = new ArrayList<>();
+        for (HttpRequestResponse rr : sel) {
+            if (rr == null || rr.request() == null || !rr.hasResponse() || rr.response() == null) {
+                continue;
+            }
+            var svc = rr.httpService();
+            long sent = 0;
+            long done = 0;
+            try {
+                var td = rr.timingData();
+                if (td != null && td.isPresent()) {
+                    sent = td.get().timeRequestSent().toInstant().toEpochMilli();
+                    var end = td.get().timeBetweenRequestSentAndEndOfResponse();
+                    done = end == null ? sent : sent + end.toMillis();
+                }
+            } catch (RuntimeException ignored) {
+                // no timing in this Burp: the time of the click is used
+            }
+            out.add(new themythofcrawl.ui.LoggerExportDialog.Row(new Service(svc.host(), svc.port(), svc.secure()),
+                    rr.request().toByteArray().getBytes(), rr.response().toByteArray().getBytes(), sent, done, tool,
+                    "Burp " + tool.toLowerCase(java.util.Locale.ROOT)));
+        }
+        return out;
     }
 
     @Override
@@ -43,6 +79,14 @@ final class CloneMenuProvider implements ContextMenuItemsProvider {
         if (ms.isEmpty()) {
             return List.of();
         }
+        String tool;
+        try {
+            tool = event.toolType() == null ? "PROXY" : event.toolType().name();
+        } catch (RuntimeException e) {
+            tool = "PROXY";
+        }
+        String toolName = tool;
+        long withResponse = sel.stream().filter(rr -> rr != null && rr.hasResponse()).count();
         Branch cur = engine.activeBranch();
         List<Component> items = new ArrayList<>();
         JMenuItem a = new JMenuItem(Text.EXT_NAME + ": Clone to '" + cur.name() + "' (" + ms.size() + " message(s))");
@@ -57,6 +101,12 @@ final class CloneMenuProvider implements ContextMenuItemsProvider {
         });
         JMenuItem c = new JMenuItem(Text.EXT_NAME + ": Clone to '" + cur.name() + "' (apply capture filters + dedup)");
         c.addActionListener(e -> engine.submitManual(ms, true, cur.id()));
+        if (withResponse > 0 && panel.get() != null) {
+            JMenuItem lp = new JMenuItem(Text.EXT_NAME + ": Đưa bản gốc sang Logger++ (lên server, KHÔNG gửi lại) ("
+                    + withResponse + " request)");
+            lp.addActionListener(e -> themythofcrawl.ui.LoggerExportDialog.open(panel.get(), originals(sel, toolName)));
+            items.add(lp);
+        }
         items.add(a);
         items.add(b);
         items.add(c);

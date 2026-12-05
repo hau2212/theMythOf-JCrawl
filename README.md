@@ -1,9 +1,31 @@
-# theMythOf-JCrawl (Java / Montoya) - V_12.9
+# theMythOf-JCrawl (Java / Montoya) - V_12.10
 
 Burp Suite extension viết bằng **Java 21 + Montoya API**: bản viết lại toàn bộ của
 [theMythOf-PCrawl](https://github.com/hau2212/theMythOfCrawl) (bản Python / Jython) - đủ mọi chức năng,
 nhanh hơn, có lưu dữ liệu ra đĩa (workspace), **không cần Jython**, và giao diện tự thích ứng cả
 **Light / Dark theme** của Burp Suite (icon vẽ hoàn toàn bằng Java2D, không phụ thuộc emoji).
+
+## Điểm mới V_12.10
+
+### Đưa bản gốc sang Logger++ (không gửi lại)
+Request đã xảy ra (vd POST trả 200 lúc chưa bật Logger++) mà gửi lại sẽ ra 400: giờ đẩy đúng bản gốc lên server.
+1. Chuột phải request trong **Burp > Proxy > HTTP history** (hoặc Logger, Target, Repeater) > **theMythOf-JCrawl: Đưa bản gốc sang Logger++**,
+   hoặc chuột phải API trên cây JCrawl > **Đưa bản gốc sang Logger++** (ưu tiên bản 2xx đầu tiên).
+2. Tích dòng cần đẩy (dòng không phải 2xx không tích sẵn) > **Tạo file cho Logger++**: file nằm trong thư mục dự án `bao-cao/logger`, đường dẫn đã chép.
+3. Trong Logger++: **Options > Import Json** (chọn file) > kiểm tra cột Exported > khung Elastic Exporter **Re Push**.
+
+Không gửi gì tới web, đúng thời gian gốc, đúng response gốc. Re Push đẩy **mọi** dòng chưa xuất, kể cả dòng khác. Xóa file sau khi nhập (có token / cookie).
+
+### Sửa trên server tracking (tab Server)
+- **Sửa tên / Ghi chú / Người phụ trách**: hỏi xác nhận (cũ -> mới), cảnh báo item của người khác, đọc lại item ngay trước khi ghi, **Hoàn tác lần sửa cuối**.
+- **Đặt tên theo nhánh JCrawl** cho nhiều item: chọn kiểu tên (Chuẩn JCrawl mặc định, Giống server `Toppage -> Home Page`, Bỏ cấp gốc,
+  Chỉ cấp cuối, 2 cấp cuối, STT + đường dẫn, hoặc **Kiểu tên...** tự tạo: dấu nối, đổi chữ, chữ trước / sau với `{method}` `{stt}` `{account}`),
+  sửa từng tên trong bảng xem trước rồi ghi. Mặc định chỉ tích item trống tên và item của bạn.
+- Bảng có thêm cột Ghi chú, Phụ trách, **Tên khớp nhánh?**; thanh trên cùng có trạng thái round (Todo / Doing / Reviewed...).
+- Chỉ dùng `PATCH` các trường name / note / owner. Không bao giờ PUT / DELETE.
+
+### Quy tắc: JCrawl không thêm gì vào request
+"Bảo vệ round" (header `X-JCrawl-Skip`) đã tắt.
 
 ## Điểm mới V_12.9
 

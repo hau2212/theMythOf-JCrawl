@@ -188,6 +188,30 @@ public final class TrackingClient {
         return new Update(true, 200, null, it);
     }
 
+    /** V_13.9: reads ONE item again (just before a write: was it changed by someone meanwhile?). Null on any error. */
+    @SuppressWarnings("unchecked")
+    public ServerItem item(TrackingConfig cfg, String token, String itemId) {
+        String url = itemUrl(cfg, itemId);
+        if (url == null || !cfg.baseUrl().toLowerCase(java.util.Locale.ROOT).startsWith("https://")) {
+            return null;
+        }
+        String headerValue = Text.blank(token) ? "" : cfg.headerValue().replace("{token}", token.trim());
+        try {
+            Page p = transport.get(url, cfg.headerName(), headerValue);
+            if (p.status() != 200) {
+                return null;
+            }
+            Object root = Json.parse(p.body());
+            if (root instanceof Map<?, ?> m) {
+                ServerItem it = ServerItem.from(new LinkedHashMap<>((Map<String, Object>) m));
+                return it.round().isEmpty() || it.round().equals(cfg.round()) ? it : null;
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // treated as "could not check"
+        }
+        return null;
+    }
+
     /** Result of {@code GET .../status/}: count per item status (Todo, Doing, Reviewed...). */
     public record Status(Map<String, Integer> counts, String error) {
         public boolean ok() {

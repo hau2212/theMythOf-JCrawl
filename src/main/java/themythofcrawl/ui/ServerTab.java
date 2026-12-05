@@ -43,7 +43,9 @@ final class ServerTab {
     private final JTabbedPane sub = new JTabbedPane();
     private final JTextArea overview = new JTextArea();
     private final Table list = new Table("#", "Method", "Host", "Path", "Status", "Người đẩy", "Vị trí (name)", "Trạng thái",
-            "Vuln", "Lần gửi", "JCrawl", "Thời gian");
+            "Vuln", "Lần gửi", "JCrawl", "Thời gian", "Ghi chú", "Phụ trách", "Tên khớp nhánh?");
+    /** V_13.9: Todo / Doing / Reviewed... from the server's status counts. */
+    private final JLabel statusCountsLbl = new JLabel(" ");
     private final DefaultMutableTreeNode treeRoot = new DefaultMutableTreeNode("Round");
     private final JTree branchTree = new themythofcrawl.ui.kit.ThemedTree(new DefaultTreeModel(treeRoot), new PlainRenderer());
 
@@ -65,8 +67,7 @@ final class ServerTab {
                 Ui.accent("Lấy round ngay", t -> Icons.refresh(t.accent.onSolid(), 13), t -> t.accent, () -> svc.refresh(true)),
                 Ui.secondaryBtn("Cài đặt server...", Icons::sliders, () -> TrackingDialog.open(ui, svc)),
                 Ui.secondaryBtn("Xuất Excel round", t -> Icons.excel(t.fg, 13), this::exportExcel),
-                Ui.secondaryBtn("Kiểm tra bộ lọc Logger++", Icons::playTest, this::checkLoggerFilter),
-                statusLbl);
+                statusLbl, statusCountsLbl);
         panel.add(bar, BorderLayout.NORTH);
         overview.setEditable(false);
         overview.setLineWrap(true);
@@ -74,8 +75,20 @@ final class ServerTab {
         overview.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
         sub.addTab("Tổng quan", MainPanel.scroll(overview));
         JPanel lp = new JPanel(new BorderLayout(0, 4));
-        lp.add(Ui.flow(FlowLayout.LEFT, search, Ui.muted("Nhấp đúp: mở API trên Cây (nếu JCrawl có) / xem chi tiết dòng server")),
+        javax.swing.JPanel top = new javax.swing.JPanel(new BorderLayout(0, 2));
+        top.add(Ui.flow(FlowLayout.LEFT, search, Ui.muted("Nhấp đúp: mở API trên Cây (nếu JCrawl có) / xem chi tiết dòng server")),
                 BorderLayout.NORTH);
+        // V_13.9: change NAME / NOTE / OWNER on the server (asks first), name many items from their JCrawl branch
+        top.add(Ui.flow(FlowLayout.LEFT,
+                Ui.button("Sửa tên...", Icons::edit, () -> ServerEditor.editField(ui, (ServerItem) list.selected(), "name")),
+                Ui.button("Ghi chú...", Icons::edit, () -> ServerEditor.editField(ui, (ServerItem) list.selected(), "note")),
+                Ui.button("Người phụ trách...", Icons::edit, () -> ServerEditor.editField(ui, (ServerItem) list.selected(), "owner")),
+                Ui.accent("Đặt tên theo nhánh JCrawl...", t -> Icons.edit(t.accent.onSolid()), t -> t.accent,
+                        () -> ServerEditor.nameMany(ui, selectedItems().isEmpty() ? svc.items() : selectedItems())),
+                Ui.button("Kiểu tên...", Icons::sliders, () -> ServerEditor.manageStyles(ui)),
+                Ui.button("Hoàn tác lần sửa cuối", Icons::refresh, () -> ServerEditor.undoLast(ui))), BorderLayout.SOUTH);
+        lp.add(top, BorderLayout.NORTH);
+        list.table.setComponentPopupMenu(listMenu());
         lp.add(MainPanel.scroll(list.table), BorderLayout.CENTER);
         sub.addTab("Danh sách server", lp);
         sub.addTab("Theo nhánh", MainPanel.scroll(branchTree));
@@ -90,7 +103,7 @@ final class ServerTab {
         panel.add(sub, BorderLayout.CENTER);
         search.onChange(q -> reloadList());
         reconFilter.addActionListener(Ui.safe(e -> reloadRecon()));
-        Ui.widths(list.table, 46, 60, 150, 380, 54, 90, 260, 70, 46, 60, 120, 130);
+        Ui.widths(list.table, 46, 60, 150, 380, 54, 90, 260, 70, 46, 60, 120, 130, 160, 100, 110);
         Ui.widths(recon.table, 140, 60, 150, 380, 120, 120, 150, 260);
         Ui.widths(todo.table, 170, 60, 380, 260, 360);
         Ui.widths(changes.table, 160, 60, 380, 100, 220, 220);
@@ -130,6 +143,17 @@ final class ServerTab {
             payload.add(p);
         }
 
+        List<Object> selectedAll() {
+            List<Object> out = new ArrayList<>();
+            for (int v : table.getSelectedRows()) {
+                int m = table.convertRowIndexToModel(v);
+                if (m < payload.size()) {
+                    out.add(payload.get(m));
+                }
+            }
+            return out;
+        }
+
         Object selected() {
             int v = table.getSelectedRow();
             if (v < 0) {
@@ -140,13 +164,60 @@ final class ServerTab {
         }
     }
 
+    /** V_13.9: does the server NAME say the same path as the JCrawl branch (whatever the spacing)? */
+    private String branchMatch(ServerItem i) {
+        themythofcrawl.model.ApiGroup g = ServerEditor.linked(ui, i);
+        if (g == null) {
+            return "";
+        }
+        if (i.nameEmpty()) {
+            return "chưa đặt tên";
+        }
+        for (themythofcrawl.server.NameStyle st : svc.nameStyles()) {
+            if (themythofcrawl.server.NameStyle.sameName(i.name(), ServerEditor.suggest(ui, i, st))) {
+                return "khớp";
+            }
+        }
+        return "khác nhánh";
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<ServerItem> selectedItems() {
+        List<ServerItem> out = new ArrayList<>();
+        for (Object o : list.selectedAll()) {
+            if (o instanceof ServerItem i) {
+                out.add(i);
+            }
+        }
+        return out;
+    }
+
     private String jcrawlOf(ServerItem i, Reconcile.Result r) {
         Reconcile.Link l = r == null ? null : r.linkOf(i);
         return l == null ? "chưa có" : Text.apiLabel(l.gid());
     }
 
+    private javax.swing.JPopupMenu listMenu() {
+        javax.swing.JPopupMenu m = new javax.swing.JPopupMenu();
+        m.add(Ui.item("Sửa tên trên server...", Icons::edit, () -> ServerEditor.editField(ui, (ServerItem) list.selected(), "name")));
+        m.add(Ui.item("Sửa ghi chú trên server...", Icons::edit, () -> ServerEditor.editField(ui, (ServerItem) list.selected(), "note")));
+        m.add(Ui.item("Sửa người phụ trách trên server...", Icons::edit,
+                () -> ServerEditor.editField(ui, (ServerItem) list.selected(), "owner")));
+        m.add(Ui.item("Đặt tên các dòng đang chọn theo nhánh JCrawl...", Icons::edit, () -> ServerEditor.nameMany(ui, selectedItems())));
+        m.addSeparator();
+        m.add(Ui.item("Copy tên trên server", t -> Icons.copy(t.muted), () -> {
+            ServerItem i = (ServerItem) list.selected();
+            if (i != null) {
+                Ui.copyToClipboard(i.name());
+            }
+        }));
+        return m;
+    }
+
     void reload() {
         TrackingConfig c = svc.config();
+        String sc = svc.statusLine();
+        statusCountsLbl.setText(sc.isEmpty() ? " " : "   ·   " + sc);
         statusLbl.setText(svc.status());
         statusLbl.setForeground(svc.error() ? themythofcrawl.ui.theme.Theme.current().danger.text()
                 : themythofcrawl.ui.theme.Theme.current().muted);
@@ -252,7 +323,7 @@ final class ServerTab {
                 continue;
             }
             list.add(i, n, i.method(), i.host(), i.pathWithQuery(), i.statusCode(), i.user(), i.name(), i.status(),
-                    i.vulnerable() ? "có" : "", i.esCount(), jcrawlOf(i, r), i.time());
+                    i.vulnerable() ? "có" : "", i.esCount(), jcrawlOf(i, r), i.time(), i.note(), i.owner(), branchMatch(i));
         }
     }
 
