@@ -28,6 +28,9 @@ themythofcrawl.ui.UiPreview <outDir>`; `-Dlaf=com.formdev.flatlaf.FlatDarkLaf` f
   through the `Bridge` interface, so it is tested with a stub bridge.
 - `core/` pure rules and helpers (Config, Hierarchy, ProxyInterceptQueue, ForwardDeliveryGuard, BranchColors...).
 - `ui/` Swing UI (`MainPanel` + one class per tab). Colours come from `ui/theme/Theme` tokens only.
+- `web/` WCrawl web UI (beta, V_15.11): `WebServer` (JDK HttpServer on 127.0.0.1, threads `JCrawl-web-N`), `WebGuard`
+  (Host / secret cookie / Origin + `X-WCrawl` checks), `WebModel`; `ui/WebBridge` implements it on the EDT. Static page in
+  `src/main/resources/web/` (no build step, no external URLs, data only through `textContent`). Never expose secrets there.
 - `project/`, `collab/`, `server/`, `excel/` team project, Google Sheet / shared folder sync, tracking server,
   Excel read/write. `store/` workspaces on disk.
 

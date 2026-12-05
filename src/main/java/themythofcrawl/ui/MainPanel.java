@@ -226,6 +226,13 @@ public final class MainPanel {
     final AutoPushQueue autoPushQueue;
     private long statusBarAt;
     final ServerTab server;
+    /** V_15.11 WCrawl web UI (beta): started on demand, stopped in {@link #dispose()}. */
+    final WebBridge web = new WebBridge(this);
+
+    /** V_15.11 "Mở bản web (beta)": WCrawl in the browser on 127.0.0.1. EDT; the server starts off the EDT. */
+    public void openWeb() {
+        web.open();
+    }
 
     public MainPanel(Engine engine, Workspaces workspaces, UiHost host, String projectId) {
         this.engine = engine;
@@ -598,12 +605,14 @@ public final class MainPanel {
             left.put(autoPush.statusLine(), () -> AutoPushDialog.open(this));
         }
         java.util.LinkedHashMap<String, Runnable> right = new java.util.LinkedHashMap<>();
+        right.put(web.port() > 0 ? "Bản web (beta): đang chạy" : "Mở bản web (beta)", this::openWeb);
         right.put(Diagnostics.VERSION, () -> selectTab(log.panel));
         shell.setStatus(left, right);
     }
 
     public void dispose() {
         watching = false;
+        web.stop();
         project.shutdown();
         autoPush.close();
         tracking.close();

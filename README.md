@@ -1,9 +1,22 @@
-# theMythOf-JCrawl (Java / Montoya) - V_14.11
+# theMythOf-JCrawl (Java / Montoya) - V_15.11_beta
 
 Burp Suite extension viết bằng **Java 21 + Montoya API**: bản viết lại toàn bộ của
 [theMythOf-PCrawl](https://github.com/hau2212/theMythOfCrawl) (bản Python / Jython) - đủ mọi chức năng,
 nhanh hơn, có lưu dữ liệu ra đĩa (workspace), **không cần Jython**, và giao diện tự thích ứng cả
 **Light / Dark theme** của Burp Suite (icon vẽ hoàn toàn bằng Java2D, không phụ thuộc emoji).
+
+## Điểm mới V_15.11_beta (WCrawl, bản giao diện web, beta)
+
+- Trong Burp bấm **Mở bản web (beta)** ở thanh trạng thái (hoặc Ctrl+K, gõ "web"): trình duyệt mở **WCrawl** với dữ liệu của Burp,
+  giao diện kiểu trang quản trị: Tổng quan, API (+ chi tiết), Nhánh, Phân quyền, Lỗi, Vai trò, Chờ xử lý, Excel, Server, Nhật ký, Cài đặt.
+- Làm được trên web: bật / tắt **Ghi API**; request **Đang chặn**: Cho qua / Cho qua, không lưu / Để sau / Hủy request; **Chờ đẩy**: Đẩy / Bỏ qua.
+  Test quyền, sửa vai trò, ghi server... vẫn làm trong Burp.
+- An toàn: chỉ `127.0.0.1`, cổng ngẫu nhiên, khóa ngẫu nhiên mỗi lần mở (link chỉ dùng 1 lần rồi chuyển sang cookie HttpOnly), chặn Host lạ,
+  POST phải có header riêng và cùng nguồn, CSP chặt, không tải gì từ Internet. Token / cookie / mật khẩu không bao giờ hiện ở web.
+- Kênh **beta** (GitHub đánh dấu pre-release). Chi tiết: `docs/V15_11_PLAN.md`.
+
+![WCrawl Tổng quan](docs/images/v15_11_web_tong-quan.png)
+![WCrawl API (tối)](docs/images/v15_11_web_api_2_dark.png)
 
 ## Điểm mới V_14.11
 

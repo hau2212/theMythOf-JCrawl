@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>WCrawl</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Bỏ qua menu</a>
+<div class="wc" id="app">
+  <nav class="side" id="side" aria-label="Menu">
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="6" class="logo-bg"></rect><polyline points="6,8 9.5,18 13,11 16.5,18 20,8" class="logo-w"></polyline></svg>
+      <div><div class="brand-name">WCrawl</div><div class="brand-sub" id="brandSub">Bản web beta</div></div>
+    </div>
+    <div id="nav"></div>
+    <div class="side-foot"><span class="dot" id="linkDot"></span><span id="linkText">Đang kết nối Burp...</span></div>
+  </nav>
+  <div class="body">
+    <header class="top">
+      <button class="iconbtn menu-btn" id="menuBtn" aria-label="Mở menu" aria-expanded="false" aria-controls="side">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+      </button>
+      <div class="crumb" id="crumb"></div>
+      <label class="search">
+        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+        <span class="sr">Tìm trong trang này</span>
+        <input id="q" type="search" placeholder="Tìm API, nhánh, vai trò" autocomplete="off">
+        <kbd>Ctrl K</kbd>
+      </label>
+      <div class="pills">
+        <button class="pill" id="capBtn" role="switch" aria-checked="false"><span class="sw"><span class="knob"></span></span>Ghi API</button>
+        <a class="pill" id="heldPill" href="#/cho-xu-ly"><span class="mut">Chặn:</span> <span id="heldText">0 đang chờ</span></a>
+        <span class="pill static" id="accPill"><span class="mut">Tài khoản:</span> <span id="accText">-</span></span>
+        <button class="iconbtn" id="themeBtn" aria-label="Đổi giao diện sáng / tối">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+        </button>
+      </div>
+    </header>
+    <div class="banner" id="banner" hidden></div>
+    <div class="content" id="main" tabindex="-1"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
