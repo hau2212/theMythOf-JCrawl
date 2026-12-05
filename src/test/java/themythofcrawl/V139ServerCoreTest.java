@@ -128,7 +128,10 @@ class V139ServerCoreTest {
         long t = 1_764_900_000_000L;
         String json = LoggerPlusPlusJson.write(List.of(new LoggerPlusPlusJson.Pair(new Service("api.shop.test", 443, true),
                 req, resp, t, t + 1500, "proxy")));
-        List<Object> arr = (List<Object>) Json.parse(json);
+        // V_14.11: Logger++ reads only the first line of the file: one line, ASCII only
+        assertFalse(json.contains("\n") || json.contains("\r"), "the whole file must be one line");
+        assertTrue(json.chars().allMatch(ch -> ch < 0x7F), "ASCII only");
+        List<Object> arr = (List<Object>) Json.parse(json.lines().findFirst().orElse(""));
         assertEquals(1, arr.size());
         Map<String, Object> e = (Map<String, Object>) arr.get(0);
         Map<String, Object> entry = (Map<String, Object>) e.get("Entry");

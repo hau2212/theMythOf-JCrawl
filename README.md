@@ -1,9 +1,16 @@
-# theMythOf-JCrawl (Java / Montoya) - V_14.10
+# theMythOf-JCrawl (Java / Montoya) - V_14.11
 
 Burp Suite extension viết bằng **Java 21 + Montoya API**: bản viết lại toàn bộ của
 [theMythOf-PCrawl](https://github.com/hau2212/theMythOfCrawl) (bản Python / Jython) - đủ mọi chức năng,
 nhanh hơn, có lưu dữ liệu ra đĩa (workspace), **không cần Jython**, và giao diện tự thích ứng cả
 **Light / Dark theme** của Burp Suite (icon vẽ hoàn toàn bằng Java2D, không phụ thuộc emoji).
+
+## Điểm mới V_14.11
+
+- **Sửa "Đưa bản gốc sang Logger++"**: Logger++ (Options > Import Json) chỉ đọc **dòng đầu tiên** của file; file của bản cũ viết nhiều dòng
+  nên Logger++ báo "Imported 0 entries". File giờ nằm trên 1 dòng. Tạo lại file từ JCrawl rồi Import Json > Re Push.
+- Response dạng luồng (`text/event-stream`, vd API chat AI): bật Burp **Settings > Network > HTTP > Streaming responses > Store streaming responses**,
+  nếu không Burp không giữ nội dung response và không có gì để đẩy.
 
 ## Điểm mới V_14.10 (giao diện mới, số 14)
 
