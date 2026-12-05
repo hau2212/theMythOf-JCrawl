@@ -61,6 +61,8 @@ final class AutoPushService {
     final AtomicInteger failed = new AtomicInteger();
     private final CopyOnWriteArrayList<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final ThreadPoolExecutor exec;
+    /** How the Elastic client is made (tests put a fake transport here). */
+    volatile java.util.function.Function<ElasticPush.Config, ElasticPush> elasticFactory = ElasticPush::http;
 
     AutoPushService(MainPanel ui) {
         this.ui = ui;
@@ -255,13 +257,13 @@ final class AutoPushService {
         }
         String idx = index();
         if (!idx.equals(formatIndex)) { // learn once per index; null = Logger++ defaults
-            format = ElasticPush.http(elastic).learn(elastic, secret.get(), idx);
+            format = elasticFactory.apply(elastic).learn(elastic, secret.get(), idx);
             formatIndex = idx;
         }
         java.util.Map<String, Object> doc = ElasticPush.document(s, req, resp, atMs, atMs, "PROXY", format);
         ElasticPush.Result r = null;
         for (int attempt = 0; attempt < 3; attempt++) {
-            r = ElasticPush.http(elastic).add(elastic, secret.get(), idx, doc);
+            r = elasticFactory.apply(elastic).add(elastic, secret.get(), idx, doc);
             if (r.ok() || r.httpStatus() == 401 || r.httpStatus() == 403 || r.httpStatus() == 400) {
                 break;
             }
@@ -371,7 +373,7 @@ final class AutoPushService {
         if (Text.blank(index())) {
             return "Chưa có round (Cài đặt server)";
         }
-        ElasticPush.Format f = ElasticPush.http(elastic).learn(elastic, secret.get(), index());
+        ElasticPush.Format f = elasticFactory.apply(elastic).learn(elastic, secret.get(), index());
         if (f == null) {
             return "Không đọc được bản ghi mẫu trong index " + index()
                     + " (sai địa chỉ / mật khẩu, mạng, PKIX, hoặc index chưa có bản ghi). JCrawl sẽ dùng định dạng mặc định của Logger++.";
@@ -380,6 +382,18 @@ final class AutoPushService {
         formatIndex = index();
         return "Kết nối được. Đã học định dạng từ index " + index() + ": " + f.fields().size() + " trường, thời gian "
                 + (f.timeAsNumber() ? "dạng số" : "dạng chữ (" + f.timePattern() + ")") + ".";
+    }
+
+    /** Tests: waits until the push thread has nothing left to do. */
+    boolean awaitIdle(long ms) throws InterruptedException {
+        long end = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < end) {
+            if (exec.getQueue().isEmpty() && exec.getActiveCount() == 0) {
+                return true;
+            }
+            Thread.sleep(20);
+        }
+        return false;
     }
 
     void close() {

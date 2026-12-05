@@ -163,7 +163,8 @@ public final class MainPanel {
 
     private final JPanel main = new JPanel(new BorderLayout());
     final ToastPane toastPane = new ToastPane(main);
-    final JTabbedPane tabs = new JTabbedPane();
+    /** The old tabs; since V_14.10 its strip is hidden and the {@link Shell} rail + page bar drive it. */
+    final JTabbedPane tabs = new Shell.HiddenTabs();
     /** V_7.0 grouped tabs: Báo cáo = Lịch sử + Excel; Cài đặt = Cấu hình + Log. */
     final JTabbedPane reportTabs = new JTabbedPane();   // kept empty for older callers; V_9.3 has no Báo cáo group
     /** V_9.3: the Cây tab shows the branch tree or the same APIs by time (old Lịch sử tab). */
@@ -217,6 +218,13 @@ public final class MainPanel {
     }
 
     final AutoPushService autoPush;
+    /** V_14.10 new shell: rail with 5 areas, page bar, status bar. */
+    final Shell shell;
+    /** V_14.10 Hộp việc > Tổng hợp. */
+    final Inbox inbox;
+    /** V_14.10 Hộp việc > Chờ đẩy lên server. */
+    final AutoPushQueue autoPushQueue;
+    private long statusBarAt;
     final ServerTab server;
 
     public MainPanel(Engine engine, Workspaces workspaces, UiHost host, String projectId) {
@@ -251,6 +259,9 @@ public final class MainPanel {
         tracking = new TrackingService(this);
         autoPush = new AutoPushService(this);
         server = new ServerTab(this, tracking);
+        shell = new Shell(this);
+        autoPushQueue = new AutoPushQueue(this);
+        inbox = new Inbox(this);
         // V_7.0 tab groups: Cây first (where most of the work happens), reports and settings grouped
         treeViews.add(treeTab.panel, "branch");
         treeViews.add(history.panel, "time");
@@ -269,6 +280,22 @@ public final class MainPanel {
         for (Object[] x : t) {
             tabs.addTab((String) x[0], null, (Component) x[1], (String) x[2]);
         }
+        // V_14.10: pages that only exist in the new shell (after the 9 old tabs, so Alt+1..9 keep their meaning)
+        tabs.addTab("Tổng hợp", null, inbox.panel, "Mọi việc đang chờ bạn, mỗi loại 1 nút chính (Ctrl+3)");
+        tabs.addTab("Chờ đẩy lên server", null, autoPushQueue.panel, "Request Tự đẩy lên server đang hỏi bạn: Đẩy / Bỏ");
+        shell.place(Shell.Area.COLLECT, treeViews);
+        shell.place(Shell.Area.COLLECT, api.panel);
+        shell.place(Shell.Area.ACCESS, matrix.panel);
+        shell.place(Shell.Area.ACCESS, bugs.panel);
+        shell.place(Shell.Area.ACCESS, roles.panel);
+        shell.place(Shell.Area.INBOX, inbox.panel);
+        shell.place(Shell.Area.INBOX, audit.panel);
+        shell.place(Shell.Area.INBOX, autoPushQueue.panel);
+        shell.place(Shell.Area.PROJECT, excel.panel);
+        shell.place(Shell.Area.PROJECT, server.panel);
+        shell.place(Shell.Area.SETTINGS, settingsTabs);
+        shell.badge(Shell.Area.INBOX, inbox::total);
+        tabs.addChangeListener(e -> shell.sync());
         tabs.addChangeListener(e -> {
             int i = tabs.getSelectedIndex();
             if (i >= 0) {
@@ -282,7 +309,17 @@ public final class MainPanel {
         project.workspaceChanged();
         reportTabs.addChangeListener(e -> tick(true));
         settingsTabs.addChangeListener(e -> tick(true));
-        main.add(tabs, BorderLayout.CENTER);
+        JPanel content = new JPanel(new BorderLayout());
+        content.setOpaque(false);
+        content.add(shell.pageBar, BorderLayout.NORTH);
+        content.add(tabs, BorderLayout.CENTER);
+        JPanel body = new JPanel(new BorderLayout());
+        body.setOpaque(false);
+        body.add(shell.rail, BorderLayout.WEST);
+        body.add(content, BorderLayout.CENTER);
+        main.add(body, BorderLayout.CENTER);
+        main.add(shell.statusBar, BorderLayout.SOUTH);
+        shell.sync();
         root.add(toastPane, BorderLayout.CENTER);
         Ui.fastScroll(root);
         root.addComponentListener(new java.awt.event.ComponentAdapter() {
@@ -514,6 +551,55 @@ public final class MainPanel {
 
     void openClaudeLog() {
         ClaudeLogDialog.show(root, engine);
+    }
+
+    // =================================================================== V_14.10 shell
+    /** Something the shell shows changed (counts, pending pushes): refresh rail + page bar now. EDT. */
+    void shellChanged() {
+        if (shell != null && inbox != null) {
+            inbox.recount(true);
+            shell.sync();
+            statusBarAt = 0;
+        }
+    }
+
+    private void shellTick(boolean force) {
+        if (shell == null || inbox == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (!force && now - statusBarAt < Inbox.RECOUNT_MS) {
+            return;
+        }
+        statusBarAt = now;
+        inbox.recount(false);
+        shell.sync();
+        syncStatusBar();
+    }
+
+    /** Status bar: Bắt · API · hàng đợi · đường gửi · server round · tự đẩy | workspace · phiên bản. */
+    void syncStatusBar() {
+        Config c = engine.config();
+        java.util.LinkedHashMap<String, Runnable> left = new java.util.LinkedHashMap<>();
+        left.put(c.captureEnabled ? (c.autoSend ? "Bắt + tự gửi" : "Bắt: bật") : "Bắt: tắt", null);
+        Engine.Stats st = engine.stats();
+        left.put(st.apis() + " API · " + st.branches() + " nhánh", () -> selectTab(api.panel));
+        int q = engine.queue().queued() + engine.queue().inFlight();
+        if (q > 0) {
+            left.put("Hàng đợi gửi: " + q + " (bấm để hủy)", () -> engine.cancelPending("Đã hủy"));
+        }
+        left.put(c.quietSend ? "Gửi riêng (Logger++ không thấy)" : "Gửi qua Burp", () -> selectTab(settings.panel));
+        TrackingService tr = tracking;
+        if (tr != null && tr.ready()) {
+            String sl = tr.statusLine();
+            left.put("Server round " + tr.config().round() + (sl.isEmpty() ? "" : ": " + sl), () -> selectTab(server.panel));
+        }
+        if (autoPush != null) {
+            left.put(autoPush.statusLine(), () -> AutoPushDialog.open(this));
+        }
+        java.util.LinkedHashMap<String, Runnable> right = new java.util.LinkedHashMap<>();
+        right.put(Diagnostics.VERSION, () -> selectTab(log.panel));
+        shell.setStatus(left, right);
     }
 
     public void dispose() {
@@ -1837,6 +1923,7 @@ public final class MainPanel {
         log.refreshIfVisible();
         matrix.refreshIfVisible();
         bugs.refreshIfVisible();
+        shellTick(force);
         boolean queueActive = queuePeak > 0 || engine.queue().queued() + engine.queue().inFlight() > 0;
         if (b.status() || b.structure() || force || !b.added().isEmpty()) {
             syncHeader();
@@ -2473,6 +2560,14 @@ public final class MainPanel {
                 api.toggleMaximized();
             }
         });
+        for (Shell.Area a : Shell.Area.values()) {
+            registerRootShortcut("ctrl " + (a.ordinal() + 1), "tmoc.area." + (a.ordinal() + 1), () -> {
+                if (spotlight.isVisible()) {
+                    spotlight.close();
+                }
+                shell.select(a);
+            });
+        }
         for (int i = 0; i < tabs.getTabCount() && i < 9; i++) {
             int idx = i;
             registerRootShortcut("alt " + (i + 1), "tmoc.tab." + (i + 1), () -> {
