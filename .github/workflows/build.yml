@@ -86,12 +86,14 @@ jobs:
           ## theMythOf-JCrawl \`${TAG}\` (${CHANNEL})
 
           > Phát hành **bất biến (immutable)** từ commit \`${GITHUB_SHA:0:7}\`. Mọi bản phát hành trước đó được giữ nguyên tuyệt đối, không chỉnh sửa hay ghi đè.
-          > Theo \`VERSIONING.md\`: bản sửa lỗi trên kiến trúc 14 -> **\`V_14.11\`** (kênh stable).
+          > Theo \`VERSIONING.md\`: đổi kiến trúc (thêm máy chủ web nội bộ) trên nền 14.11 -> **\`V_15.11_beta\`** (kênh beta, bản thử dành riêng cho giao diện web).
 
           ### Điểm mới trong \`${TAG}\`
 
-          1. **Sửa "Đưa bản gốc sang Logger++":** Logger++ Import Json chỉ đọc dòng đầu tiên của file, file JCrawl cũ nhiều dòng nên Logger++ báo "Imported 0 entries". File giờ nằm trên 1 dòng, chỉ ký tự ASCII. Tạo lại file rồi Import Json, Re Push.
-          2. Kế thừa toàn bộ V_14.10 (giao diện mới 5 khu vực, Hộp việc, Ctrl+K; Tự đẩy lên server).
+          1. **WCrawl, bản giao diện web (beta):** trong Burp bấm **Mở bản web (beta)** (thanh trạng thái, hoặc Ctrl+K gõ "web"). Trình duyệt mở dữ liệu của Burp trên \`127.0.0.1\`: Tổng quan, API, Nhánh, Phân quyền, Lỗi, Vai trò, Chờ xử lý, Excel, Server, Nhật ký, Cài đặt; sáng / tối; dùng được trên điện thoại cùng máy.
+          2. **Làm được trên web:** bật / tắt Ghi API; request đang chặn: Cho qua, Cho qua không lưu, Để sau, Hủy request; Chờ đẩy: Đẩy / Bỏ qua. Việc khác vẫn làm trong Burp.
+          3. **An toàn:** chỉ nghe 127.0.0.1, khóa ngẫu nhiên mỗi lần mở, cookie HttpOnly, chặn Host lạ, POST phải có header riêng và cùng nguồn, CSP chặt. Token, cookie, mật khẩu không bao giờ hiện ở web.
+          4. Bộ tên mới, ngắn (Ghi API, Test quyền, Nghi lỗi, Lỗi quyền, Chưa xếp nhánh...). Giao diện Swing trong Burp giữ nguyên như V_14.11.
 
           Tải file \`${JAR}\` rồi nạp vào Burp (\`Extensions > Installed > Add > Java\`).
           EOF

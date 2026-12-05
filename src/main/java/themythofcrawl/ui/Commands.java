@@ -82,6 +82,8 @@ final class Commands {
         l.add(new Command("Nhật ký", "Cài đặt > Hoạt động", "log hoat dong nhat ky", null, () -> ui.selectTab(ui.log.panel)));
         l.add(new Command("Server round", "Dự án > Server (tab Server cũ)", "tracking server round", "Alt+9",
                 () -> ui.selectTab(ui.server.panel)));
+        l.add(new Command("Mở bản web (beta)", "WCrawl trong trình duyệt (127.0.0.1, chỉ máy này)", "web wcrawl trinh duyet browser beta",
+                null, ui::openWeb));
         l.add(new Command("Hộp việc: tổng hợp", "Mọi việc đang chờ bạn", "inbox viec", null, () -> ui.selectTab(ui.inbox.panel)));
         // capture / gate
         l.add(new Command("Bật / tắt Bắt request", "Bắt API qua Proxy vào Cây", "capture bat tat", null, () -> {

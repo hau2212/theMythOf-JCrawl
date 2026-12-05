@@ -62,7 +62,7 @@ public final class HarExport {
         }
         Map<String, Object> log = new LinkedHashMap<>();
         log.put("version", "1.2");
-        log.put("creator", Map.of("name", "theMythOf-JCrawl", "version", "14.11"));
+        log.put("creator", Map.of("name", "theMythOf-JCrawl", "version", "15.11-beta"));
         log.put("entries", entries);
         return Json.write(Map.of("log", log));
     }
