@@ -697,7 +697,7 @@ final class WebBridge implements WebModel {
             return result(false, "Request #" + id + " không còn trong hàng chờ");
         }
         // the original bytes, unchanged: the web page never edits a held request
-        Engine.HeldRelease r = ui.engine.releaseHeld(pr, kind, pr.originalRequest());
+        Engine.HeldRelease r = ui.engine.releaseHeld(pr, kind, pr.originalRequest(), false);
         ui.syncHeader();
         ui.engine.log("Bản web: " + WebNames.held(kind) + " #" + id + " " + pr.method() + " " + Text.shortPath(pr.path(), 60), null);
         return result(r == Engine.HeldRelease.RELEASED || r == Engine.HeldRelease.SENT_LATE || r == Engine.HeldRelease.KEPT_ON_TREE,

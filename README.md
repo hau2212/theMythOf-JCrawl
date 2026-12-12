@@ -1,9 +1,31 @@
-# theMythOf-JCrawl (Java / Montoya) - V_15.11_beta
+# theMythOf-JCrawl (Java / Montoya) - V_15.12_beta
 
 Burp Suite extension viết bằng **Java 21 + Montoya API**: bản viết lại toàn bộ của
 [theMythOf-PCrawl](https://github.com/hau2212/theMythOfCrawl) (bản Python / Jython) - đủ mọi chức năng,
 nhanh hơn, có lưu dữ liệu ra đĩa (workspace), **không cần Jython**, và giao diện tự thích ứng cả
 **Light / Dark theme** của Burp Suite (icon vẽ hoàn toàn bằng Java2D, không phụ thuộc emoji).
+
+## Điểm mới V_15.12_beta
+
+- **Logger++ không thấy request đã chặn, vì sao và cách sửa:** Logger++ chỉ ghi request do extension gửi khi tích **Extender**
+  trong Log From, và nếu tích **In scope items only** thì URL phải nằm trong Target Scope của Burp. Giờ trước khi "Gửi lên Server"
+  một request đang chặn, nếu URL ngoài Scope, JCrawl hỏi: **Thêm vào Scope rồi gửi** / **Gửi luôn** / **Thôi**. Thông báo sau khi gửi
+  nói rõ đường đi (qua Burp, tool Extensions) và Nhật ký ghi cảnh báo khi Logger++ sẽ bỏ qua.
+- Tùy chọn mới (Hàng chờ Chặn và Cài đặt): **Gửi xong đẩy luôn lên server theo dõi**: bản request + response thật được ghi thẳng
+  vào index của round, không phụ thuộc Logger++ (mỗi bản chỉ 1 lần). Mặc định tắt để không đẩy 2 lần.
+- **Danh sách đẩy** (Hộp việc > Danh sách đẩy): trong Burp (HTTP history, Logger, Repeater...) chọn request đã xảy ra, chuột phải >
+  **JCrawl: Thêm vào Danh sách đẩy**. Bấm nhiều lần để gom dần; trong JCrawl xem request / response, đổi thứ tự (Lên / Xuống, Alt+mũi tên),
+  ghi chú (nhấp đúp), Bỏ trùng, Xóa; xong thì **Xuất file cho Logger++** (Import Json rồi Re Push) hoặc **Đẩy lên server ngay**.
+  Không gửi lại gì tới web. Danh sách lưu trong workspace (`push-list.json`), tối đa 500 request.
+- **Cây mới:** màu nhánh tô ngang cả hàng qua mọi cột (hàng nhánh đậm, API trong nhánh nhạt, có đường kẻ tách nhánh), cột **Excel** riêng
+  (STT dòng Excel, bấm để mở), hàng nhánh gọn: "11 API · 6 chờ · 1 đã xóa" là chữ xám, chỉ việc cần xem mới là ô màu.
+- **Thanh trên gọn hơn:** nhãn "Bắt request" / "Gửi theo vai trò" (màn hình rộng), tên nhánh đang crawl đọc được đầy đủ; thanh công cụ Cây
+  dùng nút icon cho Mở hết / Thu hết / Tập trung / Cửa sổ riêng (rê chuột để xem tên).
+- Chi tiết: `docs/V15_12_PLAN.md`.
+
+![Cây V_15.12](docs/images/v15_12_tree.png)
+![Cây V_15.12 (tối)](docs/images/v15_12_tree_dark.png)
+![Danh sách đẩy](docs/images/v15_12_push_list.png)
 
 ## Điểm mới V_15.11_beta (WCrawl, bản giao diện web, beta)
 

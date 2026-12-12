@@ -136,8 +136,14 @@ final class TreeTab {
         JButton collapseAllBtn = Ui.secondaryBtn("Thu hết", t -> Icons.chevronUp(t.fg, 11));
         collapseAllBtn.setToolTipText("Thu gọn tất cả nhánh (chuột phải nền Cây: tùy chọn mở app là thu gọn hết)");
         collapseAllBtn.addActionListener(Ui.safe(e -> tree.expandFolders(false)));
-        JPanel rightBar = Ui.flow(FlowLayout.RIGHT, ui.newTreeViewSwitch(), expandAllBtn, collapseAllBtn, Ui.muted("Crawl bằng:"),
-                crawlRole, focusTreeBtn, sendSelBtn, more, windowBtn);
+        // V_15.12: fewer words on the bar: the view tools are square icon buttons (the names are in their tooltips),
+        // so the breadcrumb and the counts on the left are no longer cut
+        iconOnly(expandAllBtn, "Mở hết: " + expandAllBtn.getToolTipText());
+        iconOnly(collapseAllBtn, "Thu hết: " + collapseAllBtn.getToolTipText());
+        iconOnly(focusTreeBtn, "Tập trung: " + focusTreeBtn.getToolTipText());
+        iconOnly(windowBtn, "Mở cửa sổ riêng: tách cây ra một cửa sổ (kéo sang màn hình thứ 2)");
+        JPanel rightBar = Ui.flow(FlowLayout.RIGHT, ui.newTreeViewSwitch(), expandAllBtn, collapseAllBtn, focusTreeBtn,
+                Ui.muted("Crawl bằng:"), crawlRole, sendSelBtn, more, windowBtn);
 
         JPanel head = new JPanel(new BorderLayout(Theme.SPACE_1, 0));
         head.setOpaque(false);
@@ -905,7 +911,7 @@ final class TreeTab {
         window.setSize(new Dimension(980, 900));
         window.setLocationRelativeTo(panel);
         window.setVisible(true);
-        windowBtn.setText("Gắn lại vào tab");
+        windowBtn.setToolTipText("Gắn lại vào tab: đưa cây về tab Burp");
     }
 
     void closeWindow() {
@@ -919,11 +925,20 @@ final class TreeTab {
         panel.add(content, BorderLayout.CENTER);
         panel.revalidate();
         panel.repaint();
-        windowBtn.setText("Mở cửa sổ riêng");
+        windowBtn.setToolTipText("Mở cửa sổ riêng: tách cây ra một cửa sổ (kéo sang màn hình thứ 2)");
     }
 
     void dispose() {
         closeWindow();
+    }
+
+    /** V_15.12: a toolbar button that shows only its icon; what it does is in the tooltip (and its accessible name). */
+    static void iconOnly(JButton b, String tip) {
+        String name = b.getText();
+        b.setText("");
+        b.setToolTipText(tip);
+        b.getAccessibleContext().setAccessibleName(name);
+        b.setMargin(new java.awt.Insets(3, 7, 3, 7));
     }
 
     Breadcrumb headerBreadcrumb() {

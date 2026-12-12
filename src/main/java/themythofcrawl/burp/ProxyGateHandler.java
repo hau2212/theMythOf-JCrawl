@@ -157,10 +157,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
         String[] rl = Text.requestLine(raw);
         Engine.TrackingGuard tg = engine.trackingGuard();
         if (rl != null && tg != null) {
-            byte[] marked = engine.guardUpload(raw, rl[0], service, rl[1], false);
-            if (marked != raw) {
-                return actions.continueWith(req.withAddedHeader(Engine.SKIP_HEADER, "1"));
-            }
+            // V_15.12: nothing is ever added to a request going to the tested site (the old skip header is gone)
             tg.seen(rl[0], service, rl[1]);
         }
         return actions.continueWith(req);
@@ -279,13 +276,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
         HttpRequest finalReq = wasEdited ? actions.rebuild(req, finalBytes) : req;
         Engine.TrackingGuard tg = engine.trackingGuard();
         if (!engine.config().quietSend && tg != null) {
-            // V_12.8: same "Bảo vệ round" marker as a browser request going straight through
-            byte[] marked = engine.guardUpload(finalBytes, method, service, path, false);
-            if (marked != finalBytes) {
-                finalReq = finalReq.withAddedHeader(Engine.SKIP_HEADER, "1");
-            } else {
-                tg.seen(method, service, path);
-            }
+            tg.seen(method, service, path);
         }
         int msgId = req.messageId();
         byte[] fallbackBytes = Arrays.copyOf(finalBytes, finalBytes.length);

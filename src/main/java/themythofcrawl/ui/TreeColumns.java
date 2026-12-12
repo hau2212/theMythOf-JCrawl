@@ -26,7 +26,8 @@ import themythofcrawl.ui.theme.Theme;
  */
 public final class TreeColumns {
     public static final String CLIENT_KEY = "tmoc.tree.columns";
-    public static final String PREF_KEY = "tmoc.ui.treeColumns.v7";
+    /** V_15.12: new key (the Excel column changed the order, old saved widths would land on the wrong columns). */
+    public static final String PREF_KEY = "tmoc.ui.treeColumns.v1512";
 
     public enum Col {
         TREE("Nhánh / API", 300, 140),
@@ -34,6 +35,8 @@ public final class TreeColumns {
         PATH("Path", 380, 120),
         STATUS("Status", 60, 44),
         LENGTH("Length", 70, 44),
+        /** V_15.12: the Excel row (STT) of the API, on its own aligned column; click opens the row. */
+        EXCEL("Excel", 66, 44),
         ROLES("Kết quả vai trò", 150, 60),
         VERDICT("Đánh giá · Tag", 260, 80);
 

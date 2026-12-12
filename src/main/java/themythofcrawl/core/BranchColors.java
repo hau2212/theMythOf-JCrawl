@@ -25,7 +25,7 @@ public final class BranchColors {
     public enum Style {
         OFF("Tắt"),
         RAIL("Dải màu bên trái"),
-        RAIL_TINT("Dải màu bên trái + nền nhạt");
+        RAIL_TINT("Dải màu bên trái + tô ngang cả hàng");
 
         public final String label;
 

@@ -3844,9 +3844,61 @@ public final class Engine {
     }
 
     private volatile ProxyTap proxyTap;
+    /** V_15.12: sees every request released from the gate that got a response (Gửi lên Server / Gửi riêng / gửi muộn). */
+    private volatile ProxyTap releasedTap;
 
     public void setProxyTap(ProxyTap t) {
         proxyTap = t;
+    }
+
+    public void setReleasedTap(ProxyTap t) {
+        releasedTap = t;
+    }
+
+    /** V_15.12: the scheme://host[:port]/ part of {@code url} (what goes into Burp's Target Scope); null when unparsable. */
+    public static String urlOrigin(String url) {
+        if (url == null) {
+            return null;
+        }
+        int scheme = url.indexOf("://");
+        if (scheme <= 0) {
+            return null;
+        }
+        int slash = url.indexOf('/', scheme + 3);
+        String o = slash < 0 ? url : url.substring(0, slash);
+        return o.length() <= scheme + 3 ? null : o + "/";
+    }
+
+    /**
+     * V_15.12: why Logger++ would NOT show a request JCrawl sends through Burp to {@code url}, or null when nothing
+     * on JCrawl's side stops it. Logger++ logs tool "Extensions" (tick Extender) and, with "In scope items only",
+     * only URLs inside Burp's Target Scope.
+     */
+    public String loggerBlindReason(String url, boolean quiet) {
+        if (quiet || config.quietSend) {
+            return "đang Gửi riêng (ngoài Burp): Logger++ không bao giờ thấy";
+        }
+        if (url != null && !inBurpScope(url)) {
+            return "URL ngoài Target Scope của Burp: Logger++ bật \"In scope items only\" sẽ KHÔNG ghi";
+        }
+        return null;
+    }
+
+    /** V_15.12 "Thêm host vào Scope": only on the user's click. True when Burp took it. */
+    public boolean includeInBurpScope(String url) {
+        String o = urlOrigin(url);
+        if (o == null) {
+            return false;
+        }
+        boolean ok;
+        try {
+            ok = bridge.includeInScope(o);
+        } catch (RuntimeException e) {
+            ok = false;
+        }
+        log(ok ? "Đã thêm " + o + " vào Target Scope của Burp (để Logger++ ghi request gửi qua Burp)."
+                : "Không thêm được " + o + " vào Target Scope của Burp.", null);
+        return ok;
     }
 
     /** Called by the Proxy response handler for browser traffic only (never for JCrawl's own sends). Never blocks. */
@@ -3923,13 +3975,27 @@ public final class Engine {
                 // never break a send
             }
         }
+        String blind = quietAll ? null : loggerBlindReason(url, false);
+        if (blind != null) {
+            log("CẢNH BÁO Logger++ " + label + ": " + blind + ". Thêm host vào Scope (Hàng chờ Chặn hỏi trước khi gửi)"
+                    + " hoặc bật \"Gửi lên Server xong thì đẩy luôn lên server theo dõi\".", null);
+        }
         String result = resp != null ? "HTTP " + st : "KHÔNG có phản hồi";
         recordGateAuditOutcome(auditSeq, (quietAll ? "Gửi riêng" : "Đã gửi lên Server") + why + " " + via + " -> " + result);
         log((quietAll ? "ĐÃ GỬI RIÊNG " : "ĐÃ GỬI LÊN SERVER ") + label + why + " " + via + " -> " + result
                 + (sent.error() != null ? " (" + sent.error() + ")" : "")
                 + (sent.elapsedMs() > 0 ? " · " + sent.elapsedMs() + " ms" : "") + ".", null);
         if (resp != null) {
-            onProxyMessage(new Message(s, bytes, resp, url));
+            Message done = new Message(s, bytes, resp, url);
+            onProxyMessage(done);
+            ProxyTap rt = releasedTap;
+            if (rt != null && !closed) {
+                try {
+                    rt.exchange(done, System.currentTimeMillis());
+                } catch (RuntimeException ignored) {
+                    // the tap must never break a send
+                }
+            }
         }
         return new ReleasedSend(sent, bytes, via, st);
     }
@@ -3943,14 +4009,75 @@ public final class Engine {
         /** Its wait had run out: it is kept on the tree, unsent (Hủy / Lưu nháp on an expired request). */
         KEPT_ON_TREE,
         /** Somebody already decided (or it was already sent late): nothing was done. */
-        ALREADY_HANDLED
+        ALREADY_HANDLED,
+        /** V_15.12: the user chose "Thôi" at the Scope question: still waiting, nothing sent. */
+        CANCELLED
+    }
+
+    /** V_15.12: the answer to "this URL is outside Burp's Scope, Logger++ will miss it". */
+    public enum ScopeChoice {
+        /** Add the host to Burp's Target Scope, then send. */
+        ADD_AND_SEND,
+        /** Send anyway (not asked again for this host in this session). */
+        SEND,
+        /** Do not send now. */
+        CANCEL
+    }
+
+    private volatile java.util.function.Function<String, ScopeChoice> scopeAsk;
+    private final java.util.Set<String> scopeAskSkip = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** V_15.12: the UI's question (EDT, modal; it answers null when it cannot ask); null = never ask. */
+    public void setScopeAsk(java.util.function.Function<String, ScopeChoice> ask) {
+        scopeAsk = ask;
+    }
+
+    /**
+     * V_15.12: before a held request goes out through Burp: when its URL is outside Burp's Target Scope, Logger++
+     * ("In scope items only") would not log it, so the user decides once per host. False = do not send.
+     */
+    public boolean scopeCheckBeforeSend(String url) {
+        java.util.function.Function<String, ScopeChoice> ask = scopeAsk;
+        String origin = urlOrigin(url);
+        if (ask == null || origin == null || config.quietSend || inBurpScope(url) || scopeAskSkip.contains(origin)) {
+            return true;
+        }
+        ScopeChoice c;
+        try {
+            c = ask.apply(origin);
+        } catch (RuntimeException e) {
+            c = null;
+        }
+        if (c == null) {
+            return true;   // nobody could be asked (not the UI thread): send, and ask again next time
+        }
+        if (c == ScopeChoice.CANCEL) {
+            log("Chưa gửi " + origin + ": bạn chọn Thôi ở câu hỏi Scope (request vẫn đang chờ).", null);
+            return false;
+        }
+        if (c == ScopeChoice.ADD_AND_SEND) {
+            includeInBurpScope(url);
+        } else {
+            scopeAskSkip.add(origin);
+        }
+        return true;
     }
 
     /** V_12.8: the one way every button releases a held request. */
     public HeldRelease releaseHeld(ProxyInterceptQueue.PendingRequest pr, ProxyInterceptQueue.ResolutionKind kind,
                                    byte[] payload) {
+        return releaseHeld(pr, kind, payload, true);
+    }
+
+    /** V_15.12: {@code askScope} false = never show the Scope question (the web page cannot answer a Burp dialog). */
+    public HeldRelease releaseHeld(ProxyInterceptQueue.PendingRequest pr, ProxyInterceptQueue.ResolutionKind kind,
+                                   byte[] payload, boolean askScope) {
         if (pr == null || kind == null) {
             return HeldRelease.ALREADY_HANDLED;
+        }
+        if (askScope && kind == ProxyInterceptQueue.ResolutionKind.FORWARD && pr.resolution() == null
+                && !scopeCheckBeforeSend(pr.url())) {
+            return HeldRelease.CANCELLED;
         }
         if (proxyQueue.resolve(pr.id(), kind, payload)) {
             return HeldRelease.RELEASED;
@@ -3975,6 +4102,7 @@ public final class Engine {
                     + (kind == ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET ? " (gửi riêng)." : " qua Burp (Logger++ thấy).")
                     + " Xem kết quả trong Nhật ký.";
             case KEPT_ON_TREE -> "Request " + what + " đã hết giờ chờ trước đó: nó đang được giữ trên cây (chưa gửi), không cần làm gì thêm.";
+            case CANCELLED -> "Chưa gửi " + what + ": vẫn đang chờ trong Hàng chờ Chặn.";
             case ALREADY_HANDLED -> {
                 ProxyInterceptQueue.Resolution done = pr.resolution();
                 yield "Request " + what + " đã được xử lý trước đó"

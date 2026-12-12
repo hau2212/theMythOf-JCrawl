@@ -34,6 +34,16 @@ final class MontoyaBridge implements Bridge {
     }
 
     @Override
+    public boolean includeInScope(String url) {
+        try {
+            api.scope().includeInScope(url);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    @Override
     public Sent send(Service s, byte[] req) {
         long t0 = System.currentTimeMillis();
         try {

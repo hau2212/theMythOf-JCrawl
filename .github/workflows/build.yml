@@ -86,14 +86,15 @@ jobs:
           ## theMythOf-JCrawl \`${TAG}\` (${CHANNEL})
 
           > Phát hành **bất biến (immutable)** từ commit \`${GITHUB_SHA:0:7}\`. Mọi bản phát hành trước đó được giữ nguyên tuyệt đối, không chỉnh sửa hay ghi đè.
-          > Theo \`VERSIONING.md\`: đổi kiến trúc (thêm máy chủ web nội bộ) trên nền 14.11 -> **\`V_15.11_beta\`** (kênh beta, bản thử dành riêng cho giao diện web).
+          > Theo \`VERSIONING.md\`: thêm tính năng và sửa lỗi trên nền 15.11 -> **\`V_15.12_beta\`** (bản web vẫn là beta).
 
           ### Điểm mới trong \`${TAG}\`
 
-          1. **WCrawl, bản giao diện web (beta):** trong Burp bấm **Mở bản web (beta)** (thanh trạng thái, hoặc Ctrl+K gõ "web"). Trình duyệt mở dữ liệu của Burp trên \`127.0.0.1\`: Tổng quan, API, Nhánh, Phân quyền, Lỗi, Vai trò, Chờ xử lý, Excel, Server, Nhật ký, Cài đặt; sáng / tối; dùng được trên điện thoại cùng máy.
-          2. **Làm được trên web:** bật / tắt Ghi API; request đang chặn: Cho qua, Cho qua không lưu, Để sau, Hủy request; Chờ đẩy: Đẩy / Bỏ qua. Việc khác vẫn làm trong Burp.
-          3. **An toàn:** chỉ nghe 127.0.0.1, khóa ngẫu nhiên mỗi lần mở, cookie HttpOnly, chặn Host lạ, POST phải có header riêng và cùng nguồn, CSP chặt. Token, cookie, mật khẩu không bao giờ hiện ở web.
-          4. Bộ tên mới, ngắn (Ghi API, Test quyền, Nghi lỗi, Lỗi quyền, Chưa xếp nhánh...). Giao diện Swing trong Burp giữ nguyên như V_14.11.
+          1. **Logger++ thấy request đã chặn:** trước khi "Gửi lên Server", nếu URL nằm ngoài Target Scope của Burp (Logger++ tích "In scope items only" sẽ bỏ qua), JCrawl hỏi: Thêm vào Scope rồi gửi / Gửi luôn / Thôi. Nhật ký và thông báo nói rõ request đi đường nào. Tùy chọn mới: gửi xong đẩy luôn bản đó lên server theo dõi (không phụ thuộc Logger++).
+          2. **Danh sách đẩy:** chuột phải request đã xảy ra trong Burp (HTTP history, Logger, Repeater...) > **JCrawl: Thêm vào Danh sách đẩy**. Gom dần, sửa ở Hộp việc > Danh sách đẩy (xem request / response, lên / xuống, ghi chú, bỏ trùng, xóa), rồi **Xuất file cho Logger++** hoặc **Đẩy lên server ngay**. Không gửi lại gì tới web.
+          3. **Cây mới:** màu nhánh tô ngang cả hàng qua mọi cột (hàng nhánh đậm, hàng API nhạt), cột **Excel** riêng thẳng hàng, hàng nhánh gọn (chỉ việc cần xem mới là ô màu).
+          4. **Thanh trên gọn hơn:** có nhãn "Bắt request" / "Gửi theo vai trò", tên nhánh đang crawl đọc được đầy đủ; thanh công cụ Cây dùng nút icon cho Mở hết / Thu hết / Tập trung / Cửa sổ riêng.
+          5. Không bao giờ thêm gì vào request gửi tới web (bỏ hẳn đoạn mã cũ có thể thêm header đánh dấu).
 
           Tải file \`${JAR}\` rồi nạp vào Burp (\`Extensions > Installed > Add > Java\`).
           EOF

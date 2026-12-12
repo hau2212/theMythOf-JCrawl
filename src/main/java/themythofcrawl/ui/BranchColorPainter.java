@@ -1,5 +1,6 @@
 package themythofcrawl.ui;
 
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.util.ArrayList;
@@ -32,6 +33,12 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         this.engine = engine;
     }
 
+    /** V_15.12: how strongly a row is tinted: the branch row itself, a sub-branch row, an API / role row inside it. */
+    static final double BRANCH_ROW = 0.20;
+    static final double SUB_BRANCH_ROW = 0.13;
+    static final double CHILD_ROW = 0.075;
+    static final double EDGE = 0.55;
+
     @Override
     public void paintRow(Graphics2D g, ThemedTree tree, int row, TreePath path, Rectangle b) {
         Config c = engine.config();
@@ -39,23 +46,53 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         if (style == BranchColors.Style.OFF) {
             return;
         }
-        Theme.Token tok = rowColor(path, BranchColors.Source.of(c.treeColorSource), tree);
-        if (tok == null) {
+        Object[] nodes = path.getPath();
+        int at = colouredIndex(path, BranchColors.Source.of(c.treeColorSource), tree);
+        if (at < 0) {
             return;
         }
-        // V_12.9: nothing is drawn inside the indentation any more (Burp's tight indent put the rails on top of the
-        // expand arrows); the colour is a strip on the tree's left edge plus, optionally, a light tint of the row
+        Theme.Token tok = tokenAt;
+        Color bg = tree.getBackground();
+        boolean last = at == nodes.length - 1;
+        boolean folderRow = nodes[nodes.length - 1] instanceof Node n && (n.kind == Node.Kind.FOLDER || n.kind == Node.Kind.APIS);
+        // V_15.12: the colour runs across the whole row (every column), strong on the branch row, light on its APIs
         if (style == BranchColors.Style.RAIL_TINT) {
-            g.setColor(Theme.mix(tree.getBackground(), tok.fill(), 0.6));
+            double k = last ? BRANCH_ROW : folderRow ? SUB_BRANCH_ROW : CHILD_ROW;
+            g.setColor(Theme.mix(bg, tok.base(), k));
             g.fillRect(0, b.y, tree.getWidth(), b.height);
+            if (last) {
+                g.setColor(Theme.mix(bg, tok.base(), EDGE));
+                g.fillRect(0, b.y, tree.getWidth(), 1);
+            }
         }
         g.setColor(tok.base());
         g.fillRect(0, b.y, stripWidth(tree), b.height);
     }
 
+    private Theme.Token tokenAt;
+
+    /** Index in the path of the node that gives this row its colour (and sets {@link #tokenAt}); -1 = none. EDT only. */
+    private int colouredIndex(TreePath path, BranchColors.Source source, ThemedTree tree) {
+        Theme th = Theme.of(tree.getBackground(), tree.getForeground());
+        Object[] nodes = path.getPath();
+        for (int i = nodes.length - 1; i >= 0; i--) {
+            if (!(nodes[i] instanceof Node n) || n.kind != Node.Kind.FOLDER || !(n.payload instanceof String p)) {
+                continue;
+            }
+            String key = BranchColors.ownColor(p, source, engine::explicitBranchColor, engine::iconColorKey,
+                    q -> topColor(n, q));
+            if (key != null) {
+                tokenAt = token(th, key, n.depth);
+                return i;
+            }
+        }
+        tokenAt = null;
+        return -1;
+    }
+
     /** Width of the colour strip on the tree's left edge (fits in the margin before the first expand arrow). */
     static int stripWidth(ThemedTree tree) {
-        return Math.max(3, Theme.of(tree.getBackground(), tree.getForeground()).scaled(3));
+        return Math.max(4, Theme.of(tree.getBackground(), tree.getForeground()).scaled(5));
     }
 
     /** The colour of a row: its own branch's, else the nearest coloured parent branch's; null = none. */

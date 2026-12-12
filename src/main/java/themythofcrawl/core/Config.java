@@ -86,6 +86,8 @@ public final class Config {
     public boolean quietSend = false;
     /** V_11.6: "Gửi lên Server" on a held request: false = JCrawl sends it via Burp (always reaches the server and Logger++), true = hand it back to the Proxy. */
     public boolean heldForwardViaProxy = false;
+    /** V_15.12: after "Gửi lên Server" on a held request, also write that exchange straight to the round's server index. */
+    public boolean heldPushDirect = false;
     /** V_12.8: how long a request stays in "Chờ duyệt" before JCrawl keeps it on the tree (unsent) and frees the browser. */
     public int heldWaitMinutes = 10;
     /** V_11.6 Chặn - phạm vi thêm (see GateScope): Scope Burp, host list, exclude list, path patterns, Excel only. */
@@ -181,6 +183,7 @@ public final class Config {
         m.put("dup_new_place", dupNewPlace);
         m.put("quiet_send", quietSend);
         m.put("held_forward_via_proxy", heldForwardViaProxy);
+        m.put("held_push_direct", heldPushDirect);
         m.put("held_wait_minutes", heldWaitMinutes);
         m.put("tree_color_style", treeColorStyle);
         m.put("tree_color_source", treeColorSource);
@@ -240,6 +243,7 @@ public final class Config {
         c.dupNewPlace = b(m, "dup_new_place", c.dupNewPlace);
         c.quietSend = b(m, "quiet_send", c.quietSend);
         c.heldForwardViaProxy = b(m, "held_forward_via_proxy", c.heldForwardViaProxy);
+        c.heldPushDirect = b(m, "held_push_direct", c.heldPushDirect);
         c.heldWaitMinutes = Math.max(1, Math.min(120, i(m, "held_wait_minutes", c.heldWaitMinutes)));
         c.treeColorStyle = BranchColors.Style.of(s(m, "tree_color_style", c.treeColorStyle)).name();
         c.treeColorSource = BranchColors.Source.of(s(m, "tree_color_source", c.treeColorSource)).name();

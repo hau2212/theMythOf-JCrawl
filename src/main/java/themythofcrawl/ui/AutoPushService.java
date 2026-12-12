@@ -77,6 +77,23 @@ final class AutoPushService {
             return t;
         }, (task, pool) -> ui.engine.log("Tự đẩy: hàng đợi đầy, bỏ 1 request (bật lại sau khi bớt tải)", null));
         ui.engine.setProxyTap(this::exchange);
+        ui.engine.setReleasedTap(this::released);
+    }
+
+    /**
+     * V_15.12 "Gửi lên Server xong thì đẩy luôn lên server theo dõi": a held request JCrawl just sent (with its real
+     * response) is written straight to the round's index, so it reaches the server even when Logger++ missed it.
+     */
+    void released(Engine.Message m, long atMs) {
+        if (m == null || m.request() == null || m.response() == null || !ui.engine.config().heldPushDirect) {
+            return;
+        }
+        if (!ready()) {
+            ui.engine.log("Đẩy luôn bản vừa gửi lên server theo dõi: CHƯA cấu hình Elastic / round, bỏ qua.", null);
+            return;
+        }
+        pushNow(List.of(new LoggerExportDialog.Row(m.service(), m.request(), m.response(), atMs, atMs, "EXTENSIONS",
+                "Hàng chờ Chặn")));
     }
 
     private Prefs prefs() {
@@ -398,6 +415,7 @@ final class AutoPushService {
 
     void close() {
         ui.engine.setProxyTap(null);
+        ui.engine.setReleasedTap(null);
         exec.shutdownNow();
         try {
             exec.awaitTermination(2, TimeUnit.SECONDS);

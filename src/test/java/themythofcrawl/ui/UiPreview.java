@@ -256,6 +256,38 @@ public final class UiPreview {
         });
         javax.swing.JTabbedPane tabs = find(ui[0].root(), javax.swing.JTabbedPane.class);
         String only = System.getProperty("only");
+        if ("pushlist".equals(only)) {
+            // V_15.12 Danh sách đẩy with synthetic exchanges (as if added from Burp history)
+            SwingUtilities.invokeAndWait(() -> {
+                java.util.List<LoggerExportDialog.Row> demoRows = new java.util.ArrayList<>();
+                String[][] demo = {{"DELETE", "/client/blob/users/42/sandbox/locks/7", "204"}, {"POST", "/api/v1/orders", "201"},
+                    {"GET", "/api/v1/orders/77", "200"}, {"PUT", "/api/v1/profile", "200"}, {"POST", "/api/v1/orders", "201"},
+                    {"PATCH", "/api/v1/cart/3", "403"}};
+                long t0 = 1_765_500_000_000L;
+                for (int i = 0; i < demo.length; i++) {
+                    String body = demo[i][0].equals("POST") ? "{\"sku\":\"A-1\"}" : "";
+                    byte[] rq = (demo[i][0] + " " + demo[i][1] + " HTTP/1.1\r\nHost: shop.example.test\r\nContent-Length: "
+                            + body.length() + "\r\n\r\n" + body).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+                    byte[] rs = ("HTTP/1.1 " + demo[i][2] + " X\r\nContent-Type: application/json\r\nContent-Length: 11\r\n\r\n{\"ok\":true}")
+                            .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+                    demoRows.add(new LoggerExportDialog.Row(new themythofcrawl.model.Service("shop.example.test", 443, true), rq, rs,
+                            t0 + i * 61_000L, t0 + i * 61_000L, "PROXY", "Burp proxy"));
+                }
+                ui[0].addToPushList(demoRows);
+                ui[0].pushList.setNote(ui[0].pushList.items().get(0).id(), "xóa khóa sandbox (bản gốc)");
+                ui[0].openPushList();
+            });
+            Thread.sleep(900);
+            SwingUtilities.invokeAndWait(() -> {
+                javax.swing.JTable t = find(ui[0].pushListPage.panel, javax.swing.JTable.class);
+                if (t != null && t.getRowCount() > 0) {
+                    t.setRowSelectionInterval(0, 0);
+                }
+            });
+            Thread.sleep(600);
+            shot(fr[0], out.resolve("only_pushlist.png").toFile());
+            System.exit(0);
+        }
         if ("trackdlg".equals(only)) {
             SwingUtilities.invokeLater(() -> TrackingDialog.open(ui[0], ui[0].tracking));
             Thread.sleep(1500);
