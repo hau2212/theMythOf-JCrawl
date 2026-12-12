@@ -204,7 +204,7 @@ public final class LoggerExportDialog {
         ref[0].setVisible(true);
     }
 
-    private static void write(MainPanel ui, List<Row> chosen) {
+    static void write(MainPanel ui, List<Row> chosen) {
         new SwingWorker<Path, Void>() {
             @Override
             protected Path doInBackground() throws Exception {

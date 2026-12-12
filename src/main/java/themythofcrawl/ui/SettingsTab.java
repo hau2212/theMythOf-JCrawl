@@ -105,6 +105,7 @@ final class SettingsTab {
     private final JTextField threads = new JTextField(6);
     private final JLabel pacing = Ui.muted(" ");
     private final JCheckBox sendOriginal = new JCheckBox("Khi tự gửi: gửi cả tài khoản crawl cùng các vai trò");
+    private final JCheckBox heldPushDirect = new JCheckBox("Gửi lên Server (request đang chặn) xong thì đẩy luôn bản đó lên server theo dõi (không phụ thuộc Logger++)");
     private final JCheckBox heldViaProxy = new JCheckBox("Chặn chờ duyệt -> Gửi lên Server: trả về Proxy Burp tự gửi (cũ). Tắt = JCrawl tự gửi qua Burp, luôn tới server và Logger++");
     private final JCheckBox quietSend = new JCheckBox("Gửi riêng: mọi lần gửi của JCrawl đi thẳng tới server, Logger / Logger++ không thấy");
     private final JComboBox<String> actionModeBox = new JComboBox<>();
@@ -245,6 +246,7 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
                 row(sendOriginal),
                 row(quietSend),
                 row(heldViaProxy),
+                row(heldPushDirect),
                 field("Chờ duyệt tối đa (phút):", heldWait,
                         Ui.muted("hết giờ: KHÔNG gửi, giữ request trên cây để gửi sau")),
                 pair(Ui.button("Kiểm tra Logger++", Icons::send, this::checkLogger),
@@ -360,7 +362,7 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
         });
 
         for (JCheckBox b : new JCheckBox[] {scope, ignoreStatic, regexOn, options, dedup, dedupIds, dedupBranch, confirmNew, restore, dupNew,
-            ghosts, autoDetectRefreshChk, sendOriginal, quietSend, heldViaProxy, holdActionProxyChk, number, branchInTab, targetOnly, targetPosition, targetPrefix, targetIds, positionCopy,
+            ghosts, autoDetectRefreshChk, sendOriginal, quietSend, heldViaProxy, heldPushDirect, holdActionProxyChk, number, branchInTab, targetOnly, targetPosition, targetPrefix, targetIds, positionCopy,
             treeAccordionChk}) {
             b.addActionListener(Ui.safe(e -> apply()));
             b.setOpaque(false);
@@ -571,6 +573,7 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
             sendOriginal.setSelected(c.autoSendOriginal);
             quietSend.setSelected(c.quietSend);
             heldViaProxy.setSelected(c.heldForwardViaProxy);
+            heldPushDirect.setSelected(c.heldPushDirect);
             heldWait.setText(String.valueOf(c.heldWaitMinutes));
             actionModeBox.setSelectedIndex(c.actionMode.ordinal());
             lock2xxStrategyBox.setSelectedIndex(c.lock2xxStrategy.ordinal());
@@ -677,6 +680,7 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
         c.autoSendOriginal = sendOriginal.isSelected();
         c.quietSend = quietSend.isSelected();
         c.heldForwardViaProxy = heldViaProxy.isSelected();
+        c.heldPushDirect = heldPushDirect.isSelected();
         c.heldWaitMinutes = Math.max(1, Math.min(120, num(heldWait, c.heldWaitMinutes)));
         c.actionMode = themythofcrawl.core.ActionEngine.ActionMode.values()[Math.max(0, actionModeBox.getSelectedIndex())];
         c.lock2xxStrategy = themythofcrawl.core.ActionEngine.Lock2xxStrategy.values()[Math.max(0, lock2xxStrategyBox.getSelectedIndex())];

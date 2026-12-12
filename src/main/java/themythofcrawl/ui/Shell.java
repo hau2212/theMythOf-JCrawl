@@ -227,6 +227,10 @@ final class Shell {
             int n = ui.inbox.total();
             return n > 0 ? t + " (" + n + ")" : t;
         }
+        if (ui.pushListPage != null && page == ui.pushListPage.panel) {
+            int n = ui.pushListPage.count();
+            return n > 0 ? t + " (" + n + ")" : t;
+        }
         if (page == ui.autoPushQueue.panel) {
             int n = ui.autoPushQueue.count();
             return n > 0 ? t + " (" + n + ")" : t;

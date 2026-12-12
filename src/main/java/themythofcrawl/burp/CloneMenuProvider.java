@@ -102,6 +102,11 @@ final class CloneMenuProvider implements ContextMenuItemsProvider {
         JMenuItem c = new JMenuItem(Text.EXT_NAME + ": Clone to '" + cur.name() + "' (apply capture filters + dedup)");
         c.addActionListener(e -> engine.submitManual(ms, true, cur.id()));
         if (withResponse > 0 && panel.get() != null) {
+            // V_15.12: gather past exchanges one click at a time, edit the list in JCrawl, export / push when ready
+            JMenuItem pl = new JMenuItem(Text.EXT_NAME + ": Thêm vào Danh sách đẩy (" + withResponse + " request, KHÔNG gửi lại)"
+                    + (panel.get().pushListSize() > 0 ? " - đang có " + panel.get().pushListSize() : ""));
+            pl.addActionListener(e -> panel.get().addToPushList(originals(sel, toolName)));
+            items.add(pl);
             JMenuItem lp = new JMenuItem(Text.EXT_NAME + ": Đưa bản gốc sang Logger++ (lên server, KHÔNG gửi lại) ("
                     + withResponse + " request)");
             lp.addActionListener(e -> themythofcrawl.ui.LoggerExportDialog.open(panel.get(), originals(sel, toolName)));

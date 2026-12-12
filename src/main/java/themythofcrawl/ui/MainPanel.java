@@ -212,6 +212,34 @@ public final class MainPanel {
         return autoPush.ready();
     }
 
+    /**
+     * V_15.12 "Thêm vào Danh sách đẩy" (Burp right-click): the exchanges as they happened join the list; nothing is
+     * sent. EDT.
+     */
+    public void addToPushList(List<LoggerExportDialog.Row> rows) {
+        List<themythofcrawl.core.PushList.Item> in = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (LoggerExportDialog.Row r : rows) {
+            in.add(new themythofcrawl.core.PushList.Item(0, r.service(), r.request(), r.response(), r.requestTimeMs(), r.tool(),
+                    r.source(), "", now));
+        }
+        themythofcrawl.core.PushList.Added a = pushList.add(in);
+        engine.log("Danh sách đẩy: thêm " + a.added() + " request" + (a.duplicates() > 0 ? ", " + a.duplicates() + " đã có sẵn" : "")
+                + (a.overLimit() > 0 ? ", " + a.overLimit() + " vượt giới hạn " + themythofcrawl.core.PushList.MAX : "")
+                + " (tổng " + pushList.size() + "). Không gửi gì tới web.", null);
+        flash("Danh sách đẩy: +" + a.added() + (a.duplicates() > 0 ? " (" + a.duplicates() + " đã có)" : "")
+                + " · tổng " + pushList.size() + ". Mở: Hộp việc > Danh sách đẩy");
+    }
+
+    public int pushListSize() {
+        return pushList.size();
+    }
+
+    /** V_15.12: opens Hộp việc > Danh sách đẩy. EDT. */
+    public void openPushList() {
+        selectTab(pushListPage.panel);
+    }
+
     /** V_14.10 "Đẩy lên server ngay (không gửi lại)": asks, then writes the exchanges as they happened. EDT. */
     public void pushToServerNow(List<LoggerExportDialog.Row> rows) {
         AutoPushDialog.pushNow(this, rows);
@@ -224,6 +252,9 @@ public final class MainPanel {
     final Inbox inbox;
     /** V_14.10 Hộp việc > Chờ đẩy lên server. */
     final AutoPushQueue autoPushQueue;
+    /** V_15.12 "Danh sách đẩy": exchanges picked from Burp history, edited, then exported / pushed. */
+    final themythofcrawl.core.PushList pushList = new themythofcrawl.core.PushList();
+    final PushListPage pushListPage;
     private long statusBarAt;
     final ServerTab server;
     /** V_15.11 WCrawl web UI (beta): started on demand, stopped in {@link #dispose()}. */
@@ -265,9 +296,11 @@ public final class MainPanel {
         bugs = new BugsTab(this);
         tracking = new TrackingService(this);
         autoPush = new AutoPushService(this);
+        engine.setScopeAsk(this::askScope);
         server = new ServerTab(this, tracking);
         shell = new Shell(this);
         autoPushQueue = new AutoPushQueue(this);
+        pushListPage = new PushListPage(this, pushList);
         inbox = new Inbox(this);
         // V_7.0 tab groups: Cây first (where most of the work happens), reports and settings grouped
         treeViews.add(treeTab.panel, "branch");
@@ -290,6 +323,8 @@ public final class MainPanel {
         // V_14.10: pages that only exist in the new shell (after the 9 old tabs, so Alt+1..9 keep their meaning)
         tabs.addTab("Tổng hợp", null, inbox.panel, "Mọi việc đang chờ bạn, mỗi loại 1 nút chính (Ctrl+3)");
         tabs.addTab("Chờ đẩy lên server", null, autoPushQueue.panel, "Request Tự đẩy lên server đang hỏi bạn: Đẩy / Bỏ");
+        tabs.addTab("Danh sách đẩy", null, pushListPage.panel,
+                "Request đã xảy ra bạn gom từ Burp history (chuột phải): sửa danh sách rồi xuất file cho Logger++ / đẩy lên server");
         shell.place(Shell.Area.COLLECT, treeViews);
         shell.place(Shell.Area.COLLECT, api.panel);
         shell.place(Shell.Area.ACCESS, matrix.panel);
@@ -298,6 +333,7 @@ public final class MainPanel {
         shell.place(Shell.Area.INBOX, inbox.panel);
         shell.place(Shell.Area.INBOX, audit.panel);
         shell.place(Shell.Area.INBOX, autoPushQueue.panel);
+        shell.place(Shell.Area.INBOX, pushListPage.panel);
         shell.place(Shell.Area.PROJECT, excel.panel);
         shell.place(Shell.Area.PROJECT, server.panel);
         shell.place(Shell.Area.SETTINGS, settingsTabs);
@@ -612,9 +648,11 @@ public final class MainPanel {
 
     public void dispose() {
         watching = false;
+        engine.setScopeAsk(null);
         web.stop();
         project.shutdown();
         autoPush.close();
+        pushListPage.flush();
         tracking.close();
         timer.stop();
         if (clickLog != null) {
@@ -655,6 +693,26 @@ public final class MainPanel {
         return s;
     }
 
+    private JLabel captureCaption;
+    private JLabel sendCaption;
+
+    /** V_15.12: a small muted label in front of a header switch. */
+    private static JLabel caption(String text) {
+        JLabel l = new JLabel(text) {
+            @Override
+            public void updateUI() {
+                super.updateUI();
+                setFont(Theme.current().smallFont);
+                setForeground(Theme.current().muted);
+            }
+        };
+        l.setFont(Theme.current().smallFont);
+        l.setForeground(Theme.current().muted);
+        l.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 4));
+        l.setAlignmentY(Component.CENTER_ALIGNMENT);
+        return l;
+    }
+
     private JPanel buildHeader() {
         Config c = engine.config();
         int h24 = Theme.current().scaled(24);
@@ -688,8 +746,9 @@ public final class MainPanel {
             }
         });
 
+        // V_15.12: cells fit the branch name; updateResponsiveChrome widens them when the window has room
         dest.setMaxSegments(2);
-        dest.setCellWidth(36);
+        dest.setCellWidth(64);
         dest.setCellHeight(24);
         dest.setIconResolver(segPath -> Icons.nodeIcon(engine.nodeTypeOf(segPath), Theme.current(), 12));
         dest.onSegmentClick(seg -> {
@@ -887,8 +946,15 @@ public final class MainPanel {
         captureToggle.setAlignmentY(Component.CENTER_ALIGNMENT);
         sendModeToggle.setAlignmentY(Component.CENTER_ALIGNMENT);
         queue.setAlignmentY(Component.CENTER_ALIGNMENT);
+        // V_15.12: each switch says what it switches (hidden on narrow screens, the tooltips stay)
+        captureCaption = caption("Bắt request");
+        sendCaption = caption("Gửi theo vai trò");
+        captureCaption.setVisible(false);   // shown by updateResponsiveChrome on wide windows
+        sendCaption.setVisible(false);
+        headerLeftZone.add(captureCaption);
         headerLeftZone.add(captureToggle);
-        headerLeftZone.add(Box.createHorizontalStrut(2));
+        headerLeftZone.add(Box.createHorizontalStrut(6));
+        headerLeftZone.add(sendCaption);
         headerLeftZone.add(sendModeToggle);
         headerLeftZone.add(Box.createHorizontalStrut(2));
         headerLeftZone.add(queue);
@@ -1123,8 +1189,9 @@ public final class MainPanel {
                 }
                 headerRightFull.setVisible(true);
                 headerRightCompact.setVisible(false);
-                dest.setMaxSegments(2);
-                dest.setCellWidth(36);
+                // V_15.12: readable branch names; the cells shrink to fit short names
+                dest.setMaxSegments(w >= 1400 ? 3 : 2);
+                dest.setCellWidth(Math.max(64, Math.min(150, (w - 1100) / 3)));
             } else if (narrow && narrowExpanded) {
                 // Split-screen explicitly expanded: cleanly show drawer row 2 (zero collision!)
                 headerRightCompact.setVisible(false);
@@ -1158,7 +1225,13 @@ public final class MainPanel {
                 dest.setMaxSegments(narrow ? 1 : 2);
                 dest.setCellWidth(narrow ? 54 : 68);
             }
-            if (headerCenterZone != null && !compact) {
+            boolean captions = !narrow && !userTopCompact && w >= 1440;
+        for (JLabel cap : new JLabel[] {captureCaption, sendCaption}) {
+            if (cap != null) {
+                cap.setVisible(captions);
+            }
+        }
+        if (headerCenterZone != null && !compact) {
                 headerCenterZone.setVisible(true);
             }
             topChromeToggleBtn.setIcon(Icons.themed(t -> effectiveHeaderCompact
@@ -2014,6 +2087,43 @@ public final class MainPanel {
         } else {
             flash("Không có API nào để gửi — chọn API (bảng / cây) hoặc 1 nhánh trước.");
         }
+    }
+
+    /**
+     * V_15.12: the Scope question shown before a held request goes out through Burp (Engine#scopeCheckBeforeSend).
+     * EDT, modal, owned by the Burp window.
+     */
+    Engine.ScopeChoice askScope(String origin) {
+        if (!javax.swing.SwingUtilities.isEventDispatchThread()) {
+            return null;   // no dialog off the EDT: sent as before, asked again next time
+        }
+        Object[] opts = {"Thêm vào Scope rồi gửi", "Gửi luôn", "Thôi"};
+        int c = JOptionPane.showOptionDialog(Ui.ownerWindow(root),
+                "Host " + origin + " KHÔNG nằm trong Target Scope của Burp.\n\n"
+                        + "Logger++ đang tích \"In scope items only\" sẽ KHÔNG ghi request này, nên nó cũng không lên server"
+                        + " theo dõi qua Logger++.\n\n"
+                        + "Thêm vào Scope rồi gửi: JCrawl thêm " + origin + " vào Target Scope, Logger++ sẽ ghi.\n"
+                        + "Gửi luôn: gửi như cũ, không hỏi lại host này tới khi mở lại Burp.",
+                "Logger++ sẽ không thấy request này", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, opts, opts[0]);
+        return switch (c) {
+            case 0 -> Engine.ScopeChoice.ADD_AND_SEND;
+            case 1 -> Engine.ScopeChoice.SEND;
+            default -> Engine.ScopeChoice.CANCEL;
+        };
+    }
+
+    /** V_15.12: what the user is told after "Gửi lên Server": which way it went and whether Logger++ can see it. */
+    String heldRouteNote(themythofcrawl.core.ProxyInterceptQueue.PendingRequest pr) {
+        String what = pr.method() + " " + Text.shortPath(pr.path(), 40);
+        Config c = engine.config();
+        if (c.quietSend) {
+            return "Đã gửi " + what + " RIÊNG (ngoài Burp): Logger++ không thấy. Tắt Gửi riêng ở Cài đặt nếu cần Logger++.";
+        }
+        String via = c.heldForwardViaProxy ? "qua Proxy (Logger++ chỉ thấy nếu tích Proxy)"
+                : "qua Burp, tool Extensions (Logger++ thấy nếu tích Extender)";
+        String blind = engine.loggerBlindReason(pr.url(), false);
+        return "Đã gửi " + what + " " + via + (blind != null ? ". Lưu ý: " + blind : "")
+                + (c.heldPushDirect ? ". Đẩy luôn lên server theo dõi: bật" : "") + ".";
     }
 
     /** V_10.4: release many held requests at once (normally, or "Gửi riêng" outside Burp / Logger++). */

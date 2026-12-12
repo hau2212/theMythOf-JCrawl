@@ -10,6 +10,14 @@ public interface Bridge {
 
     boolean inScope(String url);
 
+    /**
+     * V_15.12: adds {@code url} (the origin of a host) to Burp's Target Scope, only when the user asked for it.
+     * False when this host cannot (tests).
+     */
+    default boolean includeInScope(String url) {
+        return false;
+    }
+
     /** Blocking; called from send worker threads. */
     Sent send(Service service, byte[] request);
 

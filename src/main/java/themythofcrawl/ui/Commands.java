@@ -112,6 +112,8 @@ final class Commands {
                 null, () -> AutoPushDialog.open(ui)));
         l.add(new Command("Chờ đẩy lên server", "Request Tự đẩy đang hỏi: Đẩy / Bỏ", "pending push day bo", null,
                 () -> ui.selectTab(ui.autoPushQueue.panel)));
+        l.add(new Command("Danh sách đẩy", "Request đã xảy ra gom từ Burp history: sửa, xuất file Logger++, đẩy lên server",
+                "push list danh sach day logger export", null, ui::openPushList));
         l.add(new Command("Bật / tắt Tự đẩy lên server", "Công tắc chính của Tự đẩy", "auto push on off", null, () -> {
             themythofcrawl.server.AutoPush.Settings s = ui.autoPush.settings();
             ui.autoPush.setSettings(new themythofcrawl.server.AutoPush.Settings(!s.enabled(), s.burpScopeOnly(), s.hosts(), s.excludes(),

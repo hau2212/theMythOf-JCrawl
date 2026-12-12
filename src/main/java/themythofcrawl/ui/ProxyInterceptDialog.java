@@ -443,10 +443,25 @@ public final class ProxyInterceptDialog {
         JButton dropAllBtn = Ui.dangerBtn("Hủy tất cả", t -> Icons.trash(t.danger.text()), null);
         JButton closeBtn = Ui.secondaryBtn("Đóng", null, onClose != null ? onClose : () -> { });
 
+        // V_15.12: the exchange also goes straight to the tracking server (does not depend on Logger++ seeing it)
+        javax.swing.JCheckBox pushDirect = new javax.swing.JCheckBox("Gửi xong đẩy luôn lên server theo dõi");
+        pushDirect.setOpaque(false);
+        pushDirect.setToolTipText("Bản request + response thật vừa gửi được ghi thẳng vào index của round (như Đẩy ngay),"
+                + " kể cả khi Logger++ không thấy nó. Mỗi bản chỉ đẩy 1 lần.");
+        pushDirect.setSelected(engine.config().heldPushDirect);
+        pushDirect.addActionListener(Ui.safe(e -> {
+            themythofcrawl.core.Config nc = engine.config().copy();
+            nc.heldPushDirect = pushDirect.isSelected();
+            engine.applyConfig(nc);
+            if (ui != null && ui.settings != null) {
+                ui.settings.load();
+            }
+        }));
+
         JPanel bottomBar = new JPanel(new BorderLayout(8, 0));
         bottomBar.setOpaque(false);
         bottomBar.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, Theme.SPACE_2));
-        bottomBar.add(Ui.flow(FlowLayout.LEFT, forwardBtn, quietBtn, holdSaveBtn, dropBtn), BorderLayout.WEST);
+        bottomBar.add(Ui.flow(FlowLayout.LEFT, forwardBtn, quietBtn, holdSaveBtn, dropBtn, pushDirect), BorderLayout.WEST);
         bottomBar.add(Ui.flow(FlowLayout.RIGHT, forwardAllBtn, quietAllBtn, dropAllBtn, closeBtn), BorderLayout.EAST);
         root.add(bottomBar, BorderLayout.SOUTH);
 
@@ -759,6 +774,14 @@ public final class ProxyInterceptDialog {
                 ResolutionKind.DROP, ui, refresh)));
 
         forwardAllBtn.addActionListener(Ui.safe(e -> {
+            if (ui != null) {
+                // V_15.12: one Scope question per host before anything goes out (Logger++ "In scope items only")
+                for (PendingRequest pr : queue.pending()) {
+                    if (!ui.engine.scopeCheckBeforeSend(pr.url())) {
+                        return;
+                    }
+                }
+            }
             int n = queue.releaseAll(ResolutionKind.FORWARD);
             draftEdits.clear();
             refresh.run();
@@ -872,6 +895,8 @@ public final class ProxyInterceptDialog {
             ui.syncHeader();
             if (r != Engine.HeldRelease.RELEASED) {
                 ui.flash(Engine.releaseNote(r, kind, pr));
+            } else if (kind == ResolutionKind.FORWARD) {
+                ui.flash(ui.heldRouteNote(pr));
             }
         }
     }

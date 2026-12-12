@@ -443,27 +443,38 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
         if (meta != null) {
             x = addPrimary(nl, shortName(meta.name()), th.boldFont, th.fg, x, gap);
-            if (meta.countChip() != null && !meta.countChip().isEmpty()) {
-                x = addTail(nl, th, meta.countChip(), x, gap);
+            // V_15.12: one quiet line of counts ("11 API · 6 chờ · 1 đã xóa"); only work that needs a look is a chip
+            boolean hasVerdict = meta.verdictChip() != null && !meta.verdictChip().isEmpty() && !"-".equals(meta.verdictChip());
+            boolean needsLook = hasVerdict && n.level.flagged();
+            String tail = folderTail(meta, hasVerdict && !needsLook);
+            if (!tail.isEmpty()) {
+                x = addTail(nl, th, tail, x, gap);
             }
-            if (meta.verdictChip() != null && !meta.verdictChip().isEmpty() && !"-".equals(meta.verdictChip())) {
+            if (needsLook) {
                 Theme.Token at = th.audit(n.level);
                 Icon ic = Icons.forAudit(n.level, at.text());
                 x = addChip(th, nl, compactVerdict(meta.verdictChip()), th.smallBoldFont,
                         at.fill(), at.border(), at.text(), ic, true, x, th.scaled(4));
             }
-            if (meta.pendingChip() != null && !meta.pendingChip().isEmpty()) {
-                x = addChip(th, nl, meta.pendingChip(), th.smallBoldFont, th.pending.fill(), th.pending.border(),
-                        th.pending.text(), Icons.hourglass(th.pending.text(), 11), true, x, th.scaled(4));
-            }
-            if (meta.ghostChip() != null && !meta.ghostChip().isEmpty()) {
-                x = addChip(th, nl, meta.ghostChip(), th.smallBoldFont, th.neutral.fill(), th.border, th.muted,
-                        Icons.ghost(th.muted, 11), true, x, th.scaled(4));
-            }
         } else {
             x = addPrimary(nl, Icons.stripLeadingSymbol(n.label), th.boldFont, th.fg, x, th.scaled(4));
         }
         return x;
+    }
+
+    /** V_15.12: the muted counts after a branch name: "11 API · 6 chờ · 1 đã xóa" (+ the verdict when all is fine). */
+    static String folderTail(Node.FolderMeta meta, boolean withVerdict) {
+        StringBuilder sb = new StringBuilder();
+        for (String part : new String[] {meta.countChip(), meta.pendingChip(), meta.ghostChip(),
+            withVerdict ? compactVerdict(meta.verdictChip()) : null}) {
+            if (part != null && !part.isBlank() && !"-".equals(part.trim())) {
+                if (sb.length() > 0) {
+                    sb.append(" · ");
+                }
+                sb.append(part.trim());
+            }
+        }
+        return sb.toString();
     }
 
     /** V_12.8: a branch name longer than this is shortened in the middle on the tree row. */
@@ -558,17 +569,16 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             return addPrimary(nl, Icons.stripLeadingSymbol(n.label), th.boldFont, th.muted, x, th.scaled(4));
         }
         x = addPrimary(nl, m.name(), th.italicFont, th.muted, x, gap);
-        if (m.countChip() != null && !m.countChip().isEmpty()) {
-            x = addTail(nl, th, m.countChip(), x, gap);
+        boolean hasVerdict = m.verdictChip() != null && !m.verdictChip().isEmpty() && !"-".equals(m.verdictChip());
+        boolean needsLook = hasVerdict && n.level.flagged();
+        String tail = folderTail(m, hasVerdict && !needsLook);
+        if (!tail.isEmpty()) {
+            x = addTail(nl, th, tail, x, gap);
         }
-        if (m.verdictChip() != null && !m.verdictChip().isEmpty() && !"-".equals(m.verdictChip())) {
+        if (needsLook) {
             Theme.Token at = th.audit(n.level);
             x = addChip(th, nl, compactVerdict(m.verdictChip()), th.smallBoldFont, at.fill(), at.border(),
                     at.text(), Icons.forAudit(n.level, at.text()), false, x, th.scaled(4));
-        }
-        if (m.pendingChip() != null && !m.pendingChip().isEmpty()) {
-            x = addChip(th, nl, m.pendingChip(), th.smallBoldFont, th.pending.fill(), th.pending.border(),
-                    th.pending.text(), Icons.hourglass(th.pending.text(), 11), false, x, th.scaled(4));
         }
         return x;
     }
@@ -695,6 +705,15 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         nl.tailColor = th.muted;
         nl.tailX = x;
 
+        // V_15.12: the Excel row number has its own column (was a chip lost among the verdict chips)
+        x = col(th, nl, TreeColumns.Col.EXCEL, x);
+        if (g.target() != null && !g.target().sttText().isBlank()) {
+            nl.excelX0 = x;
+            int ex = addChip(th, nl, g.target().sttText(), th.smallBoldFont, th.info.fill(), th.info.border(),
+                    th.info.text(), Icons.excel(th.info.text(), 11), true, x, th.scaled(4));
+            nl.excelX1 = ex - th.scaled(4);
+        }
+
         x = col(th, nl, TreeColumns.Col.ROLES, x);
         List<RoleResult> rs = g.results();
         int sq = Math.max(8, th.scaled(10));
@@ -712,13 +731,6 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
         x = col(th, nl, TreeColumns.Col.VERDICT, x);
         int vx = x;
-        // Clickable Excel badge
-        if (g.target() != null && !g.target().sttText().isBlank()) {
-            nl.excelX0 = x;
-            x = addChip(th, nl, "Excel " + g.target().sttText(), th.smallBoldFont, th.info.fill(), th.info.border(),
-                    th.info.text(), Icons.excel(th.info.text(), 11), true, x, th.scaled(4));
-            nl.excelX1 = x - th.scaled(4);
-        }
         if (g.dupTotal() > 1) {
             nl.dupX0 = x;
             if (nl.originFlag) {

@@ -271,9 +271,13 @@ public class Breadcrumb extends JPanel {
             });
         }
 
+        /** V_15.12: the cell fits its name (up to {@code widthPx}), so short names are not padded and long ones not cut early. */
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(widthPx, heightPx);
+            Theme t = Theme.current();
+            FontMetrics fm = getFontMetrics(active ? t.smallBoldFont : t.smallFont);
+            int need = 6 + (icon != null ? icon.getIconWidth() + 4 : 0) + fm.stringWidth(label) + 8;
+            return new Dimension(Math.max(t.scaled(36), Math.min(widthPx, need)), heightPx);
         }
 
         @Override
