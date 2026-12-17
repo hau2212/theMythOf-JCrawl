@@ -602,7 +602,7 @@ class ThemedComponentTest {
                     java.awt.event.InputEvent.BUTTON1_DOWN_MASK, center.x, center.y, 1, false,
                     java.awt.event.MouseEvent.BUTTON1);
             brp.dispatchEvent(clickEv);
-            assertSame(ui.api.panel, ui.tabs.getSelectedComponent());
+            assertSame(ui.api.panel, ui.selectedTab());
             assertSame(gDiff, ui.api.currentGroup());
             assertSame(hitRole, ui.api.selectedResult());
 
@@ -943,21 +943,24 @@ class ThemedComponentTest {
                     // 2. Tab tooltips + Alt+1..7 tab switching (V_7.0: Cây first, Báo cáo / Cài đặt grouped)
                     assertTrue(ui.tabs.getToolTipTextAt(0).contains("Alt+1"));
                     assertTrue(ui.tabs.getToolTipTextAt(7).contains("Alt+8"));
-                    assertTrue(ui.dispatchShortcut("alt 8"));
+                    // V_16.12: Cài đặt is the 10th page (no Alt key); Ctrl+5 opens it
+                    assertTrue(ui.dispatchShortcut("ctrl 5"));
                     ui.settingsTabs.setSelectedComponent(ui.settings.panel);
                     assertSame(ui.settings.panel, ui.selectedTab());
                     assertSame(ui.settings.searchField(), ui.activeSearchField());
                     ui.settingsTabs.setSelectedComponent(ui.log.panel);
                     assertSame(ui.log.panel, ui.selectedTab());
                     assertSame(ui.log.searchField(), ui.activeSearchField());
-                    assertTrue(ui.dispatchShortcut("alt 7"));
+                    assertTrue(ui.dispatchShortcut("alt 5"));
                     assertSame(ui.audit.panel, ui.tabs.getSelectedComponent());
                     ui.audit.tabs().setSelectedIndex(1);
                     assertSame(ui.audit.placeSearch(), ui.activeSearchField());
                     ui.audit.tabs().setSelectedIndex(3);
                     assertSame(ui.audit.logSearch(), ui.activeSearchField());
-                    assertTrue(ui.dispatchShortcut("alt 2"));
-                    assertSame(ui.api.panel, ui.tabs.getSelectedComponent());
+                    // V_16.12: the API table is the third view of the Thu thập page (Alt+1)
+                    assertTrue(ui.dispatchShortcut("alt 1"));
+                    ui.showView(MainPanel.VIEW_API);
+                    assertSame(ui.api.panel, ui.selectedTab());
                     assertSame(ui.api.searchField(), ui.activeSearchField());
 
                     // 3. ApiTab inline search filter + Ctrl+F
@@ -985,14 +988,14 @@ class ThemedComponentTest {
                     assertTrue(ui.spotlight.itemCount() >= 1);
                     assertTrue(ui.spotlight.executeSelected());
                     assertFalse(ui.spotlight.isVisible());
-                    assertSame(ui.api.panel, ui.tabs.getSelectedComponent());
+                    assertSame(ui.api.panel, ui.selectedTab());
                     assertSame(gBeta, ui.api.currentGroup());
 
                     ui.spotlight.open();
                     ui.spotlight.searchField().setText("Toppage > orders");
                     assertTrue(ui.spotlight.itemCount() >= 1);
                     assertTrue(ui.spotlight.executeSelected());
-                    assertSame(ui.api.panel, ui.tabs.getSelectedComponent());
+                    assertSame(ui.api.panel, ui.selectedTab());
                     assertEquals("Toppage > orders", ui.api.tree.selectedBranch());
 
                     ui.spotlight.open();

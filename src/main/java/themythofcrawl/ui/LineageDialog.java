@@ -250,7 +250,7 @@ final class LineageDialog {
                 "Xác nhận giữ bản trùng này hiển thị song song tại vị trí mới.", () -> { });
         JButton toggleRefreshBtn = Ui.button("Gắn tag Tải lại", Icons::refresh,
                 "Đánh dấu endpoint này là API tự tải lại dữ liệu (REFRESH) sau thao tác.", () -> { });
-        JButton openBtn = Ui.button("Mở API", Icons::search, "Nhảy tới đúng dòng API này trong tab API.", () -> { });
+        JButton openBtn = Ui.button("Mở API", Icons::search, "Nhảy tới đúng dòng API này trong Bảng API.", () -> { });
         JButton editSttBtn = Ui.button("Sửa STT...", Icons::edit, "Đặt lại số thứ tự (STT) hiển thị khi copy báo cáo.", () -> { });
         JButton moveBtn = Ui.button("Chuyển nhánh...", Icons::folder, "Di chuyển bản này sang một nhánh khác trong cây.", () -> { });
         JButton moveOrigBtn = Ui.button("Về chỗ Bản Gốc", Icons::move, "Đưa bản trùng này về cùng nhánh với Bản Gốc (#1).", () -> { });

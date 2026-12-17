@@ -27,13 +27,13 @@ public final class Help {
             + "• Xanh dương: chuyển hướng 3xx hoặc đã bắt chưa gửi\n"
             + "• Xám: chờ xác nhận vị trí\n"
             + "• Nhãn tím [#2/3]: API trùng (bản số 2 trong 3 bản) - bấm nhãn để xem nhanh các bản.\n\n"
-            + "Ở tab API có dải chip lọc bật/tắt nhiều trạng thái cùng lúc.";
+            + "Ở Bảng API có dải chip lọc bật/tắt nhiều trạng thái cùng lúc.";
     public static final String DECIDE = "Mỗi dòng là 1 API đang chờ bạn quyết định. Chọn 1 hoặc nhiều dòng rồi bấm nút trên thanh công cụ "
             + "hoặc trong thẻ Chi tiết quyết định bên dưới:\n\n"
             + "• Giữ chỗ hiện tại: xác nhận (với path cũ đã mất = khôi phục path cũ; với API trùng = giữ thêm bản ở chỗ mới).\n"
             + "• Về nơi vừa gặp: chuyển API vào Đích lúc nó được bắt.\n"
             + "• Path khác: chọn / tạo path rồi chuyển vào đó (gộp vào path có sẵn).\n"
-            + "• Không giữ: ẩn khỏi màn hình crawl, vẫn xem lại được ở tab API trùng & ẩn.\n"
+            + "• Không giữ: ẩn khỏi màn hình crawl, vẫn xem lại được ở Bảng API trùng & ẩn.\n"
             + "• Xóa (vẫn giữ chỗ).";
     public static final String PLACES = "Giữ chỗ: mỗi endpoint (method + host + path) nhớ vị trí cuối cùng của nó - vị trí đã xác "
             + "nhận, hoặc nơi nó nằm lúc bị xóa. Nhớ cả khi xóa API, Xóa toàn bộ, xóa path, reset chống trùng, đóng / mở lại Burp. "

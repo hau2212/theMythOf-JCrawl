@@ -212,7 +212,7 @@ final class AuditTab {
             m.add(Ui.item("Không giữ (ẩn)", Icons::hide, !gs.isEmpty(), () -> decide("hide")));
             m.add(Ui.item("Xóa", t -> Icons.trash(t.danger.text()), !gs.isEmpty(), () -> decide("delete")));
             m.addSeparator();
-            m.add(Ui.item("Mở ở tab API", Icons::search, gs.size() == 1, () -> ui.jumpToGroup(gs.get(0))));
+            m.add(Ui.item("Mở ở Bảng API", Icons::search, gs.size() == 1, () -> ui.jumpToGroup(gs.get(0))));
             m.add(Ui.item("Lịch sử vị trí", Icons::compass, gs.size() == 1, () -> show(1, gs.get(0).bookKey())));
             m.add(Ui.item("Copy STT + Path", t -> Icons.copy(t.muted), !gs.isEmpty(), () -> ui.copy(gs)));
             m.show(e.getComponent(), e.getX(), e.getY());
@@ -354,7 +354,7 @@ final class AuditTab {
                 msg = n + " API đã ở nơi vừa gặp";
             }
             case "other" -> msg = "Đã chuyển " + ui.moveDialog(gs) + " API";
-            case "hide" -> msg = "Đã ẩn " + engine.hide(gs, "không giữ") + " API (xem lại ở tab API trùng & ẩn)";
+            case "hide" -> msg = "Đã ẩn " + engine.hide(gs, "không giữ") + " API (xem lại ở Bảng API trùng & ẩn)";
             default -> {
                 if (!ui.confirmDialog("Xóa " + gs.size() + " API?")) {
                     return;
@@ -579,7 +579,7 @@ final class AuditTab {
             boolean hasRefresh = first != null && engine.book().hasTag(first.bookKey(), themythofcrawl.model.ApiTagCatalog.TAG_REFRESH);
             JPopupMenu m = new JPopupMenu();
             m.add(Ui.item("Các lần bắt...", Icons::dup, one, () -> dupAction("lineage")));
-            m.add(Ui.item("Mở ở tab API", Icons::search, !gs.isEmpty(), () -> dupAction("open")));
+            m.add(Ui.item("Mở ở Bảng API", Icons::search, !gs.isEmpty(), () -> dupAction("open")));
             m.addSeparator();
             m.add(Ui.item("Đặt làm bản gốc", Icons::check, one, () -> dupAction("promote")));
             m.add(Ui.item("Chỉ giữ bản gốc, ẩn các lần sau", Icons::hide, one, () -> dupAction("keep_origin")));
@@ -601,7 +601,7 @@ final class AuditTab {
             boolean hasRefresh = first != null && engine.book().hasTag(first.bookKey(), themythofcrawl.model.ApiTagCatalog.TAG_REFRESH);
             JPopupMenu m = new JPopupMenu();
             m.add(Ui.item("Các lần bắt...", Icons::dup, one, () -> dupAction("lineage")));
-            m.add(Ui.item("Mở ở tab API", Icons::search, !gs.isEmpty(), () -> dupAction("open")));
+            m.add(Ui.item("Mở ở Bảng API", Icons::search, !gs.isEmpty(), () -> dupAction("open")));
             m.addSeparator();
             m.add(Ui.item("Đặt làm bản gốc", Icons::check, one, () -> dupAction("promote")));
             m.add(Ui.item("Chỉ giữ bản gốc, ẩn các lần sau", Icons::hide, one, () -> dupAction("keep_origin")));

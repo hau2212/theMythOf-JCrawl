@@ -440,6 +440,12 @@ public final class UiPreview {
                     int idx = i;
                     SwingUtilities.invokeAndWait(() -> {
                         tabs.setSelectedIndex(idx);
+                        if (Integer.getInteger("view") != null) {   // V_16.12: -Dview=0|1|2 (Thu thập views)
+                            ui[0].showView(Integer.getInteger("view"));
+                        }
+                        if (Boolean.getBoolean("advanced")) {
+                            ui[0].settings.setAdvancedShown(true);
+                        }
                         ui[0].tick(true);
                         ui[0].matrix.rebuild();
                         ui[0].treeTab.tree.expandFolders(true);
@@ -451,7 +457,8 @@ public final class UiPreview {
                         }
                     });
                     Thread.sleep(900);
-                    shot(fr[0], out.resolve("only_" + only.replaceAll("[^\\p{L}0-9]+", "_") + ".png").toFile());
+                    shot(fr[0], out.resolve("only_" + only.replaceAll("[^\\p{L}0-9]+", "_")
+                            + System.getProperty("suffix", "") + ".png").toFile());
                 }
             }
             System.exit(0);

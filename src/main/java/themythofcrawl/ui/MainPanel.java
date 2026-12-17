@@ -169,7 +169,14 @@ public final class MainPanel {
     final JTabbedPane reportTabs = new JTabbedPane();   // kept empty for older callers; V_9.3 has no Báo cáo group
     /** V_9.3: the Cây tab shows the branch tree or the same APIs by time (old Lịch sử tab). */
     final JPanel treeViews = new JPanel(new java.awt.CardLayout());
-    private boolean timeView;
+    /** V_16.12: which view of the one Thu thập page is on screen: 0 Theo nhánh, 1 Theo thời gian, 2 Bảng API. */
+    private int collectView;
+    static final int VIEW_BRANCH = 0;
+    static final int VIEW_TIME = 1;
+    static final int VIEW_API = 2;
+    private static final String[] VIEW_CARDS = {"branch", "time", "api"};
+    /** V_16.12 Dự án > Đẩy lên server: the push list and the "Tự đẩy đang hỏi" queue on one page. */
+    PushPage pushPage;
     private final List<SegmentedToggle> viewSwitches = new ArrayList<>();
     final JTabbedPane settingsTabs = new JTabbedPane();
     private final Timer timer;
@@ -303,39 +310,38 @@ public final class MainPanel {
         pushListPage = new PushListPage(this, pushList);
         inbox = new Inbox(this);
         // V_7.0 tab groups: Cây first (where most of the work happens), reports and settings grouped
-        treeViews.add(treeTab.panel, "branch");
-        treeViews.add(history.panel, "time");
+        treeViews.add(treeTab.panel, VIEW_CARDS[VIEW_BRANCH]);
+        treeViews.add(history.panel, VIEW_CARDS[VIEW_TIME]);
+        treeViews.add(api.panel, VIEW_CARDS[VIEW_API]);
+        pushPage = new PushPage(this);
         settingsTabs.addTab("Cấu hình", null, settings.panel, "Bộ lọc bắt, tốc độ gửi, Excel, copy, workspace");
         settingsTabs.addTab("Hoạt động", null, log.panel, "Hoạt động của app theo nhánh / API, xuất Excel");
+        // V_16.12: 10 pages in rail order (Alt+1..9 follow this order). Cây, Theo thời gian and the API table are one
+        // page (Thu thập) with one view switch; Danh sách đẩy and Chờ đẩy lên server are one page (Đẩy lên server).
         Object[][] t = {
-            {"Cây", treeViews, "Mọi API theo nhánh (hoặc theo thời gian): Method, Path, Status, kết quả từng vai trò (Alt+1)"},
-            {"API", api.panel, "Bảng API kiểu Burp HTTP history, kết quả từng vai trò (Alt+2)"},
-            {"Phân quyền", matrix.panel, "Vai trò nào thấy / gọi được API nào: tìm lỗi phân quyền (Alt+3)"},
-            {"Lỗi", bugs.panel, "API đã đánh dấu lỗi: thống kê theo loại, mức độ, trạng thái; xuất báo cáo (Alt+4)"},
-            {"Excel", excel.panel, "Xuất Excel, làm việc nhóm, đối chiếu danh sách API từ file Excel (Alt+5)"},
-            {"Vai trò", roles.panel, "Tài khoản test: token / cookie / JWT của từng vai trò (Alt+6)"},
-            {"Cần xử lý", audit.panel, "API mới chờ xác nhận chỗ, giữ chỗ, lần bắt trùng, hoạt động (Alt+7)"},
-            {"Cài đặt", settingsTabs, "Cấu hình và hoạt động của app (Alt+8)"},
-            {"Server", server.panel, "Round trên server tracking (nguồn sự thật): đối chiếu, chưa lên server, Excel round (Alt+9)"}};
+            {"Thu thập", treeViews, "Mọi API: theo nhánh, theo thời gian hoặc bảng API; kết quả từng vai trò (Alt+1)"},
+            {"Ma trận", matrix.panel, "Vai trò nào thấy / gọi được API nào: tìm lỗi phân quyền (Alt+2)"},
+            {"Vai trò", roles.panel, "Tài khoản test: token / cookie / JWT của từng vai trò (Alt+3)"},
+            {"Tổng hợp", inbox.panel, "Mọi việc đang chờ bạn, mỗi loại 1 nút chính (Alt+4)"},
+            {"Cần xử lý", audit.panel, "API mới chờ xác nhận chỗ, giữ chỗ, lần bắt trùng, hoạt động (Alt+5)"},
+            {"Lỗi", bugs.panel, "API đã đánh dấu lỗi: thống kê theo loại, mức độ, trạng thái; xuất báo cáo (Alt+6)"},
+            {"Excel", excel.panel, "Xuất Excel, làm việc nhóm, đối chiếu danh sách API từ file Excel (Alt+7)"},
+            {"Server", server.panel, "Round trên server tracking (nguồn sự thật): đối chiếu, chưa lên server, Excel round (Alt+8)"},
+            {"Đẩy lên server", pushPage.panel,
+                "Danh sách đẩy (gom từ Burp history, xuất file cho Logger++) và Tự đẩy đang hỏi (Alt+9)"},
+            {"Cài đặt", settingsTabs, "Cấu hình và hoạt động của app"}};
         for (Object[] x : t) {
             tabs.addTab((String) x[0], null, (Component) x[1], (String) x[2]);
         }
-        // V_14.10: pages that only exist in the new shell (after the 9 old tabs, so Alt+1..9 keep their meaning)
-        tabs.addTab("Tổng hợp", null, inbox.panel, "Mọi việc đang chờ bạn, mỗi loại 1 nút chính (Ctrl+3)");
-        tabs.addTab("Chờ đẩy lên server", null, autoPushQueue.panel, "Request Tự đẩy lên server đang hỏi bạn: Đẩy / Bỏ");
-        tabs.addTab("Danh sách đẩy", null, pushListPage.panel,
-                "Request đã xảy ra bạn gom từ Burp history (chuột phải): sửa danh sách rồi xuất file cho Logger++ / đẩy lên server");
         shell.place(Shell.Area.COLLECT, treeViews);
-        shell.place(Shell.Area.COLLECT, api.panel);
         shell.place(Shell.Area.ACCESS, matrix.panel);
-        shell.place(Shell.Area.ACCESS, bugs.panel);
         shell.place(Shell.Area.ACCESS, roles.panel);
         shell.place(Shell.Area.INBOX, inbox.panel);
         shell.place(Shell.Area.INBOX, audit.panel);
-        shell.place(Shell.Area.INBOX, autoPushQueue.panel);
-        shell.place(Shell.Area.INBOX, pushListPage.panel);
+        shell.place(Shell.Area.INBOX, bugs.panel);
         shell.place(Shell.Area.PROJECT, excel.panel);
         shell.place(Shell.Area.PROJECT, server.panel);
+        shell.place(Shell.Area.PROJECT, pushPage.panel);
         shell.place(Shell.Area.SETTINGS, settingsTabs);
         shell.badge(Shell.Area.INBOX, inbox::total);
         tabs.addChangeListener(e -> shell.sync());
@@ -446,58 +452,81 @@ public final class MainPanel {
             return sub.getSelectedComponent();
         }
         if (sel == treeViews) {
-            return timeView ? history.panel : treeTab.panel;
+            return collectView == VIEW_TIME ? history.panel : collectView == VIEW_API ? api.panel : treeTab.panel;
         }
         return sel;
     }
 
-    /** V_9.3: a "Theo nhánh | Theo thời gian" switch for the Cây tab (one per toolbar, kept in sync). */
+    /**
+     * V_9.3 / V_16.12: the "Theo nhánh | Theo thời gian | Bảng API" switch of the Thu thập page (one per toolbar, kept in
+     * sync). The three views show the same APIs, so they are one page with one switch.
+     */
     SegmentedToggle newTreeViewSwitch() {
         SegmentedToggle sw = new SegmentedToggle(
-                new SegmentedToggle.Option("Theo nhánh", "Cây nhánh: API xếp theo nơi bạn crawl", t -> t.accent, (t, sel) -> null, false),
+                new SegmentedToggle.Option("Theo nhánh", "Cây nhánh: API xếp theo nơi bạn crawl (Alt+1)", t -> t.accent, (t, sel) -> null, false),
                 new SegmentedToggle.Option("Theo thời gian", "Các nhánh theo thứ tự crawl, có thẻ tóm tắt và độ phủ Excel",
+                        t -> t.accent, (t, sel) -> null, false),
+                new SegmentedToggle.Option("Bảng API", "Bảng API kiểu Burp HTTP history: lọc, gửi, Repeater, kết quả từng vai trò",
                         t -> t.accent, (t, sel) -> null, false));
         sw.setFixedHeight(24);
-        sw.setSelectedIndex(timeView ? 1 : 0);
-        sw.onChange(idx -> showTreeView(idx == 1));
+        sw.setSelectedIndex(collectView);
+        sw.onChange(this::showView);
         viewSwitches.add(sw);
         return sw;
     }
 
+    /** Older callers: tree by branch ({@code false}) or by time ({@code true}). */
     void showTreeView(boolean time) {
-        if (timeView != time) {
+        showView(time ? VIEW_TIME : VIEW_BRANCH);
+    }
+
+    int collectView() {
+        return collectView;
+    }
+
+    /** Shows one view of the Thu thập page (does not change the page). */
+    void showView(int view) {
+        int v = Math.max(VIEW_BRANCH, Math.min(VIEW_API, view));
+        if (collectView != v) {
             themythofcrawl.core.ActivityLog.add(themythofcrawl.core.ActivityLog.Kind.TAB,
-                    "Cây: xem " + (time ? "theo thời gian" : "theo nhánh"), "");
+                    "Thu thập: xem " + (v == VIEW_TIME ? "theo thời gian" : v == VIEW_API ? "bảng API" : "theo nhánh"), "");
         }
-        timeView = time;
-        ((java.awt.CardLayout) treeViews.getLayout()).show(treeViews, time ? "time" : "branch");
+        collectView = v;
+        ((java.awt.CardLayout) treeViews.getLayout()).show(treeViews, VIEW_CARDS[v]);
         for (SegmentedToggle sw : viewSwitches) {
-            if (sw.selectedIndex() != (time ? 1 : 0)) {
-                sw.setSelectedIndex(time ? 1 : 0, false);
+            if (sw.selectedIndex() != v) {
+                sw.setSelectedIndex(v, false);
             }
+        }
+        if (shell != null) {
+            shell.sync();
         }
         tick(true);
     }
 
-    /** Selects the tab showing {@code c}, opening its group (Cài đặt) or view (Cây) when needed. */
+    /**
+     * Selects the page showing {@code c}: a page, a view of the Thu thập page, a page inside a grouped page (Cài đặt) or a
+     * part of a combined page (Đẩy lên server). V_16.12: walks up the parents, so every older "open X" still lands.
+     */
     void selectTab(Component c) {
         if (c == null) {
             return;
         }
-        if (c == treeTab.panel || c == history.panel) {
-            showTreeView(c == history.panel);
+        if (c == treeTab.panel || c == history.panel || c == api.panel) {
+            showView(c == history.panel ? VIEW_TIME : c == api.panel ? VIEW_API : VIEW_BRANCH);
             tabs.setSelectedComponent(treeViews);
             return;
         }
-        if (tabs.indexOfComponent(c) >= 0) {
-            tabs.setSelectedComponent(c);
-            return;
+        if (pushPage != null && (c == pushListPage.panel || c == autoPushQueue.panel)) {
+            pushPage.reveal(c);
         }
-        for (JTabbedPane sub : new JTabbedPane[] {reportTabs, settingsTabs}) {
-            if (sub.indexOfComponent(c) >= 0) {
-                sub.setSelectedComponent(c);
-                tabs.setSelectedComponent(sub);
+        for (Component x = c; x != null; x = x.getParent()) {
+            if (tabs.indexOfComponent(x) >= 0) {
+                tabs.setSelectedComponent(x);
                 return;
+            }
+            if (x.getParent() instanceof JTabbedPane sub && sub != tabs) {
+                sub.setSelectedComponent(x);
             }
         }
     }
@@ -1598,7 +1627,7 @@ public final class MainPanel {
     private void statusMenu() {
         Engine.Stats st = engine.stats();
         JPopupMenu m = new JPopupMenu();
-        m.add(Ui.item("Tổng API đã bắt: " + st.apis() + "  (mở tab API)", Icons::api, () -> selectTab(api.panel)));
+        m.add(Ui.item("Tổng API đã bắt: " + st.apis() + "  (mở Bảng API)", Icons::api, () -> selectTab(api.panel)));
         m.add(Ui.item("Nhánh: " + st.branches() + "  (xem theo thời gian)", Icons::branch, () -> selectTab(history.panel)));
         m.add(Ui.item("Vai trò đang bật: " + engine.roles().enabledCount() + "/" + engine.roles().count() + "  (mở tab vai trò)",
                 t -> Icons.role(t.fg, 12), () -> selectTab(roles.panel)));

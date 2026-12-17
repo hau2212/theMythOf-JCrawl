@@ -186,8 +186,8 @@ final class PushListPage {
         status.setText(n == 0 ? " " : n + " request trong danh sách · " + ok + " là 2xx"
                 + (n - ok > 0 ? " · " + (n - ok) + " không phải 2xx" : "") + " · tối đa " + PushList.MAX);
         empty.setVisible(n == 0);
-        if (ui.shell != null && ui.tabs.indexOfComponent(panel) >= 0) {
-            ui.shell.sync();   // the page title shows the count
+        if (ui.shell != null && ui.pushPage != null) {
+            ui.shell.sync();   // the page title (Đẩy lên server) shows the count
         }
     }
 

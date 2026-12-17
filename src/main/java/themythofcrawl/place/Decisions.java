@@ -317,7 +317,7 @@ public final class Decisions {
                         + (where.isEmpty() ? "   (bản trước đã bị xóa)" : String.join("\n", where))
                         + "\nLần này gặp lại ở vị trí mới '" + g.branch() + "'.\n\n"
                         + "- Giữ ở chỗ mới: hiển thị thêm bản #" + g.dupNo() + " tại '" + g.branch() + "'.\n"
-                        + "- Không giữ (Ẩn): chỉ giữ Bản Gốc, ẩn bản trùng này (vẫn xem lại được trong tab API trùng & ẩn).";
+                        + "- Không giữ (Ẩn): chỉ giữ Bản Gốc, ẩn bản trùng này (vẫn xem lại được trong Bảng API trùng & ẩn).";
             }
             default:
                 return api + " mới được bắt vào đích '" + g.branch() + "'.\n\n"

@@ -81,7 +81,8 @@ class V1410ShellAutoPushTest {
                 assertSame(ui.roles.panel, ui.tabs.getSelectedComponent(), "an area reopens on the page used last");
                 assertTrue(ui.dispatchShortcut("ctrl 3"));
                 assertSame(ui.inbox.panel, ui.tabs.getSelectedComponent());
-                assertTrue(ui.dispatchShortcut("alt 9"), "old Alt+n still opens the old tab");
+                // V_16.12: Alt+n follows the rail order (Server is now Alt+8)
+                assertTrue(ui.dispatchShortcut("alt 8"));
                 assertSame(ui.server.panel, ui.tabs.getSelectedComponent());
                 assertEquals(Shell.Area.PROJECT, ui.shell.current());
 
@@ -95,8 +96,9 @@ class V1410ShellAutoPushTest {
                 ui.spotlight.searchField().setText("cho day len server");
                 assertTrue(ui.spotlight.itemCount() >= 1);
                 assertTrue(ui.spotlight.executeSelected());
-                assertSame(ui.autoPushQueue.panel, ui.tabs.getSelectedComponent());
-                assertEquals(Shell.Area.INBOX, ui.shell.current());
+                // V_16.12: Chờ đẩy lên server lives on Dự án > Đẩy lên server
+                assertSame(ui.pushPage.panel, ui.tabs.getSelectedComponent());
+                assertEquals(Shell.Area.PROJECT, ui.shell.current());
                 assertTrue(Commands.score(Commands.all(ui).stream().filter(c -> c.title().startsWith("Tự đẩy")).findFirst()
                         .orElseThrow(), "tu day") >= 0);
                 for (Commands.Command c : Commands.all(ui)) {
