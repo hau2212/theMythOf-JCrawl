@@ -45,8 +45,17 @@ import themythofcrawl.ui.theme.Theme;
 
 /** 'Cấu hình' tab: responsive 1/2-col Card sections with live search filter, placeholders, and error outlines. */
 final class SettingsTab {
-    private record SectionEntry(Card card, String searchText) {
+    private record SectionEntry(Card card, String searchText, boolean advanced) {
+        SectionEntry asAdvanced() {
+            return new SectionEntry(card, searchText, true);
+        }
     }
+
+    /** V_16.12: prefs key of "Hiện tùy chọn nâng cao" (per machine). */
+    static final String KEY_SHOW_ADVANCED = "tmoc.ui.settings.advanced";
+    /** Rows (all their components) that only show with "Hiện tùy chọn nâng cao" or while searching. */
+    private final List<Component> advancedParts = new ArrayList<>();
+    private final JCheckBox showAdvanced = new JCheckBox("Hiện tùy chọn nâng cao");
 
     private final List<SectionEntry> sections = new ArrayList<>();
     final JPanel panel = new JPanel(new BorderLayout()) {
@@ -227,33 +236,34 @@ final class SettingsTab {
 
         sections.add(section("Bắt API", t -> t.info,
                 "Request qua Proxy được bắt và nhân bản theo vai trò. Bắt thủ công (chuột phải > " + Text.EXT_NAME + ") bỏ qua các bộ lọc này.",
-                row(scope), pair(ignoreStatic, staticExt), pair(regexOn, regex), pair(null, regexError), row(options)));
+                row(scope), pair(ignoreStatic, staticExt), pair(regexOn, regex), pair(null, regexError), adv(row(options))));
         sections.add(section("Trùng lặp & vị trí", t -> t.dup,
                 "Tránh nhân bản lại cùng một endpoint nhiều lần; quyết định nơi API mới / API bắt lại / API tải lại được xử lý.",
-                row(dedup), row(dedupIds), row(dedupBranch), row(confirmNew), row(restore), row(dupNew), row(ghosts),
-                field("API tải lại:", refreshPolicyBox, null),
-                row(autoDetectRefreshChk),
-pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternDialog.open(ui, List.of())),
-                        Ui.muted("/api/a/b/new và /api/a/b/old là cùng 1 API khi new, old là ID")),
-                                pair(Ui.button("Quản lý tag...", Icons::tag, ui::openTagManager),
-                        Ui.muted("Tag và cách xử lý API tải lại"))));
+                row(dedup), row(confirmNew), adv(row(dedupIds)), adv(row(dedupBranch)), adv(row(restore)), adv(row(dupNew)),
+                adv(row(ghosts)),
+                adv(field("API tải lại:", refreshPolicyBox, null)),
+                adv(row(autoDetectRefreshChk)),
+                adv(pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternDialog.open(ui, List.of())),
+                        Ui.muted("/api/a/b/new và /api/a/b/old là cùng 1 API khi new, old là ID"))),
+                adv(pair(Ui.button("Quản lý tag...", Icons::tag, ui::openTagManager),
+                        Ui.muted("Tag và cách xử lý API tải lại")))));
         sections.add(section("Gửi request", t -> t.success,
                 "Hàng đợi theo host chống 429 / 503; chế độ cho API thao tác (POST / PUT / PATCH / DELETE).",
-                field("Chế độ gửi:", profile, null), field("Khoảng nghỉ (ms):", delay, pacing),
-                field("Dao động (%):", jitter, Ui.muted("nghỉ = khoảng nghỉ +/- %")),
-                field("Song song mỗi host:", concurrency, Ui.muted("1 = tuần tự")),
-                field("Tự gửi lại 429/503:", retries, null), field("Tổng luồng gửi:", threads, null),
-                row(sendOriginal),
+                field("Chế độ gửi:", profile, null), adv(field("Khoảng nghỉ (ms):", delay, pacing)),
+                adv(field("Dao động (%):", jitter, Ui.muted("nghỉ = khoảng nghỉ +/- %"))),
+                adv(field("Song song mỗi host:", concurrency, Ui.muted("1 = tuần tự"))),
+                adv(field("Tự gửi lại 429/503:", retries, null)), adv(field("Tổng luồng gửi:", threads, null)),
+                adv(row(sendOriginal)),
                 row(quietSend),
-                row(heldViaProxy),
+                adv(row(heldViaProxy)),
                 row(heldPushDirect),
                 field("Chờ duyệt tối đa (phút):", heldWait,
                         Ui.muted("hết giờ: KHÔNG gửi, giữ request trên cây để gửi sau")),
                 pair(Ui.button("Kiểm tra Logger++", Icons::send, this::checkLogger),
                         Ui.muted("gửi 1 GET vô hại có ?jcrawl-check=... rồi tìm trong Logger++")),
-                field("Chế độ thao tác:", actionModeBox, Ui.muted("rê chuột để xem")),
-                field("Gửi lại khi có 200:", lock2xxStrategyBox, null),
-                row(holdActionProxyChk),
+                adv(field("Chế độ thao tác:", actionModeBox, Ui.muted("rê chuột để xem"))),
+                adv(field("Gửi lại khi có 200:", lock2xxStrategyBox, null)),
+                adv(row(holdActionProxyChk)),
                 pair(Ui.accent("Chặn & gửi lại...",
                         t -> Icons.workbench(t.accent.onSolid(), 14), t -> t.accent,
                         () -> ActionWorkbenchDialog.show(panel, engine, ui.api != null ? ui.api.currentGroup() : null,
@@ -265,19 +275,19 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
         sections.add(section("File Excel đầu vào", t -> t.pink,
                 "Cột STT | PROTOCOL | PATH | POSITION. Tham số {id} {session} [id] (id) <id> :id * là giá trị động.",
                 pair(Ui.button("Nạp file Excel (.xlsx)...", () -> ui.excel.load()), targetInfo), row(targetOnly), row(targetPosition),
-                row(targetPrefix), row(targetIds), field("Query trong Excel:", queryMode, null)));
+                adv(row(targetPrefix)), adv(row(targetIds)), adv(field("Query trong Excel:", queryMode, null))));
         sections.add(section("Repeater", t -> t.critical, "Cách đặt tên tab khi đẩy sang Burp Repeater.",
-                row(number), row(branchInTab), field("Độ dài tối đa path:", pathLen, null)));
+                row(number), row(branchInTab), field("Độ dài tối đa path:", pathLen, null)).asAdvanced());
         sections.add(section("Copy STT + path", t -> t.teal,
                 "Mẫu dùng được {stt} {path} {method} {endpoint} {url} {api}.",
                 field("Mẫu copy:", copyFormat, Ui.muted("mặc định: {stt}. {path}")),
-                field("Khi không có STT Excel:", copyFallback, copyCounter),
-                pair(Ui.button("Đặt lại bộ đếm về 1", () -> {
+                adv(field("Khi không có STT Excel:", copyFallback, copyCounter)),
+                adv(pair(Ui.button("Đặt lại bộ đếm về 1", () -> {
                     if (ui.confirmDialog("Đặt lại bộ đếm STT tăng dần về 1?\nCác API sẽ được đánh số lại ở lần copy tiếp theo.")) {
                         engine.resetCopyCounter();
                         load();
                     }
-                }), new JLabel(" ")), row(positionCopy)));
+                }), new JLabel(" "))), adv(row(positionCopy))));
         sections.add(section("Workspace", t -> t.slate, Help.WORKSPACE.split("\n")[0],
                 pair(Ui.button("Mở thư mục", t -> Icons.folder(t.fg), () -> {
                     try {
@@ -295,17 +305,17 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
         sections.add(section("Giao diện", t -> t.info,
                 "Phông chữ, kiểu nút, cỡ chữ. Phần \"Thông tin\" bên dưới chỉ để xem: màu và sáng / tối lấy theo Burp. Rê chuột để xem chi tiết.",
                 field("Kiểu nút:", displayModeBox, Ui.muted("icon / icon + chữ / chữ")),
-                field("Font giao diện:", uiFontBox, Ui.muted("Be Vietnam Pro / IBM Plex")),
-                field("Font mã / URL:", monoFontBox, Ui.muted("JetBrains Mono")),
+                adv(field("Font giao diện:", uiFontBox, Ui.muted("Be Vietnam Pro / IBM Plex"))),
+                adv(field("Font mã / URL:", monoFontBox, Ui.muted("JetBrains Mono"))),
                 field("Cỡ chữ:", fontScaleBox, Ui.muted("áp dụng ngay")),
                 field("Màu nhánh trên cây:", treeColorStyleBox, Ui.muted("mỗi nhánh 1 màu cho dễ nhìn")),
-                field("Màu lấy từ:", treeColorSourceBox, Ui.muted("chuột phải nhánh > Màu nhánh để tự chọn")),
-                row(treeAccordionChk),
-                row(animationsBox),
+                adv(field("Màu lấy từ:", treeColorSourceBox, Ui.muted("chuột phải nhánh > Màu nhánh để tự chọn"))),
+                adv(row(treeAccordionChk)),
+                adv(row(animationsBox)),
                 field("Phiên bản:", diagVersion, null),
-                field("Sáng / tối:", diagLaf, Ui.muted("theo Burp")),
-                field("Màu:", diagColors, Ui.muted("tự động")),
-                field("Cỡ hiển thị:", diagScale, null),
+                adv(field("Sáng / tối:", diagLaf, Ui.muted("theo Burp"))),
+                adv(field("Màu:", diagColors, Ui.muted("tự động"))),
+                adv(field("Cỡ hiển thị:", diagScale, null)),
                 pair(Ui.accent("Nhật ký...", t -> Icons.copy(t.accent.onSolid()), t -> t.accent, ui::openClaudeLog),
                         Ui.muted("mọi thao tác, lần gửi, lỗi; token / cookie đã che")),
                 pair(Ui.button("Copy chẩn đoán (gửi khi báo lỗi)", () -> {
@@ -339,6 +349,19 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
         }));
         rightBtns.add(saved);
         topBar.add(rightBtns, BorderLayout.EAST);
+        // V_16.12: Cơ bản / Nâng cao. Only hides rows; no value changes. Remembered per machine.
+        showAdvanced.setOpaque(false);
+        showAdvanced.setSelected("true".equalsIgnoreCase(ui.uiPrefs == null ? null : ui.uiPrefs.get(KEY_SHOW_ADVANCED)));
+        showAdvanced.addActionListener(Ui.safe(e -> {
+            if (ui.uiPrefs != null) {
+                ui.uiPrefs.set(KEY_SHOW_ADVANCED, Boolean.toString(showAdvanced.isSelected()));
+            }
+            relayoutSections();
+        }));
+        rightBtns.add(showAdvanced, 0);
+        // V_16.12 Tự kiểm tra: what JCrawl can check about itself in Burp, each line with how to fix it.
+        rightBtns.add(Ui.button("Tự kiểm tra", t -> Icons.shield(t.fg, 14),
+                "Kiểm cấu hình JCrawl trong Burp: lưu trữ, Logger++, Chặn, vai trò, server", () -> SelfCheckDialog.open(ui)), 1);
 
         content.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2));
         scroll = new JScrollPane(content);
@@ -470,9 +493,15 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
 
     void relayoutSections() {
         String q = search.getText() == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
+        // V_16.12: advanced rows show with the box ticked, or while searching (search finds every option)
+        boolean showAdv = showAdvanced.isSelected() || !q.isEmpty();
+        for (Component c : advancedParts) {
+            c.setVisible(showAdv);
+        }
+        showAdvanced.setText("Hiện tùy chọn nâng cao" + (showAdvanced.isSelected() ? "" : " (" + advancedCount() + ")"));
         List<Card> visible = new ArrayList<>();
         for (SectionEntry se : sections) {
-            if (q.isEmpty() || se.searchText().contains(q)) {
+            if (q.isEmpty() ? (showAdv || !se.advanced()) : se.searchText().contains(q)) {
                 visible.add(se.card());
             }
         }
@@ -491,10 +520,20 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
             JPanel col1 = new JPanel();
             col1.setOpaque(false);
             col1.setLayout(new BoxLayout(col1, BoxLayout.Y_AXIS));
+            int h0 = 0;
+            int h1 = 0;
             for (int i = 0; i < visible.size(); i++) {
                 Card c = visible.get(i);
                 c.setAlignmentX(0f);
-                JPanel target = (i % 2 == 0) ? col0 : col1;
+                capHeight(c);
+                // V_16.12: each card goes to the shorter column, so the two columns end close together
+                boolean left = h0 <= h1;
+                JPanel target = left ? col0 : col1;
+                if (left) {
+                    h0 += c.getPreferredSize().height + Theme.SPACE_2;
+                } else {
+                    h1 += c.getPreferredSize().height + Theme.SPACE_2;
+                }
                 if (target.getComponentCount() > 0) {
                     target.add(Box.createVerticalStrut(Theme.SPACE_2));
                 }
@@ -522,6 +561,7 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
             for (int i = 0; i < visible.size(); i++) {
                 Card c = visible.get(i);
                 c.setAlignmentX(0f);
+                capHeight(c);
                 if (i > 0) {
                     col.add(Box.createVerticalStrut(Theme.SPACE_2));
                 }
@@ -791,6 +831,61 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
         }
     }
 
+    /**
+     * V_16.12: a card never grows taller than its rows (the shorter column of the 2-column grid used to stretch its
+     * cards and float their rows in the middle; with fewer rows in Cơ bản this showed as big gaps).
+     */
+    private static void capHeight(Card c) {
+        c.setMaximumSize(null);
+        c.setMaximumSize(new Dimension(Integer.MAX_VALUE, c.getPreferredSize().height));
+    }
+
+    /** V_16.12: marks a row as "Nâng cao" (hidden until "Hiện tùy chọn nâng cao" is ticked, or found by search). */
+    private static Object[] adv(Object[] row) {
+        return new Object[] {"adv", row};
+    }
+
+    /** Number of options (controls) and whole sections hidden while "Hiện tùy chọn nâng cao" is off. */
+    int advancedCount() {
+        int n = 0;
+        for (Component c : advancedParts) {
+            if (c instanceof JCheckBox || c instanceof JComboBox<?> || c instanceof JTextField || c instanceof javax.swing.JButton) {
+                n++;
+            }
+        }
+        for (SectionEntry se : sections) {
+            if (se.advanced()) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    boolean advancedShown() {
+        return showAdvanced.isSelected();
+    }
+
+    void setAdvancedShown(boolean on) {
+        showAdvanced.setSelected(on);
+        if (ui.uiPrefs != null) {
+            ui.uiPrefs.set(KEY_SHOW_ADVANCED, Boolean.toString(on));
+        }
+        relayoutSections();
+    }
+
+    /** True when {@code c} (a settings control) is on screen with the current filter (for tests). */
+    boolean optionVisible(JComponent c) {
+        for (Component x = c; x != null; x = x.getParent()) {
+            if (!x.isVisible()) {
+                return false;
+            }
+            if (x == content) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static Object[] row(JComponent c) {
         return new Object[] {"row", c};
     }
@@ -820,7 +915,10 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
         gc.insets = new Insets(2, 2, 2, 6);
         gc.anchor = GridBagConstraints.WEST;
         int y = 0;
-        for (Object[] r : rows) {
+        for (Object[] raw : rows) {
+            boolean advRow = "adv".equals(raw[0]);
+            Object[] r = advRow ? (Object[]) raw[1] : raw;
+            int before = body.getComponentCount();
             gc.gridy = y++;
             gc.gridx = 0;
             gc.gridwidth = 1;
@@ -891,6 +989,11 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
                     }
                 }
             }
+            if (advRow) {
+                for (int k = before; k < body.getComponentCount(); k++) {
+                    advancedParts.add(body.getComponent(k));
+                }
+            }
         }
         GridBagConstraints filler = new GridBagConstraints();
         filler.gridx = 3;
@@ -899,7 +1002,7 @@ pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternD
         filler.fill = GridBagConstraints.HORIZONTAL;
         body.add(Box.createHorizontalGlue(), filler);
         card.add(body, BorderLayout.CENTER);
-        return new SectionEntry(card, corpus.toString().toLowerCase(Locale.ROOT));
+        return new SectionEntry(card, corpus.toString().toLowerCase(Locale.ROOT), false);
     }
 
     private static void collectText(Component c, StringBuilder out) {

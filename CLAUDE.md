@@ -57,3 +57,5 @@ themythofcrawl.ui.UiPreview <outDir>`; `-Dlaf=com.formdev.flatlaf.FlatDarkLaf` f
 - An architecture change bumps the MAJOR number; a feature or a fix bumps the MINOR number.
 - Merging a PR into `main` makes CI (`.github/workflows/build.yml`) build, test and publish the release for the tag.
 - Each version has a plan in `docs/V<major>_<minor>_PLAN.md` written before the work.
+- `docs/CHANGELOG.md` holds the per-version notes (README stays a short guide). `docs/BURP_CHECKLIST.md` is the manual
+  check in a real Burp; tests cannot prove Proxy holds, Logger++ or unload. A `beta` release shows as Latest.

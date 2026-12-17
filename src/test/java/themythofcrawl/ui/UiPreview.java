@@ -288,6 +288,17 @@ public final class UiPreview {
             shot(fr[0], out.resolve("only_pushlist.png").toFile());
             System.exit(0);
         }
+        if ("selfcheck".equals(only)) {
+            // V_16.12 Tự kiểm tra window on the preview data (not in Burp, so the Burp line is "Cần xem")
+            SwingUtilities.invokeLater(() -> SelfCheckDialog.open(ui[0]));
+            Thread.sleep(1800);
+            for (java.awt.Window w : java.awt.Window.getWindows()) {
+                if (w instanceof javax.swing.JDialog d && d.isVisible()) {
+                    shotWindow(d, out.resolve("only_selfcheck.png").toFile());
+                }
+            }
+            System.exit(0);
+        }
         if ("trackdlg".equals(only)) {
             SwingUtilities.invokeLater(() -> TrackingDialog.open(ui[0], ui[0].tracking));
             Thread.sleep(1500);
@@ -440,6 +451,12 @@ public final class UiPreview {
                     int idx = i;
                     SwingUtilities.invokeAndWait(() -> {
                         tabs.setSelectedIndex(idx);
+                        if (Integer.getInteger("view") != null) {   // V_16.12: -Dview=0|1|2 (Thu thập views)
+                            ui[0].showView(Integer.getInteger("view"));
+                        }
+                        if (Boolean.getBoolean("advanced")) {
+                            ui[0].settings.setAdvancedShown(true);
+                        }
                         ui[0].tick(true);
                         ui[0].matrix.rebuild();
                         ui[0].treeTab.tree.expandFolders(true);
@@ -451,7 +468,8 @@ public final class UiPreview {
                         }
                     });
                     Thread.sleep(900);
-                    shot(fr[0], out.resolve("only_" + only.replaceAll("[^\\p{L}0-9]+", "_") + ".png").toFile());
+                    shot(fr[0], out.resolve("only_" + only.replaceAll("[^\\p{L}0-9]+", "_")
+                            + System.getProperty("suffix", "") + ".png").toFile());
                 }
             }
             System.exit(0);

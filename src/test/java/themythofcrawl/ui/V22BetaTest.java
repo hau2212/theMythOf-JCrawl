@@ -257,8 +257,8 @@ final class V22BetaTest {
                 ui.api.setInspectorExpanded(false);
                 assertFalse(ui.api.isInspectorExpanded());
 
-                // Wide mode (1280px) -> not compact initially
-                ui.updateResponsiveChrome(1280);
+                // Wide mode -> not compact initially (V_16.12: the Bảng API bar also holds the view switch, so "wide" is 1600px)
+                ui.updateResponsiveChrome(1600);
                 assertFalse(ui.isHeaderCompact());
                 assertFalse(ui.api.isToolbarCompact());
 

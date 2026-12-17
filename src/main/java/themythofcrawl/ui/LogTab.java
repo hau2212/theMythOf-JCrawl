@@ -171,7 +171,7 @@ final class LogTab {
     private JPopupMenu logMenu() {
         JPopupMenu m = new JPopupMenu();
         Node sel = selected();
-        m.add(Ui.item("Mở API ở tab API (Click đúp)", Icons::search, sel != null && sel.payload instanceof ApiGroup, this::jump));
+        m.add(Ui.item("Mở API ở Bảng API (Click đúp)", Icons::search, sel != null && sel.payload instanceof ApiGroup, this::jump));
         if (sel != null && sel.payload instanceof ApiGroup g) {
             m.add(ActionMenus.buildForApi(panel, engine, g, null, this::rebuild));
         }

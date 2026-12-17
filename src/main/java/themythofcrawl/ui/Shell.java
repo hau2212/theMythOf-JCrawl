@@ -42,10 +42,10 @@ final class Shell {
 
     /** The 5 areas, in rail order (Ctrl+1 .. Ctrl+5). */
     enum Area {
-        COLLECT("Thu thập", "Cây và danh sách API: bắt, xếp nhánh, gửi theo vai trò", (t, s) -> Icons.branch(t, s)),
-        ACCESS("Phân quyền", "Ma trận vai trò x API, Lỗi, tài khoản test", (t, s) -> Icons.role(t, s)),
-        INBOX("Hộp việc", "Mọi thứ đang chờ bạn: chờ duyệt, xếp chỗ, chờ đẩy lên server, lỗi", (t, s) -> Icons.hourglass(t, s)),
-        PROJECT("Dự án", "File Excel, làm chung, server round", (t, s) -> Icons.document(t, s)),
+        COLLECT("Thu thập", "Mọi API (theo nhánh, theo thời gian, bảng API): bắt, xếp nhánh, gửi theo vai trò", (t, s) -> Icons.branch(t, s)),
+        ACCESS("Phân quyền", "Ma trận vai trò x API, tài khoản test (vai trò)", (t, s) -> Icons.role(t, s)),
+        INBOX("Hộp việc", "Mọi thứ đang chờ bạn: tổng hợp, xếp chỗ, lỗi", (t, s) -> Icons.hourglass(t, s)),
+        PROJECT("Dự án", "File Excel, server round, đẩy lên server", (t, s) -> Icons.document(t, s)),
         SETTINGS("Cài đặt", "Cấu hình, nhật ký", (t, s) -> Icons.gear(t, s));
 
         final String title;
@@ -227,12 +227,8 @@ final class Shell {
             int n = ui.inbox.total();
             return n > 0 ? t + " (" + n + ")" : t;
         }
-        if (ui.pushListPage != null && page == ui.pushListPage.panel) {
-            int n = ui.pushListPage.count();
-            return n > 0 ? t + " (" + n + ")" : t;
-        }
-        if (page == ui.autoPushQueue.panel) {
-            int n = ui.autoPushQueue.count();
+        if (ui.pushPage != null && page == ui.pushPage.panel) {
+            int n = ui.pushPage.count();
             return n > 0 ? t + " (" + n + ")" : t;
         }
         return t;

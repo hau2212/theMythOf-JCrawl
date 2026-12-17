@@ -137,29 +137,29 @@ public final class Engine {
     private record RecentAction(long ts, String method, String path, String resourceKey, String label) {
     }
 
-    private final Bridge bridge;
+    final Bridge bridge;   // V_16.12: package access for HeldGate
     private final Prefs prefs;
-    private final RoleRequestBuilder builder;
-    private final Changes changes = new Changes();
+    final RoleRequestBuilder builder;   // V_16.12: package access for RequestComposer
+    final Changes changes = new Changes();
     private final Logbook logbook = new Logbook();
     private final Roles roles = new Roles();
-    private final ActionEngine actionEngine = new ActionEngine();
+    final ActionEngine actionEngine = new ActionEngine();
     private volatile String crawlRoleOverride;
     private final themythofcrawl.core.ExpectedAccess expectedAccess = new themythofcrawl.core.ExpectedAccess();
-    private final ProxyInterceptQueue proxyQueue = new ProxyInterceptQueue();
+    final ProxyInterceptQueue proxyQueue = new ProxyInterceptQueue();
     private final NodeTypeCatalog nodeTypes = new NodeTypeCatalog();
     private final ApiTagCatalog tagCatalog = new ApiTagCatalog();
     private final PlaceholderCatalog placeholders = new PlaceholderCatalog();
     private final themythofcrawl.collab.InventoryCatalog inventoryCatalog = new themythofcrawl.collab.InventoryCatalog();
     private final themythofcrawl.collab.TeamSyncService teamSync = new themythofcrawl.collab.TeamSyncService(inventoryCatalog);
     private final themythofcrawl.collab.GoogleSheetsBridge googleSheets = new themythofcrawl.collab.GoogleSheetsBridge(inventoryCatalog);
-    private final ExecutorService captureExec;
-    private final ThreadPoolExecutor sendExec;
+    final ExecutorService captureExec;
+    final ThreadPoolExecutor sendExec;
     private final ScheduledExecutorService scheduler;
     private final SendDispatcher<Work> dispatcher;
     private final AtomicInteger activeSends = new AtomicInteger();
 
-    private volatile Config config;
+    volatile Config config;
     private volatile Pattern apiRegex;
     private volatile Set<String> staticExts = Set.of();
     private volatile Role originalProfile = new Role(Role.ORIGINAL_PROFILE_NAME, false, List.of());
@@ -169,7 +169,7 @@ public final class Engine {
     private final PlacementBook book = new PlacementBook();
 
     // ---- workspace state (guarded by this)
-    private Storage storage = new MemoryStorage();
+    Storage storage = new MemoryStorage();
     private final List<Branch> branches = new ArrayList<>();
     private final Map<String, String> pathNodeTypes = new LinkedHashMap<>();
     /** V_12.8: colour the user picked per branch (key = Hierarchy.key(path), value = BranchColors key). */
@@ -201,7 +201,7 @@ public final class Engine {
     private final Set<ApiGroup> dirtyGroups = new LinkedHashSet<>();
     private final Set<Integer> deletedGids = new HashSet<>();
     private boolean stateDirty;
-    private volatile boolean closed;
+    volatile boolean closed;
 
     public Engine(Bridge bridge, Prefs prefs, RoleRequestBuilder builder) {
         this.bridge = bridge;
@@ -2334,7 +2334,7 @@ public final class Engine {
                 + (applyFilters ? "capture filters applied" : "filters bypassed") + ").", null);
     }
 
-    private void safely(Runnable r) {
+    void safely(Runnable r) {
         try {
             r.run();
         } catch (RuntimeException e) {
@@ -2982,197 +2982,48 @@ public final class Engine {
     }
 
     // =================================================================== Live Request Composer (V_3.4_beta)
+    /** V_16.12: the composer (edit / send a request by hand) lives in {@link RequestComposer}. */
+    private final RequestComposer composer = new RequestComposer(this);
 
-    /**
-     * Gửi trực tiếp một Raw HTTP Request đã chỉnh sửa từ RequestComposerDialog (Ad-hoc).
-     * Tôn trọng hoàn toàn lựa chọn Role và chế độ Action của riêng lần gửi này (mặc định NONE = gửi nguyên từng byte).
-     */
+
+    /** V_16.12: see {@link RequestComposer#sendAdHocRequest}. */
     public AdHocSendResult sendAdHocRequest(
             Service svc,
             byte[] rawRequest,
             Role applyRole,
             ApiGroup sourceApi,
             ActionEngine.ActionMode sendActionMode) {
-        if (svc == null || rawRequest == null || rawRequest.length == 0) {
-            return new AdHocSendResult(applyRole != null ? applyRole.name() : "Raw",
-                    svc, rawRequest, null, null, 0, 0L, "Request trống hoặc thiếu đích Host/Port.");
-        }
-        String roleLabel = applyRole != null ? applyRole.name() : "Raw (Vừa sửa)";
-        byte[] built = (applyRole != null && !applyRole.rules().isEmpty())
-                ? builder.build(rawRequest, applyRole.rules())
-                : rawRequest;
-        ActionEngine.ActionMode mode = sendActionMode == null ? ActionEngine.ActionMode.NONE : sendActionMode;
-        if (mode != ActionEngine.ActionMode.NONE && sourceApi != null) {
-            built = prepareActionRequestBeforeSend(sourceApi, built, mode);
-        }
-        long started = System.currentTimeMillis();
-        try {
-            Bridge.Sent sent = bridge.send(svc, built);
-            long elapsed = sent.elapsedMs() > 0 ? sent.elapsedMs() : Math.max(1L, System.currentTimeMillis() - started);
-            byte[] resp = sent.response();
-            if (resp == null || resp.length == 0) {
-                return new AdHocSendResult(roleLabel, svc, built, null, null, 0, elapsed,
-                        sent.error() != null ? sent.error() : "Không có phản hồi (timeout / lỗi kết nối)");
-            }
-            Integer st = HttpBytes.statusCode(resp);
-            int len = HttpBytes.bodyLength(resp);
-            String[] rl = Text.requestLine(built);
-            if (rl != null && st != null) {
-                actionEngine.harvest(rl[0], rl[1], built, resp, st, sourceApi != null ? sourceApi.gid() : -1);
-            }
-            log("Composer gửi [" + roleLabel + "] " + (rl != null ? rl[0] + " " + rl[1] : svc.hostLabel())
-                    + " -> HTTP " + (st != null ? st : "?") + " (" + elapsed + " ms, " + len + " B)",
-                    sourceApi != null ? sourceApi.gid() : null);
-            return new AdHocSendResult(roleLabel, svc, built, resp, st, len, elapsed, "");
-        } catch (RuntimeException ex) {
-            long elapsed = System.currentTimeMillis() - started;
-            return new AdHocSendResult(roleLabel, svc, built, null, null, 0, elapsed,
-                    ex.getMessage() != null ? ex.getMessage() : ex.toString());
-        }
+        return composer.sendAdHocRequest(svc, rawRequest, applyRole, sourceApi, sendActionMode);
     }
 
-    /**
-     * CRUD Update từ RequestComposerDialog: lưu đè Request (và tùy chọn Response mới nhất)
-     * vào API gốc hoặc vào customRequest của một dòng Role cụ thể.
-     */
+    /** V_16.12: see {@link RequestComposer#updateApiRequestFromComposer}. */
     public boolean updateApiRequestFromComposer(
             ApiGroup g,
             RoleResult targetRow,
             Service newService,
             byte[] editedRequest,
             byte[] latestResponse) {
-        if (g == null || editedRequest == null || editedRequest.length == 0) {
-            return false;
-        }
-        String[] rl = Text.requestLine(editedRequest);
-        synchronized (g) {
-            if (targetRow == null || targetRow.original()) {
-                if (!g.originalEdited()) {
-                    byte[] firstCapture = Blob.bytesOf(g.origRequest());
-                    if (firstCapture != null) {   // keep the request as captured: "Khôi phục" can always go back to it
-                        g.setCaptured(storage.put(g.gid(), GroupCodec.CAPTURED_REQ, firstCapture), g.service());
-                    }
-                }
-                if (newService != null) {
-                    g.setService(newService);
-                }
-                if (rl != null) {
-                    g.setMethod(rl[0]);
-                    String newUrl = g.service().protocol() + "://" + g.service().hostLabel() + rl[1];
-                    g.setPathAndUrl(rl[1], newUrl);
-                }
-                Blob reqBlob = storage.put(g.gid(), GroupCodec.ORIG_REQ, editedRequest);
-                Blob respBlob = (latestResponse != null && latestResponse.length > 0)
-                        ? storage.put(g.gid(), GroupCodec.ORIG_RESP, latestResponse)
-                        : g.origResponse();
-                g.setOriginal(reqBlob, respBlob);
-                if (latestResponse != null && latestResponse.length > 0) {
-                    Integer st = HttpBytes.statusCode(latestResponse);
-                    int len = HttpBytes.bodyLength(latestResponse);
-                    g.setOrigMeta(st, len);
-                    RoleResult orig = g.origResult();
-                    orig.setResponse(respBlob);
-                    orig.setStatus(st);
-                    orig.setLength(len);
-                    orig.setState(ResultState.DONE);
-                    orig.setError("");
-                }
-                // Also clear customRequest on origResult so requestOf() returns the updated origRequest
-                g.origResult().setCustomRequest(null);
-            } else {
-                Blob customBlob = storage.put(g.gid(), GroupCodec.reqName(targetRow), editedRequest);
-                targetRow.setCustomRequest(customBlob);
-                if (latestResponse != null && latestResponse.length > 0) {
-                    Blob respBlob = storage.put(g.gid(), GroupCodec.respName(targetRow), latestResponse);
-                    targetRow.setResponse(respBlob);
-                    targetRow.setStatus(HttpBytes.statusCode(latestResponse));
-                    targetRow.setLength(HttpBytes.bodyLength(latestResponse));
-                    targetRow.setState(ResultState.DONE);
-                    targetRow.setError("");
-                }
-            }
-        }
-        Audit.recalc(g);
-        touch(g);
-        changes.structure();
-        log("Đã lưu request đã sửa cho API #" + g.gid()
-                + (targetRow != null && !targetRow.original() ? " [" + targetRow.roleName() + "]"
-                        : " (tài khoản crawl; mọi vai trò dựng lại từ request này; khôi phục được bản lúc bắt)"),
-                g.gid());
-        return true;
+        return composer.updateApiRequestFromComposer(g, targetRow, newService, editedRequest, latestResponse);
     }
 
-    /** V_9.3.1: put the crawl account's request back exactly as first captured (method, path, host, headers, body). */
+    /** V_16.12: see {@link RequestComposer#restoreCapturedRequest}. */
     public boolean restoreCapturedRequest(ApiGroup g) {
-        if (g == null || !g.originalEdited()) {
-            return false;
-        }
-        byte[] captured = Blob.bytesOf(g.capturedRequest());
-        if (captured == null || captured.length == 0) {
-            return false;
-        }
-        synchronized (g) {
-            if (g.capturedService() != null) {
-                g.setService(g.capturedService());
-            }
-            String[] rl = Text.requestLine(captured);
-            if (rl != null) {
-                g.setMethod(rl[0]);
-                g.setPathAndUrl(rl[1], g.service().protocol() + "://" + g.service().hostLabel() + rl[1]);
-            }
-            g.setOriginal(storage.put(g.gid(), GroupCodec.ORIG_REQ, captured), g.origResponse());
-            g.origResult().setCustomRequest(null);
-            g.setCaptured(null, null);
-        }
-        Audit.recalc(g);
-        touch(g);
-        changes.structure();
-        log("Đã khôi phục request lúc bắt cho API #" + g.gid() + " (tài khoản crawl).", g.gid());
-        return true;
+        return composer.restoreCapturedRequest(g);
     }
 
-    /**
-     * CRUD Create từ RequestComposerDialog: tạo một API Group mới hoàn toàn trong nhánh đích
-     * từ request đã chỉnh sửa (giữ nguyên API gốc ban đầu, bỏ qua dedup để bạn giữ song song cả 2 bản).
-     */
+    /** V_16.12: see {@link RequestComposer#cloneApiFromComposer}. */
     public ApiGroup cloneApiFromComposer(
             Service svc,
             byte[] editedRequest,
             byte[] latestResponse,
             Integer targetBranchId,
             String note) {
-        if (svc == null || editedRequest == null || editedRequest.length == 0) {
-            return null;
-        }
-        String[] rl = Text.requestLine(editedRequest);
-        if (rl == null) {
-            return null;
-        }
-        String url = svc.protocol() + "://" + svc.hostLabel() + rl[1];
-        int bid = targetBranchId != null ? targetBranchId : activeBranch().id();
-        String src = Text.blank(note) ? "Composer" : ("Composer (" + note.trim() + ")");
-        ApiGroup created = process(new Message(svc, editedRequest, latestResponse, url), src, false, bid);
-        if (created != null) {
-            log("Composer: Đã tạo API mới #" + created.gid() + " [" + created.method() + " " + created.path()
-                    + "] trong nhánh '" + created.branch() + "'.", created.gid());
-        }
-        return created;
+        return composer.cloneApiFromComposer(svc, editedRequest, latestResponse, targetBranchId, note);
     }
 
-    /** Đẩy trực tiếp một Raw HTTP Request từ Composer sang Burp Repeater. */
+    /** V_16.12: see {@link RequestComposer#pushRawToRepeater}. */
     public void pushRawToRepeater(Service svc, byte[] rawRequest, String tabName) {
-        if (svc == null || rawRequest == null || rawRequest.length == 0) {
-            return;
-        }
-        String title = Text.blank(tabName) ? "JCrawl Composer" : tabName;
-        captureExec.execute(() -> {
-            try {
-                bridge.toRepeater(svc, rawRequest, title);
-                log("Composer: Đã đẩy request sang Burp Repeater (" + title + ").", null);
-            } catch (RuntimeException e) {
-                log("Composer đẩy Repeater lỗi: " + e, null);
-            }
-        });
+        composer.pushRawToRepeater(svc, rawRequest, tabName);
     }
 
     public void toggleEndpointProxyHold(ApiGroup g, boolean hold) {
@@ -3680,7 +3531,7 @@ public final class Engine {
         return n;
     }
 
-    private byte[] prepareActionRequestBeforeSend(ApiGroup g, byte[] request, ActionEngine.ActionMode mode) {
+    byte[] prepareActionRequestBeforeSend(ApiGroup g, byte[] request, ActionEngine.ActionMode mode) {
         if (!ActionEngine.isActionMethod(g.method()) || request == null) {
             return request;
         }
@@ -3789,7 +3640,7 @@ public final class Engine {
 
     public static final String SKIP_HEADER = "X-JCrawl-Skip";
     public static final String ROUTE_SKIP = "qua Burp, KHÔNG tính lên server (X-JCrawl-Skip)";
-    private volatile TrackingGuard trackingGuard;
+    volatile TrackingGuard trackingGuard;
 
     public void setTrackingGuard(TrackingGuard g) {
         trackingGuard = g;
@@ -3838,80 +3689,41 @@ public final class Engine {
     }
 
     // =================================================================== V_14.10 "Tự đẩy lên server" tap
+    /** V_16.12: the held-request gate and the taps live in {@link HeldGate}. */
+    private final HeldGate held = new HeldGate(this);
+
     /** Sees every browser exchange that went through the Proxy (request + response as they happened). */
     public interface ProxyTap {
         void exchange(Message m, long atMs);
     }
 
-    private volatile ProxyTap proxyTap;
-    /** V_15.12: sees every request released from the gate that got a response (Gửi lên Server / Gửi riêng / gửi muộn). */
-    private volatile ProxyTap releasedTap;
 
     public void setProxyTap(ProxyTap t) {
-        proxyTap = t;
+        held.setProxyTap(t);
     }
 
     public void setReleasedTap(ProxyTap t) {
-        releasedTap = t;
+        held.setReleasedTap(t);
     }
 
     /** V_15.12: the scheme://host[:port]/ part of {@code url} (what goes into Burp's Target Scope); null when unparsable. */
     public static String urlOrigin(String url) {
-        if (url == null) {
-            return null;
-        }
-        int scheme = url.indexOf("://");
-        if (scheme <= 0) {
-            return null;
-        }
-        int slash = url.indexOf('/', scheme + 3);
-        String o = slash < 0 ? url : url.substring(0, slash);
-        return o.length() <= scheme + 3 ? null : o + "/";
+        return HeldGate.urlOrigin(url);
     }
 
-    /**
-     * V_15.12: why Logger++ would NOT show a request JCrawl sends through Burp to {@code url}, or null when nothing
-     * on JCrawl's side stops it. Logger++ logs tool "Extensions" (tick Extender) and, with "In scope items only",
-     * only URLs inside Burp's Target Scope.
-     */
+    /** V_15.12: why Logger++ would NOT show a request JCrawl sends through Burp to {@code url}, or null. */
     public String loggerBlindReason(String url, boolean quiet) {
-        if (quiet || config.quietSend) {
-            return "đang Gửi riêng (ngoài Burp): Logger++ không bao giờ thấy";
-        }
-        if (url != null && !inBurpScope(url)) {
-            return "URL ngoài Target Scope của Burp: Logger++ bật \"In scope items only\" sẽ KHÔNG ghi";
-        }
-        return null;
+        return held.loggerBlindReason(url, quiet);
     }
 
     /** V_15.12 "Thêm host vào Scope": only on the user's click. True when Burp took it. */
     public boolean includeInBurpScope(String url) {
-        String o = urlOrigin(url);
-        if (o == null) {
-            return false;
-        }
-        boolean ok;
-        try {
-            ok = bridge.includeInScope(o);
-        } catch (RuntimeException e) {
-            ok = false;
-        }
-        log(ok ? "Đã thêm " + o + " vào Target Scope của Burp (để Logger++ ghi request gửi qua Burp)."
-                : "Không thêm được " + o + " vào Target Scope của Burp.", null);
-        return ok;
+        return held.includeInBurpScope(url);
     }
 
     /** Called by the Proxy response handler for browser traffic only (never for JCrawl's own sends). Never blocks. */
     public void tapProxy(Message m) {
-        ProxyTap t = proxyTap;
-        if (t == null || closed || m == null) {
-            return;
-        }
-        try {
-            t.exchange(m, System.currentTimeMillis());
-        } catch (RuntimeException ignored) {
-            // the tap must never break the Proxy
-        }
+        held.tapProxy(m);
     }
 
     public boolean inBurpScope(String url) {
@@ -3938,66 +3750,10 @@ public final class Engine {
         }
     }
 
-    /**
-     * V_12.8: the ONE send path of a request released from the gate (Gửi lên Server / Gửi riêng, the "qua Proxy"
-     * fallback and a late send of a request whose wait ran out). Blocking: never call it on the Proxy thread or the
-     * EDT. Through Burp (Logger++ sees it) unless {@code quiet} or the global "Gửi riêng" is on; the "Bảo vệ round"
-     * skip header is added as for every JCrawl send; the result is captured like a Proxy message; every step goes
-     * to the Nhật ký so a missing request can be traced.
-     */
+    /** V_12.8: the ONE send path of a request released from the gate (see {@link HeldGate}). Blocking. */
     public ReleasedSend sendReleased(Service s, byte[] request, String method, String path, String url, long auditSeq,
                                      boolean quiet, String trigger) {
-        boolean quietAll = quiet || config.quietSend;
-        byte[] copy = java.util.Arrays.copyOf(request, request.length);
-        byte[] bytes = quietAll ? copy : guardUpload(copy, method, s, path, false);
-        boolean skipped = !quietAll && HttpBytes.header(bytes, SKIP_HEADER) != null;
-        String via = quietAll ? ROUTE_QUIET : skipped ? ROUTE_SKIP : ROUTE_BURP;
-        String label = "[" + method + " " + path + "]";
-        String why = Text.blank(trigger) ? "" : " (" + trigger + ")";
-        log("ĐANG GỬI " + label + why + " " + via + " ...", null);
-        Bridge.Sent sent;
-        try {
-            sent = quietAll ? bridge.sendQuiet(s, bytes) : bridge.send(s, bytes);
-        } catch (RuntimeException e) {
-            sent = new Bridge.Sent(null, 0, String.valueOf(e.getMessage() != null ? e.getMessage() : e));
-        }
-        if (sent == null) {
-            sent = new Bridge.Sent(null, 0, "no result");
-        }
-        byte[] resp = sent.response();
-        Integer stc = resp == null ? null : HttpBytes.statusCode(resp);
-        int st = stc == null ? 0 : stc;
-        TrackingGuard tg = trackingGuard;
-        if (tg != null && !quietAll && resp != null) {
-            try {
-                tg.sent(-1, method, s, path, !skipped);
-            } catch (RuntimeException ignored) {
-                // never break a send
-            }
-        }
-        String blind = quietAll ? null : loggerBlindReason(url, false);
-        if (blind != null) {
-            log("CẢNH BÁO Logger++ " + label + ": " + blind + ". Thêm host vào Scope (Hàng chờ Chặn hỏi trước khi gửi)"
-                    + " hoặc bật \"Gửi lên Server xong thì đẩy luôn lên server theo dõi\".", null);
-        }
-        String result = resp != null ? "HTTP " + st : "KHÔNG có phản hồi";
-        recordGateAuditOutcome(auditSeq, (quietAll ? "Gửi riêng" : "Đã gửi lên Server") + why + " " + via + " -> " + result);
-        log((quietAll ? "ĐÃ GỬI RIÊNG " : "ĐÃ GỬI LÊN SERVER ") + label + why + " " + via + " -> " + result
-                + (sent.error() != null ? " (" + sent.error() + ")" : "")
-                + (sent.elapsedMs() > 0 ? " · " + sent.elapsedMs() + " ms" : "") + ".", null);
-        if (resp != null) {
-            Message done = new Message(s, bytes, resp, url);
-            onProxyMessage(done);
-            ProxyTap rt = releasedTap;
-            if (rt != null && !closed) {
-                try {
-                    rt.exchange(done, System.currentTimeMillis());
-                } catch (RuntimeException ignored) {
-                    // the tap must never break a send
-                }
-            }
-        }
-        return new ReleasedSend(sent, bytes, via, st);
+        return held.sendReleased(s, request, method, path, url, auditSeq, quiet, trigger);
     }
 
     /** V_12.8: what a button press on a held request really did (the UI never reports a send that did not happen). */
@@ -4024,43 +3780,15 @@ public final class Engine {
         CANCEL
     }
 
-    private volatile java.util.function.Function<String, ScopeChoice> scopeAsk;
-    private final java.util.Set<String> scopeAskSkip = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /** V_15.12: the UI's question (EDT, modal; it answers null when it cannot ask); null = never ask. */
     public void setScopeAsk(java.util.function.Function<String, ScopeChoice> ask) {
-        scopeAsk = ask;
+        held.setScopeAsk(ask);
     }
 
-    /**
-     * V_15.12: before a held request goes out through Burp: when its URL is outside Burp's Target Scope, Logger++
-     * ("In scope items only") would not log it, so the user decides once per host. False = do not send.
-     */
+    /** V_15.12: asks once per host when a held request's URL is outside Burp's Scope. False = do not send. */
     public boolean scopeCheckBeforeSend(String url) {
-        java.util.function.Function<String, ScopeChoice> ask = scopeAsk;
-        String origin = urlOrigin(url);
-        if (ask == null || origin == null || config.quietSend || inBurpScope(url) || scopeAskSkip.contains(origin)) {
-            return true;
-        }
-        ScopeChoice c;
-        try {
-            c = ask.apply(origin);
-        } catch (RuntimeException e) {
-            c = null;
-        }
-        if (c == null) {
-            return true;   // nobody could be asked (not the UI thread): send, and ask again next time
-        }
-        if (c == ScopeChoice.CANCEL) {
-            log("Chưa gửi " + origin + ": bạn chọn Thôi ở câu hỏi Scope (request vẫn đang chờ).", null);
-            return false;
-        }
-        if (c == ScopeChoice.ADD_AND_SEND) {
-            includeInBurpScope(url);
-        } else {
-            scopeAskSkip.add(origin);
-        }
-        return true;
+        return held.scopeCheckBeforeSend(url);
     }
 
     /** V_12.8: the one way every button releases a held request. */
@@ -4072,65 +3800,18 @@ public final class Engine {
     /** V_15.12: {@code askScope} false = never show the Scope question (the web page cannot answer a Burp dialog). */
     public HeldRelease releaseHeld(ProxyInterceptQueue.PendingRequest pr, ProxyInterceptQueue.ResolutionKind kind,
                                    byte[] payload, boolean askScope) {
-        if (pr == null || kind == null) {
-            return HeldRelease.ALREADY_HANDLED;
-        }
-        if (askScope && kind == ProxyInterceptQueue.ResolutionKind.FORWARD && pr.resolution() == null
-                && !scopeCheckBeforeSend(pr.url())) {
-            return HeldRelease.CANCELLED;
-        }
-        if (proxyQueue.resolve(pr.id(), kind, payload)) {
-            return HeldRelease.RELEASED;
-        }
-        if (pr.timedOut()) {
-            if (kind == ProxyInterceptQueue.ResolutionKind.FORWARD || kind == ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET) {
-                return sendLateHeld(pr, payload, kind == ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET)
-                        ? HeldRelease.SENT_LATE : HeldRelease.ALREADY_HANDLED;
-            }
-            return HeldRelease.KEPT_ON_TREE;
-        }
-        return HeldRelease.ALREADY_HANDLED;
+        return held.releaseHeld(pr, kind, payload, askScope);
     }
 
     /** V_12.8: the sentence shown after {@link #releaseHeld}. */
     public static String releaseNote(HeldRelease r, ProxyInterceptQueue.ResolutionKind kind,
                                      ProxyInterceptQueue.PendingRequest pr) {
-        String what = "#" + pr.id() + " " + pr.method() + " " + Text.shortPath(pr.path(), 42);
-        return switch (r) {
-            case RELEASED -> kind.label + ": " + what;
-            case SENT_LATE -> "Request " + what + " đã hết giờ chờ (trình duyệt đã bỏ kết nối) -> JCrawl gửi muộn"
-                    + (kind == ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET ? " (gửi riêng)." : " qua Burp (Logger++ thấy).")
-                    + " Xem kết quả trong Nhật ký.";
-            case KEPT_ON_TREE -> "Request " + what + " đã hết giờ chờ trước đó: nó đang được giữ trên cây (chưa gửi), không cần làm gì thêm.";
-            case CANCELLED -> "Chưa gửi " + what + ": vẫn đang chờ trong Hàng chờ Chặn.";
-            case ALREADY_HANDLED -> {
-                ProxyInterceptQueue.Resolution done = pr.resolution();
-                yield "Request " + what + " đã được xử lý trước đó"
-                        + (done != null ? " (" + done.kind().label + (done.timedOut() ? ", gửi muộn rồi" : "") + ")" : "")
-                        + ": không gửi thêm lần nữa.";
-            }
-        };
+        return HeldGate.releaseNote(r, kind, pr);
     }
 
-    /**
-     * V_12.8: "Gửi" pressed on a request whose wait ran out (the browser connection is gone, JCrawl already kept it on
-     * the tree): send it once, late, on a JCrawl send thread. False when it was not timed out or was already sent.
-     */
+    /** V_12.8: "Gửi" on a request whose wait ran out: send it once, late, on a JCrawl send thread. */
     public boolean sendLateHeld(ProxyInterceptQueue.PendingRequest pr, byte[] payload, boolean quiet) {
-        if (pr == null || closed || !pr.claimLateSend()) {
-            return false;
-        }
-        byte[] bytes = payload != null && payload.length > 0 ? payload : pr.originalRequest();
-        log("Request #" + pr.id() + " [" + pr.method() + " " + pr.path() + "] đã hết giờ chờ trước khi bấm Gửi -> JCrawl gửi muộn.",
-                null);
-        try {
-            sendExec.execute(() -> safely(() -> sendReleased(pr.service(), bytes, pr.method(), pr.path(), pr.url(), 0L,
-                    quiet, "gửi muộn sau khi hết giờ chờ")));
-            return true;
-        } catch (RuntimeException rejected) {
-            log("Không xếp được lượt gửi muộn #" + pr.id() + ": " + rejected, null);
-            return false;
-        }
+        return held.sendLateHeld(pr, payload, quiet);
     }
 
     static String withRoute(String note, String via) {

@@ -681,7 +681,7 @@ final class ApiTab {
         m.add(layoutCheck("Cây nhánh bên trái", "Ctrl+Alt+1", paneVisible(Pane.TREE), () -> togglePane(Pane.TREE)));
         m.add(layoutCheck("Khung chi tiết (vai trò + Request/Response)", "Ctrl+Alt+2", paneVisible(Pane.DETAIL),
                 () -> togglePane(Pane.DETAIL)));
-        m.add(layoutCheck("Thanh công cụ tab API", "Ctrl+Alt+3", paneVisible(Pane.TOOLBAR), () -> togglePane(Pane.TOOLBAR)));
+        m.add(layoutCheck("Thanh công cụ Bảng API", "Ctrl+Alt+3", paneVisible(Pane.TOOLBAR), () -> togglePane(Pane.TOOLBAR)));
         m.add(layoutCheck("Thanh trên cùng của extension", "Ctrl+Alt+H", ui.headerVisible(), () -> {
             ui.setHeaderVisible(!ui.headerVisible());
             saveLayout();
@@ -949,6 +949,8 @@ final class ApiTab {
 
         JPanel leftActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 1));
         leftActions.setOpaque(false);
+        // V_16.12: the API table is the third view of the one Thu thập page (no separate "API" page any more)
+        leftActions.add(ui.newTreeViewSwitch());
         leftActions.add(sendApi);
         leftActions.add(compactToolsDropdownBtn);
         for (java.awt.Component comp : secondaryToolbarBtns) {
@@ -1021,7 +1023,8 @@ final class ApiTab {
     }
 
     void applyResponsiveChrome(boolean headerCompact, int width) {
-        boolean compact = headerCompact || (width > 0 && width < 960);
+        // V_16.12: the view switch sits on this bar too, so the menus fold into "Thao tác" below 1560 px (was 960)
+        boolean compact = headerCompact || (width > 0 && width < 1560);
         this.toolbarCompact = compact;
         if (compactToolsDropdownBtn != null) {
             compactToolsDropdownBtn.setVisible(compact);

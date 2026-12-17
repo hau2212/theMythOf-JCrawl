@@ -63,28 +63,33 @@ final class Commands {
         for (Shell.Area a : Shell.Area.values()) {
             l.add(new Command("Mở " + a.title, a.tip, "khu vuc area", "Ctrl+" + (a.ordinal() + 1), () -> ui.shell.select(a)));
         }
-        // old tab names -> new place
-        l.add(new Command("Cây", "Thu thập > Cây (tab Cây cũ)", "tab cay nhanh branch tree", "Alt+1", () -> ui.selectTab(ui.treeTab.panel)));
-        l.add(new Command("Theo thời gian", "Thu thập > Cây, xem theo thứ tự crawl (tab Lịch sử cũ)", "lich su history time", null,
+        // V_16.12 pages (Alt+1..9 in rail order); old tab names still find their new place
+        l.add(new Command("Cây", "Thu thập > Theo nhánh (tab Cây cũ)", "tab cay nhanh branch tree thu thap", "Alt+1",
+                () -> ui.selectTab(ui.treeTab.panel)));
+        l.add(new Command("Theo thời gian", "Thu thập > Theo thời gian (tab Lịch sử cũ)", "lich su history time", null,
                 () -> ui.selectTab(ui.history.panel)));
-        l.add(new Command("Danh sách API", "Thu thập > API (tab API cũ)", "tab api bang burp history", "Alt+2",
+        l.add(new Command("Bảng API", "Thu thập > Bảng API (Bảng API cũ)", "tab api bang danh sach burp history", null,
                 () -> ui.selectTab(ui.api.panel)));
-        l.add(new Command("Ma trận phân quyền", "Phân quyền > Ma trận (tab Phân quyền cũ)", "matrix access bac idor", "Alt+3",
+        l.add(new Command("Ma trận phân quyền", "Phân quyền > Ma trận (trang Ma trận cũ)", "matrix access bac idor", "Alt+2",
                 () -> ui.selectTab(ui.matrix.panel)));
-        l.add(new Command("Lỗi", "Phân quyền > Lỗi (tab Lỗi cũ)", "bug loi vuln", "Alt+4", () -> ui.selectTab(ui.bugs.panel)));
-        l.add(new Command("File Excel", "Dự án > Excel (tab Excel cũ)", "excel du an project nhom team", "Alt+5",
-                () -> ui.selectTab(ui.excel.panel)));
-        l.add(new Command("Vai trò", "Phân quyền > Vai trò: token / cookie / JWT", "role token cookie jwt tai khoan", "Alt+6",
+        l.add(new Command("Vai trò", "Phân quyền > Vai trò: token / cookie / JWT", "role token cookie jwt tai khoan", "Alt+3",
                 () -> ui.selectTab(ui.roles.panel)));
-        l.add(new Command("Cần xử lý", "Hộp việc > Cần xử lý (xếp chỗ, giữ chỗ, trùng)", "audit xep cho giu cho trung", "Alt+7",
+        l.add(new Command("Hộp việc: tổng hợp", "Mọi việc đang chờ bạn", "inbox viec tong hop", "Alt+4", () -> ui.selectTab(ui.inbox.panel)));
+        l.add(new Command("Cần xử lý", "Hộp việc > Cần xử lý (xếp chỗ, giữ chỗ, trùng)", "audit xep cho giu cho trung", "Alt+5",
                 () -> ui.selectTab(ui.audit.panel)));
-        l.add(new Command("Cấu hình", "Cài đặt > Cấu hình", "settings cau hinh", "Alt+8", () -> ui.selectTab(ui.settings.panel)));
-        l.add(new Command("Nhật ký", "Cài đặt > Hoạt động", "log hoat dong nhat ky", null, () -> ui.selectTab(ui.log.panel)));
-        l.add(new Command("Server round", "Dự án > Server (tab Server cũ)", "tracking server round", "Alt+9",
+        l.add(new Command("Lỗi", "Hộp việc > Lỗi (tab Lỗi cũ)", "bug loi vuln", "Alt+6", () -> ui.selectTab(ui.bugs.panel)));
+        l.add(new Command("File Excel", "Dự án > Excel (tab Excel cũ)", "excel du an project nhom team", "Alt+7",
+                () -> ui.selectTab(ui.excel.panel)));
+        l.add(new Command("Server round", "Dự án > Server (tab Server cũ)", "tracking server round", "Alt+8",
                 () -> ui.selectTab(ui.server.panel)));
+        l.add(new Command("Đẩy lên server", "Dự án > Đẩy lên server: Danh sách đẩy và Tự đẩy đang hỏi",
+                "day len server push list danh sach day logger", "Alt+9", () -> ui.selectTab(ui.pushPage.panel)));
+        l.add(new Command("Cấu hình", "Cài đặt > Cấu hình", "settings cau hinh", null, () -> ui.selectTab(ui.settings.panel)));
+        l.add(new Command("Tự kiểm tra", "Kiểm cấu hình JCrawl trong Burp, mỗi dòng kèm cách sửa",
+                "tu kiem tra self check chan doan logger scope loi", null, () -> SelfCheckDialog.open(ui)));
+        l.add(new Command("Nhật ký", "Cài đặt > Hoạt động", "log hoat dong nhat ky", null, () -> ui.selectTab(ui.log.panel)));
         l.add(new Command("Mở bản web (beta)", "WCrawl trong trình duyệt (127.0.0.1, chỉ máy này)", "web wcrawl trinh duyet browser beta",
                 null, ui::openWeb));
-        l.add(new Command("Hộp việc: tổng hợp", "Mọi việc đang chờ bạn", "inbox viec", null, () -> ui.selectTab(ui.inbox.panel)));
         // capture / gate
         l.add(new Command("Bật / tắt Bắt request", "Bắt API qua Proxy vào Cây", "capture bat tat", null, () -> {
             boolean on = !ui.engine.config().captureEnabled;
@@ -110,7 +115,7 @@ final class Commands {
         // auto-push
         l.add(new Command("Tự đẩy lên server...", "Bật / tắt, điều kiện, kết nối Elastic (không gửi lại)", "auto push elastic logger",
                 null, () -> AutoPushDialog.open(ui)));
-        l.add(new Command("Chờ đẩy lên server", "Request Tự đẩy đang hỏi: Đẩy / Bỏ", "pending push day bo", null,
+        l.add(new Command("Tự đẩy đang hỏi", "Dự án > Đẩy lên server: request Tự đẩy đang hỏi, Đẩy / Bỏ (trang Chờ đẩy lên server cũ)", "pending push day bo cho day len server", null,
                 () -> ui.selectTab(ui.autoPushQueue.panel)));
         l.add(new Command("Danh sách đẩy", "Request đã xảy ra gom từ Burp history: sửa, xuất file Logger++, đẩy lên server",
                 "push list danh sach day logger export", null, ui::openPushList));

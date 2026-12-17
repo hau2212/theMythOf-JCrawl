@@ -53,10 +53,10 @@ final class HistoryTab {
         });
         javax.swing.JButton[] actionRef = new javax.swing.JButton[1];
         javax.swing.JButton actionBtn = Ui.dropdown("Thao tác Nhánh", t -> Icons.withChevron(Icons.folder(t.fg), t.fg),
-                "Thêm nhánh, Đổi tên, Xem ở tab API, Mở/Thu gọn các nhánh", () -> {
+                "Thêm nhánh, Đổi tên, Xem ở Bảng API, Mở/Thu gọn các nhánh", () -> {
                     ui.useSource(tree);
                     javax.swing.JPopupMenu m = new javax.swing.JPopupMenu();
-                    m.add(Ui.item("Xem mục đang chọn ở tab API", t -> Icons.search(t.info.text()),
+                    m.add(Ui.item("Xem mục đang chọn ở Bảng API", t -> Icons.search(t.info.text()),
                             () -> ui.jumpToGroup(BranchTree.groupOf(tree.selectedNode()))));
                     m.add(Ui.item("Đẩy / Gửi có chọn vai trò...", Icons::target,
                             () -> ui.pushDialog(false, null, null)));

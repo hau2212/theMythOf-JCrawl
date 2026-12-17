@@ -1236,7 +1236,7 @@ public final class HistoryReportView extends JPanel {
                 return roleTooltip(g, g.results().get(role));
             }
             return Text.apiLabel(g.gid()) + " " + g.method() + " " + g.url() + "  |  " + Audit.summary(g)
-                    + "  (Bấm để xem ở tab API)";
+                    + "  (Bấm để xem ở Bảng API)";
         }
 
         @Override

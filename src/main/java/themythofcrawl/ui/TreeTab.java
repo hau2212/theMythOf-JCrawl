@@ -127,7 +127,7 @@ final class TreeTab {
             }
         }));
 
-        JPanel leftBar = Ui.flow(FlowLayout.LEFT, headerBreadcrumb, headerMeta);
+        JPanel leftBar = Ui.flow(FlowLayout.LEFT, ui.newTreeViewSwitch(), headerBreadcrumb, headerMeta);
         javax.swing.JComboBox<String> crawlRole = AccessMatrixTab.crawlRoleCombo(engine);
         crawlRole.setPrototypeDisplayValue("Tự nhận diện (token/cookie)");
         JButton expandAllBtn = Ui.secondaryBtn("Mở hết", t -> Icons.chevronDown(t.fg, 11));
@@ -142,7 +142,7 @@ final class TreeTab {
         iconOnly(collapseAllBtn, "Thu hết: " + collapseAllBtn.getToolTipText());
         iconOnly(focusTreeBtn, "Tập trung: " + focusTreeBtn.getToolTipText());
         iconOnly(windowBtn, "Mở cửa sổ riêng: tách cây ra một cửa sổ (kéo sang màn hình thứ 2)");
-        JPanel rightBar = Ui.flow(FlowLayout.RIGHT, ui.newTreeViewSwitch(), expandAllBtn, collapseAllBtn, focusTreeBtn,
+        JPanel rightBar = Ui.flow(FlowLayout.RIGHT, expandAllBtn, collapseAllBtn, focusTreeBtn,
                 Ui.muted("Crawl bằng:"), crawlRole, sendSelBtn, more, windowBtn);
 
         JPanel head = new JPanel(new BorderLayout(Theme.SPACE_1, 0));

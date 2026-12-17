@@ -1,0 +1,217 @@
+package themythofcrawl.app;
+
+import themythofcrawl.core.ActionEngine;
+import themythofcrawl.core.Audit;
+import themythofcrawl.core.HttpBytes;
+import themythofcrawl.core.Text;
+import themythofcrawl.model.ApiGroup;
+import themythofcrawl.model.Blob;
+import themythofcrawl.model.ResultState;
+import themythofcrawl.model.Role;
+import themythofcrawl.model.RoleResult;
+import themythofcrawl.model.Service;
+
+/**
+ * V_16.12 (split out of {@link Engine}, behaviour unchanged): the Live Request Composer, i.e. a request edited and sent
+ * by hand. Send it once (ad-hoc, per role and action mode), save it as the API's request, restore the captured one,
+ * clone it as a new API, push it to Repeater. {@link Engine} keeps every public method and calls this class.
+ */
+final class RequestComposer {
+    private final Engine e;
+
+    RequestComposer(Engine e) {
+        this.e = e;
+    }
+
+    /**
+     * Gửi trực tiếp một Raw HTTP Request đã chỉnh sửa từ RequestComposerDialog (Ad-hoc).
+     * Tôn trọng hoàn toàn lựa chọn Role và chế độ Action của riêng lần gửi này (mặc định NONE = gửi nguyên từng byte).
+     */
+    Engine.AdHocSendResult sendAdHocRequest(
+            Service svc,
+            byte[] rawRequest,
+            Role applyRole,
+            ApiGroup sourceApi,
+            ActionEngine.ActionMode sendActionMode) {
+        if (svc == null || rawRequest == null || rawRequest.length == 0) {
+            return new Engine.AdHocSendResult(applyRole != null ? applyRole.name() : "Raw",
+                    svc, rawRequest, null, null, 0, 0L, "Request trống hoặc thiếu đích Host/Port.");
+        }
+        String roleLabel = applyRole != null ? applyRole.name() : "Raw (Vừa sửa)";
+        byte[] built = (applyRole != null && !applyRole.rules().isEmpty())
+                ? e.builder.build(rawRequest, applyRole.rules())
+                : rawRequest;
+        ActionEngine.ActionMode mode = sendActionMode == null ? ActionEngine.ActionMode.NONE : sendActionMode;
+        if (mode != ActionEngine.ActionMode.NONE && sourceApi != null) {
+            built = e.prepareActionRequestBeforeSend(sourceApi, built, mode);
+        }
+        long started = System.currentTimeMillis();
+        try {
+            Bridge.Sent sent = e.bridge.send(svc, built);
+            long elapsed = sent.elapsedMs() > 0 ? sent.elapsedMs() : Math.max(1L, System.currentTimeMillis() - started);
+            byte[] resp = sent.response();
+            if (resp == null || resp.length == 0) {
+                return new Engine.AdHocSendResult(roleLabel, svc, built, null, null, 0, elapsed,
+                        sent.error() != null ? sent.error() : "Không có phản hồi (timeout / lỗi kết nối)");
+            }
+            Integer st = HttpBytes.statusCode(resp);
+            int len = HttpBytes.bodyLength(resp);
+            String[] rl = Text.requestLine(built);
+            if (rl != null && st != null) {
+                e.actionEngine.harvest(rl[0], rl[1], built, resp, st, sourceApi != null ? sourceApi.gid() : -1);
+            }
+            e.log("Composer gửi [" + roleLabel + "] " + (rl != null ? rl[0] + " " + rl[1] : svc.hostLabel())
+                    + " -> HTTP " + (st != null ? st : "?") + " (" + elapsed + " ms, " + len + " B)",
+                    sourceApi != null ? sourceApi.gid() : null);
+            return new Engine.AdHocSendResult(roleLabel, svc, built, resp, st, len, elapsed, "");
+        } catch (RuntimeException ex) {
+            long elapsed = System.currentTimeMillis() - started;
+            return new Engine.AdHocSendResult(roleLabel, svc, built, null, null, 0, elapsed,
+                    ex.getMessage() != null ? ex.getMessage() : ex.toString());
+        }
+    }
+
+    /**
+     * CRUD Update từ RequestComposerDialog: lưu đè Request (và tùy chọn Response mới nhất)
+     * vào API gốc hoặc vào customRequest của một dòng Role cụ thể.
+     */
+    boolean updateApiRequestFromComposer(
+            ApiGroup g,
+            RoleResult targetRow,
+            Service newService,
+            byte[] editedRequest,
+            byte[] latestResponse) {
+        if (g == null || editedRequest == null || editedRequest.length == 0) {
+            return false;
+        }
+        String[] rl = Text.requestLine(editedRequest);
+        synchronized (g) {
+            if (targetRow == null || targetRow.original()) {
+                if (!g.originalEdited()) {
+                    byte[] firstCapture = Blob.bytesOf(g.origRequest());
+                    if (firstCapture != null) {   // keep the request as captured: "Khôi phục" can always go back to it
+                        g.setCaptured(e.storage.put(g.gid(), GroupCodec.CAPTURED_REQ, firstCapture), g.service());
+                    }
+                }
+                if (newService != null) {
+                    g.setService(newService);
+                }
+                if (rl != null) {
+                    g.setMethod(rl[0]);
+                    String newUrl = g.service().protocol() + "://" + g.service().hostLabel() + rl[1];
+                    g.setPathAndUrl(rl[1], newUrl);
+                }
+                Blob reqBlob = e.storage.put(g.gid(), GroupCodec.ORIG_REQ, editedRequest);
+                Blob respBlob = (latestResponse != null && latestResponse.length > 0)
+                        ? e.storage.put(g.gid(), GroupCodec.ORIG_RESP, latestResponse)
+                        : g.origResponse();
+                g.setOriginal(reqBlob, respBlob);
+                if (latestResponse != null && latestResponse.length > 0) {
+                    Integer st = HttpBytes.statusCode(latestResponse);
+                    int len = HttpBytes.bodyLength(latestResponse);
+                    g.setOrigMeta(st, len);
+                    RoleResult orig = g.origResult();
+                    orig.setResponse(respBlob);
+                    orig.setStatus(st);
+                    orig.setLength(len);
+                    orig.setState(ResultState.DONE);
+                    orig.setError("");
+                }
+                // Also clear customRequest on origResult so e.requestOf() returns the updated origRequest
+                g.origResult().setCustomRequest(null);
+            } else {
+                Blob customBlob = e.storage.put(g.gid(), GroupCodec.reqName(targetRow), editedRequest);
+                targetRow.setCustomRequest(customBlob);
+                if (latestResponse != null && latestResponse.length > 0) {
+                    Blob respBlob = e.storage.put(g.gid(), GroupCodec.respName(targetRow), latestResponse);
+                    targetRow.setResponse(respBlob);
+                    targetRow.setStatus(HttpBytes.statusCode(latestResponse));
+                    targetRow.setLength(HttpBytes.bodyLength(latestResponse));
+                    targetRow.setState(ResultState.DONE);
+                    targetRow.setError("");
+                }
+            }
+        }
+        Audit.recalc(g);
+        e.touch(g);
+        e.changes.structure();
+        e.log("Đã lưu request đã sửa cho API #" + g.gid()
+                + (targetRow != null && !targetRow.original() ? " [" + targetRow.roleName() + "]"
+                        : " (tài khoản crawl; mọi vai trò dựng lại từ request này; khôi phục được bản lúc bắt)"),
+                g.gid());
+        return true;
+    }
+
+    /** V_9.3.1: put the crawl account's request back exactly as first captured (method, path, host, headers, body). */
+    boolean restoreCapturedRequest(ApiGroup g) {
+        if (g == null || !g.originalEdited()) {
+            return false;
+        }
+        byte[] captured = Blob.bytesOf(g.capturedRequest());
+        if (captured == null || captured.length == 0) {
+            return false;
+        }
+        synchronized (g) {
+            if (g.capturedService() != null) {
+                g.setService(g.capturedService());
+            }
+            String[] rl = Text.requestLine(captured);
+            if (rl != null) {
+                g.setMethod(rl[0]);
+                g.setPathAndUrl(rl[1], g.service().protocol() + "://" + g.service().hostLabel() + rl[1]);
+            }
+            g.setOriginal(e.storage.put(g.gid(), GroupCodec.ORIG_REQ, captured), g.origResponse());
+            g.origResult().setCustomRequest(null);
+            g.setCaptured(null, null);
+        }
+        Audit.recalc(g);
+        e.touch(g);
+        e.changes.structure();
+        e.log("Đã khôi phục request lúc bắt cho API #" + g.gid() + " (tài khoản crawl).", g.gid());
+        return true;
+    }
+
+    /**
+     * CRUD Create từ RequestComposerDialog: tạo một API Group mới hoàn toàn trong nhánh đích
+     * từ request đã chỉnh sửa (giữ nguyên API gốc ban đầu, bỏ qua dedup để bạn giữ song song cả 2 bản).
+     */
+    ApiGroup cloneApiFromComposer(
+            Service svc,
+            byte[] editedRequest,
+            byte[] latestResponse,
+            Integer targetBranchId,
+            String note) {
+        if (svc == null || editedRequest == null || editedRequest.length == 0) {
+            return null;
+        }
+        String[] rl = Text.requestLine(editedRequest);
+        if (rl == null) {
+            return null;
+        }
+        String url = svc.protocol() + "://" + svc.hostLabel() + rl[1];
+        int bid = targetBranchId != null ? targetBranchId : e.activeBranch().id();
+        String src = Text.blank(note) ? "Composer" : ("Composer (" + note.trim() + ")");
+        ApiGroup created = e.process(new Engine.Message(svc, editedRequest, latestResponse, url), src, false, bid);
+        if (created != null) {
+            e.log("Composer: Đã tạo API mới #" + created.gid() + " [" + created.method() + " " + created.path()
+                    + "] trong nhánh '" + created.branch() + "'.", created.gid());
+        }
+        return created;
+    }
+
+    /** Đẩy trực tiếp một Raw HTTP Request từ Composer sang Burp Repeater. */
+    void pushRawToRepeater(Service svc, byte[] rawRequest, String tabName) {
+        if (svc == null || rawRequest == null || rawRequest.length == 0) {
+            return;
+        }
+        String title = Text.blank(tabName) ? "JCrawl Composer" : tabName;
+        e.captureExec.execute(() -> {
+            try {
+                e.bridge.toRepeater(svc, rawRequest, title);
+                e.log("Composer: Đã đẩy request sang Burp Repeater (" + title + ").", null);
+            } catch (RuntimeException ex) {
+                e.log("Composer đẩy Repeater lỗi: " + ex, null);
+            }
+        });
+    }
+}
