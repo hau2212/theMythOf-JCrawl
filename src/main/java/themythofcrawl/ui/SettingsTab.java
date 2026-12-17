@@ -359,6 +359,9 @@ final class SettingsTab {
             relayoutSections();
         }));
         rightBtns.add(showAdvanced, 0);
+        // V_16.12 Tự kiểm tra: what JCrawl can check about itself in Burp, each line with how to fix it.
+        rightBtns.add(Ui.button("Tự kiểm tra", t -> Icons.shield(t.fg, 14),
+                "Kiểm cấu hình JCrawl trong Burp: lưu trữ, Logger++, Chặn, vai trò, server", () -> SelfCheckDialog.open(ui)), 1);
 
         content.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2));
         scroll = new JScrollPane(content);

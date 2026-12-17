@@ -516,6 +516,25 @@ final class RolesTab {
         dirty.setText("chưa lưu");
     }
 
+    /**
+     * V_16.12 Tự kiểm tra: names of the enabled roles whose JWT has expired or whose last Ping answered 401/403 (same
+     * rule as the "N hết hạn" chip). Names only, never a token.
+     */
+    List<String> expiredEnabledRoles() {
+        List<String> out = new java.util.ArrayList<>();
+        for (Role r : engine.roles().all()) {
+            if (!r.enabled()) {
+                continue;
+            }
+            JwtTtl ttl = jwtTtlOf(r);
+            Engine.ProbeResult pr = probeResults.get(r.name());
+            if ((ttl != null && ttl.expired) || (pr != null && pr.dead())) {
+                out.add(r.name());
+            }
+        }
+        return out;
+    }
+
     private record JwtTtl(boolean expired, long remainingSec) {
         String compactLabel() {
             if (expired) {

@@ -34,7 +34,8 @@ là beta, nên tên giữ hậu tố `_beta`.
 - **Lỗi** chuyển sang Hộp việc (đã có dòng "Lỗi đang mở" ở Tổng hợp; lỗi là việc cần xử lý).
 - Trang mới **Dự án > Đẩy lên server** gom: Danh sách đẩy (gom từ Burp history) và phần "Tự đẩy đang hỏi" (trước là
   trang Chờ đẩy lên server). Phần "Tự đẩy đang hỏi" chỉ hiện khi Tự đẩy đang bật hoặc có request đang hỏi.
-- Kết quả: 12 trang còn 9, không trang nào có 2 lớp chuyển chồng nhau ở phần đầu.
+- Kết quả: 12 trang còn 10 (kế hoạch ban đầu ghi 9; Cài đặt vẫn là một trang có 2 thẻ Cấu hình / Hoạt động), không trang
+  nào có 2 lớp chuyển chồng nhau ở phần đầu.
 - Mọi lối tắt cũ vẫn chạy: Ctrl+1..5 (khu), Ctrl+K (lệnh), chip trên thanh trên, nút ở Tổng hợp, menu chuột phải.
   Alt+1..9 trỏ tới các trang theo thứ tự mới; bảng lệnh Ctrl+K ghi phím mới.
 - `selectTab` tìm trang ở mọi lớp (thẻ lồng, trang gộp), nên các lệnh "mở trang X" cũ vẫn đúng.
@@ -68,12 +69,14 @@ là beta, nên tên giữ hậu tố `_beta`.
 
 ## D. Tách `Engine` (không đổi hành vi)
 
-Tách 3 khối ra lớp riêng trong `app/`; `Engine` giữ nguyên mọi phương thức public (gọi sang lớp mới), nên UI, Burp
+Tách khối ra lớp riêng trong `app/`; `Engine` giữ nguyên mọi phương thức public (gọi sang lớp mới), nên UI, Burp
 và test không phải đổi:
 
-- `HeldGate`: Cổng chặn Proxy và gửi request đang chặn (Scope, đường đi, cảnh báo Logger++).
-- `RequestComposer`: Live Request Composer.
-- `PushTap`: phần "Tự đẩy lên server".
+- `HeldGate`: Cổng chặn Proxy và gửi request đang chặn (Scope, đường đi, cảnh báo Logger++), kèm hai "tap" đọc
+  request Proxy / request đã gửi cho phần Tự đẩy (kế hoạch ban đầu tách riêng `PushTap`; nhỏ nên gộp vào đây).
+- `RequestComposer`: Live Request Composer (gửi tay, cập nhật / khôi phục / nhân bản API, đẩy sang Repeater).
+
+Kết quả: `Engine.java` 5.444 dòng còn 5.125.
 
 Khóa dùng chung vẫn là chính `Engine` (giữ nguyên thứ tự khóa). Toàn bộ test cũ phải qua mà không sửa.
 
@@ -86,10 +89,10 @@ Khóa dùng chung vẫn là chính `Engine` (giữ nguyên thứ tự khóa). To
 
 ## Test
 
-- `V1612NavTest`: 9 trang đúng khu, khu Thu thập một trang, 3 cách xem chuyển đúng, `selectTab` mở được mọi trang
+- `V1612NavTest`: 10 trang đúng khu, khu Thu thập một trang, 3 cách xem chuyển đúng, `selectTab` mở được mọi trang
   cũ (API, Theo thời gian, Lỗi, Danh sách đẩy, Chờ đẩy), Alt+1..9 khớp bảng lệnh.
-- `V1612SettingsTest`: mặc định ẩn tùy chọn nâng cao, bật ô thì hiện, tìm kiếm thấy tùy chọn nâng cao, lưu / nạp
+- Cài đặt (nằm trong `V1612NavTest`): mặc định ẩn tùy chọn nâng cao, bật ô thì hiện, tìm kiếm thấy tùy chọn nâng cao, lưu / nạp
   không đổi giá trị.
 - `V1612SelfCheckTest`: từng mục Đạt / Cần xem / Lỗi với cấu hình giả, không có token trong kết quả.
 - `V1612EngineSplitTest`: `Engine` gọi đúng lớp mới; toàn bộ test cũ qua.
-- Test phát hành: `beta` không pre-release, `alpha` / `rc` có.
+- `V1612ReleaseTest`: `beta` không pre-release, `alpha` / `rc` có; README ngắn và trỏ tới CHANGELOG / BURP_CHECKLIST.

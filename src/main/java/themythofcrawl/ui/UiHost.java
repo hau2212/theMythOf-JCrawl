@@ -24,4 +24,9 @@ public interface UiHost {
 
     /** Burp's project name (workspaces are grouped by it). */
     String projectName();
+
+    /** V_16.12 Tự kiểm tra: Burp's name and version, null outside Burp (tests, UI preview). */
+    default String burpVersion() {
+        return null;
+    }
 }

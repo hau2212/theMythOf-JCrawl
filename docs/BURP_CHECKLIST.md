@@ -1,0 +1,36 @@
+# Kiểm tra trong Burp thật
+
+Test tự động (`./gradlew build`) chạy ngoài Burp với Burp giả. Chúng không chứng minh được những gì chỉ Burp thật làm: Proxy giữ
+request, Logger++ ghi hay không, menu chuột phải, nạp và gỡ extension. Danh sách này kiểm phần đó, khoảng 15 phút, mỗi khi có
+bản mới và trước khi dùng cho dự án thật.
+
+**Dùng web thử của bạn hoặc một web lab, không dùng hệ thống của khách.** Mỗi bước ghi Đạt / Không đạt; bước không đạt thì
+chép kết quả Tự kiểm tra (bước 2) và dòng Nhật ký liên quan khi báo lỗi.
+
+Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Logger++ đã cài và tích Log From **Extender** (bản mới gọi là
+**Extensions**). Một tài khoản test đăng nhập được.
+
+| # | Làm gì | Kết quả đúng | Kết quả |
+|---|---|---|---|
+| 1 | Extensions > Installed > Add > Java > chọn `theMythOf-JCrawl_V_<bản>.jar` | Tab `theMythOf-JCrawl` hiện ra. Output ghi phiên bản đúng, Errors trống | |
+| 2 | Cài đặt > **Tự kiểm tra** | Dòng Burp ghi đúng phiên bản Burp; Lưu trữ "Đạt" với thư mục cạnh file jar. Chép kết quả lại | |
+| 3 | Thêm host web thử vào Target > Scope. Chọn nhánh, bật **Bắt request**, mở 2-3 trang | API hiện ở Thu thập, đúng nhánh đã chọn. Đổi 3 cách xem (Theo nhánh / Theo thời gian / Bảng API) đều thấy cùng API | |
+| 4 | Tắt Bắt request, tải lại trang | Không thêm API mới | |
+| 5 | Phân quyền > Vai trò: thêm 1 vai trò với cookie / token của tài khoản test, bật nó. Chọn 1 API GET, `Ctrl+Enter` | Có kết quả theo vai trò (mã HTTP), Ma trận cập nhật. Logger++ thấy các request này (tool Extensions) | |
+| 6 | Bật **Chặn** (Hỏi trước, POST). Trên trình duyệt bấm 1 nút gửi POST | Trình duyệt đợi. Request hiện trong hàng chờ. Tự kiểm tra (mở lại) ghi "1 request đang chờ duyệt" | |
+| 7 | Bấm **Gửi lên Server** cho request đó | Trình duyệt nhận phản hồi. Nhật ký ghi "ĐÃ GỬI LÊN SERVER ... qua Burp". **Logger++ thấy đúng request đó** | |
+| 8 | Bỏ host khỏi Target > Scope. Bật Logger++ "In scope items only". Lặp lại bước 6-7 | Trước khi gửi, JCrawl hỏi: Thêm vào Scope rồi gửi / Gửi luôn / Thôi. Chọn "Thêm vào Scope rồi gửi": host trở lại Scope và Logger++ thấy request | |
+| 9 | Lặp lại bước 6, lần này bấm **Hủy (Drop)** | Request không tới server (Logger++ không có, web không đổi) | |
+| 10 | Đặt "Chờ duyệt tối đa" = 1 phút. Lặp lại bước 6 và không bấm gì | Sau 1 phút trình duyệt được trả lời; request được giữ trên cây, KHÔNG gửi tới server | |
+| 11 | Proxy > HTTP history: chọn 3 request, chuột phải > **theMythOf-JCrawl: Thêm vào Danh sách đẩy** | Dự án > Đẩy lên server có 3 dòng; xem được request / response; sửa ghi chú, xóa 1 dòng được | |
+| 12 | **Xuất file cho Logger++**, nạp file đó vào Logger++ | Logger++ hiện đúng các request trong danh sách. Web thử không nhận thêm request nào (không gửi lại) | |
+| 13 | Cài đặt: tích / bỏ "Hiện tùy chọn nâng cao"; gõ "Repeater" vào ô tìm | Bỏ tích thì chỉ còn tùy chọn cơ bản; gõ tìm thì hiện cả dòng nâng cao khớp. Áp dụng không đổi giá trị nào | |
+| 14 | `Ctrl+1..5`, `Alt+1..9`, `Ctrl+K` gõ "tự kiểm tra" | Đúng khu vực / trang như README; lệnh mở được Tự kiểm tra | |
+| 15 | Đóng Burp và mở lại cùng project | Workspace mở lại, API và vai trò còn nguyên | |
+| 16 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
+
+Ghi chú
+
+- Bước 5, 7 và 12 là ba đường mà Logger++ hay "không thấy": gửi theo vai trò, request đang chặn, và request đã xảy ra. Nếu
+  Logger++ không thấy, xem mục "Logger++ không thấy request" trong README trước khi báo lỗi.
+- Kết quả từng lần chạy có thể ghi thẳng vào cột cuối và lưu lại cùng phiên bản đã thử.

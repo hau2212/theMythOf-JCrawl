@@ -78,4 +78,16 @@ final class MontoyaUiHost implements UiHost {
             return "Burp project";
         }
     }
+
+    /** V_16.12 Tự kiểm tra: Burp edition and version as Burp words it. */
+    @Override
+    public String burpVersion() {
+        try {
+            burp.api.montoya.core.Version v = api.burpSuite().version();
+            String s = v.toString();
+            return s == null || s.isBlank() ? v.name() : s;
+        } catch (RuntimeException e) {
+            return "(không đọc được phiên bản)";
+        }
+    }
 }

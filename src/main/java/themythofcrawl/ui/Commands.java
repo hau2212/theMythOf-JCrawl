@@ -85,6 +85,8 @@ final class Commands {
         l.add(new Command("Đẩy lên server", "Dự án > Đẩy lên server: Danh sách đẩy và Tự đẩy đang hỏi",
                 "day len server push list danh sach day logger", "Alt+9", () -> ui.selectTab(ui.pushPage.panel)));
         l.add(new Command("Cấu hình", "Cài đặt > Cấu hình", "settings cau hinh", null, () -> ui.selectTab(ui.settings.panel)));
+        l.add(new Command("Tự kiểm tra", "Kiểm cấu hình JCrawl trong Burp, mỗi dòng kèm cách sửa",
+                "tu kiem tra self check chan doan logger scope loi", null, () -> SelfCheckDialog.open(ui)));
         l.add(new Command("Nhật ký", "Cài đặt > Hoạt động", "log hoat dong nhat ky", null, () -> ui.selectTab(ui.log.panel)));
         l.add(new Command("Mở bản web (beta)", "WCrawl trong trình duyệt (127.0.0.1, chỉ máy này)", "web wcrawl trinh duyet browser beta",
                 null, ui::openWeb));

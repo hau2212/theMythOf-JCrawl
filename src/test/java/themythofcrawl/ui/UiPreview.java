@@ -288,6 +288,17 @@ public final class UiPreview {
             shot(fr[0], out.resolve("only_pushlist.png").toFile());
             System.exit(0);
         }
+        if ("selfcheck".equals(only)) {
+            // V_16.12 Tự kiểm tra window on the preview data (not in Burp, so the Burp line is "Cần xem")
+            SwingUtilities.invokeLater(() -> SelfCheckDialog.open(ui[0]));
+            Thread.sleep(1800);
+            for (java.awt.Window w : java.awt.Window.getWindows()) {
+                if (w instanceof javax.swing.JDialog d && d.isVisible()) {
+                    shotWindow(d, out.resolve("only_selfcheck.png").toFile());
+                }
+            }
+            System.exit(0);
+        }
         if ("trackdlg".equals(only)) {
             SwingUtilities.invokeLater(() -> TrackingDialog.open(ui[0], ui[0].tracking));
             Thread.sleep(1500);

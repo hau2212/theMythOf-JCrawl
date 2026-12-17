@@ -104,15 +104,15 @@ final class V36RealtimeInterceptTest {
         try (InputStream in = Files.newInputStream(Path.of("version.properties"))) {
             props.load(in);
         }
-        // V_15.12_beta: features + fixes on 15.11 -> MINOR 12; the web UI is still beta
-        assertEquals("15", props.getProperty("major"));
+        // V_16.12_beta: Engine split (architecture) on 15.12 -> MAJOR 16, MINOR kept; the web UI is still beta
+        assertEquals("16", props.getProperty("major"));
         assertEquals("12", props.getProperty("minor"));
         assertEquals("beta", props.getProperty("channel"));
-        assertEquals("V_15.12_beta", props.getProperty("releaseTag"));
-        assertEquals("15.12-beta", props.getProperty("versionName"));
-        assertEquals("theMythOf-JCrawl_V_15.12_beta.jar", props.getProperty("jarName"));
-        assertEquals("15.12-beta", Extension.VERSION);
-        assertEquals("15.12-beta", Diagnostics.VERSION);
+        assertEquals("V_16.12_beta", props.getProperty("releaseTag"));
+        assertEquals("16.12-beta", props.getProperty("versionName"));
+        assertEquals("theMythOf-JCrawl_V_16.12_beta.jar", props.getProperty("jarName"));
+        assertEquals("16.12-beta", Extension.VERSION);
+        assertEquals("16.12-beta", Diagnostics.VERSION);
 
         String wf = Files.readString(Path.of(".github/workflows/build.yml"), StandardCharsets.UTF_8);
         assertTrue(wf.contains("IMMUTABLE GUARD"), "CI workflow must preserve immutable release guard");

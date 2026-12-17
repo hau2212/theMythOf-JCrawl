@@ -86,17 +86,18 @@ jobs:
           ## theMythOf-JCrawl \`${TAG}\` (${CHANNEL})
 
           > Phát hành **bất biến (immutable)** từ commit \`${GITHUB_SHA:0:7}\`. Mọi bản phát hành trước đó được giữ nguyên tuyệt đối, không chỉnh sửa hay ghi đè.
-          > Theo \`VERSIONING.md\`: thêm tính năng và sửa lỗi trên nền 15.11 -> **\`V_15.12_beta\`** (bản web vẫn là beta).
+          > Theo \`VERSIONING.md\`: tách Engine (kiến trúc) trên nền 15.12 -> **\`V_16.12_beta\`** (tăng MAJOR, giữ MINOR; bản web vẫn là beta).
 
-          ### Điểm mới trong \`${TAG}\`
+          ### Bản ổn định: không thêm tính năng, làm cái đang có dễ dùng và dễ kiểm hơn
 
-          1. **Logger++ thấy request đã chặn:** trước khi "Gửi lên Server", nếu URL nằm ngoài Target Scope của Burp (Logger++ tích "In scope items only" sẽ bỏ qua), JCrawl hỏi: Thêm vào Scope rồi gửi / Gửi luôn / Thôi. Nhật ký và thông báo nói rõ request đi đường nào. Tùy chọn mới: gửi xong đẩy luôn bản đó lên server theo dõi (không phụ thuộc Logger++).
-          2. **Danh sách đẩy:** chuột phải request đã xảy ra trong Burp (HTTP history, Logger, Repeater...) > **JCrawl: Thêm vào Danh sách đẩy**. Gom dần, sửa ở Hộp việc > Danh sách đẩy (xem request / response, lên / xuống, ghi chú, bỏ trùng, xóa), rồi **Xuất file cho Logger++** hoặc **Đẩy lên server ngay**. Không gửi lại gì tới web.
-          3. **Cây mới:** màu nhánh tô ngang cả hàng qua mọi cột (hàng nhánh đậm, hàng API nhạt), cột **Excel** riêng thẳng hàng, hàng nhánh gọn (chỉ việc cần xem mới là ô màu).
-          4. **Thanh trên gọn hơn:** có nhãn "Bắt request" / "Gửi theo vai trò", tên nhánh đang crawl đọc được đầy đủ; thanh công cụ Cây dùng nút icon cho Mở hết / Thu hết / Tập trung / Cửa sổ riêng.
-          5. Không bao giờ thêm gì vào request gửi tới web (bỏ hẳn đoạn mã cũ có thể thêm header đánh dấu).
+          1. **Ít trang hơn, một tầng chuyển:** 12 trang còn 10. **Thu thập** là một trang với 3 cách xem (Theo nhánh / Theo thời gian / Bảng API). **Đẩy lên server** gộp Danh sách đẩy và Tự đẩy đang hỏi. Alt+1..9 theo đúng thứ tự thanh bên.
+          2. **Cài đặt Cơ bản / Nâng cao:** mặc định chỉ hiện các tùy chọn hay dùng; tích "Hiện tùy chọn nâng cao" (hoặc gõ tìm) để thấy phần còn lại. Không đổi giá trị nào.
+          3. **Tự kiểm tra** (Cài đặt, hoặc Ctrl+K): JCrawl tự kiểm lưu trữ, đường gửi Logger++, host ngoài Target Scope, Chặn Proxy, token vai trò hết hạn, server theo dõi; mỗi dòng Đạt / Cần xem / Lỗi kèm cách sửa. Không gửi gì tới web đang test, không hiện token.
+          4. **Tách Engine** thành phần nhỏ (cổng chặn, soạn request) mà không đổi hành vi; test giữ nguyên.
+          5. **Danh sách kiểm tra trong Burp:** \`docs/BURP_CHECKLIST.md\` (các bước tự chạy trong Burp thật). README rút gọn; lịch sử phiên bản ở \`docs/CHANGELOG.md\`.
+          6. Từ bản này, bản \`_beta\` hiện ở mục **Latest** trên GitHub (không còn đánh dấu pre-release).
 
-          Tải file \`${JAR}\` rồi nạp vào Burp (\`Extensions > Installed > Add > Java\`).
+          Tải file \`${JAR}\` rồi nạp vào Burp (\`Extensions > Installed > Add > Java\`). Sau khi nạp: Cài đặt > **Tự kiểm tra**.
           EOF
 
           git config user.name "github-actions[bot]"
@@ -104,8 +105,10 @@ jobs:
           git tag -a "$TAG" "$GITHUB_SHA" -m "Release $TAG ($VER)"
           git push origin "refs/tags/$TAG"
 
-          PRERELEASE_FLAG=""
-          if [ "$CHANNEL" = "beta" ] || [ "$CHANNEL" = "alpha" ] || [ "$CHANNEL" = "rc" ]; then
+          # V_16.12: "beta" is the normal channel of this project (the web UI is beta), so it is a full release and shows as
+          # Latest. Only alpha / rc are pre-releases.
+          PRERELEASE_FLAG="--latest"
+          if [ "$CHANNEL" = "alpha" ] || [ "$CHANNEL" = "rc" ]; then
             PRERELEASE_FLAG="--prerelease"
           fi
 
