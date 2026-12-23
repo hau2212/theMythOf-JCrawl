@@ -1,10 +1,10 @@
-# V_16.13 trở đi: tự chọn nội dung file xuất, file tổng, STT, thay API từ Burp history, chọn mục trong Danh sách đẩy
+# V_16.13 trở đi: giao diện dễ nhìn hơn (cây, thanh trên, menu), tự chọn nội dung file xuất, file tổng, STT, thay API từ Burp history, chọn mục trong Danh sách đẩy
 
 > **Bản nháp, sẽ bổ sung liên tục, chưa phải bản cuối.** Chưa code gì. Mỗi lần bổ sung ghi vào mục "Nhật ký bổ sung"
 > ở cuối file.
 
-Nền: V_16.12_beta. Đây là tính năng mới, nên theo `VERSIONING.md` tăng MINOR. Việc nhiều, đề xuất chia 3 bản
-(V_16.13, V_16.14, V_16.15, xem mục "Thứ tự làm"). Tên bản vẫn có hậu tố `_beta`.
+Nền: V_16.12_beta. Đây là tính năng mới, nên theo `VERSIONING.md` tăng MINOR. Việc nhiều, đề xuất chia 4 bản
+(V_16.13 đến V_16.16, xem mục "Thứ tự làm"). Tên bản vẫn có hậu tố `_beta`.
 
 Ví dụ trong file này là dữ liệu giả (`GET /api/v1/orders/{id}`, tài khoản A / B, người test `tester1`). Không ghi host,
 đường dẫn hay tên người của dự án thật vào repo.
@@ -20,6 +20,15 @@ Ví dụ trong file này là dữ liệu giả (`GET /api/v1/orders/{id}`, tài 
 5. Ở mỗi API trong tool: **mở các request tương ứng trong Burp HTTP history**, chọn một cái để **thay** API đang lỗi
    (ví dụ API crawl được bị 400, chọn bản 200 trong history; có thể khác tham số, thậm chí API khác hẳn).
 6. **Danh sách đẩy**: thêm ô chọn ở từng dòng. Lỡ thêm nhầm thì bỏ chọn, không phải xóa.
+
+Bổ sung 23/12/2026:
+
+7. **Cây**: đang khó nhìn. Nhánh cha và con có thêm **ngăn màu dọc kết hợp ngang**; chỉnh **khoảng cách dòng** giữa nhánh
+   và API để phân biệt được.
+8. **Thanh trên**: thiết kế lại toàn bộ cho đồng đều. Hiện cái nhỏ cái lớn, khó đọc, khó hiểu.
+9. **Menu chuột phải của nhánh** đang bị kéo dài gần hết màn hình.
+10. **Menu của extension trong Burp history**: thiết kế lại luôn.
+11. Chia **theo cụm chức năng, có màu**, để dễ nhìn hơn.
 
 ## Hiện trạng (đọc code V_16.12)
 
@@ -265,32 +274,202 @@ Trong cùng hạng: 2xx lên trước, mới hơn lên trước. Có ô "Chỉ 2
 - Tùy chọn: đẩy xong thì tự bỏ chọn và ghi "Đã đẩy lúc 10:05" để không đẩy trùng (server chỉ thêm bản ghi mới, đẩy 2
   lần là ra 2 bản).
 
+## G. Cây: ngăn màu dọc + ngang, khoảng cách dòng
+
+![Cây, phương án 1](images/v16_13_cay_theo_cum.png)
+
+### G1. Vì sao đang khó nhìn
+
+- **Màu đang theo loại icon, không theo chức năng** (`treeColorSource = ICON`): mọi `button` màu cam, mọi `icon` màu tím.
+  Hai nhánh không liên quan vẫn cùng màu, còn cha và con lại khác màu.
+- **Chỉ có một vạch dọc** ở mép trái, mang màu của nhánh gần nhất (`BranchColorPainter.colouredIndex`). Nhìn một API sâu
+  6 cấp không thấy được nó nằm trong những nhánh nào.
+- **Dải ngang tô từ mép trái (x = 0)** cho mọi cấp, nên cha và con thành các sọc bằng nhau.
+- **Mọi dòng cao 24 px** (`Theme.ROW_TREE`), không có khoảng hở giữa hai nhánh.
+- Nhãn "cần xem" màu cam nằm trên dòng cam nên bị chìm.
+- Chuỗi nhánh chỉ có một con (A > B > C > D cùng "37 API") chiếm 4 dòng mà không cho thêm thông tin.
+
+### G2. Cách vẽ mới
+
+- **Vạch dọc theo từng cấp cha**: mỗi nhánh có một vạch 4 px ở đầu chỗ thụt vào của nó, chạy từ dòng nhánh xuống hết API
+  và nhánh con cuối cùng. Đếm số vạch là biết API nằm trong mấy lớp.
+- **Dải ngang chỉ ở dòng nhánh**, bắt đầu từ vạch dọc của chính nhánh đó tới hết hàng. Nhánh càng sâu tô càng nhạt.
+- **Dòng API nền trắng**, chỉ có vạch dọc đi qua và một đường kẻ mảnh phía dưới. Nhìn là phân biệt được nhánh với API.
+- **Khoảng cách dòng** (số đề xuất, tính theo cỡ chữ 13):
+
+  | Dòng | Cao | Khoảng hở phía trên |
+  |---|---|---|
+  | Nhánh cấp 1, 2 (cụm chức năng) | 32 px, chữ to hơn một chút | 8 px |
+  | Nhánh con | 29 px | 4 px |
+  | API, vai trò | 25 px | 0 |
+
+  Cài đặt "Khoảng cách dòng": **Gọn / Vừa (mặc định) / Thoáng**.
+- **Gộp chuỗi nhánh một con**: nhánh không có API riêng và chỉ có đúng một nhánh con thì viết chung một dòng
+  (`button "Thanh toán" > switch "Giao nhanh" > button "Đặt hàng"`). Bật / tắt được. Dữ liệu và đường dẫn không đổi, chuột
+  phải vào phần nào thì thao tác trên nhánh đó.
+- **Màu**: hai phương án, cùng cách kẻ, chỉ khác cách chọn màu.
+  - **Phương án 1 (đề xuất): mỗi cụm chức năng một màu.** Nhánh con dùng cùng màu với cụm, đậm nhạt xen kẽ. Cụm mặc
+    định là cấp ngay dưới nhánh gốc, đổi được cấp trong Cài đặt.
+  - **Phương án 2: mỗi cấp một màu** (hình `images/v16_13_cay_theo_cap.png`). Cha và con khác màu rõ hơn, nhưng hai cụm
+    khác nhau lại cùng màu.
+  - Cách "theo màu icon" hiện tại vẫn giữ trong Cài đặt. Màu người dùng tự chọn cho nhánh luôn được ưu tiên.
+- Màu tự gán cho cụm **không dùng cam, vàng, đỏ**: ba màu này để dành cho "cần xem" và lỗi.
+- Áp dụng cho cả 3 cách xem của Thu thập: cây ở **Theo nhánh** và **Theo thời gian**, cây lọc trong **Bảng API**. Dòng của
+  Bảng API có vạch màu của cụm ở đầu dòng.
+
+### G3. Lưu ý khi làm
+
+- V_12.9 từng phải bỏ phần vẽ trong chỗ thụt vào vì **đè lên mũi tên mở / đóng** của giao diện Burp. Lần này phải đo mũi
+  tên thật (`Tree.expandedIcon`) rồi đặt lại độ thụt (`BasicTreeUI.setLeftChildIndent`) để vạch và mũi tên có chỗ riêng.
+  Đặt lại sau mỗi lần Burp đổi giao diện. `TreeColumns.nodeX` đã đọc độ thụt thật nên các cột vẫn thẳng hàng.
+- Tắt đường nối của cây (`JTree.paintLines`) khi có vạch dọc, để không có hai loại đường kẻ.
+- Dòng cao thấp khác nhau cần `setRowHeight(0)`: Swing hỏi chiều cao từng dòng qua bộ vẽ. `TreeRenderer` phải trả chiều
+  cao theo loại dòng mà không dựng cả dòng. Các chỗ đang coi chiều cao là số dương cố định phải sửa theo:
+  `ThemedTree.updateUI`, `TreeColumns.refresh`, `TreeRenderer`.
+- Đo bằng `Bench` với cây 5.000 dòng. Nếu chậm thấy rõ thì giữ một chiều cao cố định và tạo khoảng hở bằng cách vẽ dải
+  ngang thấp hơn dòng.
+
+## H. Menu chuột phải của nhánh
+
+![Menu nhánh và menu trong Burp history](images/v16_13_menu.png)
+
+Nguyên nhân kéo dài: `TreeMenus` ghép **cả đường dẫn nhánh** vào 9 trong 18 dòng, 4 dòng khác ghép tên nhánh. Tên nhánh vốn
+đã có dấu ngoặc kép nên hiện thành `""Tên""`.
+
+- **Tên nhánh chỉ ghi một lần** ở đầu menu: tên, đường dẫn rút gọn (tối đa 60 ký tự, giữ phần cuối), số API. Rê chuột thấy
+  đường dẫn đầy đủ. Các dòng bên dưới không nhắc lại tên.
+- Menu rộng tối đa khoảng 360 px, 18 dòng còn 10, chia cụm có màu (mục K), menu con chỉ một lớp.
+- **Không bỏ chức năng nào:**
+
+| Hiện tại | Chỗ mới |
+|---|---|
+| Tập trung vào nhánh; Đặt làm đích | giữ ở ngoài (cụm Xem) |
+| Gửi cả nhánh | giữ ở ngoài (cụm Gửi) |
+| Đẩy / Gửi có chọn vai trò; Đẩy sang Burp Repeater | Gửi cách khác |
+| Xác nhận vị trí; Thêm mục con | giữ ở ngoài (cụm Sắp xếp) |
+| Đổi tên; Đổi loại & Icon; Màu nhánh; Chuyển API sang đường dẫn khác; Đưa API về vị trí trước | Sửa nhánh |
+| Bật / Tắt vai trò; Bật Chặn chờ duyệt; Luật cho nhánh | Vai trò và luật |
+| Copy path nhánh; Copy STT + Path | Chép |
+| Xóa nhánh | giữ ở ngoài, cuối menu, màu đỏ |
+
+- Luật chung cho **mọi menu** của JCrawl (nhánh đích, API, vai trò, request đang chờ...): không ghép đường dẫn vào chữ của
+  dòng menu. Có test quét mọi menu.
+
+## I. Thiết kế lại thanh trên
+
+![Thanh trên](images/v16_13_thanh_tren.png)
+
+### I1. Vì sao đang rối
+
+- Hàng 1 ép cao 24 px, hàng 2 (Gửi mục chọn, Thao tác...) dùng cỡ mặc định nên to hơn.
+- Có 5 kiểu nút khác nhau cạnh nhau: nền đậm, viền xanh, nhãn xám, icon trơn, công tắc.
+- **Đường dẫn nhánh hiện 3 lần** (nhánh đích ở hàng 1, mục đang chọn ở hàng 2, dòng chữ "Nhánh đang crawl") mà lần nào cũng
+  bị cắt (`"The...`, `but...`), vì ô nhánh cố định 64 px và nút workspace tối đa 96 px.
+- Cửa sổ hẹp thì hàng 2 xuống thành 3 dòng. Tên của công tắc ("Bắt request", "Gửi theo vai trò") bị ẩn, chỉ còn chữ "Tắt",
+  "Bắt" nên không biết đang tắt cái gì.
+
+### I2. Thiết kế mới
+
+- **Một chiều cao cho mọi nút** (30 px ở cỡ chữ 13), một cỡ chữ, một khoảng cách (8 px), dùng cho cả hai hàng. Đặt thành số
+  chung trong `Theme`, không ghi số riêng ở từng nút.
+- Hàng 1 chia cụm, mỗi cụm có **tên và màu ở đầu**:
+
+  | Cụm | Có gì |
+  |---|---|
+  | Bắt | Tắt / Đang bắt |
+  | Gửi vai trò | Không gửi / Tự gửi |
+  | Chặn | công tắc, bấm vào tên để mở thiết lập |
+  | Nhánh đích | tên nhánh cuối **luôn hiện đủ**, phần cha rút gọn; mũi tên để đổi, dấu cộng để thêm mục con |
+  | Bên phải | số API, số việc cần xử lý, tìm, dự án, Menu |
+
+- Kiểu hiện nút, tách cửa sổ, tùy chọn nhanh gộp vào **Menu**. Các nhãn chỉ hiện khi cần (round, Gửi riêng) giữ nguyên.
+- Hàng 2 chỉ còn việc của trang: cách xem, mở hết / thu hết / tập trung, Crawl bằng, **Gửi N mục chọn** (ghi rõ số), Thao tác.
+- Đường dẫn đầy đủ của mục đang chọn chuyển xuống **thanh trạng thái dưới cùng**, bấm để chép.
+- Khi hẹp: ẩn dần theo thứ tự (đường dẫn cha, tên workspace, số API, rồi chữ của Crawl bằng), **không xuống dòng**. Tên cụm
+  không bị ẩn; hẹp quá thì cả cụm vào Menu.
+- Các trang khác (Phân quyền, Hộp việc, Dự án, Cài đặt) dùng cùng chiều cao và kiểu nút cho hàng 2.
+
+## J. Menu của JCrawl trong Burp history
+
+Hiện trạng (`burp/CloneMenuProvider`): 6 dòng ngang hàng, dòng nào cũng lặp "theMythOf-JCrawl:", 2 dòng ghép cả đường dẫn
+nhánh, lẫn tiếng Anh ("Clone to NEW Group Path...", "apply capture filters + dedup", "message(s)").
+
+- **Một mục cha "theMythOf-JCrawl"**, bên trong 3 cụm có màu, toàn tiếng Việt (hình ở mục H):
+
+| Cụm | Dòng mới | Thay cho |
+|---|---|---|
+| Đưa vào cây | Thêm vào nhánh đích | Clone to '...' |
+| | Thêm vào nhánh đích, lọc như khi bắt | Clone to '...' (apply capture filters + dedup) |
+| | Thêm vào nhánh khác... (hộp chọn nhánh có tìm kiếm, không phải gõ đường dẫn) | Clone to NEW Group Path... |
+| Thay thế | Thay cho API đang lỗi... (mục E, hiện khi E làm xong) | mới |
+| Đẩy lên server | Thêm vào Danh sách đẩy (đang có N) | như cũ |
+| | Đưa sang Logger++... | Đưa bản gốc sang Logger++ |
+| | Đẩy lên server ngay... | như cũ |
+
+- Đầu menu ghi số request đang chọn và tên nhánh đích.
+- Cụm "Đẩy lên server" có một dòng chú thích chung **"Không gửi lại request tới site"** thay vì lặp ở từng dòng.
+- Request chưa có response: các dòng đẩy hiện mờ kèm lý do, thay vì biến mất.
+- Cần thử trong Burp thật: Burp có tự gom các dòng của extension vào một mục mang tên extension hay không. Nếu có thì bỏ mục
+  cha của JCrawl để không bị hai lớp trùng tên. Thử cả icon màu ở giao diện sáng và tối.
+
+## K. Màu theo cụm chức năng (dùng chung)
+
+Cùng một loại việc thì cùng màu ở menu nhánh, thanh trên và menu trong Burp:
+
+| Cụm | Màu | Ví dụ |
+|---|---|---|
+| Xem, chọn nhánh đích | xanh dương | Tập trung, Đặt làm nhánh đích |
+| Gửi tới site | cam | Gửi cả nhánh, Gửi vai trò |
+| Sắp xếp cây | xanh lá | Xác nhận vị trí, Sửa nhánh, Thêm vào nhánh |
+| Đẩy lên server, Logger++ | xanh ngọc | Danh sách đẩy |
+| Vai trò, chặn, luật | vàng | Chặn, Luật cho nhánh |
+| Thay thế, phiên bản | tím | Thay cho API đang lỗi |
+| Xóa; đang bắt | đỏ | Xóa nhánh, Đang bắt |
+| Chép, việc phụ | xám | Chép |
+
+- Màu chỉ nằm ở icon và vạch đầu dòng, chữ vẫn màu thường. Luôn đi kèm icon, chữ và đường ngăn cụm, nên không phân biệt
+  được màu vẫn dùng được.
+- Khai báo một chỗ trong `Theme` (tên theo cụm, không theo màu). Kiểm độ tương phản sáng / tối bằng `ThemeContrastTest`.
+
 ## Thứ tự làm (đề xuất, chờ chốt)
 
 | Bản | Nội dung | Vì sao |
 |---|---|---|
-| V_16.13 | F (ô chọn Danh sách đẩy), E (thay API từ history), D (STT cố định) | Việc nhỏ, độc lập, sửa ngay các ô lỗi trong Excel hiện tại |
-| V_16.14 | A1 đến A5 (mô hình xuất, màn thiết kế, VI / EN, bổ sung `Xlsx`), B (file Hỏi đáp gửi khách) | Lõi mới; làm trước cho sổ dự án và Hỏi đáp |
-| V_16.15 | Chuyển mọi nút xuất còn lại sang mô hình mới, C (file tổng, file lẻ, bộ xuất), mẫu chung cả nhóm | Nhiều chỗ chạm, cần test golden cho từng nút |
+| V_16.13 | G, H, I, J, K (cây, menu nhánh, thanh trên, menu trong Burp, màu theo cụm), F (ô chọn Danh sách đẩy) | Dùng hằng ngày, không đụng dữ liệu đã lưu |
+| V_16.14 | E (thay API từ history), D (STT cố định) | Sửa các ô lỗi trong Excel; menu ở J đã có sẵn chỗ cho E |
+| V_16.15 | A1 đến A5 (mô hình xuất, màn thiết kế, VI / EN, bổ sung `Xlsx`), B (file Hỏi đáp gửi khách) | Lõi mới; làm trước cho sổ dự án và Hỏi đáp |
+| V_16.16 | Chuyển mọi nút xuất còn lại sang mô hình mới, C (file tổng, file lẻ, bộ xuất), mẫu chung cả nhóm | Nhiều chỗ chạm, cần test golden cho từng nút |
 
 ## Test (đặt tên theo bản)
 
+- `V1613TreeLanesTest`: số vạch dọc của một dòng bằng số nhánh cha; vạch không đè mũi tên ở nhiều giao diện và cỡ chữ; dòng
+  API không có dải ngang; màu tự gán không dùng cam, vàng, đỏ; màu người dùng chọn được ưu tiên.
+- `V1613TreeSpacingTest`: chiều cao theo loại dòng ở 3 mức Gọn / Vừa / Thoáng; cột vẫn thẳng hàng; đổi giao diện không mất.
+- `V1613ChainTest`: chỉ gộp nhánh không có API riêng và có đúng một con; đường dẫn dữ liệu không đổi.
+- `V1613MenuTest`: không dòng menu nào chứa đường dẫn nhánh; đủ 18 chức năng cũ; menu con chỉ một lớp; menu trong Burp không
+  còn chữ tiếng Anh cũ.
+- `V1613HeaderTest`: mọi nút của hai hàng cùng chiều cao; ở các độ rộng 1000 đến 1920 px không xuống dòng và tên nhánh đích
+  không bị cắt (tên quá dài thì rút gọn và có chú thích đầy đủ).
 - `V1613PushListIncludedTest`: đọc JSON cũ (thiếu `on`) vẫn bật; đẩy / xuất chỉ lấy mục chọn; số trên nút đúng.
-- `V1613HistoryMatchTest`: xếp hạng 5 mức với dữ liệu giả; ID kiểu số, UUID, chữ.
-- `V1613ReplaceFromHistoryTest`: Engine với bridge giả: thay xong ô thành Done, bản cũ vào lịch sử, trả lại được,
+- `V1614HistoryMatchTest`: xếp hạng 5 mức với dữ liệu giả; ID kiểu số, UUID, chữ.
+- `V1614ReplaceFromHistoryTest`: Engine với bridge giả: thay xong ô thành Done, bản cũ vào lịch sử, trả lại được,
   **bridge không gửi request nào**.
-- `V1613SttTest`: thêm API mới không đổi số cũ; sửa tay giữ qua lần dựng sau; đánh lại có xem trước; khóa chặn sửa;
+- `V1614SttTest`: thêm API mới không đổi số cũ; sửa tay giữ qua lần dựng sau; đánh lại có xem trước; khóa chặn sửa;
   dán danh sách ghép đúng.
-- `V1614ExportSpecTest`: lưu / đọc JSON; mẫu mặc định ra file giống bản cũ (golden).
-- `V1614ExportLabelsTest`: mọi khóa có đủ VI / EN; file English không còn chữ tiếng Việt ở phần JCrawl sinh ra.
-- `V1614XlsxProtectionTest`: thứ tự thẻ OOXML, ô trả lời mở khóa, cột Mã khóa, `dataValidation` đúng.
-- `V1614ClientQaTest`: file khách không có cột nội bộ; nhập lại câu trả lời được (cả "Mã" và "Key").
-- `V1615MasterWorkbookTest`: luật tên sheet (31 ký tự, ký tự cấm, trùng, "History"); mục lục có liên kết tới đủ sheet.
-- Xem trước giao diện: `UiPreview -Donly=exportdesigner`, `-Donly=historypick`, `-Donly=pushlist`.
-- Thêm các bước thử trong Burp thật vào `BURP_CHECKLIST.md`: đọc history lớn, thay API, chuột phải trong history.
+- `V1615ExportSpecTest`: lưu / đọc JSON; mẫu mặc định ra file giống bản cũ (golden).
+- `V1615ExportLabelsTest`: mọi khóa có đủ VI / EN; file English không còn chữ tiếng Việt ở phần JCrawl sinh ra.
+- `V1615XlsxProtectionTest`: thứ tự thẻ OOXML, ô trả lời mở khóa, cột Mã khóa, `dataValidation` đúng.
+- `V1615ClientQaTest`: file khách không có cột nội bộ; nhập lại câu trả lời được (cả "Mã" và "Key").
+- `V1616MasterWorkbookTest`: luật tên sheet (31 ký tự, ký tự cấm, trùng, "History"); mục lục có liên kết tới đủ sheet.
+- Xem trước giao diện: `UiPreview` cho cây (sáng, tối, 3 mức khoảng cách) và hai menu, `-Donly=exportdesigner`, `-Donly=historypick`, `-Donly=pushlist`.
+- Thêm các bước thử trong Burp thật vào `BURP_CHECKLIST.md`: đọc history lớn, thay API, chuột phải trong history, cây 250
+  API trở lên, đổi giao diện sáng / tối, cỡ chữ lớn.
 
 ## Rủi ro
 
+- Vạch dọc đè mũi tên trong giao diện Burp (đã xảy ra ở V_12.8): đo mũi tên thật và thử trong Burp thật trước khi phát hành.
+- Dòng cao thấp khác nhau làm cây lớn chậm: đo trước, có sẵn cách dự phòng (mục G3).
+- Người quen menu cũ phải tìm lại: giữ nguyên tên việc, ghi bảng "chỗ cũ, chỗ mới" vào CHANGELOG.
 - History lớn làm chậm: luồng nền, giới hạn kết quả, nút dừng; cần đo trong Burp thật.
 - Đổi cách chọn mục khi đẩy (F): người quen bôi dòng có thể bất ngờ; ghi rõ trên nút số mục sẽ đẩy.
 - Chuyển 20 nút xuất: dễ lệch so với bản cũ; mỗi nút một test golden trước khi chuyển.
@@ -300,7 +479,7 @@ Trong cùng hạng: 2xx lên trước, mới hơn lên trước. Có ô "Chỉ 2
 
 ## Câu hỏi cần chốt
 
-1. Thứ tự 16.13 / 16.14 / 16.15 như trên được không, hay làm phần Excel trước?
+1. Thứ tự 4 bản như trên (giao diện trước, rồi thay API và STT, rồi Excel) được không, hay làm phần Excel trước?
 2. File Hỏi đáp gửi khách: các cột mặc định ở mục B đã đủ chưa? Khách có cần thấy API (Method + Path), Hạn, Mức độ không?
 3. Ảnh trong file khách: sheet ảnh riêng có liên kết, hay ảnh ngay trong dòng?
 4. English: có muốn ô "Bản tiếng Anh" cho câu hỏi để tự gõ không?
@@ -310,6 +489,15 @@ Trong cùng hạng: 2xx lên trước, mới hơn lên trước. Có ô "Chỉ 2
 8. "Áp dụng cho dự án": chỉ PIC / PIC phụ như mẫu cột bây giờ, hay ai cũng được?
 9. Danh sách đẩy: đẩy xong có tự bỏ chọn và ghi "Đã đẩy lúc..." không?
 10. Lấy history: chỉ Proxy HTTP history, hay thêm Site map / Organizer?
+11. Màu cây: phương án 1 (mỗi cụm chức năng một màu) hay phương án 2 (mỗi cấp một màu)?
+12. Gộp chuỗi nhánh một con thành một dòng: bật sẵn hay tắt sẵn?
+
+## Đề xuất chưa được duyệt
+
+Hai ý nảy ra khi hỗ trợ, **chưa tính vào bản nào**:
+
+- Nút **"Làm lại từ đầu"**: như Clear All nhưng quên luôn các vị trí giữ chỗ (hiện chỉ quên được từng mục).
+- **Xuất / nhập Cài đặt và Vai trò** để chuyển sang máy khác, không kèm token hay mật khẩu.
 
 ## Nguồn đã tìm hiểu
 
@@ -326,9 +514,20 @@ Trong cùng hạng: 2xx lên trước, mới hơn lên trước. Có ô "Chỉ 2
 - Ảnh trong Excel khi sắp xếp / lọc: https://techcommunity.microsoft.com/discussions/excelgeneral/sorting-with-images/216839,
   https://www.mrexcel.com/board/threads/sorting-and-filtering-excel-sheet-with-pictures.1170322/,
   https://www.wps.com/office-quick-solution/document-file-issues/how-to-sort-excel-data-with-merged-cells-and-pictures/
+- Cây nhiều cấp: đường kẻ dọc giúp dễ đọc (https://forum.cursor.com/t/folder-structure-panel-needs-indent-guides-and-possibly-larger-indents/17895);
+  Microsoft khuyên không quá 4 cấp (https://learn.microsoft.com/en-ie/Windows/Win32/uxguide/ctrl-tree-views), Primer khuyên
+  xem lại khi quá 10 cấp (https://primer.style/product/components/tree-view/guidelines). Đây là lý do có phần gộp chuỗi nhánh.
+- Menu chuột phải: Apple khuyên menu con một lớp, khoảng 3 cụm, chữ lặp lại ở hơn 2 dòng thì gom vào menu con
+  (https://developer.apple.com/design/human-interface-guidelines/context-menus.md,
+  https://developer.apple.com/design/human-interface-guidelines/menus.md); Microsoft khuyên ngăn cụm bằng đường kẻ
+  (https://learn.microsoft.com/en-us/windows/win32/uxguide/cmd-menus). Menu nhánh có 5 cụm vì nhiều việc hơn.
+- Swing: `setRowHeight` bằng 0 thì hỏi bộ vẽ chiều cao từng dòng
+  (https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/tree/VariableHeightLayoutCache.html).
 - Montoya 2026.7 (đọc bằng `javap`): `Proxy.history()`, `history(ProxyHistoryFilter)`, `ProxyHttpRequestResponse`
   (`finalRequest`, `response`, `originalResponse`, `edited`, `time`, `id`...), `Organizer.items(...)`.
 
 ## Nhật ký bổ sung
 
 - 18/12/2026: bản nháp đầu.
+- 23/12/2026: thêm mục G đến K (cây, menu nhánh, thanh trên, menu trong Burp history, màu theo cụm), hình mẫu
+  (`docs/mockups/v16_13/`, dữ liệu giả), xếp lại thành 4 bản, câu hỏi 11 và 12, mục "Đề xuất chưa được duyệt".

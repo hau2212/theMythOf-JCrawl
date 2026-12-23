@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>V_16.13 mockup (dữ liệu giả)</title>
+<style>
+@font-face{font-family:BVP;src:url(../../../src/main/resources/fonts/BeVietnamPro-Regular.ttf);font-weight:400}
+@font-face{font-family:BVP;src:url(../../../src/main/resources/fonts/BeVietnamPro-Medium.ttf);font-weight:500}
+@font-face{font-family:BVP;src:url(../../../src/main/resources/fonts/BeVietnamPro-SemiBold.ttf);font-weight:600}
+@font-face{font-family:JBM;src:url(../../../src/main/resources/fonts/JetBrainsMono-Regular.ttf)}
+:root{--fg:#1f2430;--muted:#626b7a;--line:#d9dde4;--soft:#eceef2;--bg:#fff;--alt:#f6f7f9;
+--info:#2563eb;--send:#ea580c;--ok:#16a34a;--warn:#d97706;--danger:#dc2626;--dup:#9333ea;--teal:#0d9488;--slate:#475569;--indigo:#4f46e5;--pink:#db2777;--cyan:#0891b2}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--fg);font:13px/1.35 BVP,sans-serif}
+.shot{padding:18px;background:#fff;display:inline-block}
+h2{font-size:15px;font-weight:600;margin:0 0 3px}
+.sub{color:var(--muted);margin:0 0 10px;font-size:12.5px;max-width:1150px}
+svg{display:block}
+/* tree */
+.tree{width:1180px;border:1px solid var(--line)}
+.hd,.r{display:grid;grid-template-columns:560px 62px 270px 58px 1fr;align-items:center}
+.hd{height:28px;background:var(--alt);border-bottom:1px solid var(--line);font-weight:600;font-size:12px}
+.hd>div{padding-left:10px;border-left:1px solid var(--line)}.hd>div:first-child{border:0}
+.r{position:relative}
+.r .in{position:relative;z-index:1}
+.lane{position:absolute;top:0;bottom:0;width:4px;z-index:1}
+.tint{position:absolute;right:0;bottom:0;z-index:0}
+.nm{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.br .nm b{font-weight:600}
+.cnt{color:var(--muted);font-size:12px}
+.api{border-bottom:1px solid var(--soft)}
+.m{font-weight:600;font-size:11px;border:1px solid;border-radius:3px;padding:1px 6px}
+.GET{color:#12803b;border-color:#b2dfc2;background:#f1faf4}.POST{color:#1e4fbd;border-color:#b6caf5;background:#f0f5fe}
+.p{font:12px JBM,monospace}
+.s2{color:#12803b;font-weight:600}.s4{color:#b1460b;font-weight:600}
+.chip{display:inline-flex;font-size:11.5px;font-weight:500;border:1px solid;border-radius:3px;padding:1px 7px;color:#9a5605;border-color:#edc894;background:#fdf6ea}
+.chip.g{color:#12803b;border-color:#b2dfc2;background:#f1faf4}.chip.n{color:#4b5563;border-color:#d2d6dd;background:#f5f6f8}
+.legend{display:flex;gap:18px;margin:10px 0 0;color:var(--muted);font-size:12px}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-2px}
+/* header */
+.bar{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line);background:var(--alt)}
+.bar+.bar{border-top:0;background:#fff}
+.grp{display:flex;align-items:center;height:30px;border:1px solid var(--line);background:#fff;border-radius:4px;padding:0 3px 0 0;gap:6px;white-space:nowrap}
+.grp .cap{height:100%;display:flex;align-items:center;gap:6px;padding:0 8px;font-weight:600;border-right:1px solid var(--line);border-radius:3px 0 0 3px}
+.seg{display:flex;height:22px}.seg span{display:flex;align-items:center;padding:0 9px;border-radius:3px;color:var(--muted)}
+.seg .on{font-weight:600}
+.sw{width:30px;height:16px;border-radius:9px;background:#c3c9d3;position:relative;margin:0 5px}.sw:after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff}
+.btn{height:30px;display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:4px;background:#fff;padding:0 10px;white-space:nowrap;font-weight:500}
+.btn.sq{width:30px;padding:0;justify-content:center}
+.btn.pri{background:var(--send);border-color:var(--send);color:#fff;font-weight:600}
+.sp{flex:1}.fx{flex:1;min-width:0}
+.foot{display:flex;justify-content:space-between;border:1px solid var(--line);border-top:0;padding:5px 10px;font-size:12px;color:var(--muted);background:var(--alt)}
+.foot b{color:var(--fg);font-weight:500}
+/* menus */
+.menus{display:flex;gap:34px;align-items:flex-start}
+.menu{border:1px solid #c5cad3;background:#fff;padding:5px 0;box-shadow:0 5px 16px rgba(20,28,45,.14)}
+.menu .t{padding:6px 14px 8px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.menu .t b{font-weight:600;font-size:13.5px}.menu .t div{color:var(--muted);font-size:12px}
+.mi{display:flex;align-items:center;gap:10px;height:28px;padding:0 12px 0 0;white-space:nowrap}
+.mi:before{content:"";width:4px;height:100%;background:var(--c)}
+.mi .r1{margin-left:auto;color:var(--muted);padding-left:26px;font-size:12px}
+.mi.hot{background:#e6eefc}
+.sepm{height:1px;background:var(--line);margin:4px 0}
+.red{color:#b91c1c}
+.ico{width:15px;height:15px;color:var(--c)}
+.note{font-size:12px;color:var(--muted);margin-top:8px;max-width:380px}
+</style></head><body>
+<div class="shot" id="cay1"></div><br><div class="shot" id="cay2"></div><br>
+<div class="shot" id="thanh"></div><br><div class="shot" id="menu"></div>
+<script>
+const I={ // icon paths, 16x16 stroke
+eye:'M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8zM8 6.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z',
+goal:'M8 2v3M8 11v3M2 8h3M11 8h3M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',send:'M2 3l12 5-12 5 2.2-5L2 3zM4.2 8H9',
+more:'M2 4h9M2 8h12M2 12h6',ok:'M3 8.5l3.2 3.2L13 5',plus:'M8 3v10M3 8h10',edit:'M3 13l.6-2.8L10.8 3l2.2 2.2-7.2 7.2L3 13z',
+rule:'M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4l5-2z',copy:'M5.5 5.5h7v8h-7zM3.5 10.5v-8h7',trash:'M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5',
+swap:'M3 5.5h9M9.5 3L12 5.5 9.5 8M13 10.5H4M6.5 8L4 10.5 6.5 13',list:'M2.5 4h1M6 4h7.5M2.5 8h1M6 8h7.5M2.5 12h1M6 12h7.5',up:'M8 12.5V3.5M4.5 7L8 3.5 11.5 7M3 14h10',
+search:'M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.4 10.4L14 14',menu:'M2.5 4h11M2.5 8h11M2.5 12h11',down:'M4 6l4 4 4-4',right:'M6 4l4 4-4 4',
+folder:'M2 4h4.2l1.4 1.6H14V13H2V4z',btn:'M2 5.5h12v5H2zM5 8h6',icon:'M8 2.5L13.5 8 8 13.5 2.5 8 8 2.5z',sw:'M5 5h6a3 3 0 0 1 0 6H5a3 3 0 0 1 0-6zM5 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2z',
+exp:'M4 3.5l4 4 4-4M4 8.5l4 4 4-4',col:'M4 7.5l4-4 4 4M4 12.5l4-4 4 4',focus:'M2.5 5.5v-3h3M13.5 5.5v-3h-3M2.5 10.5v3h3M13.5 10.5v3h-3'};
+const ic=(n,c='currentColor',s=15)=>`<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="${c}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="${I[n]}"/></svg>`;
+const mix=(hex,k)=>{const n=parseInt(hex.slice(1),16),f=v=>Math.round(255+(v-255)*k);return `rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`};
+// depth, kind, name, count, chip, cluster colour
+const B=(d,t,n,c,w,h)=>({d,t,n,c,w,h}),A=(d,n,m,p,s,x)=>({d,api:1,n,m,p,s,x});
+const rows=[
+B(0,'folder','Cửa hàng','11 API · 5 chờ','2/11 cần xem','#475569'),
+B(1,'icon','icon "Giỏ hàng"','7 API · 5 chờ','1/7 cần xem','#2563eb'),
+A(2,'API 11','GET','/api/v1/cart',200,'Cả 3 gọi được'),
+A(2,'API 12','POST','/api/v1/cart/items',200,'Cả 3 gọi được'),
+B(2,'btn','button "Thanh toán" > switch "Giao nhanh" > button "Đặt hàng"','5 API · 5 chờ','1/5 cần xem','#2563eb'),
+A(3,'API 13','POST','/api/v1/checkout',200,'Chờ xác nhận'),
+A(3,'API 14','GET','/api/v1/shipping/fee',200,'Chờ xác nhận'),
+B(3,'folder','"Ví điện tử"','1 API · 1 chờ','','#2563eb'),
+A(4,'API 15','POST','/api/v1/payments/wallet',200,'Chờ xác nhận'),
+B(3,'folder','"Thẻ quốc tế"','2 API · 2 chờ','1/2 cần xem','#2563eb'),
+A(4,'API 16','GET','/api/v1/payments/cards',403,'2 gọi được · 1 lỗi (403)'),
+B(4,'btn','button "Thêm thẻ"','1 API · 1 chờ','','#2563eb'),
+A(5,'API 17','POST','/api/v1/payments/cards',200,'Chờ xác nhận'),
+B(1,'icon','icon "Đơn đã mua"','3 API','1/3 cần xem','#9333ea'),
+A(2,'API 18','GET','/api/v1/orders',200,'Cả 3 gọi được'),
+A(2,'API 19','GET','/api/v1/orders/{id}',403,'2 gọi được · 1 lỗi (403)'),
+B(2,'btn','button "Hủy đơn"','1 API','','#9333ea'),
+A(3,'API 20','POST','/api/v1/orders/{id}/cancel',200,'Cả 3 gọi được'),
+B(1,'icon','icon "Tài khoản"','1 API','','#0d9488'),
+A(2,'API 21','GET','/api/v1/me',200,'Cả 3 gọi được')];
+const LV=['#475569','#2563eb','#0d9488','#9333ea','#db2777','#4f46e5'];
+const IN=22,X0=8;
+function tree(mode){let stack=[],h='';
+ rows.forEach((r,i)=>{ if(!r.api){stack=stack.slice(0,r.d);stack[r.d]=r}
+  const anc=stack.slice(0,r.api?r.d:r.d+1);
+  const col=(a,d)=>mode==1?(d==0?mix(a.h,.55):mix(a.h,[1,1,.62,1,.62,1][d])):LV[d%6];
+  const gap=r.api?0:(r.d<=1?8:4), H=r.api?25:(r.d<=1?32:29);
+  let s=`<div class="r ${r.api?'api':'br'}" style="height:${H+gap}px;padding-top:${gap}px">`;
+  anc.forEach((a,d)=>{const own=!r.api&&d==r.d;s+=`<div class="lane" style="left:${X0+d*IN}px;top:${own?gap:0}px;bottom:${r.api?-1:0}px;background:${col(a,d)}"></div>`});
+  if(!r.api){const c=mode==1?r.h:LV[r.d%6];const k=r.d<=1?.20:r.d==2?.13:.08;s+=`<div class="tint" style="left:${X0+r.d*IN}px;top:${gap}px;background:${mix(c,k)}"></div>`}
+  const pad=X0+(r.api?r.d:r.d)*IN+(r.api?6:9);
+  if(r.api){s+=`<div class="in nm" style="padding-left:${pad}px">${ic('right','#7b8494',12)}<span style="font-weight:500">${r.n}</span></div><div class="in"><span class="m ${r.m}">${r.m}</span></div><div class="in p">${r.p}</div><div class="in ${r.s==200?'s2':'s4'}">${r.s}</div><div class="in"><span class="chip ${r.x.startsWith('Cả')?'g':r.x.startsWith('Chờ')?'n':''}">${r.x}</span></div>`}
+  else{const c=mode==1?r.h:LV[r.d%6];s+=`<div class="in nm" style="padding-left:${pad}px;grid-column:1/-1">${ic('down','#4b5563',12)}${ic(r.t,c)}<b style="${r.d<=1?'font-size:13.5px':''}">${r.n}</b><span class="cnt">${r.c}</span>${r.w?`<span class="chip">${r.w}</span>`:''}</div>`}
+  h+=s+'</div>'});
+ return `<div class="tree"><div class="hd"><div style="padding-left:10px">Nhánh / API</div><div>Method</div><div>Path</div><div>Status</div><div>Đánh giá</div></div>${h}<div style="height:8px"></div></div>`}
+const $=q=>document.getElementById(q);
+$('cay1').innerHTML=`<h2>Phương án 1: mỗi cụm chức năng một màu</h2><p class="sub">Cột dọc cho biết API nằm trong những nhánh nào; dải ngang chỉ tô ở dòng nhánh và bắt đầu đúng chỗ thụt vào của nhánh đó. Nhánh con cùng màu với cụm, đậm nhạt xen kẽ.</p>${tree(1)}`;
+$('cay2').innerHTML=`<h2>Phương án 2: mỗi cấp một màu</h2><p class="sub">Cùng cách kẻ dọc và ngang, nhưng màu cho biết độ sâu (cấp 1, 2, 3...), không cho biết cụm chức năng.</p>${tree(2)}`;
+const cap=(c,n,t)=>`<span class="cap" style="color:${c};background:${mix(c,.08)}">${ic(n,c)}${t}</span>`;
+const S='#ea580c',K={bat:'#dc2626',gui:S,chan:'#a16207',dich:'#2563eb'};
+const hdr=(w,cmp)=>`<div style="width:${w}px"><div class="bar">
+<div class="grp">${cap('#b91c1c','goal','Bắt')}<div class="seg"><span>Tắt</span><span class="on" style="background:${mix('#dc2626',.13)};color:#b91c1c">Đang bắt</span></div></div>
+<div class="grp">${cap('#b4430a','send','Gửi vai trò')}<div class="seg"><span class="on" style="background:#e8ebf0;color:#1f2430">Không gửi</span><span>Tự gửi</span></div></div>
+<div class="grp">${cap('#8a5a06','rule','Chặn')}<div class="sw"></div></div>
+<div class="grp fx" style="padding-right:8px">${cap('#1e4fbd','folder','Nhánh đích')}<span style="color:var(--muted);overflow:hidden;text-overflow:ellipsis">${cmp?'... >':'Cửa hàng > ... > button "Đặt hàng" >'}</span><b style="font-weight:600">"Thẻ quốc tế"</b>${ic('down','#626b7a',12)}<span class="sp"></span>${ic('plus','#1e4fbd')}</div>
+<div class="btn">11 API</div><div class="btn" style="color:#8a4b05;background:#fdf6ea;border-color:#edc894">5 cần xử lý</div>
+<div class="btn sq">${ic('search')}</div>${cmp?'':`<div class="btn">${ic('folder','#475569')}demo-shop ${ic('down','#626b7a',12)}</div>`}<div class="btn sq">${ic('menu')}</div></div>
+<div class="bar"><div class="grp" style="padding:0 3px"><div class="seg"><span class="on" style="background:#e6eefc;color:#1e4fbd">Theo nhánh</span><span>Theo thời gian</span><span>Bảng API</span></div></div>
+<div class="btn sq">${ic('exp')}</div><div class="btn sq" style="margin-left:-4px">${ic('col')}</div><div class="btn sq" style="margin-left:-4px">${ic('focus')}</div><span class="sp"></span>
+<div class="btn"><span style="color:var(--muted);font-weight:400">Crawl bằng</span>Tự nhận diện ${ic('down','#626b7a',12)}</div><div class="btn pri">${ic('send','#fff')}Gửi 2 mục chọn</div><div class="btn">Thao tác ${ic('down','#626b7a',12)}</div></div>
+<div class="foot"><span>Đang chọn: <b>Cửa hàng > icon "Giỏ hàng" > button "Thanh toán" > switch "Giao nhanh" > button "Đặt hàng" > "Thẻ quốc tế"</b></span><span>Chép đường dẫn</span></div></div>`;
+$('thanh').innerHTML=`<h2>Thanh trên: mọi nút cùng chiều cao, chia cụm, không cắt tên nhánh đích</h2><p class="sub">Cửa sổ rộng 1500 px. Đường dẫn đầy đủ của mục đang chọn nằm ở thanh trạng thái dưới cùng.</p>${hdr(1500)}<div style="height:20px"></div><p class="sub">Cửa sổ hẹp 1180 px: ẩn đường dẫn cha và tên workspace trước (vẫn có trong Menu), không xuống dòng.</p>${hdr(1180,1)}`;
+const C={xem:'#2563eb',gui:'#ea580c',xep:'#16a34a',luat:'#ca8a04',sv:'#0d9488',thay:'#9333ea',x:'#dc2626',ch:'#64748b'};
+const mi=(c,n,t,r='',x='')=>`<div class="mi ${x}" style="--c:${C[c]}">${ic(n,C[c])}<span class="${c=='x'?'red':''}">${t}</span>${r?`<span class="r1">${r}</span>`:''}</div>`,sep='<div class="sepm"></div>',ar=ic('right','#626b7a',12);
+const m1=`<div class="menu" style="width:330px"><div class="t"><b>"Thẻ quốc tế"</b><div>... > button "Đặt hàng" > "Thẻ quốc tế"</div><div>2 API, 2 chờ xác nhận</div></div>
+${mi('xem','focus','Tập trung vào nhánh này')}${mi('xem','goal','Đặt làm nhánh đích')}${sep}${mi('gui','send','Gửi cả nhánh','2 API')}${mi('gui','more','Gửi cách khác',ar)}${sep}
+${mi('xep','ok','Xác nhận vị trí','2 API')}${mi('xep','plus','Thêm mục con...')}${mi('xep','edit','Sửa nhánh',ar,'hot')}${sep}${mi('luat','rule','Vai trò và luật',ar)}${mi('ch','copy','Chép',ar)}${sep}${mi('x','trash','Xóa nhánh...')}</div>`;
+const m1b=`<div class="menu" style="margin:262px 0 0 -1px;height:max-content">${mi('xep','edit','Đổi tên...')}${mi('xep','icon','Đổi loại và icon...')}${mi('xep','eye','Đổi màu...')}${sep}${mi('xep','swap','Chuyển 2 API sang nhánh khác...')}${mi('xep','list','Đưa 2 API về vị trí trước')}</div>`;
+const m2=`<div class="menu" style="width:390px"><div class="t"><b>theMythOf-JCrawl</b><div>1 request đang chọn. Nhánh đích: "Thẻ quốc tế"</div></div>
+${mi('xep','plus','Thêm vào nhánh đích')}${mi('xep','more','Thêm vào nhánh đích, lọc như khi bắt')}${mi('xep','folder','Thêm vào nhánh khác...')}${sep}${mi('thay','swap','Thay cho API đang lỗi...')}${sep}
+${mi('sv','list','Thêm vào Danh sách đẩy','đang có 5')}${mi('sv','more','Đưa sang Logger++...')}${mi('sv','up','Đẩy lên server ngay...','chưa cấu hình')}</div>`;
+$('menu').innerHTML=`<div class="menus"><div><h2>Chuột phải nhánh trong cây</h2><p class="sub" style="max-width:380px">18 dòng còn 10. Tên nhánh chỉ ghi một lần ở đầu.</p><div style="display:flex;align-items:flex-start">${m1}${m1b}</div></div>
+<div><h2>Chuột phải trong Burp HTTP history</h2><p class="sub" style="max-width:400px">Một mục cha, 3 cụm. Cụm xanh ngọc không gửi lại request tới site.</p>${m2}</div></div>`;
+</script></body></html>
