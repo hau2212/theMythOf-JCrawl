@@ -1,4 +1,4 @@
-# theMythOf-JCrawl - V_16.13_beta
+# theMythOf-JCrawl - V_16.14_beta
 
 Extension cho Burp Suite (Java 21, Montoya API) để crawl một web app theo chức năng:
 
@@ -44,6 +44,29 @@ Thanh bên trái, `Ctrl+1..5`. Mỗi trang có phím `Alt+số` riêng. `Ctrl+K`
 | Cài đặt (Cơ bản) | Tự kiểm tra |
 |---|---|
 | ![Cài đặt](docs/images/v16_12_cai_dat.png) | ![Tự kiểm tra](docs/images/v16_12_tu_kiem_tra.png) |
+
+Menu trái thu gọn thành icon bằng `Ctrl+Alt+M` hoặc nút "Thu gọn" ở cuối menu.
+
+## Hai đường dẫn, một API
+
+`/api/orders/1041` và `/api/orders/1042` là một API. JCrawl tự gộp khi **trả lời chứng minh** hai giá trị là cùng loại; chưa chắc thì
+để riêng và hỏi ở Hộp việc. Muốn tự nói: mở API, bấm **Đánh dấu {id}**, bôi đen phần thay đổi (số hay chữ đều được), xem trước rồi lưu.
+Mẫu đã đánh dấu chia sẻ cho cả nhóm và tách lại được bất cứ lúc nào.
+
+![Bôi đen phần thay đổi](docs/images/v16_14_danh_dau.png)
+
+## Burp history của từng API
+
+Mở một API, chọn tab **Trong Burp history**: mọi lần trình duyệt đã gọi API đó, so từng lần với bản đang dùng. **Dùng bản này** thay
+bản đang dùng, bản trước nằm ở tab **Bản cũ**. Xem hay thay đều không gửi gì tới site đang test.
+
+![Burp history của một API](docs/images/v16_14_history.png)
+
+## Làm trên hai máy
+
+Hai máy không cần nối với nhau. Menu workspace > **Làm trên hai máy** > **Tạo bản con mang đi** ra một file `.jcrawl` có mật khẩu.
+Chép sang máy kia, thêm vào, làm tiếp, rồi **Trả về bản cha**. Máy cha cho xem trước phần gộp, chỗ nào hai bên khác nhau thì hỏi, và
+hoàn tác được. Token, cookie và mật khẩu không nằm trong file: nhập lại ở mỗi máy.
 
 ## Logger++ không thấy request
 

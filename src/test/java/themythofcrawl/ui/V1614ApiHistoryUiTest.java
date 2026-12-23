@@ -33,11 +33,12 @@ class V1614ApiHistoryUiTest {
     private final HistorySite site = new HistorySite();
     private Engine e;
     private MainPanel ui;
+    private Workspaces ws;
     private JFrame frame;
 
     private void open() throws Exception {
         Assumptions.assumeTrue(!GraphicsEnvironment.isHeadless(), "cần màn hình");
-        Workspaces ws = new Workspaces(Prefs.memory(), Prefs.memory(), null);
+        ws = new Workspaces(Prefs.memory(), Prefs.memory(), null);
         ws.setRoot(tmp);
         e = V1614LinesTest.engine(site, ws.create("Shop", "admin"));
         HistoryPreview.shop(e, site);
@@ -213,5 +214,18 @@ class V1614ApiHistoryUiTest {
         });
         until("nói rõ là không có history", () -> p.foot.getText().contains("Không đọc được history ở đây") && p.model.getRowCount() == 1);
         on(() -> assertTrue(p.selected().now() && !p.use.isEnabled(), "bản đang dùng vẫn hiện"));
+    }
+
+    @Test
+    void anotherWorkspaceShowsNothingOfTheLastOne() throws Exception {
+        open();
+        ApiGroup g = api("PUT", "/api/orders/1041");
+        HistoryPane p = history(g);
+        themythofcrawl.store.FileStorage other = ws.create("Khác", "admin");
+        on(() -> ui.openWorkspaceAt(other.dir()));
+        until("không còn API của workspace trước", () -> ui.api.callTabs.shown() == null && ui.treeTab.callTabs.shown() == null);
+        on(() -> assertEquals(0, ui.api.groupModel.getRowCount()));
+        assertTrue(e.groups().isEmpty());
+        until("bảng history cũng trống", () -> !p.isShowing());
     }
 }

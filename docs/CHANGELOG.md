@@ -4,6 +4,39 @@ Mỗi bản có tag và GitHub Release riêng, không sửa bản cũ (xem [`VER
 `docs/V<major>_<minor>_PLAN.md`. Từ V_16.12 README chỉ còn hướng dẫn ngắn; phần "Điểm mới" của các bản trước chép nguyên
 về đây.
 
+## Điểm mới V_16.14_beta
+
+Nhận diện đúng API khi phần thay đổi là số hay chữ, và xem lại mọi lần gọi của từng API trong Burp history ([`NHAN_DIEN_API_PLAN.md`](NHAN_DIEN_API_PLAN.md)).
+
+**Cần biết trước khi nâng cấp**
+
+- **Số API sẽ đổi**: ít đi vì các đường dẫn cùng API được gộp, có chỗ nhiều lên vì `/users/export` không còn bị `/users/{id}` nuốt.
+- Workspace cũ giữ nguyên cách đếm cũ cho tới khi bạn xem trước và đồng ý. Có bản sao lưu, hoàn tác được. Workspace mới dùng cách mới ngay.
+- Cả nhóm nên nâng cấp cùng lúc: bản cũ không hiểu mẫu đã đánh dấu nên đếm khác.
+
+**Nhận diện API**
+
+- Tự gộp khi trả lời chứng minh là cùng API. Chưa chắc thì để riêng và hỏi ở Hộp việc, không gộp âm thầm. Không lần gọi nào bị bỏ.
+- **Đánh dấu {id}**: bôi đen phần thay đổi trên đường dẫn, số hay chữ, một hay nhiều phần, một phần của đoạn cũng được. Có xem trước, có cảnh báo khi
+  đường dẫn giống một chức năng khác. Tách lại được ở "Các mẫu đã đánh dấu".
+- Cây, bảng API, chặn request, so tài khoản, Excel, server theo dõi, danh sách đẩy và bản web dùng chung một cách hiểu.
+- Đã thử với 963 mô tả API công khai (57.957 API): tự gộp nhầm 8.
+
+![Bôi đen phần thay đổi](images/v16_14_danh_dau.png)
+
+**Burp history của từng API**
+
+- Khung chi tiết của API có ba tab: "Request, response", **"Trong Burp history"** và **"Bản cũ"**. Bảng API có thêm cột "Số lần".
+- Ba nhóm: Đúng API này, Khác method, Gần giống; thêm ô tìm trong cả history. Chọn một dòng là thấy chỗ khác với bản đang dùng, token và cookie che sẵn.
+- **Dùng bản này** thay bản gốc hoặc kết quả của một vai trò; **Đẩy bản này** đưa đúng bản đó lên server; **Thêm làm API riêng** cho lần gọi JCrawl chưa có.
+- Không gửi gì tới site đang test.
+
+![Burp history của một API](images/v16_14_history.png)
+
+**Sửa**
+
+- Gộp dữ liệu nhóm không còn làm mất mẫu hay lần gọi khi hai người cùng sửa.
+
 ## Điểm mới V_16.13_beta
 
 Không mất dữ liệu, không mất bản 200, và làm được trên hai máy tách biệt ([`V16_13_PLAN.md`](V16_13_PLAN.md)).

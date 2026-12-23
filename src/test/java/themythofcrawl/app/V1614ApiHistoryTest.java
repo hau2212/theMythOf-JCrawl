@@ -587,6 +587,39 @@ class V1614ApiHistoryTest {
         return ((com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean()).getProcessCpuTime() / 1_000_000;
     }
 
+    /** The history belongs to Burp's project, the APIs to the workspace: after opening another one the counts are those of that one. */
+    @Test
+    void anotherWorkspaceIsCountedAfresh(@TempDir Path one, @TempDir Path two) {
+        open(new FileStorage(one, "Một"));
+        browse(T, "GET", "/api/users/101", 200, USER);
+        past(T + 1, "GET", "/api/users/102", 200, USER);
+        past(T + 2, "GET", "/api/users/103", 200, USER);
+        past(T + 3, "GET", "/api/orders/7", 200, "{\"id\":7,\"tong\":5,\"ngay\":\"x\"}");
+        read();
+        assertEquals(3, h.times(e.groups().get(0)));
+
+        e.open(new FileStorage(two, "Hai"));
+        assertEquals(List.of(), e.groups());
+        h.soon();
+        h.await();
+        assertEquals(4, h.total());
+        ApiGroup o = e.process(new Engine.Message(S, ask("GET", "/api/orders/7"), HistorySite.answer(200, "{\"id\":7,\"tong\":5,\"ngay\":\"x\"}"), null),
+                "Proxy", true, e.activeBranch().id());
+        h.soon();
+        h.await();
+        assertEquals(1, h.times(o));
+        assertEquals(List.of("GET /api/orders/7 200"), says(h.of(o).same()));
+        assertTrue(h.of(o).near().stream().allMatch(l -> l.gid() == 0), "không trỏ tới API của workspace cũ");
+
+        e.open(new FileStorage(one, "Một"));
+        h.soon();
+        h.await();
+        ApiGroup u = e.groups().get(0);
+        assertEquals("/api/users/101", u.path());
+        assertEquals(3, h.times(u));
+        assertEquals(3, h.of(u).same().size());
+    }
+
     @Test
     void closingInTheMiddleStopsTheReading() throws Exception {
         open(new MemoryStorage());

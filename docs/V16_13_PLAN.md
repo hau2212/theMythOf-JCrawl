@@ -1,6 +1,6 @@
 # V_16.13 trở đi: giao diện dễ nhìn hơn (cây, thanh trên, menu), tự chọn nội dung file xuất, file tổng, STT, thay API từ Burp history, chọn mục trong Danh sách đẩy
 
-> **Bản nháp, sẽ bổ sung liên tục, chưa phải bản cuối.** Chưa code gì. Mỗi lần bổ sung ghi vào mục "Nhật ký bổ sung"
+> **V_16.13 và V_16.14 đã làm xong trên nhánh làm việc; V_16.15 trở đi làm tiếp theo mục "Thứ tự làm".** Mỗi lần bổ sung ghi vào mục "Nhật ký bổ sung"
 > ở cuối file.
 
 Nền: V_16.12_beta. Đây là tính năng mới, nên theo `VERSIONING.md` tăng MINOR. Việc nhiều, đề xuất chia 9 bản
@@ -841,13 +841,13 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 - `V1617DialogTest`: mọi hộp thoại dùng khung chung đóng được bằng Esc, có nút chính, không vượt màn hình 1366 × 768.
 - `V1615PushListIncludedTest`: đọc JSON cũ (thiếu `on`) vẫn bật; đẩy / xuất chỉ lấy mục chọn; số trên nút đúng.
 - `V1613StateSafetyTest`: `state.json` cụt, rỗng, thiếu: không mở trống, không ghi đè, lấy được bản tốt gần nhất.
-- `V1613CloneTest`: tạo con rồi thêm ở đường dẫn khác thì đủ cây, API, request, response; con không bị tính thành tài khoản web mới; trong
+- `V1613CarryFileTest`: tạo con rồi thêm ở đường dẫn khác thì đủ cây, API, request, response; con không bị tính thành tài khoản web mới; trong
   file không có token server và mật khẩu Elastic; sai mật khẩu hoặc file cụt thì bản đang có không đổi.
 - `V1613ReturnToParentTest`: đủ 5 dòng của bảng gộp ở P3; thêm cùng một file hai lần thì lần hai không đổi gì; trả về hai lần chỉ gửi phần
   mới; số API của cha không đổi; Hoàn tác về đúng như trước.
-- `V1613DiskChangedTest`: `state.json` trên đĩa đã bị đổi thì dừng ghi và hỏi.
+- `V1613StateSafetyTest`: `state.json` trên đĩa đã bị đổi thì dừng ghi và hỏi.
 - `V1613ProjectSettingsTest`: vai trò, bộ lọc, luật chặn đi theo dự án; token server và mật khẩu Elastic không có trong file nào.
-- `V1613MergeWorkspacesTest`: chung API 1, 2, mỗi máy thêm số 3 khác nhau thì còn đủ cả hai; số cũ không đổi, không mất API nào, xung đột vào danh sách, hoàn tác về đúng như trước.
+- `V1613MergeSafetyTest`, `V1613MergeTableTest`: chung API 1, 2, mỗi máy thêm số 3 khác nhau thì còn đủ cả hai; số cũ không đổi, không mất API nào, xung đột vào danh sách, hoàn tác về đúng như trước.
 - `V1618ReviewExportTest`: cột mới mặc định tắt; file khách không có cột nội bộ; sửa ô không đổi dữ liệu gốc; lần sau nhớ chỉnh sửa;
   thấy token thì khóa nút xuất.
 - `V1614HistoryMatchTest`: xếp hạng 5 mức với dữ liệu giả; ID kiểu số, UUID, chữ.

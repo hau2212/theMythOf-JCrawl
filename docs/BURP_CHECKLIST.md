@@ -33,7 +33,13 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 19 | Menu workspace > Làm trên hai máy > **Tạo bản con mang đi**. Mang file `.jcrawl` sang máy khác, thêm vào, bắt 2 API mới, bấm **Trả về bản cha** | Máy cha cho xem trước phần gộp rồi mới gộp; đủ API cũ và mới, có request và response. Hoàn tác về đúng như trước | |
 | 20 | Trên máy thứ hai mở Phân quyền > Vai trò | Có tên vai trò và luật, không có token hay cookie; vai trò thiếu đăng nhập đang tắt | |
 | 21 | Dự án > Server: Lấy round, sửa tên một dòng rồi Hoàn tác | Tên đổi rồi trở lại. Đổi sang round khác rồi bấm Hoàn tác thì JCrawl từ chối và nói round nào | |
-| 22 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
+| 22 | Trình duyệt mở cùng một chức năng với 3 mã khác nhau (ví dụ 3 đơn hàng) | Thu thập còn 1 API với đường dẫn có `{id}`, cột "Số lần" là 3 (đợi vài giây). Chưa chắc thì có câu hỏi ở Hộp việc | |
+| 23 | Mở một API có phần thay đổi là chữ, bấm **Đánh dấu {id}**, bôi đen phần đó, lưu, rồi Hoàn tác | Xem trước ghi đúng số dòng gộp; hoàn tác trả về đúng như cũ | |
+| 24 | Mở một API, tab **Trong Burp history** | Số dòng bằng số lần gọi API đó trong Proxy > HTTP history. Bấm từng dòng thấy đúng request và response | |
+| 25 | Chọn một lần gọi khác, bấm **Dùng bản này**, rồi mở **Bản cũ**, bấm **Dùng lại** | Bản đang dùng đổi rồi trở về. Logger của Burp không có thêm request nào tới site | |
+| 26 | Mở một project Burp thật lớn (từ 50.000 dòng history), mở tab **Trong Burp history** | Burp vẫn thao tác bình thường trong lúc đọc. Ghi lại lần đọc đầu mất bao lâu | |
+| 27 | Mở một workspace tạo bằng V_16.12 hoặc cũ hơn | Số API giữ nguyên. Hộp việc mời xem trước cách đếm mới; bấm xem trước chưa đổi gì; đồng ý rồi thì hoàn tác được | |
+| 28 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
 
 Ghi chú
 

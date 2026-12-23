@@ -1,6 +1,6 @@
 # Kế hoạch: Nhận diện đúng API, giữ bản 200, history của từng API
 
-**Trạng thái: bản nháp để duyệt, chưa sửa dòng code nào của extension.** Đi cùng [V16_13_PLAN.md](V16_13_PLAN.md),
+**Trạng thái: đã làm trong V_16.13 (mục 8) và V_16.14 (các mục còn lại).** Chỗ làm khác bản nháp ghi ở mục 17. Đi cùng [V16_13_PLAN.md](V16_13_PLAN.md),
 [DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md), [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md) và [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md).
 Mọi dữ liệu trong hình, bản chạy thử và bài kiểm là dữ liệu giả.
 
@@ -155,7 +155,7 @@ Chỗ còn nhầm: phần lớn vì chính bản mô tả viết hai kiểu cho 
 
 ## 7. Giới hạn đã biết
 
-- **Chưa thử với history thật**. Trang giả dễ hơn hoặc khó hơn trang thật theo cách không đoán được. Bước đầu khi làm: chạy ở chế độ chỉ xem trên workspace thật của bạn.
+- **Chưa thử với history thật của bạn**. Đã thử với đường dẫn của API công khai (mục 6.1); trang của bạn có thể khó hơn. Vì vậy workspace cũ luôn xem trước rồi mới đổi.
 - Chức năng trả về **giống hệt** chi tiết (`/users/newest`) có thể vẫn bị đưa vào câu hỏi thừa: 1.466 câu trên 2.000 trang.
 - Bấm nhận mọi đề xuất điểm cao mà **không đọc** thì có gộp nhầm: 609 chỗ trên 2.000 trang. "Luôn gộp" cũng vậy: 2.268 giá trị. Vì vậy mặc định là hỏi.
 - Mã chức năng dạng số, trả về giống nhau, thì không phân biệt được với ID nếu bạn không nói.
@@ -271,7 +271,7 @@ V_16.14 làm theo bốn bước, bước nào cũng chạy được: (1) đưa `
 
 ## 15. Câu hỏi cần chốt
 
-Nối tiếp câu 1 đến 30. Câu 27 coi như đã trả lời: bỏ lệnh gửi lại để Logger++ đẩy.
+Đã làm theo đề xuất ở cả bốn câu. Nối tiếp câu 1 đến 30. Câu 27 coi như đã trả lời: bỏ lệnh gửi lại để Logger++ đẩy.
 
 31. Mẫu bạn đánh dấu: chia sẻ cho cả nhóm (đề xuất, để mọi người đếm giống nhau) hay chỉ máy bạn?
 32. Workspace cũ: xem trước rồi mới gộp (đề xuất), hay tự gộp phần có bằng chứng?
@@ -290,3 +290,20 @@ Nối tiếp câu 1 đến 30. Câu 27 coi như đã trả lời: bỏ lệnh g�
 - Burp: `ProxyHttpRequestResponse` có `id()`, `time()`, `finalRequest()`, `originalResponse()`, `edited()` (đọc từ thư viện Montoya 2026.7);
   https://portswigger.github.io/burp-extensions-montoya-api/javadoc/burp/api/montoya/proxy/ProxyHttpRequestResponse.html
 - Các trang web ở trên đọc qua bản tóm tắt của công cụ tìm kiếm, vì mạng ở đây chặn phần lớn trang gốc.
+
+## 17. Đã làm khác bản nháp ở đâu
+
+| Chỗ | Đã làm | Vì sao |
+|---|---|---|
+| Số tự gộp | Cần bằng chứng: hai trả lời GET có từ 3 trường hoặc có `id`, cùng kiểu | `/step/1`, `/step/2` trả về vỏ giống nhau vẫn là hai chức năng |
+| History cũng là bằng chứng | Lần gọi chỉ có trong Burp history làm chứng cho nhau, và chỉ vào một API khi đó là API **duy nhất** nó có thể thuộc về | Mới bắt `/users/101` thì `/users/102`, `/users/103` trong history vẫn đếm đúng |
+| Chỉ xem thì không đổi gì | Phép tính trên history chạy trên bản sao, không ghi vào chỉ mục | Mở tab không được làm đổi số API |
+| Dùng bản này ở địa chỉ khác | API chuyển sang địa chỉ mới, mang theo bằng chứng; hoàn tác trả lại như cũ | Không thì địa chỉ cũ còn lại mà không dòng nào giữ |
+| Số lần | Trống khi chưa đọc hoặc history trống, không ghi 0 | Không báo "chưa từng gọi" khi thật ra là không biết |
+| Repeater | Chỉ mở, chưa gửi | Như nháp |
+
+Kiểm với dữ liệu thật (16 API công khai, 4.171 lần gọi, một nửa địa chỉ chưa bắt): 408 lần chưa bắt vào đúng một API, 0 lần vào sai; phần còn lại hiện ở
+"Gần giống" để bạn quyết. History 60.000 dòng: lần đầu khoảng 14 giây trên luồng nền, các lần sau 0,2 giây.
+
+Test: `V1614ApiMatch*`, `V1614OneIdentityTest`, `V1614LinesTest`, `V1614MarkingTest`, `V1614MarkDialogTest`, `V1614MigrateTest`, `V1614ApiHistoryTest`,
+`V1614ApiHistoryUiTest`, `V1614ExchangeDiffTest`, `V1614HistoryRealTest`, `V1614BridgeHistoryTest`.
