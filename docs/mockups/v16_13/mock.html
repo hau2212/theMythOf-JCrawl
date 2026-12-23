@@ -114,10 +114,39 @@ svg{display:block}
 .set .l .on{background:#e6eefc;border-color:#2563eb;font-weight:600}
 .opt{display:grid;grid-template-columns:186px 208px 1fr;align-items:center;gap:12px;height:44px;border-bottom:1px solid var(--soft);padding:0 14px}
 .opt span{color:var(--muted);font-size:12.5px}
+/* review before export */
+.ex{width:1480px;border:1px solid #b9bfca;background:#fff}
+.ex .tb2{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--alt)}
+.ex .two{display:grid;grid-template-columns:330px 1fr}
+.ex .cols{border-right:1px solid var(--line)}
+.ex .ch{padding:9px 12px 6px;font-weight:600;font-size:12.5px;display:flex;justify-content:space-between}
+.ex .ch span{color:var(--muted);font-weight:400}
+.ex .cl{display:flex;align-items:center;gap:9px;height:31px;padding:0 12px;border-left:4px solid var(--c);border-bottom:1px solid var(--soft)}
+.ex .cl em{margin-left:auto;font-style:normal;color:var(--muted);font-size:12px}
+.ex .bx{width:15px;height:15px;border:1.5px solid #8b94a3;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.ex .bx.on{background:#2563eb;border-color:#2563eb}
+.ex .g{display:grid;grid-template-columns:34px 48px 150px 330px 92px 1fr;align-items:stretch;min-height:44px;border-bottom:1px solid var(--soft)}
+.ex .g>div{padding:6px 9px;border-left:1px solid var(--soft);display:flex;align-items:center;position:relative}
+.ex .g>div:first-child{border:0;justify-content:center;padding:0}
+.ex .g.h{background:var(--alt);font-weight:600;font-size:12.5px;min-height:32px}
+.ex .g.del{color:#7b8494;background:#f7f8fa}.ex .g.del .tx{text-decoration:line-through}
+.ex .g.new{background:#f1faf4}
+.ex .ed:after{content:"";position:absolute;right:0;top:0;border:5px solid transparent;border-top-color:#d97706;border-right-color:#d97706}
+.ex .g .now{outline:2px solid #2563eb;outline-offset:-2px;background:#fff}
+.ex .th{width:58px;height:30px;background:linear-gradient(#dfe5ee 7px,#eef1f6 7px);border:1px solid #cdd3dd}
+.ex .sum{padding:9px 14px;border-top:1px solid var(--line);display:flex;gap:22px;color:var(--muted)}
+.ex .sum b{color:var(--fg);font-weight:600}
+/* two computers */
+.flow{display:grid;grid-template-columns:1fr 60px 1fr 60px 1fr;align-items:center;width:1370px;margin-bottom:22px}
+.st{border:1px solid var(--line);border-top:4px solid var(--c);border-left:4px solid var(--c);padding:12px 14px;min-height:88px}
+.st b{font-weight:600;font-size:14px;display:block;margin-bottom:4px}.st span{color:var(--muted);line-height:1.5;display:block}
+.ar{height:2px;background:#8b94a3;margin:0 8px;position:relative}.ar:after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left-color:#8b94a3}
+.rowk{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;height:31px;border-bottom:1px solid var(--soft)}
+.rowk em{font-style:normal;color:var(--muted);font-size:12.5px}
 </style></head><body>
 <div class="shot" id="cay1"></div><br><div class="shot" id="cay2"></div><br>
 <div class="shot" id="thanh"></div><br><div class="shot" id="menu"></div><br>
-<div class="shot" id="xam"></div><br><div class="shot" id="chon"></div><br><div class="shot" id="man"></div>
+<div class="shot" id="xam"></div><br><div class="shot" id="chon"></div><br><div class="shot" id="man"></div><br><div class="shot" id="duyet"></div><br><div class="shot" id="may"></div>
 <script>
 const I={ // icon paths, 16x16 stroke
 eye:'M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8zM8 6.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z',
@@ -127,7 +156,8 @@ rule:'M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4l5-2z',copy:'M5.5 5.5h7v8h-7zM3.5 
 swap:'M3 5.5h9M9.5 3L12 5.5 9.5 8M13 10.5H4M6.5 8L4 10.5 6.5 13',list:'M2.5 4h1M6 4h7.5M2.5 8h1M6 8h7.5M2.5 12h1M6 12h7.5',up:'M8 12.5V3.5M4.5 7L8 3.5 11.5 7M3 14h10',
 search:'M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.4 10.4L14 14',menu:'M2.5 4h11M2.5 8h11M2.5 12h11',down:'M4 6l4 4 4-4',right:'M6 4l4 4-4 4',
 folder:'M2 4h4.2l1.4 1.6H14V13H2V4z',btn:'M2 5.5h12v5H2zM5 8h6',icon:'M8 2.5L13.5 8 8 13.5 2.5 8 8 2.5z',sw:'M5 5h6a3 3 0 0 1 0 6H5a3 3 0 0 1 0-6zM5 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2z',
-exp:'M4 3.5l4 4 4-4M4 8.5l4 4 4-4',col:'M4 7.5l4-4 4 4M4 12.5l4-4 4 4',focus:'M2.5 5.5v-3h3M13.5 5.5v-3h-3M2.5 10.5v3h3M13.5 10.5v3h-3'};
+exp:'M4 3.5l4 4 4-4M4 8.5l4 4 4-4',col:'M4 7.5l4-4 4 4M4 12.5l4-4 4 4',focus:'M2.5 5.5v-3h3M13.5 5.5v-3h-3M2.5 10.5v3h3M13.5 10.5v3h-3',
+check:'M3 8.5l3.2 3.2L13 5',close:'M4 4l8 8M12 4l-8 8',undo:'M6 3.5L3 6.5l3 3M3 6.5h6.5a3.3 3.3 0 0 1 0 6.6H7',lock:'M4 7.5h8V13H4zM5.5 7.5V5.6a2.5 2.5 0 0 1 5 0v1.9'};
 const ic=(n,c='currentColor',s=15)=>`<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="${c}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="${I[n]}"/></svg>`;
 const mix=(hex,k)=>{const n=parseInt(hex.slice(1),16),f=v=>Math.round(255+(v-255)*k);return `rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`};
 // depth, kind, name, count, chip, cluster colour
@@ -242,4 +272,33 @@ ${mr('#2563eb','GET','/api/v1/cart','ok','ok','ok','ok','ch')}${mr('#2563eb','PO
 <div><div class="cap2">Cài đặt: danh mục bên trái, tên tùy chọn không bị cắt</div><div class="pg"><div class="set"><div class="l">${[['goal','Bắt API'],['swap','Trùng và vị trí'],['send','Gửi request'],['rule','Chặn'],['list','File Excel'],['up','Server'],['eye','Giao diện'],['folder','Workspace']].map(([i,t])=>`<div class="${t=='Giao diện'?'on':''}">${ic(i,t=='Giao diện'?'#1e4fbd':'#626b7a')}${t}</div>`).join('')}</div>
 <div>${op('Khoảng cách dòng của cây','Vừa','Gọn, Vừa, Thoáng')}${op('Màu cây','Theo cụm chức năng','Áp dụng ngay')}${op('Khi chọn một nhánh','Làm xám phần còn lại','Hoặc: ẩn, không làm gì')}${op('Kiểu nút','Icon và chữ','Áp dụng ngay')}${op('Cỡ chữ','100%','90% đến 120%')}${op('Gộp nhánh chỉ có một con','Bật','Đường dẫn thật không đổi')}
 <div style="padding:12px 14px;color:var(--muted)">Thay đổi được lưu ngay, không cần bấm Áp dụng.</div></div></div></div></div></div>`;
+
+// ---------- review before export
+const bx=o=>`<span class="bx ${o?'on':''}">${o?ic('check','#fff',11):''}</span>`;
+const cl=(c,on,n,e)=>`<div class="cl" style="--c:${c}">${bx(on)}${n}<em>${e}</em></div>`;
+const gr=(k,on,stt,fn,q,img,a,ed='')=>`<div class="g ${k}"><div>${bx(on)}</div><div>${stt}</div><div class="tx">${fn}</div><div class="tx ${ed}">${q}</div><div>${img?'<span class="th"></span>':''}</div><div>${a}</div></div>`;
+$('duyet').innerHTML=`<h2>Duyệt trước khi xuất: bạn chọn cột, sửa thẳng trong bảng, rồi mới ra file</h2><p class="sub">Bảng bên phải là đúng những gì sẽ nằm trong file. Bỏ dòng hay sửa chữ ở đây chỉ đổi file xuất, dữ liệu gốc còn nguyên.</p>
+<div class="ex"><div class="tb2"><b style="font-weight:600;font-size:14px">File gửi khách: Hỏi đáp</b><div class="btn">Mẫu: Khách hàng ${ic('down','#626b7a',12)}</div>${sg(['Tiếng Việt','English'],0)}<span class="sp"></span><div class="btn">${ic('undo','#626b7a')}Hoàn tác</div><div class="btn">${ic('plus','#16a34a')}Thêm dòng</div><div class="btn">${ic('plus','#16a34a')}Thêm cột</div></div>
+<div class="two"><div class="cols"><div class="ch">Được xuất hiện <span>5 cột</span></div>${cl('#16a34a',1,'STT','')}${cl('#16a34a',1,'Chức năng','')}${cl('#16a34a',1,'Câu hỏi','')}${cl('#16a34a',1,'Ảnh','')}${cl('#16a34a',1,'Khách hàng trả lời','khách ghi')}
+<div class="ch">Chờ bạn duyệt <span>1 cột mới</span></div>${cl('#d97706',0,'Hạn trả lời','mới có')}
+<div class="ch">Chỉ nội bộ <span>không vào file khách</span></div>${cl('#94a3b8',0,'Tài khoản','')}${cl('#94a3b8',0,'Người hỏi','')}${cl('#94a3b8',0,'Mức độ','')}${cl('#94a3b8',0,'Trao đổi','')}</div>
+<div><div class="g h"><div>${bx(1)}</div><div>STT</div><div>Chức năng</div><div>Câu hỏi</div><div>Ảnh</div><div>Khách hàng trả lời</div></div>
+${gr('',1,3,'Giỏ hàng','Mã giảm giá có được dùng nhiều lần không?',1,'')}
+${gr('',1,7,'Thanh toán','<div class="now" style="margin:-6px -9px;padding:6px 9px;width:calc(100% + 18px);height:calc(100% + 12px);display:flex;align-items:center">Nhân viên có được xem thẻ của khách không?</div>',1,'','ed')}
+${gr('del',0,9,'Đơn đã mua','Câu hỏi nội bộ, đã tự trả lời',0,'')}
+${gr('',1,12,'Đơn đã mua','Đơn đã giao có được hủy không?',1,'','ed')}
+${gr('new',1,'','Chung','Môi trường test mở tới ngày nào?',0,'')}
+<div style="height:58px"></div></div></div>
+<div class="sum"><span>Sẽ xuất <b>4 dòng, 5 cột, 3 ảnh</b></span><span>Đã bỏ <b>1</b> dòng, sửa <b>2</b> ô, thêm <b>1</b> dòng</span><span style="color:#12803b">Không thấy token, cookie hay email trong file</span></div>
+<div class="ft"><div class="btn">Lưu thành mẫu</div><div class="btn">Về như ban đầu</div><span class="sp"></span><div class="btn">Hủy</div><div class="btn blue">Duyệt và xuất file</div></div></div>`;
+// ---------- two computers
+const st2=(c,b,t)=>`<div class="st" style="--c:${c}"><b>${b}</b><span>${t}</span></div>`, rk=(i,c,a,b)=>`<div class="rowk">${ic(i,c)}<span>${a}</span><em>${b}</em></div>`;
+$('may').innerHTML=`<h2>Hai máy, một workspace: máy nào đang giữ thì máy đó được ghi</h2><p class="sub">Dữ liệu nằm trong thư mục đồng bộ của công ty. JCrawl trông để hai máy không ghi đè nhau.</p>
+<div class="flow">${st2('#2563eb','PC công ty','Làm xong bấm "Xong ở máy này". JCrawl lưu hết, đóng workspace, ghi dấu đã bàn giao.')}<div class="ar"></div>${st2('#64748b','Thư mục đồng bộ','OneDrive tải lên rồi tải xuống laptop. JCrawl có danh sách file để biết đã đủ chưa.')}<div class="ar"></div>${st2('#0d9488','Laptop ở nhà','Mở là thấy đúng cây, số API, vai trò, luật chặn như ở công ty. Làm tiếp chỗ dở.')}</div>
+<div class="dlgs"><div class="dlg"><div class="tb">Mở workspace trên Laptop</div><div class="bd"><div class="what"><b style="font-weight:600;font-size:14px">Cửa hàng, tài khoản admin</b></div><div class="from">Lần cuối: PC công ty, hôm nay 17:42</div>
+${rk('check','#16a34a','PC công ty đã đóng workspace','17:42')}${rk('check','#16a34a','Đã tải đủ file','812 / 812')}${rk('check','#16a34a','Cùng phiên bản JCrawl','')}${rk('swap','#2563eb','Dùng vai trò, luật chặn, bộ lọc của dự án','khác máy này 3 chỗ')}${rk('lock','#d97706','Token server theo dõi: nhập riêng ở máy này','chưa có')}
+<div class="goal">Làm tiếp từ: <b>icon "Đơn đã mua"</b>. Còn 5 API chờ xếp chỗ.</div></div><div class="ft"><div class="btn">Xem khác 3 chỗ nào</div><span class="sp"></span><div class="btn">Chỉ xem</div><div class="btn blue">Mở và làm tiếp</div></div></div>
+<div class="dlg"><div class="tb">Khoan mở: PC công ty chưa đóng</div><div class="bd"><div class="what"><b style="font-weight:600;font-size:14px">Cửa hàng, tài khoản admin</b></div><div class="from">Lần cuối: PC công ty, 12 phút trước</div>
+${rk('close','#dc2626','PC công ty còn đang giữ workspace','chưa bấm Xong')}${rk('close','#dc2626','Chưa tải đủ file','774 / 812')}${rk('check','#16a34a','Cùng phiên bản JCrawl','')}
+<div class="goal new">Mở lúc này thì hai máy sẽ có hai bản khác nhau.<br>Nếu cần làm ngay, JCrawl tách một <b>bản làm riêng ở laptop</b>. Khi về công ty thì <b>gộp lại</b>, không bản nào bị ghi đè.</div><div style="height:31px"></div></div><div class="ft"><div class="btn">Làm bản riêng rồi gộp sau</div><span class="sp"></span><div class="btn">Chỉ xem</div><div class="btn blue">Chờ PC đóng</div></div></div></div>`;
 </script></body></html>

@@ -3,8 +3,8 @@
 > **Bản nháp, sẽ bổ sung liên tục, chưa phải bản cuối.** Chưa code gì. Mỗi lần bổ sung ghi vào mục "Nhật ký bổ sung"
 > ở cuối file.
 
-Nền: V_16.12_beta. Đây là tính năng mới, nên theo `VERSIONING.md` tăng MINOR. Việc nhiều, đề xuất chia 5 bản
-(V_16.13 đến V_16.17, xem mục "Thứ tự làm"). Tên bản vẫn có hậu tố `_beta`.
+Nền: V_16.12_beta. Đây là tính năng mới, nên theo `VERSIONING.md` tăng MINOR. Việc nhiều, đề xuất chia 6 bản
+(V_16.13 đến V_16.18, xem mục "Thứ tự làm"). Tên bản vẫn có hậu tố `_beta`.
 
 Ví dụ trong file này là dữ liệu giả (`GET /api/v1/orders/{id}`, tài khoản A / B, người test `tester1`). Không ghi host,
 đường dẫn hay tên người của dự án thật vào repo.
@@ -38,6 +38,13 @@ Bổ sung 23/12/2026 (lần 2):
 15. **Rà soát toàn bộ**: cái nào không dùng, cái nào nâng cấp, tối ưu, loại bỏ được thì đề xuất hết (mục O).
 16. Thiết kế lại hộp **"Chuyển API sang đường dẫn khác"**, đang rất khó nhìn (mục M).
 
+Bổ sung 23/12/2026 (lần 3):
+
+17. **Tự duyệt cột nào được xuất hiện**, thêm / xóa / sửa nhanh trong extension rồi mới xuất (mục A6).
+18. Chưa có file Excel chuẩn thì **crawl như bình thường và đánh số theo thứ tự tìm thấy** API (mục D).
+19. Quan trọng: làm trên **hai máy** (PC công ty khoảng 80%, laptop ở nhà) mà **workspace vẫn đồng nhất** (mục P).
+20. Đề xuất thêm những gì giúp thuận công việc (mục Q).
+
 ## Hiện trạng (đọc code V_16.12)
 
 | Chỗ | Hiện có | Thiếu |
@@ -54,7 +61,7 @@ Bổ sung 23/12/2026 (lần 2):
 
 ### A1. Một mô hình chung thay cho cột viết cứng
 
-Gói mới `export/` (thuần Java, test được, không đụng Swing / Burp):
+Thêm lớp mới vào gói `export/` đã có (thuần Java, test được, không đụng Swing / Burp):
 
 - `ExportSource`: một loại dữ liệu xuất được (Hỏi đáp, Danh sách API theo tài khoản, Ma trận phân quyền, Lỗi, Nhật
   ký...). Khai báo `id`, tên (VI / EN), **danh sách cột có thể có** (`ColumnDef`: id, nhãn VI / EN, kiểu chữ / số / ngày /
@@ -141,6 +148,24 @@ Mở từ mọi nút xuất. Nút xuất cũ đổi thành 2 lựa chọn: **Xu�
 | Khách hàng: Báo cáo | Gửi khách đọc | Không có cột nội bộ, không Nhật ký |
 | Logger++ / server | Danh sách đẩy | Cột cho file nhập Logger++ |
 
+### A6. Duyệt rồi mới xuất
+
+![Duyệt trước khi xuất](images/v16_13_duyet_truoc_khi_xuat.png)
+
+Đã chốt 23/12/2026: người dùng duyệt cột nào được xuất hiện và sửa nhanh trong extension, xong mới ra file. Màn này là phần
+"Xem trước" của A2, làm thành một bước bắt buộc với file gửi khách.
+
+- **Cột chia 3 nhóm**: *Được xuất hiện* (đã duyệt), *Chờ bạn duyệt* (cột JCrawl mới thêm ở bản sau, **mặc định tắt**),
+  *Chỉ nội bộ* (không vào file khách; muốn bật phải xác nhận riêng). Cột mới không bao giờ tự lọt ra file.
+- **Sửa thẳng trong bảng**: bấm đúp vào ô để sửa, phím Delete để bỏ dòng, thêm dòng trống, thêm cột, kéo đổi thứ tự.
+  Dán nhiều ô từ Excel vào được. Có Hoàn tác, Làm lại.
+- **Sửa ở đây chỉ đổi file xuất.** Ô đã sửa có góc cam. Chuột phải ô: "Về chữ gốc" hoặc "Lưu luôn vào dự án" (chỉ với ô ghi
+  chú, câu hỏi, tên chức năng, STT; không cho sửa kết quả test theo đường này).
+- **Lần xuất sau nhớ chỉnh sửa cũ** (ghép theo Mã dòng). Dữ liệu gốc đổi sau khi đã sửa tay thì ô đó hiện cả hai để chọn.
+- **Dải kiểm tra trước khi xuất**: số dòng, cột, ảnh; đã bỏ, sửa, thêm bao nhiêu; có token, cookie, email, IP nội bộ trong nội
+  dung hay không. File gửi khách mà thấy thì khóa nút tới khi xử lý hoặc xác nhận.
+- Nút chính: "Duyệt và xuất file". File nội bộ có thêm "Xuất nhanh": dùng mẫu đã duyệt lần trước, không hỏi lại.
+
 ## B. Làm lại file Hỏi đáp gửi khách
 
 Khách chỉ cần đọc câu hỏi và trả lời. Mẫu mặc định "Khách hàng: Hỏi đáp" (người dùng chỉnh thêm được trong màn A2):
@@ -192,6 +217,14 @@ Khách chỉ cần đọc câu hỏi và trả lời. Mẫu mặc định "Khác
 
 Vấn đề: STT của API crawl được tính lại mỗi lần dựng sổ dự án, nên thêm một API là số của các API sau bị đổi. Người dùng
 gửi khách STT 12 hôm nay, mai nó thành 13.
+
+**Đã chốt 23/12/2026:** không có file chuẩn thì crawl như bình thường, STT mặc định là **thứ tự tìm thấy** (API tìm thấy đầu tiên
+là 1). Số hiện ngay ở cột STT của cây và Bảng API, trong lệnh Copy `{stt}. {path}` và trong file xuất.
+
+- STT khác với "API 11": số API là số nội bộ, tính cả bản trùng và API đã xóa nên hay bị nhảy. STT chỉ đếm API thật của dự án,
+  và **cùng một API ở mọi tài khoản có cùng STT**.
+- Crawl trước, file chuẩn đến sau: dòng khớp hiện STT của file, số tìm thấy vẫn giữ ở cột riêng để đối chiếu.
+- Làm ở hai máy: số đã có ở bản chính không đổi, API mới lấy số kế tiếp (mục P5).
 
 Đề xuất:
 
@@ -572,6 +605,7 @@ từng dòng.
 | O1.5 | Hộp chọn nhánh (`PathPicker`) | Gõ sai là tạo nhánh mới, không báo | Mục M |
 | O1.6 | `UiPreview` | Chụp toàn bộ màn dừng giữa chừng từ V_16.12 vì trang Cây đã đổi chỗ, 12 bước sau không được chụp | Sửa, để còn kiểm giao diện mới |
 | O1.7 | Dữ liệu mẫu trong gợi ý, test, tài liệu cũ | Có tên và địa chỉ trông như thật | Đổi sang dữ liệu bịa |
+| O1.8 | Mở / lưu workspace (`Engine.open`, `Engine.flush`) | `state.json` hỏng thì mở trống rồi ghi đè; hai máy mở cùng lúc thì xóa phần của nhau | Mục P2, **làm đầu tiên** |
 
 ### O2. Bỏ (không ai dùng)
 
@@ -606,46 +640,153 @@ từng dòng.
 | O4.5 | Tách hàm quá dài (`ActionLedgerTabBuilder.build` 820 dòng, `ProxyInterceptDialog.buildView` 600...) | Dễ sửa, ít lỗi. Chỉ tách khi đụng tới, không đổi hành vi |
 | O4.6 | Cây lớn: đo 5.000 dòng trước và sau khi vẽ kiểu mới | Có số để so, không đoán |
 
+## P. Làm trên hai máy (PC công ty và laptop ở nhà)
+
+![Hai máy](images/v16_13_hai_may.png)
+
+Mục tiêu: crawl ở máy nào cũng thấy cùng cây, cùng số API, cùng vai trò và luật chặn.
+
+### P1. Hiện trạng (V_16.12)
+
+| Nằm trong thư mục workspace / dự án (chép đi là có) | Nằm trong Burp của từng máy (không đi theo) |
+|---|---|
+| API, request, response, kết quả theo vai trò | Vai trò (header, cookie, JWT), tài khoản đang crawl |
+| Cây nhánh, vị trí, màu, nhóm, số API | Cài đặt: bộ lọc bắt, tốc độ gửi, cách gửi lại |
+| File Excel chuẩn đã nạp, lượt gặp | Luật chặn, chính sách request ghi / xóa |
+| Hỏi đáp, ảnh, lỗi đã đánh dấu, Danh sách đẩy | Loại nhánh, Tag, `{placeholder}`, kiểu tên khi đẩy |
+| Cấu hình dự án, báo cáo, sao lưu | Token server theo dõi, mật khẩu Elastic (**cố ý** không đi theo) |
+
+Hai lỗi mất dữ liệu, đã thử lại bằng dữ liệu giả (hai `Engine` trên cùng một thư mục):
+
+- **Mở cùng lúc ở hai máy thì máy lưu sau xóa phần của máy kia.** JCrawl đọc `state.json` một lần lúc mở rồi ghi đè cả file.
+  Số API cũng cấp riêng ở từng máy, nên hai API khác nhau có thể cùng số và ghi vào cùng thư mục `apis/<số>/`.
+- **File tải về dở dang thì mất cả cây.** `state.json` hỏng thì JCrawl mở workspace trống, lần lưu kế tiếp ghi đè file cũ, không
+  để lại bản dự phòng (`Engine.open`).
+
+"Làm chung" qua Google Sheet không thay được việc này: Sheet chỉ mang trạng thái, ghi chú, hỏi đáp; không mang request và cây.
+
+### P2. Chặn mất dữ liệu (làm trước, kể cả khi chỉ dùng một máy)
+
+- Giữ **3 bản `state.json` gần nhất**. Đọc hỏng thì dùng bản tốt gần nhất và báo, **không bao giờ** tự mở trống rồi ghi đè.
+- Không đọc được bản nào: mở chế độ chỉ xem, hiện lý do và nút "Thử lại".
+- Mỗi lần lưu ghi thêm `ban-ke.json`: số lần lưu, mã máy, phiên bản JCrawl, danh sách file kèm kích thước. Lúc mở so lại để biết
+  còn thiếu file nào.
+- Trước khi ghi: `state.json` trên đĩa khác bản mình đọc lần cuối thì **dừng ghi và hỏi**, không ghi đè.
+- Thấy file trùng do OneDrive tách ra (tên có thêm tên máy) thì báo và mở phần gộp (P5).
+
+### P3. Bàn giao giữa hai máy
+
+- Mỗi máy có tên do người dùng đặt ("PC công ty", "Laptop"). Lúc mở, ghi "máy nào đang giữ" vào workspace.
+- Menu Dự án > **"Xong ở máy này"**: lưu hết, đóng workspace, ghi dấu đã bàn giao, nhắc chờ OneDrive hiện dấu tích xanh rồi hãy
+  tắt máy. Tắt Burp bình thường cũng ghi dấu này.
+- Máy kia mở sẽ thấy hộp kiểm (hình trên): máy trước đã đóng chưa, đã tải đủ file chưa, có cùng phiên bản không, cài đặt khác
+  chỗ nào.
+- Máy trước chưa đóng: chọn **Chờ**, **Chỉ xem**, hoặc **Làm bản riêng rồi gộp sau**. Máy trước bị treo hay mất điện thì có
+  "Lấy quyền ghi", kèm cảnh báo.
+- JCrawl **không biết chắc** OneDrive đã tải lên xong hay chưa. Chỉ kiểm được ở phía máy mở, bằng danh sách file.
+
+### P4. Cài đặt đi theo dự án
+
+- Thêm `cau-hinh-may.json` trong thư mục dự án: vai trò, bộ lọc, luật chặn, loại nhánh, tag, placeholder, kiểu tên, mẫu xuất.
+- Mở ở máy khác mà thấy khác thì hiện bảng so sánh, chọn "Dùng của dự án" hoặc "Giữ của máy này" cho từng mục.
+- **Không bao giờ ghi vào**: token server theo dõi, mật khẩu Elastic. Nhập riêng ở mỗi máy một lần.
+- Chỉ ở từng máy: cỡ chữ, bố cục, kích thước cửa sổ.
+- Token đăng nhập trong vai trò: mặc định **không** kèm, có ô để bật (câu hỏi 17). Lưu ý request đã bắt trong workspace vốn đã
+  chứa token và cookie.
+
+### P5. Gộp hai bản đã lệch nhau
+
+Dùng khi quên bàn giao, khi đã lỡ crawl riêng ở hai máy, hoặc khi đồng nghiệp gửi workspace.
+
+- Ghép API theo Method + host + path đã chuẩn hóa, **không** theo số.
+- **Số đang dùng ở bản chính giữ nguyên.** API mới từ bản kia lấy số kế tiếp, theo thứ tự lúc tìm thấy. STT (mục D) cũng vậy.
+- Cùng một API, cùng vai trò: giữ kết quả mới hơn, bản cũ vào lịch sử.
+- Vị trí trên cây khác nhau, hoặc một bên xóa một bên sửa: đưa vào danh sách để chọn, có "Lấy hết của bản mới hơn".
+- Xem trước: thêm bao nhiêu API, cập nhật bao nhiêu, bao nhiêu chỗ phải chọn. Tự sao lưu cả hai bản trước khi gộp. Có Hoàn tác.
+
+### P6. Không dùng được OneDrive thì dùng "Gói chuyển máy"
+
+- Một file `.jcrawl` gồm workspace và cài đặt (P4), **bắt buộc đặt mật khẩu** (AES-GCM, khóa dẫn từ mật khẩu bằng PBKDF2, có sẵn
+  trong JDK), vì bên trong có token và request của khách.
+- Mở gói ở máy kia: chưa có thì tạo mới, đã có thì gộp theo P5.
+- Thay cho đề xuất "Xuất / nhập Cài đặt và Vai trò" trước đây.
+
+### P7. So sánh các cách
+
+| Cách | Giống nhau tới đâu | Điều kiện |
+|---|---|---|
+| Điều khiển từ xa vào PC công ty | 100%, vì là cùng một máy | Công ty cho phép, PC bật suốt, mạng ổn |
+| **Một workspace trong OneDrive công ty + bàn giao (đề xuất)** | Giống hết, trừ token từng máy | OneDrive công ty trên cả hai máy |
+| Gói chuyển máy | Giống hết ở lần chép gần nhất | Phải chép tay mỗi lần |
+| Hai workspace riêng rồi gộp | Giống sau khi gộp | Có P5 |
+
+- **File project của Burp (`.burp`) không để trong OneDrive**: PortSwigger ghi nhận hỏng file khi để ở thư mục đồng bộ hay ổ mạng.
+  Để ở ổ cứng từng máy. Workspace JCrawl không phụ thuộc file này, nhưng **history của Burp vẫn riêng từng máy**, nên mục E ở
+  laptop chỉ thấy history của laptop.
+- Dữ liệu là của khách: chỉ dùng OneDrive công ty, ổ laptop có mã hóa (BitLocker), và hỏi công ty trước khi mang về nhà.
+
+## Q. Đề xuất thêm cho thuận việc (chờ duyệt từng dòng)
+
+| # | Đề xuất | Lợi | Đánh giá |
+|---|---|---|---|
+| Q1 | **Điền kết quả vào file gốc của khách**: xuất bản sao giữ nguyên màu, công thức, sheet khác; chỉ điền vào cột được chọn | Không phải chép tay từ file JCrawl sang file khách | Nên làm |
+| Q2 | **So với lần xuất trước**: tô ô thay đổi, thêm sheet "Có gì mới" | Khách và PIC thấy ngay phần mới | Nên làm |
+| Q3 | **Báo cáo cuối ngày** một nút: API mới, kết quả đổi, câu hỏi mới, việc còn chờ | Đỡ tự tổng hợp | Nên làm |
+| Q4 | **"Làm tiếp chỗ dở"** khi mở: nhánh đang làm, API chờ xếp chỗ, vai trò hết hạn đăng nhập | Hợp với đổi máy | Nên làm |
+| Q5 | **Quét token, cookie, email, IP** trước khi gửi khách (A6) | Tránh lộ dữ liệu | Nên làm |
+| Q6 | **"Excel của tôi" nhận sửa tay**: thấy ô bị sửa thì hỏi "lấy vào dự án" trước khi ghi đè. Hiện bị ghi đè luôn | Không mất công sửa | Nên làm |
+| Q7 | **Xuất và nạp Excel chạy nền**: nạp file, độ phủ, Lỗi, Ma trận, Hỏi đáp, gửi khách, lấy danh sách làm Excel chuẩn | Burp không đứng với file lớn | Nên làm, nhỏ |
+| Q8 | Tiến độ theo nhánh: đã test / tổng, còn thiếu vai trò nào | Biết còn bao nhiêu việc | Tùy |
+| Q9 | Hẹn giờ tự xuất hằng ngày | Ít cần khi đã có Q3 | Chưa cần |
+
 ## Thứ tự làm (đề xuất, chờ chốt)
 
 | Bản | Nội dung | Vì sao |
 |---|---|---|
-| V_16.13 | O1 (sửa trước), G, L (cây, viền đậm, làm xám), M (hộp chuyển nhánh), H, I, J, K (menu, thanh trên), F (ô chọn Danh sách đẩy) | Sửa chỗ sai trước; phần còn lại dùng hằng ngày, không đụng dữ liệu đã lưu |
-| V_16.14 | N (các màn còn lại, khung hộp thoại chung), O2 (bỏ code thừa), O3 trừ O3.3 và O3.4 | Cần khung cây và thanh trên của V_16.13 |
-| V_16.15 | E (thay API từ history), D (STT cố định) | Sửa các ô lỗi trong Excel; menu ở J đã có sẵn chỗ cho E |
-| V_16.16 | A1 đến A5 (mô hình xuất, màn thiết kế, VI / EN, bổ sung `Xlsx`), B (file Hỏi đáp gửi khách) | Lõi mới; làm trước cho sổ dự án và Hỏi đáp |
-| V_16.17 | Chuyển mọi nút xuất còn lại sang mô hình mới, C (file tổng, file lẻ, bộ xuất), mẫu chung cả nhóm | Nhiều chỗ chạm, cần test golden cho từng nút |
+| V_16.13 | P2, P3, P4 (hai máy: chặn mất dữ liệu, bàn giao, cài đặt theo dự án), O1 (sửa chỗ sai), Q4, Q7 | Đang có thể mất dữ liệu thật; ít đụng giao diện |
+| V_16.14 | G, L (cây, viền đậm, làm xám), M (hộp chuyển nhánh), H, I, J, K (menu, thanh trên), F (ô chọn Danh sách đẩy) | Dùng hằng ngày |
+| V_16.15 | D (STT theo thứ tự tìm thấy), P5, P6 (gộp hai bản, gói chuyển máy), E (thay API từ history) | Gộp cần STT cố định trước |
+| V_16.16 | N (các màn còn lại, khung hộp thoại chung), O2 (bỏ code thừa), O3 trừ O3.3 và O3.4 | Cần khung cây và thanh trên của V_16.14 |
+| V_16.17 | A1 đến A6 (mô hình xuất, màn duyệt, VI / EN, bổ sung `Xlsx`), B (file Hỏi đáp gửi khách), Q1, Q5, Q6 | Lõi mới; làm trước cho sổ dự án và Hỏi đáp |
+| V_16.18 | Chuyển mọi nút xuất còn lại sang mô hình mới, C (file tổng, file lẻ, bộ xuất), Q2, Q3, mẫu chung cả nhóm | Nhiều chỗ chạm, cần test golden cho từng nút |
 
 Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì lỗi ở đây có thể làm lọt request chưa duyệt.
 
 ## Test (đặt tên theo bản)
 
-- `V1613TreeLanesTest`: số vạch dọc của một dòng bằng số nhánh cha; vạch không đè mũi tên ở nhiều giao diện và cỡ chữ; dòng
+- `V1614TreeLanesTest`: số vạch dọc của một dòng bằng số nhánh cha; vạch không đè mũi tên ở nhiều giao diện và cỡ chữ; dòng
   API không có dải ngang; màu tự gán không dùng cam, vàng, đỏ; màu người dùng chọn được ưu tiên.
-- `V1613TreeSpacingTest`: chiều cao theo loại dòng ở 3 mức Gọn / Vừa / Thoáng; cột vẫn thẳng hàng; đổi giao diện không mất.
-- `V1613ChainTest`: chỉ gộp nhánh không có API riêng và có đúng một con; đường dẫn dữ liệu không đổi.
-- `V1613MenuTest`: không dòng menu nào chứa đường dẫn nhánh; đủ 18 chức năng cũ; menu con chỉ một lớp; menu trong Burp không
+- `V1614TreeSpacingTest`: chiều cao theo loại dòng ở 3 mức Gọn / Vừa / Thoáng; cột vẫn thẳng hàng; đổi giao diện không mất.
+- `V1614ChainTest`: chỉ gộp nhánh không có API riêng và có đúng một con; đường dẫn dữ liệu không đổi.
+- `V1614MenuTest`: không dòng menu nào chứa đường dẫn nhánh; đủ 18 chức năng cũ; menu con chỉ một lớp; menu trong Burp không
   còn chữ tiếng Anh cũ.
-- `V1613HeaderTest`: mọi nút của hai hàng cùng chiều cao; ở các độ rộng 1000 đến 1920 px không xuống dòng và tên nhánh đích
+- `V1614HeaderTest`: mọi nút của hai hàng cùng chiều cao; ở các độ rộng 1000 đến 1920 px không xuống dòng và tên nhánh đích
   không bị cắt (tên quá dài thì rút gọn và có chú thích đầy đủ).
-- `V1613TopFrameTest`: mỗi nhánh trên cùng có viền trên và trái liền nhau, chạy tới dòng cuối của nhánh; màu không trùng cụm.
-- `V1613DimTest`: chọn dòng thì đúng nhánh đó có màu, phần còn lại xám; đổi dòng thì đổi theo; Ghim giữ nguyên; request chờ
+- `V1614TopFrameTest`: mỗi nhánh trên cùng có viền trên và trái liền nhau, chạy tới dòng cuối của nhánh; màu không trùng cụm.
+- `V1614DimTest`: chọn dòng thì đúng nhánh đó có màu, phần còn lại xám; đổi dòng thì đổi theo; Ghim giữ nguyên; request chờ
   duyệt không bao giờ xám; cây không dựng lại, không đổi vị trí cuộn.
-- `V1613BranchPickerTest`: tìm không dấu; tên cuối không bị cắt ở mọi độ rộng; nhánh chưa có thì báo trước khi tạo; không chọn
+- `V1614BranchPickerTest`: tìm không dấu; tên cuối không bị cắt ở mọi độ rộng; nhánh chưa có thì báo trước khi tạo; không chọn
   được nhánh đang ở; Hoàn tác trả về đúng chỗ.
 - `V1613NoMarkerTest`: không đường gửi nào thêm header hay tham số của JCrawl (quét cả `X-JCrawl`, `jcrawl-check`).
-- `V1614DialogTest`: mọi hộp thoại dùng khung chung đóng được bằng Esc, có nút chính, không vượt màn hình 1366 × 768.
-- `V1613PushListIncludedTest`: đọc JSON cũ (thiếu `on`) vẫn bật; đẩy / xuất chỉ lấy mục chọn; số trên nút đúng.
+- `V1616DialogTest`: mọi hộp thoại dùng khung chung đóng được bằng Esc, có nút chính, không vượt màn hình 1366 × 768.
+- `V1614PushListIncludedTest`: đọc JSON cũ (thiếu `on`) vẫn bật; đẩy / xuất chỉ lấy mục chọn; số trên nút đúng.
+- `V1613StateSafetyTest`: `state.json` cụt, rỗng, thiếu: không mở trống, không ghi đè, lấy được bản tốt gần nhất.
+- `V1613TwoMachinesTest`: hai `Engine` trên một thư mục: máy thứ hai không ghi khi máy đầu đang giữ; file trên đĩa đã đổi thì dừng
+  ghi; thiếu file thì báo đúng số; dấu bàn giao có sau khi đóng.
+- `V1613ProjectSettingsTest`: vai trò, bộ lọc, luật chặn đi theo dự án; token server và mật khẩu Elastic không có trong file nào.
+- `V1615MergeWorkspacesTest`: số cũ không đổi, không mất API nào, xung đột vào danh sách, hoàn tác về đúng như trước.
+- `V1617ReviewExportTest`: cột mới mặc định tắt; file khách không có cột nội bộ; sửa ô không đổi dữ liệu gốc; lần sau nhớ chỉnh sửa;
+  thấy token thì khóa nút xuất.
 - `V1615HistoryMatchTest`: xếp hạng 5 mức với dữ liệu giả; ID kiểu số, UUID, chữ.
 - `V1615ReplaceFromHistoryTest`: Engine với bridge giả: thay xong ô thành Done, bản cũ vào lịch sử, trả lại được,
   **bridge không gửi request nào**.
 - `V1615SttTest`: thêm API mới không đổi số cũ; sửa tay giữ qua lần dựng sau; đánh lại có xem trước; khóa chặn sửa;
   dán danh sách ghép đúng.
-- `V1616ExportSpecTest`: lưu / đọc JSON; mẫu mặc định ra file giống bản cũ (golden).
-- `V1616ExportLabelsTest`: mọi khóa có đủ VI / EN; file English không còn chữ tiếng Việt ở phần JCrawl sinh ra.
-- `V1616XlsxProtectionTest`: thứ tự thẻ OOXML, ô trả lời mở khóa, cột Mã khóa, `dataValidation` đúng.
-- `V1616ClientQaTest`: file khách không có cột nội bộ; nhập lại câu trả lời được (cả "Mã" và "Key").
-- `V1617MasterWorkbookTest`: luật tên sheet (31 ký tự, ký tự cấm, trùng, "History"); mục lục có liên kết tới đủ sheet.
+- `V1617ExportSpecTest`: lưu / đọc JSON; mẫu mặc định ra file giống bản cũ (golden).
+- `V1617ExportLabelsTest`: mọi khóa có đủ VI / EN; file English không còn chữ tiếng Việt ở phần JCrawl sinh ra.
+- `V1617XlsxProtectionTest`: thứ tự thẻ OOXML, ô trả lời mở khóa, cột Mã khóa, `dataValidation` đúng.
+- `V1617ClientQaTest`: file khách không có cột nội bộ; nhập lại câu trả lời được (cả "Mã" và "Key").
+- `V1618MasterWorkbookTest`: luật tên sheet (31 ký tự, ký tự cấm, trùng, "History"); mục lục có liên kết tới đủ sheet.
 - Xem trước giao diện: `UiPreview` cho cây (sáng, tối, 3 mức khoảng cách) và hai menu, `-Donly=exportdesigner`, `-Donly=historypick`, `-Donly=pushlist`.
 - Thêm các bước thử trong Burp thật vào `BURP_CHECKLIST.md`: đọc history lớn, thay API, chuột phải trong history, cây 250
   API trở lên, đổi giao diện sáng / tối, cỡ chữ lớn.
@@ -654,6 +795,9 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 
 - Vạch dọc đè mũi tên trong giao diện Burp (đã xảy ra ở V_12.8): đo mũi tên thật và thử trong Burp thật trước khi phát hành.
 - Dòng cao thấp khác nhau làm cây lớn chậm: đo trước, có sẵn cách dự phòng (mục G3).
+- Hai máy: OneDrive tải chậm hoặc người dùng quên bàn giao. Có hộp kiểm lúc mở, chỉ xem, và phần gộp; phải thử với OneDrive thật
+  trên hai máy, test tự động không thay được.
+- Dữ liệu khách nằm trên laptop cá nhân: cần công ty đồng ý; gói chuyển máy bắt buộc mật khẩu.
 - Làm xám khiến bỏ sót việc ở nhánh khác: request chờ duyệt luôn giữ màu, thanh "Đang làm" có số đếm.
 - Bỏ nhầm thứ người khác trong nhóm còn dùng: hỏi trước từng dòng ở mục O, mỗi nhóm xóa một commit riêng để lấy lại được.
 - Người quen menu cũ phải tìm lại: giữ nguyên tên việc, ghi bảng "chỗ cũ, chỗ mới" vào CHANGELOG.
@@ -666,11 +810,11 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 
 ## Câu hỏi cần chốt
 
-1. Thứ tự 5 bản như trên (giao diện trước, rồi thay API và STT, rồi Excel) được không, hay làm phần Excel trước?
+1. Thứ tự 6 bản như trên (hai máy trước vì có thể mất dữ liệu, rồi giao diện, STT, Excel) được không?
 2. File Hỏi đáp gửi khách: các cột mặc định ở mục B đã đủ chưa? Khách có cần thấy API (Method + Path), Hạn, Mức độ không?
 3. Ảnh trong file khách: sheet ảnh riêng có liên kết, hay ảnh ngay trong dòng?
 4. English: có muốn ô "Bản tiếng Anh" cho câu hỏi để tự gõ không?
-5. STT: chỉ số (1, 2, 3) hay kèm mã nhánh? Xóa API có dồn số không? Khóa STT sau khi gửi khách?
+5. STT: ~~chỉ số hay kèm mã nhánh~~ **đã chốt: số 1, 2, 3 theo thứ tự tìm thấy**. Xóa API có dồn số không? Khóa STT sau khi gửi khách?
 6. Thay bằng API khác hẳn: Excel giữ path cũ (kèm ghi chú) hay đổi theo path mới?
 7. Thay request: chỉ đổi kết quả của tài khoản đang lỗi, hay đổi luôn bản gốc dùng để gửi lại cho các vai trò?
 8. "Áp dụng cho dự án": chỉ PIC / PIC phụ như mẫu cột bây giờ, hay ai cũng được?
@@ -681,13 +825,16 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 13. Khi làm xám: chỉ nhánh đang chọn có màu (như hình), hay cả cụm chức năng chứa nó? Bật sẵn hay tắt sẵn?
 14. Nhóm còn ai dùng "Đồng đội (cũ)" hoặc "Phòng LAN" không? Không thì bỏ.
 15. Duyệt các bảng ở mục O: dòng nào **không** đồng ý?
+16. Hai máy: công ty có cho để workspace trong OneDrive công ty và đăng nhập trên laptop không? Không thì dùng gói chuyển máy (P6).
+17. Token đăng nhập của vai trò: đi theo dự án sang laptop, hay nhập lại ở từng máy?
+18. Mục Q: chọn những dòng nào?
 
 ## Đề xuất chưa được duyệt
 
-Hai ý nảy ra khi hỗ trợ, **chưa tính vào bản nào**:
+Ý nảy ra khi hỗ trợ, **chưa tính vào bản nào**:
 
 - Nút **"Làm lại từ đầu"**: như Clear All nhưng quên luôn các vị trí giữ chỗ (hiện chỉ quên được từng mục).
-- **Xuất / nhập Cài đặt và Vai trò** để chuyển sang máy khác, không kèm token hay mật khẩu.
+- ~~Xuất / nhập Cài đặt và Vai trò~~: đã đưa vào mục P4 và P6.
 
 ## Nguồn đã tìm hiểu
 
@@ -727,6 +874,14 @@ Hai ý nảy ra khi hỗ trợ, **chưa tính vào bản nào**:
   (https://claudeissues.com/issue/27240-feature-folder-picker-should-show-trailing-path-segments-instead-of-truncating-t);
   tìm theo cả tên và đường dẫn (https://invent.kde.org/utilities/kate/-/merge_requests/168).
 
+- Hai máy: OneDrive giữ cả hai bản và thêm tên máy khi không gộp được
+  (https://support.microsoft.com/onedrive/duplicate-files-in-onedrive); file chỉ có trên mạng thì không mở được khi mất mạng, "Luôn
+  giữ trên thiết bị này" thì tải sẵn (https://support.microsoft.com/en-us/office/files-on-demand-0e6860d3-d9f3-4971-b321-7092438fb38e).
+- File project Burp hỏng khi ở thư mục đồng bộ hoặc ổ mạng: https://forum.portswigger.net/thread/corrupted-project-files-3e5605dffc14,
+  https://forum.portswigger.net/thread/unable-to-create-projects-on-a-network-drive-dd46d6b1 (diễn đàn cũ, bản Burp mới có thể khác).
+- Đóng ứng dụng trước khi đổi máy, không để dịch vụ đám mây đồng bộ thẳng thư mục dữ liệu đang mở:
+  https://forums.zotero.org/discussion/111804/question-mirroring-zotero-storage-folder-on-several-computers.
+
 ## Nhật ký bổ sung
 
 - 18/12/2026: bản nháp đầu.
@@ -734,3 +889,5 @@ Hai ý nảy ra khi hỗ trợ, **chưa tính vào bản nào**:
   (`docs/mockups/v16_13/`, dữ liệu giả), xếp lại thành 4 bản, câu hỏi 11 và 12, mục "Đề xuất chưa được duyệt".
 - 23/12/2026 (lần 2): chốt màu cây phương án 1, thêm viền đậm cho nhánh trên cùng (G2); thêm mục L (làm xám phần còn lại),
   M (hộp chuyển nhánh), N (toàn bộ giao diện), O (rà soát: sửa, bỏ, gộp, nâng cấp); xếp lại thành 5 bản; câu hỏi 13 đến 15.
+- 23/12/2026 (lần 3): thêm A6 (duyệt rồi mới xuất), chốt STT theo thứ tự tìm thấy (D), mục P (làm trên hai máy), mục Q (đề xuất
+  thêm), O1.8 (hai lỗi mất dữ liệu đã thử lại được); xếp lại thành 6 bản, hai máy lên đầu; câu hỏi 16 đến 18.
