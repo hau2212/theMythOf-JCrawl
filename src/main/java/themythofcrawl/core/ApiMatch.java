@@ -61,7 +61,7 @@ public final class ApiMatch {
             return new Rule(host, prefix, name, pieces, yes, keep, Set.of("*"), true);
         }
 
-        String seg() {
+        public String seg() {
             return String.join("{" + name + "}", pieces);
         }
 
@@ -319,6 +319,9 @@ public final class ApiMatch {
 
     /** 2 = the name of a function for sure enough (export, me, danh-sach), 1 = starts like one (export-excel, getList), 0 = no. */
     public static int routeWord(String v) {
+        if (v.indexOf('@') > 0 && EMAIL.matcher(v).matches()) {
+            return 0;
+        }
         String p = plain(v);
         if (VERBS.contains(p) || ROUTES.contains(p)) {
             return 2;
@@ -626,7 +629,7 @@ public final class ApiMatch {
         return out;
     }
 
-    private static final class Item {
+    static final class Item {
         int no;
         Call call;
         List<String> segs;
@@ -707,11 +710,11 @@ public final class ApiMatch {
     }
 
     /** {id}, {key}, {session}: the name of a variable above does not decide whether a rule below applies. */
-    private static String at(String host, String prefix) {
+    static String at(String host, String prefix) {
         return host + " " + prefix.replaceAll("/\\{[^/{}]*\\}(?=/|$)", "/{}");
     }
 
-    private static int depth(String prefix) {
+    static int depth(String prefix) {
         return prefix.length() - prefix.replace("/", "").length();
     }
 
@@ -800,7 +803,7 @@ public final class ApiMatch {
     }
 
     /** Without the port when it is the usual one: of the scheme when the host carries one ("https://a.test:443"). */
-    static String host(String h) {
+    public static String host(String h) {
         String l = h.toLowerCase(Locale.ROOT);
         l = l.startsWith("https://") ? l.replaceAll(":443$", "") : l.startsWith("http://") ? l.replaceAll(":80$", "") : l.replaceAll(":(80|443)$", "");
         return l.replaceAll("\\.$", "");
@@ -937,7 +940,7 @@ public final class ApiMatch {
         }
         Set<Kind> kinds = o.kinds;
         long inside = l.stream().filter(it -> r.follows(it.next(d))).count();
-        if (inside == 0 && !r.all) {
+        if (inside == 0 && !(r.all && r.next.contains("*"))) {
             return null;
         }
         boolean open = kinds.isEmpty() || kinds.stream().anyMatch(k -> !sure(k));
@@ -1065,7 +1068,7 @@ public final class ApiMatch {
         return profiles.computeIfAbsent(l, k -> compute(k, d));
     }
 
-    private static Map<String, List<Shape>> compute(List<Item> l, int d) {
+    static Map<String, List<Shape>> compute(List<Item> l, int d) {
         Map<String, Set<Shape>> all = new TreeMap<>();
         for (Item it : l) {
             if (!it.shape.kind.isEmpty()) {
@@ -1077,7 +1080,7 @@ public final class ApiMatch {
         return out;
     }
 
-    private static int clash(Map<String, List<Shape>> a, Map<String, List<Shape>> b) {
+    static int clash(Map<String, List<Shape>> a, Map<String, List<Shape>> b) {
         int res = 0;
         for (Map.Entry<String, List<Shape>> e : a.entrySet()) {
             int best = -2;

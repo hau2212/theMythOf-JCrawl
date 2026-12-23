@@ -240,6 +240,7 @@ public final class ApiIndex {
         rules = List.of();
         listed = Map.of();
         blank = null;
+        grown.clear();
     }
 
     private static boolean under(String template, String prefix) {
@@ -326,6 +327,68 @@ public final class ApiIndex {
         hosts.values().stream().filter(h -> h.last != null).forEach(h -> out.addAll(h.last.asks));
         out.sort(Comparator.comparingInt((ApiMatch.Ask a) -> -a.score()).thenComparing(ApiMatch.Ask::order));
         return out;
+    }
+
+    /** Highlighting parts of one path: a copy of what is known, to work on without holding anybody up. */
+    public synchronized MarkDraft draft(String host, String path) {
+        List<MarkDraft.One> all = new ArrayList<>();
+        List<ApiMatch.Ask> asks = new ArrayList<>();
+        String at = ApiMatch.host(host), home = null;
+        List<String> mine = ApiMatch.segments(path);
+        for (Host h : hosts.values()) {
+            String name = ApiMatch.host(h.name);
+            h.seen.forEach((id, l) -> {
+                List<String> t = pieces(template(h.key.getOrDefault(id, id)));
+                l.forEach(c -> all.add(new MarkDraft.One(ApiMatch.Item.of(c, 0), name, t)));
+            });
+            if (name.equals(at) && h.last != null) {
+                asks.addAll(h.last.asks);
+                asks.addAll(h.last.later);
+            }
+        }
+        for (MarkDraft.One o : all) {
+            if (o.host().equals(at) && o.item().segs.equals(mine)) {
+                home = "/" + String.join("/", o.template());
+                break;
+            }
+        }
+        if (home == null && hosts.containsKey(host)) {      // seen in Burp's history only
+            home = template(place(ApiMatch.Call.line("GET", host, path)));
+        }
+        return new MarkDraft(at, path, pieces(home == null ? clean(path) : home), all, rules, asks, data);
+    }
+
+    private static List<String> pieces(String template) {
+        return template.length() < 2 ? List.of() : List.of(template.substring(1).split("/", -1));
+    }
+
+    /** Where a question is asked: the path to open and the pieces that may be the changing part, those of questions below it too. */
+    public record Question(String host, String path, Set<Integer> places) {
+    }
+
+    public synchronized Question open(ApiMatch.Ask q) {
+        Question best = null;
+        for (Host h : hosts.values()) {
+            if (!ApiMatch.host(h.name).equals(q.host()) || h.last == null) {
+                continue;
+            }
+            List<ApiMatch.Ask> all = new ArrayList<>(h.last.later);
+            all.add(0, q);
+            for (Map.Entry<String, List<ApiMatch.Call>> e : h.seen.entrySet()) {
+                List<String> t = pieces(template(h.key.getOrDefault(e.getKey(), e.getKey()))), v = ApiMatch.segments(e.getValue().get(0).path());
+                Set<Integer> places = new TreeSet<>();
+                for (ApiMatch.Ask a : all) {
+                    int d = ApiMatch.depth(a.prefix());
+                    if (d < v.size() && a.values().contains(v.get(d)) && a.prefix().equals(d == 0 ? "" : "/" + String.join("/", t.subList(0, d)))) {
+                        places.add(d);
+                    }
+                }
+                if (places.contains(ApiMatch.depth(q.prefix())) && (best == null || places.size() > best.places().size())) {
+                    best = new Question(h.name, e.getValue().get(0).path(), places);
+                }
+            }
+        }
+        return best;
     }
 
     public synchronized List<ApiMatch.Split> splits() {
@@ -443,8 +506,11 @@ public final class ApiIndex {
         return hosts.containsKey(host);
     }
 
-    public synchronized int asked() {
-        return hosts.values().stream().mapToInt(h -> h.last == null ? 0 : h.last.asks.size()).sum();
+    /** The places with an open question, whatever values stand there. */
+    public synchronized Set<String> asked() {
+        Set<String> out = new LinkedHashSet<>();
+        hosts.values().stream().filter(h -> h.last != null).forEach(h -> h.last.asks.forEach(q -> out.add(q.host() + " " + q.prefix() + "/" + String.join("{}", q.pieces()))));
+        return out;
     }
 
     /** What the list would look like with other marks, nothing changed: every call and its API. */
@@ -542,10 +608,22 @@ public final class ApiIndex {
             Set<String> yes = new TreeSet<>(x.yes());
             yes.addAll(more.getOrDefault(id(x), Set.of()));
             yes.removeAll(x.keep());
+            Set<String> came = new TreeSet<>(yes);
+            came.removeAll(x.yes());
+            if (!came.isEmpty()) {
+                grown.computeIfAbsent(id(x), k -> new TreeSet<>()).addAll(came);
+            }
             next.add(yes.size() == x.yes().size() ? x : new ApiMatch.Rule(x.host(), x.prefix(), x.name(), x.pieces(), yes, x.keep(), x.next(), x.all()));
         }
         rules = List.copyOf(next);
         blank = null;
+    }
+
+    private final Map<String, Set<String>> grown = new HashMap<>();
+
+    /** Values of this mark ({@link #id}) that nobody chose: they were proven since the workspace was opened. */
+    public synchronized Set<String> grown(String id) {
+        return Set.copyOf(grown.getOrDefault(id, Set.of()));
     }
 
     /** What makes a mark the same mark: its place, not its values. */

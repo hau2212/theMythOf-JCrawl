@@ -66,7 +66,7 @@ public final class SameApi {
     private volatile boolean old;
     /** Counts the workspaces opened: what was started for another one is dropped. */
     private volatile int opened;
-    private volatile int asked;
+    private volatile Set<String> asked = Set.of();
     /**
      * Two workspaces were merged and the lines not looked through since; in it those that may belong into another line. Saved, so
      * that it is not forgotten. Null = no.
@@ -379,9 +379,19 @@ public final class SameApi {
         }
     }
 
+    /** How many questions are open, as last counted. Quick. */
+    public int asked() {
+        return askedAt().size();
+    }
+
+    /** Where they are asked: the same place is the same question, also when more values were seen since. Quick. */
+    public Set<String> askedAt() {
+        return old ? Set.of() : asked;
+    }
+
     private void news() {
-        int n = index.asked();
-        if (n != asked) {
+        Set<String> n = Set.copyOf(index.asked());
+        if (!n.equals(asked)) {
             asked = n;
             e.changes.status();
         }
@@ -696,16 +706,27 @@ public final class SameApi {
     // ------------------------------------------------------------------ marks of the user
     /** Other marks. Slow: not on the EDT. Returns how many lines went into another one. */
     public int setMarks(List<ApiMatch.Rule> next, String what) {
-        int[] n = new int[1];
+        return edit(now -> next, what).folded();
+    }
+
+    /** The marks before and after one change of the user, and how many lines went into another one. */
+    public record Edit(List<ApiMatch.Rule> before, List<ApiMatch.Rule> after, int folded) {
+    }
+
+    /** Changes the marks that are there at that moment (the team may have changed them meanwhile). Slow: not on the EDT. */
+    public Edit edit(java.util.function.UnaryOperator<List<ApiMatch.Rule>> change, String what) {
+        Edit[] out = new Edit[1];
         e.betweenCaptures(() -> {
+            List<ApiMatch.Rule> now = index.rules(), next = List.copyOf(change.apply(now));
             forget(next);
             index.setRules(next);
             changes++;
-            n[0] = all();
+            int folded = all();
+            out[0] = new Edit(now, index.rules(), folded);          // with the values that were proven at once
         });
         e.markState();
         themythofcrawl.core.ActivityLog.add(themythofcrawl.core.ActivityLog.Kind.CONFIG, "Nhận diện API: " + what, "");
-        return n[0];
+        return out[0];
     }
 
     /** How often the user changed the marks since the extension was loaded. */
@@ -1018,7 +1039,7 @@ public final class SameApi {
         patterns.clear();
         texts(m, "path_patterns").forEach(patterns::add);
         index.clear();
-        asked = 0;
+        asked = Set.of();
         look = null;
         old = !fresh && Json.num(m, "api_identity", 1) < 2 && !(loaded.isEmpty() && patterns.isEmpty())
                 && loaded.stream().allMatch(g -> g.calls().isEmpty());

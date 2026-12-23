@@ -75,6 +75,7 @@ final class TreeTab {
     private final JButton quickActionBtn;
     private final JButton quickComposerBtn;
 
+    final MarkDialogs.Strip markStrip;
     private JFrame window;
     private JSplitPane treeSplit;
     private JPanel bottomDetail;
@@ -156,6 +157,8 @@ final class TreeTab {
         JPanel topStack = new JPanel(new BorderLayout(0, 2));
         topStack.setOpaque(false);
         topStack.add(head, BorderLayout.NORTH);
+        markStrip = new MarkDialogs.Strip(ui);
+        topStack.add(markStrip, BorderLayout.CENTER);
         topStack.add(focusBanner, BorderLayout.SOUTH);
         this.topHeaderStack = topStack;
 

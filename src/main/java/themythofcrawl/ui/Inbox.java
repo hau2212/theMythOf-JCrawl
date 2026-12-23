@@ -52,6 +52,8 @@ final class Inbox {
         kinds.add(new Kind("Lần bắt trùng", "API trùng ở chỗ mới: giữ thêm bản hay bỏ",
                 t -> Icons.dup(t.dup.text(), 16), () -> (int) e.pendingGroups().stream().filter(ApiGroup::dupPending).count(),
                 "Xem", () -> ui.showAudit(2)));
+        kinds.add(new Kind("Nhận diện API", "Chỗ trong đường dẫn có thể là phần thay đổi (session, tên, mã). Trả lời thì các đường dẫn đó thành một API",
+                t -> Icons.edit(t.dup.text(), 16), () -> e.sameApi().asked(), "Xem và quyết định", () -> MarkDialog.questions(ui)));
         kinds.add(new Kind("Còn bản 200", "API đang hiện lỗi vì đã gửi lại, bản 200 lúc bắt vẫn còn trong workspace",
                 t -> Icons.undo(t.success.text(), 16), () -> (int) e.groups().stream().filter(ApiGroup::recoverableOk).count(),
                 "Lấy lại...", () -> askRestore(ui)));

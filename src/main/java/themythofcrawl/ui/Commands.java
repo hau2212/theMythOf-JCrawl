@@ -128,6 +128,10 @@ final class Commands {
                 null, () -> AutoPushDialog.open(ui)));
         l.add(new Command("Tự đẩy đang hỏi", "Dự án > Đẩy lên server: request Tự đẩy đang hỏi, Đẩy / Bỏ (trang Chờ đẩy lên server cũ)", "pending push day bo cho day len server", null,
                 () -> ui.selectTab(ui.autoPushQueue.panel)));
+        l.add(new Command("Các mẫu đã đánh dấu...", "Phần thay đổi trong đường dẫn: xem, sửa, tách lại", "mau id session bien path pattern danh dau gop tach", null,
+                () -> MarkDialogs.list(ui)));
+        l.add(new Command("Chỗ có thể là phần thay đổi...", "JCrawl hỏi: chỗ này trong đường dẫn có phải là session, tên, mã không", "cau hoi nhan dien api id session", null,
+                () -> MarkDialog.questions(ui)));
         l.add(new Command("Danh sách đẩy", "Request đã xảy ra gom từ Burp history: sửa, xuất file Logger++, đẩy lên server",
                 "push list danh sach day logger export", null, ui::openPushList));
         l.add(new Command("Bật / tắt Tự đẩy lên server", "Công tắc chính của Tự đẩy", "auto push on off", null, () -> {

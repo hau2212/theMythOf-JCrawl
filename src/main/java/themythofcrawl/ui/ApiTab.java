@@ -134,6 +134,7 @@ final class ApiTab {
     private JComponent detailPane;
     private JComponent toolbarPane;
     private JPanel restoreStrip;
+    final MarkDialogs.Strip markStrip;
     private javax.swing.JScrollPane treeScroll;
     private final java.util.EnumMap<Pane, Integer> lastDivider = new java.util.EnumMap<>(Pane.class);
     private boolean treeStale = true;
@@ -143,6 +144,7 @@ final class ApiTab {
     ApiTab(MainPanel ui) {
         this.ui = ui;
         this.engine = ui.engine;
+        markStrip = new MarkDialogs.Strip(ui);
         tree = new BranchTree(engine);
         tree.onMove(ui::moveViaDragDrop);
         groupModel = new GroupTableModel(engine, g -> engine.hits().count(g.target()));
@@ -158,7 +160,8 @@ final class ApiTab {
         JPanel toolbarHost = new JPanel(new BorderLayout(0, 0));
         toolbarHost.add(toolbarPane, BorderLayout.NORTH);
         restoreStrip = buildRestoreStrip();
-        toolbarHost.add(restoreStrip, BorderLayout.SOUTH);
+        toolbarHost.add(restoreStrip, BorderLayout.CENTER);
+        toolbarHost.add(markStrip, BorderLayout.SOUTH);
         northWrap.add(toolbarHost, BorderLayout.NORTH);
         northWrap.add(buildFocusBanner(), BorderLayout.SOUTH);
         panel.add(northWrap, BorderLayout.NORTH);
@@ -402,6 +405,12 @@ final class ApiTab {
         barRight.setOpaque(false);
         barRight.add(sendOne);
         barRight.add(composerBtn);
+        barRight.add(Ui.button("Đánh dấu {id}", t -> Icons.edit(t.dup.text()), "Bôi phần thay đổi trong đường dẫn (session, tên, mã) để các đường dẫn đó là một API", () -> {
+            ApiGroup g = currentGroup();
+            if (g != null) {
+                MarkDialog.open(ui, List.of(g));
+            }
+        }));
         barRight.add(repActionBtn);
         barRight.add(barMore);
 
@@ -1114,9 +1123,9 @@ final class ApiTab {
             m.add(Ui.item("Hỏi đáp (Q&A / Info)..." + (g.qa().isEmpty() ? "" : "   (đang có " + g.qa().size() + ")"),
                     t -> Icons.info(t.info.text()), () -> QaDialog.open(ui, g, null)));
             List<ApiGroup> sameSel = selectedGroups().contains(g) ? selectedGroups() : List.of(g);
-            m.add(Ui.item(sameSel.size() > 1 ? "Cùng 1 API (" + sameSel.size() + " path khác nhau ở ID)..." : "Cùng 1 API: đoạn path này là ID...",
-                    Icons::dup, () -> PathPatternDialog.open(ui, sameSel)));
-            m.add(Ui.item("Vì sao là API mới / trùng?", t -> Icons.info(t.info.text()), () -> PathPatternDialog.why(ui, g)));
+            m.add(Ui.item("Đánh dấu {id} trong đường dẫn..." + (sameSel.size() > 1 ? " (" + sameSel.size() + " API)" : ""),
+                    t -> Icons.edit(t.dup.text()), () -> MarkDialog.open(ui, sameSel)));
+            m.add(Ui.item("Vì sao là API mới / trùng?", t -> Icons.info(t.info.text()), () -> MarkDialogs.why(ui, g)));
             if (g.target() != null) {
                 themythofcrawl.excel.TargetEntry tg = g.target();
                 javax.swing.JMenu xm = new javax.swing.JMenu("Excel dòng " + tg.rowNo() + " (STT " + tg.sttText() + ")");
@@ -2264,6 +2273,7 @@ final class ApiTab {
         m.add(Ui.item("Đổi nhánh cho API đang chọn...", Icons::folder, () -> ui.moveDialog(selectedOrScope())));
         m.add(Ui.item("Tạo lại dòng vai trò cho API đang chọn (Áp dụng lại cấu hình vai trò)", Icons::refresh, () -> ui.rebuild(selectedOrScope())));
         m.add(Ui.item("Xem request / response của tài khoản crawl", Icons::pin, this::showOriginal));
+        m.add(Ui.item("Các mẫu đã đánh dấu...", t -> Icons.edit(t.dup.text()), () -> MarkDialogs.list(ui)));
         m.add(Ui.item("Quản lý API Tag & Chính sách REFRESH...", Icons::tag, ui::openTagManager));
         m.add(Ui.item("Quản lý Loại mục con & Biểu tượng (Folder/Link/Button/Icon)...", Icons::sliders, ui::openNodeTypeManager));
         m.addSeparator();

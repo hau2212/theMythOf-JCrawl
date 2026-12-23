@@ -116,6 +116,14 @@ final class CloneMenuProvider implements ContextMenuItemsProvider {
             sv.addActionListener(e -> panel.get().pushToServerNow(originals(sel, toolName)));
             items.add(sv);
         }
+        if (ms.size() == 1 && panel.get() != null) {
+            // V_16.14: the part of this path that changes; nothing is sent, nothing is captured
+            JMenuItem mk = new JMenuItem(Text.EXT_NAME + ": Đánh dấu {id} trong đường dẫn...");
+            Engine.Message one = ms.get(0);
+            String path = sel.stream().filter(rr -> rr != null && rr.request() != null).findFirst().map(rr -> rr.request().path()).orElse("/");
+            mk.addActionListener(e -> panel.get().markPath(one.service(), path));
+            items.add(mk);
+        }
         items.add(a);
         items.add(b);
         items.add(c);

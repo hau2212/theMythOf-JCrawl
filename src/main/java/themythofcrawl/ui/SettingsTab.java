@@ -243,8 +243,8 @@ final class SettingsTab {
                 adv(row(ghosts)),
                 adv(field("API tải lại:", refreshPolicyBox, null)),
                 adv(row(autoDetectRefreshChk)),
-                adv(pair(Ui.button("Mẫu path (ID dạng chữ)...", Icons::dup, () -> PathPatternDialog.open(ui, List.of())),
-                        Ui.muted("/api/a/b/new và /api/a/b/old là cùng 1 API khi new, old là ID"))),
+                adv(pair(Ui.button("Các mẫu đã đánh dấu...", Icons::dup, () -> MarkDialogs.list(ui)),
+                        Ui.muted("Phần nào của đường dẫn là session, tên, mã: /api/users/binh và /api/users/an là một API"))),
                 adv(pair(Ui.button("Quản lý tag...", Icons::tag, ui::openTagManager),
                         Ui.muted("Tag và cách xử lý API tải lại")))));
         sections.add(section("Gửi request", t -> t.success,

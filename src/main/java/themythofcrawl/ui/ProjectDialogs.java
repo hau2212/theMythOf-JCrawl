@@ -764,18 +764,24 @@ final class ProjectDialogs {
         body.add(Ui.flow(FlowLayout.RIGHT, Ui.muted("Chỉ chọn khi đoạn {id} thật sự là ID (tên người, mã...). Mẫu được gửi cho cả nhóm."),
                 Ui.secondaryBtn("Đóng", null, () -> ref[0].dispose()),
                 Ui.accent("Gộp các mẫu đã chọn", t2 -> Icons.check(t2.accent.onSolid()), t2 -> t2.accent, () -> {
-                    int pats = 0;
-                    int moved = 0;
+                    List<themythofcrawl.excel.PatternSuggest.Suggestion> take = new ArrayList<>();
                     for (int i = 0; i < sug.size(); i++) {
                         if (Boolean.TRUE.equals(m.getValueAt(i, 0))) {
-                            moved += ui.engine.addPathPattern(sug.get(i).method(), sug.get(i).pattern());
-                            pats++;
+                            take.add(sug.get(i));
                         }
                     }
-                    ui.project.syncSoon();
-                    ui.tick(true);
-                    ui.flash("Đã thêm " + pats + " mẫu Cùng 1 API (gộp " + moved + " API ở máy này; nhóm nhận ở lần đồng bộ tới)");
                     ref[0].dispose();
+                    ui.background("merge-suggested", () -> {
+                        int moved = 0;
+                        for (themythofcrawl.excel.PatternSuggest.Suggestion x : take) {
+                            moved += ui.engine.addPathPattern(x.method(), x.pattern());
+                        }
+                        return moved;
+                    }, moved -> {
+                        ui.project.syncSoon();
+                        ui.tick(true);
+                        ui.flash("Đã thêm " + take.size() + " mẫu Cùng 1 API (gộp " + moved + " API ở máy này; nhóm nhận ở lần đồng bộ tới)");
+                    });
                 })), BorderLayout.SOUTH);
         ref[0] = dialog(ui, "Gợi ý gộp API", "Không có Excel chuẩn: các API chỉ khác 1 đoạn path có thể là 1 API với ID dạng chữ.",
                 body, 980, 520);

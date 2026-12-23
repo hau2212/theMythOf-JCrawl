@@ -95,14 +95,15 @@ class V1614ApiIndexTest {
     @Test
     void bigHostStaysQuick() {
         ApiIndex x = new ApiIndex();
-        long worst = 0, t0 = System.nanoTime();
+        java.lang.management.ThreadMXBean cpu = java.lang.management.ManagementFactory.getThreadMXBean();   // other tests run beside this one
+        long worst = 0, t0 = cpu.getCurrentThreadCpuTime();
         for (int i = 0; i < 6000; i++) {
             ApiMatchBench.Raw c = ApiMatchBench.call("GET", "/api/nhom" + i % 150 + "/" + (100_000 + i) + "/ct", "m" + i % 150, null);
             long t = System.nanoTime();
             x.add(c.call(), Set.of());
             worst = Math.max(worst, System.nanoTime() - t);
         }
-        long all = (System.nanoTime() - t0) / 1_000_000;
+        long all = (cpu.getCurrentThreadCpuTime() - t0) / 1_000_000;
         assertTrue(all < 30_000, "6000 request: " + all + " ms, lâu nhất " + worst / 1_000_000 + " ms");
         assertEquals(150, new HashSet<>(x.keys().values()).size());
         x.settle();

@@ -217,6 +217,11 @@ public final class Workspaces {
      * the folder beside is not there any more.
      */
     public FileStorage copyBeside(Path of, String name, String label) {
+        return copyBeside(of, name, label, false);
+    }
+
+    /** {@code backup}: the workspace as it was before a big change. Nothing has to be merged back from it. */
+    public FileStorage copyBeside(Path of, String name, String label, boolean backup) {
         String shown = name + " (" + label + " " + java.time.LocalDateTime.now().format(COPY_TIME) + ")";
         Path parent = of == null ? null : of.toAbsolutePath().getParent();
         String project = parent == null ? "Default" : parent.getFileName().toString();
@@ -231,6 +236,9 @@ public final class Workspaces {
         m.put("version", 2);
         if (of != null) {
             m.put(COPY_OF, of.toAbsolutePath().normalize().toString());
+        }
+        if (backup) {
+            m.put(BACKUP, "1");
         }
         for (String k : List.of("account", "project_id")) {
             String v = of == null ? "" : metaValue(of, k);
@@ -261,12 +269,13 @@ public final class Workspaces {
 
     /** Meta key: the folder this workspace is a copy of ({@link #copyBeside}). */
     public static final String COPY_OF = "copy_of";
+    private static final String BACKUP = "backup";
     private static final java.time.format.DateTimeFormatter COPY_TIME = java.time.format.DateTimeFormatter.ofPattern("dd-MM HH.mm.ss");
 
     /** Copies of this workspace beside it that wait to be merged back or deleted. */
     public static List<Info> copiesOf(Path dir) {
         String me = dir.toAbsolutePath().normalize().toString();
-        return inProject(dir.toAbsolutePath().getParent()).stream().filter(i -> metaValue(i.dir(), COPY_OF).equals(me)).toList();
+        return inProject(dir.toAbsolutePath().getParent()).stream().filter(i -> metaValue(i.dir(), COPY_OF).equals(me) && metaValue(i.dir(), BACKUP).isEmpty()).toList();
     }
 
     public FileStorage create(String projectName, String name) {

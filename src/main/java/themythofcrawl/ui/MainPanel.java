@@ -245,6 +245,11 @@ public final class MainPanel {
         return pushList.size();
     }
 
+    /** V_16.14 (Burp right-click): highlights what changes in the path of a request of Burp's history. EDT. */
+    public void markPath(themythofcrawl.model.Service s, String path) {
+        MarkDialog.open(this, themythofcrawl.app.Marking.Where.of(s, path));
+    }
+
     /** V_15.12: opens Dự án > Đẩy lên server. EDT. */
     public void openPushList() {
         selectTab(pushListPage.panel);
@@ -271,6 +276,7 @@ public final class MainPanel {
     final WebBridge web = new WebBridge(this);
     /** V_16.13: working on two computers (parent, child, merging, settings of the project). */
     final Carry carry = new Carry(this);
+    final themythofcrawl.app.Marking marking;
 
     /** V_15.11 "Mở bản web (beta)": WCrawl in the browser on 127.0.0.1. EDT; the server starts off the EDT. */
     public void openWeb() {
@@ -279,6 +285,7 @@ public final class MainPanel {
 
     public MainPanel(Engine engine, Workspaces workspaces, UiHost host, String projectId) {
         this.engine = engine;
+        this.marking = new themythofcrawl.app.Marking(engine);
         this.workspaces = workspaces;
         this.host = host;
         this.projectId = projectId;
@@ -2168,6 +2175,8 @@ public final class MainPanel {
         shellTick(force);
         boolean queueActive = queuePeak > 0 || engine.queue().queued() + engine.queue().inFlight() > 0;
         if (b.status() || b.structure() || force || !b.added().isEmpty()) {
+            api.markStrip.refresh();
+            treeTab.markStrip.refresh();
             syncHeader();
             roles.refreshCounts();
         } else if (queueActive) {

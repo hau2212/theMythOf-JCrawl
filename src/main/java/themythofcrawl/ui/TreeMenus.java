@@ -254,9 +254,9 @@ final class TreeMenus {
                 m.add(ActionMenus.buildForApi(c, engine, g, nodeRole != null ? List.of(nodeRole) : null, () -> ui.tick(true)));
                 m.add(Ui.item("Hỏi đáp (Q&A / Info)..." + (g.qa().isEmpty() ? "" : "   (đang có " + g.qa().size() + ")"),
                         t -> Icons.info(t.info.text()), () -> QaDialog.open(ui, g, null)));
-                m.add(Ui.item(targetGs.size() > 1 ? "Cùng 1 API (" + targetGs.size() + " path khác nhau ở ID)..." : "Cùng 1 API: đoạn path này là ID...",
-                        Icons::dup, () -> PathPatternDialog.open(ui, targetGs)));
-                m.add(Ui.item("Vì sao là API mới / trùng?", t -> Icons.info(t.info.text()), () -> PathPatternDialog.why(ui, g)));
+                m.add(Ui.item("Đánh dấu {id} trong đường dẫn..." + (targetGs.size() > 1 ? " (" + targetGs.size() + " API)" : ""),
+                        t -> Icons.edit(t.dup.text()), () -> MarkDialog.open(ui, targetGs)));
+                m.add(Ui.item("Vì sao là API mới / trùng?", t -> Icons.info(t.info.text()), () -> MarkDialogs.why(ui, g)));
                 if (g.target() != null) {
                     themythofcrawl.excel.TargetEntry tg = g.target();
                     javax.swing.JMenu xm = new javax.swing.JMenu("Excel dòng " + tg.rowNo() + " (STT " + tg.sttText() + ")");
