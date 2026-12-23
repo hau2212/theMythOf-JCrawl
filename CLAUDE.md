@@ -31,6 +31,8 @@ themythofcrawl.ui.UiPreview <outDir>`; `-Dlaf=com.formdev.flatlaf.FlatDarkLaf` f
 - `web/` WCrawl web UI (beta, V_15.11): `WebServer` (JDK HttpServer on 127.0.0.1, threads `JCrawl-web-N`), `WebGuard`
   (Host / secret cookie / Origin + `X-WCrawl` checks), `WebModel`; `ui/WebBridge` implements it on the EDT. Static page in
   `src/main/resources/web/` (no build step, no external URLs, data only through `textContent`). Never expose secrets there.
+- `carry/` one workspace on two machines: child copy, `.jcrawl` file (encrypted), three-way merge, undo, settings that travel
+  with the project. Merges only what is proven the same; everything else is asked.
 - `project/`, `collab/`, `server/`, `excel/` team project, Google Sheet / shared folder sync, tracking server,
   Excel read/write. `store/` workspaces on disk.
 

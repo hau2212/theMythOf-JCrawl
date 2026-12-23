@@ -86,16 +86,7 @@ jobs:
           ## theMythOf-JCrawl \`${TAG}\` (${CHANNEL})
 
           > Phát hành **bất biến (immutable)** từ commit \`${GITHUB_SHA:0:7}\`. Mọi bản phát hành trước đó được giữ nguyên tuyệt đối, không chỉnh sửa hay ghi đè.
-          > Theo \`VERSIONING.md\`: tách Engine (kiến trúc) trên nền 15.12 -> **\`V_16.12_beta\`** (tăng MAJOR, giữ MINOR; bản web vẫn là beta).
-
-          ### Bản ổn định: không thêm tính năng, làm cái đang có dễ dùng và dễ kiểm hơn
-
-          1. **Ít trang hơn, một tầng chuyển:** 12 trang còn 10. **Thu thập** là một trang với 3 cách xem (Theo nhánh / Theo thời gian / Bảng API). **Đẩy lên server** gộp Danh sách đẩy và Tự đẩy đang hỏi. Alt+1..9 theo đúng thứ tự thanh bên.
-          2. **Cài đặt Cơ bản / Nâng cao:** mặc định chỉ hiện các tùy chọn hay dùng; tích "Hiện tùy chọn nâng cao" (hoặc gõ tìm) để thấy phần còn lại. Không đổi giá trị nào.
-          3. **Tự kiểm tra** (Cài đặt, hoặc Ctrl+K): JCrawl tự kiểm lưu trữ, đường gửi Logger++, host ngoài Target Scope, Chặn Proxy, token vai trò hết hạn, server theo dõi; mỗi dòng Đạt / Cần xem / Lỗi kèm cách sửa. Không gửi gì tới web đang test, không hiện token.
-          4. **Tách Engine** thành phần nhỏ (cổng chặn, soạn request) mà không đổi hành vi; test giữ nguyên.
-          5. **Danh sách kiểm tra trong Burp:** \`docs/BURP_CHECKLIST.md\` (các bước tự chạy trong Burp thật). README rút gọn; lịch sử phiên bản ở \`docs/CHANGELOG.md\`.
-          6. Từ bản này, bản \`_beta\` hiện ở mục **Latest** trên GitHub (không còn đánh dấu pre-release).
+          $(awk -v h="## Điểm mới ${TAG}" 'index($0,h)==1{p=1;next} /^## /{p=0} p' docs/CHANGELOG.md | sed -E "s#\]\(([^)h#][^)]*)\)#](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/\1)#g")
 
           Tải file \`${JAR}\` rồi nạp vào Burp (\`Extensions > Installed > Add > Java\`). Sau khi nạp: Cài đặt > **Tự kiểm tra**.
           EOF

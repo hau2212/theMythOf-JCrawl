@@ -99,20 +99,21 @@ final class V36RealtimeInterceptTest {
     }
 
     @Test
-    void versionMetadataIsV36Beta() throws Exception {
+    void versionIsTheSameEverywhere() throws Exception {
         Properties props = new Properties();
         try (InputStream in = Files.newInputStream(Path.of("version.properties"))) {
             props.load(in);
         }
-        // V_16.12_beta: Engine split (architecture) on 15.12 -> MAJOR 16, MINOR kept; the web UI is still beta
-        assertEquals("16", props.getProperty("major"));
-        assertEquals("12", props.getProperty("minor"));
+        String major = props.getProperty("major");
+        String minor = props.getProperty("minor");
         assertEquals("beta", props.getProperty("channel"));
-        assertEquals("V_16.12_beta", props.getProperty("releaseTag"));
-        assertEquals("16.12-beta", props.getProperty("versionName"));
-        assertEquals("theMythOf-JCrawl_V_16.12_beta.jar", props.getProperty("jarName"));
-        assertEquals("16.12-beta", Extension.VERSION);
-        assertEquals("16.12-beta", Diagnostics.VERSION);
+        assertEquals("V_" + major + "." + minor + "_beta", props.getProperty("releaseTag"));
+        String name = major + "." + minor + "-beta";
+        assertEquals(name, props.getProperty("versionName"));
+        assertEquals("theMythOf-JCrawl_V_" + major + "." + minor + "_beta.jar", props.getProperty("jarName"));
+        assertEquals(name, themythofcrawl.core.AppVersion.NAME);
+        assertEquals(name, Extension.VERSION);
+        assertEquals(name, Diagnostics.VERSION);
 
         String wf = Files.readString(Path.of(".github/workflows/build.yml"), StandardCharsets.UTF_8);
         assertTrue(wf.contains("IMMUTABLE GUARD"), "CI workflow must preserve immutable release guard");

@@ -4,6 +4,42 @@ Mỗi bản có tag và GitHub Release riêng, không sửa bản cũ (xem [`VER
 `docs/V<major>_<minor>_PLAN.md`. Từ V_16.12 README chỉ còn hướng dẫn ngắn; phần "Điểm mới" của các bản trước chép nguyên
 về đây.
 
+## Điểm mới V_16.13_beta
+
+Không mất dữ liệu, không mất bản 200, và làm được trên hai máy tách biệt ([`V16_13_PLAN.md`](V16_13_PLAN.md)).
+
+**Giữ bản 200, đẩy đúng bản đã có**
+
+- Gửi lại, sửa request hay đổi ID không còn đè lên bản 2xx đã bắt. Bản cũ nằm riêng, xem và lấy lại ở "Bản cũ".
+- Workspace từ V_16.12 đang hiện 400 vì gửi lại: mục "Còn bản 200" trong Hộp việc lấy lại bản 200, không gửi gì tới site.
+- **Đẩy lên server** ghi đúng request và response đã lưu. Trang Server có "Đẩy n API chưa có" thay cho nút cũ (nút cũ gửi lại request thật).
+- Gửi POST, PUT, PATCH, DELETE tới site thì hỏi trước. Không còn đường nào thêm header hay request thử của JCrawl vào site đang test.
+
+**Không mất workspace**
+
+- `state.json` giữ thêm 3 bản cũ. File hỏng hay chép dở thì lấy bản tốt gần nhất, không bao giờ mở trống rồi ghi đè.
+- Hai Burp mở cùng workspace, thư mục bị đổi hoặc biến mất: JCrawl dừng ghi, giữ phần mới trong bộ nhớ và hỏi bạn.
+
+**Làm trên hai máy tách biệt**
+
+- Menu workspace > **Làm trên hai máy** > **Tạo bản con mang đi**: ra một file `.jcrawl` có mật khẩu, mang sang máy kia làm tiếp, rồi **Trả về bản cha**. Máy cha tự gộp, cho xem
+  trước, chỗ nào hai bên khác nhau thì hỏi, và hoàn tác được. Chép file bằng cách nào cũng được, hai máy không cần nối với nhau.
+- Gộp hai workspace bất kỳ cũng dùng cùng cách đó. Lọc API theo máy đã làm: "Làm ở".
+- Vai trò, bộ lọc, luật chặn, kiểu tên đi theo dự án. Token, cookie và mật khẩu thì không: phải nhập lại ở mỗi máy.
+
+**Server theo dõi**
+
+- Trang Server với 2.000 API và 500 dòng Excel mở trong khoảng 0,1 giây (trước đây 8 giây, Burp đứng). Trang không mở thì không tính.
+- Không đọc lại được dòng trên server thì không ghi. Đổi round giữa chừng thì đợt ghi dừng lại; hoàn tác không bao giờ sang round khác.
+- "Thay đổi" cộng dồn cho tới khi bạn bấm "Đã xem hết", kèm ai, lúc nào, có cả ghi chú và người phụ trách.
+
+**Giao diện**
+
+- Menu trái thu gọn thành icon (`Ctrl+Alt+M`).
+- Chữ mờ đậm lên cho dễ đọc. Sửa các hộp thoại bị đè nút, mất ô nhập, cắt chữ. Nút của mọi hộp hỏi và hộp chọn file là tiếng Việt.
+- "Site" là web đang test, "server" chỉ còn là server theo dõi: "Gửi tới site" và "Đẩy lên server" là hai việc khác nhau.
+- Thông báo Danh sách đẩy có nút **Mở**.
+
 ## Điểm mới V_16.12_beta (bản ổn định)
 
 Không thêm tính năng. Làm cái đang có dễ dùng, dễ kiểm hơn ([`V16_12_PLAN.md`](V16_12_PLAN.md)).

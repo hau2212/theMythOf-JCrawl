@@ -18,6 +18,12 @@ class V1612ReleaseTest {
         return Files.readString(Path.of(p), StandardCharsets.UTF_8);
     }
 
+    private static String tag() throws Exception {
+        java.util.Properties p = new java.util.Properties();
+        p.load(new java.io.StringReader(read("version.properties")));
+        return p.getProperty("releaseTag");
+    }
+
     @Test
     void betaIsLatestOnlyAlphaAndRcArePreReleases() throws Exception {
         String wf = read(".github/workflows/build.yml");
@@ -32,7 +38,7 @@ class V1612ReleaseTest {
             }
             assertFalse(t.contains("--clobber") || t.contains("release edit") || t.contains("tag -f"), "forbidden: " + t);
         }
-        assertTrue(wf.contains("V_16.12_beta"), "release notes are for this version");
+        assertTrue(wf.contains("docs/CHANGELOG.md"), "release notes are this version's part of the changelog");
         String v = read("VERSIONING.md");
         assertTrue(v.contains("V_16.12_beta") && v.contains("Latest"), "VERSIONING.md says beta shows as Latest from 16.12");
     }
@@ -42,7 +48,7 @@ class V1612ReleaseTest {
         String r = read("README.md");
         long lines = r.lines().count();
         assertTrue(lines < 150, "README has " + lines + " lines; history goes to docs/CHANGELOG.md");
-        assertTrue(r.startsWith("# theMythOf-JCrawl - V_16.12_beta"));
+        assertTrue(r.startsWith("# theMythOf-JCrawl - " + tag()));
         for (String must : new String[] {"docs/CHANGELOG.md", "docs/BURP_CHECKLIST.md", "Tự kiểm tra", "Logger++ không thấy",
             "In scope items only", "releases/latest"}) {
             assertTrue(r.contains(must), "README mentions " + must);
@@ -52,7 +58,7 @@ class V1612ReleaseTest {
             assertTrue(Files.exists(Path.of("docs/images", img)), img);
         }
         String c = read("docs/CHANGELOG.md");
-        assertTrue(c.contains("## Điểm mới V_16.12_beta") && c.contains("## Điểm mới V_15.12_beta") && c.contains("## Điểm mới V_7.0_beta"),
+        assertTrue(c.contains("## Điểm mới " + tag()) && c.contains("## Điểm mới V_16.12_beta") && c.contains("## Điểm mới V_15.12_beta") && c.contains("## Điểm mới V_7.0_beta"),
                 "every old version section moved, none lost");
         assertFalse(c.contains("](docs/"), "links are relative to docs/");
         String k = read("docs/BURP_CHECKLIST.md");

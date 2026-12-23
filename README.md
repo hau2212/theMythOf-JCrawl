@@ -1,4 +1,4 @@
-# theMythOf-JCrawl - V_16.12_beta
+# theMythOf-JCrawl - V_16.13_beta
 
 Extension cho Burp Suite (Java 21, Montoya API) để crawl một web app theo chức năng:
 
@@ -76,7 +76,7 @@ Thư mục này có token và cookie: đừng gửi hay đẩy nó lên git (đ�
 ## Kiểm tra trong Burp thật
 
 Test tự động chạy ngoài Burp. Trước khi dùng một bản mới cho dự án thật, chạy các bước trong
-[`docs/BURP_CHECKLIST.md`](docs/BURP_CHECKLIST.md) (khoảng 15 phút).
+[`docs/BURP_CHECKLIST.md`](docs/BURP_CHECKLIST.md) (khoảng 30 phút).
 
 ## Tự build
 

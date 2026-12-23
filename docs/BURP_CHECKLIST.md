@@ -1,7 +1,7 @@
 # Kiểm tra trong Burp thật
 
 Test tự động (`./gradlew build`) chạy ngoài Burp với Burp giả. Chúng không chứng minh được những gì chỉ Burp thật làm: Proxy giữ
-request, Logger++ ghi hay không, menu chuột phải, nạp và gỡ extension. Danh sách này kiểm phần đó, khoảng 15 phút, mỗi khi có
+request, Logger++ ghi hay không, menu chuột phải, nạp và gỡ extension. Danh sách này kiểm phần đó, khoảng 30 phút, mỗi khi có
 bản mới và trước khi dùng cho dự án thật.
 
 **Dùng web thử của bạn hoặc một web lab, không dùng hệ thống của khách.** Mỗi bước ghi Đạt / Không đạt; bước không đạt thì
@@ -20,14 +20,20 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 6 | Bật **Chặn** (Hỏi trước, POST). Trên trình duyệt bấm 1 nút gửi POST | Trình duyệt đợi. Request hiện trong hàng chờ. Tự kiểm tra (mở lại) ghi "1 request đang chờ duyệt" | |
 | 7 | Bấm **Gửi tới site** cho request đó | Trình duyệt nhận phản hồi. Nhật ký ghi "ĐÃ GỬI TỚI SITE ... qua Burp". **Logger++ thấy đúng request đó** | |
 | 8 | Bỏ host khỏi Target > Scope. Bật Logger++ "In scope items only". Lặp lại bước 6-7 | Trước khi gửi, JCrawl hỏi: Thêm vào Scope rồi gửi / Gửi luôn / Thôi. Chọn "Thêm vào Scope rồi gửi": host trở lại Scope và Logger++ thấy request | |
-| 9 | Lặp lại bước 6, lần này bấm **Hủy (Drop)** | Request không tới server (Logger++ không có, web không đổi) | |
-| 10 | Đặt "Chờ duyệt tối đa" = 1 phút. Lặp lại bước 6 và không bấm gì | Sau 1 phút trình duyệt được trả lời; request được giữ trên cây, KHÔNG gửi tới server | |
+| 9 | Lặp lại bước 6, lần này bấm **Hủy (Drop)** | Request không tới site (Logger++ không có, web không đổi) | |
+| 10 | Đặt "Chờ duyệt tối đa" = 1 phút. Lặp lại bước 6 và không bấm gì | Sau 1 phút trình duyệt được trả lời; request được giữ trên cây, KHÔNG gửi tới site | |
 | 11 | Proxy > HTTP history: chọn 3 request, chuột phải > **theMythOf-JCrawl: Thêm vào Danh sách đẩy** | Dự án > Đẩy lên server có 3 dòng; xem được request / response; sửa ghi chú, xóa 1 dòng được | |
 | 12 | **Xuất file cho Logger++**, nạp file đó vào Logger++ | Logger++ hiện đúng các request trong danh sách. Web thử không nhận thêm request nào (không gửi lại) | |
 | 13 | Cài đặt: tích / bỏ "Hiện tùy chọn nâng cao"; gõ "Repeater" vào ô tìm | Bỏ tích thì chỉ còn tùy chọn cơ bản; gõ tìm thì hiện cả dòng nâng cao khớp. Áp dụng không đổi giá trị nào | |
 | 14 | `Ctrl+1..5`, `Alt+1..9`, `Ctrl+K` gõ "tự kiểm tra" | Đúng khu vực / trang như README; lệnh mở được Tự kiểm tra | |
 | 15 | Đóng Burp và mở lại cùng project | Workspace mở lại, API và vai trò còn nguyên | |
-| 16 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
+| 16 | Gửi lại một API đang 200 với dữ liệu sai để site trả 400 | API vẫn hiện 200; mở "Bản cũ" thấy lần 400. Đẩy API đó lên server: đẩy bản 200, Logger++ không có thêm request nào tới site | |
+| 17 | Mở Burp thứ hai cùng workspace, bắt thêm API ở cả hai | Bên mở sau báo đang tạm dừng ghi và cho chọn cách làm tiếp; không API nào mất | |
+| 18 | Đang bắt API thì tắt ngang Burp (Task Manager), mở lại | Workspace mở lại đủ API; nếu file cuối dở dang thì có thông báo đã lấy bản trước | |
+| 19 | Menu workspace > Làm trên hai máy > **Tạo bản con mang đi**. Mang file `.jcrawl` sang máy khác, thêm vào, bắt 2 API mới, bấm **Trả về bản cha** | Máy cha cho xem trước phần gộp rồi mới gộp; đủ API cũ và mới, có request và response. Hoàn tác về đúng như trước | |
+| 20 | Trên máy thứ hai mở Phân quyền > Vai trò | Có tên vai trò và luật, không có token hay cookie; vai trò thiếu đăng nhập đang tắt | |
+| 21 | Dự án > Server: Lấy round, sửa tên một dòng rồi Hoàn tác | Tên đổi rồi trở lại. Đổi sang round khác rồi bấm Hoàn tác thì JCrawl từ chối và nói round nào | |
+| 22 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
 
 Ghi chú
 

@@ -431,11 +431,7 @@ public final class UiPreview {
                 its.add(themythofcrawl.server.ServerItem.from(V117ServerTest.line("s91", "4902", "GET",
                         "https://api.example.test/api/v1/audit-log?page=2", 403, "binh02", "", 1)));
                 ui[0].tracking.loadItems(its);
-                for (int i = 0; i < tabs.getTabCount(); i++) {
-                    if (tabs.getTitleAt(i).equals("server".equals(only) ? "Server" : "Cây")) {
-                        tabs.setSelectedIndex(i);
-                    }
-                }
+                ui[0].selectTab("server".equals(only) ? ui[0].server.panel : ui[0].treeTab.panel);
                 ui[0].syncHeader();
             });
             Thread.sleep(1500);
@@ -586,7 +582,7 @@ public final class UiPreview {
                 }
             });
             Thread.sleep(700);
-            String name = String.format("%02d_%s", i, tabs.getTitleAt(i).replaceAll("[^\\p{L}0-9]+", "_"));
+            String name = String.format("%02d_%s", i, Commands.fold(tabs.getTitleAt(i)).replaceAll("[^A-Za-z0-9]+", "_"));
             shot(fr[0], out.resolve(name + ".png").toFile());
         }
         MainPanel m = ui[0];
@@ -598,19 +594,19 @@ public final class UiPreview {
             }
         });
         step(fr[0], out, "11_audit_giu_cho", () -> {
-            m.tabs.setSelectedComponent(m.audit.panel);
+            m.selectTab(m.audit.panel);
             m.audit.show(1, all.get(0).bookKey());
         });
         step(fr[0], out, "12_audit_nhat_ky", () -> {
-            m.tabs.setSelectedComponent(m.audit.panel);
+            m.selectTab(m.audit.panel);
             m.audit.show(3, null);
         });
         step(fr[0], out, "13_audit_trung", () -> {
-            m.tabs.setSelectedComponent(m.audit.panel);
+            m.selectTab(m.audit.panel);
             m.audit.show(2, null);
         });
         step(fr[0], out, "14_cay_chon", () -> {
-            m.tabs.setSelectedComponent(m.treeTab.panel);
+            m.selectTab(m.treeTab.panel);
             m.tick(true);
             m.treeTab.tree.selectGroup(all.get(0));
         });
@@ -621,15 +617,15 @@ public final class UiPreview {
         });
         step(fr[0], out, "16_history_matrix", () -> {
             m.spotlight.close();
-            m.tabs.setSelectedComponent(m.history.panel);
+            m.selectTab(m.history.panel);
             m.history.report.setViewMode(HistoryReportView.MODE_MATRIX);
         });
         step(fr[0], out, "17_history_text", () -> {
-            m.tabs.setSelectedComponent(m.history.panel);
+            m.selectTab(m.history.panel);
             m.history.report.setViewMode(HistoryReportView.MODE_TEXT);
         });
         step(fr[0], out, "18_settings_diag", () -> {
-            m.tabs.setSelectedComponent(m.settings.panel);
+            m.selectTab(m.settings.panel);
             m.settings.searchField().setText("chẩn đoán");
         });
         dialog(out, "20_dlg_role_scope", () -> m.roleScopeDialog(false, RoleScopes.Scope.BRANCH, List.of("Toppage > menu"), null, null));
@@ -665,12 +661,21 @@ public final class UiPreview {
             fr[0].dispose();
         });
         e.close();
-        System.out.println("screenshots in " + out.toAbsolutePath());
-        System.exit(0);
+        System.out.println("screenshots in " + out.toAbsolutePath() + (failed == 0 ? "" : ", " + failed + " steps failed"));
+        System.exit(failed == 0 ? 0 : 1);
     }
 
+    static int failed;
+
+    /** One picture; a step that no longer works is told at the end and does not stop the others (V_16.13). */
     static void step(JFrame f, Path out, String name, Runnable r) throws Exception {
-        SwingUtilities.invokeAndWait(r);
+        try {
+            SwingUtilities.invokeAndWait(r);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            failed++;
+            System.out.println("FAILED " + name + ": " + e.getCause());
+            return;
+        }
         Thread.sleep(700);
         shot(f, out.resolve(name + ".png").toFile());
         SwingUtilities.invokeAndWait(() -> {
@@ -696,7 +701,8 @@ public final class UiPreview {
             }
         });
         if (d[0] == null) {
-            System.out.println("no dialog for " + name);
+            failed++;
+            System.out.println("FAILED " + name + ": no dialog");
             return;
         }
         BufferedImage[] img = new BufferedImage[1];
