@@ -746,6 +746,10 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             x = addChip(th, nl, compactPending(g), th.smallBoldFont, th.pending.fillStrong(), th.pending.border(),
                     th.pending.text(), Icons.hourglass(th.pending.text(), 11), true, x, th.scaled(4));
         }
+        if (g.recoverableOk()) {
+            x = addChip(th, nl, "Còn bản " + g.firstOkStatus(), th.smallBoldFont, th.warning.fill(), th.warning.border(),
+                    th.warning.text(), Icons.undo(th.warning.text(), 10), true, x, th.scaled(4));
+        }
         String summary = Audit.summary(g);
         if (summary != null && !summary.isEmpty()) {
             AuditLevel auditLvl = Audit.level(g);

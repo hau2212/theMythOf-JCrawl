@@ -1654,139 +1654,6 @@ public final class Engine {
         return out;
     }
 
-    // =================================================================== V_7.0 Logger++ hand-off
-    /** Options of "Đẩy sang Logger++". */
-    public record LoggerPushOptions(boolean onlyOrig2xx, boolean allowActions, boolean includeRoles,
-                                    boolean markerHeader, long delayMs) {
-        public static LoggerPushOptions defaults() {
-            return new LoggerPushOptions(true, false, false, false, 400);
-        }
-    }
-
-    /** Outcome of one "Đẩy sang Logger++" run. */
-    public record LoggerPushReport(int sent, int skippedNot2xx, int skippedAction, int failed) {
-        public String summary() {
-            return "Đã gửi " + sent + " request (Logger++ ghi ở tool Extensions)"
-                    + (skippedNot2xx > 0 ? " · bỏ " + skippedNot2xx + " API gốc không 2xx" : "")
-                    + (skippedAction > 0 ? " · bỏ " + skippedAction + " API POST/PUT/PATCH/DELETE (chưa cho phép)" : "")
-                    + (failed > 0 ? " · lỗi " + failed : "");
-        }
-    }
-
-    public static final String MARKER_HEADER = "X-JCrawl-Ref";
-    private final java.util.concurrent.ExecutorService loggerExec = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "JCrawl-logger-push");
-        t.setDaemon(true);
-        return t;
-    });
-
-    /**
-     * Sends each API ONCE through Burp's HTTP client so Logger++ (with the Extensions tool logged) records
-     * the request + real response and can forward it to the test-management server. Read-only methods
-     * only unless {@code allowActions}; never touches the role results. Runs in the background.
-     */
-    public java.util.concurrent.Future<LoggerPushReport> pushToLogger(Collection<ApiGroup> gs, LoggerPushOptions opt,
-                                                                     java.util.function.Consumer<String> progress) {
-        List<ApiGroup> list = new ArrayList<>(gs);
-        LoggerPushOptions o = opt == null ? LoggerPushOptions.defaults() : opt;
-        return loggerExec.submit(() -> {
-            int sent = 0;
-            int not2xx = 0;
-            int action = 0;
-            int failed = 0;
-            for (ApiGroup g : list) {
-                if (closed) {
-                    break;
-                }
-                Integer st = g.origStatus();
-                if (o.onlyOrig2xx() && (st == null || st < 200 || st >= 300)) {
-                    not2xx++;
-                    continue;
-                }
-                if (!o.allowActions() && ActionEngine.isActionMethod(g.method())) {
-                    action++;
-                    continue;
-                }
-                List<RoleResult> targets = new ArrayList<>();
-                targets.add(g.origResult());
-                if (o.includeRoles()) {
-                    targets.addAll(g.results());
-                }
-                for (RoleResult r : targets) {
-                    byte[] req = requestOf(g, r);
-                    if (req == null) {
-                        continue;
-                    }
-                    if (o.markerHeader()) {
-                        req = withHeader(req, MARKER_HEADER, markerValue(g, r));
-                    }
-                    Bridge.Sent res = bridge.send(g.service(), req);
-                    if (res == null || res.response() == null) {
-                        failed++;
-                    } else {
-                        sent++;
-                    }
-                    if (progress != null) {
-                        progress.accept("Logger++: " + sent + " đã gửi / " + list.size() + " API");
-                    }
-                    if (o.delayMs() > 0) {
-                        try {
-                            Thread.sleep(o.delayMs());
-                        } catch (InterruptedException ie) {
-                            Thread.currentThread().interrupt();
-                            return new LoggerPushReport(sent, not2xx, action, failed);
-                        }
-                    }
-                }
-            }
-            LoggerPushReport rep = new LoggerPushReport(sent, not2xx, action, failed);
-            log("Đẩy sang Logger++: " + rep.summary(), null);
-            return rep;
-        });
-    }
-
-    /** ASCII-only marker value: API#12;role=01_Admin;branch=Toppage>Orders;bug=API1,API5;by=A (bug = open bug marks). */
-    public String markerValue(ApiGroup g, RoleResult r) {
-        String role = r == null || r.original() ? CRAWL_ACCOUNT : r.roleKey();
-        String branch = java.text.Normalizer.normalize(Text.nz(g.branch()), java.text.Normalizer.Form.NFD)
-                .replaceAll("\\p{M}+", "").replace('đ', 'd').replace('Đ', 'D').replaceAll("\\s*>\\s*", ">");
-        StringBuilder bugs = new StringBuilder();
-        for (themythofcrawl.model.BugMark b : g.bugs()) {
-            if (b.status().open()) {
-                String code = b.type().code.startsWith("API") ? b.type().code.substring(0, b.type().code.indexOf(' ') > 0
-                        ? b.type().code.indexOf(' ') : b.type().code.length()) : b.type().name();
-                if (bugs.indexOf(code) < 0) {
-                    bugs.append(bugs.length() == 0 ? "" : ",").append(code);
-                }
-            }
-        }
-        String v = "API#" + g.gid() + ";role=" + role + ";branch=" + branch
-                + (bugs.length() > 0 ? ";bug=" + bugs : "")
-                + ";by=" + inventoryCatalog.memberName();
-        return v.replaceAll("[^\\x20-\\x7E]", "").replace("\r", "").replace("\n", "");
-    }
-
-    /** Adds (or replaces) one header right after the request line. */
-    public static byte[] withHeader(byte[] request, String name, String value) {
-        String raw = new String(request, java.nio.charset.StandardCharsets.ISO_8859_1);
-        int eol = raw.indexOf("\r\n");
-        String nl = "\r\n";
-        if (eol < 0) {
-            eol = raw.indexOf('\n');
-            nl = "\n";
-        }
-        if (eol < 0) {
-            return request;
-        }
-        int bodyAt = HttpBytes.bodyOffset(request);
-        String head = raw.substring(0, Math.min(bodyAt, raw.length()));
-        String body = raw.substring(Math.min(bodyAt, raw.length()));
-        head = head.replaceAll("(?im)^" + java.util.regex.Pattern.quote(name) + ":[^\r\n]*\r?\n", "");
-        int first = head.indexOf(nl);
-        String out = head.substring(0, first + nl.length()) + name + ": " + value + nl + head.substring(first + nl.length());
-        return (out + body).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
-    }
-
     public themythofcrawl.core.ExpectedAccess expectedAccess() {
         return expectedAccess;
     }
@@ -2986,6 +2853,27 @@ public final class Engine {
     private final RequestComposer composer = new RequestComposer(this);
 
 
+    /** V_16.13: keeps the 2xx of every API and what gets replaced ("Bản cũ"). */
+    final ExchangeKeeper exchanges = new ExchangeKeeper(this);
+
+    /** V_16.13 "Dùng bản này": see {@link ExchangeKeeper#use}. Sends nothing. */
+    public boolean useExchange(ApiGroup g, RoleResult row, themythofcrawl.model.Exchange x, String why) {
+        return exchanges.use(g, row, x, why);
+    }
+
+    /** V_16.13 "Dùng lại" a "Bản cũ": see {@link ExchangeKeeper#useVersion}. Sends nothing. */
+    public boolean useVersion(ApiGroup g, int versionId) {
+        return exchanges.useVersion(g, versionId);
+    }
+
+    /** V_16.13: the crawl account's best answer, which role answers are compared with (never the error of a resend). */
+    public byte[] baselineOf(ApiGroup g) {
+        RoleResult r = g.origResult();
+        Integer st = r.status();
+        return r.responseBlob() != null && st != null && st >= 200 && st < 300 ? r.responseBlob().bytes()
+                : Blob.bytesOf(g.origResponse());
+    }
+
     /** V_16.12: see {@link RequestComposer#sendAdHocRequest}. */
     public AdHocSendResult sendAdHocRequest(
             Service svc,
@@ -3075,15 +2963,22 @@ public final class Engine {
         Collection<RoleResult> rows = (targets == null || targets.isEmpty()) ? defaultTargets(g, true) : targets;
         synchronized (g) {
             for (RoleResult r : rows) {
-                r.setResponse(g.firstOkResponse());
+                if (r.original()) {
+                    if (!g.currentOk()) {
+                        exchanges.restoreFirstOk(g);
+                    } else {
+                        ExchangeKeeper.showCurrent(g, "Bản " + g.origStatus() + " đang giữ");
+                    }
+                    continue;
+                }
+                byte[] ok = Blob.bytesOf(g.firstOkResponse());
+                exchanges.beforeOverwrite(g, r, 0, "Trước khi chép bản " + g.firstOkStatus() + " của tài khoản crawl");
+                r.setSentNote("Chép bản " + g.firstOkStatus() + " của tài khoản crawl, không gửi");
+                r.setResponse(ok == null ? null : storage.put(g.gid(), GroupCodec.respName(r), ok));
                 r.setStatus(g.firstOkStatus());
                 r.setLength(g.firstOkLength());
                 r.setState(ResultState.DONE);
                 r.setError("");
-                if (r.original()) {
-                    g.setOriginal(g.firstOkRequest() != null ? g.firstOkRequest() : g.origRequest(), g.firstOkResponse());
-                    g.setOrigMeta(g.firstOkStatus(), g.firstOkLength());
-                }
             }
             g.setActiveIdNote("Đã kế thừa Snapshot " + g.firstOkStatus() + " OK");
         }
@@ -3101,27 +2996,9 @@ public final class Engine {
         if (g == null || !g.hasFirstOkSnapshot()) {
             return false;
         }
-        synchronized (g) {
-            if (g.firstOkRequest() != null) {
-                g.setOriginal(g.firstOkRequest(), g.firstOkResponse());
-            } else {
-                g.setOriginal(g.origRequest(), g.firstOkResponse());
-            }
-            g.setOrigMeta(g.firstOkStatus(), g.firstOkLength());
-            if (g.firstOkPath() != null && !g.firstOkPath().equals(g.path())) {
-                String newUrl = g.service().protocol() + "://" + g.service().hostLabel() + g.firstOkPath();
-                g.setPathAndUrl(g.firstOkPath(), newUrl);
-            }
-            RoleResult orig = g.origResult();
-            orig.setResponse(g.firstOkResponse());
-            orig.setStatus(g.firstOkStatus());
-            orig.setLength(g.firstOkLength());
-            orig.setState(ResultState.DONE);
-            orig.setError("");
-            g.setActiveIdNote("Đã khôi phục " + g.firstOkStatus() + " OK gốc");
+        if (!exchanges.restoreFirstOk(g)) {
+            return false;
         }
-        Audit.recalc(g);
-        touch(g);
         log("Đã khôi phục Response " + g.firstOkStatus() + " OK ban đầu cho API #" + g.gid(), g.gid());
         return true;
     }
@@ -3161,8 +3038,7 @@ public final class Engine {
         byte[] replacedReq = ActionEngine.replaceIdInRequest(origBytes, targetOldId, newId.trim());
         String replacedPath = ActionEngine.replaceIdInPath(g.path(), targetOldId, newId.trim());
         if (updateApiGroup) {
-            Blob reqBlob = storage.put(g.gid(), GroupCodec.ORIG_REQ, replacedReq);
-            g.setOriginal(reqBlob, g.origResponse());
+            exchanges.writeOriginal(g, replacedReq, null);
             String newUrl = g.service().protocol() + "://" + g.service().hostLabel() + replacedPath;
             g.setPathAndUrl(replacedPath, newUrl);
             for (RoleResult r : g.entries()) {
@@ -3383,8 +3259,7 @@ public final class Engine {
         byte[] orig = Blob.bytesOf(g.origRequest());
         if (orig == null) return false;
         byte[] refreshed = actionEngine.refreshUniqueFields(orig);
-        Blob reqBlob = storage.put(g.gid(), GroupCodec.ORIG_REQ, refreshed);
-        g.setOriginal(reqBlob, g.origResponse());
+        exchanges.writeOriginal(g, refreshed, null);
         g.setActiveIdNote("Đã làm mới Unique fields");
         touch(g);
         log("Phương pháp 4 (Làm mới Unique): Đã sinh giá trị mới cho các trường Unique (email/code/nonce...) của API #" + g.gid() + " và gửi.", g.gid());
@@ -3623,23 +3498,15 @@ public final class Engine {
     }
 
     /**
-     * V_11.7 "Bảo vệ round": the server tracking counts every request Logger++ uploads. The guard decides which sends
-     * must NOT create a line there (tests, a GET that only differs in parameter values); those carry
-     * {@code X-JCrawl-Skip: 1} and Logger++'s Elastic filter leaves them out.
+     * V_11.7: told what JCrawl and the browser send, so the Server page can confirm that it reached the round. JCrawl adds
+     * nothing to a request (V_13.9 rule), so every send through Burp may be counted by Logger++.
      */
     public interface TrackingGuard {
-        boolean skipUpload(String method, Service s, String pathWithQuery, boolean test);
-
-        default void sent(int gid, String method, Service s, String pathWithQuery, boolean counted) {
-        }
-
-        /** A browser request that went through the Proxy unmarked (it will be uploaded): its path is now known. */
-        default void seen(String method, Service s, String pathWithQuery) {
-        }
+        void sent(int gid, String method, Service s, String pathWithQuery, boolean counted);
     }
 
+    /** Header V_11.7 to V_13.8 added to some requests; only ever taken OUT of what is captured from an old history. */
     public static final String SKIP_HEADER = "X-JCrawl-Skip";
-    public static final String ROUTE_SKIP = "qua Burp, KHÔNG tính lên server (X-JCrawl-Skip)";
     volatile TrackingGuard trackingGuard;
 
     public void setTrackingGuard(TrackingGuard g) {
@@ -3650,43 +3517,10 @@ public final class Engine {
         return trackingGuard;
     }
 
-    /**
-     * V_13.9 rule "JCrawl never adds anything to a request sent to the tested web site": the request is returned
-     * unchanged. (V_11.7 "Bảo vệ round" added an {@code X-JCrawl-Skip} header here; that is no longer allowed.)
-     */
-    public byte[] guardUpload(byte[] request, String method, Service s, String path, boolean test) {
-        return request;
-    }
-
     /** V_11.6: which way a request went out (shown next to every send, so a missing Logger++ line is explained). */
     public static final String ROUTE_BURP = "qua Burp (Logger++ thấy)";
     public static final String ROUTE_PROXY = "qua Proxy";
     public static final String ROUTE_QUIET = "gửi riêng (Logger++ KHÔNG thấy)";
-
-    /** V_11.6 "Kiểm tra Logger++": a harmless GET {@code /?jcrawl-check=tag} sent the way every JCrawl send goes. */
-    public String sendLoggerCheck(String base, String tag) {
-        try {
-            java.net.URI u = java.net.URI.create(base.contains("://") ? base : "https://" + base);
-            boolean tls = !"http".equalsIgnoreCase(u.getScheme());
-            int port = u.getPort() > 0 ? u.getPort() : tls ? 443 : 80;
-            String host = u.getHost();
-            if (Text.blank(host)) {
-                return "host không hợp lệ";
-            }
-            String hostHdr = host + (port == (tls ? 443 : 80) ? "" : ":" + port);
-            byte[] req = ("GET /?jcrawl-check=" + tag + " HTTP/1.1\r\nHost: " + hostHdr
-                    + "\r\nUser-Agent: JCrawl-check\r\nAccept: */*\r\nConnection: close\r\n\r\n")
-                    .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
-            Service s = new Service(host, port, tls);
-            Bridge.Sent sent = config.quietSend ? bridge.sendQuiet(s, req) : bridge.send(s, req);
-            Integer st = HttpBytes.statusCode(sent.response());
-            log("Kiểm tra Logger++: GET " + hostHdr + "/?jcrawl-check=" + tag + " -> "
-                    + (st != null ? "HTTP " + st : Text.nz(sent.error())), null);
-            return st != null ? "HTTP " + st : "không có phản hồi (" + Text.nz(sent.error()) + ")";
-        } catch (RuntimeException e) {
-            return "lỗi: " + e.getMessage();
-        }
-    }
 
     // =================================================================== V_14.10 "Tự đẩy lên server" tap
     /** V_16.12: the held-request gate and the taps live in {@link HeldGate}. */
@@ -3843,16 +3677,11 @@ public final class Engine {
             byte[] request = work.override() != null ? work.override()
                     : forceRaw ? baseReq : prepareActionRequestBeforeSend(g, baseReq, mode);
             boolean quiet = work.quiet() || config.quietSend;
-            boolean test = !r.original() || work.override() == null && !java.util.Arrays.equals(request, baseReq);
-            if (!quiet) {
-                request = guardUpload(request, g.method(), g.service(), g.path(), test);
-            }
-            boolean skipped = !quiet && HttpBytes.header(request, SKIP_HEADER) != null;
             Bridge.Sent sent = quiet ? bridge.sendQuiet(g.service(), request) : bridge.send(g.service(), request);
             TrackingGuard tg = trackingGuard;
             if (tg != null && !quiet) {
                 try {
-                    tg.sent(g.gid(), g.method(), g.service(), g.path(), !skipped);
+                    tg.sent(g.gid(), g.method(), g.service(), g.path(), true);
                 } catch (RuntimeException ignored) {
                     // never break a send
                 }
@@ -3874,13 +3703,18 @@ public final class Engine {
             r.incSent();
             // V_8.2: keep what was REALLY sent when it differs from the built request (ID swapped, unique refresh...),
             // so the viewer, HAR and Repeater show the request that produced this response.
-            String via = quiet ? ROUTE_QUIET : skipped ? ROUTE_SKIP : ROUTE_BURP;
+            String via = quiet ? ROUTE_QUIET : ROUTE_BURP;
+            Integer answer = resp == null || resp.length == 0 ? null : HttpBytes.statusCode(resp);
+            exchanges.beforeOverwrite(g, r, answer == null ? 0 : answer, null);   // before its files are written over
             if (java.util.Arrays.equals(request, baseReq)) {
                 r.setSentRequest(null);
                 r.setSentNote(withRoute(work.note(), via));
             } else {
                 r.setSentRequest(storage.put(g.gid(), GroupCodec.sentReqName(r), request));
                 r.setSentNote(withRoute(!Text.blank(work.note()) ? work.note() : Text.nz(g.activeIdNote()), via));
+            }
+            if (r.original()) {
+                r.setSentNote(withRoute(r.sentNote(), ExchangeKeeper.NOTE_RESENT));
             }
             Blob stored = resp == null || resp.length == 0 ? null : storage.put(g.gid(), GroupCodec.respName(r), resp);
             synchronized (g) {   // a result is written whole before anyone evaluates it (see Audit.recalc)
@@ -3901,16 +3735,11 @@ public final class Engine {
                     if (st != null) {
                         actionEngine.harvest(g.method(), g.path(), request, resp, st, g.gid());
                     }
-                    if (st != null && st >= 200 && st < 300 && !g.hasFirstOkSnapshot()) {
-                        g.saveFirstOkSnapshot(r.customRequest() != null ? r.customRequest() : g.origRequest(),
-                                stored, st, len, g.path());
+                    if (st != null) {
+                        exchanges.answered(g, r, g.service(), request, resp, st, len, started);
                     }
                     if (st != null && SendDispatcher.retryable(st)) {
                         retryAfter = SendDispatcher.parseRetryAfter(HttpBytes.header(resp, "Retry-After"), System.currentTimeMillis());
-                    }
-                    if (r.original()) {
-                        g.setOriginal(g.origRequest(), stored);
-                        g.setOrigMeta(st, len);
                     }
                     if (g.heldAtProxy() && st != null && st >= 200 && st < 300) {
                         g.setHeldAtProxy(false);
@@ -5091,10 +4920,9 @@ public final class Engine {
         // V_12.8: stop AND wait for the background threads first (a periodic flush or a capture still running used to
         // write into the workspace after close returned), then the last flush, then close the storage
         captureExec.shutdownNow();
-        loggerExec.shutdownNow();
         sendExec.shutdownNow();
         scheduler.shutdownNow();
-        awaitStopped(4_000L, scheduler, captureExec, loggerExec, sendExec);
+        awaitStopped(4_000L, scheduler, captureExec, sendExec);
         flushQuietly();
         persistActivity();
         synchronized (this) {

@@ -291,6 +291,54 @@ public final class UiPreview {
             shot(fr[0], out.resolve("only_pushlist.png").toFile());
             System.exit(0);
         }
+        if ("keep200".equals(only)) {
+            // V_16.13: two APIs left by V_16.12 showing the 400 of a resend, their 200 still on disk
+            List<ApiGroup> gs = e.groups();
+            for (ApiGroup g : List.of(gs.get(0), gs.get(3))) {
+                g.setExchange(null);
+                byte[] bad = "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\n\r\n{\"error\":\"da xoa\"}"
+                        .getBytes(StandardCharsets.ISO_8859_1);
+                g.setOriginal(g.origRequest(), new themythofcrawl.model.Blob.Mem(bad));
+                g.setOrigMeta(400, 18);
+            }
+            SwingUtilities.invokeAndWait(() -> {
+                ui[0].tracking.setConfig(themythofcrawl.server.TrackingConfig.defaults().withRound("4902"));
+                ui[0].tracking.loadItems(List.of(themythofcrawl.server.ServerItem.from(V117ServerTest.line("s1", "4902", "GET",
+                        "https://api.example.test/api/v1/profile", 200, "me", "", 1))));
+                ui[0].tick(true);
+                ui[0].inbox.recount(true);
+                ui[0].showTreeView(false);
+            });
+            Thread.sleep(700);
+            shot(fr[0], out.resolve("keep200_tree.png").toFile());
+            SwingUtilities.invokeAndWait(() -> ui[0].selectTab(ui[0].inbox.panel));
+            Thread.sleep(500);
+            shot(fr[0], out.resolve("keep200_inbox.png").toFile());
+            String[] names = {"push", "send", "pushdirect"};
+            Runnable[] open = {() -> LoggerExportDialog.open(ui[0], LoggerExportDialog.fromGroups(e.groups())),
+                () -> SiteSend.ok(ui[0].root(), e.groups(), 34),
+                () -> {
+                    ui[0].autoPush.setElastic(new themythofcrawl.server.ElasticPush.Config("https", "elastic.example.test", 443, "BASIC",
+                            "tester", "", ""));
+                    ui[0].autoPush.secret.set("synthetic", true);
+                    ApiGroup never = e.process(new Engine.Message(new Service("api.example.test", 443, true),
+                            "PUT /api/v1/orders/77 HTTP/1.1\r\nHost: api.example.test\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1),
+                            "HTTP/1.1 403 Forbidden\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1),
+                            "https://api.example.test/api/v1/orders/77"), "Proxy", true, e.activeBranch().id());
+                    LoggerExportDialog.open(ui[0], LoggerExportDialog.fromGroups(e.groups()));
+                }};
+            for (int i = 0; i < open.length; i++) {
+                SwingUtilities.invokeLater(open[i]);
+                Thread.sleep(1200);
+                for (java.awt.Window w : java.awt.Window.getWindows()) {
+                    if (w instanceof javax.swing.JDialog d && d.isVisible()) {
+                        shotWindow(d, out.resolve("keep200_" + names[i] + ".png").toFile());
+                        SwingUtilities.invokeAndWait(d::dispose);
+                    }
+                }
+            }
+            System.exit(0);
+        }
         if ("selfcheck".equals(only)) {
             // V_16.12 Tự kiểm tra window on the preview data (not in Burp, so the Burp line is "Cần xem")
             SwingUtilities.invokeLater(() -> SelfCheckDialog.open(ui[0]));

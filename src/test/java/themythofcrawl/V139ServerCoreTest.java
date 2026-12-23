@@ -24,7 +24,7 @@ import themythofcrawl.server.TrackingConfig;
 class V139ServerCoreTest {
 
     private static TrackingConfig cfg() {
-        return new TrackingConfig("https://tracking.example.test", "", "", "", "4903", "me", 0, 60, false, false, false, "");
+        return new TrackingConfig("https://tracking.example.test", "", "", "", "4903", "me", 0, 60, "");
     }
 
     @Test
@@ -70,7 +70,7 @@ class V139ServerCoreTest {
         assertTrue(c.update(cfg(), "T", "a1", Map.of("name", "x")).error().contains("403"));
         status[0] = 302;
         assertTrue(c.update(cfg(), "T", "a1", Map.of("name", "x")).error().contains("chuyển hướng"));
-        TrackingConfig http = new TrackingConfig("http://tracking.example.test", "", "", "", "4903", "", 0, 60, false, false, false, "");
+        TrackingConfig http = new TrackingConfig("http://tracking.example.test", "", "", "", "4903", "", 0, 60, "");
         assertFalse(c.update(http, "T", "a1", Map.of("name", "x")).ok(), "HTTPS only");
         assertFalse(new TrackingClient((u, hn, hv) -> null).update(cfg(), "T", "a1", Map.of("name", "x")).ok(), "read-only client");
     }
@@ -148,23 +148,5 @@ class V139ServerCoreTest {
         assertEquals(t / 1000, fmt.parse((String) rq.get("Time")).getTime() / 1000);
         assertEquals((t + 1500) / 1000, fmt.parse((String) rs.get("Time")).getTime() / 1000);
         assertEquals(200, LoggerPlusPlusJson.status(resp));
-    }
-
-    @Test
-    void nothingIsAddedToARequestAnyMore() {
-        themythofcrawl.app.Engine e = new themythofcrawl.app.Engine(new themythofcrawl.app.Bridge() {
-            @Override public boolean inScope(String url) { return true; }
-            @Override public Sent send(Service s, byte[] req) { return new Sent(null, 0, "x"); }
-            @Override public void toRepeater(Service s, byte[] req, String tab) { }
-            @Override public void out(String line) { }
-            @Override public void err(String line) { }
-        }, themythofcrawl.app.Prefs.memory(), null);
-        try {
-            e.setTrackingGuard((m, s, p, test) -> true);
-            byte[] r = "GET /x HTTP/1.1\r\nHost: a\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1);
-            assertSame(r, e.guardUpload(r, "GET", new Service("a", 443, true), "/x", true));
-        } finally {
-            e.close();
-        }
     }
 }

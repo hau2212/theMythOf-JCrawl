@@ -58,6 +58,8 @@ final class ServerTab {
         "Lệch", "Khớp"});
     private final Table todo = new Table("Việc", "Method", "Path", "Chi tiết", "Gợi ý / thao tác");
     private final Table changes = new Table("Thay đổi", "Method", "Path", "Người đẩy", "Trước", "Sau");
+    private final javax.swing.JButton pushMissing = Ui.accent("Đẩy API chưa có...", t -> Icons.upload(t.accent.onSolid(), 13), t -> t.accent,
+            this::pushMissing);
     private final SearchField search = new SearchField("Tìm path, người, vị trí...", 18);
     /** V_14.10 "Tự đẩy lên server": its status and the exchanges waiting for Đẩy / Bỏ. */
     private final JLabel autoLbl = new JLabel(" ");
@@ -101,7 +103,7 @@ final class ServerTab {
         sub.addTab("Theo nhánh", MainPanel.scroll(branchTree));
         JPanel rp = new JPanel(new BorderLayout(0, 4));
         rp.add(Ui.flow(FlowLayout.LEFT, Ui.muted("Xem:"), reconFilter,
-                Ui.secondaryBtn("Gửi lại lên server các API chưa lên", Icons::send, this::resendMissing),
+                pushMissing,
                 Ui.muted("Nhấp đúp: mở API / chép URL")), BorderLayout.NORTH);
         rp.add(MainPanel.scroll(recon.table), BorderLayout.CENTER);
         sub.addTab("Đối chiếu", rp);
@@ -237,6 +239,10 @@ final class ServerTab {
 
     void reload() {
         TrackingConfig c = svc.config();
+        int lacking = svc.result() == null ? 0 : svc.result().count(Reconcile.State.MISSING);
+        pushMissing.setText(lacking == 0 ? "Đẩy API chưa có" : "Đẩy " + lacking + " API chưa có...");
+        pushMissing.setToolTipText("Đẩy bản đã lưu của các API round chưa có. Không gửi gì tới site đang test");
+        pushMissing.setEnabled(lacking > 0);
         String sc = svc.statusLine();
         statusCountsLbl.setText(sc.isEmpty() ? " " : "   ·   " + sc);
         statusLbl.setText(svc.status());
@@ -317,8 +323,8 @@ final class ServerTab {
                 sb.append("\nEXCEL CHUẨN: ").append(covered).append(" / ").append(tl.size()).append(" dòng đã có trên server\n");
             }
         }
-        sb.append("\nBảo vệ round: ").append(c.protectRound() ? "BẬT (gửi kiểm thử / GET trùng path khác tham số không tạo dòng mới)" : "tắt");
-        sb.append("\nBộ lọc Logger++ > Export > Elastic > Filter cần là:  ").append(TrackingConfig.LOGGER_FILTER);
+        sb.append("\nMọi request JCrawl gửi qua Burp đều có thể được Logger++ tính lên round, kể cả gửi thử theo vai trò."
+                + "\nKhông muốn tính thì dùng Gửi riêng (Logger++ không thấy).");
         return sb.toString();
     }
 
@@ -422,7 +428,7 @@ final class ServerTab {
             }
             if (gs.state() == Reconcile.State.MISSING) {
                 todo.add(g, "Chưa lên server (chưa được tính)", g.method(), g.path(), Text.apiLabel(g.gid()) + " · " + g.branch(),
-                        "Đối chiếu > Gửi lại lên server; kiểm tra Logger++ (tool Extensions, Index = round, bộ lọc)");
+                        "Đối chiếu > Đẩy API chưa có (đẩy bản đã lưu, không gửi lại)");
             }
             if (gs.state() == Reconcile.State.MISMATCH) {
                 todo.add(g, "Status lệch", g.method(), g.path(), gs.note(), "Xem lại response trên server / JCrawl");
@@ -491,87 +497,31 @@ final class ServerTab {
         }
     }
 
-    private void resendMissing() {
+    /** The APIs JCrawl has and the round does not. */
+    List<ApiGroup> missing() {
         Reconcile.Result r = svc.result();
-        if (r == null) {
-            return;
-        }
         List<ApiGroup> gs = new ArrayList<>();
-        for (Reconcile.GroupState s : r.groups().values()) {
-            ApiGroup g = s.state() == Reconcile.State.MISSING ? ui.engine.group(s.gid()) : null;
-            if (g != null && g.origResult() != null) {
-                gs.add(g);
+        if (r != null) {
+            for (Reconcile.GroupState s : r.groups().values()) {
+                ApiGroup g = s.state() == Reconcile.State.MISSING ? ui.engine.group(s.gid()) : null;
+                if (g != null) {
+                    gs.add(g);
+                }
             }
         }
+        return gs;
+    }
+
+    /** V_16.13 (G1): pushes what JCrawl already has. Nothing goes to the tested site. */
+    private void pushMissing() {
+        List<ApiGroup> gs = missing();
         if (gs.isEmpty()) {
-            ui.flash("Không có API nào chưa lên server");
+            ui.flash(svc.result() == null ? "Lấy round trước đã" : "Mọi API đã có trên server");
             return;
         }
-        if (!ui.confirmDialog("Gửi lại " + gs.size() + " API (request của tài khoản crawl) qua Burp để Logger++ đẩy lên round " + svc.config().round() + "?\n"
-                + "(Chỉ request của tài khoản crawl, không gửi theo vai trò. Sẽ tạo " + gs.size() + " dòng mới trên server nếu chưa có.)")) {
-            return;
-        }
-        for (ApiGroup g : gs) {
-            ui.engine.replay(g, List.of(g.origResult()));
-        }
-        ui.flash("Đang gửi lại " + gs.size() + " API; JCrawl tự kiểm tra lại server sau " + (svc.config().loggerDelaySec() + 15) + " giây");
+        LoggerExportDialog.openGroups(ui, gs);
     }
 
-    /** Sends an API already on the server WITH the skip header; its count must not grow if Logger++'s filter is set. */
-    private void checkLoggerFilter() {
-        Reconcile.Result r = svc.result();
-        if (r == null) {
-            ui.info("Lấy round trước đã.");
-            return;
-        }
-        Reconcile.Link pick = null;
-        for (Reconcile.Link l : r.links()) {
-            if (l.how() == Reconcile.How.URL && "GET".equals(l.item().method())) {
-                pick = l;
-                break;
-            }
-        }
-        if (pick == null) {
-            ui.info("Cần một API GET đã có trên server và trong JCrawl (khớp URL) để thử.");
-            return;
-        }
-        ApiGroup g = ui.engine.group(pick.gid());
-        byte[] req = g == null ? null : themythofcrawl.model.Blob.bytesOf(g.origRequest());
-        if (req == null) {
-            return;
-        }
-        ServerItem target = pick.item();
-        int before = target.esCount();
-        if (!ui.confirmDialog("Thử bộ lọc Logger++: gửi lại " + g.method() + " " + Text.shortPath(g.path(), 70) + " có header "
-                + TrackingConfig.SKIP_HEADER + ".\nNếu bộ lọc đúng, server KHÔNG nhận thêm lần gửi nào.\n"
-                + "Kết quả có sau khoảng " + (svc.config().loggerDelaySec() + 15) + " giây.")) {
-            return;
-        }
-        byte[] marked = themythofcrawl.core.HttpBytes.withHeader(req, TrackingConfig.SKIP_HEADER, "1");
-        Thread t = new Thread(() -> {
-            ui.engine.sendRaw(g.service(), marked);
-            try {
-                Thread.sleep((svc.config().loggerDelaySec() + 15) * 1000L);
-            } catch (InterruptedException e) {
-                return;
-            }
-            svc.refresh(false);
-            try {
-                Thread.sleep(8000);
-            } catch (InterruptedException e) {
-                return;
-            }
-            int after = svc.items().stream().filter(i -> i.id().equals(target.id())).mapToInt(ServerItem::esCount).findFirst().orElse(before);
-            javax.swing.SwingUtilities.invokeLater(() -> ui.info(after > before
-                    ? "Bộ lọc CHƯA đúng: request có " + TrackingConfig.SKIP_HEADER + " vẫn lên server (" + before + " -> " + after + " lần).\n"
-                    + "Logger++ > Export > Elastic > Filter, đặt:\n" + TrackingConfig.LOGGER_FILTER
-                    : "Bộ lọc đúng: request có " + TrackingConfig.SKIP_HEADER + " không lên server (vẫn " + after + " lần)."));
-        }, "JCrawl-logger-filter-check");
-        t.setDaemon(true);
-        t.start();
-    }
-
-    // ------------------------------------------------------------------ Excel of the round
     void exportExcel() {
         if (svc.items().isEmpty()) {
             ui.info("Chưa có dữ liệu round. Bấm Lấy round ngay trước.");

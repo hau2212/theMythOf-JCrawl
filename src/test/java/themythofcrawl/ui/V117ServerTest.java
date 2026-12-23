@@ -106,7 +106,7 @@ class V117ServerTest {
         TrackingClient bad = new TrackingClient((url, hn, hv) -> new TrackingClient.Page(401, "{}", ""));
         assertTrue(bad.fetch(cfg(), "t").error().contains("Token sai"));
         assertFalse(new TrackingClient((u, a, b) -> null).fetch(TrackingConfig.defaults(), "t").ok(), "no round configured");
-        TrackingConfig http = new TrackingConfig("http://tracking.test", "", "", "", "1", "", 0, 60, true, true, true, "");
+        TrackingConfig http = new TrackingConfig("http://tracking.test", "", "", "", "1", "", 0, 60, "");
         assertTrue(new TrackingClient((u, a, b) -> null).fetch(http, "t").error().contains("HTTPS"));
         assertTrue(TrackingClient.summary("4902", r.items(), "haunt60").contains("API của bạn (haunt60): 2"));
     }
@@ -115,7 +115,7 @@ class V117ServerTest {
     void configTokenAndSnapshots(@TempDir Path dir) {
         Prefs g = Prefs.memory();
         Prefs prj = Prefs.memory();
-        TrackingConfig c = new TrackingConfig("https://tracking.night-wolf.io/", "", "", "", "49 02", "haunt60", 2, 30, true, true, false, "");
+        TrackingConfig c = new TrackingConfig("https://tracking.night-wolf.io/", "", "", "", "49 02", "haunt60", 2, 30, "");
         assertEquals("4902", c.round(), "round: digits only");
         assertEquals("https://tracking.night-wolf.io/api/tracking/round/4902/path/", c.roundUrl());
         c.save(g, prj);
@@ -157,28 +157,15 @@ class V117ServerTest {
     }
 
     @Test
-    void guardRules() {
+    void sendsAreConfirmedOnTheServer() {
         RoundGuard g = new RoundGuard();
-        g.config(cfg());
         Service s = new Service("shop.test", 443, true);
-        assertFalse(g.skip("GET", s, "/api/search?q=b", false), "nothing known yet: never skip");
         List<ServerItem> items = new ArrayList<>();
         for (Map<String, Object> m : round().subList(0, 4)) {
             items.add(ServerItem.from(m));
         }
         g.server(items);
-        assertTrue(g.skip("GET", s, "/api/search?q=b", false), "same path, other value: would add a duplicate line");
-        assertFalse(g.skip("GET", s, "/api/search?q=a", false), "exactly the same line: counts");
-        assertFalse(g.skip("GET", s, "/api/new?x=1", false), "new path: counts");
-        g.seen("GET", s, "/api/new?x=1");
-        assertTrue(g.skip("GET", s, "/api/new?x=2", false), "just sent through the browser: the next value is a duplicate");
-        assertTrue(g.skip("POST", s, "/api/orders", true), "test sends never count");
-        assertFalse(g.skip("POST", s, "/api/orders?a=1", false), "only GET is de-duplicated");
-        g.config(new TrackingConfig("https://tracking.night-wolf.io", "", "", "", "4902", "", 0, 60, false, true, true, ""));
-        assertFalse(g.skip("POST", s, "/api/orders", true), "guard off");
-
         // confirmation: a counted send shows up when its count grows
-        g.config(cfg());
         g.sent("GET", s, "/api/users/1", true, 1000);
         assertTrue(g.hasPending());
         List<ServerItem> after = new ArrayList<>(items);
@@ -221,15 +208,7 @@ class V117ServerTest {
             assertEquals(Reconcile.State.MISSING, r.of(local.gid()).state(), "JCrawl has it, the server does not: not counted");
             assertEquals(2, r.serverOnly().size(), "POST /api/orders and other.test are only on the server");
 
-            // guard in the engine: role re-sends carry the skip header, the crawl account's own send does not
-            RoundGuard g = new RoundGuard();
-            g.config(cfg());
-            g.server(items);
-            e.setTrackingGuard(new Engine.TrackingGuard() {
-                public boolean skipUpload(String m, Service s, String p, boolean test) {
-                    return g.skip(m, s, p, test);
-                }
-            });
+            // role sends and the crawl account's own sends go out exactly as built
             srv.sent.clear();
             e.replay(users, users.results());
             V70MultiRoleTeamTest.waitSends(e);

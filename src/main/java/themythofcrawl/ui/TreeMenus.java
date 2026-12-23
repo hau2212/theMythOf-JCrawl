@@ -270,8 +270,17 @@ final class TreeMenus {
                         t -> Icons.alertMark(t.danger.text(), 13), () -> BugsTab.BugMarkDialog.mark(ui, g, null,
                                 nodeRole != null && !nodeRole.original() ? nodeRole.roleKey() : "", "")));
                 m.add(Ui.item("Đẩy API #" + g.gid() + " sang Burp Repeater (Gọn)", Icons::repeater, () -> ui.push(g)));
-                m.add(Ui.item("Đưa bản gốc sang Logger++ (lên server, KHÔNG gửi lại)" + (targetGs.size() > 1 ? "  (" + targetGs.size() + " API)" : ""),
-                        Icons::send, () -> LoggerExportDialog.open(ui, LoggerExportDialog.fromGroups(targetGs))));
+                m.add(Ui.item("Đẩy lên server bản đã lưu" + (targetGs.size() > 1 ? " (" + targetGs.size() + " API)" : "") + "...",
+                        t -> Icons.upload(t.fg, 13), () -> LoggerExportDialog.openGroups(ui, targetGs)));
+                long kept = targetGs.stream().filter(ApiGroup::recoverableOk).count();
+                if (kept > 0) {
+                    m.add(Ui.item("Lấy lại bản 200" + (kept > 1 ? " (" + kept + " API)" : "") + ", không gửi gì", Icons::undo,
+                            () -> ui.restoreOk(targetGs)));
+                }
+                javax.swing.JMenu old = targetGs.size() == 1 ? ui.versionsMenu(targetGs.get(0)) : null;
+                if (old != null) {
+                    m.add(old);
+                }
                 String label = engine.copyLabel(g, false);
                 m.add(Ui.item("Copy STT + Path   (" + (label.length() > 60 ? label.substring(0, 60) : label) + ")",
                         t -> Icons.copy(t.muted), () -> ui.copy(targetGs)));

@@ -145,7 +145,7 @@ public final class AccessMatrix {
         List<Row> rows = new ArrayList<>();
         List<Finding> findings = new ArrayList<>();
         for (ApiGroup g : groups) {
-            byte[] origResp = engine.responseOf(g, g.origResult());
+            byte[] origResp = engine.baselineOf(g);
             Map<String, Cell> cells = new LinkedHashMap<>();
             ExpectedAccess.Rule rule = expected.match(g.branch());
             for (RoleResult r : g.results()) {
@@ -260,7 +260,7 @@ public final class AccessMatrix {
 
     /** Re-evaluate every role row of one API (right after a send) so the Cây / API colours show the verdict. */
     public static void refreshBadges(Engine engine, ApiGroup g, RoleResult changed) {
-        byte[] origResp = engine.responseOf(g, g.origResult());
+        byte[] origResp = engine.baselineOf(g);
         Set<String> crawled = engine.crawledRoles();
         ExpectedAccess.Rule rule = engine.expectedAccess().match(g.branch());
         boolean all = changed == null || changed.original();

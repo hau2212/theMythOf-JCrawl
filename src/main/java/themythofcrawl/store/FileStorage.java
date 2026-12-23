@@ -93,6 +93,15 @@ public final class FileStorage implements Storage {
     }
 
     @Override
+    public void drop(int gid, String file) {
+        try {
+            Files.deleteIfExists(apiDir(gid).resolve(file));
+        } catch (IOException ignored) {
+            // left over, harmless
+        }
+    }
+
+    @Override
     public void saveGroups(Collection<ApiGroup> groups, Function<ApiGroup, String> codec) {
         for (ApiGroup g : groups) {
             if (Files.isDirectory(apiDir(g.gid())) || g.origRequest() != null) {

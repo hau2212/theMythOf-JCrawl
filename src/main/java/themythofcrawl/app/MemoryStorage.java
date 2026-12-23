@@ -36,6 +36,11 @@ public final class MemoryStorage implements Storage {
     }
 
     @Override
+    public void drop(int gid, String name) {
+        blobs.remove(gid + "/" + name);
+    }
+
+    @Override
     public void saveGroups(Collection<ApiGroup> groups, Function<ApiGroup, String> codec) {
         for (ApiGroup g : groups) {
             docs.put(g.gid(), codec.apply(g));

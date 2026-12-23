@@ -233,7 +233,7 @@ final class TreeTab {
 
         // ---- Card 2: Live HELD_PENDING inline quick-resolve bar (NO popup needed!)
         JButton heldForwardBtn = Ui.solidPrimary("Gửi Server", t -> Icons.send(t.accent.onSolid(), 12));
-        heldForwardBtn.setToolTipText("Gửi lên server — đẩy ngay request này kèm mọi chỉnh sửa bên dưới lên Server thật");
+        heldForwardBtn.setToolTipText("Gửi ngay request này tới site, kèm mọi chỉnh sửa bên dưới");
         heldForwardBtn.addActionListener(Ui.safe(e -> resolveShownHeld(ResolutionKind.FORWARD)));
 
         JButton heldSaveDraftBtn = Ui.tonalBtn("Lưu nháp",
@@ -468,7 +468,7 @@ final class TreeTab {
                 if (activeShown != null && activeShown.id() == pr.id()) {
                     shownHeld = null;
                     inlineCardLayout.show(inlineActionBar, CARD_API);
-                    respLabel.setText(sent ? " Response — đang đẩy lên Server..." : " Response");
+                    respLabel.setText(sent ? " Response — đang gửi tới site..." : " Response");
                 }
             }
         }
@@ -496,7 +496,7 @@ final class TreeTab {
         shownHeld = null;
         inlineCardLayout.show(inlineActionBar, CARD_API);
         if (r == Engine.HeldRelease.RELEASED && kind == ResolutionKind.FORWARD || r == Engine.HeldRelease.SENT_LATE) {
-            respLabel.setText(" Response — đang đẩy lên Server...");
+            respLabel.setText(" Response — đang gửi tới site...");
         }
         ui.syncHeader();
         tree.rebuild(engine.config().showGhosts);
@@ -507,6 +507,9 @@ final class TreeTab {
         ApiGroup g = shownGroup;
         RoleResult r = shown;
         if (g == null) {
+            return;
+        }
+        if (!(r != null && !r.original()) && !SiteSend.ok(panel, List.of(g), 1)) {
             return;
         }
         byte[] edited = req.edited();
@@ -525,7 +528,7 @@ final class TreeTab {
 
     private void sendAdHocAsync(ApiGroup g, RoleResult r, byte[] payload) {
         quickSendBtn.setEnabled(false);
-        respLabel.setText(" Response — đang gửi trực tiếp lên Server...");
+        respLabel.setText(" Response — đang gửi tới site...");
         Thread t = new Thread(() -> {
             Engine.AdHocSendResult res = engine.sendAdHocRequest(g.service(), payload, null, g, ActionEngine.ActionMode.NONE);
             SwingUtilities.invokeLater(() -> {

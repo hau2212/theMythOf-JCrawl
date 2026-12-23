@@ -84,7 +84,7 @@ public final class Audit {
                     }
                 }
                 if (base == null && group != null) {
-                    base = group.origLength();
+                    base = group.baseLength();
                 }
                 if (base != null && res.length() != null && !res.length().equals(base)) {
                     res.setAudit(AuditLevel.INFO, String.format("Gọi được %d · body khác %+dB", code, res.length() - base));

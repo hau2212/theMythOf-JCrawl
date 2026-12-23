@@ -52,6 +52,9 @@ final class Inbox {
         kinds.add(new Kind("Lần bắt trùng", "API trùng ở chỗ mới: giữ thêm bản hay bỏ",
                 t -> Icons.dup(t.dup.text(), 16), () -> (int) e.pendingGroups().stream().filter(ApiGroup::dupPending).count(),
                 "Xem", () -> ui.showAudit(2)));
+        kinds.add(new Kind("Còn bản 200", "API đang hiện lỗi vì đã gửi lại, bản 200 lúc bắt vẫn còn trong workspace",
+                t -> Icons.undo(t.success.text(), 16), () -> (int) e.groups().stream().filter(ApiGroup::recoverableOk).count(),
+                "Lấy lại...", () -> askRestore(ui)));
         kinds.add(new Kind("Chờ đẩy lên server", "Tự đẩy lên server hỏi bạn (API đúp, không có trong Excel...). Request đã tới web.",
                 t -> Icons.send(t.accent.text(), 16), () -> ui.autoPush.pending().size(), "Đẩy / Bỏ",
                 () -> ui.selectTab(ui.autoPushQueue.panel)));
@@ -120,6 +123,26 @@ final class Inbox {
         recount(true);
     }
 
+    /** G4: never by itself, the user sees which APIs first. */
+    static void askRestore(MainPanel ui) {
+        List<ApiGroup> gs = ui.engine.groups().stream().filter(ApiGroup::recoverableOk).toList();
+        if (gs.isEmpty()) {
+            ui.flash("Không có API nào còn bản 200 để lấy lại");
+            return;
+        }
+        StringBuilder sb = new StringBuilder("Lấy lại bản 200 đã lưu cho " + gs.size() + " API? Không gửi gì tới site.\n\n");
+        for (ApiGroup g : gs.subList(0, Math.min(15, gs.size()))) {
+            sb.append("   ").append(g.method()).append(' ').append(themythofcrawl.core.Text.shortPath(g.path(), 80)).append("   đang ")
+                    .append(g.origStatus() == null ? "lỗi kết nối" : g.origStatus()).append(", lấy lại ").append(g.firstOkStatus()).append('\n');
+        }
+        if (gs.size() > 15) {
+            sb.append("   và ").append(gs.size() - 15).append(" API nữa\n");
+        }
+        if (ui.confirmDialog(sb.append("\nBản đang hiện chuyển vào Bản cũ, dùng lại được.").toString())) {
+            ui.restoreOk(gs);
+        }
+    }
+
     private int serverCount(Reconcile.State s) {
         Reconcile.Result r = ui.tracking.result();
         return r == null ? 0 : r.count(s);
@@ -186,7 +209,7 @@ final class Inbox {
         for (int i = 0; i < c.length && i < countLabels.size(); i++) {
             countLabels.get(i).setText(String.valueOf(c[i]));
             countLabels.get(i).setForeground(c[i] > 0 ? th.fg : th.muted);
-            buttons.get(i).setEnabled(c[i] > 0 || i >= 4);
+            buttons.get(i).setEnabled(c[i] > 0 || i > 4);
         }
     }
 }

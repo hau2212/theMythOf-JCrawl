@@ -32,7 +32,7 @@ import themythofcrawl.server.TrackingConfig;
 
 /**
  * V_11.7 "Server tracking": the round on the server is the source of truth. Reads it (never through Burp), keeps
- * snapshots, reconciles with the open workspace, guards the round (X-JCrawl-Skip) and confirms that what JCrawl sent
+ * snapshots, reconciles with the open workspace and confirms that what JCrawl sent
  * really arrived. One per MainPanel.
  */
 final class TrackingService implements Engine.TrackingGuard {
@@ -64,7 +64,6 @@ final class TrackingService implements Engine.TrackingGuard {
         this.ui = ui;
         this.tokens = new TokenStore(ui.workspaces == null ? null : ui.workspaces.prefs());
         this.cfg = TrackingConfig.load(prefs(), projectPrefs());
-        guard.config(cfg);
         current = this;
         ui.engine.setTrackingGuard(this);
         BranchTree.serverOnlySource = this::serverOnlyForTree;
@@ -110,7 +109,6 @@ final class TrackingService implements Engine.TrackingGuard {
         boolean roundChanged = !c.round().equals(cfg.round());
         cfg = c;
         c.save(prefs(), projectPrefs());
-        guard.config(c);
         if (roundChanged) {
             items = List.of();
             result = null;
@@ -502,11 +500,6 @@ final class TrackingService implements Engine.TrackingGuard {
 
     // ------------------------------------------------------------------ guard (Engine hook)
     @Override
-    public boolean skipUpload(String method, Service s, String pathWithQuery, boolean test) {
-        return guard.skip(method, s, pathWithQuery, test);
-    }
-
-    @Override
     public void sent(int gid, String method, Service s, String pathWithQuery, boolean counted) {
         if (!cfg.ready() || !tokens.present()) {
             return;
@@ -515,11 +508,6 @@ final class TrackingService implements Engine.TrackingGuard {
         if (counted && guard.known()) {
             scheduleConfirm();
         }
-    }
-
-    @Override
-    public void seen(String method, Service s, String pathWithQuery) {
-        guard.seen(method, s, pathWithQuery);
     }
 
     private synchronized void scheduleConfirm() {

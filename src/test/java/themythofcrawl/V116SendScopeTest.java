@@ -173,23 +173,4 @@ class V116SendScopeTest {
             e.close();
         }
     }
-
-    @Test
-    void loggerCheckAndRouteNote() {
-        StubBridge b = new StubBridge();
-        Engine e = new Engine(b, Prefs.memory(), null);
-        e.open(new MemoryStorage());
-        try {
-            assertEquals("HTTP 200", e.sendLoggerCheck("https://api.shop.vn:8443", "77"));
-            assertTrue(b.lastReq.startsWith("GET /?jcrawl-check=77 HTTP/1.1\r\nHost: api.shop.vn:8443\r\n"), b.lastReq);
-            assertEquals(0, b.quiet.get());
-            Config c = e.config().copy();
-            c.quietSend = true;
-            e.applyConfig(c);
-            e.sendLoggerCheck("shop.vn", "78");
-            assertEquals(1, b.quiet.get(), "the check follows Gửi riêng");
-        } finally {
-            e.close();
-        }
-    }
 }

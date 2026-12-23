@@ -9,6 +9,9 @@ import java.util.function.IntFunction;
 import themythofcrawl.core.Json;
 import themythofcrawl.excel.TargetEntry;
 import themythofcrawl.model.ApiGroup;
+import themythofcrawl.model.ApiVersion;
+import themythofcrawl.model.Blob;
+import themythofcrawl.model.Exchange;
 import themythofcrawl.model.HeaderRule;
 import themythofcrawl.model.PlaceHint;
 import themythofcrawl.model.Role;
@@ -22,7 +25,47 @@ public final class GroupCodec {
     /** V_9.3.1: the crawl account's request as first captured (kept once it is edited). */
     public static final String CAPTURED_REQ = "orig.captured.req";
 
+    /** V_16.13: the request that got {@link #ORIG_RESP}, when it is not {@link #ORIG_REQ} any more. */
+    public static final String PAIR_REQ = "orig.pair.req";
+    /** V_16.13: the first 2xx, once the original is no longer it. */
+    public static final String OK_REQ = "ok.req";
+    public static final String OK_RESP = "ok.resp";
+
     private GroupCodec() {
+    }
+
+    static String versionReq(int id) {
+        return "v" + id + ".req";
+    }
+
+    static String versionResp(int id) {
+        return "v" + id + ".resp";
+    }
+
+    /** Everything of an exchange but its bytes. */
+    static Map<String, Object> exchange(Exchange x) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (x.service() != null) {
+            m.put("host", x.service().host());
+            m.put("port", x.service().port());
+            m.put("secure", x.service().secure());
+        }
+        m.put("method", x.method());
+        m.put("path", x.path());
+        m.put("status", x.status());
+        m.put("length", x.length());
+        m.put("time", x.timeMs());
+        m.put("by", x.by());
+        return m;
+    }
+
+    static Exchange exchange(Map<String, Object> m, Service svc, Blob req, Blob resp) {
+        String host = Json.str(m, "host", null);
+        Object st = m.get("status");
+        Object len = m.get("length");
+        return new Exchange(host == null ? svc : new Service(host, (int) Json.num(m, "port", 443), Json.bool(m, "secure", true)),
+                Json.str(m, "method", "GET"), Json.str(m, "path", "/"), req, resp, st instanceof Number n ? n.intValue() : null,
+                len instanceof Number n ? n.intValue() : null, Json.num(m, "time", 0), Json.str(m, "by", null));
     }
 
     public static String reqName(RoleResult r) {
@@ -79,7 +122,32 @@ public final class GroupCodec {
         m.put("branch", g.branch());
         m.put("orig_status", g.origStatus());
         m.put("orig_length", g.origLength());
-        m.put("has_orig_resp", g.origResponse() != null);
+        // V_16.13: an old workspace whose captured 2xx is still in orig.resp keeps saying so, also while its error is shown
+        m.put("has_orig_resp", g.origResponse() != null || g.firstOk() != null && !g.firstOkOwnFiles());
+        Exchange ok = g.firstOk();
+        if (ok != null) {
+            Map<String, Object> om = exchange(ok);
+            om.put("own", g.firstOkOwnFiles());
+            m.put("first_ok", om);
+        }
+        Exchange now = g.ownExchange();
+        if (now != null) {
+            Map<String, Object> pm = exchange(now);
+            pm.put("own_req", now.request() != g.origRequest());
+            m.put("exchange", pm);
+        }
+        List<Object> old = new ArrayList<>();
+        for (ApiVersion v : g.versions()) {
+            Map<String, Object> vm = exchange(v.exchange());
+            vm.put("id", v.id());
+            vm.put("row", v.row());
+            vm.put("why", v.why());
+            vm.put("replaced", v.replacedMs());
+            old.add(vm);
+        }
+        if (!old.isEmpty()) {
+            m.put("versions", old);
+        }
         if (g.capturedRequest() != null && g.capturedService() != null) {
             m.put("captured_req", true);
             m.put("captured_host", g.capturedService().host());
@@ -166,6 +234,28 @@ public final class GroupCodec {
                 Json.str(m, "source", ""), (int) Json.num(m, "branch_id", 1), Json.str(m, "branch", ""),
                 st.blob(gid, ORIG_REQ), Json.bool(m, "has_orig_resp", false) ? st.blob(gid, ORIG_RESP) : null,
                 Json.str(m, "created", null), Json.num(m, "created_ms", 0));
+        Map<String, Object> now = Json.obj(m, "exchange");
+        if (!now.isEmpty() && g.origResponse() != null) {
+            Blob pair = Json.bool(now, "own_req", false) ? st.blob(gid, PAIR_REQ) : g.origRequest();
+            g.setExchange(exchange(now, svc, pair != null ? pair : g.origRequest(), g.origResponse()));
+        }
+        Map<String, Object> ok = Json.obj(m, "first_ok");
+        if (!ok.isEmpty()) {
+            boolean own = Json.bool(ok, "own", false);
+            g.setFirstOk(exchange(ok, svc, own ? st.blob(gid, OK_REQ) : g.exchange().request(), own ? st.blob(gid, OK_RESP) : g.origResponse()),
+                    own);
+        }
+        for (Object o : Json.list(m, "versions")) {
+            if (o instanceof Map<?, ?> raw) {
+                Map<String, Object> vm = (Map<String, Object>) raw;
+                int id = (int) Json.num(vm, "id", 0);
+                Blob resp = st.blob(gid, versionResp(id));
+                if (id > 0 && resp != null) {
+                    g.addVersion(new ApiVersion(id, Json.str(vm, "row", null), Json.str(vm, "why", ""), Json.num(vm, "replaced", 0),
+                            exchange(vm, svc, st.blob(gid, versionReq(id)), resp)));
+                }
+            }
+        }
         Object os = m.get("orig_status");
         Object ol = m.get("orig_length");
         g.setOrigMeta(os instanceof Number n ? n.intValue() : null, ol instanceof Number n2 ? n2.intValue() : null);
@@ -246,6 +336,7 @@ public final class GroupCodec {
             results.add(r);
         }
         g.setResults(results);
+        ExchangeKeeper.findLostOk(g);
         return g;
     }
 

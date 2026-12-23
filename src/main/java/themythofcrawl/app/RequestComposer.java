@@ -6,6 +6,7 @@ import themythofcrawl.core.HttpBytes;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.Blob;
+import themythofcrawl.model.Exchange;
 import themythofcrawl.model.ResultState;
 import themythofcrawl.model.Role;
 import themythofcrawl.model.RoleResult;
@@ -86,6 +87,7 @@ final class RequestComposer {
         }
         String[] rl = Text.requestLine(editedRequest);
         synchronized (g) {
+            Exchange before = g.exchange();
             if (targetRow == null || targetRow.original()) {
                 if (!g.originalEdited()) {
                     byte[] firstCapture = Blob.bytesOf(g.origRequest());
@@ -93,6 +95,11 @@ final class RequestComposer {
                         g.setCaptured(e.storage.put(g.gid(), GroupCodec.CAPTURED_REQ, firstCapture), g.service());
                     }
                 }
+                boolean answered = latestResponse != null && latestResponse.length > 0;
+                if (answered) {
+                    e.exchanges.archive(g, null, before, "Trước khi lưu request đã sửa");
+                }
+                e.exchanges.writeOriginal(g, editedRequest, answered ? latestResponse : null);   // before path / host change
                 if (newService != null) {
                     g.setService(newService);
                 }
@@ -101,17 +108,15 @@ final class RequestComposer {
                     String newUrl = g.service().protocol() + "://" + g.service().hostLabel() + rl[1];
                     g.setPathAndUrl(rl[1], newUrl);
                 }
-                Blob reqBlob = e.storage.put(g.gid(), GroupCodec.ORIG_REQ, editedRequest);
-                Blob respBlob = (latestResponse != null && latestResponse.length > 0)
-                        ? e.storage.put(g.gid(), GroupCodec.ORIG_RESP, latestResponse)
-                        : g.origResponse();
-                g.setOriginal(reqBlob, respBlob);
-                if (latestResponse != null && latestResponse.length > 0) {
+                if (answered) {
                     Integer st = HttpBytes.statusCode(latestResponse);
                     int len = HttpBytes.bodyLength(latestResponse);
+                    g.setExchange(new Exchange(g.service(), g.method(), g.path(), g.origRequest(), g.origResponse(), st, len,
+                            System.currentTimeMillis(), null));
                     g.setOrigMeta(st, len);
                     RoleResult orig = g.origResult();
-                    orig.setResponse(respBlob);
+                    orig.setResponse(null);   // the row shows the API's own response
+                    orig.setSentRequest(null);
                     orig.setStatus(st);
                     orig.setLength(len);
                     orig.setState(ResultState.DONE);
@@ -152,6 +157,7 @@ final class RequestComposer {
             return false;
         }
         synchronized (g) {
+            e.exchanges.writeOriginal(g, captured, null);   // before path / host change
             if (g.capturedService() != null) {
                 g.setService(g.capturedService());
             }
@@ -160,7 +166,6 @@ final class RequestComposer {
                 g.setMethod(rl[0]);
                 g.setPathAndUrl(rl[1], g.service().protocol() + "://" + g.service().hostLabel() + rl[1]);
             }
-            g.setOriginal(e.storage.put(g.gid(), GroupCodec.ORIG_REQ, captured), g.origResponse());
             g.origResult().setCustomRequest(null);
             g.setCaptured(null, null);
         }

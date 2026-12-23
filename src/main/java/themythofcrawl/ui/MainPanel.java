@@ -235,14 +235,14 @@ public final class MainPanel {
                 + (a.overLimit() > 0 ? ", " + a.overLimit() + " vượt giới hạn " + themythofcrawl.core.PushList.MAX : "")
                 + " (tổng " + pushList.size() + "). Không gửi gì tới web.", null);
         flash("Danh sách đẩy: +" + a.added() + (a.duplicates() > 0 ? " (" + a.duplicates() + " đã có)" : "")
-                + " · tổng " + pushList.size() + ". Mở: Hộp việc > Danh sách đẩy");
+                + " · tổng " + pushList.size() + ". Mở: Dự án > Đẩy lên server");
     }
 
     public int pushListSize() {
         return pushList.size();
     }
 
-    /** V_15.12: opens Hộp việc > Danh sách đẩy. EDT. */
+    /** V_15.12: opens Dự án > Đẩy lên server. EDT. */
     public void openPushList() {
         selectTab(pushListPage.panel);
     }
@@ -1290,7 +1290,7 @@ public final class MainPanel {
         }
         update(c -> c.autoSend = on);
         if (on) {
-            int n = engine.sendAllUnsent();
+            int n = sendUnsent();
             engine.log("Bật gửi: bắt xong gửi luôn" + (n > 0 ? "; xếp hàng " + n + " request chưa gửi." : "."), null);
         } else {
             engine.log("Chỉ crawl: chỉ ghi lại API, không gửi.", null);
@@ -2108,6 +2108,9 @@ public final class MainPanel {
 
     // =================================================================== shared actions
     void send(Collection<ApiGroup> gs) {
+        if (!SiteSend.ok(root, gs, gs.stream().mapToInt(g -> engine.defaultTargets(g, false).size()).sum())) {
+            return;
+        }
         for (ApiGroup g : gs) {
             engine.replay(g, engine.defaultTargets(g, false));
         }
@@ -2175,6 +2178,77 @@ public final class MainPanel {
                 + " request đang chờ" + (late > 0 ? " (" + late + " đã hết giờ chờ, JCrawl gửi muộn)" : ""));
     }
 
+    /** Every role row never sent; asks first when some may change data. Returns how many were queued. */
+    int sendUnsent() {
+        List<ApiGroup> gs = new ArrayList<>();
+        int rows = 0;
+        for (ApiGroup g : engine.groups()) {
+            int n = (int) engine.defaultTargets(g, false).stream()
+                    .filter(r -> themythofcrawl.model.ResultState.NOT_SENT.equals(r.state())).count();
+            if (n > 0) {
+                gs.add(g);
+                rows += n;
+            }
+        }
+        return SiteSend.ok(root, gs, rows) ? engine.sendAllUnsent() : 0;
+    }
+
+    /** "Lấy lại bản 200": the kept 2xx back as the current one, off the EDT. Sends nothing. */
+    void restoreOk(Collection<ApiGroup> gs) {
+        List<ApiGroup> todo = gs.stream().filter(ApiGroup::recoverableOk).toList();
+        if (todo.isEmpty()) {
+            flash("Không có API nào còn bản 200 để lấy lại");
+            return;
+        }
+        background("restore-ok", () -> {
+            int n = 0;
+            for (ApiGroup g : todo) {
+                n += engine.restoreInitial2xx(g) ? 1 : 0;
+            }
+            return n;
+        }, n -> flash("Đã lấy lại bản 200 của " + n + " API, không gửi gì. Bản lỗi nằm ở Bản cũ."));
+    }
+
+    /** Runs {@code work} on a thread named JCrawl-{@code name}, {@code done} on the EDT. */
+    <T> void background(String name, java.util.concurrent.Callable<T> work, java.util.function.Consumer<T> done) {
+        Runnable job = () -> {
+            try {
+                T v = work.call();
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    done.accept(v);
+                    tick(true);
+                });
+            } catch (Exception ex) {
+                engine.log("Lỗi khi chạy " + name + ": " + ex, null);
+                javax.swing.SwingUtilities.invokeLater(() -> flash("Lỗi: " + ex.getMessage()));
+            }
+        };
+        Thread t = new Thread(job, "JCrawl-" + name);
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** "Bản cũ" of an API: pick one to use it again. Sends nothing. Null when there is none. */
+    javax.swing.JMenu versionsMenu(ApiGroup g) {
+        List<themythofcrawl.model.ApiVersion> old = g == null ? List.of() : g.versions();
+        if (old.isEmpty()) {
+            return null;
+        }
+        javax.swing.JMenu m = new javax.swing.JMenu("Bản cũ (" + old.size() + ")");
+        m.setIcon(Icons.themed(t -> Icons.undo(t.fg)));
+        m.setToolTipText("Các bản đã bị thay. Bấm một bản để dùng lại, không gửi gì tới site");
+        for (int i = old.size() - 1; i >= 0; i--) {
+            themythofcrawl.model.ApiVersion v = old.get(i);
+            String when = java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm").format(
+                    java.time.Instant.ofEpochMilli(v.replacedMs()).atZone(java.time.ZoneId.systemDefault()));
+            m.add(Ui.item("Dùng lại " + v.exchange().status() + " của " + (v.row() == null ? "tài khoản crawl" : v.row()) + ", " + when
+                    + ": " + Text.shortPath(v.why(), 60), t -> Icons.undo(t.fg), () -> background("restore-version",
+                            () -> engine.useVersion(g, v.id()),
+                            ok -> flash(ok ? "Đã dùng lại bản " + v.exchange().status() + ", không gửi gì" : "Không dùng lại được bản này"))));
+        }
+        return m;
+    }
+
     /** Push with the Repeater mode chosen in the 'Burp Repeater' menu. */
     void push(ApiGroup g) {
         if (g == null) {
@@ -2219,6 +2293,14 @@ public final class MainPanel {
             return;
         }
         pushMemory = c;
+        if (c.send()) {
+            List<ApiGroup> going = gs.stream()
+                    .filter(g -> !Engine.selectTargets(g, c.original(), c.roles(), c.onlyFlagged()).isEmpty()).toList();
+            if (!SiteSend.ok(root, going, going.stream()
+                    .mapToInt(g -> Engine.selectTargets(g, c.original(), c.roles(), c.onlyFlagged()).size()).sum())) {
+                return;
+            }
+        }
         int total = 0;
         int apis = 0;
         for (ApiGroup g : gs) {

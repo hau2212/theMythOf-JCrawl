@@ -33,12 +33,16 @@ public final class ApiGroup {
     private volatile Blob origResponse;
     private volatile Integer origStatus;
     private volatile Integer origLength;
-    // Snapshot bảo vệ 2xx ban đầu (Method 2: LOCK_2XX)
-    private volatile Blob firstOkRequest;
-    private volatile Blob firstOkResponse;
-    private volatile Integer firstOkStatus;
-    private volatile Integer firstOkLength;
-    private volatile String firstOkPath;
+    /**
+     * The first 2xx exchange of this API, never replaced by a later answer (V_16.13: saved in the workspace).
+     * {@code firstOkOwnFiles} false = it still is the current request / response, true = it has its own copy.
+     */
+    private volatile Exchange firstOk;
+    private volatile boolean firstOkOwnFiles;
+    /** V_16.13: what really produced {@link #origResponse}, when that is not {@link #origRequest} (edited since, ID swapped). */
+    private volatile Exchange exchange;
+    private final List<ApiVersion> versions = new ArrayList<>();
+    private int nextVersionId = 1;
     // Cấu hình xử lý Action riêng cho từng API (có thể đổi bất kỳ lúc nào sau khi bắt)
     private volatile ActionEngine.ActionMode actionModeOverride;
     private volatile Integer producerGid;
@@ -137,29 +141,103 @@ public final class ApiGroup {
     public void setOrigMeta(Integer status, Integer length) {
         origStatus = status;
         origLength = length;
-        if (status != null && status >= 200 && status < 300 && firstOkResponse == null && origResponse != null) {
-            saveFirstOkSnapshot(origRequest, origResponse, status, length, path);
+        if (firstOk == null) {
+            Exchange now = exchange();
+            if (now.ok()) {
+                setFirstOk(now, false);
+            }
         }
     }
 
-    public void saveFirstOkSnapshot(Blob req, Blob resp, Integer status, Integer length, String snapPath) {
-        if (resp == null || status == null || status < 200 || status >= 300) return;
-        this.firstOkRequest = req;
-        this.firstOkResponse = resp;
-        this.firstOkStatus = status;
-        this.firstOkLength = length;
-        this.firstOkPath = snapPath != null ? snapPath : this.path;
+    public Exchange firstOk() { return firstOk; }
+    public boolean firstOkOwnFiles() { return firstOkOwnFiles; }
+
+    public void setFirstOk(Exchange x, boolean ownFiles) {
+        if (x == null || x.ok()) {
+            firstOk = x;
+            firstOkOwnFiles = x != null && ownFiles;
+        }
     }
 
     public boolean hasFirstOkSnapshot() {
-        return firstOkResponse != null && firstOkStatus != null && firstOkStatus >= 200 && firstOkStatus < 300;
+        return firstOk != null;
     }
 
-    public Blob firstOkRequest() { return firstOkRequest; }
-    public Blob firstOkResponse() { return firstOkResponse; }
-    public Integer firstOkStatus() { return firstOkStatus; }
-    public Integer firstOkLength() { return firstOkLength; }
-    public String firstOkPath() { return firstOkPath; }
+    public Blob firstOkRequest() { Exchange x = firstOk; return x == null ? null : x.request(); }
+    public Blob firstOkResponse() { Exchange x = firstOk; return x == null ? null : x.response(); }
+    public Integer firstOkStatus() { Exchange x = firstOk; return x == null ? null : x.status(); }
+    public Integer firstOkLength() { Exchange x = firstOk; return x == null ? null : x.length(); }
+    public String firstOkPath() { Exchange x = firstOk; return x == null ? null : x.path(); }
+
+    /** The current exchange: the response shown for this API and the request that got it. */
+    public Exchange exchange() {
+        Exchange x = exchange;
+        return x != null && x.response() == origResponse ? x
+                : new Exchange(service, method, path, origRequest, origResponse, origStatus, origLength, createdMillis, null);
+    }
+
+    /** Null = the current response was got by {@link #origRequest} at capture time. */
+    public Exchange ownExchange() {
+        Exchange x = exchange;
+        return x != null && x.response() == origResponse ? x : null;
+    }
+
+    public void setExchange(Exchange x) { exchange = x; }
+
+    public boolean currentOk() {
+        return origResponse != null && origStatus != null && origStatus >= 200 && origStatus < 300;
+    }
+
+    /**
+     * G5: the stored exchange "Đẩy" takes: the current one when it is 2xx, else the kept 2xx, else the current one (then it is
+     * not chosen by itself). Null when no response was ever stored.
+     */
+    public Exchange exchangeToPush() {
+        Exchange now = exchange();
+        if (now.ok()) {
+            return now;
+        }
+        Exchange ok = firstOk;
+        return ok != null ? ok : now.response() != null ? now : null;
+    }
+
+    /**
+     * "Còn bản 200": what is shown is not 2xx, but the crawl account had a 2xx before it and that one is still kept. A 302
+     * counts too (session expired). An API that answered 302 or 403 from the start is not one of these.
+     */
+    public boolean recoverableOk() {
+        Exchange ok = firstOk;
+        if (ok == null || ok.by() != null || currentOk()) {
+            return false;
+        }
+        Exchange now = exchange();
+        return now.response() == null || now.timeMs() == 0 || ok.timeMs() <= now.timeMs();
+    }
+
+    /** Length role answers are compared with: the crawl account's latest good answer. */
+    public Integer baseLength() {
+        Integer st = origResult.status();
+        return origResult.responseBlob() != null && st != null && st >= 200 && st < 300 && origResult.length() != null
+                ? origResult.length() : origLength;
+    }
+
+    /** Replaced exchanges, oldest first. */
+    public synchronized List<ApiVersion> versions() {
+        return List.copyOf(versions);
+    }
+
+    public synchronized int nextVersionId() {
+        return nextVersionId++;
+    }
+
+    public synchronized void addVersion(ApiVersion v) {
+        versions.add(v);
+        nextVersionId = Math.max(nextVersionId, v.id() + 1);
+    }
+
+    public synchronized boolean removeVersion(int id) {
+        return versions.removeIf(v -> v.id() == id);
+    }
 
     public ActionEngine.ActionMode actionModeOverride() { return actionModeOverride; }
     public void setActionModeOverride(ActionEngine.ActionMode mode) { this.actionModeOverride = mode; }

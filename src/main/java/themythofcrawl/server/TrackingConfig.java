@@ -12,15 +12,11 @@ import themythofcrawl.core.Text;
  * (see {@link TokenStore}); the round is stored with the Burp project (like Logger++'s Elastic "Index").
  */
 public record TrackingConfig(String baseUrl, String pathTemplate, String headerName, String headerValue, String round,
-                             String myServerUser, int refreshMinutes, int loggerDelaySec, boolean protectRound,
-                             boolean skipTests, boolean skipDupQuery, String proxy) {
+                             String myServerUser, int refreshMinutes, int loggerDelaySec, String proxy) {
 
     public static final String PREF = "tmoc.tracking.config";
     public static final String PREF_ROUND = "tmoc.tracking.round";
     public static final String PREF_RECENT = "tmoc.tracking.recentRounds";
-    /** Header that tells Logger++'s Elastic filter not to upload this request (see the plan, 21.2). */
-    public static final String SKIP_HEADER = "X-JCrawl-Skip";
-    public static final String LOGGER_FILTER = "!(Request.Headers CONTAINS \"" + SKIP_HEADER + "\")";
 
     public TrackingConfig {
         baseUrl = Text.nz(baseUrl).trim().replaceAll("/+$", "");
@@ -35,7 +31,7 @@ public record TrackingConfig(String baseUrl, String pathTemplate, String headerN
     }
 
     public static TrackingConfig defaults() {
-        return new TrackingConfig("https://tracking.night-wolf.io", "", "", "", "", "", 0, 60, true, true, true, "");
+        return new TrackingConfig("https://tracking.night-wolf.io", "", "", "", "", "", 0, 60, "");
     }
 
     public boolean ready() {
@@ -57,7 +53,7 @@ public record TrackingConfig(String baseUrl, String pathTemplate, String headerN
 
     public TrackingConfig withRound(String r) {
         return new TrackingConfig(baseUrl, pathTemplate, headerName, headerValue, r, myServerUser, refreshMinutes, loggerDelaySec,
-                protectRound, skipTests, skipDupQuery, proxy);
+                proxy);
     }
 
     public Map<String, Object> toMap() {
@@ -69,9 +65,6 @@ public record TrackingConfig(String baseUrl, String pathTemplate, String headerN
         m.put("me", myServerUser);
         m.put("refresh_min", refreshMinutes);
         m.put("logger_delay", loggerDelaySec);
-        m.put("protect", protectRound);
-        m.put("skip_tests", skipTests);
-        m.put("skip_dup_query", skipDupQuery);
         m.put("proxy", proxy);
         return m;
     }
@@ -90,7 +83,6 @@ public record TrackingConfig(String baseUrl, String pathTemplate, String headerN
             return new TrackingConfig(Json.str(m, "base_url", d.baseUrl()), Json.str(m, "path", d.pathTemplate()),
                     Json.str(m, "header", d.headerName()), Json.str(m, "header_value", d.headerValue()), round,
                     Json.str(m, "me", ""), (int) Json.num(m, "refresh_min", 0), (int) Json.num(m, "logger_delay", 60),
-                    Json.bool(m, "protect", true), Json.bool(m, "skip_tests", true), Json.bool(m, "skip_dup_query", true),
                     Json.str(m, "proxy", ""));
         } catch (RuntimeException e) {
             return d.withRound(round);

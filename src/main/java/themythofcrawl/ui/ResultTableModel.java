@@ -89,7 +89,7 @@ public final class ResultTableModel extends AbstractTableModel implements AuditR
             case 4 -> res.status();
             case 5 -> res.length();
             case 6 -> res.original() ? (res.length() != null ? (Object) 0 : null)
-                    : res.length() == null || group.origLength() == null ? null : res.length() - group.origLength();
+                    : res.length() == null || group.baseLength() == null ? null : res.length() - group.baseLength();
             case 7 -> res.elapsedMs() == null ? null : res.elapsedMs().intValue();
             case 8 -> res.sentCount();
             case 9 -> !Text.blank(res.error()) ? res.error() : !Text.blank(res.sentNote()) ? res.sentNote() : res.tabName();

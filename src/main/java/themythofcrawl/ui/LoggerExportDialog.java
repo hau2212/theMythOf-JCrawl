@@ -8,9 +8,12 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
+import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -23,14 +26,15 @@ import themythofcrawl.core.Text;
 import themythofcrawl.export.LoggerPlusPlusJson;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.Blob;
+import themythofcrawl.model.Exchange;
 import themythofcrawl.model.Service;
 import themythofcrawl.server.ServerItem;
 
 /**
- * V_13.9 "Đưa bản gốc sang Logger++": the request + response that ALREADY happened (Burp history, or the API as JCrawl
- * captured it) go into a Logger++ "Import Json" file marked not exported; Logger++ > Options > Import Json, then
- * "Re Push", uploads exactly them (original time, original response) to the tracking server. Nothing is sent to the
- * tested web site and nothing is added to any request.
+ * "Đẩy lên server": the request + response that ALREADY happened (Burp history, or the exchange JCrawl keeps for an API,
+ * the 2xx one when there is any) go to the tracking server with their original time: straight into the round when Tự đẩy is
+ * set up, else through a Logger++ "Import Json" file (Options > Import Json, then Re Push). Nothing is sent to the tested
+ * web site and nothing is added to any request.
  */
 public final class LoggerExportDialog {
     private static final DateTimeFormatter FILE_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
@@ -62,65 +66,94 @@ public final class LoggerExportDialog {
     private LoggerExportDialog() {
     }
 
-    /**
-     * Rows from APIs on the tree: the first 2xx snapshot when there is one (the answer you want on the server), else the
-     * request / response as first captured.
-     */
+    /** Rows from APIs on the tree: the exchange stored for each ({@link ApiGroup#exchangeToPush()}), nothing is sent. */
     static List<Row> fromGroups(List<ApiGroup> gs) {
         List<Row> out = new ArrayList<>();
         for (ApiGroup g : gs) {
-            byte[] req;
-            byte[] resp;
-            String source;
-            if (g.hasFirstOkSnapshot() && g.firstOkRequest() != null) {
-                req = Blob.bytesOf(g.firstOkRequest());
-                resp = Blob.bytesOf(g.firstOkResponse());
-                source = "API " + g.gid() + " (bản 2xx đầu tiên)";
-            } else {
-                byte[] captured = Blob.bytesOf(g.capturedRequest());
-                req = captured != null ? captured : Blob.bytesOf(g.origRequest());
-                resp = Blob.bytesOf(g.origResponse());
-                source = "API " + g.gid() + " (lúc bắt)";
-            }
+            Exchange x = g.exchangeToPush();
+            byte[] req = x == null ? null : Blob.bytesOf(x.request());
+            byte[] resp = x == null ? null : Blob.bytesOf(x.response());
             if (req == null || resp == null) {
                 continue;
             }
-            Service s = g.capturedService() != null ? g.capturedService() : g.service();
-            out.add(new Row(s, req, resp, g.createdMillis(), g.createdMillis(), "PROXY", source));
+            boolean current = x.response() == g.origResponse();
+            String which = current ? "đang dùng" : "bản " + x.status() + " còn giữ, đang hiện " + (g.origStatus() == null ? "lỗi" : g.origStatus());
+            String source = Text.apiLabel(g.gid()) + ", " + which + (x.by() == null ? "" : ", vai trò " + x.by());
+            long at = x.timeMs() > 0 ? x.timeMs() : g.createdMillis();
+            out.add(new Row(x.service() != null ? x.service() : g.service(), req, resp, at, at, "PROXY", source));
         }
         return out;
     }
 
-    /** True when the server round already has a line for this method + host + path. */
-    static boolean onServer(List<ServerItem> items, Row r) {
-        if (items == null || r.service() == null) {
+    /** method + host + port + path of everything on the server (one pass, then each row is a lookup). */
+    static Set<String> serverKeys(List<ServerItem> items) {
+        Set<String> keys = new HashSet<>();
+        if (items != null) {
+            for (ServerItem i : items) {
+                keys.add(i.pathKey());
+            }
+        }
+        return keys;
+    }
+
+    static boolean onServer(Set<String> keys, Row r) {
+        if (r.service() == null) {
             return false;
         }
         String pq = r.pathQuery();
         int q = pq.indexOf('?');
-        String key = r.method().toUpperCase(Locale.ROOT) + " " + r.service().host().toLowerCase(Locale.ROOT) + ":" + r.service().port()
-                + (q < 0 ? pq : pq.substring(0, q));
-        for (ServerItem i : items) {
-            if (i.pathKey().equalsIgnoreCase(key)) {
-                return true;
+        return keys.contains(r.method().toUpperCase(Locale.ROOT) + " " + r.service().host().toLowerCase(Locale.ROOT) + ":"
+                + r.service().port() + (q < 0 ? pq : pq.substring(0, q)));
+    }
+
+    /** Reads the stored messages off the EDT, then asks which to push. */
+    static void openGroups(MainPanel ui, List<ApiGroup> gs) {
+        List<ApiGroup> all = List.copyOf(gs);
+        ui.background("push-read", () -> fromGroups(all), rows -> {
+            if (rows.size() < all.size() && !rows.isEmpty()) {
+                ui.flash((all.size() - rows.size()) + " API chưa có response nào nên không đẩy được");
             }
-        }
-        return false;
+            open(ui, rows);
+        });
     }
 
     /** Opens the dialog (EDT). */
     public static void open(MainPanel ui, List<Row> rows) {
         if (rows == null || rows.isEmpty()) {
-            ui.info("Chưa có request nào có response để đưa sang Logger++ (chọn dòng đã có response).");
+            ui.info("Chưa có bản nào có response để đẩy. Chọn dòng đã có response.");
             return;
         }
-        List<ServerItem> items = ui.tracking != null && ui.tracking.ready() ? ui.tracking.items() : List.of();
+        boolean known = ui.tracking != null && !ui.tracking.items().isEmpty();
+        Set<String> keys = serverKeys(known ? ui.tracking.items() : List.of());
+        boolean direct = ui.autoPush.ready();
         boolean[] pick = new boolean[rows.size()];
+        String[][] cells = new String[rows.size()][];
+        int bad = 0;
         for (int i = 0; i < rows.size(); i++) {
-            pick[i] = rows.get(i).ok();
+            Row x = rows.get(i);
+            pick[i] = x.ok();
+            bad += x.ok() ? 0 : 1;
+            cells[i] = new String[] {x.method(), (x.service() == null ? "" : x.service().host()) + x.pathQuery(),
+                    x.status() == 0 ? "chưa có" : x.ok() ? String.valueOf(x.status()) : x.status() + " (lỗi)",
+                    x.requestTimeMs() > 0 ? LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(x.requestTimeMs()),
+                            java.time.ZoneId.systemDefault()).format(SHOW) : "không rõ, dùng giờ hiện tại",
+                    !known ? "chưa lấy round" : onServer(keys, x) ? "Đã có" : "Chưa có", x.source()};
         }
+        JButton[] go = new JButton[2];
+        Runnable count = () -> {
+            int n = 0;
+            for (boolean p : pick) {
+                n += p ? 1 : 0;
+            }
+            if (go[0] != null) {
+                go[0].setText("Đẩy " + n + " bản lên server");
+                go[0].setEnabled(n > 0);
+            }
+            go[1].setText(direct ? "Xuất file" : "Xuất file " + n + " bản cho Logger++");
+            go[1].setEnabled(n > 0);
+        };
         AbstractTableModel model = new AbstractTableModel() {
-            final String[] cols = {"Chọn", "Method", "Host + Path", "Status", "Thời gian gốc", "Trên server", "Nguồn"};
+            final String[] cols = {"Đẩy", "Method", "Host và đường dẫn", "Mã", "Giờ gốc", "Trên server", "Bản nào"};
 
             @Override
             public int getRowCount() {
@@ -150,57 +183,62 @@ public final class LoggerExportDialog {
             @Override
             public void setValueAt(Object v, int r, int c) {
                 pick[r] = Boolean.TRUE.equals(v);
+                count.run();
             }
 
             @Override
             public Object getValueAt(int r, int c) {
-                Row x = rows.get(r);
-                return switch (c) {
-                    case 0 -> pick[r];
-                    case 1 -> x.method();
-                    case 2 -> (x.service() == null ? "" : x.service().host()) + x.pathQuery();
-                    case 3 -> x.status() == 0 ? "(chưa có)" : x.ok() ? String.valueOf(x.status()) : x.status() + " (không phải 2xx)";
-                    case 4 -> x.requestTimeMs() > 0 ? LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(x.requestTimeMs()),
-                            java.time.ZoneId.systemDefault()).format(SHOW) : "(không rõ: dùng giờ hiện tại)";
-                    case 5 -> items.isEmpty() ? "(chưa lấy round)" : onServer(items, x) ? "Đã có" : "Chưa có";
-                    default -> x.source();
-                };
+                return c == 0 ? pick[r] : cells[r][c - 1];
             }
         };
         JTable table = new JTable(model);
-        Ui.widths(table, 50, 70, 420, 120, 140, 100, 180);
+        table.setFillsViewportHeight(true);
+        Ui.widths(table, 44, 70, 400, 130, 120, 100, 260);
         JPanel body = new JPanel(new BorderLayout(0, themythofcrawl.ui.theme.Theme.SPACE_2));
-        JTextArea note = new JTextArea("Không gửi lại request nào tới web và không thêm gì vào request.\n"
-                + "JCrawl ghi các dòng đã tích vào 1 file cho Logger++ (đánh dấu CHƯA xuất). Sau đó trong Logger++:\n"
-                + "  1. Options > Import Json > chọn file đó\n"
-                + "  2. Xem cột Exported: các dòng vừa nhập là chưa tích (nếu còn dòng KHÁC chưa tích, nó cũng sẽ lên server)\n"
-                + "  3. Khung Elastic Exporter > Re Push  ->  lên server đúng bản gốc, đúng thời gian gốc.\n"
-                + "Dòng không phải 2xx không được tích sẵn. File có token / cookie của request gốc: xóa sau khi nhập.");
+        JTextArea note = new JTextArea((direct ? "Đẩy đúng request và response đã lưu lên round " + ui.autoPush.index() + ", giữ giờ gốc."
+                : "Máy này chưa nối thẳng với server, nên xuất file: Logger++ > Options > Import Json, rồi Re Push.")
+                + " Không gửi gì tới site đang test, nên bản 200 vẫn là 200."
+                + (bad > 0 ? "\n" + bad + " dòng chưa từng có 2xx nên không tích sẵn." : "")
+                + "\nFile xuất có token và cookie của request gốc, nhập xong thì xóa.");
         note.setEditable(false);
         note.setOpaque(false);
         note.setLineWrap(true);
         note.setWrapStyleWord(true);
+        note.setFocusable(false);
         body.add(note, BorderLayout.NORTH);
         body.add(new JScrollPane(table), BorderLayout.CENTER);
         JDialog[] ref = new JDialog[1];
-        body.add(Ui.flow(FlowLayout.RIGHT,
-                Ui.secondaryBtn("Hủy", null, () -> ref[0].dispose()),
-                Ui.accent("Tạo file cho Logger++", t -> Icons.send(t.accent.onSolid(), 13), t -> t.accent, () -> {
-                    List<Row> chosen = new ArrayList<>();
-                    for (int i = 0; i < rows.size(); i++) {
-                        if (pick[i]) {
-                            chosen.add(rows.get(i));
-                        }
-                    }
-                    if (chosen.isEmpty()) {
-                        Ui.hint(table, "Tích ít nhất 1 dòng");
-                        return;
-                    }
-                    ref[0].dispose();
-                    write(ui, chosen);
-                })), BorderLayout.SOUTH);
-        ref[0] = ProjectDialogs.dialog(ui, "Đưa bản gốc sang Logger++",
-                rows.size() + " request đã xảy ra -> Logger++ -> server tracking (không gửi lại)", body, 980, 520);
+        java.util.function.Consumer<java.util.function.Consumer<List<Row>>> withChosen = use -> {
+            List<Row> chosen = new ArrayList<>();
+            for (int i = 0; i < rows.size(); i++) {
+                if (pick[i]) {
+                    chosen.add(rows.get(i));
+                }
+            }
+            ref[0].dispose();
+            use.accept(chosen);
+        };
+        Runnable toFile = () -> withChosen.accept(chosen -> write(ui, chosen));
+        JPanel buttons = Ui.flow(FlowLayout.RIGHT, Ui.secondaryBtn("Hủy", null, () -> ref[0].dispose()));
+        if (direct) {
+            go[1] = Ui.secondaryBtn("Xuất file", t -> Icons.save(t.fg), toFile);
+            go[0] = Ui.accent("Đẩy", t -> Icons.upload(t.accent.onSolid(), 13), t -> t.accent, () -> withChosen.accept(chosen -> {
+                ui.autoPush.pushNow(chosen);
+                ui.flash("Đang đẩy " + chosen.size() + " bản lên server, xem kết quả ở Nhật ký");
+            }));
+            buttons.add(go[1]);
+            buttons.add(go[0]);
+        } else {
+            buttons.add(Ui.secondaryBtn("Nối thẳng với server...", Icons::sliders, () -> {
+                ref[0].dispose();
+                AutoPushDialog.open(ui);
+            }));
+            go[1] = Ui.accent("Xuất file", t -> Icons.save(t.accent.onSolid()), t -> t.accent, toFile);
+            buttons.add(go[1]);
+        }
+        count.run();
+        body.add(buttons, BorderLayout.SOUTH);
+        ref[0] = ProjectDialogs.dialog(ui, "Đẩy lên server", rows.size() + " bản đã lưu, không gửi lại tới site", body, 1080, 520);
         ref[0].setVisible(true);
     }
 

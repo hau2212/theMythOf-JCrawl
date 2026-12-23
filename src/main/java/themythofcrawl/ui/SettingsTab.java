@@ -259,8 +259,8 @@ final class SettingsTab {
                 row(heldPushDirect),
                 field("Chờ duyệt tối đa (phút):", heldWait,
                         Ui.muted("hết giờ: KHÔNG gửi, giữ request trên cây để gửi sau")),
-                pair(Ui.button("Kiểm tra Logger++", Icons::send, this::checkLogger),
-                        Ui.muted("gửi 1 GET vô hại có ?jcrawl-check=... rồi tìm trong Logger++")),
+                pair(Ui.button("Logger++ có thấy không?", Icons::search, this::checkLogger),
+                        Ui.muted("cách tìm request vừa gửi trong Logger++")),
                 adv(field("Chế độ thao tác:", actionModeBox, Ui.muted("rê chuột để xem"))),
                 adv(field("Gửi lại khi có 200:", lock2xxStrategyBox, null)),
                 adv(row(holdActionProxyChk)),
@@ -800,35 +800,20 @@ final class SettingsTab {
     }
 
     // ------------------------------------------------------------------ layout
-    /** V_11.6: sends a harmless GET the same way JCrawl sends everything, so the user can look for it in Logger++. */
+    /** V_16.13: no request of its own any more; tells how to find one that was just sent. */
     private void checkLogger() {
         themythofcrawl.model.ApiGroup g = ui.api != null ? ui.api.currentGroup() : null;
-        String def = g != null && g.service() != null ? (g.service().secure() ? "https://" : "http://") + g.service().host()
-                + (g.service().port() == (g.service().secure() ? 443 : 80) ? "" : ":" + g.service().port()) : "https://";
-        Object in = javax.swing.JOptionPane.showInputDialog(panel, "Gửi 1 GET vô hại tới host nào?", "Kiểm tra Logger++",
-                javax.swing.JOptionPane.QUESTION_MESSAGE, null, null, def);
-        if (in == null || in.toString().isBlank()) {
-            return;
+        String path = g == null ? "" : g.path().replaceAll("[?#].*$", "");
+        String filter = path.isEmpty() ? "" : "Request.Path CONTAINS \"" + path + "\"";
+        if (!filter.isEmpty()) {
+            Ui.copyToClipboard(filter);
         }
-        String tag = Long.toString(System.currentTimeMillis() % 1_000_000L);
-        Thread t = new Thread(() -> {
-            String res = engine.sendLoggerCheck(in.toString().trim(), tag);
-            javax.swing.SwingUtilities.invokeLater(() -> showLoggerCheck(res, tag));
-        }, "JCrawl-logger-check");
-        t.setDaemon(true);
-        t.start();
-    }
-
-    private void showLoggerCheck(String res, String tag) {
-        {
-            String via = engine.config().quietSend ? themythofcrawl.app.Engine.ROUTE_QUIET : themythofcrawl.app.Engine.ROUTE_BURP;
-            javax.swing.JOptionPane.showMessageDialog(panel, "Đã gửi " + via + ": " + res
-                    + "\n\nMở Logger++ và tìm: jcrawl-check=" + tag
-                    + "\n• Thấy: đường gửi của JCrawl tới được Logger++ / server."
-                    + "\n• Không thấy: trong Logger++ -> Options bật ghi tool \"Extensions\" (Log Extensions / Other tools);"
-                    + "\n  nếu \"Gửi riêng\" đang bật thì tắt nó (Gửi riêng cố ý đi ngoài Burp).",
-                    "Kiểm tra Logger++", javax.swing.JOptionPane.INFORMATION_MESSAGE);
-        }
+        ui.info("Xem Logger++ có ghi request JCrawl gửi hay không:\n\n"
+                + "1. Chọn một API GET rồi bấm Gửi (request thật của bạn, JCrawl không gửi gì thêm).\n"
+                + "2. Mở Logger++, dán vào ô lọc: " + (filter.isEmpty() ? "Request.Path CONTAINS \"đường dẫn của API đó\"" : filter + "  (đã chép)")
+                + "\n3. Có dòng mới, cột Tool là Extensions: đường gửi thông.\n\n"
+                + "Không có: vào Logger++ > Options, bật ghi tool Extensions."
+                + (engine.config().quietSend ? "\nBạn đang bật Gửi riêng, nên Logger++ chắc chắn không thấy. Tắt nó rồi thử lại." : ""));
     }
 
     /**

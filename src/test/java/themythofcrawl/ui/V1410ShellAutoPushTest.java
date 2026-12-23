@@ -121,8 +121,7 @@ class V1410ShellAutoPushTest {
         SwingUtilities.invokeAndWait(() -> {
             MainPanel ui = new MainPanel(e, ws[0], new UiSmokeTest.HeadlessHost(), "p");
             ref[0] = ui;
-            ui.tracking.setConfig(new TrackingConfig("https://tracking.example.test", "", "", "", "4903", "me", 0, 0, false, false,
-                    false, ""));
+            ui.tracking.setConfig(new TrackingConfig("https://tracking.example.test", "", "", "", "4903", "me", 0, 0, ""));
             ui.autoPush.elasticFactory = c -> new ElasticPush((m, url, h, body) -> {
                 if ("POST".equals(m)) {
                     synchronized (posts) {

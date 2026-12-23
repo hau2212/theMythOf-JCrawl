@@ -96,12 +96,7 @@ final class TrackingDialog {
         JTextField me = new JTextField(c.myServerUser(), 14);
         JSpinner refresh = new JSpinner(new SpinnerNumberModel(c.refreshMinutes(), 0, 60, 1));
         JSpinner delay = new JSpinner(new SpinnerNumberModel(c.loggerDelaySec(), 1, 3600, 5));
-        JCheckBox protect = new JCheckBox("Bảo vệ round (khuyên dùng): chỉ API thật được tính lên server", c.protectRound());
-        JCheckBox tests = new JCheckBox("Gửi kiểm thử (vai trò khác, đổi ID, gửi hàng loạt) không tính lên server", c.skipTests());
-        JCheckBox dup = new JCheckBox("GET trùng path, chỉ khác giá trị tham số, không tạo dòng mới", c.skipDupQuery());
         JTextField proxy = new JTextField(c.proxy(), 14);
-        JTextField filter = new JTextField(TrackingConfig.LOGGER_FILTER, 34);
-        filter.setEditable(false);
 
         // V_11.7: one field per line (label left, field fills the width, hint under it), in sections, scrollable
         Form f = new Form();
@@ -120,29 +115,20 @@ final class TrackingDialog {
         f.row("Token", token, "Đang có: " + TokenStore.mask(svc.tokens.get()) + ". Để trống = giữ token cũ. Chỉ lưu trên máy này.");
         f.row("", sessionOnly, null);
         f.row("Proxy (tùy chọn)", proxy, "host:port nếu mạng công ty bắt buộc; để trống = đi thẳng. KHÔNG dùng cổng Burp");
+        f.row("", Ui.muted("Trình duyệt vào server theo dõi qua proxy thì điền cùng địa chỉ vào ô Proxy. Còn lỗi PKIX thì thêm "
+                + "-Djavax.net.ssl.trustStoreType=Windows-ROOT vào file .vmoptions của Burp."), null);
 
         f.section("Round");
         f.row("Round ID", round, "Đúng số ở ô Index của Logger++ > Export > Elastic (lưu theo project Burp)");
         f.row("Tên server của tôi", me, "Trường user trên server, vd haunt60");
         f.row("Tự lấy lại (phút)", refresh, "0 = tắt, chỉ lấy khi bấm \"Lấy round ngay\"");
         f.row("Logger++ đẩy mỗi (giây)", delay, "Ô Delay của Logger++ Elastic; JCrawl chờ thêm 15 giây trước khi báo \"chưa lên server\"");
-
-        // V_13.9 rule "JCrawl never adds anything to a request": the X-JCrawl-Skip header of "Bảo vệ round" is gone
-        protect.setSelected(false);
-        tests.setSelected(false);
-        dup.setSelected(false);
-        f.section("Bảo vệ round (đã tắt)");
-        f.row("", Ui.muted("Đã tắt theo quy tắc: JCrawl không thêm bất cứ thứ gì vào request gửi tới web. "
-                + "Nếu Logger++ của bạn còn bộ lọc X-JCrawl-Skip thì để nguyên cũng không sao."), null);
-        f.row("Proxy công ty", Ui.muted("Trình duyệt vào tracking qua proxy (vd 10.16.32.14:8080)? Điền vào ô Proxy ở trên; "
-                + "còn lỗi PKIX thì thêm -Djavax.net.ssl.trustStoreType=Windows-ROOT vào file .vmoptions của Burp."), null);
         f.end();
         JDialog[] ref = new JDialog[1];
         Runnable save = () -> {
             String r = String.valueOf(round.getEditor().getItem()).replaceAll("[^0-9]", "");
             TrackingConfig n = new TrackingConfig(base.getText(), path.getText(), hName.getText(), hValue.getText(), r, me.getText(),
-                    (Integer) refresh.getValue(), (Integer) delay.getValue(), protect.isSelected(), tests.isSelected(), dup.isSelected(),
-                    proxy.getText());
+                    (Integer) refresh.getValue(), (Integer) delay.getValue(), proxy.getText());
             String p = proxy.getText().trim();
             if (p.startsWith("127.0.0.1:8080") || p.startsWith("localhost:8080")) {
                 ui.info("Không dùng cổng Burp làm proxy: Logger++ sẽ ghi lại (và đẩy lên server) cả token.");

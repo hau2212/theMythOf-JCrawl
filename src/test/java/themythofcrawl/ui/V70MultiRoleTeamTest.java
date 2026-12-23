@@ -180,7 +180,7 @@ public class V70MultiRoleTeamTest {
     }
 
     @Test
-    void loggerPushSendsOnceWithMarkerSkipsActionsAndHarExports() throws Exception {
+    void harExportCarriesWhatWasCaptured() throws Exception {
         Server server = new Server();
         Engine e = engine(server, "A");
         try {
@@ -188,14 +188,6 @@ public class V70MultiRoleTeamTest {
             ApiGroup post = e.process(msg("POST", "/api/orders", "ADMIN_TOKEN"), "Proxy", true, e.activeBranch().id());
             assertNotNull(get);
             assertNotNull(post);
-            Engine.LoggerPushReport rep = e.pushToLogger(List.of(get, post),
-                    new Engine.LoggerPushOptions(true, false, false, true, 0), null).get(10, TimeUnit.SECONDS);
-            assertEquals(1, rep.sent());
-            assertEquals(1, rep.skippedAction(), "POST is never replayed unless allowed");
-            assertEquals(1, server.sent.size());
-            assertTrue(server.sent.get(0).contains(Engine.MARKER_HEADER + ": API#" + get.gid() + ";role=" + Engine.CRAWL_ACCOUNT));
-            assertTrue(server.sent.get(0).chars().allMatch(c -> c < 128), "marker header stays ASCII");
-
             String har = HarExport.build(e, List.of(get, post), true, false);
             assertTrue(har.contains("\"version\":\"1.2\""));
             assertTrue(har.contains("\"_jcrawl\""));

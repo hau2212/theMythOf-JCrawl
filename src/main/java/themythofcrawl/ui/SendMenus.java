@@ -25,7 +25,7 @@ final class SendMenus {
 
     static JMenu build(MainPanel ui, List<ApiGroup> gs, RoleResult nodeRole) {
         Engine engine = ui.engine;
-        JMenu m = new JMenu("Gửi lại");
+        JMenu m = new JMenu("Gửi lại tới site");
         m.setIcon(Icons.themed(t -> Icons.send(t.critical.text(), 13)));
         if (gs == null || gs.isEmpty()) {
             m.add(Ui.item("(Chưa chọn API)", false, () -> { }));
@@ -64,9 +64,13 @@ final class SendMenus {
         JMenuItem quiet = Ui.item("Gửi riêng (không qua Logger++)", t -> Icons.send(t.info.text(), 13), () -> {
             int rows = 0;
             for (ApiGroup g : gs) {
-                List<RoleResult> t = engine.defaultTargets(g, true);
-                engine.replayQuiet(g, t);
-                rows += t.size();
+                rows += engine.defaultTargets(g, true).size();
+            }
+            if (!SiteSend.ok(ui.root(), gs, rows)) {
+                return;
+            }
+            for (ApiGroup g : gs) {
+                engine.replayQuiet(g, engine.defaultTargets(g, true));
             }
             ui.flash("Gửi riêng " + rows + " request (Logger++ không thấy)");
         });
@@ -80,6 +84,13 @@ final class SendMenus {
             JMenuItem each = Ui.item("Mỗi vai trò 1 bản ghi riêng" + (plan.hasId() && !plan.enough() ? "  (thiếu ID)" : ""),
                     t -> Icons.strategyChain(t.accent.text(), 14), () -> {
                         int n = 0;
+                        int rows = 0;
+                        for (ApiGroup g : gs) {
+                            rows += ActionEngine.isActionMethod(g.method()) ? g.results().size() + 1 : 0;
+                        }
+                        if (!SiteSend.ok(ui.root(), gs, rows)) {
+                            return;
+                        }
                         for (ApiGroup g : gs) {
                             if (ActionEngine.isActionMethod(g.method())) {
                                 engine.sendEachRoleOwnObject(g, engine.defaultTargets(g, true));
@@ -101,13 +112,18 @@ final class SendMenus {
 
     private static void send(MainPanel ui, List<ApiGroup> gs, Targets targets, String what) {
         int rows = 0;
+        java.util.Map<ApiGroup, Collection<RoleResult>> plan = new java.util.LinkedHashMap<>();
         for (ApiGroup g : gs) {
             Collection<RoleResult> t = targets.of(g);
             if (!t.isEmpty()) {
-                ui.engine.replay(g, t);
+                plan.put(g, t);
                 rows += t.size();
             }
         }
+        if (!SiteSend.ok(ui.root(), plan.keySet(), rows)) {
+            return;
+        }
+        plan.forEach(ui.engine::replay);
         ui.flash(rows == 0 ? "Không có dòng nào để gửi (" + what + ")"
                 : "Xếp hàng gửi " + rows + " request (" + what + ")");
     }

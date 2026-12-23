@@ -91,7 +91,7 @@ public final class Reports {
         List<List<Object>> rows = new ArrayList<>();
         for (ApiGroup g : byGid(groups)) {
             for (RoleResult r : g.results()) {
-                Integer delta = r.length() != null && g.origLength() != null ? r.length() - g.origLength() : null;
+                Integer delta = r.length() != null && g.baseLength() != null ? r.length() - g.baseLength() : null;
                 rows.add(Arrays.asList(rows.size() + 1, g.gid(), g.method(), Text.stripQuery(g.path()), g.branch(),
                         r.roleName(), r.state(), r.status(), r.length(), delta, r.elapsedMs(), Audit.badge(g, r)));
             }
@@ -278,7 +278,7 @@ public final class Reports {
                 rm.put("state", r.state());
                 rm.put("status", r.status());
                 rm.put("length", r.length());
-                rm.put("delta_vs_orig", r.length() != null && g.origLength() != null ? r.length() - g.origLength() : null);
+                rm.put("delta_vs_orig", r.length() != null && g.baseLength() != null ? r.length() - g.baseLength() : null);
                 rm.put("audit_level", Audit.level(g, r).name());
                 rm.put("audit_note", Audit.badge(g, r));
                 rm.put("elapsed_ms", r.elapsedMs());

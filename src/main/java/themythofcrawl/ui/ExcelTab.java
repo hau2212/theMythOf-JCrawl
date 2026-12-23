@@ -556,17 +556,21 @@ final class ExcelTab {
     }
 
     private void sendListed() {
-        int n = 0;
+        java.util.Map<ApiGroup, List<RoleResult>> plan = new java.util.LinkedHashMap<>();
         for (ApiGroup g : engine.groups()) {
             if (g.target() == null) {
                 continue;
             }
             List<RoleResult> rs = g.results().stream().filter(r -> ResultState.NOT_SENT.equals(r.state())).toList();
             if (!rs.isEmpty()) {
-                engine.replay(g, rs);
-                n++;
+                plan.put(g, rs);
             }
         }
+        int n = plan.size();
+        if (!SiteSend.ok(panel, plan.keySet(), plan.values().stream().mapToInt(List::size).sum())) {
+            return;
+        }
+        plan.forEach(engine::replay);
         if (n == 0) {
             ui.info("Không có API nào trong danh sách đang chờ gửi.");
         } else {

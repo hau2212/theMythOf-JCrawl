@@ -1925,6 +1925,9 @@ final class ApiTab {
             ui.info("Chọn một API trước.");
             return;
         }
+        if (!SiteSend.ok(panel, List.of(g), 1)) {
+            return;
+        }
         byte[] edited = reqViewer.edited();
         if (edited != null && edited.length > 0) {
             engine.setCustomRequest(g, r, edited);
@@ -2038,12 +2041,13 @@ final class ApiTab {
                 refreshBar();
             }));
             m.add(Ui.item("Gửi API (" + g.results().size() + " vai trò)",
-                    Icons::sendAll, () -> engine.replay(g, engine.defaultTargets(g, false))));
+                    Icons::sendAll, () -> ui.send(listOf(g))));
             m.add(SendMenus.build(ui, listOf(g), selectedResult()));
             m.add(Ui.item("Đẩy API " + Text.groupId(g.gid()) + " sang Repeater (tên gọn)",
                     Icons::repeater, () -> ui.push(g)));
-            m.add(Ui.item("Đưa bản gốc sang Logger++ (lên server, KHÔNG gửi lại)",
-                    Icons::send, () -> LoggerExportDialog.open(ui, LoggerExportDialog.fromGroups(listOf(g)))));
+            m.add(Ui.item("Đẩy lên server bản đã lưu...", t -> Icons.upload(t.fg, 13),
+                    () -> LoggerExportDialog.openGroups(ui, listOf(g))));
+            addKeptOk(m, listOf(g));
             m.addSeparator();
         }
         m.add(Ui.item(expandedTabs ? "Thu gọn dải nút tab vai trò ngang (Gọn giao diện)" : "Mở rộng dải nút tab vai trò ngang",
@@ -2122,6 +2126,9 @@ final class ApiTab {
             }));
         }
         m.add(Ui.item("Đẩy " + n + " API đang chọn -> Burp Repeater", Icons::repeater, () -> ui.push(gs)));
+        m.add(Ui.item("Đẩy lên server bản đã lưu (" + n + " API)...", t -> Icons.upload(t.fg, 13),
+                () -> LoggerExportDialog.openGroups(ui, gs)));
+        addKeptOk(m, gs);
         m.add(Ui.item("Copy STT + Path (" + n + " API)     Ctrl+Shift+C", Icons::copy, () -> ui.copy(gs)));
         m.add(Ui.item("Đẩy / Gửi " + n + " API có chọn vai trò...",
                 Icons::target, () -> ui.pushDialog(false, gs, gs.size() + " API đang chọn")));
@@ -2145,11 +2152,23 @@ final class ApiTab {
         return m;
     }
 
+    /** "Lấy lại bản 200" and "Bản cũ" for the chosen APIs, when there are any. */
+    private void addKeptOk(JPopupMenu m, List<ApiGroup> gs) {
+        long kept = gs.stream().filter(ApiGroup::recoverableOk).count();
+        if (kept > 0) {
+            m.add(Ui.item("Lấy lại bản 200" + (kept > 1 ? " (" + kept + " API)" : "") + ", không gửi gì", Icons::undo, () -> ui.restoreOk(gs)));
+        }
+        javax.swing.JMenu old = gs.size() == 1 ? ui.versionsMenu(gs.get(0)) : null;
+        if (old != null) {
+            m.add(old);
+        }
+    }
+
     private JPopupMenu resultMenu() {
         JPopupMenu m = new JPopupMenu();
         ApiGroup g = currentGroup();
         m.add(Ui.item("Gửi lại vai trò đang chọn", Icons::send, () -> {
-            if (g != null) {
+            if (g != null && SiteSend.ok(panel, List.of(g), selectedResults().size())) {
                 engine.replay(g, selectedResults());
             }
         }));
@@ -2186,14 +2205,14 @@ final class ApiTab {
         m.addSeparator();
         m.add(Ui.item("Gửi API đang chọn (Tất cả vai trò)", Icons::send, () -> ui.send(selectedOrScope())));
         m.add(Ui.item("Gửi lại vai trò đang chọn", Icons::send, () -> {
-            if (currentGroup() != null) {
+            if (currentGroup() != null && SiteSend.ok(panel, List.of(currentGroup()), selectedResults().size())) {
                 engine.replay(currentGroup(), selectedResults());
             }
         }));
         m.add(Ui.item("Gửi toàn bộ Nhánh đang chọn (Đệ quy tất cả cấp con)", Icons::sendAll, this::sendBranchSelection));
         m.addSeparator();
         m.add(Ui.item("Gửi tất cả request chưa gửi (crawl lúc đang dừng)", Icons::send,
-                () -> ui.flash("Xếp hàng " + engine.sendAllUnsent() + " request chưa gửi")));
+                () -> ui.flash("Xếp hàng " + ui.sendUnsent() + " request chưa gửi")));
         m.add(Ui.item("Hủy hàng đợi gửi", t -> Icons.stop(t.danger.text()), () -> engine.cancelPending("Đã hủy")));
         m.add(Ui.item("Gửi tất cả API đã bắt (" + engine.groups().size() + " API)", Icons::sendAll, () -> ui.send(engine.groups())));
         return m;

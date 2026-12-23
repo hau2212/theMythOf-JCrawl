@@ -114,7 +114,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
             url = req.url();
             Engine.ProxyInterceptOutcome outcome = engine.evaluateProxyIntercept(service, raw, url);
             if (outcome == null || outcome.effect() == ActionInterceptRule.Effect.ALLOW) {
-                return allow(req, service, raw);
+                return allow(req);
             }
             if (outcome.shouldWait()) {
                 stage[0] = Stage.GATED;
@@ -151,16 +151,8 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
         return actions.continueWith(req);
     }
 
-    private ProxyRequestReceivedAction allow(InterceptedRequest req, Service service, byte[] raw) {
-        // V_11.7 "Bảo vệ round": a browser request that would only add a duplicate line on the tracking server
-        // (same path, other parameter values) carries the skip header
-        String[] rl = Text.requestLine(raw);
-        Engine.TrackingGuard tg = engine.trackingGuard();
-        if (rl != null && tg != null) {
-            // V_15.12: nothing is ever added to a request going to the tested site (the old skip header is gone)
-            tg.seen(rl[0], service, rl[1]);
-        }
-        return actions.continueWith(req);
+    private ProxyRequestReceivedAction allow(InterceptedRequest req) {
+        return actions.continueWith(req); // as it is: nothing is ever added to a request going to the tested site
     }
 
     /** Mode #5 "Hỏi tôi trước": hold the Proxy thread until the user decides (bounded). */
@@ -274,10 +266,6 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
                                                            long seq) {
         // Preserve the original InterceptedRequest when unedited (keeps HTTP/2 framing intact)
         HttpRequest finalReq = wasEdited ? actions.rebuild(req, finalBytes) : req;
-        Engine.TrackingGuard tg = engine.trackingGuard();
-        if (!engine.config().quietSend && tg != null) {
-            tg.seen(method, service, path);
-        }
         int msgId = req.messageId();
         byte[] fallbackBytes = Arrays.copyOf(finalBytes, finalBytes.length);
         Runnable fallback = () -> {

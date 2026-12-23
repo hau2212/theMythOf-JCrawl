@@ -66,7 +66,7 @@ final class AccessMatrixTab {
                 }),
                 Ui.button("Gửi vai trò chưa gửi", t -> Icons.sendAll(t.fg), "Gửi mọi vai trò còn 'Chưa gửi' để có cột Gọi được",
                         () -> {
-                            int n = engine.sendAllUnsent();
+                            int n = ui.sendUnsent();
                             ui.flash("Đã xếp hàng " + n + " request vai trò chưa gửi");
                         }),
                 onlyFindings);
@@ -80,8 +80,8 @@ final class AccessMatrixTab {
                 Ui.button("Xuất JSON", t -> Icons.save(t.fg), "Test case BAC dạng JSON cho server quản lý", this::exportJson),
                 Ui.button("Đánh dấu lỗi", t -> Icons.alertMark(t.danger.text(), 13),
                         "Đánh dấu ô đang chọn là lỗi (tự điền loại, vai trò, bằng chứng)", this::markSelectedCell),
-                Ui.button("Đẩy sang Logger++", t -> Icons.send(t.fg), "Gửi lại API đã chọn 1 lần để Logger++ ghi lại",
-                        () -> LoggerPushDialog.show(ui, selectedOrAll())));
+                Ui.button("Đẩy lên server...", t -> Icons.upload(t.fg, 13), "Đẩy bản đã lưu của API đang chọn, không gửi gì tới site",
+                        () -> LoggerExportDialog.openGroups(ui, selectedOrAll())));
         top.add(left, BorderLayout.CENTER);
         top.add(right, BorderLayout.EAST);
 

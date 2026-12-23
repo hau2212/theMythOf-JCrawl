@@ -338,7 +338,7 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
                 } else if (g.suspectedRefresh()) {
                     base = "[Tải lại?] " + base;
                 }
-                yield base;
+                yield g.recoverableOk() ? "Còn bản " + g.firstOkStatus() + " · " + base : base;
             }
             case 4 -> g.method();
             case 5 -> g.service().hostLabel();

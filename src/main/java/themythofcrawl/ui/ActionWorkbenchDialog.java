@@ -1035,7 +1035,7 @@ public final class ActionWorkbenchDialog {
 
         // 3 crystal-clear bottom action cards
         boolean hasSnap = focusGroup != null && focusGroup.hasFirstOkSnapshot();
-        JButton keep200Btn = Ui.button("1. Giữ nguyên 200 OK cũ (Không gửi Server)", Icons::strategySnapshot, () -> {
+        JButton keep200Btn = Ui.button("1. Giữ bản 200 cũ (không gửi)", Icons::strategySnapshot, () -> {
             if (focusGroup == null) return;
             engine.inheritInitial2xx(focusGroup, targets);
             refreshCompare.run();
@@ -1044,7 +1044,7 @@ public final class ActionWorkbenchDialog {
         });
         keep200Btn.setEnabled(hasSnap);
 
-        JButton swapSendBtn = Ui.solidPrimary("2. Đổi ID sống mới & Đẩy thật lên Server",
+        JButton swapSendBtn = Ui.solidPrimary("2. Đổi ID sống rồi gửi tới site",
                 t -> Icons.strategySwap(t.accent.onSolid(), 14), () -> {
                     if (focusGroup == null) return;
                     if (!engine.sendWithNextLiveId(focusGroup, targets)) {
@@ -1056,7 +1056,7 @@ public final class ActionWorkbenchDialog {
                 });
         swapSendBtn.setEnabled(focusGroup != null);
 
-        JButton forceBtn = Ui.dangerBtn("3. Đẩy nguyên bản (Chấp nhận rủi ro 4xx)", t -> Icons.warn(t.danger.text()), () -> {
+        JButton forceBtn = Ui.dangerBtn("3. Gửi nguyên bản tới site (chấp nhận 4xx)", t -> Icons.warn(t.danger.text()), () -> {
             if (focusGroup == null) return;
             engine.forceRawReplay(focusGroup, targets);
             refreshCompare.run();
@@ -1065,7 +1065,7 @@ public final class ActionWorkbenchDialog {
         });
         forceBtn.setEnabled(focusGroup != null);
 
-        JButton restoreBtn = Ui.button("Khôi phục 200 OK gốc", Icons::undo, () -> {
+        JButton restoreBtn = Ui.button("Lấy lại bản 200 đầu tiên", Icons::undo, () -> {
             if (focusGroup == null) return;
             engine.restoreInitial2xx(focusGroup);
             refreshCompare.run();

@@ -94,17 +94,14 @@ final class HeldGate {
     /**
      * V_12.8: the ONE send path of a request released from the gate (Gửi lên Server / Gửi riêng, the "qua Proxy"
      * fallback and a late send of a request whose wait ran out). Blocking: never call it on the Proxy thread or the
-     * EDT. Through Burp (Logger++ sees it) unless {@code quiet} or the global "Gửi riêng" is on; the "Bảo vệ round"
-     * skip header is added as for every JCrawl send; the result is captured like a Proxy message; every step goes
-     * to the Nhật ký so a missing request can be traced.
+     * EDT. Through Burp (Logger++ sees it) unless {@code quiet} or the global "Gửi riêng" is on, byte for byte; the
+     * result is captured like a Proxy message; every step goes to the Nhật ký so a missing request can be traced.
      */
     Engine.ReleasedSend sendReleased(Service s, byte[] request, String method, String path, String url, long auditSeq,
                                      boolean quiet, String trigger) {
         boolean quietAll = quiet || e.config.quietSend;
-        byte[] copy = java.util.Arrays.copyOf(request, request.length);
-        byte[] bytes = quietAll ? copy : e.guardUpload(copy, method, s, path, false);
-        boolean skipped = !quietAll && HttpBytes.header(bytes, Engine.SKIP_HEADER) != null;
-        String via = quietAll ? Engine.ROUTE_QUIET : skipped ? Engine.ROUTE_SKIP : Engine.ROUTE_BURP;
+        byte[] bytes = java.util.Arrays.copyOf(request, request.length);
+        String via = quietAll ? Engine.ROUTE_QUIET : Engine.ROUTE_BURP;
         String label = "[" + method + " " + path + "]";
         String why = Text.blank(trigger) ? "" : " (" + trigger + ")";
         e.log("ĐANG GỬI " + label + why + " " + via + " ...", null);
@@ -123,7 +120,7 @@ final class HeldGate {
         Engine.TrackingGuard tg = e.trackingGuard;
         if (tg != null && !quietAll && resp != null) {
             try {
-                tg.sent(-1, method, s, path, !skipped);
+                tg.sent(-1, method, s, path, true);
             } catch (RuntimeException ignored) {
                 // never break a send
             }

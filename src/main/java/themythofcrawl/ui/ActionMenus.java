@@ -110,6 +110,9 @@ public final class ActionMenus {
                 Icons.strategySwap(th.success.text(), 14));
         quickSwap.setEnabled(currentId != null && !liveIds.isEmpty());
         quickSwap.addActionListener(Ui.safe(e -> {
+            if (!SiteSend.ok(parent, List.of(g), targets.size())) {
+                return;
+            }
             engine.sendWithNextLiveId(g, targets);
             if (onAfterAction != null) onAfterAction.run();
         }));
@@ -126,6 +129,9 @@ public final class ActionMenus {
                         ? "Đổi [" + currentId + "] -> [" + cand + "] & Gửi"
                         : "Dùng ID [" + cand + "] & Gửi");
                 idItem.addActionListener(Ui.safe(e -> {
+                    if (!SiteSend.ok(parent, List.of(g), targets.size())) {
+                        return;
+                    }
                     engine.replaceIdAndSend(g, currentId, cand, true, targets);
                     if (onAfterAction != null) onAfterAction.run();
                 }));

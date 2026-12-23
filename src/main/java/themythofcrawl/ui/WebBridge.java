@@ -573,7 +573,6 @@ final class WebBridge implements WebModel {
         o.put("status", Text.nz(tr.status()));
         o.put("line", tr.statusLine());
         o.put("fetchedAt", tr.fetchedAt());
-        o.put("protect", cfg != null && cfg.protectRound());
         Reconcile.Result r = tr.result();
         Map<String, Object> n = new LinkedHashMap<>();
         n.put("synced", r == null ? 0 : r.count(Reconcile.State.SYNCED));
@@ -656,7 +655,6 @@ final class WebBridge implements WebModel {
                 item("Địa chỉ", t == null ? "" : Text.nz(t.baseUrl())),
                 item("Round", t == null ? "" : Text.nz(t.round())),
                 item("Tự đọc lại (phút)", t == null ? 0 : t.refreshMinutes()),
-                item("Khóa round (không ghi nhầm round khác)", t != null && t.protectRound()),
                 item("Token", ui.tracking.ready() ? "đã lưu trong Burp (không hiện ở web)" : "chưa có"),
                 item("Tự đẩy", ui.autoPush.statusLine()))));
         Map<String, Object> o = new LinkedHashMap<>();

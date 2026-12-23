@@ -376,8 +376,10 @@ class EngineTest {
         bridge.status = 400;
         e.forceRawReplay(delGroup, List.of(delGroup.origResult()));
         waitSends();
-        assertEquals(400, delGroup.origStatus());
+        assertEquals(400, delGroup.origResult().status(), "the answer of the send is on its own row");
+        assertEquals(200, delGroup.origStatus(), "V_16.13: sending again never replaces the captured 200");
         e.restoreInitial2xx(delGroup);
+        assertEquals(200, delGroup.origResult().status());
         assertEquals(200, delGroup.origStatus());
         bridge.status = 200;
 
