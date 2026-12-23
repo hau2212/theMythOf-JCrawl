@@ -50,7 +50,7 @@ class V1612SelfCheckTest {
         assertEquals(Level.OK, SelfCheck.worst(items), SelfCheck.report(items));
         assertEquals("Đạt 9, Cần xem 0, Lỗi 0", SelfCheck.summary(items));
         assertTrue(item(items, SelfCheck.BURP).message().contains("Burp Suite Professional 2026.7.1"));
-        assertTrue(item(items, SelfCheck.ROUTE).fix().contains("Kiểm tra Logger++"), "OK lines still say how to prove it");
+        assertTrue(item(items, SelfCheck.ROUTE).fix().contains("tìm path của nó trong Logger++"), "OK lines still say how to prove it");
     }
 
     @Test

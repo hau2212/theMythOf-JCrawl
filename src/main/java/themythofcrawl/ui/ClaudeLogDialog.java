@@ -184,7 +184,7 @@ final class ClaudeLogDialog {
             area.setCaretPosition(0);
         }));
         btns.add(Ui.button("Lưu JSONL...", Icons::download, "Dạng máy đọc: mỗi dòng 1 sự kiện JSON", () -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = Ask.fileChooser();
             fc.setSelectedFile(new File("jcrawl-nhat-ky-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")) + ".jsonl"));
             if (fc.showSaveDialog(dlg) == JFileChooser.APPROVE_OPTION && fc.getSelectedFile() != null) {
                 try {
@@ -198,7 +198,7 @@ final class ClaudeLogDialog {
         btns.add(Ui.button("Báo lỗi...", t -> Icons.alertMark(t.danger.text(), 13), "Ghi vấn đề bạn gặp vào Nhật ký",
                 () -> ReportIssueDialog.open(dlg, "Nhật ký")));
         btns.add(Ui.button("Lưu file .md...", Icons::download, () -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = Ask.fileChooser();
             fc.setSelectedFile(new File("jcrawl-nhat-ky-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")) + ".md"));
             if (fc.showSaveDialog(dlg) == JFileChooser.APPROVE_OPTION && fc.getSelectedFile() != null) {
                 try {

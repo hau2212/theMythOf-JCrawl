@@ -35,6 +35,14 @@ public final class RoundGuard {
         known = true;
     }
 
+    /** Another round: what was sent before says nothing about it. */
+    public void forget() {
+        serverUrls.clear();
+        esCount.clear();
+        pending.clear();
+        known = false;
+    }
+
     public boolean known() {
         return known;
     }

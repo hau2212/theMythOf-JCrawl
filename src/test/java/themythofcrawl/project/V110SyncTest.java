@@ -355,31 +355,31 @@ class V110SyncTest {
     @Test
     void webAccountsAreSharedAndMerged(@TempDir Path dir) throws Exception {
         startHub(dir);
-        Person hau = person(dir, "hau", "A", "system", "u1", new String[][] {{"GET", "/api/users/15", "200"}});
-        hau.store().config().putMember(new ProjectConfig.Member("hau", ProjectConfig.Role.PIC, List.of("A"), ""));
-        hau.store().config().touch("hau");
+        Person ha = person(dir, "ha", "A", "system", "u1", new String[][] {{"GET", "/api/users/15", "200"}});
+        ha.store().config().putMember(new ProjectConfig.Member("ha", ProjectConfig.Role.PIC, List.of("A"), ""));
+        ha.store().config().touch("ha");
         Person an = person(dir, "an", "A", "system", "u1", new String[][] {{"GET", "/api/users/99", "200"}, {"GET", "/api/admin/stats", "403"}});
         Person binh = person(dir, "binh", "B", "sys-tem", "u1", new String[][] {{"GET", "/api/orders", "200"}});
         Person chi = person(dir, "chi", "C", "guest", "u2", new String[][] {{"GET", "/api/users/7", "403"}});
         Person dung = person(dir, "dung", "C", "staff", "u3", new String[][] {{"GET", "/api/users/8", "200"}});
-        List<Person> all = List.of(hau, an, binh, chi, dung);
+        List<Person> all = List.of(ha, an, binh, chi, dung);
         for (int round = 0; round < 4; round++) {
             for (Person p : all) {
                 p.sync().cycle();
                 assertEquals(ProjectSync.State.OK, p.sync().status().state(), p.name() + ": " + p.sync().status().text());
             }
         }
-        ProjectData d = hau.sync().data();
-        ProjectConfig cfg = hau.store().config();
+        ProjectData d = ha.sync().data();
+        ProjectConfig cfg = ha.store().config();
         // same login (u1): B "sys-tem" merged into A "system" automatically
         assertEquals("A", cfg.resolve("B"), cfg.accounts.toString());
         assertFalse(d.letters().contains("B"), d.letters().toString());
         ProjectData.Row users = row(d, "/api/users/{id}");
         String a = users.cell("A").text("A");
-        assertTrue(a.startsWith("Done (") && a.contains("hau") && a.contains("an"), a);
+        assertTrue(a.startsWith("Done (") && a.contains("ha") && a.contains("an"), a);
         assertEquals("Denied (an) 403", row(d, "/api/admin/stats").cell("A").text("A"));
         assertEquals("Done (binh)", row(d, "/api/orders").cell("A").text("A"), "bình's results show in the system column: "
-                + row(d, "/api/orders").cells.keySet() + " " + hau.store().records().keySet().stream().filter(k -> k.contains("R4")).toList());
+                + row(d, "/api/orders").cells.keySet() + " " + ha.store().records().keySet().stream().filter(k -> k.contains("R4")).toList());
         // letter clash: chi and dung both took C for different logins -> one of them moved to another letter
         List<String> names = new java.util.ArrayList<>();
         for (String l : d.letters()) {
@@ -398,13 +398,13 @@ class V110SyncTest {
         assertTrue(d.filter("person:binh").stream().anyMatch(r -> r.path.equals("/api/orders")));
         // split on purpose: B gets its own column back and is not merged again automatically
         ProjectConfig.Account b = cfg.account("B");
-        hau.store().putAccount(b.withMerged("", ""), "hau", java.util.Map.of("no_auto", List.of("A")));
+        ha.store().putAccount(b.withMerged("", ""), "ha", java.util.Map.of("no_auto", List.of("A")));
         for (int round = 0; round < 2; round++) {
             for (Person p : all) {
                 p.sync().cycle();
             }
         }
-        assertTrue(hau.sync().data().letters().contains("B"));
+        assertTrue(ha.sync().data().letters().contains("B"));
         assertTrue(an.sync().data().letters().contains("B"), "the split reached everyone");
         assertEquals("Done (binh)", row(an.sync().data(), "/api/orders").cell("B").text("B"), an.store().records().values().stream()
                 .filter(r -> r.id().contains("R4") || r.id().startsWith("acct:B")).map(r -> r.id() + "=" + r.data() + " del=" + r.deleted()).toList()
@@ -418,29 +418,29 @@ class V110SyncTest {
     @Test
     void renamePatternsAndTeamLog(@TempDir Path dir) throws Exception {
         startHub(dir);
-        Person hau = person(dir, "hau", "A", "system", "u1", new String[][] {{"GET", "/api/users/15", "200"}});
-        hau.store().config().putMember(new ProjectConfig.Member("hau", ProjectConfig.Role.PIC, List.of("A"), ""));
-        hau.store().config().putMember(new ProjectConfig.Member("an", ProjectConfig.Role.MEMBER, List.of("A"), ""));
-        hau.store().config().touch("hau");
+        Person ha = person(dir, "ha", "A", "system", "u1", new String[][] {{"GET", "/api/users/15", "200"}});
+        ha.store().config().putMember(new ProjectConfig.Member("ha", ProjectConfig.Role.PIC, List.of("A"), ""));
+        ha.store().config().putMember(new ProjectConfig.Member("an", ProjectConfig.Role.MEMBER, List.of("A"), ""));
+        ha.store().config().touch("ha");
         Person an = person(dir, "an", "A", "system", "u1", new String[][] {{"GET", "/api/admin/stats", "403"}});
         List<String> hauPatterns = new CopyOnWriteArrayList<>();
         List<String> anPatterns = new CopyOnWriteArrayList<>(List.of("GET /api/u/{id}/orders"));
-        ProjectSync hs = new ProjectSync(hau.store(), new PatternHost(hau.ws(), hauPatterns));
+        ProjectSync hs = new ProjectSync(ha.store(), new PatternHost(ha.ws(), hauPatterns));
         ProjectSync as = new ProjectSync(an.store(), new PatternHost(an.ws(), anPatterns));
         for (int round = 0; round < 3; round++) {
             hs.cycle();
             as.cycle();
         }
         assertEquals("Denied (an) 403", row(hs.data(), "/api/admin/stats").cell("A").text("A"));
-        assertTrue(hauPatterns.contains("GET /api/u/{id}/orders"), "an's pattern reached hau: " + hauPatterns);
+        assertTrue(hauPatterns.contains("GET /api/u/{id}/orders"), "an's pattern reached ha: " + hauPatterns);
 
         // an renames themself
         ProjectConfig ac = an.store().config();
         assertTrue(ac.canRename("an", "an"));
-        assertFalse(ac.canRename("an", "hau"), "a member only renames themself");
+        assertFalse(ac.canRename("an", "ha"), "a member only renames themself");
         an.store().putLocal(SyncRecord.of(SyncRecord.RENAME + ":an", "an", "", Map.of("from", "an", "to", "An Nguyễn"), "an"));
         ac.me = "An Nguyễn";
-        // hau removes the pattern
+        // ha removes the pattern
         hauPatterns.clear();
         for (int round = 0; round < 3; round++) {
             hs.cycle();
@@ -448,20 +448,20 @@ class V110SyncTest {
         }
         assertEquals("Denied (An Nguyễn) 403", row(hs.data(), "/api/admin/stats").cell("A").text("A"), "the PIC sees the new name");
         assertEquals("Denied (An Nguyễn) 403", row(as.data(), "/api/admin/stats").cell("A").text("A"));
-        assertEquals(ProjectConfig.Role.MEMBER, hau.store().config().roleOf("An Nguyễn"), "same member after the rename");
+        assertEquals(ProjectConfig.Role.MEMBER, ha.store().config().roleOf("An Nguyễn"), "same member after the rename");
         assertTrue(hs.data().people().stream().anyMatch(x -> x.person().equals("An Nguyễn")));
         assertFalse(hs.data().people().stream().anyMatch(x -> x.person().equals("an")), "no ghost of the old name");
         assertFalse(anPatterns.contains("GET /api/u/{id}/orders"), "the removal reached an: " + anPatterns);
 
-        List<TeamLog.Entry> log = TeamLog.of(hau.store().records(), hau.store().config());
+        List<TeamLog.Entry> log = TeamLog.of(ha.store().records(), ha.store().config());
         assertTrue(log.stream().anyMatch(e -> e.kind() == TeamLog.Kind.RENAME && e.text().contains("An Nguyễn")), log.toString());
-        assertTrue(log.stream().anyMatch(e -> e.kind() == TeamLog.Kind.PATTERN && e.text().startsWith("bỏ mẫu") && e.by().equals("hau")), log.toString());
+        assertTrue(log.stream().anyMatch(e -> e.kind() == TeamLog.Kind.PATTERN && e.text().startsWith("bỏ mẫu") && e.by().equals("ha")), log.toString());
         assertTrue(log.stream().anyMatch(e -> e.kind() == TeamLog.Kind.ACCOUNT && e.text().contains("system")), log.toString());
-        assertFalse(TeamLog.unseen(log, 0, "hau", hau.store().config()).isEmpty());
-        assertTrue(TeamLog.unseen(log, Long.MAX_VALUE, "hau", hau.store().config()).isEmpty());
-        hau.store().config().renameByPicOnly = true;
-        assertFalse(hau.store().config().canRename("An Nguyễn", "An Nguyễn"), "PIC locked names");
-        assertTrue(hau.store().config().canRename("hau", "An Nguyễn"));
+        assertFalse(TeamLog.unseen(log, 0, "ha", ha.store().config()).isEmpty());
+        assertTrue(TeamLog.unseen(log, Long.MAX_VALUE, "ha", ha.store().config()).isEmpty());
+        ha.store().config().renameByPicOnly = true;
+        assertFalse(ha.store().config().canRename("An Nguyễn", "An Nguyễn"), "PIC locked names");
+        assertTrue(ha.store().config().canRename("ha", "An Nguyễn"));
         hs.close();
         as.close();
     }

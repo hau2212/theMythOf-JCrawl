@@ -477,7 +477,7 @@ final class ExcelTab {
 
     // ------------------------------------------------------------------ actions
     void load() {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = Ask.fileChooser();
         fc.setFileFilter(new FileNameExtensionFilter("Excel (.xlsx)", "xlsx"));
         if (fc.showOpenDialog(ui.root()) != JFileChooser.APPROVE_OPTION) {
             return;
@@ -488,7 +488,7 @@ final class ExcelTab {
             List<String> sheets = Xlsx.sheetNames(f.toPath());
             int index = 0;
             if (sheets.size() > 1) {
-                Object pick = JOptionPane.showInputDialog(Ui.ownerWindow(ui.root()), "File có " + sheets.size()
+                Object pick = Ask.showInputDialog(Ui.ownerWindow(ui.root()), "File có " + sheets.size()
                         + " sheet. Chọn sheet chứa danh sách API:", Text.EXT_NAME, JOptionPane.QUESTION_MESSAGE, null,
                         sheets.toArray(), sheets.get(0));
                 if (pick == null) {
@@ -503,7 +503,7 @@ final class ExcelTab {
             return;
         }
         if (t.size() == 0) {
-            JOptionPane.showMessageDialog(Ui.ownerWindow(ui.root()), "Không tìm thấy dòng API nào. File cần có cột PATH (hoặc URL / Endpoint) "
+            Ask.showMessageDialog(Ui.ownerWindow(ui.root()), "Không tìm thấy dòng API nào. File cần có cột PATH (hoặc URL / Endpoint) "
                     + "chứa đường dẫn bắt đầu bằng '/'.", Text.EXT_NAME, JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -511,7 +511,7 @@ final class ExcelTab {
         long already = Reports.coverage(t, engine.groups()).values().stream().filter(l -> !l.isEmpty()).count();
         engine.log("Đã nạp " + t.size() + " API từ file Excel " + t.source() + " (sheet " + t.sheet() + "); khớp sẵn " + already
                 + " API đã bắt.", null);
-        boolean only = JOptionPane.showConfirmDialog(Ui.ownerWindow(ui.root()), "Đã nạp " + t.size() + " API từ " + t.source() + ".\n" + already
+        boolean only = Ask.showConfirmDialog(Ui.ownerWindow(ui.root()), "Đã nạp " + t.size() + " API từ " + t.source() + ".\n" + already
                 + " API trong danh sách đã được bắt từ trước.\n\nBật chế độ 'Chỉ bắt API có trong danh sách'?\n"
                 + "(Không: vẫn bắt mọi API, danh sách chỉ để theo dõi độ phủ)", Text.EXT_NAME, JOptionPane.YES_NO_OPTION)
                 == JOptionPane.YES_OPTION;
@@ -665,7 +665,7 @@ final class ExcelTab {
         Map<TargetEntry, List<ApiGroup>> cov = Reports.coverage(t, groups);
         long hit = cov.values().stream().filter(l -> !l.isEmpty()).count();
         int total = t.size();
-        int pct = total > 0 ? (int) (hit * 100 / total) : 0;
+        int pct = Text.percent(hit, total);
         double capRatio = total > 0 ? (double) hit / total : 0.0;
         int seen = engine.hits().rowsSeen();
         double seenRatio = total > 0 ? (double) seen / total : 0.0;

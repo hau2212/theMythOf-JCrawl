@@ -118,11 +118,11 @@ public final class SelfCheck {
         }
         if (f.heldForwardViaProxy()) {
             return new Item(ROUTE, Level.WARN,
-                    "\"Gửi lên Server\" trả request về Proxy: Logger++ chỉ thấy nếu tích ghi Proxy.",
+                    "\"Gửi tới site\" trả request về Proxy: Logger++ chỉ thấy nếu tích ghi Proxy.",
                     "Tắt tùy chọn đó ở Cài đặt > Gửi request (Nâng cao) để JCrawl tự gửi qua Burp.");
         }
         return new Item(ROUTE, Level.OK, "JCrawl gửi qua Burp: Logger++ thấy nếu tích ghi Extensions.",
-                "Bấm \"Kiểm tra Logger++\" để gửi thử 1 GET và tìm nó trong Logger++.");
+                "Muốn chắc: gửi lại một API bất kỳ rồi tìm path của nó trong Logger++, cột Tool là Extensions.");
     }
 
     private static Item scope(Facts f) {
@@ -149,12 +149,12 @@ public final class SelfCheck {
         if (f.gatePending() > 0) {
             return new Item(GATE, Level.WARN, f.gatePending() + " request đang chờ duyệt; trình duyệt đợi tối đa "
                     + f.heldWaitMinutes() + " phút rồi JCrawl giữ request lại, không gửi.",
-                    "Mở Hàng chờ duyệt (Ctrl+K) và bấm Gửi lên Server hoặc Hủy (Drop).");
+                    "Mở Hàng chờ duyệt (Ctrl+K) và bấm Gửi tới site hoặc Hủy (Drop).");
         }
         if (f.gateOn()) {
             return new Item(GATE, Level.OK, f.gateSentence(), "Chờ duyệt tối đa " + f.heldWaitMinutes() + " phút.");
         }
-        return new Item(GATE, Level.OK, "Chặn đang tắt: request đi thẳng lên server.", "");
+        return new Item(GATE, Level.OK, "Chặn đang tắt: request đi thẳng tới site.", "");
     }
 
     private static Item roles(Facts f) {

@@ -27,7 +27,7 @@ public final class ProxyInterceptQueue {
     public static final long DEFAULT_TIMEOUT_MS = 10L * 60L * 1000L; // 10 minutes safety cap
 
     public enum ResolutionKind {
-        FORWARD("Gửi lên Server"),
+        FORWARD("Gửi tới site"),
         /** V_10.4: JCrawl sends it itself outside Burp (Logger++ does not log the server call); the real response goes back to the browser. */
         FORWARD_QUIET("Gửi riêng (không qua Logger++)"),
         HOLD_AND_SPOOF("Lưu vào bảng & Giữ (200 ảo)"),

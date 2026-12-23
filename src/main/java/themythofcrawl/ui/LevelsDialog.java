@@ -12,7 +12,6 @@ import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JDialog;
 import javax.swing.JList;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
@@ -55,7 +54,7 @@ final class LevelsDialog {
             }
         });
         Runnable add = () -> {
-            Object v = JOptionPane.showInputDialog(Ui.ownerWindow(d), "Tên cấp mới (thêm sau cấp đang chọn):", "nhánh_mới");
+            Object v = Ask.showInputDialog(Ui.ownerWindow(d), "Tên cấp mới (thêm sau cấp đang chọn):", "nhánh_mới");
             if (v != null && !v.toString().isBlank()) {
                 int i = list.getSelectedIndex();
                 model.add(i < 0 ? model.size() : i + 1, v.toString().trim());
@@ -64,7 +63,7 @@ final class LevelsDialog {
         Runnable edit = () -> {
             int i = list.getSelectedIndex();
             if (i >= 0) {
-                Object v = JOptionPane.showInputDialog(Ui.ownerWindow(d), "Sửa tên cấp " + (i + 1) + ":", model.get(i));
+                Object v = Ask.showInputDialog(Ui.ownerWindow(d), "Sửa tên cấp " + (i + 1) + ":", model.get(i));
                 if (v != null && !v.toString().isBlank()) {
                     model.set(i, v.toString().trim());
                 }

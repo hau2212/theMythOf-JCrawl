@@ -57,7 +57,12 @@ final class ServerTab {
     private final JComboBox<String> reconFilter = new JComboBox<>(new String[] {"Tất cả", "Chỉ có trên server", "Chưa lên server",
         "Lệch", "Khớp"});
     private final Table todo = new Table("Việc", "Method", "Path", "Chi tiết", "Gợi ý / thao tác");
-    private final Table changes = new Table("Thay đổi", "Method", "Path", "Người đẩy", "Trước", "Sau");
+    private final Table changes = new Table("Thay đổi", "Method", "Path", "Ai", "Lúc", "Trước", "Sau");
+    private final javax.swing.JCheckBox seenToo = new javax.swing.JCheckBox("Hiện cả phần đã xem");
+    private final JLabel changesLbl = Ui.muted(" ");
+    private final javax.swing.JButton seenBtn = Ui.button("Đã xem hết", t -> Icons.check(t.success.text()), () -> svc().markSeen());
+    /** V_16.13 (V1): what the page shows is counted when it is on screen, not on every change behind it. */
+    private boolean stale = true;
     private final javax.swing.JButton pushMissing = Ui.accent("Đẩy API chưa có...", t -> Icons.upload(t.accent.onSolid(), 13), t -> t.accent,
             this::pushMissing);
     private final SearchField search = new SearchField("Tìm path, người, vị trí...", 18);
@@ -108,22 +113,50 @@ final class ServerTab {
         rp.add(MainPanel.scroll(recon.table), BorderLayout.CENTER);
         sub.addTab("Đối chiếu", rp);
         sub.addTab("Cần xử lý", MainPanel.scroll(todo.table));
-        sub.addTab("Thay đổi", MainPanel.scroll(changes.table));
+        JPanel cp = new JPanel(new BorderLayout(0, 4));
+        cp.add(Ui.flow(FlowLayout.LEFT, seenBtn, seenToo, changesLbl), BorderLayout.NORTH);
+        cp.add(MainPanel.scroll(changes.table), BorderLayout.CENTER);
+        seenToo.addActionListener(Ui.safe(e -> reloadChanges()));
+        seenBtn.setToolTipText("Danh sách này cộng dồn cho tới khi bạn bấm đây, lấy round nhiều lần cũng không mất");
+        sub.addTab("Thay đổi", cp);
         panel.add(sub, BorderLayout.CENTER);
         search.onChange(q -> reloadList());
         reconFilter.addActionListener(Ui.safe(e -> reloadRecon()));
         Ui.widths(list.table, 46, 60, 150, 380, 54, 90, 260, 70, 46, 60, 120, 130, 160, 100, 110);
         Ui.widths(recon.table, 140, 60, 150, 380, 120, 120, 150, 260);
         Ui.widths(todo.table, 170, 60, 380, 260, 360);
-        Ui.widths(changes.table, 160, 60, 380, 100, 220, 220);
+        Ui.widths(changes.table, 170, 60, 360, 100, 130, 200, 200);
         Ui.onDoubleClick(list.table, () -> open(list.selected()));
         Ui.onDoubleClick(recon.table, () -> open(recon.selected()));
         Ui.onDoubleClick(todo.table, () -> open(todo.selected()));
         Ui.onDoubleClick(changes.table, () -> open(changes.selected()));
-        svc.addListener(this::reload);
+        svc.addListener(this::changed);
+        panel.addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && panel.isShowing() && stale) {
+                reload();
+            }
+        });
         ui.autoPush.addListener(this::reloadWaiting);
-        reload();
         reloadWaiting();
+    }
+
+    private TrackingService svc() {
+        return svc;
+    }
+
+    boolean isStale() {
+        return stale;
+    }
+
+    int rows() {
+        return list.model.getRowCount();
+    }
+
+    private void changed() {
+        stale = true;
+        if (panel.isShowing()) {
+            reload();
+        }
     }
 
     void reloadWaiting() {
@@ -159,6 +192,19 @@ final class ServerTab {
         void clear() {
             model.setRowCount(0);
             payload.clear();
+        }
+
+        /** All rows at once: one event for the table, not one per row. */
+        void set(List<Object> of, List<Object[]> rows) {
+            java.util.Vector<java.util.Vector<Object>> v = new java.util.Vector<>(rows.size());
+            for (Object[] r : rows) {
+                v.add(new java.util.Vector<>(java.util.Arrays.asList(r)));
+            }
+            payload.clear();
+            payload.addAll(of);
+            model.getDataVector().clear();
+            model.getDataVector().addAll(v);
+            model.fireTableDataChanged();
         }
 
         void add(Object p, Object... cells) {
@@ -238,6 +284,8 @@ final class ServerTab {
     }
 
     void reload() {
+        stale = false;
+        covered = null;
         TrackingConfig c = svc.config();
         int lacking = svc.result() == null ? 0 : svc.result().count(Reconcile.State.MISSING);
         pushMissing.setText(lacking == 0 ? "Đẩy API chưa có" : "Đẩy " + lacking + " API chưa có...");
@@ -253,9 +301,39 @@ final class ServerTab {
         reloadTree();
         reloadRecon();
         reloadTodo();
-        changes.clear();
+        reloadChanges();
+    }
+
+    private void reloadChanges() {
+        int unseen = svc.unseen();
+        int all = svc.changes().size();
+        List<Object[]> rows = new ArrayList<>();
+        List<Object> of = new ArrayList<>();
         for (RoundStore.Change ch : svc.changes()) {
-            changes.add(ch.item(), ch.kind().label, ch.item().method(), ch.item().pathWithQuery(), ch.item().user(), ch.before(), ch.after());
+            if (!ch.seen() || seenToo.isSelected()) {
+                of.add(ch.item());
+                rows.add(new Object[] {ch.kind().label, ch.item().method(), ch.item().pathWithQuery(), ch.by(), when(ch), ch.before(), ch.after()});
+            }
+        }
+        changes.set(of, rows);
+        sub.setTitleAt(CHANGES, unseen == 0 ? "Thay đổi" : "Thay đổi (" + unseen + ")");
+        seenBtn.setEnabled(unseen > 0);
+        seenToo.setText("Hiện cả phần đã xem" + (all > unseen ? " (" + (all - unseen) + ")" : ""));
+        changesLbl.setText(unseen > 0 ? unseen + " thay đổi bạn chưa xem" : all > 0 ? "Bạn đã xem hết" : "Chưa thấy thay đổi nào");
+    }
+
+    static final int CHANGES = 5;
+
+    /** The server's own time in this computer's time zone; when it tells none, when JCrawl saw the change. */
+    static String when(RoundStore.Change ch) {
+        String w = ch.when();
+        if (Text.blank(w)) {
+            return ch.foundMs() <= 0 ? "" : "thấy lúc " + themythofcrawl.project.ProjectStore.time(ch.foundMs());
+        }
+        try {
+            return themythofcrawl.project.ProjectStore.time(java.time.OffsetDateTime.parse(w).toInstant().toEpochMilli());
+        } catch (java.time.DateTimeException e) {
+            return w;
         }
     }
 
@@ -328,14 +406,26 @@ final class ServerTab {
         return sb.toString();
     }
 
+    /** Excel rows the round has, looked up once per reload; null until asked for. */
+    private java.util.Set<Integer> covered;
+
+    /** V_16.13 (V1): the server lines are matched once, not once per Excel row (8.1 s at 2,000 x 500, on Burp's UI thread). */
     private boolean onServer(themythofcrawl.excel.TargetEntry e) {
-        for (ServerItem i : svc.items()) {
-            themythofcrawl.excel.TargetEntry m = ui.engine.targetMatch(i.method(), i.pathWithQuery(), i.host());
-            if (m != null && m.rowNo() == e.rowNo()) {
-                return true;
+        if (covered == null) {
+            covered = covered(svc.items(), ui.engine);
+        }
+        return covered.contains(e.rowNo());
+    }
+
+    static java.util.Set<Integer> covered(List<ServerItem> items, themythofcrawl.app.Engine engine) {
+        java.util.Set<Integer> out = new java.util.HashSet<>();
+        for (ServerItem i : items) {
+            themythofcrawl.excel.TargetEntry m = engine.targetMatch(i.method(), i.pathWithQuery(), i.host());
+            if (m != null) {
+                out.add(m.rowNo());
             }
         }
-        return false;
+        return out;
     }
 
     private void reloadList() {
@@ -488,7 +578,7 @@ final class ServerTab {
             JTextArea ta = new JTextArea(sb.toString(), 18, 90);
             ta.setEditable(false);
             ta.setLineWrap(true);
-            javax.swing.JOptionPane.showMessageDialog(ui.root(), new javax.swing.JScrollPane(ta), "Dòng server (đã chép URL)",
+            Ask.showMessageDialog(ui.root(), new javax.swing.JScrollPane(ta), "Dòng server (đã chép URL)",
                     javax.swing.JOptionPane.PLAIN_MESSAGE);
             return;
         }

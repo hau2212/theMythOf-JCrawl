@@ -143,7 +143,7 @@ final class FamilyTab {
         f.add(Ui.muted("Chọn tài khoản web (tài khoản đăng nhập website) bạn sẽ crawl. Đã có trong danh sách chung thì chọn, đừng tạo mới:"));
         f.add(pick);
         f.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Tên nếu tạo mới:"), name));
-        if (javax.swing.JOptionPane.showConfirmDialog(Ui.ownerWindow(panel), f, "Tài khoản web tiếp theo",
+        if (Ask.showConfirmDialog(Ui.ownerWindow(panel), f, "Tài khoản web tiếp theo",
                 javax.swing.JOptionPane.OK_CANCEL_OPTION) != javax.swing.JOptionPane.OK_OPTION) {
             return;
         }
@@ -224,7 +224,7 @@ final class FamilyTab {
         if (report == null) {
             return;
         }
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = Ask.fileChooser();
         fc.setSelectedFile(new File("jcrawl-bao-cao-tai-khoan.xlsx"));
         if (fc.showSaveDialog(Ui.ownerWindow(panel)) != JFileChooser.APPROVE_OPTION || fc.getSelectedFile() == null) {
             return;

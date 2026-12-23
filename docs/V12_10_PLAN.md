@@ -34,10 +34,10 @@ không gắn header nữa. Cách chống trùng mới, không chạm vào reques
 | `GET /api/tracking/round/{round}/status/` | Đếm item theo trạng thái | Chỉ đọc (`Allow: GET, HEAD, OPTIONS`): `NotFound, NotTarget, Todo, Doing, Done, Pending, Recheck, Reviewed` |
 
 - Item = 1 path (gom mọi lần gọi), có `id`, NAME, NOTE, OWNER, USER, số REQS, trạng thái. Từng lần gọi (do Logger++ đẩy) nằm bên trong item.
-- Trình duyệt vào tracking **qua proxy công ty `10.16.32.14:8080`**: đây là nguyên nhân lỗi chứng chỉ PKIX trong tab Server.
+- Trình duyệt vào tracking **qua proxy công ty `10.0.0.10:8080`**: đây là nguyên nhân lỗi chứng chỉ PKIX trong tab Server.
 
 ### Việc cần làm trước (không cần code)
-1. JCrawl > Server > Cài đặt server...: ô proxy = `10.16.32.14:8080`, bấm **Lấy round ngay**.
+1. JCrawl > Server > Cài đặt server...: ô proxy = `10.0.0.10:8080`, bấm **Lấy round ngay**.
 2. Còn báo PKIX: thêm `-Djavax.net.ssl.trustStoreType=Windows-ROOT` vào file `.vmoptions` của Burp, khởi động lại.
 
 ---

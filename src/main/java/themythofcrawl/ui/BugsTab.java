@@ -395,7 +395,7 @@ final class BugsTab {
             p.add(form, BorderLayout.NORTH);
             p.add(new JLabel("Ghi chú / cách tái hiện:"), BorderLayout.CENTER);
             p.add(new JScrollPane(noteArea), BorderLayout.SOUTH);
-            int ok = JOptionPane.showConfirmDialog(Ui.ownerWindow(ui.root()), p,
+            int ok = Ask.showConfirmDialog(Ui.ownerWindow(ui.root()), p,
                     existing == null ? "Đánh dấu lỗi" : "Sửa lỗi", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (ok != JOptionPane.OK_OPTION) {
                 return false;

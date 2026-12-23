@@ -151,7 +151,7 @@ final class CarryDialogs {
 
     private static JFileChooser chooser(MainPanel ui) {
         String last = ui.uiPrefs.get(PREF_DIR);
-        JFileChooser fc = new JFileChooser(Text.blank(last) ? null : new File(last));
+        JFileChooser fc = Ask.fileChooser(Text.blank(last) ? null : new File(last));
         fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Workspace JCrawl (*" + Pack.EXT + ")", Pack.EXT.substring(1)));
         return fc;
     }

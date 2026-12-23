@@ -332,7 +332,7 @@ Status 2xx chữ thường, 4xx / 5xx chữ đỏ. Kết quả vai trò: ô nh�
 
 Đã biết từ DevTools của bạn: `PATCH .../round/{round}/path/{id}/` body `{"name": ...}` hoặc `{"note": ...}`; item có `owner`, `status`
 (Todo / Doing / Reviewed...), `note`, `es_requests`; `GET .../round/{round}/status/` đếm theo trạng thái. Web vào tracking qua proxy
-công ty `10.16.32.14:8080`.
+công ty `10.0.0.10:8080`.
 
 **Lõi đã làm** (`server/TrackingClient.update` / `status`, `server/NameStyle`, có test `V139ServerCoreTest`):
 chỉ cho `name` / `note` / `owner`, ID item phải là ID trơn, đúng host, không theo chuyển hướng, chỉ HTTPS.

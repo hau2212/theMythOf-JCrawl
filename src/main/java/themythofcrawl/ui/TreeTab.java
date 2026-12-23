@@ -110,7 +110,7 @@ final class TreeTab {
         headerBreadcrumb.onSegmentClick(seg -> tree.selectBranchPath(seg));
 
         JButton sendSelBtn = Ui.solidPrimary("Gửi mục chọn", t -> Icons.send(t.accent.onSolid()));
-        sendSelBtn.setToolTipText("Gửi lên Server các mục đang chọn (gồm cả [Chờ duyệt] và API đã lưu)");
+        sendSelBtn.setToolTipText("Gửi tới site các mục đang chọn (gồm cả [Chờ duyệt] và API đã lưu)");
         sendSelBtn.addActionListener(Ui.safe(e -> sendSelectedItems()));
 
         JButton focusTreeBtn = Ui.secondaryBtn("Tập trung", t -> Icons.focus(t.accent.text(), 13));
@@ -232,17 +232,17 @@ final class TreeTab {
         apiQuickCard.add(Ui.flow(FlowLayout.RIGHT, quickActionBtn, quickComposerBtn), BorderLayout.EAST);
 
         // ---- Card 2: Live HELD_PENDING inline quick-resolve bar (NO popup needed!)
-        JButton heldForwardBtn = Ui.solidPrimary("Gửi Server", t -> Icons.send(t.accent.onSolid(), 12));
+        JButton heldForwardBtn = Ui.solidPrimary("Gửi tới site", t -> Icons.send(t.accent.onSolid(), 12));
         heldForwardBtn.setToolTipText("Gửi ngay request này tới site, kèm mọi chỉnh sửa bên dưới");
         heldForwardBtn.addActionListener(Ui.safe(e -> resolveShownHeld(ResolutionKind.FORWARD)));
 
         JButton heldSaveDraftBtn = Ui.tonalBtn("Lưu nháp",
                 t -> Icons.strategyShield(t.warning.text(), 12), t -> t.warning);
-        heldSaveDraftBtn.setToolTipText("Lưu request vào Cây để xem/gửi sau, không gửi lên Server ngay");
+        heldSaveDraftBtn.setToolTipText("Lưu request vào Cây để xem/gửi sau, không gửi tới site ngay");
         heldSaveDraftBtn.addActionListener(Ui.safe(e -> resolveShownHeld(ResolutionKind.HOLD_AND_SPOOF)));
 
         JButton heldDropBtn = Ui.dangerBtn("Hủy (Drop)", t -> Icons.stop(t.danger.text(), 12));
-        heldDropBtn.setToolTipText("Hủy bỏ request tại Proxy — không gửi lên Server và không lưu");
+        heldDropBtn.setToolTipText("Hủy bỏ request tại Proxy — không gửi tới site và không lưu");
         heldDropBtn.addActionListener(Ui.safe(e -> resolveShownHeld(ResolutionKind.DROP)));
 
         JButton heldFmtBtn = Ui.secondaryBtn("JSON", null);
@@ -478,7 +478,7 @@ final class TreeTab {
         if (forwarded > 0 || note != null) {
             ui.syncHeader();
             tree.rebuild(engine.config().showGhosts);
-            ui.flash(note != null && forwarded <= 1 ? note : "Đã gửi lên Server " + forwarded + " request chờ duyệt"
+            ui.flash(note != null && forwarded <= 1 ? note : "Đã gửi tới site " + forwarded + " request chờ duyệt"
                     + (!groupSel.isEmpty() ? " + " + groupSel.size() + " API" : "") + ".");
         } else if (groupSel.isEmpty()) {
             ui.flash("Hãy chọn ít nhất 1 mục [Chờ duyệt], API hoặc Nhánh trên cây để gửi.");
@@ -706,8 +706,8 @@ final class TreeTab {
         heldMeta.setText(meta);
         heldMeta.setToolTipText(meta);
         inlineCardLayout.show(inlineActionBar, CARD_HELD);
-        reqLabel.setText(" Request [Chờ duyệt #" + pr.id() + " — Chỉnh sửa trực tiếp rồi bấm Gửi Server]  " + pr.url());
-        respLabel.setText(" Response [Chưa gửi lên Server — đang giữ tại Proxy]");
+        reqLabel.setText(" Request [Chờ duyệt #" + pr.id() + " — Chỉnh sửa trực tiếp rồi bấm Gửi tới site]  " + pr.url());
+        respLabel.setText(" Response [Chưa gửi tới site — đang giữ tại Proxy]");
         req.show(pr.service(), pr.originalRequest());
         resp.show(pr.service(), heldPreviewBytes(pr));
         syncQuickButtons();
@@ -722,19 +722,19 @@ final class TreeTab {
         String branch = asciiSafe(pr.branchName());
         String reason = asciiSafe(pr.reason());
         String preview = "HTTP/1.1 000 HELD AT PROXY\r\n"
-                + "X-JCrawl-Status: HELD_PENDING (CHUA GUI LEN server)\r\n"
+                + "X-JCrawl-Status: HELD_PENDING (CHUA GUI TOI site)\r\n"
                 + "X-JCrawl-Branch: " + branch + "\r\n"
                 + (host.isEmpty() ? "" : "X-JCrawl-Host: " + asciiSafe(host) + "\r\n")
                 + "X-JCrawl-Rule: " + reason + "\r\n"
                 + "\r\n"
-                + "[REQUEST DANG DUOC GIU TAI PROXY - CHUA GUI LEN server]\n"
+                + "[REQUEST DANG DUOC GIU TAI PROXY - CHUA GUI TOI site]\n"
                 + "Nhanh dich : " + branch + "\n"
                 + (host.isEmpty() ? "" : "Host       : " + asciiSafe(host) + "\n")
                 + "Ly do chan : " + reason + "\n"
                 + "Thoi diem  : " + pr.timeHms() + "\n\n"
                 + "Thao tac nhanh ngay phia tren:\n"
                 + "  1. Sua truc tiep Raw HTTP ben trai (neu can)\n"
-                + "  2. Bam 'Gui Server' de thuc thi len Server that\n"
+                + "  2. Bam 'Gui toi site' de gui that\n"
                 + "  3. Bam 'Luu nhap' de giu lai tren Cay (khong gui)\n"
                 + "  4. Bam 'Huy (Drop)' de huy bo hoan toan\n";
         return preview.getBytes(StandardCharsets.ISO_8859_1);

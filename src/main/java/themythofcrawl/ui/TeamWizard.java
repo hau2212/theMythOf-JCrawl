@@ -445,7 +445,7 @@ final class TeamWizard {
                         Chọn thư mục trong OneDrive CỦA BẠN (không phải thư mục share của PIC). JCrawl tạo workspace riêng của bạn ở đó:
                         mất máy vẫn còn, và có Excel đầy đủ của cả nhóm tự cập nhật.""",
                 Ui.flow(FlowLayout.LEFT, Ui.bold("Thư mục:"), folder, Ui.button("Chọn...", Icons::folder, "", () -> {
-                    JFileChooser fc = new JFileChooser(ProjectDialogs.suggestOneDrive());
+                    JFileChooser fc = Ask.fileChooser(ProjectDialogs.suggestOneDrive());
                     fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
                     if (fc.showOpenDialog(dlg) == JFileChooser.APPROVE_OPTION) {
                         folder.setText(fc.getSelectedFile().getAbsolutePath());

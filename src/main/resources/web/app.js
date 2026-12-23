@@ -35,6 +35,8 @@
     return s;
   }
   const n0 = (v) => (typeof v === 'number' ? v : 0);
+  // the same rule as Text.percent: 100 only when nothing is missing
+  const share = (part, all) => !(all > 0) || !(part > 0) ? 0 : part >= all ? 100 : Math.max(1, Math.min(99, Math.round(part * 100 / all)));
   const fmt = (v) => n0(v).toLocaleString('vi-VN');
   const has = (q, ...xs) => !q || xs.some((x) => x != null && String(x).toLowerCase().includes(q));
   const badge = (b) => el('span', { class: 'badge t-' + (b && b.tone ? b.tone : 'na'), title: b && b.hint ? b.hint : null, text: b ? b.label : 'Chưa test' });
@@ -180,13 +182,13 @@
     const s = S.sum;
     if (!s) return [el('h1', { text: 'Tổng quan' }), el('p', { class: 'lead', text: 'Đang tải...' })];
     const c = s.counts;
-    const pct = s.excel.rows ? Math.round(s.excel.covered * 100 / s.excel.rows) : 0;
+    const pct = share(s.excel.covered, s.excel.rows);
     return [
       el('div', { class: 'head' }, el('div', { class: 't' }, el('h1', { text: 'Tổng quan' }),
         el('div', { class: 'lead' }, 'Nhánh hiện tại: ', el('b', { text: s.branch }), s.capture ? '. Đang ghi API mới vào nhánh này.' : '. Ghi API đang tắt.'))),
       el('div', { class: 'kpis' },
         kpi(fmt(c.apis), 'API đã ghi', fmt(c.branches) + ' nhánh', '#/api'),
-        kpi(fmt(c.tested) + ' / ' + fmt(c.apis), 'Đã test quyền', c.apis ? Math.round(c.tested * 100 / c.apis) + '% số API' : null, '#/api'),
+        kpi(fmt(c.tested) + ' / ' + fmt(c.apis), 'Đã test quyền', c.apis ? share(c.tested, c.apis) + '% số API' : null, '#/api'),
         kpi(fmt(c.risk), 'Nghi lỗi', 'Vai trò không thấy nhưng gọi được', '#/phan-quyen', c.risk > 0),
         kpi(fmt(c.bad), 'Lỗi quyền', 'Sai với quyền mong đợi', '#/phan-quyen', c.bad > 0),
         kpi(fmt(c.bugs), 'Lỗi mở', 'Đã ghi, chưa đóng', '#/loi', c.bugs > 0),
@@ -393,7 +395,7 @@
         el('div', { class: 'lead', text: 'Mọi việc đang chờ bạn. Request đang chặn được giữ tối đa ' + (d ? d.heldWait : 10) + ' phút.' }))),
       el('h2', { text: 'Đang chặn (' + held.length + ')' }),
       held.length ? heldCards : el('div', { class: 'card' }, empty('Không có request nào đang chặn', 'Khi Chặn: Hỏi trước giữ một request, nó hiện ở đây để bạn Cho qua, Để sau hoặc Hủy.')),
-      el('p', { class: 'note', text: 'Cho qua: gửi lên server qua Burp. Cho qua, không lưu: gửi riêng, Logger++ không thấy. Để sau: giữ trên cây, trả 200 giả cho trình duyệt. Hủy request: không gửi.' }),
+      el('p', { class: 'note', text: 'Cho qua: gửi tới site qua Burp. Cho qua, không lưu: gửi riêng, Logger++ không thấy. Để sau: giữ trên cây, trả 200 giả cho trình duyệt. Hủy request: không gửi.' }),
       el('h2', { text: 'Chờ đẩy (' + push.length + ')' }),
       push.length ? [el('div', { class: 'btns' },
         el('button', { class: 'btn pri', onclick: () => pushDo(push.map((p) => p.id), true) }, 'Đẩy tất cả'),
@@ -429,7 +431,7 @@
     const rows = d ? d.rows : [];
     const t = tabOf('xl', 'miss');
     const list = rows.filter((r) => t === 'all' || (t === 'miss' ? !r.found : r.found)).filter((r) => has(q, r.stt, r.method, r.path, r.position, r.branches));
-    const pct = rows.length ? Math.round(d.covered * 100 / rows.length) : 0;
+    const pct = share(d.covered, rows.length);
     return [el('div', { class: 'page' },
       el('div', { class: 'head' }, el('div', { class: 't' }, el('h1', { text: 'Excel' }),
         el('div', { class: 'lead' }, 'File ', el('b', { text: d ? d.source : '' }), d && d.sheet ? ', sheet ' + d.sheet : ''))),

@@ -79,14 +79,14 @@ final class AutoPushDialog {
         f.row("", capturing, null);
         f.section("Kết nối Elastic (giống ô Elastic Exporter của Logger++)");
         f.row("Giao thức", proto, null);
-        f.row("Địa chỉ", host, "Vd elastic.night-wolf.io");
+        f.row("Địa chỉ", host, "Vd elastic.example.com");
         f.row("Port", port, null);
         f.row("Đăng nhập", auth, null);
-        f.row("Username", user, "Basic: vd haunt60");
+        f.row("Username", user, "Basic: vd an01");
         f.row("API key ID", keyId, "Chỉ khi dùng API key");
         f.row("Mật khẩu / API key", pass, svc.secret.present() ? "Đang có (để trống = giữ nguyên)" : "Chưa có");
         f.row("", sessionOnly, null);
-        f.row("Proxy", proxy, "Vd 10.16.32.14:8080 (proxy công ty). Trống = đi thẳng");
+        f.row("Proxy", proxy, "Vd 10.0.0.10:8080 (proxy công ty). Trống = đi thẳng");
         f.row("Index", new javax.swing.JLabel(svc.index().isEmpty() ? "(chưa có round)" : svc.index() + "  (= round, đổi ở Cài đặt server)"), null);
         JTextArea result = new JTextArea(2, 60);
         result.setEditable(false);
@@ -171,7 +171,7 @@ final class AutoPushDialog {
         }
         JTextArea t = new JTextArea(sb.toString(), Math.min(18, rows.size() + 4), 70);
         t.setEditable(false);
-        int r = javax.swing.JOptionPane.showConfirmDialog(Ui.ownerWindow(ui.root()), new JScrollPane(t), "Đẩy lên server ngay",
+        int r = Ask.showConfirmDialog(Ui.ownerWindow(ui.root()), new JScrollPane(t), "Đẩy lên server ngay",
                 javax.swing.JOptionPane.OK_CANCEL_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE);
         if (r == javax.swing.JOptionPane.OK_OPTION) {
             svc.pushNow(rows);

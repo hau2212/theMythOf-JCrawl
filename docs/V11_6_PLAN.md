@@ -147,7 +147,7 @@ Tab Excel chỉ còn **4 tab con**:
 
 - "Đồng đội (cũ)" và "Phòng LAN" được **ẩn**, chuyển vào Cài đặt → Nâng cao.
 - Dữ liệu Đồng đội cũ được **chuyển sang dự án một lần** (P4), có nút "Nhập dữ liệu Đồng đội cũ".
-- **Trợ giúp nhanh** (P5): mỗi tab có dòng giải thích 1 câu và nút "?" mở hướng dẫn. Từ ngữ thống nhất: *Người làm* (hau, an, bình) ≠ *Tài khoản web* (system, staff).
+- **Trợ giúp nhanh** (P5): mỗi tab có dòng giải thích 1 câu và nút "?" mở hướng dẫn. Từ ngữ thống nhất: *Người làm* (ha, an, bình) ≠ *Tài khoản web* (system, staff).
 
 ---
 

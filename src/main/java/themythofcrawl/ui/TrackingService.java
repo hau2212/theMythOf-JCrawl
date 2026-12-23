@@ -48,6 +48,12 @@ final class TrackingService implements Engine.TrackingGuard {
     private volatile String status = "Chưa cấu hình server tracking";
     private volatile boolean error;
     private volatile long fetchedAt;
+    /** V_16.13 (V6): whether {@link #items} know their note and owner. */
+    private volatile boolean notesKnown = true;
+    /** Goes up whenever the lines shown are replaced, so a slow read of older ones is dropped. */
+    private int shown;
+    /** The client of a configuration; tests put their own here. */
+    java.util.function.Function<TrackingConfig, TrackingClient> clients = TrackingClient::http;
     private volatile boolean busy;
     private final CopyOnWriteArrayList<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -105,14 +111,37 @@ final class TrackingService implements Engine.TrackingGuard {
         return cfg;
     }
 
+    /** The list a line belongs to: this server, this round. Lines and undos of one place never go to another. */
+    static String place(TrackingConfig c) {
+        return c.roundUrl();
+    }
+
+    String place() {
+        return place(cfg);
+    }
+
     void setConfig(TrackingConfig c) {
-        boolean roundChanged = !c.round().equals(cfg.round());
-        cfg = c;
+        boolean otherRound = !c.round().equals(cfg.round());
+        boolean other = !place(c).equals(place());
+        synchronized (this) {
+            cfg = c;
+            if (other) {
+                // V_16.13 (V4): everything said about the old round goes at once
+                shown++;
+                items = List.of();
+                result = null;
+                changes = List.of();
+                statusCounts = Map.of();
+                fetchedAt = 0;
+                error = false;
+                notesKnown = true;
+                confirmations.clear();
+                guard.forget();
+                status = c.ready() ? "Round " + c.round() + ": chưa lấy" : "Chưa cấu hình server tracking";
+            }
+        }
         c.save(prefs(), projectPrefs());
-        if (roundChanged) {
-            items = List.of();
-            result = null;
-            changes = List.of();
+        if (otherRound) {
             loadOffline();
         }
         schedule();
@@ -178,21 +207,49 @@ final class TrackingService implements Engine.TrackingGuard {
         }
     }
 
+    /** The last snapshot of the round, read in the background; dropped when something newer is shown meanwhile. */
     private void loadOffline() {
-        if (!cfg.ready()) {
-            return;
-        }
-        Path ws = workspace();
+        TrackingConfig c = cfg;
+        Path ws = c.ready() ? workspace() : null;
         if (ws == null) {
             return;
         }
-        List<Path> snaps = RoundStore.list(ws, cfg.round());
-        if (!snaps.isEmpty()) {
-            List<ServerItem> it = RoundStore.read(snaps.get(0));
-            apply(it, false, snaps.size() > 1 ? RoundStore.read(snaps.get(1)) : null);
-            status = "Dữ liệu round " + cfg.round() + " lúc " + snaps.get(0).getFileName().toString().replace(".json", "")
-                    + " (bấm Lấy ngay để cập nhật)";
+        int at;
+        synchronized (this) {
+            at = shown;
         }
+        timer.execute(() -> {
+            try {
+                List<Path> snaps = RoundStore.list(ws, c.round());
+                if (snaps.isEmpty()) {
+                    return;
+                }
+                List<ServerItem> it = RoundStore.read(snaps.get(0));
+                boolean notes = RoundStore.hasNotes(snaps.get(0));
+                List<RoundStore.Change> log = RoundStore.readChanges(ws, c.round());
+                if (log == null) {                                  // written by V_16.12 or older
+                    log = snaps.size() < 2 ? List.of() : RoundStore.diff(RoundStore.read(snaps.get(1)), it,
+                            notes && RoundStore.hasNotes(snaps.get(1)), java.nio.file.Files.getLastModifiedTime(snaps.get(0)).toMillis());
+                }
+                Reconcile.Result r = reconciled(c, it);
+                synchronized (this) {
+                    if (at != shown) {
+                        return;
+                    }
+                    shown++;
+                    items = List.copyOf(it);
+                    notesKnown = notes;
+                    changes = List.copyOf(log);
+                    guard.server(items);
+                    result = r;
+                    status = "Dữ liệu round " + c.round() + " lúc " + snaps.get(0).getFileName().toString().replace(".json", "")
+                            + " (bấm Lấy round ngay để cập nhật)";
+                }
+                fire();
+            } catch (java.io.IOException | RuntimeException e) {
+                ui.engine.log("Không đọc được bản round đã lưu: " + e.getMessage(), null);
+            }
+        });
     }
 
     private Path workspace() {
@@ -224,7 +281,10 @@ final class TrackingService implements Engine.TrackingGuard {
         busy = true;
         timer.execute(() -> {
             try {
-                TrackingClient.Result r = TrackingClient.http(c).fetch(c, tokens.get());
+                TrackingClient.Result r = clients.apply(c).fetch(c, tokens.get());
+                if (!place(c).equals(place())) {
+                    return;                                         // round changed meanwhile
+                }
                 if (!r.ok()) {
                     status = r.error();
                     error = true;
@@ -232,23 +292,27 @@ final class TrackingService implements Engine.TrackingGuard {
                     fire();
                     return;
                 }
-                if (!c.round().equals(cfg.round())) {
-                    return;                                         // round changed meanwhile
-                }
                 if (interactive && !confirmRound(c, r)) {
                     status = "Đã hủy: round " + c.round() + " chưa được xác nhận";
                     error = true;
                     fire();
                     return;
                 }
-                apply(r.items(), true, items);
-                fetchedAt = System.currentTimeMillis();
                 // V_13.9: read-only status counts (Todo / Doing / Reviewed...)
-                TrackingClient.Status st = TrackingClient.http(c).status(c, tokens.get());
-                statusCounts = st.ok() ? st.counts() : Map.of();
-                error = false;
-                status = "Round " + c.round() + ": " + r.items().size() + " API · lấy lúc " + themythofcrawl.project.ProjectStore.time(fetchedAt)
-                        + (r.rejectedOtherRound() > 0 ? " · đã loại " + r.rejectedOtherRound() + " dòng của round khác" : "");
+                TrackingClient.Status st = clients.apply(c).status(c, tokens.get());
+                if (!apply(c, r.items(), true)) {
+                    return;
+                }
+                synchronized (this) {
+                    if (!place(c).equals(place())) {
+                        return;
+                    }
+                    fetchedAt = System.currentTimeMillis();
+                    statusCounts = st.ok() ? st.counts() : Map.of();
+                    error = false;
+                    status = "Round " + c.round() + ": " + r.items().size() + " API · lấy lúc " + themythofcrawl.project.ProjectStore.time(fetchedAt)
+                            + (r.rejectedOtherRound() > 0 ? " · đã loại " + r.rejectedOtherRound() + " dòng của round khác" : "");
+                }
                 ActivityLog.add(ActivityLog.Kind.ENGINE, "Server tracking: " + status, "");
                 fire();
             } catch (RuntimeException e) {
@@ -257,6 +321,9 @@ final class TrackingService implements Engine.TrackingGuard {
                 fire();
             } finally {
                 busy = false;
+                if (!place(c).equals(place())) {
+                    fire();
+                }
             }
         });
     }
@@ -266,8 +333,8 @@ final class TrackingService implements Engine.TrackingGuard {
     static final String PREF_NAME_STYLES = "tmoc.server.nameStyles";
     static final String PREF_NAME_STYLE = "tmoc.server.nameStyle";
 
-    /** One write that can be undone: the values before it. */
-    record Undo(ServerItem item, Map<String, String> before) {
+    /** One write that can be undone: where it went and the values before it. */
+    record Undo(String place, String round, ServerItem item, Map<String, String> before) {
     }
 
     private final java.util.Deque<Undo> undos = new java.util.concurrent.ConcurrentLinkedDeque<>();
@@ -323,65 +390,84 @@ final class TrackingService implements Engine.TrackingGuard {
 
     /**
      * V_13.9: writes name / note / owner of ONE item (the caller asked the user first). Off the EDT: reads the item
-     * again, refuses when someone changed one of these fields since it was shown, PATCHes, logs old -> new, keeps the
-     * old values for "Hoàn tác". {@code done} gets null on success, else the reason (on the EDT).
+     * again, refuses when someone changed one of these fields since it was shown or when it cannot be read, PATCHes, logs
+     * old -> new, keeps the old values for "Hoàn tác". {@code done} gets null on success, else the reason (on the EDT).
+     * {@code at} is the {@link #place()} the item was shown from: a write never goes to another round.
      */
-    void write(ServerItem shown, Map<String, String> fields, boolean undoing, java.util.function.Consumer<String> done) {
-        TrackingConfig c = cfg;
+    void write(String at, ServerItem shown, Map<String, String> fields, Undo undoing, java.util.function.Consumer<String> done) {
         if (!tokens.present()) {
             SwingUtilities.invokeLater(() -> done.accept("Chưa nhập token"));
             return;
         }
         timer.execute(() -> {
-            String err = writeNow(c, shown, fields, undoing);
+            String err = writeNow(at, shown, fields, undoing);
             SwingUtilities.invokeLater(() -> done.accept(err));
         });
     }
 
     /** Blocking; on the tracking thread. */
-    String writeNow(TrackingConfig c, ServerItem shown, Map<String, String> fields, boolean undoing) {
+    String writeNow(String at, ServerItem shown, Map<String, String> fields, Undo undoing) {
         try {
-            TrackingClient client = TrackingClient.http(c);
-            ServerItem now = client.item(c, tokens.get(), shown.id());
-            if (now != null) {
-                for (String k : fields.keySet()) {
-                    if (!field(now, k).equals(field(shown, k))) {
-                        return "Item vừa bị đổi trên server (" + k + ": \"" + field(shown, k) + "\" -> \"" + field(now, k)
-                                + "\"). Lấy lại round rồi thử lại.";
-                    }
+            TrackingConfig c = cfg;
+            if (!place(c).equals(at)) {
+                return MOVED + " (đang mở round " + c.round() + "). Chưa ghi gì.";
+            }
+            TrackingClient client = clients.apply(c);
+            TrackingClient.Read read = client.read(c, tokens.get(), shown.id());
+            ServerItem now = read.item();
+            if (now == null) {
+                return "Chưa ghi gì, vì không đọc lại được dòng này để xem có ai vừa sửa không: " + read.error();
+            }
+            for (String k : fields.keySet()) {
+                if (!field(now, k).equals(field(shown, k))) {
+                    return "Dòng này vừa bị đổi trên server (" + k + ": \"" + field(shown, k) + "\" -> \"" + field(now, k)
+                            + "\"). Lấy lại round rồi thử lại.";
                 }
             }
             Map<String, String> before = new java.util.LinkedHashMap<>();
             for (String k : fields.keySet()) {
-                before.put(k, field(now != null ? now : shown, k));
+                before.put(k, field(now, k));
+            }
+            if (!place().equals(at)) {
+                return MOVED + ". Chưa ghi gì.";
             }
             TrackingClient.Update u = client.update(c, tokens.get(), shown.id(), fields);
             if (!u.ok()) {
                 ui.engine.log("Server tracking: không sửa được " + shown.method() + " " + shown.pathWithQuery() + ": " + u.error(), null);
                 return u.error();
             }
-            if (!undoing) {
-                undos.addFirst(new Undo(u.item() != null ? u.item() : shown, before));
+            if (undoing != null) {
+                undos.remove(undoing);
+            } else {
+                undos.addFirst(new Undo(at, c.round(), u.item() != null ? u.item() : with(now, fields), before));
                 while (undos.size() > 200) {
                     undos.removeLast();
                 }
             }
             StringBuilder sb = new StringBuilder();
             fields.forEach((k, v) -> sb.append(k).append(": \"").append(before.get(k)).append("\" -> \"").append(v).append("\"  "));
-            String line = "Server tracking " + (undoing ? "(hoàn tác) " : "") + "round " + c.round() + ": " + shown.method() + " "
+            String line = "Server tracking " + (undoing != null ? "(hoàn tác) " : "") + "round " + c.round() + ": " + shown.method() + " "
                     + shown.pathWithQuery() + " · " + sb.toString().trim();
             ui.engine.log(line, null);
             ActivityLog.add(ActivityLog.Kind.ENGINE, line, "");
-            if (u.item() != null) {
-                List<ServerItem> next = new java.util.ArrayList<>(items);
-                next.replaceAll(x -> x.id().equals(shown.id()) ? u.item() : x);
-                apply(next, false, null);
-            }
+            ServerItem written = u.item() != null ? u.item() : with(now, fields);
+            List<ServerItem> next = new java.util.ArrayList<>(items);
+            next.replaceAll(x -> x.id().equals(shown.id()) ? written : x);
+            apply(c, next, false);
             fire();
             return null;
         } catch (RuntimeException e) {
             return "Lỗi: " + e.getMessage();
         }
+    }
+
+    /** Start of the reason when the round or the server was changed after the lines were shown. */
+    static final String MOVED = "Round đã đổi từ lúc bạn mở danh sách này";
+
+    static ServerItem with(ServerItem i, Map<String, String> f) {
+        return new ServerItem(i.id(), i.round(), i.method(), i.url(), i.host(), i.port(), i.secure(), i.path(), i.query(), i.statusCode(),
+                i.user(), f.getOrDefault("name", i.name()), i.status(), i.vulnerable(), i.esCount(), i.time(), i.order(), i.updatedAt(),
+                i.updatedBy(), i.hash(), i.history(), i.deleted(), f.getOrDefault("note", i.note()), f.getOrDefault("owner", i.owner()));
     }
 
     static String field(ServerItem i, String k) {
@@ -426,7 +512,7 @@ final class TrackingService implements Engine.TrackingGuard {
         String text = sum + warn + "\n\nĐây có đúng round bạn đang test không?";
         int kind = warn.isEmpty() ? JOptionPane.QUESTION_MESSAGE : JOptionPane.WARNING_MESSAGE;
         try {
-            SwingUtilities.invokeAndWait(() -> ok[0] = JOptionPane.showConfirmDialog(ui.root(), text, "Xác nhận round " + c.round(),
+            SwingUtilities.invokeAndWait(() -> ok[0] = Ask.showConfirmDialog(ui.root(), text, "Xác nhận round " + c.round(),
                     JOptionPane.YES_NO_OPTION, kind)
                     == JOptionPane.YES_OPTION);
         } catch (Exception e) {
@@ -438,23 +524,37 @@ final class TrackingService implements Engine.TrackingGuard {
         return ok[0];
     }
 
-    private void apply(List<ServerItem> fresh, boolean save, List<ServerItem> previous) {
-        if (save) {
-            Path ws = workspace();
-            if (ws != null) {
-                try {
-                    RoundStore.save(ws, cfg.round(), RoundStore.toJson(fresh));
-                } catch (Exception e) {
-                    ui.engine.log("Không lưu được bản round: " + e.getMessage(), null);
-                }
+    /**
+     * Shows these lines of {@code c}'s round; false when another round was chosen meanwhile. {@code fetched}: they come from
+     * the server just now, so they are kept as a snapshot and compared with the ones before.
+     */
+    private boolean apply(TrackingConfig c, List<ServerItem> fresh, boolean fetched) {
+        List<ServerItem> before = items;
+        List<RoundStore.Change> found = !fetched || before.isEmpty() ? List.of()
+                : RoundStore.diff(before, fresh, notesKnown, System.currentTimeMillis());
+        List<RoundStore.Change> log;
+        Reconcile.Result r = reconciled(c, fresh);
+        synchronized (this) {
+            if (!place(c).equals(place())) {
+                return false;
+            }
+            shown++;
+            items = List.copyOf(fresh);
+            notesKnown |= fetched;
+            log = found.isEmpty() ? changes : List.copyOf(RoundStore.add(changes, found, c.myServerUser()));
+            changes = log;
+            guard.server(items);
+            result = r;
+        }
+        Path ws = fetched ? workspace() : null;
+        if (ws != null) {
+            try {
+                RoundStore.save(ws, c.round(), RoundStore.toJson(fresh));
+                RoundStore.saveChanges(ws, c.round(), log);
+            } catch (Exception e) {
+                ui.engine.log("Không lưu được bản round: " + e.getMessage(), null);
             }
         }
-        if (previous != null && !previous.isEmpty()) {
-            changes = RoundStore.diff(previous, fresh);
-        }
-        items = List.copyOf(fresh);
-        guard.server(items);
-        reconcile();
         RoundGuard.Check ch = guard.check(System.currentTimeMillis(), (cfg.loggerDelaySec() + 15) * 1000L);
         for (RoundGuard.Pending p : ch.arrived()) {
             confirmations.put(p.urlKey(), "đã lên server");
@@ -470,11 +570,38 @@ final class TrackingService implements Engine.TrackingGuard {
         if (!ch.arrived().isEmpty() && ch.missing().isEmpty()) {
             SwingUtilities.invokeLater(() -> ui.flash("Đã lên server: " + ch.arrived().size() + " request vừa gửi"));
         }
+        return true;
+    }
+
+    /** V_16.13 (V6): how many changes the user has not looked at. */
+    int unseen() {
+        return (int) changes.stream().filter(x -> !x.seen()).count();
+    }
+
+    /** "Đã xem hết": what is listed now is old news from here on. */
+    void markSeen() {
+        TrackingConfig c = cfg;
+        List<RoundStore.Change> all;
+        synchronized (this) {
+            all = changes.stream().map(RoundStore.Change::asSeen).toList();
+            changes = all;
+        }
+        Path ws = workspace();
+        if (ws != null && c.ready()) {
+            timer.execute(() -> {
+                try {
+                    RoundStore.saveChanges(ws, c.round(), all);
+                } catch (java.io.IOException e) {
+                    ui.engine.log("Không lưu được danh sách thay đổi: " + e.getMessage(), null);
+                }
+            });
+        }
+        fire();
     }
 
     /** Shows these lines without fetching or saving (previews / tests). */
     void loadItems(List<ServerItem> it) {
-        apply(it, false, null);
+        apply(cfg, it, false);
         fetchedAt = System.currentTimeMillis();
         error = false;
         status = "Round " + cfg.round() + ": " + it.size() + " API (dữ liệu mẫu)";
@@ -482,8 +609,19 @@ final class TrackingService implements Engine.TrackingGuard {
     }
 
     void reconcile() {
+        TrackingConfig c = cfg;
+        List<ServerItem> of = items;
+        Reconcile.Result r = reconciled(c, of);
+        synchronized (this) {
+            if (of == items) {
+                result = r;
+            }
+        }
+    }
+
+    private Reconcile.Result reconciled(TrackingConfig c, List<ServerItem> of) {
         Engine e = ui.engine;
-        result = Reconcile.run(cfg.round(), items, new Reconcile.Side() {
+        return Reconcile.run(c.round(), of, new Reconcile.Side() {
             @Override
             public List<ApiGroup> groups() {
                 return e.groups();
@@ -543,6 +681,11 @@ final class TrackingService implements Engine.TrackingGuard {
                     .add(ProjectData.Row.serverOnly(i.id(), i.method(), i.pathWithQuery(), i.host(), branch, note));
         }
         return out;
+    }
+
+    /** Runs after everything the tracking thread was given so far. */
+    void whenIdle(Runnable r) {
+        timer.execute(r);
     }
 
     void close() {

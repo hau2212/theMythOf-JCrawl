@@ -18,7 +18,7 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 4 | Tắt Bắt request, tải lại trang | Không thêm API mới | |
 | 5 | Phân quyền > Vai trò: thêm 1 vai trò với cookie / token của tài khoản test, bật nó. Chọn 1 API GET, `Ctrl+Enter` | Có kết quả theo vai trò (mã HTTP), Ma trận cập nhật. Logger++ thấy các request này (tool Extensions) | |
 | 6 | Bật **Chặn** (Hỏi trước, POST). Trên trình duyệt bấm 1 nút gửi POST | Trình duyệt đợi. Request hiện trong hàng chờ. Tự kiểm tra (mở lại) ghi "1 request đang chờ duyệt" | |
-| 7 | Bấm **Gửi lên Server** cho request đó | Trình duyệt nhận phản hồi. Nhật ký ghi "ĐÃ GỬI LÊN SERVER ... qua Burp". **Logger++ thấy đúng request đó** | |
+| 7 | Bấm **Gửi tới site** cho request đó | Trình duyệt nhận phản hồi. Nhật ký ghi "ĐÃ GỬI TỚI SITE ... qua Burp". **Logger++ thấy đúng request đó** | |
 | 8 | Bỏ host khỏi Target > Scope. Bật Logger++ "In scope items only". Lặp lại bước 6-7 | Trước khi gửi, JCrawl hỏi: Thêm vào Scope rồi gửi / Gửi luôn / Thôi. Chọn "Thêm vào Scope rồi gửi": host trở lại Scope và Logger++ thấy request | |
 | 9 | Lặp lại bước 6, lần này bấm **Hủy (Drop)** | Request không tới server (Logger++ không có, web không đổi) | |
 | 10 | Đặt "Chờ duyệt tối đa" = 1 phút. Lặp lại bước 6 và không bấm gì | Sau 1 phút trình duyệt được trả lời; request được giữ trên cây, KHÔNG gửi tới server | |

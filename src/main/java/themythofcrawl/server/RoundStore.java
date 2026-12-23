@@ -2,8 +2,10 @@ package themythofcrawl.server;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -21,6 +23,7 @@ import themythofcrawl.core.Text;
 public final class RoundStore {
     public static final int KEEP = 20;
     static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+    private static final java.util.regex.Pattern SAME_SECOND = java.util.regex.Pattern.compile("(\\d{8}-\\d{6})-(\\d{1,6})");
 
     private RoundStore() {
     }
@@ -32,17 +35,27 @@ public final class RoundStore {
     public static Path save(Path workspace, String round, String rawJsonArray) throws IOException {
         Path d = dir(workspace, round);
         Files.createDirectories(d);
-        Path f = d.resolve(TS.format(LocalDateTime.now()) + ".json");
-        int n = 2;
-        while (Files.exists(f)) {
-            f = d.resolve(TS.format(LocalDateTime.now()) + "-" + n++ + ".json");
+        String time = TS.format(LocalDateTime.now());
+        // after every other one of this second, also when the first of them were removed already
+        int n = 0;
+        for (Path p : list(workspace, round)) {
+            String o = order(p);
+            n = Math.max(n, o.equals(time) ? 1 : o.startsWith(time + "-") ? Integer.parseInt(o.substring(time.length() + 1)) : 0);
         }
+        Path f = d.resolve(time + (n == 0 ? "" : "-" + (n + 1)) + ".json");
         Files.writeString(f, rawJsonArray, StandardCharsets.UTF_8);
         List<Path> all = list(workspace, round);
         for (int i = KEEP; i < all.size(); i++) {
             Files.deleteIfExists(all.get(i));
         }
         return f;
+    }
+
+    /** "time-2.json" was written after "time.json" in the same second. */
+    private static String order(Path f) {
+        String n = f.getFileName().toString().replace(".json", "");
+        java.util.regex.Matcher m = SAME_SECOND.matcher(n);
+        return m.matches() ? m.group(1) + String.format(java.util.Locale.ROOT, "-%06d", Integer.parseInt(m.group(2))) : n;
     }
 
     /** Snapshots, newest first. */
@@ -57,7 +70,7 @@ public final class RoundStore {
         } catch (IOException ignored) {
             // none
         }
-        out.sort((a, b) -> b.getFileName().toString().compareTo(a.getFileName().toString()));
+        out.sort(java.util.Comparator.comparing(RoundStore::order).reversed());
         return out;
     }
 
@@ -101,15 +114,34 @@ public final class RoundStore {
             m.put("hash", i.hash());
             m.put("history", i.history());
             m.put("deleted", i.deleted());
+            m.put("note", i.note());
+            m.put("owner", i.owner());
             out.add(m);
         }
         return Json.write(out);
     }
 
+    /** Snapshots of V_16.12 and older do not say the note and the owner: not the same as empty ones. */
+    public static boolean hasNotes(Path f) {
+        try (var in = Files.newBufferedReader(f, StandardCharsets.UTF_8)) {
+            char[] start = new char[64 * 1024];
+            int n = 0;
+            for (int k = in.read(start); k > 0; k = in.read(start, n, start.length - n)) {
+                n += k;
+                if (n == start.length) {
+                    break;
+                }
+            }
+            return new String(start, 0, n).contains("\"note\":");
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     /** What changed between two fetches. */
     public enum ChangeKind {
         NEW("API mới"), NAME("Đổi vị trí (name)"), STATUS("Đổi trạng thái"), VULN("Đánh dấu vulnerable"), MORE("Gửi thêm lần"),
-        GONE("Không còn trên server");
+        GONE("Không còn trên server"), NOTE("Đổi ghi chú"), OWNER("Đổi người phụ trách"), UNVULN("Bỏ đánh dấu vulnerable");
 
         public final String label;
 
@@ -118,10 +150,118 @@ public final class RoundStore {
         }
     }
 
-    public record Change(ChangeKind kind, ServerItem item, String before, String after) {
+    /**
+     * V_16.13 (V6): {@code foundMs} is when JCrawl saw it, {@code seen} whether the user has looked at it since.
+     */
+    public record Change(ChangeKind kind, ServerItem item, String before, String after, long foundMs, boolean seen) {
+        /** Who did it, as far as the server tells: who pushed a new line, else who changed the line last. */
+        public String by() {
+            return kind == ChangeKind.GONE ? "" : kind == ChangeKind.NEW || Text.blank(item.updatedBy()) ? item.user() : item.updatedBy();
+        }
+
+        /** When, in the server's words; "" when it does not tell. */
+        public String when() {
+            return kind == ChangeKind.GONE ? "" : kind == ChangeKind.NEW || Text.blank(item.updatedAt()) ? item.time() : item.updatedAt();
+        }
+
+        public Change asSeen() {
+            return seen ? this : new Change(kind, item, before, after, foundMs, true);
+        }
+    }
+
+    /** Lines kept of what the user has seen already; what they have not seen stays. */
+    static final int KEEP_SEEN = 500;
+    static final int KEEP_ALL = 5000;
+
+    /**
+     * V_16.13 (V6): what is new goes on top of what was not looked at yet, so fetching twice loses nothing. "Sent again"
+     * is one line per API. Changes made by {@code me} count as seen.
+     */
+    public static List<Change> add(List<Change> log, List<Change> fresh, String me) {
+        List<Change> out = new ArrayList<>();
+        Map<String, Integer> more = new LinkedHashMap<>();
+        for (Change c : fresh) {
+            Change n = !Text.blank(me) && me.equalsIgnoreCase(c.by()) ? c.asSeen() : c;
+            if (n.kind() == ChangeKind.MORE) {
+                more.put(n.item().id(), out.size());
+            }
+            out.add(n);
+        }
+        int seen = (int) out.stream().filter(Change::seen).count();
+        for (Change c : log) {
+            Integer at = c.kind() == ChangeKind.MORE && !c.seen() ? more.get(c.item().id()) : null;
+            if (at != null) {
+                Change n = out.get(at);
+                out.set(at, new Change(n.kind(), n.item(), c.before(), n.after(), n.foundMs(), false));
+            } else if (out.size() < KEEP_ALL && (!c.seen() || seen++ < KEEP_SEEN)) {
+                out.add(c);
+            }
+        }
+        return out;
+    }
+
+    private static Path log(Path workspace, String round) {
+        return dir(workspace, round).resolve("thay-doi.jsonl");
+    }
+
+    /** null when nothing was kept yet. */
+    @SuppressWarnings("unchecked")
+    public static List<Change> readChanges(Path workspace, String round) {
+        Path f = log(workspace, round);
+        if (!Files.isRegularFile(f)) {
+            return null;
+        }
+        List<Change> out = new ArrayList<>();
+        try {
+            for (String line : Files.readAllLines(f, StandardCharsets.UTF_8)) {
+                try {
+                    if (Json.parse(line) instanceof Map<?, ?> m && m.get("item") instanceof Map<?, ?> i) {
+                        out.add(new Change(ChangeKind.valueOf(String.valueOf(m.get("kind"))), ServerItem.from((Map<String, Object>) i),
+                                Text.nz((String) m.get("before")), Text.nz((String) m.get("after")),
+                                m.get("found") instanceof Number n ? n.longValue() : 0, Boolean.TRUE.equals(m.get("seen"))));
+                    }
+                } catch (RuntimeException ignored) {
+                    // a cut line
+                }
+            }
+        } catch (IOException e) {
+            return null;
+        }
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    public static void saveChanges(Path workspace, String round, List<Change> log) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        for (Change c : log) {
+            Map<String, Object> i = (Map<String, Object>) ((List<Object>) Json.parse(toJson(List.of(c.item())))).get(0);
+            i.remove("history");
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("kind", c.kind().name());
+            m.put("before", c.before());
+            m.put("after", c.after());
+            m.put("found", c.foundMs());
+            m.put("seen", c.seen());
+            m.put("item", i);
+            sb.append(Json.write(m)).append('\n');
+        }
+        Path f = log(workspace, round);
+        Files.createDirectories(f.getParent());
+        Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
+        Files.writeString(tmp, sb, StandardCharsets.UTF_8);
+        try {
+            Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     public static List<Change> diff(List<ServerItem> before, List<ServerItem> after) {
+        return diff(before, after, true, 0);
+    }
+
+    /** {@code notes}: the lines before know their note and owner (see {@link #hasNotes}). */
+    public static List<Change> diff(List<ServerItem> before, List<ServerItem> after, boolean notes, long now) {
         Map<String, ServerItem> old = new LinkedHashMap<>();
         for (ServerItem i : before) {
             old.put(i.id(), i);
@@ -130,24 +270,30 @@ public final class RoundStore {
         for (ServerItem n : after) {
             ServerItem o = old.remove(n.id());
             if (o == null) {
-                out.add(new Change(ChangeKind.NEW, n, "", n.user()));
+                out.add(new Change(ChangeKind.NEW, n, "", n.user(), now, false));
                 continue;
             }
             if (!Text.nz(o.name()).equals(Text.nz(n.name()))) {
-                out.add(new Change(ChangeKind.NAME, n, o.name(), n.name()));
+                out.add(new Change(ChangeKind.NAME, n, o.name(), n.name(), now, false));
             }
             if (!Text.nz(o.status()).equals(Text.nz(n.status()))) {
-                out.add(new Change(ChangeKind.STATUS, n, o.status(), n.status()));
+                out.add(new Change(ChangeKind.STATUS, n, o.status(), n.status(), now, false));
             }
-            if (!o.vulnerable() && n.vulnerable()) {
-                out.add(new Change(ChangeKind.VULN, n, "", "true"));
+            if (notes && !Text.nz(o.note()).equals(Text.nz(n.note()))) {
+                out.add(new Change(ChangeKind.NOTE, n, o.note(), n.note(), now, false));
+            }
+            if (notes && !Text.nz(o.owner()).equals(Text.nz(n.owner()))) {
+                out.add(new Change(ChangeKind.OWNER, n, o.owner(), n.owner(), now, false));
+            }
+            if (o.vulnerable() != n.vulnerable()) {
+                out.add(new Change(n.vulnerable() ? ChangeKind.VULN : ChangeKind.UNVULN, n, "", "", now, false));
             }
             if (n.esCount() > o.esCount()) {
-                out.add(new Change(ChangeKind.MORE, n, String.valueOf(o.esCount()), String.valueOf(n.esCount())));
+                out.add(new Change(ChangeKind.MORE, n, String.valueOf(o.esCount()), String.valueOf(n.esCount()), now, false));
             }
         }
         for (ServerItem gone : old.values()) {
-            out.add(new Change(ChangeKind.GONE, gone, gone.name(), ""));
+            out.add(new Change(ChangeKind.GONE, gone, gone.name(), "", now, false));
         }
         return out;
     }

@@ -104,8 +104,8 @@ public final class ActionPolicy {
     }
 
     public enum ProxyEffect {
-        PASS_NONE("Đi thẳng", "Cho request đi thẳng lên Server bình thường, không chặn hay giả lập"),
-        ALLOW_EXPLICIT("Cho qua luôn (ALLOW)", "Cho phép đi thẳng lên Server ngay lập tức, cắt ngang mọi luật chặn bên dưới"),
+        PASS_NONE("Đi thẳng", "Cho request đi thẳng tới site bình thường, không chặn hay giả lập"),
+        ALLOW_EXPLICIT("Cho qua luôn (ALLOW)", "Cho phép đi thẳng tới site ngay lập tức, cắt ngang mọi luật chặn bên dưới"),
         INTERCEPT_WAIT("Chặn chờ duyệt (Đợi tôi bấm Gửi)", "Dừng request tại Proxy và đưa vào Hàng chờ Chặn để bạn xem/sửa rồi bấm Gửi hoặc Hủy"),
         HOLD_SPOOF("Giữ ở Proxy (Trả 200 ảo)", "Chặn trước khi tới Server, lưu vào Extension và trả 200 ảo về trình duyệt"),
         BLOCK_DROP("Chặn & Drop kết nối", "Chặn và ngắt kết nối ngay tại Proxy, vẫn ghi nhận request vào Extension");

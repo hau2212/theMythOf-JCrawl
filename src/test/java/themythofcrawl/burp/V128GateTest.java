@@ -240,7 +240,7 @@ class V128GateTest {
             assertTrue(spoof.contains("X-JCrawl-Sent: 1") && spoof.startsWith("HTTP/1.1 201"), spoof);
             assertNull(gate.takeSpoof(SVC, post), "a ready answer is used once");
             assertTrue(b.logged("ĐANG GỬI [POST /api/orders]"), b.log.toString());
-            assertTrue(b.logged("ĐÃ GỬI LÊN SERVER [POST /api/orders]") && b.logged("HTTP 201"), b.log.toString());
+            assertTrue(b.logged("ĐÃ GỬI TỚI SITE [POST /api/orders]") && b.logged("HTTP 201"), b.log.toString());
         } finally {
             e.close();
         }
@@ -374,11 +374,11 @@ class V128GateTest {
             assertEquals("drop", chosen.get());
             assertTrue(b.sentLatch.await(5, TimeUnit.SECONDS));
             long deadline = System.currentTimeMillis() + 3000;
-            while (!b.logged("ĐÃ GỬI LÊN SERVER [POST /api/slow]") && System.currentTimeMillis() < deadline) {
+            while (!b.logged("ĐÃ GỬI TỚI SITE [POST /api/slow]") && System.currentTimeMillis() < deadline) {
                 Thread.sleep(20);
             }
             assertTrue(b.logged("Server chưa trả lời [POST /api/slow]"), b.log.toString());
-            assertTrue(b.logged("ĐÃ GỬI LÊN SERVER [POST /api/slow]"), "the late answer is still recorded: " + b.log);
+            assertTrue(b.logged("ĐÃ GỬI TỚI SITE [POST /api/slow]"), "the late answer is still recorded: " + b.log);
         } finally {
             e.close();
         }

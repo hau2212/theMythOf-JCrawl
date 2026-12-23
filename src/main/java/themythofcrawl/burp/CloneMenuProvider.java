@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
 
 import burp.api.montoya.http.message.HttpRequestResponse;
 import burp.api.montoya.ui.contextmenu.ContextMenuEvent;
@@ -93,7 +92,7 @@ final class CloneMenuProvider implements ContextMenuItemsProvider {
         a.addActionListener(e -> engine.submitManual(ms, false, cur.id()));
         JMenuItem b = new JMenuItem(Text.EXT_NAME + ": Clone to NEW Group Path... (" + ms.size() + " message(s))");
         b.addActionListener(e -> {
-            Object name = JOptionPane.showInputDialog(dialogParent.get(),
+            Object name = themythofcrawl.ui.Ask.showInputDialog(dialogParent.get(),
                     "Nhập đường dẫn nhánh (VD: Toppage > menu > button \"Search\"):", cur.name());
             if (name != null && !name.toString().isBlank()) {
                 engine.submitManual(ms, false, engine.startNewBranch(name.toString()).id());

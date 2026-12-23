@@ -126,7 +126,7 @@ public final class ElasticPush {
         });
     }
 
-    /** "10.16.32.14:8080", "http://proxy:3128/", "proxy" (port 8080); blank or unreadable = no proxy. */
+    /** "10.0.0.10:8080", "http://proxy:3128/", "proxy" (port 8080); blank or unreadable = no proxy. */
     static InetSocketAddress proxyAddress(String v) {
         String p = Text.nz(v).trim().replaceAll("^[a-zA-Z]+://", "").replaceAll("/.*$", "");
         if (p.isEmpty()) {

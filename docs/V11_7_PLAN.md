@@ -13,7 +13,7 @@ Trình duyệt ──Proxy──> Burp ──> server web (uat-...frt.vn)
                          │
 JCrawl "Gửi lên Server" ─┤ (từ V_11.6: JCrawl tự gửi qua Burp, tool = Extensions)
                          ▼
-                     Logger++  ──upload──>  tracking.night-wolf.io  (lưu theo round, user = người upload)
+                     Logger++  ──upload──>  tracking.example.com  (lưu theo round, user = người upload)
                                                      │
             GET /api/tracking/round/<ROUND>/path/  <─┘   (Authorization: Token <TOKEN>)
                                                      ▼
@@ -38,7 +38,7 @@ JCrawl "Gửi lên Server" ─┤ (từ V_11.6: JCrawl tự gửi qua Burp, tool
 | `request_log_id` | Lần đẩy đầu tiên | Hiển thị |
 | `time` | Giờ lên server lần đầu (giờ VN, không có múi giờ) | Dòng thời gian, so với giờ JCrawl bắt |
 | `round_order`, `round_order_fraction` | Thứ tự trong round (1, 2, 3…) | Sắp xếp theo đúng thứ tự server |
-| `user` | **Người upload** (tài khoản server: `haunt60` 65 API, `khangvtm2` 55 API). Không phải tài khoản web | Ghép với người làm (hau, an…) |
+| `user` | **Người upload** (tài khoản server: `an01` 65 API, `binh02` 55 API). Không phải tài khoản web | Ghép với người làm (ha, an…) |
 | `name` | **Vị trí / nhánh** do người test gõ trên server (`Home -> Nhập hàng -> …`, `Section "Vắc xin" > tab 2 > …`). 31 dòng còn trống | So với nhánh trên Cây JCrawl |
 | `status` | `Todo` (có thể còn Crawling / Checked / Reviewed theo các trường `crawl_started_by`, `checked_by`, `reviewed_by`) | Hiện tiến độ |
 | `vulnerable` | `true` ở 2 API (do **System** đặt, tức máy quét) | So với lỗi đã đánh dấu trong JCrawl |
@@ -58,12 +58,12 @@ Các điểm quan trọng rút ra:
 
 | Ô | Mặc định / quy tắc |
 |---|---|
-| Địa chỉ server | `https://tracking.night-wolf.io` (chỉ HTTPS) |
+| Địa chỉ server | `https://tracking.example.com` (chỉ HTTPS) |
 | Đường dẫn round | `/api/tracking/round/{round}/path/` (sửa được nếu server đổi) |
 | Kiểu header | `Authorization: Token {token}` (sửa được: Bearer, header khác) |
 | **Token** | Ô mật khẩu, hiện `Token ab12…ef90`. Xem mục 3 |
 | **Round ID** | Chỉ nhận số. Gắn **theo dự án** (cả nhóm cùng round), mỗi workspace có thể ghi đè |
-| Tên server của tôi | Ví dụ `haunt60`, ghép với tên người làm `hau`. PIC có bảng ghép cho cả nhóm |
+| Tên server của tôi | Ví dụ `an01`, ghép với tên người làm `ha`. PIC có bảng ghép cho cả nhóm |
 | Tự làm mới | Tắt / 1 / 2 / 5 / 10 phút (mặc định tắt; bật thì nên 2 phút) |
 | Nút | **Kiểm tra kết nối**, **Lấy round ngay**, **Mở bảng đối chiếu** |
 
@@ -86,7 +86,7 @@ Trên thanh trên cùng có chip **`Round 4902 · 118/120`** (bấm để mở b
 | Lớp bảo vệ | Cách làm |
 |---|---|
 | Nhập | Ô Round chỉ nhận số; hiện 5 round dùng gần đây để chọn, tránh gõ sai |
-| Xác nhận lần đầu | Lần đầu lấy một round mới, JCrawl hiện **tóm tắt** rồi hỏi "Đúng round chưa?": `Round 4902 · 120 API · người upload: haunt60, khangvtm2 · host: uat-vac-gw.frt.vn, uat-lab-gw.frt.vn… · từ 25/11 14:46 đến 27/11 17:22` |
+| Xác nhận lần đầu | Lần đầu lấy một round mới, JCrawl hiện **tóm tắt** rồi hỏi "Đúng round chưa?": `Round 4902 · 120 API · người upload: an01, binh02 · host: uat-vac-gw.frt.vn, uat-lab-gw.frt.vn… · từ 25/11 14:46 đến 27/11 17:22` |
 | Kiểm từng dòng | Dòng nào có `round` ≠ round đã cấu hình thì **loại bỏ và báo lỗi**, không trộn vào |
 | Kiểm host | Nếu host của round **không trùng host nào** JCrawl đã bắt thì cảnh báo: "Round này có vẻ là dự án khác" |
 | Kiểm người | Nếu tên server của bạn không có trong round **và** round đã có hơn 20 API thì cảnh báo nhẹ ("bạn chưa đẩy gì lên round này?") |
@@ -116,7 +116,7 @@ Mỗi kết quả ghép ghi rõ **ghép bằng cách nào** (khớp URL / path /
 | **Khớp** | Hai bên giống nhau | Không cần làm gì |
 
 Phần tổng hợp phía trên bảng:
-- số API theo người upload (`haunt60` 65 · `khangvtm2` 55), theo host, theo status code, theo trạng thái (Todo / Checked…);
+- số API theo người upload (`an01` 65 · `binh02` 55), theo host, theo status code, theo trạng thái (Todo / Checked…);
 - danh sách API `vulnerable`;
 - dòng thời gian theo `round_order`;
 - **"Mới trên server từ lần lấy trước"** (dòng mới, hoặc `updated_at` mới hơn).
@@ -137,8 +137,8 @@ Sau mỗi lần bấm **Gửi lên Server** (kể cả request đang chặn), n�
 ## 6. Làm việc nhóm
 
 - Round ID là cài đặt **dự án**, đồng bộ cho cả nhóm. **Token thì mỗi người tự nhập** (không đồng bộ).
-- Bảng ghép **tên server ↔ người làm** (`haunt60` ↔ `hau`, `khangvtm2` ↔ `khang`) do PIC sửa, đồng bộ cho cả nhóm. Nhờ đó thống kê theo người làm có thêm cột "đã lên server".
-- Tab dự án: mỗi dòng có thêm cột **Server** (`✓ 2 lần · haunt60` / `Chưa lên` / `Chỉ server có`) và bộ lọc tương ứng.
+- Bảng ghép **tên server ↔ người làm** (`an01` ↔ `ha`, `binh02` ↔ `binh`) do PIC sửa, đồng bộ cho cả nhóm. Nhờ đó thống kê theo người làm có thêm cột "đã lên server".
+- Tab dự án: mỗi dòng có thêm cột **Server** (`✓ 2 lần · an01` / `Chưa lên` / `Chỉ server có`) và bộ lọc tương ứng.
 - Chỉ người có token mới lấy round. Có thể bật "Chia sẻ ảnh chụp round cho nhóm": người lấy round gửi bản tóm tắt (không token) lên hub để người khác cũng thấy.
 
 ---
@@ -193,7 +193,7 @@ Sau mỗi lần bấm **Gửi lên Server** (kể cả request đang chặn), n�
 3. Round dùng chung cho **cả dự án** (cả nhóm cùng 1 round) hay **mỗi tài khoản web 1 round**? Mẫu có 2 người trong 1 round nên mình đoán là cả dự án.
 4. `status` trên server có những giá trị nào ngoài `Todo`?
 5. Header đúng là `Authorization: Token <token>` (không phải Bearer)?
-6. Bảng ghép tên: `haunt60` = bạn (hau), còn `khangvtm2` là ai trong nhóm?
+6. Bảng ghép tên: `an01` = bạn (ha), còn `binh02` là ai trong nhóm?
 
 
 ---

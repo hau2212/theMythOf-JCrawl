@@ -74,7 +74,7 @@ final class SendMenus {
             }
             ui.flash("Gửi riêng " + rows + " request (Logger++ không thấy)");
         });
-        quiet.setToolTipText("JCrawl tự gửi thẳng tới server, không qua Burp: Logger / Logger++ không ghi, không đẩy nhầm lên server quản lý");
+        quiet.setToolTipText("JCrawl tự gửi thẳng tới site, không qua Burp: Logger / Logger++ không ghi, không đẩy nhầm lên server theo dõi");
         m.add(quiet);
 
         if (anyAction) {

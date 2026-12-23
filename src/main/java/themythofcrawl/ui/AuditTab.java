@@ -494,7 +494,7 @@ final class AuditTab {
 
     private void addPlace() {
         List<ApiGroup> all = engine.groups();
-        Object raw = javax.swing.JOptionPane.showInputDialog(Ui.ownerWindow(ui.root()),
+        Object raw = Ask.showInputDialog(Ui.ownerWindow(ui.root()),
                 "Endpoint cần giữ chỗ, dạng 'METHOD host /path'\nVD: POST api.example.com /contact/send",
                 "GET " + (all.isEmpty() ? "host" : all.get(0).host()) + " /");
         if (raw == null) {

@@ -246,7 +246,7 @@ public final class ProxyInterceptDialog {
 
         SectionHeader headerInner = new SectionHeader(
                 "Hàng chờ Chặn Proxy chi tiết",
-                "Xem đầy đủ Nhánh đích, Host, Method và chỉnh Raw HTTP trước khi bấm Gửi lên Server. (Mọi request chờ cũng hiện trực tiếp trên Cây!)",
+                "Xem đầy đủ Nhánh đích, Host, Method và chỉnh Raw HTTP trước khi bấm Gửi tới site. (Mọi request chờ cũng hiện trực tiếp trên Cây!)",
                 Ui.flow(FlowLayout.RIGHT, liveStatusPill, pinBtn),
                 null);
         JPanel header = new JPanel(new BorderLayout());
@@ -361,7 +361,7 @@ public final class ProxyInterceptDialog {
                 BorderFactory.createMatteBorder(1, 0, 0, 0, t0.info.border()),
                 BorderFactory.createEmptyBorder(6, 10, 6, 10)));
         WrappedText emptyHintText = WrappedText.body(
-                "Chưa có request nào đang đợi. Bật công tắc đang chặn ở trên (hoặc ghim nhánh/API cần chặn), sau đó thao tác trên trình duyệt (VD: bấm Save) — request sẽ dừng ngay trên Cây và tại bảng này đợi bạn bấm Gửi lên Server.",
+                "Chưa có request nào đang đợi. Bật công tắc đang chặn ở trên (hoặc ghim nhánh/API cần chặn), sau đó thao tác trên trình duyệt (VD: bấm Save) — request sẽ dừng ngay trên Cây và tại bảng này đợi bạn bấm Gửi tới site.",
                 460);
         emptyHintBar.add(emptyHintText, BorderLayout.CENTER);
 
@@ -378,7 +378,7 @@ public final class ProxyInterceptDialog {
 
         // Right: editable raw HTTP request viewer
         JLabel reqMetaLbl = Ui.bold("Chưa chọn request nào trong hàng chờ");
-        JLabel reqSubLbl = Ui.muted("Chọn 1 dòng bên trái để xem hoặc chỉnh sửa header/body trước khi bấm Gửi lên Server.");
+        JLabel reqSubLbl = Ui.muted("Chọn 1 dòng bên trái để xem hoặc chỉnh sửa header/body trước khi bấm Gửi tới site.");
         JButton fmtJsonBtn = Ui.secondaryBtn("Format JSON", Icons::codeBraces, null);
         fmtJsonBtn.setEnabled(false);
         JButton resetRawBtn = Ui.secondaryBtn("Khôi phục gốc", Icons::undo, null);
@@ -429,10 +429,10 @@ public final class ProxyInterceptDialog {
         final long[] selectedId = {-1L};
         final Map<Long, String> draftEdits = new LinkedHashMap<>();
 
-        JButton forwardBtn = Ui.solidPrimary("Gửi lên server",
+        JButton forwardBtn = Ui.solidPrimary("Gửi tới site",
                 t -> Icons.send(t.accent.onSolid()), null);
         JButton quietBtn = Ui.secondaryBtn("Gửi riêng", t -> Icons.send(t.info.text()));
-        quietBtn.setToolTipText("JCrawl tự gửi thẳng tới server (không qua Burp): Logger++ không ghi lần gửi này; trình duyệt nhận response thật");
+        quietBtn.setToolTipText("JCrawl tự gửi thẳng tới site (không qua Burp): Logger++ không ghi lần gửi này; trình duyệt nhận response thật");
         JButton holdSaveBtn = Ui.tonalBtn("Lưu nháp vào Cây & Giữ",
                 t -> Icons.strategyShield(t.warning.text(), 14), t -> t.warning, null);
         JButton dropBtn = Ui.dangerBtn("Hủy bỏ (Drop)",
@@ -461,8 +461,16 @@ public final class ProxyInterceptDialog {
         JPanel bottomBar = new JPanel(new BorderLayout(8, 0));
         bottomBar.setOpaque(false);
         bottomBar.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, Theme.SPACE_2));
-        bottomBar.add(Ui.flow(FlowLayout.LEFT, forwardBtn, quietBtn, holdSaveBtn, dropBtn, pushDirect), BorderLayout.WEST);
-        bottomBar.add(Ui.flow(FlowLayout.RIGHT, forwardAllBtn, quietAllBtn, dropAllBtn, closeBtn), BorderLayout.EAST);
+        // V_16.13 (B1): two rows, the chosen request above and the whole list below; in one row they lay on each other
+        JPanel oneRow = new JPanel(new BorderLayout(8, 0));
+        oneRow.setOpaque(false);
+        oneRow.add(Ui.flow(FlowLayout.LEFT, forwardBtn, quietBtn, holdSaveBtn, dropBtn), BorderLayout.CENTER);
+        JPanel allRow = new JPanel(new BorderLayout(8, 0));
+        allRow.setOpaque(false);
+        allRow.add(pushDirect, BorderLayout.CENTER);
+        allRow.add(Ui.flow(FlowLayout.RIGHT, forwardAllBtn, quietAllBtn, dropAllBtn, closeBtn), BorderLayout.EAST);
+        bottomBar.add(oneRow, BorderLayout.NORTH);
+        bottomBar.add(allRow, BorderLayout.SOUTH);
         root.add(bottomBar, BorderLayout.SOUTH);
 
         // ------------------------------------------------------------------
@@ -473,7 +481,7 @@ public final class ProxyInterceptDialog {
             if (row < 0 || row >= displayed.size()) {
                 selectedId[0] = -1L;
                 reqMetaLbl.setText("Chưa chọn request nào trong hàng chờ");
-                reqSubLbl.setText("Chọn 1 dòng bên trái để xem hoặc chỉnh sửa header/body trước khi bấm Gửi lên Server.");
+                reqSubLbl.setText("Chọn 1 dòng bên trái để xem hoặc chỉnh sửa header/body trước khi bấm Gửi tới site.");
                 requestEditor.setText("");
                 requestEditor.setEditable(false);
                 fmtJsonBtn.setEnabled(false);

@@ -106,7 +106,7 @@ final class ProxyFlowDiagram extends JComponent {
             g2.setColor(th.fg);
             FontMetrics fm = g2.getFontMetrics();
             String line1 = !on ? "Cổng chặn tắt: mọi request đi thẳng, JCrawl chỉ ghi lại API." : "Sơ đồ cho request khớp phạm vi + method đã chọn.";
-            String line2 = !on ? "" : "Request không khớp phạm vi / method đã chọn: vẫn đi thẳng lên Server như bình thường.";
+            String line2 = !on ? "" : "Request không khớp phạm vi / method đã chọn: vẫn đi thẳng tới site như bình thường.";
             int ty = top + bh + th.scaled(40);
             drawWrapped(g2, fm, line1, th.scaled(16), ty, w - th.scaled(32));
             g2.setColor(th.muted);

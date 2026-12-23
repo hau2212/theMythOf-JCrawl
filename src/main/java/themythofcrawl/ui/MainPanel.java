@@ -236,8 +236,9 @@ public final class MainPanel {
         engine.log("Danh sách đẩy: thêm " + a.added() + " request" + (a.duplicates() > 0 ? ", " + a.duplicates() + " đã có sẵn" : "")
                 + (a.overLimit() > 0 ? ", " + a.overLimit() + " vượt giới hạn " + themythofcrawl.core.PushList.MAX : "")
                 + " (tổng " + pushList.size() + "). Không gửi gì tới web.", null);
-        flash("Danh sách đẩy: +" + a.added() + (a.duplicates() > 0 ? " (" + a.duplicates() + " đã có)" : "")
-                + " · tổng " + pushList.size() + ". Mở: Dự án > Đẩy lên server");
+        // V_16.13 (O1.4): the notice opens the page itself, no menu path to remember
+        toastPane.showUndoToast("Danh sách đẩy: +" + a.added() + (a.duplicates() > 0 ? " (" + a.duplicates() + " đã có)" : "")
+                + ", tổng " + pushList.size(), "Mở", this::openPushList);
     }
 
     public int pushListSize() {
@@ -958,7 +959,7 @@ public final class MainPanel {
                 settings.load();
             }
             flash(on ? "Đã bật cổng chặn: " + engine.proxyGate().sentence()
-                    : "Đã tắt chặn — mọi request đi thẳng lên Server");
+                    : "Đã tắt chặn — mọi request đi thẳng tới site");
         });
 
         actionControlBar = new JPanel() {
@@ -1140,7 +1141,7 @@ public final class MainPanel {
         quietChip.setAlignmentY(Component.CENTER_ALIGNMENT);
         quietChip.setPadding(1, 7, 1, 7);
         quietChip.setVisible(false);
-        quietChip.setToolTipText("Mọi lần gửi của JCrawl đang đi thẳng tới server, ngoài Burp: Logger / Logger++ không ghi. Bấm để tắt Gửi riêng.");
+        quietChip.setToolTipText("Mọi lần gửi của JCrawl đang đi thẳng tới site, ngoài Burp: Logger / Logger++ không ghi. Bấm để tắt Gửi riêng.");
         quietChip.onClick(() -> {
             Config nc = engine.config().copy();
             nc.quietSend = false;
@@ -1826,7 +1827,7 @@ public final class MainPanel {
                 info("Chưa có workspace nào trong " + workspaces.base());
                 return;
             }
-            Object pick = JOptionPane.showInputDialog(Ui.ownerWindow(root), "Mở workspace:", Text.EXT_NAME, JOptionPane.QUESTION_MESSAGE,
+            Object pick = Ask.showInputDialog(Ui.ownerWindow(root), "Mở workspace:", Text.EXT_NAME, JOptionPane.QUESTION_MESSAGE,
                     null, list.stream().map(i -> i.project() + " / " + i.name() + "  (" + i.apis() + " API)").toArray(), null);
             if (pick != null) {
                 Workspaces.Info i = list.stream().filter(x -> (x.project() + " / " + x.name() + "  (" + x.apis() + " API)").equals(pick))
@@ -1843,7 +1844,7 @@ public final class MainPanel {
             }
         }));
         adv.add(Ui.item("Đổi thư mục gốc (nơi tạo theMythOfCrawl_workspace)...", Icons::pin, () -> {
-            JFileChooser fc = new JFileChooser(workspaces.root().toFile());
+            JFileChooser fc = Ask.fileChooser(workspaces.root().toFile());
             fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
             if (fc.showOpenDialog(root) == JFileChooser.APPROVE_OPTION) {
                 workspaces.setRoot(fc.getSelectedFile().toPath());
@@ -1857,7 +1858,7 @@ public final class MainPanel {
                 info("Không có workspace nào khác.");
                 return;
             }
-            Object pick = JOptionPane.showInputDialog(Ui.ownerWindow(root), "Xóa workspace (không xóa được workspace đang mở):", Text.EXT_NAME,
+            Object pick = Ask.showInputDialog(Ui.ownerWindow(root), "Xóa workspace (không xóa được workspace đang mở):", Text.EXT_NAME,
                     JOptionPane.WARNING_MESSAGE, null, list.stream().map(i -> i.project() + " / " + i.name()).toArray(), null);
             if (pick != null) {
                 Workspaces.Info i = list.stream().filter(x -> (x.project() + " / " + x.name()).equals(pick)).findFirst().get();
@@ -1873,7 +1874,7 @@ public final class MainPanel {
 
     /** V_11.6 "Dự án mới": a NEW folder (never inside the open project), its name, the first web account. */
     void newProject() {
-        JFileChooser fc = new JFileChooser(workspaces.root().toFile());
+        JFileChooser fc = Ask.fileChooser(workspaces.root().toFile());
         fc.setDialogTitle("Chọn (hoặc tạo) thư mục cho dự án mới - nên là thư mục trống, có thể nằm trong OneDrive");
         fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         if (fc.showOpenDialog(root) != JFileChooser.APPROVE_OPTION) {
@@ -1922,7 +1923,7 @@ public final class MainPanel {
     }
 
     void openProjectDialog() {
-        JFileChooser fc = new JFileChooser(workspaces.root().toFile());
+        JFileChooser fc = Ask.fileChooser(workspaces.root().toFile());
         fc.setDialogTitle("Chọn thư mục dự án (thư mục có du-an.json / chứa các workspace)");
         fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         if (fc.showOpenDialog(root) == JFileChooser.APPROVE_OPTION) {
@@ -1957,7 +1958,7 @@ public final class MainPanel {
         String cur = engine.workspaceName() + " (" + themythofcrawl.project.ProjectStore.projectDirOf(
                 java.nio.file.Path.of(engine.workspaceLocation())) + ")";
         Object[] opts = {"Tiếp tục dự án này", "Dự án mới...", "Mở dự án khác..."};
-        int r = JOptionPane.showOptionDialog(root, "Project Burp này chưa gắn với dự án JCrawl nào.\nĐang mở tạm workspace lần trước: " + cur
+        int r = Ask.showOptionDialog(root, "Project Burp này chưa gắn với dự án JCrawl nào.\nĐang mở tạm workspace lần trước: " + cur
                 + "\n\nĐây có phải dự án bạn muốn làm tiếp?", Text.EXT_NAME, JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
                 null, opts, opts[0]);
         if (r == 1) {
@@ -2004,7 +2005,7 @@ public final class MainPanel {
                     Workspaces.Info w = found.get(i);
                     labels[i] = w.project() + " / " + w.name() + "  (" + w.apis() + " API)  -  " + w.dir();
                 }
-                Object pick = JOptionPane.showInputDialog(Ui.ownerWindow(root),
+                Object pick = Ask.showInputDialog(Ui.ownerWindow(root),
                         "Tìm thấy " + found.size() + " workspace (nhiều API nhất ở trên). Chọn để mở:", Text.EXT_NAME,
                         JOptionPane.QUESTION_MESSAGE, null, labels, labels[0]);
                 for (int i = 0; i < labels.length; i++) {
@@ -2260,7 +2261,7 @@ public final class MainPanel {
             return null;   // no dialog off the EDT: sent as before, asked again next time
         }
         Object[] opts = {"Thêm vào Scope rồi gửi", "Gửi luôn", "Thôi"};
-        int c = JOptionPane.showOptionDialog(Ui.ownerWindow(root),
+        int c = Ask.showOptionDialog(Ui.ownerWindow(root),
                 "Host " + origin + " KHÔNG nằm trong Target Scope của Burp.\n\n"
                         + "Logger++ đang tích \"In scope items only\" sẽ KHÔNG ghi request này, nên nó cũng không lên server"
                         + " theo dõi qua Logger++.\n\n"
@@ -2274,7 +2275,7 @@ public final class MainPanel {
         };
     }
 
-    /** V_15.12: what the user is told after "Gửi lên Server": which way it went and whether Logger++ can see it. */
+    /** V_15.12: what the user is told after "Gửi tới site": which way it went and whether Logger++ can see it. */
     String heldRouteNote(themythofcrawl.core.ProxyInterceptQueue.PendingRequest pr) {
         String what = pr.method() + " " + Text.shortPath(pr.path(), 40);
         Config c = engine.config();
@@ -2713,7 +2714,7 @@ public final class MainPanel {
         }
         int n = engine.groupsUnder(prefix).size();
         Object[] opts = {"Chỉ xóa Nhánh (Chuyển API lên cấp cha)", "Xóa cả Nhánh lẫn " + n + " API", "Hủy"};
-        int c = JOptionPane.showOptionDialog(Ui.ownerWindow(root), "Bạn muốn xóa nhánh nhánh '" + prefix + "' (" + n + " API bên trong) như thế nào?",
+        int c = Ask.showOptionDialog(Ui.ownerWindow(root), "Bạn muốn xóa nhánh nhánh '" + prefix + "' (" + n + " API bên trong) như thế nào?",
                 Text.EXT_NAME, JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
         if (c == 0 || c == 1) {
             engine.deletePrefix(prefix, c == 1);
@@ -3126,7 +3127,7 @@ public final class MainPanel {
     }
 
     File save(String name, String desc, String... ext) {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = Ask.fileChooser();
         fc.setFileFilter(new FileNameExtensionFilter(desc, ext));
         fc.setSelectedFile(new File(name));
         if (fc.showSaveDialog(root) != JFileChooser.APPROVE_OPTION) {
@@ -3141,7 +3142,7 @@ public final class MainPanel {
 
     // =================================================================== dialogs
     String ask(String question, String initial) {
-        Object v = JOptionPane.showInputDialog(Ui.ownerWindow(root), question, initial);
+        Object v = Ask.showInputDialog(Ui.ownerWindow(root), question, initial);
         return v == null ? null : v.toString();
     }
 
@@ -3153,15 +3154,15 @@ public final class MainPanel {
         if (confirmHook != null) {
             return confirmHook.test(q);
         }
-        return JOptionPane.showConfirmDialog(Ui.ownerWindow(root), q, Text.EXT_NAME, JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
+        return Ask.showConfirmDialog(Ui.ownerWindow(root), q, Text.EXT_NAME, JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
     }
 
     void info(String msg) {
-        JOptionPane.showMessageDialog(Ui.ownerWindow(root), msg, Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
+        Ask.showMessageDialog(Ui.ownerWindow(root), msg, Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
     }
 
     void error(String msg) {
-        JOptionPane.showMessageDialog(Ui.ownerWindow(root), msg, Text.EXT_NAME, JOptionPane.ERROR_MESSAGE);
+        Ask.showMessageDialog(Ui.ownerWindow(root), msg, Text.EXT_NAME, JOptionPane.ERROR_MESSAGE);
     }
 
     static JScrollPane scroll(JComponent c) {

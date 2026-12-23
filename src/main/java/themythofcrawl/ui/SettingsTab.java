@@ -114,12 +114,12 @@ final class SettingsTab {
     private final JTextField threads = new JTextField(6);
     private final JLabel pacing = Ui.muted(" ");
     private final JCheckBox sendOriginal = new JCheckBox("Khi tự gửi: gửi cả tài khoản crawl cùng các vai trò");
-    private final JCheckBox heldPushDirect = new JCheckBox("Gửi lên Server (request đang chặn) xong thì đẩy luôn bản đó lên server theo dõi (không phụ thuộc Logger++)");
-    private final JCheckBox heldViaProxy = new JCheckBox("Chặn chờ duyệt -> Gửi lên Server: trả về Proxy Burp tự gửi (cũ). Tắt = JCrawl tự gửi qua Burp, luôn tới server và Logger++");
-    private final JCheckBox quietSend = new JCheckBox("Gửi riêng: mọi lần gửi của JCrawl đi thẳng tới server, Logger / Logger++ không thấy");
+    private final JCheckBox heldPushDirect = new JCheckBox("Gửi tới site (request đang chặn) xong thì đẩy luôn bản đó lên server theo dõi (không phụ thuộc Logger++)");
+    private final JCheckBox heldViaProxy = new JCheckBox("Chặn chờ duyệt -> Gửi tới site: trả về Proxy Burp tự gửi (cũ). Tắt = JCrawl tự gửi qua Burp, luôn tới site và Logger++");
+    private final JCheckBox quietSend = new JCheckBox("Gửi riêng: mọi lần gửi của JCrawl đi thẳng tới site, Logger / Logger++ không thấy");
     private final JComboBox<String> actionModeBox = new JComboBox<>();
     private final JComboBox<String> lock2xxStrategyBox = new JComboBox<>();
-    private final JCheckBox holdActionProxyChk = new JCheckBox("Giữ lại mọi API thao tác khi crawl (server không đổi)");
+    private final JCheckBox holdActionProxyChk = new JCheckBox("Giữ lại mọi API thao tác khi crawl (site không đổi)");
     private final JCheckBox number = new JCheckBox("Thêm số thứ tự vai trò vào tên tab (01_, 02_ ...) nếu tên chưa có");
     private final JCheckBox branchInTab = new JCheckBox("Gắn mã Nhánh vào tên tab: [F01-G01:POST /v1/...] thay vì [G01:POST /v1/...]");
     private final JTextField pathLen = new JTextField(6);

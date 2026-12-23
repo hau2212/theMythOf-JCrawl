@@ -294,7 +294,8 @@ public final class Theme {
         this.dotNone = mix(surface, fg, 0.35);
 
         Color candMuted = disabledFg != null ? disabledFg : mix(fg, surface, dark ? 0.36 : 0.42);
-        this.muted = ensureContrastAll(candMuted, !dark, 3.3, surface, surfaceAlt, bg);
+        // V_16.13: 4.5:1 like every other text (WCAG AA); 3.3 was the one cause of nearly all the faint text
+        this.muted = ensureContrastAll(candMuted, !dark, 4.5, surface, surfaceAlt, bg);
 
         this.selectionBg = selBg;
         Color uiSelFg = UIManager.getColor("Table.selectionForeground");

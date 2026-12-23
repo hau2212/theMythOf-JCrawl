@@ -35,8 +35,10 @@ import themythofcrawl.core.Text;
 import themythofcrawl.model.NodeTypeCatalog;
 import themythofcrawl.model.NodeTypeCatalog.NodeType;
 import themythofcrawl.model.NodeTypeCatalog.VectorMeta;
+import themythofcrawl.ui.Ask;
 import themythofcrawl.ui.Icons;
 import themythofcrawl.ui.Ui;
+import themythofcrawl.ui.WrapLayout;
 import themythofcrawl.ui.theme.FontManager;
 import themythofcrawl.ui.theme.Theme;
 
@@ -64,7 +66,7 @@ public final class IconPickerPanel extends JPanel {
     private final JPanel modePanel = new JPanel(modeCards);
 
     private final SearchField vectorSearch = new SearchField("Tìm biểu tượng (VD: button, giỏ hàng, bảo mật, api)...", 18);
-    private final JPanel categoryBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+    private final JPanel categoryBar = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
     private final JPanel vectorGrid = new JPanel(new GridLayout(0, 7, 4, 4));
     private final JLabel vectorCountLbl = new JLabel();
     private final JCheckBox boxedChk = new JCheckBox("Đặt trong khung vuông viền sắc nét");
@@ -78,7 +80,7 @@ public final class IconPickerPanel extends JPanel {
     private final JLabel imgStatus = new JLabel("Chưa chọn ảnh (hỗ trợ PNG, JPG, GIF — tự thu gọn 48x48 nhúng trực tiếp)");
     private final JButton clearImgBtn;
 
-    private final JPanel swatchStrip = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+    private final JPanel swatchStrip = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
     private final List<JPanel> swatchCells = new ArrayList<>();
     private final JTextField hexField = new JTextField(8);
     private final JPanel hexPreview;
@@ -248,7 +250,7 @@ public final class IconPickerPanel extends JPanel {
             repaintVectors();
             fireChanged();
         });
-        topBar.add(boxedChk, BorderLayout.EAST);
+        topBar.add(boxedChk, BorderLayout.SOUTH);            // V_16.13 (B4): beside the switch it lay on it
         wrap.add(topBar, BorderLayout.NORTH);
 
         modePanel.setOpaque(false);
@@ -371,7 +373,7 @@ public final class IconPickerPanel extends JPanel {
         imgThumb.setBackground(th.surfaceAlt);
 
         JButton browseBtn = Ui.accent("Chọn ảnh PNG / JPG...", t -> Icons.upload(t.accent.onSolid()), t -> t.accent, () -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = Ask.fileChooser();
             fc.setFileFilter(new FileNameExtensionFilter("Hình ảnh (PNG, JPG, GIF)", "png", "jpg", "jpeg", "gif"));
             if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
                 File f = fc.getSelectedFile();

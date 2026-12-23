@@ -115,7 +115,7 @@ public final class ProxyGate {
         /** "Chặn POST/PUT/PATCH/DELETE tới api.shop.vn/api/orders/* -> Hỏi tôi trước". */
         public String sentence() {
             if (!on) {
-                return "Chặn đang tắt: mọi request đi thẳng lên server như bình thường.";
+                return "Chặn đang tắt: mọi request đi thẳng tới site như bình thường.";
             }
             String ms = methods.isEmpty() ? "mọi method" : String.join("/", ordered(methods));
             String where = switch (scope) {
@@ -124,7 +124,7 @@ public final class ProxyGate {
                 case HOST_PATH -> "tới " + (host.isEmpty() ? "(chưa chọn host)" : host) + (path.isEmpty() ? "/*" : path);
                 case BRANCH -> "khi đang crawl ở nhánh " + (branch.isEmpty() ? "(chưa chọn)" : branch);
             };
-            return "Chặn " + ms + " " + where + " -> " + effect.label + ". Request khác đi thẳng lên Server.";
+            return "Chặn " + ms + " " + where + " -> " + effect.label + ". Request khác đi thẳng tới site.";
         }
 
         /** Missing input that makes the settings unusable, or null. */

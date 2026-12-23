@@ -431,7 +431,7 @@ public final class HistoryReportView extends JPanel {
             int tot = targets.size();
             int hit = Math.min(tot, excelMatched);
             double ratio = (double) hit / tot;
-            int pct = (int) Math.round(ratio * 100.0);
+            int pct = themythofcrawl.core.Text.percent(ratio);
             Function<Theme, Theme.Token> tok = pct >= 80 ? t -> t.success : pct >= 40 ? t -> t.info : t -> t.warning;
             kpiExcel.setMetricToken(tok);
             kpiExcel.setMetric(pct + "%", hit + "/" + tot + " Excel", ratio);
@@ -442,7 +442,7 @@ public final class HistoryReportView extends JPanel {
         if (total <= 0 || part <= 0) {
             return null;
         }
-        return Math.round((part * 100.0) / total) + "%";
+        return themythofcrawl.core.Text.percent(part, total) + "%";
     }
 
     private static BranchEntry buildEntry(int branchId, String path, String created, List<ApiGroup> rows, boolean collapsed) {

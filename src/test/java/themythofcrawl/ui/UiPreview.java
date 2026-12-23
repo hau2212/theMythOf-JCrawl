@@ -423,13 +423,13 @@ public final class UiPreview {
                     }
                     java.util.Map<String, Object> m = V117ServerTest.line("s" + k, "4902", g.method(), "https://" + g.host() + g.path(),
                             g.origResult() != null && g.origResult().status() != null ? g.origResult().status() : 200,
-                            k % 2 == 0 ? "haunt60" : "khangvtm2", k % 4 == 0 ? "" : "Home -> " + g.branch().replace(" > ", " -> "), 1 + k % 3);
+                            k % 2 == 0 ? "an01" : "binh02", k % 4 == 0 ? "" : "Home -> " + g.branch().replace(" > ", " -> "), 1 + k % 3);
                     its.add(themythofcrawl.server.ServerItem.from(m));
                 }
                 its.add(themythofcrawl.server.ServerItem.from(V117ServerTest.line("s90", "4902", "POST",
-                        "https://api.example.test/api/v1/export/report", 200, "khangvtm2", "Toppage > menu > Users", 2)));
+                        "https://api.example.test/api/v1/export/report", 200, "binh02", "Toppage > menu > Users", 2)));
                 its.add(themythofcrawl.server.ServerItem.from(V117ServerTest.line("s91", "4902", "GET",
-                        "https://api.example.test/api/v1/audit-log?page=2", 403, "khangvtm2", "", 1)));
+                        "https://api.example.test/api/v1/audit-log?page=2", 403, "binh02", "", 1)));
                 ui[0].tracking.loadItems(its);
                 for (int i = 0; i < tabs.getTabCount(); i++) {
                     if (tabs.getTitleAt(i).equals("server".equals(only) ? "Server" : "Cây")) {

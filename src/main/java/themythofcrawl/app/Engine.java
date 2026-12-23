@@ -1973,7 +1973,7 @@ public final class Engine {
     }
 
     /**
-     * Đánh giá toàn diện việc chặn request tại Burp Proxy TRƯỚC khi gửi lên Server (V_3.4_beta):
+     * Đánh giá toàn diện việc chặn request tại Burp Proxy TRƯỚC khi gửi tới site (V_3.4_beta):
      * <ol>
      *   <li>Ưu tiên số 1: Sổ cái Chính sách Hợp nhất ({@link ActionPolicyLedger}) theo thứ tự ưu tiên từ trên xuống
      *       (hỗ trợ 5 phạm vi Toàn cục / Method / Nhánh / Path / API cụ thể, cả ALLOW lẫn Chặn).</li>
@@ -2424,7 +2424,7 @@ public final class Engine {
                 || (m.response() != null && "true".equalsIgnoreCase(HttpBytes.header(m.response(), "X-JCrawl-Held")));
         if (isHeld) {
             g.setHeldAtProxy(true);
-            g.setActiveIdNote("Đã chặn ở Proxy (Chưa gửi Server — bấm Gửi thủ công)");
+            g.setActiveIdNote("Đã chặn ở Proxy (Chưa gửi, bấm Gửi để gửi)");
         } else if (m.response() != null) {
             g.setOrigMeta(HttpBytes.statusCode(m.response()), HttpBytes.bodyLength(m.response()));
             actionEngine.harvest(method, path, m.request(), m.response(),
@@ -2531,7 +2531,7 @@ public final class Engine {
             note += " (khớp dòng STT " + target.sttText() + " trong file Excel)";
         }
         if (g.heldAtProxy()) {
-            note += " [Đã chặn ở Proxy - Server giữ nguyên trạng thái cho tới khi bấm Gửi]";
+            note += " [Đã chặn ở Proxy - site giữ nguyên cho tới khi bấm Gửi]";
         }
         if (isTaggedRefresh) {
             note += " [Tag REFRESH]";
@@ -2935,7 +2935,7 @@ public final class Engine {
     public void toggleEndpointProxyHold(ApiGroup g, boolean hold) {
         if (g == null) return;
         actionEngine.setEndpointProxyHold(g.method(), g.path(), hold);
-        g.setActiveIdNote(hold ? "Chặn ở Proxy (Giữ ID Server)" : null);
+        g.setActiveIdNote(hold ? "Chặn ở Proxy (giữ ID trên site)" : null);
         touch(g);
         log((hold ? "Bật" : "Tắt") + " Chặn tại Proxy (Phương pháp 1) cho endpoint " + g.method() + " "
                 + ActionEngine.normalizePathTemplate(g.path()), g.gid());
@@ -2972,7 +2972,7 @@ public final class Engine {
     }
 
     /**
-     * Phương pháp 2 - Cách 1A (INHERIT_200): Kế thừa kết quả 200 OK ban đầu mà không gửi lại ID đã xóa lên Server.
+     * Phương pháp 2 - Cách 1A (INHERIT_200): Kế thừa kết quả 200 OK ban đầu mà không gửi lại ID đã xóa.
      */
     public boolean inheritInitial2xx(ApiGroup g, Collection<RoleResult> targets) {
         if (g == null || !g.hasFirstOkSnapshot()) {
@@ -3003,7 +3003,7 @@ public final class Engine {
         Audit.recalc(g);
         touch(g);
         log("Khóa 2xx (Cách 1A - Kế thừa 200 OK): Đã áp kết quả " + g.firstOkStatus() + " OK ban đầu cho " + rows.size()
-                + " dòng (không gửi lại ID đã xóa lên Server).", g.gid());
+                + " dòng (không gửi lại ID đã xóa).", g.gid());
         return true;
     }
 
@@ -3033,7 +3033,7 @@ public final class Engine {
     }
 
     /**
-     * Phương pháp 3 (LIVE_ID_POOL): Đổi sang một ID cụ thể (từ Giỏ ID sống hoặc do người dùng nhập) rồi Gửi lên Server.
+     * Phương pháp 3 (LIVE_ID_POOL): Đổi sang một ID cụ thể (từ Giỏ ID sống hoặc do người dùng nhập) rồi Gửi tới site.
      */
     public boolean replaceIdAndSend(ApiGroup g, String oldId, String newId, boolean updateApiGroup, Collection<RoleResult> targets) {
         if (g == null || newId == null || newId.isBlank()) {
@@ -3071,7 +3071,7 @@ public final class Engine {
         }
         g.setActiveIdNote("Đổi ID: " + targetOldId + " -> " + newId.trim());
         touch(g);
-        log("Phương pháp 3 (Đổi ID sống): Đã thay ID [" + targetOldId + "] -> [" + newId.trim() + "] cho API #" + g.gid() + " và gửi lên Server.", g.gid());
+        log("Phương pháp 3 (Đổi ID sống): Đã thay ID [" + targetOldId + "] -> [" + newId.trim() + "] cho API #" + g.gid() + " và gửi tới site.", g.gid());
         Collection<RoleResult> rows = (targets == null || targets.isEmpty()) ? defaultTargets(g, true) : targets;
         replayInternal(g, rows, true);
         return true;
@@ -3095,7 +3095,7 @@ public final class Engine {
 
     /**
      * Phương pháp 4 (PRODUCER_RECREATE): Gọi API Tạo mới (Producer POST) lên Server để sinh ID mới,
-     * trích xuất ID vừa tạo, thay vào API hiện tại rồi Gửi lên Server.
+     * trích xuất ID vừa tạo, thay vào API hiện tại rồi Gửi tới site.
      */
     public void sendWithProducer(ApiGroup g, Integer explicitProducerGid, Collection<RoleResult> targets) {
         if (g == null) return;
@@ -3302,7 +3302,7 @@ public final class Engine {
                 actionEngine.harvest(producer.method(), producer.path(), freshProdReq, resp, st, producer.gid());
                 if (createdId != null) {
                     log("Tạo mới rồi gửi: gọi API tạo mới #" + producer.gid() + " " + producer.method() + " " + producer.path()
-                            + " -> Server trả ID mới [" + createdId + "] cho API #" + consumerGid, consumerGid);
+                            + " -> site trả ID mới [" + createdId + "] cho API #" + consumerGid, consumerGid);
                     return createdId;
                 }
             }
@@ -3782,7 +3782,7 @@ public final class Engine {
         if (dispatcher.willRetry(job, status)) {
             synchronized (g) {
                 r.setState(ResultState.RETRY);
-                r.setError("HTTP " + status + " - server giới hạn tốc độ, sẽ tự gửi lại (lần " + (job.retries() + 1) + "/"
+                r.setError("HTTP " + status + " - site giới hạn tốc độ, sẽ tự gửi lại (lần " + (job.retries() + 1) + "/"
                         + config.maxRetries + ")");
             }
         }

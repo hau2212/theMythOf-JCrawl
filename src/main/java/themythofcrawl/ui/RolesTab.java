@@ -1395,7 +1395,7 @@ final class RolesTab {
     }
 
     private void importRoles() {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = Ask.fileChooser();
         fc.setFileFilter(new FileNameExtensionFilter("JSON files", "json"));
         if (fc.showOpenDialog(panel) != JFileChooser.APPROVE_OPTION) {
             return;
@@ -1403,7 +1403,7 @@ final class RolesTab {
         try {
             List<Role> list = Roles.fromJson(Files.readString(fc.getSelectedFile().toPath(), StandardCharsets.UTF_8));
             Object[] opts = {"Thay toàn bộ", "Thêm vào cuối", "Hủy"};
-            int c = JOptionPane.showOptionDialog(Ui.ownerWindow(panel), "Nạp " + list.size() + " Vai trò:", "Import", JOptionPane.DEFAULT_OPTION,
+            int c = Ask.showOptionDialog(Ui.ownerWindow(panel), "Nạp " + list.size() + " Vai trò:", "Import", JOptionPane.DEFAULT_OPTION,
                     JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
             if (c == 0) {
                 engine.roles().setAll(list);
@@ -1449,7 +1449,7 @@ final class RolesTab {
         p.add(f, BorderLayout.NORTH);
         p.add(new JLabel("JWT / Token value (hoặc [REMOVE]):"), BorderLayout.CENTER);
         p.add(new JScrollPane(token), BorderLayout.SOUTH);
-        if (JOptionPane.showConfirmDialog(Ui.ownerWindow(panel), p, "Set JWT / Bearer", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+        if (Ask.showConfirmDialog(Ui.ownerWindow(panel), p, "Set JWT / Bearer", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
             return;
         }
         String t = token.getText().replace("\r", "").replace("\n", "").trim();
@@ -1474,7 +1474,7 @@ final class RolesTab {
         p.add(k);
         p.add(new JLabel("Cookie Value:"));
         p.add(v);
-        if (JOptionPane.showConfirmDialog(Ui.ownerWindow(panel), p, "Set Cookie / Session Key", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+        if (Ask.showConfirmDialog(Ui.ownerWindow(panel), p, "Set Cookie / Session Key", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
             HeaderRule r = HeaderRule.of(k.getText(), v.getText(), "COOKIE_SET");
             if (r != null) {
                 rules.add(r);
@@ -1488,7 +1488,7 @@ final class RolesTab {
         JPanel p = new JPanel(new BorderLayout(4, 4));
         p.add(new JLabel(q), BorderLayout.NORTH);
         p.add(new JScrollPane(area), BorderLayout.CENTER);
-        if (JOptionPane.showConfirmDialog(Ui.ownerWindow(panel), p, cookies ? "Paste Cookies" : "Paste Headers", JOptionPane.OK_CANCEL_OPTION)
+        if (Ask.showConfirmDialog(Ui.ownerWindow(panel), p, cookies ? "Paste Cookies" : "Paste Headers", JOptionPane.OK_CANCEL_OPTION)
                 == JOptionPane.OK_OPTION) {
             for (HeaderRule r : cookies ? Roles.parseBulkCookies(area.getText()) : Roles.parseBulkHeaders(area.getText())) {
                 rules.add(r);

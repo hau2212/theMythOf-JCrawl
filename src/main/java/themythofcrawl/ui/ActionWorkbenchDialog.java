@@ -438,7 +438,7 @@ public final class ActionWorkbenchDialog {
         }));
 
         resetAllBtn.addActionListener(Ui.safe(e -> {
-            int ok = JOptionPane.showConfirmDialog(Ui.ownerWindow(dialogParent),
+            int ok = Ask.showConfirmDialog(Ui.ownerWindow(dialogParent),
                     "Tắt mọi chế độ và luật chặn?\n"
                             + "Luật hiện có được chuyển vào Thùng rác, khôi phục được khi cần.",
                     "Đặt lại", JOptionPane.YES_NO_OPTION);
@@ -699,30 +699,30 @@ public final class ActionWorkbenchDialog {
         });
 
         JButton importCsvBtn = Ui.button("Nhập CSV...", Icons::upload, () -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = Ask.fileChooser();
             fc.setFileFilter(new FileNameExtensionFilter("CSV (*.csv)", "csv"));
             if (fc.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION && fc.getSelectedFile() != null) {
                 try {
                     String csv = Files.readString(fc.getSelectedFile().toPath(), StandardCharsets.UTF_8);
                     int n = engine.actionEngine().importPoolCsv(csv);
                     reloadPool.run();
-                    JOptionPane.showMessageDialog(Ui.ownerWindow(parent), "Đã nạp " + n + " ID từ file CSV.", Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
+                    Ask.showMessageDialog(Ui.ownerWindow(parent), "Đã nạp " + n + " ID từ file CSV.", Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(Ui.ownerWindow(parent), "Không đọc được file CSV: " + ex.getMessage(), Text.EXT_NAME, JOptionPane.ERROR_MESSAGE);
+                    Ask.showMessageDialog(Ui.ownerWindow(parent), "Không đọc được file CSV: " + ex.getMessage(), Text.EXT_NAME, JOptionPane.ERROR_MESSAGE);
                 }
             }
         });
 
         JButton exportCsvBtn = Ui.button("Xuất CSV...", Icons::download, () -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = Ask.fileChooser();
             fc.setSelectedFile(new File("tmoc-live-id-pool.csv"));
             fc.setFileFilter(new FileNameExtensionFilter("CSV (*.csv)", "csv"));
             if (fc.showSaveDialog(parent) == JFileChooser.APPROVE_OPTION && fc.getSelectedFile() != null) {
                 try {
                     Files.writeString(fc.getSelectedFile().toPath(), engine.actionEngine().exportPoolCsv(), StandardCharsets.UTF_8);
-                    JOptionPane.showMessageDialog(Ui.ownerWindow(parent), "Đã xuất Kho ID ra CSV.", Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
+                    Ask.showMessageDialog(Ui.ownerWindow(parent), "Đã xuất Kho ID ra CSV.", Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(Ui.ownerWindow(parent), "Không xuất được file CSV: " + ex.getMessage(), Text.EXT_NAME, JOptionPane.ERROR_MESSAGE);
+                    Ask.showMessageDialog(Ui.ownerWindow(parent), "Không xuất được file CSV: " + ex.getMessage(), Text.EXT_NAME, JOptionPane.ERROR_MESSAGE);
                 }
             }
         });
@@ -938,7 +938,7 @@ public final class ActionWorkbenchDialog {
             engine.actionEngine().registerProducer(ActionEngine.familyKey(focusGroup.path()), prod.gid());
             refreshBanner.run();
             if (onAfterAction != null) onAfterAction.run();
-            JOptionPane.showMessageDialog(Ui.ownerWindow(parent), "Đã liên kết " + Text.apiLabel(prod.gid())
+            Ask.showMessageDialog(Ui.ownerWindow(parent), "Đã liên kết " + Text.apiLabel(prod.gid())
                     + " làm API Tạo Mới cho " + Text.apiLabel(focusGroup.gid()) + ".", Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
         });
         saveLinkBtn.setEnabled(focusGroup != null && !producers.isEmpty());

@@ -487,7 +487,7 @@ final class NodeEditorDialog {
                     BorderFactory.createLineBorder(Theme.current().border, 1),
                     BorderFactory.createEmptyBorder(8, 10, 8, 10)));
 
-            JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+            JPanel top = new JPanel(new WrapLayout(FlowLayout.LEFT, 12, 2));   // V_16.13 (B4): a long name was cut
             top.setOpaque(false);
             JLabel tHead = Ui.muted("Xem trước Cây:");
             JLabel cHead = Ui.muted("Thanh Đích:");

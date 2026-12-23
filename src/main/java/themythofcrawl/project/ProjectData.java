@@ -107,8 +107,8 @@ public final class ProjectData {
         public final Map<String, Long> roles = new java.util.TreeMap<>();
 
         /**
-         * V_11.5: the column is the web account, the parentheses name the people: "Done (an)", "Done (hau, an)",
-         * "Denied (an) 403", "Done (hau) · Xung đột: Denied (an) 403", "Doing (an)", "OOS (hau, đặt tay)",
+         * V_11.5: the column is the web account, the parentheses name the people: "Done (an)", "Done (ha, an)",
+         * "Denied (an) 403", "Done (ha) · Xung đột: Denied (an) 403", "Doing (an)", "OOS (ha, đặt tay)",
          * "Done (khách hàng)", "Missing". Always starts with the status word (Excel COUNTIFS count it).
          */
         public String text(String letter) {

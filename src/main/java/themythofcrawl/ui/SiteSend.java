@@ -80,7 +80,7 @@ final class SiteSend {
         p.add(new JScrollPane(t), java.awt.BorderLayout.CENTER);
         p.add(south, java.awt.BorderLayout.SOUTH);
         Object[] options = {"Gửi tới site", "Thôi"};
-        int c = JOptionPane.showOptionDialog(Ui.ownerWindow(parent), p, "Gửi tới site đang test", JOptionPane.DEFAULT_OPTION,
+        int c = Ask.showOptionDialog(Ui.ownerWindow(parent), p, "Gửi tới site đang test", JOptionPane.DEFAULT_OPTION,
                 JOptionPane.WARNING_MESSAGE, null, options, options[1]);
         return c != 0 ? Answer.CANCEL : keep.isSelected() ? Answer.SEND_AND_REMEMBER : Answer.SEND;
     }

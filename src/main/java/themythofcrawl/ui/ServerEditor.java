@@ -81,6 +81,7 @@ final class ServerEditor {
             ui.flash("Chọn 1 dòng trong bảng server trước.");
             return;
         }
+        String at = ui.tracking.place();                     // V_16.13 (V3): the round these lines are from
         String cur = TrackingService.field(i, field);
         JTextField value = new JTextField(cur, 50);
         JPanel p = new JPanel(new BorderLayout(0, 6));
@@ -112,7 +113,7 @@ final class ServerEditor {
             }
             p.add(Ui.flow(FlowLayout.LEFT, Ui.muted("Lấy tên:"), box), BorderLayout.SOUTH);
         }
-        int r = JOptionPane.showConfirmDialog(Ui.ownerWindow(ui.root()), p, "Sửa " + FIELD_LABEL.get(field) + " trên server",
+        int r = Ask.showConfirmDialog(Ui.ownerWindow(ui.root()), p, "Sửa " + FIELD_LABEL.get(field) + " trên server",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (r != JOptionPane.OK_OPTION) {
             return;
@@ -125,7 +126,7 @@ final class ServerEditor {
         if (!confirm(ui, List.of(i), field, List.of(cur), List.of(next))) {
             return;
         }
-        ui.tracking.write(i, Map.of(field, next), false, err -> ui.flash(err == null
+        ui.tracking.write(at, i, Map.of(field, next), null, err -> ui.flash(err == null
                 ? "Đã đổi " + FIELD_LABEL.get(field) + " trên server: " + Text.shortPath(i.pathWithQuery(), 50)
                 : "Không đổi được: " + err));
     }
@@ -152,7 +153,7 @@ final class ServerEditor {
         JTextArea t = new JTextArea(head + sb, Math.min(24, 4 + items.size() * 3), 70);
         t.setEditable(false);
         t.setLineWrap(true);
-        return JOptionPane.showConfirmDialog(Ui.ownerWindow(ui.root()), new JScrollPane(t), "Xác nhận ghi lên server",
+        return Ask.showConfirmDialog(Ui.ownerWindow(ui.root()), new JScrollPane(t), "Xác nhận ghi lên server",
                 JOptionPane.OK_CANCEL_OPTION, others > 0 ? JOptionPane.WARNING_MESSAGE : JOptionPane.QUESTION_MESSAGE)
                 == JOptionPane.OK_OPTION;
     }
@@ -163,6 +164,7 @@ final class ServerEditor {
             ui.flash("Chọn các dòng trong bảng server trước (hoặc lọc rồi chọn hết).");
             return;
         }
+        String at = ui.tracking.place();
         List<NameStyle> styles = ui.tracking.nameStyles();
         JComboBox<String> box = new JComboBox<>();
         for (NameStyle s : styles) {
@@ -284,7 +286,7 @@ final class ServerEditor {
                         return;
                     }
                     ref[0].dispose();
-                    writeAll(ui, chosen, news);
+                    writeAll(ui, at, chosen, news, ServerEditor::told);
                 })), BorderLayout.SOUTH);
         ref[0] = ProjectDialogs.dialog(ui, "Đặt tên trên server theo nhánh JCrawl",
                 n + " item · round " + ui.tracking.config().round() + " · mặc định: item trống tên và item của bạn", body, 1220, 620);
@@ -300,27 +302,48 @@ final class ServerEditor {
         return 0;
     }
 
-    /** One after another on the tracking thread, a short pause between writes; a summary at the end. */
-    static void writeAll(MainPanel ui, List<ServerItem> items, List<String> names) {
+    /** How a batch ended; {@code left} lines were not tried because the round changed. */
+    record Batch(int total, int done, int left, List<String> errors) {
+    }
+
+    private static void told(MainPanel ui, Batch b) {
+        if (b.left() > 0) {
+            ui.info("Đã dừng: round đổi trong lúc đang ghi.\nĐã ghi " + b.done() + " / " + b.total() + " dòng, còn " + b.left()
+                    + " dòng chưa ghi. Muốn ghi tiếp thì chọn lại round cũ rồi mở lại bảng này.");
+        } else {
+            ui.flash("Đặt tên xong: " + b.done() + " / " + b.total() + (b.errors().isEmpty() ? "" : " · lỗi " + b.errors().size()));
+        }
+        if (!b.errors().isEmpty()) {
+            ui.info("Không đổi được " + b.errors().size() + " dòng:\n"
+                    + String.join("\n", b.errors().subList(0, Math.min(20, b.errors().size()))));
+        }
+    }
+
+    /**
+     * One after another on the tracking thread, a short pause between writes; a summary at the end. V_16.13 (V3): stops as
+     * soon as another round is open, the rest never goes there.
+     */
+    static void writeAll(MainPanel ui, String at, List<ServerItem> items, List<String> names,
+                         java.util.function.BiConsumer<MainPanel, Batch> end) {
         int total = items.size();
         int[] ok = {0};
         List<String> errors = new ArrayList<>();
         Runnable[] step = new Runnable[1];
         int[] k = {0};
         step[0] = () -> {
-            if (k[0] >= total) {
-                ui.flash("Đặt tên xong: " + ok[0] + " / " + total + (errors.isEmpty() ? "" : " · lỗi " + errors.size()));
-                if (!errors.isEmpty()) {
-                    ui.info("Không đổi được " + errors.size() + " item:\n" + String.join("\n", errors.subList(0, Math.min(20, errors.size()))));
-                }
+            boolean moved = !at.equals(ui.tracking.place());
+            if (k[0] >= total || moved) {
+                end.accept(ui, new Batch(total, ok[0], total - k[0], List.copyOf(errors)));
                 return;
             }
             int idx = k[0]++;
             ServerItem i = items.get(idx);
             ui.flash("Đang ghi tên " + (idx + 1) + " / " + total + "...");
-            ui.tracking.write(i, Map.of("name", names.get(idx)), false, err -> {
+            ui.tracking.write(at, i, Map.of("name", names.get(idx)), null, err -> {
                 if (err == null) {
                     ok[0]++;
+                } else if (err.startsWith(TrackingService.MOVED)) {
+                    k[0]--;                                  // not written: it is one of those left
                 } else {
                     errors.add(i.method() + " " + Text.shortPath(i.pathWithQuery(), 60) + ": " + err);
                 }
@@ -340,6 +363,11 @@ final class ServerEditor {
             return;
         }
         TrackingService.Undo u = us.get(0);
+        if (!u.place().equals(ui.tracking.place())) {
+            ui.info("Lần sửa cuối là ở round " + u.round() + ", còn đang mở round " + ui.tracking.config().round()
+                    + ".\nChọn lại round " + u.round() + " rồi hoàn tác.");
+            return;
+        }
         List<String> olds = new ArrayList<>();
         List<String> news = new ArrayList<>();
         for (Map.Entry<String, String> e : u.before().entrySet()) {
@@ -350,7 +378,7 @@ final class ServerEditor {
         if (!confirm(ui, List.of(u.item()), field, olds.subList(0, 1), news.subList(0, 1))) {
             return;
         }
-        ui.tracking.write(u.item(), u.before(), true, err -> ui.flash(err == null ? "Đã hoàn tác trên server." : "Không hoàn tác được: " + err));
+        ui.tracking.write(u.place(), u.item(), u.before(), u, err -> ui.flash(err == null ? "Đã hoàn tác trên server." : "Không hoàn tác được: " + err));
     }
 
     // ------------------------------------------------------------------ name styles
@@ -427,7 +455,7 @@ final class ServerEditor {
         have.setEditable(false);
         p.add(have, BorderLayout.NORTH);
         p.add(f, BorderLayout.CENTER);
-        int r = JOptionPane.showConfirmDialog(Ui.ownerWindow(ui.root()), p, "Thêm kiểu tên", JOptionPane.OK_CANCEL_OPTION,
+        int r = Ask.showConfirmDialog(Ui.ownerWindow(ui.root()), p, "Thêm kiểu tên", JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.PLAIN_MESSAGE);
         if (r == JOptionPane.OK_OPTION && cur[0] != null && !Text.blank(label.getText())) {
             all.removeIf(s -> s.id().equals(cur[0].id()));

@@ -54,9 +54,9 @@ Danh sách giữ 2 giờ hoặc 500 dòng (cũ nhất bị bỏ, ghi Nhật ký)
 
 ### 2.5 Kết nối Elastic
 - Địa chỉ / port / HTTPS / Index (= round đang cấu hình) / kiểu đăng nhập (Basic hoặc API key): **giống ô của Logger++**
-  (vd `elastic.night-wolf.io`, 443, HTTPS, Basic, user `haunt60`).
+  (vd `elastic.example.com`, 443, HTTPS, Basic, user `an01`).
 - Mật khẩu: lưu trên máy (như token) hoặc chỉ phiên này; không ghi ra file / log.
-- Đi qua **proxy công ty** (dùng chung ô proxy của server tracking, vd `10.16.32.14:8080`); lỗi PKIX như mục hướng dẫn.
+- Đi qua **proxy công ty** (dùng chung ô proxy của server tracking, vd `10.0.0.10:8080`); lỗi PKIX như mục hướng dẫn.
 - **Học định dạng**: nút **Kiểm tra** đọc 1 bản ghi mới nhất trong Index (chỉ đọc) để lấy đúng tên trường và kiểu giá trị (thời gian dạng số
   hay chữ) mà Logger++ đang dùng; JCrawl ghi đúng y như vậy. Chưa học được thì dùng định dạng mặc định của Logger++.
 - **Thử 1 request**: chọn 1 request GET vô hại trong Burp history > "Đẩy thử lên server" > lấy round xem có lên không.

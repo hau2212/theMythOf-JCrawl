@@ -226,7 +226,7 @@ final class TagManagerDialog {
                 ui.info("Không thể xóa Tag hệ thống [REFRESH].");
                 return;
             }
-            if (JOptionPane.showConfirmDialog(Ui.ownerWindow(dlg), "Xóa Tag [" + td.id() + "]?", "Xóa Tag", JOptionPane.YES_NO_OPTION)
+            if (Ask.showConfirmDialog(Ui.ownerWindow(dlg), "Xóa Tag [" + td.id() + "]?", "Xóa Tag", JOptionPane.YES_NO_OPTION)
                     == JOptionPane.YES_OPTION) {
                 engine.tagCatalog().remove(td.id());
                 engine.saveTagCatalog();
@@ -236,7 +236,7 @@ final class TagManagerDialog {
             }
         });
         JButton resetTagBtn = Ui.button("Khôi phục mặc định", Icons::undo, () -> {
-            if (JOptionPane.showConfirmDialog(Ui.ownerWindow(dlg), "Khôi phục danh mục Tag về 4 tag mặc định (REFRESH, INIT, POLLING, ACTION-CORE)?",
+            if (Ask.showConfirmDialog(Ui.ownerWindow(dlg), "Khôi phục danh mục Tag về 4 tag mặc định (REFRESH, INIT, POLLING, ACTION-CORE)?",
                     "Khôi phục", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
                 engine.tagCatalog().resetDefaults();
                 engine.saveTagCatalog();

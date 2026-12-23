@@ -300,7 +300,7 @@ final class ProjectTab {
             for (String l : data.letters()) {
                 ProjectData.Stats x = data.stats(l);
                 sb.append(sb.length() == 0 ? "" : "   |   ").append(cfg.accountDisplay(l)).append(": Done ").append(x.done()).append('/')
-                        .append(x.list()).append(" (").append(Math.round(x.coverage() * 100)).append("%) · Missing ").append(x.missing())
+                        .append(x.list()).append(" (").append(themythofcrawl.core.Text.percent(x.coverage())).append("%) · Missing ").append(x.missing())
                         .append(x.qaOpen() > 0 ? " · Q&A chờ " + x.qaOpen() : "");
             }
             stats.setText(sb.length() == 0 ? "Chưa có tài khoản nào" : sb.toString());

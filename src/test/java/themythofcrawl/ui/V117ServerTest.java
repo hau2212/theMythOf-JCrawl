@@ -52,10 +52,10 @@ class V117ServerTest {
 
     static List<Map<String, Object>> round() {
         List<Map<String, Object>> l = new ArrayList<>();
-        l.add(line("i1", "4902", "GET", "https://shop.test/api/users/1", 200, "haunt60", "Home -> Users", 1));
-        l.add(line("i2", "4902", "GET", "https://shop.test/api/search?q=a", 200, "haunt60", "", 2));
-        l.add(line("i3", "4902", "POST", "https://shop.test/api/orders", 403, "khangvtm2", "Section \"Orders\" > button \"Lưu\"", 1));
-        l.add(line("i4", "4902", "GET", "https://other.test/api/x", 200, "khangvtm2", "Home -> Khác", 1));
+        l.add(line("i1", "4902", "GET", "https://shop.test/api/users/1", 200, "an01", "Home -> Users", 1));
+        l.add(line("i2", "4902", "GET", "https://shop.test/api/search?q=a", 200, "an01", "", 2));
+        l.add(line("i3", "4902", "POST", "https://shop.test/api/orders", 403, "binh02", "Section \"Orders\" > button \"Lưu\"", 1));
+        l.add(line("i4", "4902", "GET", "https://other.test/api/x", 200, "binh02", "Home -> Khác", 1));
         l.add(line("i5", "4826", "GET", "https://shop.test/api/leak", 200, "x", "", 1));   // another round: must be dropped
         return l;
     }
@@ -85,7 +85,7 @@ class V117ServerTest {
             List<Map<String, Object>> all = round();
             if (!url.contains("page=2")) {
                 return new TrackingClient.Page(200, Json.write(Map.of("results", all.subList(0, 2),
-                        "next", "https://tracking.night-wolf.io/api/tracking/round/4902/path/?page=2")), "");
+                        "next", cfg().baseUrl() + "/api/tracking/round/4902/path/?page=2")), "");
             }
             return new TrackingClient.Page(200, Json.write(Map.of("results", all.subList(2, 4))), "");
         });
@@ -108,16 +108,16 @@ class V117ServerTest {
         assertFalse(new TrackingClient((u, a, b) -> null).fetch(TrackingConfig.defaults(), "t").ok(), "no round configured");
         TrackingConfig http = new TrackingConfig("http://tracking.test", "", "", "", "1", "", 0, 60, "");
         assertTrue(new TrackingClient((u, a, b) -> null).fetch(http, "t").error().contains("HTTPS"));
-        assertTrue(TrackingClient.summary("4902", r.items(), "haunt60").contains("API của bạn (haunt60): 2"));
+        assertTrue(TrackingClient.summary("4902", r.items(), "an01").contains("API của bạn (an01): 2"));
     }
 
     @Test
     void configTokenAndSnapshots(@TempDir Path dir) {
         Prefs g = Prefs.memory();
         Prefs prj = Prefs.memory();
-        TrackingConfig c = new TrackingConfig("https://tracking.night-wolf.io/", "", "", "", "49 02", "haunt60", 2, 30, "");
+        TrackingConfig c = new TrackingConfig("https://tracking.example.com/", "", "", "", "49 02", "an01", 2, 30, "");
         assertEquals("4902", c.round(), "round: digits only");
-        assertEquals("https://tracking.night-wolf.io/api/tracking/round/4902/path/", c.roundUrl());
+        assertEquals("https://tracking.example.com/api/tracking/round/4902/path/", c.roundUrl());
         c.save(g, prj);
         assertEquals("4902", prj.get(TrackingConfig.PREF_ROUND), "round stored with the Burp project (like Logger++ Index)");
         TrackingConfig back = TrackingConfig.load(g, prj);
@@ -144,7 +144,7 @@ class V117ServerTest {
             assertEquals(items.size(), again.size());
             assertEquals(items.get(1).esCount(), again.get(1).esCount());
             List<ServerItem> later = new ArrayList<>(again);
-            Map<String, Object> m = line("i9", "4902", "GET", "https://shop.test/api/new", 200, "khangvtm2", "", 1);
+            Map<String, Object> m = line("i9", "4902", "GET", "https://shop.test/api/new", 200, "binh02", "", 1);
             later.add(ServerItem.from(m));
             List<RoundStore.Change> ch = RoundStore.diff(again, later);
             assertEquals(RoundStore.ChangeKind.NEW, ch.get(0).kind());
@@ -235,7 +235,7 @@ class V117ServerTest {
             List<String> sheets = Xlsx.sheetNames(f);
             assertEquals("Tổng quan", sheets.get(0));
             assertTrue(sheets.containsAll(List.of(RoundWorkbook.LIST, "Theo người", "Theo nhánh", "Chưa lên server", "Chỉ có trên server",
-                    "Lệch", "Vulnerable", "Cần đặt tên", "Lịch sử", "Thay đổi từ lần trước")), sheets.toString());
+                    "Lệch", "Vulnerable", "Cần đặt tên", "Lịch sử", "Thay đổi")), sheets.toString());
             assertEquals(5, Xlsx.read(f, sheets.indexOf(RoundWorkbook.LIST)).rows().size(), "header + 4 server lines");
         } finally {
             e.close();

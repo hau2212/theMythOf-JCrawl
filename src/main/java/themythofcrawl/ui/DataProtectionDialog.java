@@ -217,7 +217,7 @@ final class DataProtectionDialog {
             engine.applyConfig(c);
             changed.run();
             reload.run();
-            JOptionPane.showMessageDialog(Ui.ownerWindow(parent), "Đã gộp " + n + " cấu hình cũ thành luật. Hành vi chặn giữ nguyên.",
+            Ask.showMessageDialog(Ui.ownerWindow(parent), "Đã gộp " + n + " cấu hình cũ thành luật. Hành vi chặn giữ nguyên.",
                     "Chặn & gửi lại", JOptionPane.INFORMATION_MESSAGE);
         }));
         add.addActionListener(Ui.safe(e -> {
@@ -324,7 +324,7 @@ final class DataProtectionDialog {
         p.add(path);
         p.add(new JLabel("Thì:"));
         p.add(choice);
-        if (JOptionPane.showConfirmDialog(Ui.ownerWindow(parent), p, "Thêm luật bảo vệ dữ liệu", JOptionPane.OK_CANCEL_OPTION,
+        if (Ask.showConfirmDialog(Ui.ownerWindow(parent), p, "Thêm luật bảo vệ dữ liệu", JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
             return null;
         }

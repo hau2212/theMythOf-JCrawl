@@ -10,6 +10,17 @@ import java.util.regex.Pattern;
 
 /** String / HTTP-line helpers shared by capture, matching, labels and exports (no Burp, no Swing). */
 public final class Text {
+    /**
+     * V_16.13 (B6): the one way to say a share: rounded, but 100 only when nothing is missing and 0 only when there is nothing.
+     */
+    public static int percent(long part, long total) {
+        return total <= 0 ? 0 : percent((double) part / total);
+    }
+
+    public static int percent(double ratio) {
+        return !(ratio > 0) ? 0 : ratio >= 1 ? 100 : (int) Math.max(1, Math.min(99, Math.round(ratio * 100)));
+    }
+
     public static final String EXT_NAME = "theMythOf-JCrawl";
 
     private static final Pattern UUID = Pattern.compile(

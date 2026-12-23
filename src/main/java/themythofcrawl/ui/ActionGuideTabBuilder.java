@@ -100,16 +100,16 @@ final class ActionGuideTabBuilder {
                 + "         |\n"
                 + "         v\n"
                 + border + "\n"
-                + boxLine(" Lúc 1 - Khi CRAWL (request đi qua Burp, trước khi tới server)", boxW) + "\n"
+                + boxLine(" Lúc 1 - Khi CRAWL (request đi qua Burp, trước khi tới site)", boxW) + "\n"
                 + boxLine("  - Chờ duyệt: dừng ở Burp, hiện trong Hàng chặn, bạn bấm Gửi mới đi.", boxW) + "\n"
-                + boxLine("  - Giữ lại: trình duyệt nhận 200 giả, server không đổi gì.", boxW) + "\n"
-                + boxLine("  - Cho qua: luật ưu tiên, đi thẳng server (login, telemetry...).", boxW) + "\n"
+                + boxLine("  - Giữ lại: trình duyệt nhận 200 giả, site không đổi gì.", boxW) + "\n"
+                + boxLine("  - Cho qua: luật ưu tiên, đi thẳng tới site (login, telemetry...).", boxW) + "\n"
                 + border + "\n"
                 + "         |\n"
                 + "         v   (API đã lưu vào Cây)\n"
                 + border + "\n"
                 + boxLine(" Lúc 2 - Khi gửi lại (bấm Gửi / test N vai trò)", boxW) + "\n"
-                + boxLine("  - Tắt: gửi y nguyên (đã xóa rồi thì server báo 400 / 404).", boxW) + "\n"
+                + boxLine("  - Tắt: gửi y nguyên (đã xóa rồi thì site báo 400 / 404).", boxW) + "\n"
                 + boxLine("  - Bằng chứng 200: giữ response 200 đầu tiên để báo cáo.", boxW) + "\n"
                 + boxLine("  - Đổi ID: thay ID đã dùng bằng ID còn sống cùng họ API.", boxW) + "\n"
                 + boxLine("  - Tạo trước: gọi API tạo (POST cùng họ) lấy ID mới rồi mới gửi.", boxW) + "\n"
@@ -138,14 +138,14 @@ final class ActionGuideTabBuilder {
 
         modesGrid.add(modeCard("Tắt", "Mặc định", t -> t.neutral,
                 "Không chặn, không đổi ID, không 200 giả.",
-                "Ví dụ: Gửi DELETE /orders/10 lần 1 ra 200, gửi lại lần 2 ra 400/404 đúng thực tế Server."));
+                "Ví dụ: Gửi DELETE /orders/10 lần 1 ra 200, gửi lại lần 2 ra 400/404 đúng như site trả."));
 
         modesGrid.add(modeCard("Chờ duyệt", "Lúc crawl - khuyên dùng", t -> t.danger,
-                "Request từ trình duyệt dừng ngay trên Cây [Chờ duyệt · Chưa gửi]. Bạn sửa xong mới bấm Gửi lên Server.",
+                "Request từ trình duyệt dừng ngay trên Cây [Chờ duyệt · Chưa gửi]. Bạn sửa xong mới bấm Gửi tới site.",
                 "Ví dụ: Bấm nút 'Lưu cấu hình' trên web -> Request hiện trong nhánh Cây -> bạn đổi roleId=1 -> bấm Gửi."));
 
         modesGrid.add(modeCard("Giữ lại", "Lúc crawl - an toàn", t -> t.warning,
-                "Khi bấm Xóa trên UI, trình duyệt nhận 200 OK ảo để không báo lỗi, còn bản ghi trên Server vẫn còn nguyên.",
+                "Khi bấm Xóa trên UI, trình duyệt nhận 200 OK ảo để không báo lỗi, còn bản ghi trên site vẫn còn nguyên.",
                 "Ví dụ: Bạn muốn thu thập API DELETE /users/55 vào bảng nhưng chưa muốn user #55 bị xóa thật ngay lúc crawl."));
 
         modesGrid.add(modeCard("Bằng chứng 200", "Lúc gửi lại - báo cáo", t -> t.info,
@@ -173,7 +173,7 @@ final class ActionGuideTabBuilder {
 
         content.add(playbookCard(
                 "Kịch bản A — Bấm nút trên Web -> Dừng ngay trên Cây đợi tôi chỉnh sửa & gửi",
-                "Bước 1: Bật Chặn chờ duyệt (POST/PUT/PATCH/DELETE). Bước 2: Bấm nút Save/Xóa trên Web. Bước 3: Bấm dòng [Chờ duyệt] ngay dưới nhánh trên Cây, sửa Raw HTTP bên dưới rồi bấm 'Gửi lên Server'.",
+                "Bước 1: Bật Chặn chờ duyệt (POST/PUT/PATCH/DELETE). Bước 2: Bấm nút Save/Xóa trên Web. Bước 3: Bấm dòng [Chờ duyệt] ngay dưới nhánh trên Cây, sửa Raw HTTP bên dưới rồi bấm 'Gửi tới site'.",
                 "Áp dụng mẫu A ngay",
                 t -> t.danger,
                 () -> {
@@ -213,7 +213,7 @@ final class ActionGuideTabBuilder {
         content.add(playbookCard(
                 "Kịch bản C — Đang chặn cả nhánh nhưng muốn 'Cho qua luôn (ALLOW)' 1 API ngoại lệ",
                 "Tạo luật ưu tiên cao nhất: Cho qua cho " + allowTargetDesc
-                        + ". Request khớp API này sẽ đi thẳng lên Server dù luật chặn phía dưới đang bật.",
+                        + ". Request khớp API này sẽ đi thẳng tới site dù luật chặn phía dưới đang bật.",
                 "Tạo luật Cho qua (ALLOW) cho " + Text.shortPath(allowTargetDesc, 26),
                 t -> t.success,
                 () -> {

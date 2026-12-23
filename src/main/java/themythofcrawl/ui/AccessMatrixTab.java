@@ -279,7 +279,7 @@ final class AccessMatrixTab {
                 BorderLayout.CENTER);
         form.add(new JScrollPane(roleList), BorderLayout.SOUTH);
         p.add(form, BorderLayout.CENTER);
-        int ok = JOptionPane.showConfirmDialog(Ui.ownerWindow(panel), p, "Quyền mong đợi theo nhánh", JOptionPane.OK_CANCEL_OPTION,
+        int ok = Ask.showConfirmDialog(Ui.ownerWindow(panel), p, "Quyền mong đợi theo nhánh", JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.PLAIN_MESSAGE);
         if (ok != JOptionPane.OK_OPTION || branchBox.getSelectedItem() == null) {
             return;

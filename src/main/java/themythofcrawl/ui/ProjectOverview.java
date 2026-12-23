@@ -132,7 +132,7 @@ final class ProjectOverview {
         long webAccounts = c.activeAccounts().stream().filter(a -> !a.name().isEmpty() && !a.name().equalsIgnoreCase(a.letter())).count();
         boolean team = ps.sync() != null && ps.sync().hubOn();
         boolean rounds = !st.rounds().isEmpty();
-        todo.add(step(named, "1. Đặt tên của bạn (người làm: hau, an, bình...)", "Đổi tên...", () -> renameDialog(null)));
+        todo.add(step(named, "1. Đặt tên của bạn (người làm: ha, an, bình...)", "Đổi tên...", () -> renameDialog(null)));
         todo.add(step(excel, "2. Tải file Excel chuẩn (danh sách API của dự án)", excel ? "Đổi file..." : "Tải file...",
                 () -> ui.excel.load()));
         todo.add(step(webAccounts > 0, "3. Đặt tên tài khoản web (system, staff, guest...) - " + webAccounts + " tài khoản",
@@ -185,7 +185,7 @@ final class ProjectOverview {
         lp.add(btns);
         add(section("Nhật ký nhóm" + (fresh.isEmpty() ? "" : " (" + fresh.size() + " mới)"), lp));
 
-        add(Ui.muted("Gợi ý: Người làm (hau, an, bình) khác Tài khoản web (system, staff). Ô Excel ghi \"Done (an)\" = an đã crawl bằng tài khoản web của cột đó."));
+        add(Ui.muted("Gợi ý: Người làm (ha, an, bình) khác Tài khoản web (system, staff). Ô Excel ghi \"Done (an)\" = an đã crawl bằng tài khoản web của cột đó."));
         body.revalidate();
         body.repaint();
     }
@@ -240,7 +240,7 @@ final class ProjectOverview {
         }
         javax.swing.JTextArea ta = new javax.swing.JTextArea(sb.length() == 0 ? "(trống)" : sb.toString(), 22, 90);
         ta.setEditable(false);
-        JOptionPane.showMessageDialog(ui.root(), new javax.swing.JScrollPane(ta), "Nhật ký nhóm", JOptionPane.PLAIN_MESSAGE);
+        Ask.showMessageDialog(ui.root(), new javax.swing.JScrollPane(ta), "Nhật ký nhóm", JOptionPane.PLAIN_MESSAGE);
         markSeen();
     }
 
@@ -248,7 +248,7 @@ final class ProjectOverview {
     void renameDialog(String target) {
         ProjectService ps = ui.project;
         String who = Text.blank(target) ? ps.me() : target;
-        Object v = JOptionPane.showInputDialog(ui.root(), (Text.blank(target) ? "Tên của bạn" : "Tên mới cho " + who)
+        Object v = Ask.showInputDialog(ui.root(), (Text.blank(target) ? "Tên của bạn" : "Tên mới cho " + who)
                 + " (người làm, hiện trong ô Done (...) và thống kê; mọi máy trong nhóm tự đổi theo):",
                 "Đổi tên", JOptionPane.QUESTION_MESSAGE, null, null, who);
         if (v == null) {

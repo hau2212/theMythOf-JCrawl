@@ -368,7 +368,7 @@ final class ProjectDialogs {
         f.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Tài khoản:"), acc, Ui.muted("(* = mỗi tài khoản 1 sheet; A, B... = 1 tài khoản)")));
         f.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Bộ lọc:"), flt, Ui.muted("missing:B · done:A · denied:B · diff · only · qa · info · bac · text:abc")));
         f.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Mẫu cột:"), prof));
-        if (javax.swing.JOptionPane.showConfirmDialog(Ui.ownerWindow(ui.root()), f, "Sheet", javax.swing.JOptionPane.OK_CANCEL_OPTION)
+        if (Ask.showConfirmDialog(Ui.ownerWindow(ui.root()), f, "Sheet", javax.swing.JOptionPane.OK_CANCEL_OPTION)
                 != javax.swing.JOptionPane.OK_OPTION) {
             return null;
         }
@@ -646,7 +646,7 @@ final class ProjectDialogs {
         JLabel otherLbl = Ui.muted(file != null ? file.getFileName().toString() : "(bản mới nhất của khách: chia-se/ hoặc file gửi lại)");
         JButton choose = Ui.button("Chọn file khách hàng gửi lại...", Icons::upload, "Khách hàng gửi file qua email: chọn file đó",
                 () -> {
-                    JFileChooser fc = new JFileChooser();
+                    JFileChooser fc = Ask.fileChooser();
                     if (fc.showOpenDialog(Ui.ownerWindow(ui.root())) == JFileChooser.APPROVE_OPTION) {
                         other[0] = fc.getSelectedFile().toPath();
                         otherLbl.setText(other[0].getFileName().toString());
@@ -1177,7 +1177,7 @@ final class ProjectDialogs {
                     JPanel f = new JPanel(new GridLayout(0, 1, 0, 4));
                     f.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Tên:"), name));
                     f.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Tên khác (cách nhau dấu phẩy):"), al));
-                    if (javax.swing.JOptionPane.showConfirmDialog(Ui.ownerWindow(ui.root()), f, a.display(),
+                    if (Ask.showConfirmDialog(Ui.ownerWindow(ui.root()), f, a.display(),
                             javax.swing.JOptionPane.OK_CANCEL_OPTION) == javax.swing.JOptionPane.OK_OPTION) {
                         List<String> list = new ArrayList<>();
                         for (String x : al.getText().split(",")) {
@@ -1204,7 +1204,7 @@ final class ProjectDialogs {
                     if (opts.isEmpty()) {
                         return;
                     }
-                    Object pick = javax.swing.JOptionPane.showInputDialog(Ui.ownerWindow(ui.root()), "Gộp " + a.display() + " vào:",
+                    Object pick = Ask.showInputDialog(Ui.ownerWindow(ui.root()), "Gộp " + a.display() + " vào:",
                             "Gộp tài khoản web", javax.swing.JOptionPane.QUESTION_MESSAGE, null, opts.toArray(), opts.get(0));
                     if (pick == null) {
                         return;
@@ -1256,7 +1256,7 @@ final class ProjectDialogs {
     static void moveProject(MainPanel ui) {
         ProjectService ps = ui.project;
         Path from = ps.store().dir();
-        JFileChooser fc = new JFileChooser(suggestOneDrive());
+        JFileChooser fc = Ask.fileChooser(suggestOneDrive());
         fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         fc.setDialogTitle("Chọn thư mục OneDrive (hoặc thư mục khác) để chuyển dự án tới");
         if (fc.showOpenDialog(Ui.ownerWindow(ui.root())) != JFileChooser.APPROVE_OPTION || fc.getSelectedFile() == null) {

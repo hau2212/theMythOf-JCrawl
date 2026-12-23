@@ -43,7 +43,7 @@ final class Inbox {
     Inbox(MainPanel ui) {
         this.ui = ui;
         Engine e = ui.engine;
-        kinds.add(new Kind("Chờ duyệt (Cổng chặn)", "Request đang bị giữ ở Proxy chờ bạn: gửi lên server, gửi riêng, giữ lại hoặc hủy",
+        kinds.add(new Kind("Chờ duyệt (Cổng chặn)", "Request đang bị giữ ở Proxy chờ bạn: gửi tới site, gửi riêng, giữ lại hoặc hủy",
                 t -> Icons.hourglass(t.danger.text(), 16), () -> e.proxyQueue().pendingCount(), "Mở hàng chờ",
                 () -> ProxyInterceptDialog.showFloating(ui)));
         kinds.add(new Kind("API mới chờ xếp chỗ", "API vừa bắt chưa được xác nhận vị trí trên cây",

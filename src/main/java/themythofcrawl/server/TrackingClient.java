@@ -189,27 +189,59 @@ public final class TrackingClient {
     }
 
     /** V_13.9: reads ONE item again (just before a write: was it changed by someone meanwhile?). Null on any error. */
-    @SuppressWarnings("unchecked")
     public ServerItem item(TrackingConfig cfg, String token, String itemId) {
+        return read(cfg, token, itemId).item();
+    }
+
+    /** One line as the server has it now, or why it is not known. */
+    public record Read(ServerItem item, String error) {
+    }
+
+    /**
+     * V_16.13 (V2): reads one line again. A server without an address for a single line (404, 405, 501) is asked for the
+     * round and the line is looked up there.
+     */
+    @SuppressWarnings("unchecked")
+    public Read read(TrackingConfig cfg, String token, String itemId) {
         String url = itemUrl(cfg, itemId);
         if (url == null || !cfg.baseUrl().toLowerCase(java.util.Locale.ROOT).startsWith("https://")) {
-            return null;
+            return new Read(null, url == null ? "ID dòng không hợp lệ" : "Chưa cấu hình server HTTPS");
         }
         String headerValue = Text.blank(token) ? "" : cfg.headerValue().replace("{token}", token.trim());
+        Page p;
         try {
-            Page p = transport.get(url, cfg.headerName(), headerValue);
-            if (p.status() != 200) {
-                return null;
-            }
-            Object root = Json.parse(p.body());
-            if (root instanceof Map<?, ?> m) {
-                ServerItem it = ServerItem.from(new LinkedHashMap<>((Map<String, Object>) m));
-                return it.round().isEmpty() || it.round().equals(cfg.round()) ? it : null;
-            }
-        } catch (IOException | RuntimeException ignored) {
-            // treated as "could not check"
+            p = transport.get(url, cfg.headerName(), headerValue);
+        } catch (IOException | RuntimeException e) {
+            return new Read(null, "không kết nối được server: " + Text.nz(e.getMessage()));
         }
-        return null;
+        if (p.status() == 404 || p.status() == 405 || p.status() == 501) {
+            Result all = fetch(cfg, token);
+            if (!all.ok()) {
+                return new Read(null, all.error());
+            }
+            for (ServerItem i : all.items()) {
+                if (i.id().equals(itemId)) {
+                    return new Read(i, null);
+                }
+            }
+            return new Read(null, "dòng này không còn trên server");
+        }
+        if (p.status() != 200) {
+            return new Read(null, "server trả HTTP " + p.status());
+        }
+        try {
+            if (Json.parse(p.body()) instanceof Map<?, ?> m) {
+                ServerItem it = ServerItem.from(new LinkedHashMap<>((Map<String, Object>) m));
+                if (it.id().isEmpty() && it.url().isEmpty() || !it.id().isEmpty() && !it.id().equals(itemId)) {
+                    return new Read(null, "server trả về dòng khác");
+                }
+                return it.round().isEmpty() || it.round().equals(cfg.round()) ? new Read(it, null)
+                        : new Read(null, "dòng này thuộc round " + it.round());
+            }
+        } catch (RuntimeException ignored) {
+            // not JSON
+        }
+        return new Read(null, "server không trả JSON");
     }
 
     /** Result of {@code GET .../status/}: count per item status (Todo, Doing, Reviewed...). */

@@ -234,8 +234,8 @@ Plan chi tiết: `docs/V11_6_PLAN.md`.
   Mở bằng **Excel > Dự án > Tài khoản > Xem workspace đồng đội (chỉ xem)**, hoặc nhấp đúp dòng mà chỉ đồng đội gọi được.
 - **Ảnh khách hàng** dán vào file phản hồi tới đúng người tạo Q&A (gắn loại "Ảnh khách hàng") và có trong Excel của mọi người.
 - **Thành viên** tự Gửi khách hàng / Nhập phản hồi cho tài khoản của mình; kết quả đồng bộ cho cả nhóm.
-- **Tài khoản web** (tài khoản đăng nhập website: system, staff, guest...) tách khỏi **người làm** (hau, an, bình...). Mỗi tài khoản web
-  1 cột; ô ghi người làm: `Done (an)`, `Done (hau, an)`, `Denied (an) 403`, `Done (hau) · Xung đột: Denied (an) 403`, `OOS (hau, đặt tay)`,
+- **Tài khoản web** (tài khoản đăng nhập website: system, staff, guest...) tách khỏi **người làm** (ha, an, bình...). Mỗi tài khoản web
+  1 cột; ô ghi người làm: `Done (an)`, `Done (ha, an)`, `Denied (an) 403`, `Done (ha) · Xung đột: Denied (an) 403`, `OOS (ha, đặt tay)`,
   `Done (khách hàng)`, `Missing`.
 - **Danh sách tài khoản web dùng chung** (Excel > Dự án > Tài khoản web > Danh sách...): ai cũng thêm / đổi tên / thêm tên khác / gộp /
   tách, đồng bộ cho cả nhóm, ghi nhật ký. **Tài khoản web tiếp theo...** chọn từ danh sách (không tự gõ tên mới), gõ tên giống tài khoản

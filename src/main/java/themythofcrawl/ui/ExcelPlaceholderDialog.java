@@ -260,7 +260,7 @@ public final class ExcelPlaceholderDialog {
                     "Cập nhật đường dẫn mẫu mới vào dòng Excel đang chọn và đối chiếu lại ngay", null, () -> {
                         String np = templateField.getText().trim();
                         if (np.isEmpty()) {
-                            JOptionPane.showMessageDialog(Ui.ownerWindow(dialogParent), "Đường dẫn mẫu không được để trống.",
+                            Ask.showMessageDialog(Ui.ownerWindow(dialogParent), "Đường dẫn mẫu không được để trống.",
                                     Text.EXT_NAME, JOptionPane.WARNING_MESSAGE);
                             return;
                         }
@@ -268,7 +268,7 @@ public final class ExcelPlaceholderDialog {
                             if (onChanged != null) {
                                 onChanged.run();
                             }
-                            JOptionPane.showMessageDialog(Ui.ownerWindow(dialogParent),
+                            Ask.showMessageDialog(Ui.ownerWindow(dialogParent),
                                     "Đã cập nhật dòng Excel #" + focusEntry.sttText() + " thành:\n" + np
                                             + "\nĐã tự động đối chiếu lại toàn bộ API đã bắt.",
                                     Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
@@ -355,7 +355,7 @@ public final class ExcelPlaceholderDialog {
         JButton saveDefBtn = Ui.accent("Lưu Placeholder", th -> Icons.save(th.accent.onSolid()), th -> th.accent, () -> {
             String clean = PlaceholderCatalog.sanitizeName(nameField.getText());
             if (clean.isEmpty()) {
-                JOptionPane.showMessageDialog(Ui.ownerWindow(dialogParent),
+                Ask.showMessageDialog(Ui.ownerWindow(dialogParent),
                         "Vui lòng nhập tên hợp lệ (chỉ gồm chữ cái, chữ số, '_' hoặc '-').",
                         Text.EXT_NAME, JOptionPane.WARNING_MESSAGE);
                 return;
@@ -364,14 +364,14 @@ public final class ExcelPlaceholderDialog {
             String rx = regexField.getText().trim();
             if (k == MatchKind.CUSTOM_REGEX) {
                 if (rx.isEmpty()) {
-                    JOptionPane.showMessageDialog(Ui.ownerWindow(dialogParent), "Vui lòng nhập biểu thức Regex cho kiểu tùy chỉnh.",
+                    Ask.showMessageDialog(Ui.ownerWindow(dialogParent), "Vui lòng nhập biểu thức Regex cho kiểu tùy chỉnh.",
                             Text.EXT_NAME, JOptionPane.WARNING_MESSAGE);
                     return;
                 }
                 try {
                     java.util.regex.Pattern.compile(rx);
                 } catch (RuntimeException ex) {
-                    JOptionPane.showMessageDialog(Ui.ownerWindow(dialogParent), "Regex không hợp lệ: " + ex.getMessage(),
+                    Ask.showMessageDialog(Ui.ownerWindow(dialogParent), "Regex không hợp lệ: " + ex.getMessage(),
                             Text.EXT_NAME, JOptionPane.ERROR_MESSAGE);
                     return;
                 }
@@ -402,7 +402,7 @@ public final class ExcelPlaceholderDialog {
             }
             PlaceholderDef d = catalogModel.at(row);
             if (d == null || d.builtIn()) {
-                JOptionPane.showMessageDialog(Ui.ownerWindow(dialogParent),
+                Ask.showMessageDialog(Ui.ownerWindow(dialogParent),
                         "Placeholder mặc định không thể xóa (nhưng bạn có thể sửa Kiểu khớp / Mô tả).",
                         Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
                 return;
@@ -448,22 +448,20 @@ public final class ExcelPlaceholderDialog {
         g.fill = GridBagConstraints.HORIZONTAL;
         g.anchor = GridBagConstraints.WEST;
 
-        g.gridx = 0; g.gridy = 0; g.weightx = 0; form.add(Ui.muted("Tên {...}:"), g);
-        g.gridx = 1; g.weightx = 0.4; form.add(nameField, g);
-        g.gridx = 2; g.weightx = 0; form.add(Ui.muted("Kiểu khớp:"), g);
-        g.gridx = 3; g.weightx = 0.6; form.add(kindBox, g);
-
-        g.gridx = 0; g.gridy = 1; g.weightx = 0; form.add(Ui.muted("Regex:"), g);
-        g.gridx = 1; g.weightx = 0.4; form.add(regexField, g);
-        g.gridx = 2; g.weightx = 0; form.add(Ui.muted("Mô tả:"), g);
-        g.gridx = 3; g.weightx = 0.6; form.add(descField, g);
+        // V_16.13 (B2): one field a row; two in a row left 25 px to type in
+        Component[][] fields = {{Ui.muted("Tên {...}:"), nameField}, {Ui.muted("Kiểu khớp:"), kindBox}, {Ui.muted("Regex:"), regexField},
+                {Ui.muted("Mô tả:"), descField}};
+        for (int i = 0; i < fields.length; i++) {
+            g.gridx = 0; g.gridy = i; g.weightx = 0; form.add(fields[i][0], g);
+            g.gridx = 1; g.weightx = 1; form.add(fields[i][1], g);
+        }
 
         JPanel formBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         formBtns.setOpaque(false);
         formBtns.add(newDefBtn);
         formBtns.add(delDefBtn);
         formBtns.add(saveDefBtn);
-        g.gridx = 0; g.gridy = 2; g.gridwidth = 4; g.weightx = 1.0;
+        g.gridx = 0; g.gridy = fields.length; g.gridwidth = 2; g.weightx = 1.0;
         form.add(formBtns, g);
 
         catalogCard.add(MainPanel.scroll(catalogTable), BorderLayout.CENTER);
@@ -580,7 +578,7 @@ public final class ExcelPlaceholderDialog {
         }
         pm.addSeparator();
         pm.add(Ui.item("Tạo tên {placeholder} mới cho đoạn này...", th -> Icons.plus(th.success.text(), 13), () -> {
-            String rawName = JOptionPane.showInputDialog(Ui.ownerWindow(dialogParent),
+            String rawName = Ask.showInputDialog(Ui.ownerWindow(dialogParent),
                     "Nhập tên placeholder cho đoạn \"" + current + "\" (VD: session, tenantId):",
                     Text.EXT_NAME, JOptionPane.QUESTION_MESSAGE);
             String clean = PlaceholderCatalog.sanitizeName(rawName);
@@ -596,7 +594,7 @@ public final class ExcelPlaceholderDialog {
             }
         }));
         pm.add(Ui.item("Sửa đoạn này thành chữ cố định...", th -> Icons.edit(th.fg, 13), () -> {
-            String literal = JOptionPane.showInputDialog(Ui.ownerWindow(dialogParent),
+            String literal = Ask.showInputDialog(Ui.ownerWindow(dialogParent),
                     "Nhập giá trị cố định cho đoạn #" + (segIndex + 1) + ":",
                     current);
             if (literal != null && !literal.trim().isEmpty()) {

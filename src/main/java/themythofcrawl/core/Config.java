@@ -84,9 +84,9 @@ public final class Config {
     public boolean dupNewPlace = true;
     /** V_10.4: JCrawl's own sends go outside Burp (Logger / Logger++ do not see them). */
     public boolean quietSend = false;
-    /** V_11.6: "Gửi lên Server" on a held request: false = JCrawl sends it via Burp (always reaches the server and Logger++), true = hand it back to the Proxy. */
+    /** V_11.6: "Gửi tới site" on a held request: false = JCrawl sends it via Burp (always reaches the server and Logger++), true = hand it back to the Proxy. */
     public boolean heldForwardViaProxy = false;
-    /** V_15.12: after "Gửi lên Server" on a held request, also write that exchange straight to the round's server index. */
+    /** V_15.12: after "Gửi tới site" on a held request, also write that exchange straight to the round's server index. */
     public boolean heldPushDirect = false;
     /** V_12.8: how long a request stays in "Chờ duyệt" before JCrawl keeps it on the tree (unsent) and frees the browser. */
     public int heldWaitMinutes = 10;

@@ -742,7 +742,7 @@ final class ApiTab {
         heldStripLabel.setIcon(Icons.themed(t -> Icons.strategyShield(t.danger.text(), 13)));
         heldStripLabel.setIconTextGap(6);
 
-        JButton fwdBtn = Ui.solidPrimary("Gửi lên Server", t -> Icons.send(t.accent.onSolid()),
+        JButton fwdBtn = Ui.solidPrimary("Gửi tới site", t -> Icons.send(t.accent.onSolid()),
                 () -> resolveShownHeld(ProxyInterceptQueue.ResolutionKind.FORWARD));
         JButton draftBtn = Ui.tonalBtn("Lưu nháp", t -> Icons.strategyShield(t.warning.text(), 13), t -> t.warning,
                 () -> resolveShownHeld(ProxyInterceptQueue.ResolutionKind.HOLD_AND_SPOOF));
@@ -802,8 +802,8 @@ final class ApiTab {
                 + "  ·  Nhánh: " + pr.branchName());
         heldStripLabel.setToolTipText(pr.reason());
         heldStrip.setVisible(true);
-        reqHeader.setText(" Request [Chờ duyệt #" + pr.id() + "] — Sửa trực tiếp rồi bấm Gửi lên Server");
-        respHeader.setText(" Response · Chưa gửi lên server");
+        reqHeader.setText(" Request [Chờ duyệt #" + pr.id() + "] — Sửa trực tiếp rồi bấm Gửi tới site");
+        respHeader.setText(" Response · Chưa gửi tới site");
         reqViewer.show(pr.service(), pr.originalRequest());
         respViewer.show(pr.service(), TreeTab.heldPreviewBytes(pr));
         panel.revalidate();
@@ -828,7 +828,7 @@ final class ApiTab {
         ui.syncHeader();
         String msg = r != Engine.HeldRelease.RELEASED ? Engine.releaseNote(r, kind, pr) : switch (kind) {
             case FORWARD -> "Đã gửi request #" + pr.id() + " (" + pr.method() + " " + pr.path() + ") lên Server.";
-            case HOLD_AND_SPOOF -> "Đã lưu nháp request #" + pr.id() + " vào cây (không đẩy Server).";
+            case HOLD_AND_SPOOF -> "Đã lưu nháp request #" + pr.id() + " vào cây (không gửi đi).";
             case DROP -> "Đã hủy (Drop) request #" + pr.id() + ".";
             default -> "Đã xử lý request #" + pr.id() + ".";
         };
@@ -837,7 +837,7 @@ final class ApiTab {
 
     private void saveInlineRequestEdit() {
         if (shownHeld != null) {
-            ui.flash("Request đang ở trạng thái chờ duyệt — hãy bấm 'Gửi lên Server' hoặc 'Lưu nháp'.");
+            ui.flash("Request đang ở trạng thái chờ duyệt — hãy bấm 'Gửi tới site' hoặc 'Lưu nháp'.");
             return;
         }
         ApiGroup g = currentGroup();

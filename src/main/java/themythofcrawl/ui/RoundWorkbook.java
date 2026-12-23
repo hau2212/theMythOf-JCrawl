@@ -182,10 +182,10 @@ final class RoundWorkbook {
                 new int[] {22, 12, 8, 50, 14, 40, 40}));
         List<List<Object>> ch = new ArrayList<>();
         for (RoundStore.Change x : changes) {
-            ch.add(List.of(x.kind().label, x.item().method(), x.item().pathWithQuery(), x.item().user(), x.before(), x.after()));
+            ch.add(List.of(x.kind().label, x.item().method(), x.item().pathWithQuery(), x.by(), ServerTab.when(x), x.before(), x.after()));
         }
-        out.add(new Xlsx.OutSheet("Thay đổi từ lần trước", List.of("Thay đổi", "Method", "Path", "Người đẩy", "Trước", "Sau"), ch,
-                new int[] {20, 8, 60, 14, 40, 40}));
+        out.add(new Xlsx.OutSheet("Thay đổi", List.of("Thay đổi", "Method", "Path", "Ai", "Lúc", "Trước", "Sau"), ch,
+                new int[] {22, 8, 60, 14, 22, 40, 40}));
         return Xlsx.write(out);
     }
 }

@@ -85,7 +85,7 @@ public final class DataProtection {
                 "Gửi nhiều vai trò: mỗi vai trò 1 bản ghi riêng (tạo trước hoặc ID khác trong Kho ID). Gửi 1 dòng: ID đã dùng thì đổi ID / tạo mới"),
         RAW("Gửi y nguyên", ActionEngine.ActionMode.NONE,
                 "Request y nguyên như lúc crawl",
-                "Gửi y nguyên lên server; ID đã bị xóa thì nhận 404 / 400 (dòng đó hiện 'Chưa kết luận: ID đã dùng')"),
+                "Gửi y nguyên tới site; ID đã bị xóa thì nhận 404 / 400 (dòng đó hiện 'Chưa kết luận: ID đã dùng')"),
         LIVE_ID("Đổi ID", ActionEngine.ActionMode.LIVE_ID_POOL,
                 "Kho ID cùng họ API: ID từ response 2xx (vd POST /orders tạo 77, GET /orders trả 78)",
                 "DELETE /orders/15 cho 2 vai trò -> vai trò A xóa 77, vai trò B xóa 78 (mỗi vai trò 1 ID khác nhau)"),
@@ -94,7 +94,7 @@ public final class DataProtection {
                 "Gọi POST /orders -> nhận id 91 -> gửi DELETE /orders/91 (mỗi role xóa bản ghi của riêng nó)"),
         REUSE_200("Bằng chứng 200", ActionEngine.ActionMode.LOCK_2XX,
                 "Response 2xx đầu tiên đã được lưu lại",
-                "KHÔNG gửi lại lên Server; hiển thị lại 200 cũ (tránh xóa / thanh toán 2 lần)");
+                "KHÔNG gửi lại; hiển thị lại 200 cũ (tránh xóa / thanh toán 2 lần)");
 
         public final String label;
         public final ActionEngine.ActionMode mode;

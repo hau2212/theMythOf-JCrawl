@@ -190,7 +190,7 @@ final class QaDialog {
         };
         JPanel imgBar = Ui.flow(FlowLayout.LEFT,
                 Ui.button("Thêm ảnh...", Icons::upload, "Chọn 1 hoặc nhiều ảnh (png, jpg, gif, bmp)", () -> {
-                    JFileChooser fc = new JFileChooser();
+                    JFileChooser fc = Ask.fileChooser();
                     fc.setMultiSelectionEnabled(true);
                     fc.setFileFilter(new FileNameExtensionFilter("Ảnh", "png", "jpg", "jpeg", "gif", "bmp"));
                     if (fc.showOpenDialog(dlg) == JFileChooser.APPROVE_OPTION) {

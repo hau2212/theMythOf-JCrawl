@@ -88,7 +88,7 @@ final class TreeMenus {
                     }
                     if (forwarded > 0) {
                         ui.syncHeader();
-                        ui.flash("Đã gửi lên Server " + forwarded + " request chờ duyệt"
+                        ui.flash("Đã gửi tới site " + forwarded + " request chờ duyệt"
                                 + (!many.isEmpty() ? " + " + many.size() + " API" : "") + ".");
                     }
                 }));
@@ -156,17 +156,17 @@ final class TreeMenus {
                                 () -> ui.forwardHeld(engine.proxyQueue().pending(), true)));
                     }
                     m.addSeparator();
-                    m.add(Ui.item("Gửi lên server ngay", t -> Icons.send(t.accent.text(), 13), () -> {
+                    m.add(Ui.item("Gửi tới site ngay", t -> Icons.send(t.accent.text(), 13), () -> {
                         var kind = themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD;
                         Engine.HeldRelease r = engine.releaseHeld(pr, kind, pr.originalRequest());
                         ui.syncHeader();
-                        ui.flash(r == Engine.HeldRelease.RELEASED ? "Đã gửi lên Server: " + pr.method() + " " + Text.shortPath(pr.path(), 40) : Engine.releaseNote(r, kind, pr));
+                        ui.flash(r == Engine.HeldRelease.RELEASED ? "Đã gửi tới site: " + pr.method() + " " + Text.shortPath(pr.path(), 40) : Engine.releaseNote(r, kind, pr));
                     }));
-                    m.add(Ui.item("Lưu nháp vào Cây & Giữ (Không đẩy Server)", t -> Icons.strategyShield(t.warning.text(), 13), () -> {
+                    m.add(Ui.item("Lưu nháp vào Cây & Giữ (không gửi đi)", t -> Icons.strategyShield(t.warning.text(), 13), () -> {
                         var kind = themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.HOLD_AND_SPOOF;
                         Engine.HeldRelease r = engine.releaseHeld(pr, kind, pr.originalRequest());
                         ui.syncHeader();
-                        ui.flash(r == Engine.HeldRelease.RELEASED ? "Đã lưu nháp vào Cây (không gửi lên Server): " + pr.method() + " " + Text.shortPath(pr.path(), 40) : Engine.releaseNote(r, kind, pr));
+                        ui.flash(r == Engine.HeldRelease.RELEASED ? "Đã lưu nháp vào Cây (không gửi tới site): " + pr.method() + " " + Text.shortPath(pr.path(), 40) : Engine.releaseNote(r, kind, pr));
                     }));
                     m.add(Ui.item("Hủy bỏ (Drop — không gửi)", t -> Icons.stop(t.danger.text(), 13), () -> {
                         var kind = themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.DROP;
@@ -183,7 +183,7 @@ final class TreeMenus {
                         var kind = themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD;
                         Engine.HeldRelease r = engine.releaseHeld(pr, kind, pr.originalRequest());
                         ui.syncHeader();
-                        ui.flash(r == Engine.HeldRelease.RELEASED ? "Đã thêm ngoại lệ ALLOW & gửi lên Server!" : Engine.releaseNote(r, kind, pr));
+                        ui.flash(r == Engine.HeldRelease.RELEASED ? "Đã thêm ngoại lệ ALLOW & gửi tới site!" : Engine.releaseNote(r, kind, pr));
                     }));
                     m.add(Ui.item("Mở Hàng chờ Chặn chi tiết...", Icons::strategyShield,
                             () -> ProxyInterceptDialog.showFloating(ui)));

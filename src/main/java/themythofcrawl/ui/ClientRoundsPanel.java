@@ -221,7 +221,7 @@ final class ClientRoundsPanel {
             ui.flash("Chưa mở dự án");
             return;
         }
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = Ask.fileChooser();
         fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Excel (.xlsx)", "xlsx"));
         if (fc.showOpenDialog(Ui.ownerWindow(ui.root())) != JFileChooser.APPROVE_OPTION) {
             return;
@@ -239,7 +239,7 @@ final class ClientRoundsPanel {
                 return;
             }
             Object[] names = rs.stream().map(p -> p.getFileName().toString()).toArray();
-            Object pick = javax.swing.JOptionPane.showInputDialog(ui.root(),
+            Object pick = Ask.showInputDialog(ui.root(),
                     "Không thấy mã vòng trong file (khách lưu bằng ứng dụng khác?). File này trả lời vòng nào?", "Nhập file khách gửi lại",
                     javax.swing.JOptionPane.QUESTION_MESSAGE, null, names, names[names.length - 1]);
             if (pick == null) {

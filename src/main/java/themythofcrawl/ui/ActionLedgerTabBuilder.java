@@ -834,12 +834,12 @@ final class ActionLedgerTabBuilder {
         }));
 
         importBtn.addActionListener(Ui.safe(e -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = Ask.fileChooser();
             fc.setFileFilter(new FileNameExtensionFilter("JSON Policy (*.json)", "json"));
             if (fc.showOpenDialog(dialogParent) == JFileChooser.APPROVE_OPTION) {
                 try {
                     String json = Files.readString(fc.getSelectedFile().toPath(), StandardCharsets.UTF_8);
-                    int choice = JOptionPane.showOptionDialog(Ui.ownerWindow(dialogParent),
+                    int choice = Ask.showOptionDialog(Ui.ownerWindow(dialogParent),
                             "Chọn cách nhập bộ Chính sách Action từ file JSON:",
                             "Import JSON Chính sách",
                             JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE, null,
@@ -850,16 +850,16 @@ final class ActionLedgerTabBuilder {
                         engine.saveActionPolicies();
                         refreshAll.run();
                         if (onAfterAction != null) onAfterAction.run();
-                        JOptionPane.showMessageDialog(Ui.ownerWindow(dialogParent), "Đã nhập " + n + " chính sách thành công.");
+                        Ask.showMessageDialog(Ui.ownerWindow(dialogParent), "Đã nhập " + n + " chính sách thành công.");
                     }
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(Ui.ownerWindow(dialogParent), "Lỗi đọc file JSON: " + ex.getMessage());
+                    Ask.showMessageDialog(Ui.ownerWindow(dialogParent), "Lỗi đọc file JSON: " + ex.getMessage());
                 }
             }
         }));
 
         exportBtn.addActionListener(Ui.safe(e -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = Ask.fileChooser();
             fc.setSelectedFile(new File("jcrawl_action_policies.json"));
             fc.setFileFilter(new FileNameExtensionFilter("JSON Policy (*.json)", "json"));
             if (fc.showSaveDialog(dialogParent) == JFileChooser.APPROVE_OPTION) {
@@ -867,10 +867,10 @@ final class ActionLedgerTabBuilder {
                     List<String> ids = selectedIds.get();
                     String json = ledger.exportJson(ids.isEmpty() ? null : ids);
                     Files.writeString(fc.getSelectedFile().toPath(), json, StandardCharsets.UTF_8);
-                    JOptionPane.showMessageDialog(Ui.ownerWindow(dialogParent),
+                    Ask.showMessageDialog(Ui.ownerWindow(dialogParent),
                             "Đã xuất " + (ids.isEmpty() ? ledger.size() : ids.size()) + " chính sách ra file JSON.");
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(Ui.ownerWindow(dialogParent), "Lỗi ghi file JSON: " + ex.getMessage());
+                    Ask.showMessageDialog(Ui.ownerWindow(dialogParent), "Lỗi ghi file JSON: " + ex.getMessage());
                 }
             }
         }));
@@ -882,7 +882,7 @@ final class ActionLedgerTabBuilder {
         }));
 
         resetAllBtn.addActionListener(Ui.safe(e -> {
-            int ok = JOptionPane.showConfirmDialog(Ui.ownerWindow(dialogParent),
+            int ok = Ask.showConfirmDialog(Ui.ownerWindow(dialogParent),
                     "Tắt mọi chặn và chế độ?\n"
                             + "Luật hiện có vào Thùng rác, khôi phục được khi cần.",
                     "Đặt lại", JOptionPane.YES_NO_OPTION);
@@ -905,7 +905,7 @@ final class ActionLedgerTabBuilder {
         ActionPolicyLedger ledger = engine.actionPolicyLedger();
         List<DeletedEntry> items = ledger.trash();
         if (items.isEmpty()) {
-            JOptionPane.showMessageDialog(Ui.ownerWindow(parent), "Thùng rác Hoàn tác đang trống.");
+            Ask.showMessageDialog(Ui.ownerWindow(parent), "Thùng rác Hoàn tác đang trống.");
             return;
         }
         JDialog dlg = new JDialog(Ui.ownerWindow(SwingUtilities.getWindowAncestor(parent)),

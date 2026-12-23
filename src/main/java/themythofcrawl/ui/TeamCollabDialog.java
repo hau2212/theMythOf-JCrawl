@@ -135,7 +135,7 @@ final class TeamCollabDialog {
                 engine.saveCollabPrefs();
                 sync.updateLocalPresence(engine.activeBranch().name(), "");
                 if (onChanged != null) onChanged.run();
-                JOptionPane.showMessageDialog(Ui.ownerWindow(parent), "Đã đặt tên thành viên: " + nm
+                Ask.showMessageDialog(Ui.ownerWindow(parent), "Đã đặt tên thành viên: " + nm
                         + " (các API bạn tìm sẽ hiện Done (" + nm + ") / Info (" + nm + ")).",
                         "Định danh thành viên", JOptionPane.INFORMATION_MESSAGE);
             }
@@ -243,7 +243,7 @@ final class TeamCollabDialog {
         startHostBtn.addActionListener(Ui.safe(e -> {
             try {
                 int port = Integer.parseInt(portField.getText().trim());
-                if (lanBox.isSelected() && JOptionPane.showConfirmDialog(Ui.ownerWindow(parent),
+                if (lanBox.isSelected() && Ask.showConfirmDialog(Ui.ownerWindow(parent),
                         "Mở cổng " + port + " cho toàn mạng LAN?\n\n"
                                 + "Một dịch vụ lạ nghe kết nối từ trong Burp + đồng đội hỏi dữ liệu liên tục\n"
                                 + "có thể bị SOC / EDR đánh giá là bất thường (giống beaconing).\n"
@@ -255,7 +255,7 @@ final class TeamCollabDialog {
                 sync.startHost(port, hostPassField.getText().trim(), lanBox.isSelected());
                 refreshTeam.run();
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(Ui.ownerWindow(parent), "Không mở được phòng: " + ex.getMessage(),
+                Ask.showMessageDialog(Ui.ownerWindow(parent), "Không mở được phòng: " + ex.getMessage(),
                         "Lỗi mở phòng", JOptionPane.ERROR_MESSAGE);
             }
         }));
@@ -264,7 +264,7 @@ final class TeamCollabDialog {
                 sync.connectClient(joinUrlField.getText().trim(), joinPassField.getText().trim());
                 refreshTeam.run();
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(Ui.ownerWindow(parent), "Không kết nối được phòng: " + ex.getMessage(),
+                Ask.showMessageDialog(Ui.ownerWindow(parent), "Không kết nối được phòng: " + ex.getMessage(),
                         "Lỗi kết nối", JOptionPane.ERROR_MESSAGE);
             }
         }));
@@ -284,7 +284,7 @@ final class TeamCollabDialog {
         String savedFolder = engine.teamFolder();
         JTextField folderField = new JTextField(savedFolder == null ? "" : savedFolder, 30);
         JButton pickFolder = Ui.secondaryBtn("Chọn thư mục...", t -> Icons.folder(t.fg), () -> {
-            javax.swing.JFileChooser fc = new javax.swing.JFileChooser(folderField.getText().isBlank() ? null : folderField.getText());
+            javax.swing.JFileChooser fc = Ask.fileChooser(folderField.getText().isBlank() ? null : new java.io.File(folderField.getText()));
             fc.setFileSelectionMode(javax.swing.JFileChooser.DIRECTORIES_ONLY);
             if (fc.showOpenDialog(parent) == javax.swing.JFileChooser.APPROVE_OPTION) {
                 folderField.setText(fc.getSelectedFile().getAbsolutePath());
@@ -307,7 +307,7 @@ final class TeamCollabDialog {
                 engine.startTeamFolder(java.nio.file.Path.of(folderField.getText().trim()));
                 refreshTeam.run();
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(Ui.ownerWindow(parent), "Không dùng được thư mục: " + ex.getMessage(),
+                Ask.showMessageDialog(Ui.ownerWindow(parent), "Không dùng được thư mục: " + ex.getMessage(),
                         "Lỗi thư mục nhóm", JOptionPane.ERROR_MESSAGE);
             }
         }));
@@ -321,7 +321,7 @@ final class TeamCollabDialog {
         }));
         // V_7.0 Cách B: Excel nhóm — offline workbook per member, merged by anyone (no network at all)
         JButton exportWb = Ui.secondaryBtn("Xuất Excel nhóm (6 sheet)...", t -> Icons.excel(t.fg, 13), () -> {
-            javax.swing.JFileChooser fc = new javax.swing.JFileChooser();
+            javax.swing.JFileChooser fc = Ask.fileChooser();
             fc.setSelectedFile(new java.io.File("JCrawl_team_" + TeamSyncService.safeMemberFile(engine.inventoryCatalog().memberName())
                     + ".xlsx"));
             if (fc.showSaveDialog(parent) != javax.swing.JFileChooser.APPROVE_OPTION) {
@@ -331,11 +331,11 @@ final class TeamCollabDialog {
                 java.nio.file.Files.write(fc.getSelectedFile().toPath(), themythofcrawl.collab.TeamWorkbook.export(engine));
                 statusLbl.setText("Đã xuất Excel nhóm: " + fc.getSelectedFile().getName());
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(Ui.ownerWindow(parent), "Xuất lỗi: " + ex.getMessage(), "Excel nhóm", JOptionPane.ERROR_MESSAGE);
+                Ask.showMessageDialog(Ui.ownerWindow(parent), "Xuất lỗi: " + ex.getMessage(), "Excel nhóm", JOptionPane.ERROR_MESSAGE);
             }
         });
         JButton mergeWb = Ui.secondaryBtn("Gộp Excel của đồng đội...", t -> Icons.dup(t.fg, 13), () -> {
-            javax.swing.JFileChooser fc = new javax.swing.JFileChooser();
+            javax.swing.JFileChooser fc = Ask.fileChooser();
             fc.setMultiSelectionEnabled(true);
             fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Excel nhóm (.xlsx)", "xlsx"));
             if (fc.showOpenDialog(parent) != javax.swing.JFileChooser.APPROVE_OPTION) {
@@ -350,7 +350,7 @@ final class TeamCollabDialog {
                 statusLbl.setText(rep.summary());
                 refreshTeam.run();
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(Ui.ownerWindow(parent), "Gộp lỗi: " + ex.getMessage(), "Excel nhóm", JOptionPane.ERROR_MESSAGE);
+                Ask.showMessageDialog(Ui.ownerWindow(parent), "Gộp lỗi: " + ex.getMessage(), "Excel nhóm", JOptionPane.ERROR_MESSAGE);
             }
         });
         JPanel wbRow = Ui.flow(FlowLayout.LEFT, Ui.bold("Cách B — Excel nhóm (không cần mạng):"), exportWb, mergeWb,

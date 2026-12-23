@@ -121,6 +121,8 @@ class ExtensionLoadTest {
 
     @Test
     void loadsCapturesAndSavesLikeInBurp(@TempDir Path dir) throws Exception {
+        // other test classes of this JVM may have left an engine open: only threads born from here on are the extension's
+        java.util.Set<Thread> others = Thread.getAllStackTraces().keySet();
         Path jar = dir.resolve("build/libs/theMythOf-JCrawl.jar");
         Files.createDirectories(jar.getParent());
         Stub stub = new Stub(jar.toString());
@@ -170,10 +172,10 @@ class ExtensionLoadTest {
 
         // V_12.8 (BApp criteria): unloading stops every thread the extension started
         long deadline = System.currentTimeMillis() + 5000;
-        List<String> left = jcrawlThreads();
+        List<String> left = jcrawlThreads(others);
         while (!left.isEmpty() && System.currentTimeMillis() < deadline) {
             Thread.sleep(50);
-            left = jcrawlThreads();
+            left = jcrawlThreads(others);
         }
         assertTrue(left.isEmpty(), "threads still running after unload: " + left);
 
@@ -198,10 +200,10 @@ class ExtensionLoadTest {
         assertNotNull(stub.prefs.get(Engine_PREF_CONFIG));
     }
 
-    static List<String> jcrawlThreads() {
+    static List<String> jcrawlThreads(java.util.Set<Thread> others) {
         List<String> out = new ArrayList<>();
         for (Thread t : Thread.getAllStackTraces().keySet()) {
-            if (t.isAlive() && t.getName().toLowerCase(java.util.Locale.ROOT).contains("jcrawl")) {
+            if (t.isAlive() && !others.contains(t) && t.getName().toLowerCase(java.util.Locale.ROOT).contains("jcrawl")) {
                 out.add(t.getName());
             }
         }

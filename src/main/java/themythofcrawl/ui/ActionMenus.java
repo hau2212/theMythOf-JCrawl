@@ -183,7 +183,7 @@ public final class ActionMenus {
         }));
         proxyMenu.add(waitEpItem);
 
-        JCheckBoxMenuItem holdEpItem = new JCheckBoxMenuItem("Giữ lại (trình duyệt nhận 200 giả, không gửi server)", epHeld);
+        JCheckBoxMenuItem holdEpItem = new JCheckBoxMenuItem("Giữ lại (trình duyệt nhận 200 giả, không gửi đi)", epHeld);
         holdEpItem.setIcon(Icons.strategyShield(th.warning.text(), 14));
         holdEpItem.addActionListener(Ui.safe(e -> {
             engine.toggleEndpointProxyHold(g, holdEpItem.isSelected());
@@ -192,7 +192,7 @@ public final class ActionMenus {
         proxyMenu.add(holdEpItem);
 
         proxyMenu.addSeparator();
-        JMenuItem releaseApiItem = new JMenuItem("Cho đi thẳng (server trả kết quả thật)",
+        JMenuItem releaseApiItem = new JMenuItem("Cho đi thẳng (site trả kết quả thật)",
                 Icons.undo(th.success.text()));
         releaseApiItem.addActionListener(Ui.safe(e -> {
             engine.releaseApiToNone(g, false);
@@ -359,7 +359,7 @@ public final class ActionMenus {
             String oldId = oldObj != null ? oldObj.toString().trim() : "";
             String newId = newObj != null ? newObj.toString().trim() : "";
             if (newId.isEmpty()) {
-                JOptionPane.showMessageDialog(Ui.ownerWindow(dlg), "Vui lòng nhập hoặc chọn ID mới.", "Thiếu ID mới", JOptionPane.WARNING_MESSAGE);
+                Ask.showMessageDialog(Ui.ownerWindow(dlg), "Vui lòng nhập hoặc chọn ID mới.", "Thiếu ID mới", JOptionPane.WARNING_MESSAGE);
                 return;
             }
             if (alsoAddToPoolChk.isSelected()) {

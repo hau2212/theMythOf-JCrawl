@@ -27,7 +27,7 @@ Cập nhật: thay file jar mới, trong Burp Ctrl + click ô *Loaded* của ext
 2. Thanh trên cùng: chọn **Nhánh** (request mới sẽ vào đây, ví dụ `Toppage > Orders > Chi tiết`), rồi bật **Bắt request**.
 3. Duyệt web qua Proxy của Burp. API hiện ở trang **Thu thập**.
 4. Chọn API hoặc cả nhánh, bấm `Ctrl+Enter` để gửi lại bằng từng vai trò. Kết quả: màu trên cây và **Phân quyền > Ma trận**.
-5. Nếu bật **Chặn** (thanh trên), request thao tác bị giữ lại, trình duyệt đợi. Bạn chọn **Gửi lên Server** hoặc **Hủy (Drop)**.
+5. Nếu bật **Chặn** (thanh trên), request thao tác bị giữ lại, trình duyệt đợi. Bạn chọn **Gửi tới site** hoặc **Hủy (Drop)**.
 
 ## Năm khu vực
 
@@ -51,12 +51,12 @@ Logger++ chỉ ghi request do extension gửi khi đủ các điều sau:
 
 1. Logger++ > Options > Log From: tích **Extender** (bản mới gọi là **Extensions**).
 2. Nếu Logger++ tích **In scope items only**: URL phải nằm trong **Target > Scope** của Burp. Tự kiểm tra liệt kê host
-   đã bắt nằm ngoài Scope. Khi "Gửi lên Server" một request ngoài Scope, JCrawl hỏi trước: thêm vào Scope rồi gửi, gửi luôn, hay thôi.
+   đã bắt nằm ngoài Scope. Khi "Gửi tới site" một request ngoài Scope, JCrawl hỏi trước: thêm vào Scope rồi gửi, gửi luôn, hay thôi.
 3. **Gửi riêng** đang tắt (Cài đặt > Gửi request). Gửi riêng cố ý đi ngoài Burp nên Logger++ không bao giờ thấy.
-4. Request đang chặn, bấm "Gửi lên Server": mặc định JCrawl tự gửi qua Burp, Logger++ thấy. Nếu bật tùy chọn nâng cao
+4. Request đang chặn, bấm "Gửi tới site": mặc định JCrawl tự gửi qua Burp, Logger++ thấy. Nếu bật tùy chọn nâng cao
    "trả về Proxy", Logger++ chỉ thấy khi tích ghi **Proxy**.
 
-Thử nhanh: Cài đặt > **Kiểm tra Logger++** gửi một GET có `?jcrawl-check=...`; tìm chuỗi đó trong Logger++.
+Thử nhanh: gửi lại một API bất kỳ từ JCrawl rồi tìm path của nó trong Logger++ (cột Tool là Extensions).
 
 Không muốn phụ thuộc Logger++: chuột phải request trong Burp > **theMythOf-JCrawl: Thêm vào Danh sách đẩy**, rồi ở **Dự án > Đẩy lên
 server** chọn **Xuất file cho Logger++** hoặc **Đẩy lên server ngay**. Cả hai dùng đúng request đã xảy ra, không gửi lại tới web.

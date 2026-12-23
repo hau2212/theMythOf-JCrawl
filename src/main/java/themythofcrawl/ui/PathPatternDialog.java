@@ -35,7 +35,7 @@ final class PathPatternDialog {
     static void why(MainPanel ui, ApiGroup g) {
         String text = ui.engine.explainSameApi(g);
         Object[] opts = {"Gộp lại theo Excel", "Cùng 1 API: đoạn path này là ID...", "Đóng"};
-        int r = javax.swing.JOptionPane.showOptionDialog(ui.root(), text, "Vì sao là API mới / trùng? - " + Text.apiLabel(g.gid()),
+        int r = Ask.showOptionDialog(ui.root(), text, "Vì sao là API mới / trùng? - " + Text.apiLabel(g.gid()),
                 javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.INFORMATION_MESSAGE, null, opts, opts[2]);
         if (r == 0) {
             int n = ui.engine.regroup();

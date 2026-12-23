@@ -23,7 +23,6 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
@@ -393,7 +392,7 @@ final class LineageDialog {
                 return;
             }
             String cur = sel.copyStt() != null ? String.valueOf(sel.copyStt()) : "";
-            String input = JOptionPane.showInputDialog(Ui.ownerWindow(dialogParent),
+            String input = Ask.showInputDialog(Ui.ownerWindow(dialogParent),
                     "Nhập số thứ tự (STT) cho " + Text.apiLabel(sel.gid()) + " (để trống để tự động):", cur);
             if (input == null) {
                 return;

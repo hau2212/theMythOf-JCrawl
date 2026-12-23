@@ -61,6 +61,8 @@ final class TrackingDialog {
             g.weightx = 1;
             g.fill = GridBagConstraints.HORIZONTAL;
             g.insets = new Insets(3, 0, 0, 0);
+            // V_16.13 (B3): a narrow window falls back to the minimum sizes; a list of lines must not become a thin line
+            field.setMinimumSize(new java.awt.Dimension(Math.min(120, field.getPreferredSize().width), field.getPreferredSize().height));
             panel.add(field, g);
             if (hint != null && !hint.isEmpty()) {
                 g.gridy = y++;
@@ -101,7 +103,7 @@ final class TrackingDialog {
         // V_11.7: one field per line (label left, field fills the width, hint under it), in sections, scrollable
         Form f = new Form();
         f.section("Kết nối server");
-        f.row("Địa chỉ server", base, "vd https://tracking.night-wolf.io (chỉ HTTPS)");
+        f.row("Địa chỉ server", base, "vd https://tracking.example.com (chỉ HTTPS)");
         f.row("Đường dẫn round", path, "{round} được thay bằng Round ID");
         JPanel header = new JPanel(new BorderLayout(6, 0));
         hName.setColumns(12);
@@ -120,7 +122,7 @@ final class TrackingDialog {
 
         f.section("Round");
         f.row("Round ID", round, "Đúng số ở ô Index của Logger++ > Export > Elastic (lưu theo project Burp)");
-        f.row("Tên server của tôi", me, "Trường user trên server, vd haunt60");
+        f.row("Tên server của tôi", me, "Trường user trên server, vd an01");
         f.row("Tự lấy lại (phút)", refresh, "0 = tắt, chỉ lấy khi bấm \"Lấy round ngay\"");
         f.row("Logger++ đẩy mỗi (giây)", delay, "Ô Delay của Logger++ Elastic; JCrawl chờ thêm 15 giây trước khi báo \"chưa lên server\"");
         f.end();

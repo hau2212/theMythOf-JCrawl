@@ -81,7 +81,7 @@ final class AutoPushService {
     }
 
     /**
-     * V_15.12 "Gửi lên Server xong thì đẩy luôn lên server theo dõi": a held request JCrawl just sent (with its real
+     * V_15.12 "Gửi tới site xong thì đẩy luôn lên server theo dõi": a held request JCrawl just sent (with its real
      * response) is written straight to the round's index, so it reaches the server even when Logger++ missed it.
      */
     void released(Engine.Message m, long atMs) {
@@ -89,7 +89,7 @@ final class AutoPushService {
             return;
         }
         if (!ready()) {
-            ui.engine.log("Đẩy luôn bản vừa gửi lên server theo dõi: CHƯA cấu hình Elastic / round, bỏ qua.", null);
+            ui.engine.log("Đẩy luôn bản vừa gửi tới site theo dõi: CHƯA cấu hình Elastic / round, bỏ qua.", null);
             return;
         }
         pushNow(List.of(new LoggerExportDialog.Row(m.service(), m.request(), m.response(), atMs, atMs, "EXTENSIONS",

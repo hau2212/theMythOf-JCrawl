@@ -491,7 +491,7 @@ public final class RequestComposerDialog {
         diffBtn.addActionListener(Ui.safe(e -> {
             String cur = requestArea.getText();
             if (cur.equals(originalReqText)) {
-                JOptionPane.showMessageDialog(Ui.ownerWindow(root),
+                Ask.showMessageDialog(Ui.ownerWindow(root),
                         "Request hiện tại giống hệt bản gốc ban đầu (chưa có thay đổi).",
                         "So sánh với Bản gốc", JOptionPane.INFORMATION_MESSAGE);
                 return;
@@ -512,7 +512,7 @@ public final class RequestComposerDialog {
                     diffCount++;
                 }
             }
-            JOptionPane.showMessageDialog(Ui.ownerWindow(root), sb.toString(), "So sánh với Bản gốc (" + diffCount + " dòng khác)",
+            Ask.showMessageDialog(Ui.ownerWindow(root), sb.toString(), "So sánh với Bản gốc (" + diffCount + " dòng khác)",
                     JOptionPane.INFORMATION_MESSAGE);
         }));
 

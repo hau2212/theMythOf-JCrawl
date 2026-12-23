@@ -137,7 +137,7 @@ final class QaTab {
         form.add(detail);
         form.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Phạm vi:"), scope));
         form.add(withReport);
-        if (javax.swing.JOptionPane.showConfirmDialog(Ui.ownerWindow(panel), form, "Xuất Excel Q&A",
+        if (Ask.showConfirmDialog(Ui.ownerWindow(panel), form, "Xuất Excel Q&A",
                 javax.swing.JOptionPane.OK_CANCEL_OPTION) != javax.swing.JOptionPane.OK_OPTION) {
             return;
         }
@@ -162,7 +162,7 @@ final class QaTab {
         }
         List<String> letters = scope.getSelectedIndex() == 0 ? List.of(ui.project.myLetter()) : d.letters();
         Path dir = ui.project.store().reportsDir("qa");
-        JFileChooser fc = new JFileChooser(dir.toFile());
+        JFileChooser fc = Ask.fileChooser(dir.toFile());
         fc.setSelectedFile(dir.resolve("HoiDap_" + themythofcrawl.project.ProjectStore.safe(ui.project.config().name) + ".xlsx").toFile());
         if (fc.showSaveDialog(Ui.ownerWindow(panel)) != JFileChooser.APPROVE_OPTION || fc.getSelectedFile() == null) {
             return;

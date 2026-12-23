@@ -48,7 +48,7 @@ public final class ActionPolicyLedger {
                 "Chèn ngoại lệ Cho qua ở độ ưu tiên cao nhất cho login, refresh, logout, analytics, health"),
         HOLD_ALL_DELETES(
                 "Giữ ở Proxy mọi lệnh Xóa (DELETE -> 200 ảo)",
-                "Giữ toàn bộ DELETE tại Proxy để không xóa dữ liệu thật trên Server khi crawl"),
+                "Giữ toàn bộ DELETE tại Proxy để không xóa dữ liệu thật trên site khi crawl"),
         ALLOW_ALL_GET(
                 "Cho qua toàn bộ GET / HEAD / OPTIONS (ALLOW)",
                 "Đảm bảo các request đọc (GET/HEAD/OPTIONS) luôn đi thẳng không bao giờ bị chặn");

@@ -15,7 +15,7 @@ import themythofcrawl.model.Service;
 final class HeldGate {
     private final Engine e;
     private volatile Engine.ProxyTap proxyTap;
-    /** V_15.12: sees every request released from the gate that got a response (Gửi lên Server / Gửi riêng / gửi muộn). */
+    /** V_15.12: sees every request released from the gate that got a response (Gửi tới site / Gửi riêng / gửi muộn). */
     private volatile Engine.ProxyTap releasedTap;
     private volatile java.util.function.Function<String, Engine.ScopeChoice> scopeAsk;
     private final java.util.Set<String> scopeAskSkip = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -92,7 +92,7 @@ final class HeldGate {
     }
 
     /**
-     * V_12.8: the ONE send path of a request released from the gate (Gửi lên Server / Gửi riêng, the "qua Proxy"
+     * V_12.8: the ONE send path of a request released from the gate (Gửi tới site / Gửi riêng, the "qua Proxy"
      * fallback and a late send of a request whose wait ran out). Blocking: never call it on the Proxy thread or the
      * EDT. Through Burp (Logger++ sees it) unless {@code quiet} or the global "Gửi riêng" is on, byte for byte; the
      * result is captured like a Proxy message; every step goes to the Nhật ký so a missing request can be traced.
@@ -128,11 +128,11 @@ final class HeldGate {
         String blind = quietAll ? null : loggerBlindReason(url, false);
         if (blind != null) {
             e.log("CẢNH BÁO Logger++ " + label + ": " + blind + ". Thêm host vào Scope (Hàng chờ Chặn hỏi trước khi gửi)"
-                    + " hoặc bật \"Gửi lên Server xong thì đẩy luôn lên server theo dõi\".", null);
+                    + " hoặc bật \"Gửi tới site xong thì đẩy luôn lên server theo dõi\".", null);
         }
         String result = resp != null ? "HTTP " + st : "KHÔNG có phản hồi";
-        e.recordGateAuditOutcome(auditSeq, (quietAll ? "Gửi riêng" : "Đã gửi lên Server") + why + " " + via + " -> " + result);
-        e.log((quietAll ? "ĐÃ GỬI RIÊNG " : "ĐÃ GỬI LÊN SERVER ") + label + why + " " + via + " -> " + result
+        e.recordGateAuditOutcome(auditSeq, (quietAll ? "Gửi riêng" : "Đã gửi tới site") + why + " " + via + " -> " + result);
+        e.log((quietAll ? "ĐÃ GỬI RIÊNG " : "ĐÃ GỬI TỚI SITE ") + label + why + " " + via + " -> " + result
                 + (sent.error() != null ? " (" + sent.error() + ")" : "")
                 + (sent.elapsedMs() > 0 ? " · " + sent.elapsedMs() + " ms" : "") + ".", null);
         if (resp != null) {

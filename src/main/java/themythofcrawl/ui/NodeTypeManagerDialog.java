@@ -205,11 +205,11 @@ final class NodeTypeManagerDialog {
                 return;
             }
             if (NodeTypeCatalog.DEFAULT_ID.equals(nt.id())) {
-                JOptionPane.showMessageDialog(Ui.ownerWindow(d), "Không thể xóa loại mặc định 'folder'.",
+                Ask.showMessageDialog(Ui.ownerWindow(d), "Không thể xóa loại mặc định 'folder'.",
                         Text.EXT_NAME, JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            if (JOptionPane.showConfirmDialog(Ui.ownerWindow(d), "Xóa loại node '" + nt.label() + "' (" + nt.id() + ")?",
+            if (Ask.showConfirmDialog(Ui.ownerWindow(d), "Xóa loại node '" + nt.label() + "' (" + nt.id() + ")?",
                     Text.EXT_NAME, JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
                 if (engine.nodeTypes().remove(nt.id())) {
                     engine.saveNodeTypes();
@@ -221,21 +221,21 @@ final class NodeTypeManagerDialog {
         });
 
         JButton exportBtn = Ui.button("Xuất JSON...", Icons::download, () -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = Ask.fileChooser();
             fc.setSelectedFile(new File("tmoc-node-types.json"));
             fc.setFileFilter(new FileNameExtensionFilter("JSON Pack (*.json)", "json"));
             if (fc.showSaveDialog(d) == JFileChooser.APPROVE_OPTION && fc.getSelectedFile() != null) {
                 try {
                     Files.writeString(fc.getSelectedFile().toPath(), engine.nodeTypes().toJson(), StandardCharsets.UTF_8);
-                    JOptionPane.showMessageDialog(Ui.ownerWindow(d), "Đã xuất bộ Loại Node & Icon thành công.", Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
+                    Ask.showMessageDialog(Ui.ownerWindow(d), "Đã xuất bộ Loại Node & Icon thành công.", Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(Ui.ownerWindow(d), "Không xuất được file: " + ex.getMessage(), Text.EXT_NAME, JOptionPane.ERROR_MESSAGE);
+                    Ask.showMessageDialog(Ui.ownerWindow(d), "Không xuất được file: " + ex.getMessage(), Text.EXT_NAME, JOptionPane.ERROR_MESSAGE);
                 }
             }
         });
 
         JButton importBtn = Ui.button("Nhập JSON...", Icons::upload, () -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = Ask.fileChooser();
             fc.setFileFilter(new FileNameExtensionFilter("JSON Pack (*.json)", "json"));
             if (fc.showOpenDialog(d) == JFileChooser.APPROVE_OPTION && fc.getSelectedFile() != null) {
                 try {
@@ -245,15 +245,15 @@ final class NodeTypeManagerDialog {
                     Icons.clearCache();
                     modified[0] = true;
                     reloadList.run();
-                    JOptionPane.showMessageDialog(Ui.ownerWindow(d), "Đã nhập bộ Loại Node & Icon thành công.", Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
+                    Ask.showMessageDialog(Ui.ownerWindow(d), "Đã nhập bộ Loại Node & Icon thành công.", Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(Ui.ownerWindow(d), "File JSON không hợp lệ: " + ex.getMessage(), Text.EXT_NAME, JOptionPane.ERROR_MESSAGE);
+                    Ask.showMessageDialog(Ui.ownerWindow(d), "File JSON không hợp lệ: " + ex.getMessage(), Text.EXT_NAME, JOptionPane.ERROR_MESSAGE);
                 }
             }
         });
 
         JButton resetBtn = Ui.button("Mặc định", Icons::refresh, () -> {
-            if (JOptionPane.showConfirmDialog(Ui.ownerWindow(d), "Khôi phục toàn bộ 7 loại node mặc định (xóa loại tùy chỉnh)?",
+            if (Ask.showConfirmDialog(Ui.ownerWindow(d), "Khôi phục toàn bộ 7 loại node mặc định (xóa loại tùy chỉnh)?",
                     Text.EXT_NAME, JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
                 engine.nodeTypes().resetDefaults();
                 engine.saveNodeTypes();
@@ -306,7 +306,7 @@ final class NodeTypeManagerDialog {
             String rawId = idField.getText().trim();
             String rawLbl = labelField.getText().trim();
             if (rawId.isEmpty() || rawLbl.isEmpty()) {
-                JOptionPane.showMessageDialog(Ui.ownerWindow(d), "Nhập đủ Mã (ID) và Tên hiển thị.", Text.EXT_NAME, JOptionPane.WARNING_MESSAGE);
+                Ask.showMessageDialog(Ui.ownerWindow(d), "Nhập đủ Mã (ID) và Tên hiển thị.", Text.EXT_NAME, JOptionPane.WARNING_MESSAGE);
                 return;
             }
             NodeType saved = buildDraft.get();
