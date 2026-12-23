@@ -26,7 +26,7 @@ import themythofcrawl.place.Decisions;
 public final class GroupTableModel extends AbstractTableModel implements AuditRows {
     public static final String[] COLS = {"API #", "Mã Repeater", "Nhánh", "Kết quả",
         "Method", "Host", "Path", "Status", "Length", "Gửi bằng", "Đã gửi", "Nguồn", "Lúc", "Đã copy", "Copy",
-        "Excel", "Trùng", "Kết quả vai trò", "Cách gửi lại"};
+        "Excel", "Trùng", "Kết quả vai trò", "Cách gửi lại", "Số lần"};
     public static final int PATH_COL = 2;
     public static final int COPY_COL = 14;
     public static final int EXCEL_COL = 15;
@@ -35,6 +35,8 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
     public static final int ROLES_COL = 17;
     /** V_7.0: how a POST/PUT/PATCH/DELETE is resent when its ID is gone + what happened last time. */
     public static final int RESEND_COL = 18;
+    /** V_16.14: how often the browser called it, from Burp's history. */
+    public static final int TIMES_COL = 19;
     public static final int GID_COL = 0;
     public static final int GROUP_COL = 1;
     public static final int AUDIT_COL = 3;
@@ -61,6 +63,7 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
     private String textFilter = "";
     private final Engine engine;
     private final Function<ApiGroup, Integer> hits;
+    private java.util.function.ToIntFunction<ApiGroup> times = g -> -1;
     private List<ApiGroup> all = new ArrayList<>();
     private List<ApiGroup> rows = new ArrayList<>();
     private Map<ApiGroup, Integer> rowOf = new HashMap<>();
@@ -68,6 +71,18 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
     public GroupTableModel(Engine engine, Function<ApiGroup, Integer> hits) {
         this.engine = engine;
         this.hits = hits;
+    }
+
+    /** Calls of an API in Burp's history, -1 = not known. */
+    void times(java.util.function.ToIntFunction<ApiGroup> t) {
+        times = t;
+    }
+
+    /** The history was read again. */
+    void timesChanged() {
+        if (!rows.isEmpty()) {
+            fireTableRowsUpdated(0, rows.size() - 1);
+        }
     }
 
     private boolean matches(ApiGroup g) {
@@ -111,7 +126,7 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
             return true;
         }
         if (Text.nz(g.method()).toLowerCase(java.util.Locale.ROOT).contains(q)
-                || Text.nz(g.path()).toLowerCase(java.util.Locale.ROOT).contains(q)
+                || g.calledAs(q)
                 || Text.nz(g.branch()).toLowerCase(java.util.Locale.ROOT).contains(q)
                 || Text.nz(g.url()).toLowerCase(java.util.Locale.ROOT).contains(q)) {
             return true;
@@ -321,7 +336,7 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
 
     @Override
     public Class<?> getColumnClass(int c) {
-        return c == 0 || c == 7 || c == 8 ? Integer.class : String.class;
+        return c == 0 || c == 7 || c == 8 || c == TIMES_COL ? Integer.class : String.class;
     }
 
     @Override
@@ -368,7 +383,7 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
             }
             case 4 -> g.method();
             case 5 -> g.service().hostLabel();
-            case 6 -> g.path();
+            case 6 -> g.shownPath();
             case 7 -> g.origStatus();
             case 8 -> g.origLength();
             case 9 -> BranchTree.rolesLabel(g);
@@ -400,6 +415,10 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
                         : "#" + g.dupNo() + "/" + g.dupTotal();
             }
             case 17 -> roleStripText(g);
+            case TIMES_COL -> {
+                int n = times.applyAsInt(g);
+                yield n < 0 ? null : n;
+            }
             case 18 -> {
                 if (!themythofcrawl.core.ActionEngine.isActionMethod(g.method())) {
                     yield "";

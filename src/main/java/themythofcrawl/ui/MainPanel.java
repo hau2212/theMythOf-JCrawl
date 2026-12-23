@@ -91,6 +91,8 @@ public final class MainPanel {
     final UiHost host;
     final String projectId;
     final Prefs uiPrefs;
+    /** V_16.14: what Burp's history knows of every API. Only read. */
+    final themythofcrawl.app.BurpHistory burpHistory;
     private SegmentedToggle captureToggle;
     private SegmentedToggle sendModeToggle;
     private final Pill queue = new Pill("Chờ gửi 0", t -> t.neutral, t -> Icons.clock(t.muted, 12));
@@ -286,6 +288,8 @@ public final class MainPanel {
     public MainPanel(Engine engine, Workspaces workspaces, UiHost host, String projectId) {
         this.engine = engine;
         this.marking = new themythofcrawl.app.Marking(engine);
+        this.burpHistory = new themythofcrawl.app.BurpHistory(engine);
+        this.burpHistory.onChange(() -> javax.swing.SwingUtilities.invokeLater(this::historyRead));
         this.workspaces = workspaces;
         this.host = host;
         this.projectId = projectId;
@@ -785,6 +789,7 @@ public final class MainPanel {
         pushListPage.flush();
         tracking.close();
         timer.stop();
+        burpHistory.close();
         if (clickLog != null) {
             try {
                 java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(clickLog);
@@ -2172,6 +2177,9 @@ public final class MainPanel {
         log.refreshIfVisible();
         matrix.refreshIfVisible();
         bugs.refreshIfVisible();
+        if (api.table.isShowing() || api.callTabs.isShowing() || treeTab.callTabs.isShowing()) {
+            burpHistory.poke();             // reads only what is new, and not more often than every few seconds
+        }
         shellTick(force);
         boolean queueActive = queuePeak > 0 || engine.queue().queued() + engine.queue().inFlight() > 0;
         if (b.status() || b.structure() || force || !b.added().isEmpty()) {
@@ -2349,6 +2357,20 @@ public final class MainPanel {
         }, n -> flash("Đã lấy lại bản 200 của " + n + " API, không gửi gì. Bản lỗi nằm ở Bản cũ."));
     }
 
+    /** Burp's history was read again. */
+    private void historyRead() {
+        api.groupModel.timesChanged();
+        api.callTabs.changed();
+        treeTab.callTabs.changed();
+    }
+
+    /** Another exchange took the place of the one in use: what is open for this API shows the new one. */
+    void shownAgain(ApiGroup g) {
+        burpHistory.soon();
+        engine.changes().dirty(g);
+        tick(true);
+    }
+
     /** Runs {@code work} on a thread named JCrawl-{@code name}, {@code done} on the EDT. */
     <T> void background(String name, java.util.concurrent.Callable<T> work, java.util.function.Consumer<T> done) {
         Runnable job = () -> {
@@ -2370,15 +2392,14 @@ public final class MainPanel {
 
     /** "Bản cũ" of an API: pick one to use it again. Sends nothing. Null when there is none. */
     javax.swing.JMenu versionsMenu(ApiGroup g) {
-        List<themythofcrawl.model.ApiVersion> old = g == null ? List.of() : g.versions();
+        List<themythofcrawl.model.ApiVersion> old = VersionsPane.old(g);
         if (old.isEmpty()) {
             return null;
         }
         javax.swing.JMenu m = new javax.swing.JMenu("Bản cũ (" + old.size() + ")");
         m.setIcon(Icons.themed(t -> Icons.undo(t.fg)));
         m.setToolTipText("Các bản đã bị thay. Bấm một bản để dùng lại, không gửi gì tới site");
-        for (int i = old.size() - 1; i >= 0; i--) {
-            themythofcrawl.model.ApiVersion v = old.get(i);
+        for (themythofcrawl.model.ApiVersion v : old) {
             String when = java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm").format(
                     java.time.Instant.ofEpochMilli(v.replacedMs()).atZone(java.time.ZoneId.systemDefault()));
             m.add(Ui.item("Dùng lại " + v.exchange().status() + " của " + (v.row() == null ? "tài khoản crawl" : v.row()) + ", " + when

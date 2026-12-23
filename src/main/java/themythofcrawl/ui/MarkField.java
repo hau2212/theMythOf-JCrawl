@@ -392,6 +392,7 @@ final class MarkField extends JComponent {
         private transient List<String> path = List.of();
         private transient Set<Integer> at = Set.of();
         private boolean braces;
+        private String tail = "";
         private boolean selected;
         private boolean strong;
 
@@ -417,13 +418,19 @@ final class MarkField extends JComponent {
             return this;
         }
 
+        /** Goes behind the path as it is: a query. */
+        Line tail(String t) {
+            tail = t;
+            return this;
+        }
+
         Line strong(boolean s) {
             strong = s;
             return this;
         }
 
         String text() {
-            return "/" + String.join("/", path);
+            return "/" + String.join("/", path) + tail;
         }
 
         private Font font() {
@@ -465,6 +472,12 @@ final class MarkField extends JComponent {
                 if (p < v.length()) {
                     l.add(new Object[] {v.substring(p), false});
                 }
+            }
+            if (path.isEmpty()) {
+                l.add(new Object[] {"/", false});
+            }
+            if (!tail.isEmpty()) {
+                l.add(new Object[] {tail, false});
             }
             return l;
         }

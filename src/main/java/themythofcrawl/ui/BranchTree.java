@@ -398,7 +398,7 @@ public final class BranchTree {
         String dup = dupBadge(g);
         String summary = Audit.summary(g);
         String text = Text.apiLabel(g.gid()) + (dup.isEmpty() ? "" : " " + dup) + "   ·   " + g.method() + " "
-                + (badge.isEmpty() ? "" : badge + " ") + Text.shortPath(g.path(), 48) + "   ·   " + rolesLabel(g);
+                + (badge.isEmpty() ? "" : badge + " ") + Text.shortPath(g.shownPath(), 48) + "   ·   " + rolesLabel(g);
         if (g.pending()) {
             text = text + "   ·   " + Icons.stripLeadingSymbol(Decisions.pendingLabel(g));
         }
@@ -569,7 +569,7 @@ public final class BranchTree {
             if (leaf == null) {
                 continue;
             }
-            Node n = new Node(Node.Kind.GROUP, g, Text.apiLabel(g.gid()) + " " + g.method() + " " + Text.shortPath(g.path(), 48),
+            Node n = new Node(Node.Kind.GROUP, g, Text.apiLabel(g.gid()) + " " + g.method() + " " + Text.shortPath(g.shownPath(), 48),
                     Audit.display(g), "G" + g.gid(), 0);
             nodes.put(n.key, n);
             ownApis.computeIfAbsent(leaf, k -> new ArrayList<>()).add(n);

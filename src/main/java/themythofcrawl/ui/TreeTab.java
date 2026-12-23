@@ -76,6 +76,7 @@ final class TreeTab {
     private final JButton quickComposerBtn;
 
     final MarkDialogs.Strip markStrip;
+    final CallTabs callTabs;
     private JFrame window;
     private JSplitPane treeSplit;
     private JPanel bottomDetail;
@@ -300,7 +301,8 @@ final class TreeTab {
 
         JPanel bottomPane = new JPanel(new BorderLayout(0, 0));
         bottomPane.add(inlineActionBar, BorderLayout.NORTH);
-        bottomPane.add(viewers, BorderLayout.CENTER);
+        callTabs = new CallTabs(ui, viewers);
+        bottomPane.add(callTabs, BorderLayout.CENTER);
 
         // V_7.0: tree-table — API / role rows line up in fixed columns under a header, whatever their depth
         TreeColumns.enable(tree.tree);
@@ -703,6 +705,7 @@ final class TreeTab {
         shownHeld = pr;
         shownGroup = null;
         shown = null;
+        callTabs.show(null);
         String host = pr.service() != null ? pr.service().hostLabel() : "";
         String meta = pr.method() + " " + Text.shortPath(pr.path(), 34)
                 + (host.isEmpty() ? "" : " · " + host) + " · " + pr.reason();
@@ -810,6 +813,7 @@ final class TreeTab {
         shownGroup = g;
         ui.project.setDoing(g);
         shown = r;
+        callTabs.show(g);
         inlineCardLayout.show(inlineActionBar, CARD_API);
         Object st = r.status() != null ? r.status() : r.state();
         reqLabel.setText(" Request [" + Text.groupId(g.gid()) + " | " + r.roleName() + " — sửa trực tiếp tại đây]  " + g.endpoint());
@@ -825,6 +829,8 @@ final class TreeTab {
         if (shownHeld == null && shownGroup != null && gs.contains(shownGroup) && shown != null
                 && !(shown.state() + "/" + shown.responseBlob()).equals(shownState)) {
             showEntry(shownGroup, shown);
+        } else if (shownHeld == null && shownGroup != null && gs.contains(shownGroup)) {
+            callTabs.changed();
         }
     }
 

@@ -2481,7 +2481,7 @@ public final class Engine {
         if (!autoHideRefresh && c.autoRepeater) {
             toRepeater(g, defaultTargets(g, false), false);
         }
-        if (!autoHideRefresh && c.autoSend && !g.heldAtProxy()) {
+        if (!autoHideRefresh && c.autoSend && !g.heldAtProxy() && !BurpHistory.SOURCE.equals(source)) {
             List<RoleResult> t = new ArrayList<>(g.results());
             if (c.autoSendOriginal) {
                 t.add(0, g.origResult());
@@ -2814,12 +2814,20 @@ public final class Engine {
 
     /** V_16.13 "Dùng bản này": see {@link ExchangeKeeper#use}. Sends nothing. */
     public boolean useExchange(ApiGroup g, RoleResult row, themythofcrawl.model.Exchange x, String why) {
-        return exchanges.use(g, row, x, why);
+        if (!exchanges.use(g, row, x, why)) {
+            return false;
+        }
+        same.shows(g);   // it may have another address now
+        return true;
     }
 
     /** V_16.13 "Dùng lại" a "Bản cũ": see {@link ExchangeKeeper#useVersion}. Sends nothing. */
     public boolean useVersion(ApiGroup g, int versionId) {
-        return exchanges.useVersion(g, versionId);
+        if (!exchanges.useVersion(g, versionId)) {
+            return false;
+        }
+        same.shows(g);
+        return true;
     }
 
     /** V_16.13: the crawl account's best answer, which role answers are compared with (never the error of a resend). */

@@ -135,6 +135,7 @@ final class ApiTab {
     private JComponent toolbarPane;
     private JPanel restoreStrip;
     final MarkDialogs.Strip markStrip;
+    final CallTabs callTabs;
     private javax.swing.JScrollPane treeScroll;
     private final java.util.EnumMap<Pane, Integer> lastDivider = new java.util.EnumMap<>(Pane.class);
     private boolean treeStale = true;
@@ -226,9 +227,10 @@ final class ApiTab {
                     ApiGroup g = groupModel.at(r);
                     return g == null ? null : g.url();
                 })
-                .numberCols(0, 8)
+                .numberCols(0, 8, GroupTableModel.TIMES_COL)
                 .timeCols(12);
-        int[] widths = {56, 62, 190, 210, 70, 150, 340, 58, 72, 95, 62, 62, 68, 220, 56, 96, 70, 150, 220};
+        groupModel.times(ui.burpHistory::times);
+        int[] widths = {56, 62, 190, 210, 70, 150, 340, 58, 72, 95, 62, 62, 68, 220, 56, 96, 70, 150, 220, 66};
         TableColumnModel cm = table.getColumnModel();
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);   // keep readable widths, scroll sideways
         for (int i = 0; i < GroupTableModel.COLS.length; i++) {
@@ -252,7 +254,7 @@ final class ApiTab {
         //   # | Method | Host | Path | Status | Length | Kết quả Role | Nhánh | Đánh giá | Time | Excel | Trùng | (ẩn ...)
         applyViewOrder(cm, GroupTableModel.GID_COL, GroupTableModel.METHOD_COL, GroupTableModel.HOST_COL,
                 GroupTableModel.URL_COL, GroupTableModel.STATUS_COL, GroupTableModel.LENGTH_COL,
-                GroupTableModel.ROLES_COL, GroupTableModel.PATH_COL, GroupTableModel.AUDIT_COL,
+                GroupTableModel.ROLES_COL, GroupTableModel.TIMES_COL, GroupTableModel.PATH_COL, GroupTableModel.AUDIT_COL,
                 GroupTableModel.RESEND_COL, GroupTableModel.TIME_COL, GroupTableModel.EXCEL_COL, GroupTableModel.DUP_COL);
         ColumnMemory.install(table, API_COLUMNS_ID, ui.uiPrefs,
                 GroupTableModel.COPY_COL, GroupTableModel.GROUP_COL, GroupTableModel.ROLES_TEXT_COL,
@@ -405,12 +407,6 @@ final class ApiTab {
         barRight.setOpaque(false);
         barRight.add(sendOne);
         barRight.add(composerBtn);
-        barRight.add(Ui.button("Đánh dấu {id}", t -> Icons.edit(t.dup.text()), "Bôi phần thay đổi trong đường dẫn (session, tên, mã) để các đường dẫn đó là một API", () -> {
-            ApiGroup g = currentGroup();
-            if (g != null) {
-                MarkDialog.open(ui, List.of(g));
-            }
-        }));
         barRight.add(repActionBtn);
         barRight.add(barMore);
 
@@ -526,7 +522,8 @@ final class ApiTab {
         repeaterTop.add(inspectorHostBar, BorderLayout.SOUTH);
         JPanel repeater = new JPanel(new BorderLayout(0, 0));
         repeater.add(repeaterTop, BorderLayout.NORTH);
-        repeater.add(viewers, BorderLayout.CENTER);
+        callTabs = new CallTabs(ui, viewers);
+        repeater.add(callTabs, BorderLayout.CENTER);
 
         // Apply saved (default collapsed) inspector state
         this.inspectorExpanded = UiPrefs.inspectorExpanded(ui.uiPrefs);
@@ -798,6 +795,7 @@ final class ApiTab {
 
     private void showHeldRequest(ProxyInterceptQueue.PendingRequest pr) {
         shownHeld = pr;
+        callTabs.show(pr != null ? null : currentGroup());
         if (pr == null) {
             if (heldStrip != null) {
                 heldStrip.setVisible(false);
@@ -1355,6 +1353,9 @@ final class ApiTab {
                 refreshBar();
                 if (keep != null) {
                     showResponse(keep);
+                }
+                if (shownHeld == null) {
+                    callTabs.changed();
                 }
             }
         }

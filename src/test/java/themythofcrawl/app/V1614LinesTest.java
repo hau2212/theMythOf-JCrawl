@@ -72,7 +72,11 @@ public class V1614LinesTest {
     }
 
     public static Engine engine(Storage st) {
-        Engine e = new Engine(NO_BURP, Prefs.memory(), null);
+        return engine(NO_BURP, st);
+    }
+
+    public static Engine engine(Bridge burp, Storage st) {
+        Engine e = new Engine(burp, Prefs.memory(), null);
         e.open(st);
         Config c = e.config().copy();
         c.captureEnabled = true;

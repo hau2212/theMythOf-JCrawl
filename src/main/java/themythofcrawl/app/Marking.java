@@ -60,7 +60,12 @@ public final class Marking {
 
     /** What is known about this path now. */
     public MarkDraft draft(Where w) {
-        return same.index().draft(w.host(), w.path());
+        return draft(w, List.of());
+    }
+
+    /** {@code also}: calls of Burp's history that were not captured. */
+    public MarkDraft draft(Where w, Collection<ApiMatch.Call> also) {
+        return same.index().draft(w.host(), w.path(), also);
     }
 
     /** What the list of APIs becomes. {@code look} comes from {@link #draft}. */
@@ -87,8 +92,12 @@ public final class Marking {
 
     /** Saves what the user saw: worked out again with what is known at that moment. */
     public SameApi.Edit save(Where w, MarkDraft.Choice c) {
+        return save(w, c, List.of());
+    }
+
+    public SameApi.Edit save(Where w, MarkDraft.Choice c, Collection<ApiMatch.Call> also) {
         MarkDraft.Choice strict = new MarkDraft.Choice(c.marks(), c.off(), c.ticks(), c.everyHost(), c.all(), true);
-        return same.edit(now -> draft(w).look(strict).all(now), "đánh dấu " + w.path());
+        return same.edit(now -> draft(w, also).look(strict).all(now), "đánh dấu " + w.path());
     }
 
     /** "These are not one variable": nothing is merged there, and it is not asked again. */

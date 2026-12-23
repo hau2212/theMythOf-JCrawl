@@ -454,6 +454,34 @@ public final class ApiGroup {
         }
     }
 
+    /** V_16.14: what a list shows: the template when this line stands for several addresses, else the path as it was called. */
+    public String shownPath() {
+        String k = bookKey;
+        synchronized (calls) {
+            java.util.Iterator<CallSeen> it = calls.values().iterator();
+            String first = it.hasNext() ? Text.stripQuery(it.next().path()) : null;
+            boolean many = false;
+            while (!many && it.hasNext()) {
+                many = !Text.stripQuery(it.next().path()).equals(first);
+            }
+            if (!many || k == null) {
+                return path();
+            }
+        }
+        String t = Text.stripQuery(themythofcrawl.core.ApiIndex.template(k));
+        return t.contains("{") ? t : path();
+    }
+
+    /** The text (lower case) is in the path, in the template or in another address this line stands for. */
+    public boolean calledAs(String text) {
+        if (Text.nz(path()).toLowerCase(java.util.Locale.ROOT).contains(text) || shownPath().toLowerCase(java.util.Locale.ROOT).contains(text)) {
+            return true;
+        }
+        synchronized (calls) {
+            return calls.values().stream().anyMatch(c -> c.path().toLowerCase(java.util.Locale.ROOT).contains(text));
+        }
+    }
+
     public CallSeen callOf(String id) {
         synchronized (calls) {
             return calls.get(id);

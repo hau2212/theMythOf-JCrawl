@@ -684,7 +684,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         addChip(th, nl, g.method(), th.smallBoldFont, mt.fill(), mt.border(), mt.text(), null, true, x, gap);
 
         x = col(th, nl, TreeColumns.Col.PATH, x);
-        putPath(th, nl, g.path(), th.monoFont, x, TreeColumns.scaledWidth(th, TreeColumns.Col.PATH));
+        putPath(th, nl, g.shownPath(), th.monoFont, x, TreeColumns.scaledWidth(th, TreeColumns.Col.PATH));
 
         x = col(th, nl, TreeColumns.Col.STATUS, x);
         Integer st = g.origStatus();
@@ -938,7 +938,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         x = addChip(th, nl, g.method(), th.smallBoldFont, mt.fill(), mt.border(), mt.text(), null, true, x, gap);
 
         // Monospace short path (rendered with dimmed {id} / numbers / query)
-        String shortP = Text.shortPath(g.path(), 48);
+        String shortP = Text.shortPath(g.shownPath(), 48);
         if (!shortP.isEmpty()) {
             nl.monoPathX = x;
             nl.monoFont = th.monoFont;
@@ -1039,7 +1039,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         x = addPrimary(nl, Text.apiLabel(g.gid()), th.boldFont, th.fg, x, gap);
         Theme.Token mt = th.method(g.method());
         x = addChip(th, nl, g.method(), th.smallBoldFont, mt.fill(), mt.border(), mt.text(), null, true, x, gap);
-        String shortP = Text.shortPath(g.path(), 54);
+        String shortP = Text.shortPath(g.shownPath(), 54);
         if (!shortP.isEmpty()) {
             nl.monoPathX = x;
             nl.monoFont = th.monoFont;

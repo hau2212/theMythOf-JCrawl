@@ -87,6 +87,8 @@ final class MarkDialog {
     private MarkDraft draft;
     private final Map<String, Boolean> ticks = new HashMap<>();
     private Set<List<String>> chosen = Set.of();
+    /** Calls that were not captured. */
+    private List<ApiMatch.Call> also = List.of();
     private Look shown;
     private Choice shownFor;
     private boolean working;
@@ -171,6 +173,22 @@ final class MarkDialog {
         return d;
     }
 
+    /** Only paths with the same number of pieces can be the same API. */
+    static boolean sameLength(String a, String b) {
+        return ApiMatch.segments(a).size() == ApiMatch.segments(b).size();
+    }
+
+    /** For an API and calls of Burp's history the user says are the same API: what differs is highlighted, they are ticked. */
+    static MarkDialog open(MainPanel ui, ApiGroup g, List<ApiMatch.Call> calls) {
+        MarkDialog d = open(ui, Where.of(g));
+        if (d != null) {
+            d.also = calls;
+            int n = ApiMatch.segments(g.path()).size();
+            d.chosen = new HashSet<>(calls.stream().map(c -> ApiMatch.segments(c.path())).filter(p -> p.size() == n).toList());
+        }
+        return d;
+    }
+
     static MarkDialog open(MainPanel ui, Where w) {
         if (ui.engine.sameApi().old()) {
             MarkDialogs.upgrade(ui, () -> open(ui, w));
@@ -202,7 +220,7 @@ final class MarkDialog {
         shown = null;
         save.setEnabled(false);
         note.set("Đang đọc các đường dẫn đứng cùng chỗ...", t -> t.info, null);
-        ui.background("mark-read", () -> marking.draft(w), d -> {
+        ui.background("mark-read", () -> marking.draft(w, also), d -> {
             if (!f.dialog.isDisplayable() || where != w) {
                 return;
             }
@@ -373,7 +391,7 @@ final class MarkDialog {
         shown.rows().forEach(r -> all.put(r.key(), r.ticked()));
         Choice c = new Choice(shownFor.marks(), shownFor.off(), all, shownFor.everyHost(), shownFor.all(), true);
         String what = shown.template();
-        f.work("Đang gộp...", () -> marking.save(where, c), e -> {
+        f.work("Đang gộp...", () -> marking.save(where, c, also), e -> {
             MarkDialogs.said(ui, (e.folded() > 0 ? "Đã gộp " + e.folded() + " dòng vào " : "Đã lưu mẫu ") + what, e);
             next();
         });

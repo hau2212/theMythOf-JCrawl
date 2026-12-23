@@ -42,6 +42,8 @@ public final class ApiIndex {
     }
 
     private final Map<String, Host> hosts = new TreeMap<>();
+    /** Grows whenever an answer of {@link #place} may be another one than before. */
+    private volatile long edits;
     private final Set<String> data = ConcurrentHashMap.newKeySet();
     private final Map<ApiMatch.Shape, ApiMatch.Shape> shapes = new HashMap<>();
     private List<ApiMatch.Rule> rules = List.of();
@@ -98,6 +100,7 @@ public final class ApiIndex {
         for (String v : values) {
             if (data.size() < DATA && data.add(v)) {
                 hosts.values().stream().filter(h -> h.words.contains(v)).forEach(h -> h.version++);
+                edits++;
             }
         }
     }
@@ -111,6 +114,7 @@ public final class ApiIndex {
             return new Step(h.key.getOrDefault(id, id), Set.of());
         }
         h.version++;
+        edits++;
         boolean first = !h.key.containsKey(id);
         Set<String> changed = new LinkedHashSet<>();
         if (h.seen.size() <= AT_ONCE || h.match == null) {
@@ -195,6 +199,7 @@ public final class ApiIndex {
         put(h, id, c);
         h.key.put(id, key);
         h.version++;
+        edits++;
     }
 
     private boolean put(Host h, String id, ApiMatch.Call c) {
@@ -231,9 +236,16 @@ public final class ApiIndex {
             }
         }
         hosts.values().removeIf(h -> h.seen.isEmpty());
+        edits++;
+    }
+
+    /** See {@link #edits}. */
+    public long edits() {
+        return edits;
     }
 
     public synchronized void clear() {
+        edits++;
         hosts.clear();
         data.clear();
         shapes.clear();
@@ -331,6 +343,11 @@ public final class ApiIndex {
 
     /** Highlighting parts of one path: a copy of what is known, to work on without holding anybody up. */
     public synchronized MarkDraft draft(String host, String path) {
+        return draft(host, path, List.of());
+    }
+
+    /** {@code also}: calls that were not captured, only seen (Burp's history): the user may say that they are this API too. */
+    public synchronized MarkDraft draft(String host, String path, Collection<ApiMatch.Call> also) {
         List<MarkDraft.One> all = new ArrayList<>();
         List<ApiMatch.Ask> asks = new ArrayList<>();
         String at = ApiMatch.host(host), home = null;
@@ -344,6 +361,12 @@ public final class ApiIndex {
             if (name.equals(at) && h.last != null) {
                 asks.addAll(h.last.asks);
                 asks.addAll(h.last.later);
+            }
+        }
+        for (ApiMatch.Call c : also) {
+            Host h = hosts.get(c.host());
+            if (h == null || !h.seen.containsKey(exact(c))) {
+                all.add(new MarkDraft.One(ApiMatch.Item.of(c, 0), ApiMatch.host(c.host()), pieces(template(place(c)))));
             }
         }
         for (MarkDraft.One o : all) {
@@ -445,6 +468,7 @@ public final class ApiIndex {
 
     public synchronized void setRules(List<ApiMatch.Rule> rs) {
         rules = List.copyOf(rs);
+        edits++;
         hosts.values().forEach(ApiIndex::again);
         blank = null;
     }
@@ -481,6 +505,7 @@ public final class ApiIndex {
             return false;
         }
         listed = next;
+        edits++;
         blank = null;
         List<ApiMatch.Rule> all = all(rules);
         hosts.values().stream().filter(h -> h.match != null && h.done != h.version).forEach(h -> h.match = h.match.with(all));
@@ -497,6 +522,7 @@ public final class ApiIndex {
     public synchronized void unlist() {
         if (!listed.isEmpty()) {
             listed = Map.of();
+            edits++;
             blank = null;
             hosts.values().forEach(ApiIndex::again);
         }
@@ -504,6 +530,42 @@ public final class ApiIndex {
 
     public synchronized boolean knows(String host) {
         return hosts.containsKey(host);
+    }
+
+    /** This call was captured. */
+    public synchronized boolean has(String host, String exact) {
+        Host h = hosts.get(host);
+        return h != null && h.key.containsKey(exact);
+    }
+
+    /**
+     * What this index would say if these calls had been captured too: they are evidence for each other and for the calls it has. Only
+     * their hosts are in the answer. A copy to look at, nothing here changes. Slow for a big host. {@code said}: values replies showed.
+     */
+    public ApiIndex with(Collection<ApiMatch.Call> more, Collection<String> said) {
+        ApiIndex x = new ApiIndex();
+        synchronized (this) {
+            x.rules = rules;
+            x.listed = listed;
+            x.data.addAll(data);
+            for (ApiMatch.Call c : more) {
+                Host h = hosts.get(c.host());
+                if (h != null && !x.hosts.containsKey(h.name)) {
+                    Host o = new Host(h.name);
+                    h.seen.forEach((id, l) -> o.seen.put(id, new ArrayList<>(l)));
+                    o.key.putAll(h.key);
+                    x.hosts.put(h.name, o);
+                }
+            }
+        }
+        x.data.addAll(said);
+        for (ApiMatch.Call c : more) {
+            Host o = x.hosts.computeIfAbsent(c.host(), Host::new);
+            x.put(o, exact(c), c);
+            o.version++;
+        }
+        x.settle();
+        return x;
     }
 
     /** The places with an open question, whatever values stand there. */
@@ -576,6 +638,7 @@ public final class ApiIndex {
 
     private void done(Host h, ApiMatch m, ApiMatch.Result r, List<ApiMatch.Call> calls, Set<String> changed) {
         h.match = m;
+        edits++;
         h.last = r;
         h.done = h.version;
         h.waiting = 0;

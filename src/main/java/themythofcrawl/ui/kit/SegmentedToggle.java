@@ -129,6 +129,10 @@ public class SegmentedToggle extends JPanel {
         }
     }
 
+    public String optionText(int idx) {
+        return idx >= 0 && idx < buttons.size() ? buttons.get(idx).label : "";
+    }
+
     public void setOptionTooltip(int idx, String tip) {
         if (idx >= 0 && idx < buttons.size()) {
             buttons.get(idx).setToolTipText(tip);
@@ -256,14 +260,14 @@ public class SegmentedToggle extends JPanel {
                 return new Dimension(pref);
             }
             Theme t = Theme.current();
-            Font f = selected ? t.smallBoldFont : t.smallFont;
-            FontMetrics fm = getFontMetrics(f);
+            // as wide as when it is chosen, so that nothing is cut off and nothing jumps when another one is
+            FontMetrics fm = getFontMetrics(t.smallBoldFont), plain = getFontMetrics(t.smallFont);
             Icon ic = opt.stateIconFn != null ? opt.stateIconFn.apply(t, selected) : null;
             int iw = ic != null ? ic.getIconWidth() + (label.isEmpty() ? 0 : Theme.SPACE_1) : 0;
             int ih = ic != null ? ic.getIconHeight() : 0;
             Insets pad = new Insets(Math.round(2 * t.scale), Math.round(6 * t.scale),
                     Math.round(2 * t.scale), Math.round(6 * t.scale));
-            int w = iw + (label.isEmpty() ? 0 : fm.stringWidth(label)) + pad.left + pad.right;
+            int w = iw + (label.isEmpty() ? 0 : Math.max(fm.stringWidth(label), plain.stringWidth(label))) + pad.left + pad.right;
             int h = fixedHeight > 0
                     ? Math.max(16, t.scaled(fixedHeight) - 6)
                     : Math.max(20, Math.max(ih, fm.getHeight()) + pad.top + pad.bottom);

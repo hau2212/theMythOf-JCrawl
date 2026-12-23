@@ -160,8 +160,125 @@ public final class SameApi {
         if (t != null) {
             return ApiIndex.key(method, host, rowKeyPath(t), o);
         }
-        String k = index.place(new ApiMatch.Call(method, host, path, o, ApiMatch.Shape.NONE, Set.of(), Map.of()));
-        return e.config.dedupNormalizeIds ? ApiIndex.key(method, host, Text.normalizePathIds(ApiIndex.template(k)), o) : k;
+        return ids(index.place(new ApiMatch.Call(method, host, path, o, ApiMatch.Shape.NONE, Set.of(), Map.of())), method, host, o);
+    }
+
+    private String ids(String key, String method, String host, String op) {
+        return e.config.dedupNormalizeIds ? ApiIndex.key(method, host, Text.normalizePathIds(ApiIndex.template(key)), op) : key;
+    }
+
+    /** Where a call that was not captured belongs: the key and the path of its API, variables called {id}. */
+    record Place(String key, String host, String template) {
+    }
+
+    Place place(String method, Service s, String path, String op) {
+        String k = key(method, s, path, op);
+        return new Place(k, ApiIndex.host(s.protocol(), s.host(), s.port()), Text.stripQuery(ApiIndex.common(ApiIndex.template(k))));
+    }
+
+    /** One address of Burp's history. {@code id}: see {@link ApiIndex#exact}. */
+    record Asked(String id, String method, Service service, String path, String op) {
+    }
+
+    /**
+     * Where the addresses of Burp's history belong. Those that were never captured ({@code more}, with what the site answered) count as
+     * evidence as if they had been: /users/7 is in the line of /users/101 also when only the second one was captured. They join a line
+     * only when it is the only one they could join; what was captured stays where it is. Slow, for a thread of its own.
+     */
+    Map<String, Place> places(Collection<Asked> asked, Map<String, ApiMatch.Call> more, Collection<String> said) {
+        Map<String, String> wide = old || more.isEmpty() ? Map.of() : index.with(more.values(), said).keys();
+        Map<String, Set<String>> lines = new HashMap<>();
+        if (!wide.isEmpty()) {
+            index.keys().forEach((id, k) -> {
+                if (wide.containsKey(id)) {
+                    lines.computeIfAbsent(wide.get(id), x -> new java.util.HashSet<>()).add(k);
+                }
+            });
+        }
+        Map<String, Place> out = new HashMap<>();
+        for (Asked a : asked) {
+            String host = ApiIndex.host(a.service.protocol(), a.service.host(), a.service.port());
+            String k, w = wide.get(a.id), t;
+            Set<String> in = w == null ? Set.of() : lines.getOrDefault(w, Set.of());
+            if (w != null && in.size() < 2 && row(a.method, a.path, a.service) == null) {
+                t = ids(w, a.method, host, a.op);
+                k = in.isEmpty() ? t : ids(in.iterator().next(), a.method, host, a.op);
+            } else {
+                k = t = key(a.method, a.service, a.path, a.op);
+            }
+            out.put(a.id, new Place(k, host, Text.stripQuery(ApiIndex.common(ApiIndex.template(t)))));
+        }
+        return out;
+    }
+
+    /**
+     * Calls of Burp's history that belong to the API of this line, never captured: the line has them from now on, as if they had been.
+     * {@code said}: values replies showed. Before {@link #shows}, not on the EDT.
+     */
+    void learn(ApiGroup g, List<CallSeen> more, Collection<String> said) {
+        e.betweenCaptures(() -> {
+            if (old || e.closed || g.service() == null || more.isEmpty()) {
+                return;
+            }
+            Set<String> changed = new LinkedHashSet<>();
+            index.learn(said);
+            for (CallSeen c : more) {
+                changed.addAll(index.add(call(g, c), List.of()).changed());
+                if (g.callOf(c.id()) == null) {
+                    g.addCall(c);
+                }
+            }
+            follow(changed);
+        });
+    }
+
+    /** Another value = {@link #place} may say something else than before. */
+    List<Object> stamp() {
+        return java.util.Arrays.asList(opened, old, index.edits(), marks(), e.config.dedupNormalizeIds, patterns.size());
+    }
+
+    /**
+     * The line shows another call than before ("Dùng bản này"): another address of its API, or, when the user wants it so, another
+     * API. Not on the EDT.
+     */
+    void shows(ApiGroup g) {
+        e.betweenCaptures(() -> {
+            if (g.service() == null || e.closed) {
+                return;
+            }
+            if (!old) {
+                byte[] resp = Blob.bytesOf(g.origResponse());
+                ApiMatch.Reply r = reply(resp);
+                ApiMatch.Call c = call(g.method(), g.service(), g.path(), Blob.bytesOf(g.origRequest()), r);
+                TargetEntry t = e.targetMatch(g.method(), g.path(), g.host());
+                if (t != null) {
+                    index.list(marks().of(t, g.path(), c.host()));
+                }
+                ApiIndex.Step st = index.add(c, r.said());
+                if (!st.changed().isEmpty()) {
+                    follow(st.changed());
+                }
+                g.setOp(c.op());
+                String k = key(g);
+                if (g.bookKey() != null && !k.equals(g.bookKey())) {
+                    // the user replaced this API by another one: what was called of the old one is in "Bản cũ", not a line again
+                    List<String> gone = g.calls().stream().filter(x -> !key(g.method(), g.service(), x.path(), x.op()).equals(k)).map(CallSeen::id).toList();
+                    gone.forEach(g::removeCall);
+                    index.drop(gone.stream().filter(x -> e.allGroups().stream().noneMatch(o -> o.callOf(x) != null)).toList());
+                    g.versions().stream().filter(v -> v.call() && g.callOf(id(g, v.exchange())) == null).forEach(v -> e.exchanges.dropVersion(g, v.id()));
+                }
+                CallSeen seen = seen(c, resp);
+                if (g.callOf(seen.id()) == null) {
+                    g.addCall(seen);
+                }
+            }
+            follow(Set.of(exact(g)));
+            e.touch(g);
+            news();
+            if (index.unsettled()) {
+                later();
+            }
+        });
     }
 
     /** The path with its variables, by what was captured on that host; null = nothing captured there, or an old workspace. */
