@@ -390,7 +390,7 @@ public final class ActionWorkbenchDialog {
         JCheckBox holdAllChk = new JCheckBox("Giữ lại mọi API thao tác khi crawl", engine.config().holdActionAtProxy);
         holdAllChk.setOpaque(false);
         JCheckBox holdEpChk = focusGroup == null ? null : new JCheckBox("Giữ lại riêng API này (" + focusGroup.method() + " "
-                + ActionEngine.normalizePathTemplate(focusGroup.path()) + ")",
+                + engine.sameApi().template(focusGroup) + ")",
                 engine.actionEngine().isEndpointProxyHold(focusGroup.method(), focusGroup.path()));
         if (holdEpChk != null) {
             holdEpChk.setOpaque(false);
@@ -590,7 +590,7 @@ public final class ActionWorkbenchDialog {
         JPanel p = new JPanel(new BorderLayout(0, Theme.SPACE_2));
         p.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2));
 
-        String defaultRes = focusGroup != null ? ActionEngine.extractResourceKey(focusGroup.path()) : "orders";
+        String defaultRes = focusGroup != null ? engine.actionEngine().resource(focusGroup.path()) : "orders";
         String currentId = focusGroup != null
                 ? engine.actionEngine().detectIds(focusGroup.path(), Blob.bytesOf(focusGroup.origRequest())).stream().findFirst().orElse(null)
                 : null;
@@ -935,7 +935,7 @@ public final class ActionWorkbenchDialog {
                 return;
             }
             focusGroup.setProducerGid(prod.gid());
-            engine.actionEngine().registerProducer(ActionEngine.familyKey(focusGroup.path()), prod.gid());
+            engine.actionEngine().registerProducer(engine.actionEngine().family(focusGroup.path()), prod.gid());
             refreshBanner.run();
             if (onAfterAction != null) onAfterAction.run();
             Ask.showMessageDialog(Ui.ownerWindow(parent), "Đã liên kết " + Text.apiLabel(prod.gid())
@@ -951,7 +951,7 @@ public final class ActionWorkbenchDialog {
                     }
                     if (prod != null) {
                         focusGroup.setProducerGid(prod.gid());
-                        engine.actionEngine().registerProducer(ActionEngine.familyKey(focusGroup.path()), prod.gid());
+                        engine.actionEngine().registerProducer(engine.actionEngine().family(focusGroup.path()), prod.gid());
                     }
                     engine.sendWithProducer(focusGroup, prod != null ? prod.gid() : null, targets);
                     refreshBanner.run();

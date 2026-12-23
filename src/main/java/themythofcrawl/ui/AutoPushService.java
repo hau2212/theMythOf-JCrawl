@@ -20,6 +20,7 @@ import themythofcrawl.core.ActivityLog;
 import themythofcrawl.core.HttpBytes;
 import themythofcrawl.core.Text;
 import themythofcrawl.excel.TargetEntry;
+import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.Service;
 import themythofcrawl.server.AutoPush;
 import themythofcrawl.server.ElasticPush;
@@ -54,6 +55,8 @@ final class AutoPushService {
     private volatile String formatIndex = "";
     private final CopyOnWriteArrayList<Pending> pending = new CopyOnWriteArrayList<>();
     private final Set<String> pushedExact = Collections.synchronizedSet(new LinkedHashSet<>());
+    /** V_16.14: "same API" key -> the path it was pushed with. */
+    private final java.util.Map<String, String> pushedSame = new java.util.concurrent.ConcurrentHashMap<>();
     private final Set<String> pushedApis = Collections.synchronizedSet(new LinkedHashSet<>());
     private final Set<String> pushedRows = Collections.synchronizedSet(new LinkedHashSet<>());
     private final AtomicInteger seq = new AtomicInteger();
@@ -209,7 +212,7 @@ final class AutoPushService {
         Integer st = HttpBytes.statusCode(m.response());
         int status = st == null ? 0 : st;
         String path = pq.indexOf('?') < 0 ? pq : pq.substring(0, pq.indexOf('?'));
-        TargetEntry t = ui.engine.targetMatch(method, pq, s.host());
+        TargetEntry t = ui.engine.sameApi().row(method, pq, s);
         String key = apiKey(method, s, pq);
         List<String> dup = new ArrayList<>();
         for (ServerItem i : ui.tracking.items()) {
@@ -221,7 +224,19 @@ final class AutoPushService {
         if (pushedApis.contains(key)) {
             dup.add("JCrawl đã đẩy API này trong phiên");
         }
-        if (t != null && pushedRows.contains(rowKey(t)) && !pushedApis.contains(key)) {
+        String same = ui.engine.sameApi().key(method, s, pq, m.request());
+        if (dup.isEmpty()) {
+            String before = pushedSame.get(same);
+            ApiGroup line = ui.engine.originOf(same);
+            themythofcrawl.server.Reconcile.GroupState on = line == null ? null : TrackingService.stateOf(line.gid());
+            if (before != null) {
+                dup.add("JCrawl đã đẩy API này trong phiên với giá trị khác: " + Text.shortPath(before, 60)
+                        + (t != null && pushedRows.contains(rowKey(t)) ? " (cùng dòng Excel " + t.rowNo() + ")" : ""));
+            } else if (on != null && !on.links().isEmpty()) {
+                dup.add("server đã có API này với giá trị khác: " + Text.shortPath(on.links().get(0).item().path(), 60));
+            }
+        }
+        if (t != null && pushedRows.contains(rowKey(t)) && dup.isEmpty()) {
             dup.add("đã đẩy 1 API cùng dòng Excel " + t.rowNo());
         }
         Prefs p = prefs();
@@ -231,6 +246,10 @@ final class AutoPushService {
                 ui.engine.isStaticPath(path), t != null, dup, pushedExact.contains(ElasticPush.fingerprint(s, m.request(), m.response())),
                 ui.engine.config().captureEnabled, always, never);
         return AutoPush.decide(settings, f);
+    }
+
+    private static String path(String pq) {
+        return pq.indexOf('?') < 0 ? pq : pq.substring(0, pq.indexOf('?'));
     }
 
     private static String rowKey(TargetEntry t) {
@@ -295,7 +314,8 @@ final class AutoPushService {
             pushedExact.add(ElasticPush.fingerprint(s, req, resp));
             String key = apiKey(method, s, pq);
             pushedApis.add(key);
-            TargetEntry t = ui.engine.targetMatch(method, pq, s.host());
+            pushedSame.putIfAbsent(ui.engine.sameApi().key(method, s, pq, req), path(pq));
+            TargetEntry t = ui.engine.sameApi().row(method, pq, s);
             if (t != null) {
                 pushedRows.add(rowKey(t));
             }

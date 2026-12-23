@@ -186,6 +186,11 @@ public final class ActionInterceptRule {
      * Evaluates whether this rule matches the incoming Proxy request context.
      */
     public boolean matches(String activeBranch, String host, String method, String rawPath) {
+        return matches(activeBranch, host, method, rawPath, ActionPolicy.Known.NOTHING);
+    }
+
+    /** V_16.14: a path with {id} also takes the words the workspace knows to be values; see {@link ActionPolicy#matches}. */
+    public boolean matches(String activeBranch, String host, String method, String rawPath, ActionPolicy.Known known) {
         if (!enabled) {
             return false;
         }
@@ -232,7 +237,8 @@ public final class ActionInterceptRule {
             case WILDCARD -> matchWildcardPath(pat, cleanPath, fullPath);
             case TEMPLATE -> {
                 PathMatch.Template tpl = PathMatch.template(pat, false);
-                yield tpl.exact().matcher(cleanPath).matches();
+                yield (tpl.exact().matcher(cleanPath).matches() || ActionPolicy.sameApi(rawPath, pat, known))
+                        && (effect != Effect.ALLOW || ActionPolicy.valuesOnly(rawPath, pat, known));
             }
             case CONTAINS -> fullPath.toLowerCase(Locale.ROOT).contains(pat.toLowerCase(Locale.ROOT))
                     || cleanPath.toLowerCase(Locale.ROOT).contains(pat.toLowerCase(Locale.ROOT));

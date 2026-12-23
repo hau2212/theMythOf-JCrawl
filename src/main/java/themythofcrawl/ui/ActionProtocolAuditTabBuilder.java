@@ -208,7 +208,7 @@ final class ActionProtocolAuditTabBuilder {
             int r = liveTable.getSelectedRow();
             if (r < 0 || r >= displayedAudit.size()) return;
             Entry en = displayedAudit.get(r);
-            String tpl = ActionEngine.normalizePathTemplate(en.path());
+            String tpl = engine.sameApi().common(en.host(), en.path());
             long now = System.currentTimeMillis();
             ActionPolicy pol = new ActionPolicy(
                     null,
@@ -364,7 +364,7 @@ final class ActionProtocolAuditTabBuilder {
                 } else if (eff == ProxyEffect.ALLOW_EXPLICIT) {
                     engine.releaseApiToNone(g, true);
                 } else {
-                    String tpl = ActionEngine.normalizePathTemplate(g.path());
+                    String tpl = engine.sameApi().common(g.host(), g.path());
                     long now = System.currentTimeMillis();
                     ledger.upsert(new ActionPolicy(
                             null,

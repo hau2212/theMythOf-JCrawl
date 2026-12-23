@@ -300,7 +300,7 @@ public final class ApiMatch {
             + "enable disable activate deactivate start stop pause resume retry run execute process calculate count sum init load fetch view show open close publish "
             + "restore archive follow unfollow like unlike subscribe unsubscribe read mark pay refund checkout apply generate convert track "
             + "xem tim timkiem loc xuat nhap tao them sua xoa luu gui duyet tuchoi huy xacnhan kiemtra dangnhap dangxuat dangky tai in dongbo capnhat phanquyen saochep khoa mokhoa thanhtoan hoantien");
-    private static final Set<String> ROUTES = words("upcoming overdue expired unread unassigned me self mine my all current latest recent active inactive pending history stats statistics summary total totals detail details info "
+    private static final Set<String> ROUTES = words("upcoming overdue expired unread unassigned me self mine my all current latest newest oldest recent nearby random today yesterday daily weekly monthly yearly active inactive pending history stats statistics summary total totals detail details info "
             + "dashboard overview report reports config settings setting options metadata schema status state health version profile avatar password permissions roles "
             + "menu tree nodes children parent items batch bulk multi default draft drafts trash archived popular top trending featured related suggest suggestions autocomplete "
             + "thongke baocao danhsach chitiet lichsu tongquan tonghop cauhinh cuatoi tatca moinhat hientai phobien goiy dropdown combobox select template templates sample form graphql callback webhook token "
@@ -318,7 +318,7 @@ public final class ApiMatch {
     }
 
     /** 2 = the name of a function for sure enough (export, me, danh-sach), 1 = starts like one (export-excel, getList), 0 = no. */
-    static int routeWord(String v) {
+    public static int routeWord(String v) {
         String p = plain(v);
         if (VERBS.contains(p) || ROUTES.contains(p)) {
             return 2;

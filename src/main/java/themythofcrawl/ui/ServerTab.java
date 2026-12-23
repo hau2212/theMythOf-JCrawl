@@ -420,7 +420,7 @@ final class ServerTab {
     static java.util.Set<Integer> covered(List<ServerItem> items, themythofcrawl.app.Engine engine) {
         java.util.Set<Integer> out = new java.util.HashSet<>();
         for (ServerItem i : items) {
-            themythofcrawl.excel.TargetEntry m = engine.targetMatch(i.method(), i.pathWithQuery(), i.host());
+            themythofcrawl.excel.TargetEntry m = engine.sameApi().row(i.method(), i.pathWithQuery(), new themythofcrawl.model.Service(i.host(), i.port(), i.secure()));
             if (m != null) {
                 out.add(m.rowNo());
             }

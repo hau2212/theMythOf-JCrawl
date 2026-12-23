@@ -334,7 +334,7 @@ final class DataProtectionDialog {
             case METHOD -> DataProtection.rule(s, m, List.of(m), (DataProtection.Choice) choice.getSelectedItem(), null);
             case BRANCH -> DataProtection.rule(s, String.valueOf(branch.getSelectedItem()), ActionEngine.ACTION_METHODS,
                     (DataProtection.Choice) choice.getSelectedItem(), null);
-            case API -> DataProtection.rule(s, path.getText(), List.of(m), (DataProtection.Choice) choice.getSelectedItem(),
+            case API -> DataProtection.rule(s, focus != null && focus.path().equals(path.getText()) ? engine.sameApi().template(focus) : path.getText(), List.of(m), (DataProtection.Choice) choice.getSelectedItem(),
                     focus != null && focus.path().equals(path.getText()) ? focus.gid() : null);
             default -> DataProtection.rule(s, null, ActionEngine.ACTION_METHODS, (DataProtection.Choice) choice.getSelectedItem(),
                     null);

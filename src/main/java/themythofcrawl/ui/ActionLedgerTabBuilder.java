@@ -429,7 +429,7 @@ final class ActionLedgerTabBuilder {
         } else if (focusGroup != null) {
             scopeCombo.setSelectedItem(ScopeType.API_EXACT);
             pathTypeCombo.setSelectedItem(PathMatchType.TEMPLATE);
-            pathField.setText(ActionEngine.normalizePathTemplate(focusGroup.path()));
+            pathField.setText(engine.sameApi().template(focusGroup));
             hostField.setText(focusGroup.host());
             methodBar.setSingleMethod(focusGroup.method());
         } else {

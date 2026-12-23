@@ -34,7 +34,7 @@ public final class PatternSuggest {
             String p = Text.stripQuery(Text.nz(a[1]));
             String[] seg = p.split("/", -1);
             for (int i = 1; i < seg.length; i++) {
-                if (seg[i].isEmpty() || seg[i].startsWith("{")) {
+                if (seg[i].isEmpty() || seg[i].startsWith("{") || themythofcrawl.core.ApiMatch.routeWord(seg[i]) > 0) {
                     continue;
                 }
                 String[] t = seg.clone();

@@ -100,16 +100,20 @@ final class RoundWorkbook {
         TargetList tl = e.targets();
         if (tl != null) {
             List<List<Object>> xs = new ArrayList<>();
+            java.util.Map<Integer, List<ServerItem>> byRow = new java.util.HashMap<>();
+            for (ServerItem i : items) {
+                TargetEntry m = e.sameApi().row(i.method(), i.pathWithQuery(), new themythofcrawl.model.Service(i.host(), i.port(), i.secure()));
+                if (m != null) {
+                    byRow.computeIfAbsent(m.rowNo(), no -> new ArrayList<>()).add(i);
+                }
+            }
             for (TargetEntry te : tl.entries()) {
                 List<String> where = new ArrayList<>();
                 List<String> who = new ArrayList<>();
-                for (ServerItem i : items) {
-                    TargetEntry m = e.targetMatch(i.method(), i.pathWithQuery(), i.host());
-                    if (m != null && m.rowNo() == te.rowNo()) {
-                        where.add(i.method() + " " + i.pathWithQuery());
-                        if (!who.contains(i.user())) {
-                            who.add(i.user());
-                        }
+                for (ServerItem i : byRow.getOrDefault(te.rowNo(), List.of())) {
+                    where.add(i.method() + " " + i.pathWithQuery());
+                    if (!who.contains(i.user())) {
+                        who.add(i.user());
                     }
                 }
                 xs.add(List.of(te.sttText(), String.join(",", te.methods()), te.path(), where.isEmpty() ? "CHƯA CÓ" : "Có (" + where.size() + ")",

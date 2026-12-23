@@ -261,6 +261,48 @@ public final class ApiIndex {
         return key(c.method(), c.host(), m.place(c).template(), c.op());
     }
 
+    /** A path with its variables. {@code sure} false: a piece of it was never seen, and nobody can tell whether it is a value. */
+    public record Named(String template, boolean sure) {
+        /** At this piece (0 = the first) it is known that the word is the name of something, not a value. */
+        public boolean fixed(int at) {
+            String[] t = template.split("/", -1);
+            return sure && at + 1 < t.length && !t[at + 1].contains("{");
+        }
+
+        public boolean value(int at) {
+            String[] t = template.split("/", -1);
+            return at + 1 < t.length && t[at + 1].contains("{");
+        }
+    }
+
+    /** For whoever knows only the name of the host ({@code null} = any). Null = nothing was captured there. */
+    public synchronized Named named(String bareHost, String path) {
+        Named best = null;
+        ApiMatch.Call c = null;
+        for (Host h : hosts.values()) {
+            if (bareHost != null && !h.name.regionMatches(true, h.name.indexOf("://") + 3, bareHost + ":", 0, bareHost.length() + 1)) {
+                continue;
+            }
+            if (blank == null) {
+                blank = new ApiMatch(all(rules), data);
+            }
+            c = c == null ? new ApiMatch.Call("GET", h.name, path, "", ApiMatch.Shape.NONE, Set.of(), Map.of()) : new ApiMatch.Call("GET", h.name, path, "", c.shape(), Set.of(), Map.of());
+            ApiMatch.Place p = (h.match != null ? h.match : blank).place(c);
+            if (p.unseen() == null) {
+                return new Named(p.template(), true);
+            }
+            best = best == null || p.template().contains("{") ? new Named(p.template(), false) : best;
+        }
+        return best;
+    }
+
+    private static final java.util.regex.Pattern VARIABLE = java.util.regex.Pattern.compile("\\{[^/{}]*\\}");
+
+    /** One name for every variable: what two workspaces, or a rule and a request, are compared by. */
+    public static String common(String template) {
+        return VARIABLE.matcher(Text.nz(template)).replaceAll("{id}");
+    }
+
     /** The API of a call seen before, or null. */
     public synchronized String keyOf(String exact) {
         for (Host h : hosts.values()) {

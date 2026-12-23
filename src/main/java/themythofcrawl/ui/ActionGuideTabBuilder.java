@@ -208,7 +208,7 @@ final class ActionGuideTabBuilder {
         content.add(Box.createVerticalStrut(6));
 
         String allowTargetDesc = focusGroup != null
-                ? focusGroup.method() + " " + ActionEngine.normalizePathTemplate(focusGroup.path())
+                ? focusGroup.method() + " " + engine.sameApi().template(focusGroup)
                 : "POST /api/auth/refresh";
         content.add(playbookCard(
                 "Kịch bản C — Đang chặn cả nhánh nhưng muốn 'Cho qua luôn (ALLOW)' 1 API ngoại lệ",
@@ -218,7 +218,7 @@ final class ActionGuideTabBuilder {
                 t -> t.success,
                 () -> {
                     long now = System.currentTimeMillis();
-                    String path = focusGroup != null ? ActionEngine.normalizePathTemplate(focusGroup.path()) : "/api/auth/refresh";
+                    String path = focusGroup != null ? engine.sameApi().template(focusGroup) : "/api/auth/refresh";
                     String method = focusGroup != null ? focusGroup.method() : "POST";
                     String host = focusGroup != null ? focusGroup.host() : "";
                     ActionPolicy pol = new ActionPolicy(

@@ -234,6 +234,9 @@ public final class Engine {
         }
         placeholders.loadJson(prefs.get(PREF_EXCEL_PLACEHOLDERS));
         PathMatch.setActiveCatalog(placeholders);
+        actionEngine.setNames(p -> same.common(null, p));
+        actionEngine.policyLedger().setNames(same::known);
+        inventoryCatalog.setNames(same::common);
         String savedMember = prefs.get(PREF_COLLAB_MEMBER);
         if (savedMember != null && !savedMember.isBlank()) {
             inventoryCatalog.setMemberName(savedMember);
@@ -1393,13 +1396,22 @@ public final class Engine {
         if (referenceLabel == null || g == null) {
             return null;
         }
-        return referenceKeys.contains(endpointKey(g.method(), g.path()))
-                || g.service() != null && referenceKeys.contains(endpointKey(g.method(), canonicalPath(g.method(), g.path(), g.host())));
+        return referenceKeys.contains(endpointKey(g.method(), g.path())) || referenceKeys.contains(endpointKey(g));
     }
 
     /** Host-independent endpoint identity used to compare accounts: METHOD + path with IDs as {id}, no query. */
     public static String endpointKey(String method, String path) {
-        return Text.nz(method).toUpperCase(java.util.Locale.ROOT) + " " + Text.normalizePathIds(Text.nz(path));
+        return Text.nz(method).toUpperCase(java.util.Locale.ROOT) + " " + Text.normalizePathIds(themythofcrawl.core.ApiIndex.common(path));
+    }
+
+    /** The same, by the API it was found to be. */
+    public static String endpointKey(ApiGroup g) {
+        return endpointKey(g.method(), keyPath(g.bookKey(), g.path()));
+    }
+
+    /** The path part of a "same API" key. */
+    public static String keyPath(String bookKey, String path) {
+        return bookKey != null && bookKey.lastIndexOf('|') >= 0 ? bookKey.substring(bookKey.lastIndexOf('|') + 1) : path;
     }
 
     /** Every bug mark of every API (hidden ones included), newest first. */
@@ -2015,7 +2027,7 @@ public final class Engine {
                 }
                 if (allowedByFilter) {
                     String holdReason = endpointHold
-                            ? ("Giữ ở Proxy: " + method + " " + ActionEngine.normalizePathTemplate(path))
+                            ? ("Giữ ở Proxy: " + method + " " + actionEngine.template(path))
                             : "Giữ ở Proxy (Action API)";
                     long seq = auditLog.record(method, svc.host(), path, activeBranchName, true,
                             ActionPolicy.ProxyEffect.HOLD_SPOOF, "", holdReason,
@@ -2169,7 +2181,12 @@ public final class Engine {
         String standing = feat.name();
         final String crawlRole = resolveCrawlRole(m.request());
         TargetEntry listed = targetMatch(method, path, svc.host());
-        TargetEntry target = same.row(method, path, svc);
+        SameApi.Arrival arrival = null;
+        String reason = applyFilters ? filterReason(c, url, method, path, listed) : null;
+        if (reason == null) {
+            arrival = same.arrive(method, svc, path, m.request(), m.response());
+        }
+        TargetEntry target = same.row(method, path, svc);       // after its reply was looked at: it may not be what the row means
         if (target != null && !target.position().isEmpty() && c.targetUsePosition) {
             feat = findOrCreateBranch(target.position(), false);
         }
@@ -2185,11 +2202,6 @@ public final class Engine {
             }
         };
         String key = null;
-        SameApi.Arrival arrival = null;
-        String reason = applyFilters ? filterReason(c, url, method, path, listed) : null;
-        if (reason == null) {
-            arrival = same.arrive(method, svc, path, m.request(), m.response());
-        }
         String pkey = reason == null ? arrival.key() : null;
         if (applyFilters) {
             if (reason != null) {
@@ -2342,7 +2354,7 @@ public final class Engine {
         }
         // Tự phát hiện GET chạy ngay sau hành động (suspected REFRESH)
         if ("GET".equalsIgnoreCase(method) && recentAct != null) {
-            String resKey = ActionEngine.extractResourceKey(path);
+            String resKey = actionEngine.resource(path);
             boolean sameResource = !Text.blank(resKey) && resKey.equalsIgnoreCase(recentAct.resourceKey());
             if (isTaggedRefresh) {
                 g.setTriggeredByAction(recentAct.label());
@@ -2458,7 +2470,7 @@ public final class Engine {
 
     private synchronized void recordRecentAction(long nowMs, String method, String path) {
         String cleanPath = Text.stripQuery(path);
-        recentActions.addFirst(new RecentAction(nowMs, method, cleanPath, ActionEngine.extractResourceKey(path),
+        recentActions.addFirst(new RecentAction(nowMs, method, cleanPath, actionEngine.resource(path),
                 method + " " + Text.shortPath(cleanPath, 36)));
         while (recentActions.size() > 16) {
             recentActions.removeLast();
@@ -2466,7 +2478,7 @@ public final class Engine {
     }
 
     private synchronized RecentAction findRecentAction(String getPath, long nowMs) {
-        String resKey = ActionEngine.extractResourceKey(getPath);
+        String resKey = actionEngine.resource(getPath);
         RecentAction fallback = null;
         var it = recentActions.iterator();
         while (it.hasNext()) {
@@ -2667,7 +2679,7 @@ public final class Engine {
                     quickPolId, "Giữ ở Proxy cho " + Text.apiLabel(g.gid()) + " " + g.method() + " " + Text.shortPath(g.path(), 32),
                     "Tạo từ Chiến lược riêng của API #" + g.gid(), true, 0,
                     ActionPolicy.ScopeType.API_EXACT, List.of(), true, g.host(),
-                    ActionPolicy.PathMatchType.TEMPLATE, ActionEngine.normalizePathTemplate(g.path()), g.gid(),
+                    ActionPolicy.PathMatchType.TEMPLATE, actionEngine.template(g.path()), g.gid(),
                     List.of(g.method()), ActionPolicy.Stage.BOTH, ActionPolicy.ProxyEffect.HOLD_SPOOF,
                     ActionEngine.ActionMode.HOLD_AT_PROXY, 200, null, null, "",
                     now, now, "Chiến lược API #" + g.gid(), 0L, "", 0));
@@ -2680,7 +2692,7 @@ public final class Engine {
                     quickPolId, "Chặn chờ duyệt " + Text.apiLabel(g.gid()) + " " + g.method() + " " + Text.shortPath(g.path(), 32),
                     "Tạo từ Chiến lược riêng của API #" + g.gid(), true, 0,
                     ActionPolicy.ScopeType.API_EXACT, List.of(), true, g.host(),
-                    ActionPolicy.PathMatchType.TEMPLATE, ActionEngine.normalizePathTemplate(g.path()), g.gid(),
+                    ActionPolicy.PathMatchType.TEMPLATE, actionEngine.template(g.path()), g.gid(),
                     List.of(g.method()), ActionPolicy.Stage.BOTH, ActionPolicy.ProxyEffect.INTERCEPT_WAIT,
                     ActionEngine.ActionMode.INTERCEPT_WAIT, 200, null, null, "",
                     now, now, "Chiến lược API #" + g.gid(), 0L, "", 0));
@@ -2694,7 +2706,7 @@ public final class Engine {
                     quickPolId, mode.shortTitle() + " cho " + Text.apiLabel(g.gid()) + " " + g.method() + " " + Text.shortPath(g.path(), 28),
                     "Tạo từ Chiến lược riêng của API #" + g.gid(), true, 0,
                     ActionPolicy.ScopeType.API_EXACT, List.of(), true, g.host(),
-                    ActionPolicy.PathMatchType.TEMPLATE, ActionEngine.normalizePathTemplate(g.path()), g.gid(),
+                    ActionPolicy.PathMatchType.TEMPLATE, actionEngine.template(g.path()), g.gid(),
                     List.of(g.method()), ActionPolicy.Stage.REPLAY_EXEC, ActionPolicy.ProxyEffect.PASS_NONE,
                     mode, 200, null, g.producerGid(), "",
                     now, now, "Chiến lược API #" + g.gid(), 0L, "", 0));
@@ -2728,7 +2740,7 @@ public final class Engine {
                     null, "Cho qua nguyên bản " + Text.apiLabel(g.gid()) + " " + g.method() + " " + Text.shortPath(g.path(), 32),
                     "API này đi thẳng (bỏ qua các luật chặn khác)", true, 0,
                     ActionPolicy.ScopeType.API_EXACT, List.of(), true, g.host(),
-                    ActionPolicy.PathMatchType.TEMPLATE, ActionEngine.normalizePathTemplate(g.path()), g.gid(),
+                    ActionPolicy.PathMatchType.TEMPLATE, same.template(g), g.gid(),
                     List.of(g.method()), ActionPolicy.Stage.BOTH, ActionPolicy.ProxyEffect.ALLOW_EXPLICIT,
                     ActionEngine.ActionMode.NONE, 200, null, null, "",
                     now, now, "Đi thẳng API #" + g.gid(), 0L, "", 0));
@@ -2839,7 +2851,7 @@ public final class Engine {
         g.setActiveIdNote(hold ? "Chặn ở Proxy (giữ ID trên site)" : null);
         touch(g);
         log((hold ? "Bật" : "Tắt") + " Chặn tại Proxy (Phương pháp 1) cho endpoint " + g.method() + " "
-                + ActionEngine.normalizePathTemplate(g.path()), g.gid());
+                + actionEngine.template(g.path()), g.gid());
     }
 
     public void toggleEndpointInterceptWait(ApiGroup g, boolean on) {
@@ -2852,7 +2864,7 @@ public final class Engine {
         touch(g);
         changes.structure();
         log((on ? "Bật" : "Tắt") + " Chặn chờ duyệt (Đợi tôi bấm Gửi) cho endpoint " + g.method() + " "
-                + ActionEngine.normalizePathTemplate(g.path()), g.gid());
+                + actionEngine.template(g.path()), g.gid());
     }
 
     public void toggleBranchInterceptWait(String branchPath, boolean on) {
@@ -2988,7 +3000,7 @@ public final class Engine {
         String oldId = ids.isEmpty() ? null : ids.get(0);
         String nextId = actionEngine.nextLiveId(g.path(), oldId);
         if (nextId == null || oldId == null) {
-            log("Giỏ ID sống chưa có ID dự phòng khả dụng cho tài nguyên '" + ActionEngine.extractResourceKey(g.path()) + "'.", g.gid());
+            log("Giỏ ID sống chưa có ID dự phòng khả dụng cho tài nguyên '" + actionEngine.resource(g.path()) + "'.", g.gid());
             return false;
         }
         return replaceIdAndSend(g, oldId, nextId, true, targets);
@@ -3005,10 +3017,10 @@ public final class Engine {
         ApiGroup producer = prodGid != null ? group(prodGid) : null;
         if (producer == null) {
             // Tìm API POST cùng tài nguyên trong danh sách groups
-            String res = ActionEngine.extractResourceKey(g.path());
+            String res = actionEngine.resource(g.path());
             for (ApiGroup cand : groups()) {
                 if (cand.gid() != g.gid() && "POST".equalsIgnoreCase(cand.method())
-                        && res.equalsIgnoreCase(ActionEngine.extractResourceKey(cand.path()))) {
+                        && res.equalsIgnoreCase(actionEngine.resource(cand.path()))) {
                     producer = cand;
                     break;
                 }
@@ -3016,7 +3028,7 @@ public final class Engine {
         }
         if (producer == null) {
             log("Tạo trước: không thấy API tạo (POST cùng họ) cho '"
-                    + ActionEngine.extractResourceKey(g.path()) + "'. Tiến hành làm mới các trường Unique và gửi.", g.gid());
+                    + actionEngine.resource(g.path()) + "'. Tiến hành làm mới các trường Unique và gửi.", g.gid());
             sendWithUniqueRefresh(g, targets);
             return;
         }
@@ -3082,10 +3094,10 @@ public final class Engine {
         if (producer != null && producer.gid() != g.gid()) {
             return producer;
         }
-        String fam = ActionEngine.familyKey(g.path());
+        String fam = actionEngine.family(g.path());
         for (ApiGroup cand : groups()) {
             if (cand.gid() != g.gid() && "POST".equalsIgnoreCase(cand.method())
-                    && fam.equalsIgnoreCase(ActionEngine.familyKey(cand.path()))) {
+                    && fam.equalsIgnoreCase(actionEngine.family(cand.path()))) {
                 return cand;
             }
         }
@@ -3196,7 +3208,7 @@ public final class Engine {
             byte[] resp = sent.response();
             Integer st = HttpBytes.statusCode(resp);
             if (resp != null && st != null && st >= 200 && st < 300) {
-                String createdId = actionEngine.extractCreatedIdForFamily(resp, ActionEngine.familyKey(producer.path()));
+                String createdId = actionEngine.extractCreatedIdForFamily(resp, actionEngine.family(producer.path()));
                 if (createdId == null) {
                     createdId = actionEngine.extractCreatedId(resp);
                 }

@@ -17,6 +17,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 import themythofcrawl.core.ActionEngine;
+import themythofcrawl.core.ApiIndex;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
@@ -357,7 +358,7 @@ public final class ActionPolicy {
     public static ActionPolicy quickAllowPath(String hostPattern, String path, Collection<String> methods, String createdFrom) {
         long now = System.currentTimeMillis();
         String cleanPath = Text.stripQuery(Text.nz(path));
-        String tpl = ActionEngine.normalizePathTemplate(cleanPath);
+        String tpl = cleanPath.contains("{") ? cleanPath : ActionEngine.normalizePathTemplate(cleanPath);
         Collection<String> ms = (methods == null || methods.isEmpty()) ? List.of() : methods;
         return new ActionPolicy(
                 null,
@@ -589,6 +590,35 @@ public final class ActionPolicy {
      * Evaluates whether this policy matches the given request/API context.
      */
     public boolean matches(String activeBranch, String host, String method, String rawPath, Integer apiGid) {
+        return matches(activeBranch, host, method, rawPath, apiGid, Known.NOTHING);
+    }
+
+    /** V_16.14: paths with their variables as the workspace knows them; null = nothing captured there. */
+    public interface Known {
+        Known NOTHING = new Known() {
+            @Override
+            public ApiIndex.Named path() {
+                return null;
+            }
+
+            @Override
+            public ApiIndex.Named of(String pattern) {
+                return null;
+            }
+        };
+
+        /** Of the request in hand. */
+        ApiIndex.Named path();
+
+        /** Of a path a rule was made with, before it was known what changes in it. */
+        ApiIndex.Named of(String pattern);
+    }
+
+    /**
+     * V_16.14: a rule that holds a request also holds the other values of its API; a rule that lets one pass takes a word for a
+     * value only when that is known.
+     */
+    public boolean matches(String activeBranch, String host, String method, String rawPath, Integer apiGid, Known known) {
         if (!enabled) {
             return false;
         }
@@ -603,31 +633,81 @@ public final class ActionPolicy {
         }
         // 3. Scope-specific filter
         return switch (scopeType) {
-            case GLOBAL, METHOD_MATRIX -> pathPattern.isEmpty() || matchesPath(rawPath, pathMatchType, pathPattern);
+            case GLOBAL, METHOD_MATRIX -> pathPattern.isEmpty() || pathOk(rawPath, known);
             case BRANCH -> {
                 if (!matchesAnyBranch(activeBranch)) {
                     yield false;
                 }
-                yield pathPattern.isEmpty() || matchesPath(rawPath, pathMatchType, pathPattern);
+                yield pathPattern.isEmpty() || pathOk(rawPath, known);
             }
             case PATH_PATTERN -> {
                 if (!targetBranches.isEmpty() && !matchesAnyBranch(activeBranch)) {
                     yield false;
                 }
-                yield pathPattern.isEmpty() || matchesPath(rawPath, pathMatchType, pathPattern);
+                yield pathPattern.isEmpty() || pathOk(rawPath, known);
             }
             case API_EXACT -> {
                 if (apiGid != null && targetApiGid != null && apiGid.equals(targetApiGid)) {
                     yield true;
                 }
                 if (!pathPattern.isEmpty()) {
-                    String normIncoming = ActionEngine.normalizePathTemplate(rawPath);
-                    String normTarget = ActionEngine.normalizePathTemplate(pathPattern);
-                    yield normIncoming.equalsIgnoreCase(normTarget);
+                    yield sameApi(rawPath, pathPattern, known) && (!letsPass() || valuesOnly(rawPath, pathPattern, known));
                 }
                 yield false;
             }
         };
+    }
+
+    private boolean letsPass() {
+        return stage.appliesToProxy() && (proxyEffect == ProxyEffect.ALLOW_EXPLICIT || proxyEffect == ProxyEffect.PASS_NONE);
+    }
+
+    private boolean pathOk(String rawPath, Known known) {
+        if (pathMatchType != PathMatchType.TEMPLATE) {
+            return matchesPath(rawPath, pathMatchType, pathPattern);
+        }
+        return (matchesPath(rawPath, pathMatchType, pathPattern) || sameApi(rawPath, pathPattern, known))
+                && (!letsPass() || valuesOnly(rawPath, pathPattern, known));
+    }
+
+    /** The path is the one of the pattern but for the values, by their looks or by what the workspace knows. */
+    public static boolean sameApi(String rawPath, String pattern, Known known) {
+        String want = ApiIndex.common(ActionEngine.normalizePathTemplate(pattern));
+        if (ActionEngine.normalizePathTemplate(rawPath).equalsIgnoreCase(want)) {
+            return true;
+        }
+        ApiIndex.Named k = known.path();
+        if (k == null) {
+            return false;
+        }
+        String have = ActionEngine.normalizePathTemplate(ApiIndex.common(k.template()));
+        ApiIndex.Named of = have.equalsIgnoreCase(want) ? k : known.of(want);
+        return of != null && ActionEngine.normalizePathTemplate(ApiIndex.common(of.template())).equalsIgnoreCase(have);
+    }
+
+    /**
+     * At each variable of the pattern the request has a word known to be a value, or a number or a code that is not known to be the
+     * name of something: /users/{id} is not /users/export.
+     */
+    static boolean valuesOnly(String rawPath, String pattern, Known known) {
+        List<String> want = PathMatch.segments(pattern), have = PathMatch.segments(Text.stripQuery(Text.nz(rawPath)));
+        if (want.size() != have.size()) {
+            return true;    // not compared piece by piece
+        }
+        ApiIndex.Named k = known.path();
+        for (int i = 0; i < want.size(); i++) {
+            if (want.get(i).equalsIgnoreCase(have.get(i))) {
+                continue;
+            }
+            if (PathMatch.segment(want.get(i), false).literal()) {
+                return false;       // made for /orders/5 only
+            }
+            boolean code = !ActionEngine.normalizePathTemplate("/" + have.get(i)).equals("/" + have.get(i));
+            if (code ? k != null && k.fixed(i) : k == null || !k.value(i)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean matchesAnyBranch(String activeBranch) {

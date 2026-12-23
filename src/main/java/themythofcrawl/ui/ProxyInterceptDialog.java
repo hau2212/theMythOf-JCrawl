@@ -564,7 +564,7 @@ public final class ProxyInterceptDialog {
                 ApiGroup curApi = (ui != null && ui.api != null) ? ui.api.currentGroup() : null;
                 pinApiBtn.setEnabled(curApi != null);
                 pinApiBtn.setToolTipText(curApi != null
-                        ? "Ghim chặn chờ duyệt cho " + curApi.method() + " " + ActionEngine.normalizePathTemplate(curApi.path())
+                        ? "Ghim chặn chờ duyệt cho " + curApi.method() + " " + engine.sameApi().template(curApi)
                         : "Chọn 1 API trong bảng để ghim chặn chờ duyệt riêng cho API đó");
 
                 // Sync Branch & Host filter dropdown options without losing selection
@@ -733,7 +733,7 @@ public final class ProxyInterceptDialog {
             if (ui != null) {
                 ui.syncHeader();
                 ui.flash("Đã bật Chặn chờ duyệt cho API: " + curApi.method() + " "
-                        + ActionEngine.normalizePathTemplate(curApi.path()));
+                        + engine.sameApi().template(curApi));
             }
         }));
 

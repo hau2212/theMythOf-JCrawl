@@ -243,6 +243,16 @@ public final class InventoryCatalog {
     }
 
     // ------------------------------------------------------------------ endpoint normalization
+    private volatile java.util.function.BinaryOperator<String> names = (host, path) -> ActionEngine.normalizePathTemplate(path);
+
+    /** V_16.14: host + path -> the path with {id} at each place the workspace knows to be a value. */
+    public void setNames(java.util.function.BinaryOperator<String> names) {
+        this.names = names;
+    }
+
+    String template(String host, String path) {
+        return names.apply(host, path == null ? "/" : path);
+    }
 
     public static String normalizeKey(String method, String host, String path) {
         String m = method == null || method.isBlank() ? "ANY" : method.trim().toUpperCase(Locale.ROOT);
@@ -321,7 +331,7 @@ public final class InventoryCatalog {
         if (g == null) {
             return null;
         }
-        String tpl = ActionEngine.normalizePathTemplate(g.path());
+        String tpl = template(g.host(), g.path());
         String key = normalizeKey(g.method(), g.host(), tpl);
         EndpointMeta m = getOrCreate(key, g.method(), g.host(), tpl);
         if (!Text.blank(g.branch())) {
@@ -629,7 +639,7 @@ public final class InventoryCatalog {
         // 1. Index crawled groups by normalized key (collecting variants & branches)
         Map<String, List<ApiGroup>> byKey = new LinkedHashMap<>();
         for (ApiGroup g : allGroups) {
-            String tpl = ActionEngine.normalizePathTemplate(g.path());
+            String tpl = template(g.host(), g.path());
             String k = normalizeKey(g.method(), g.host(), tpl);
             byKey.computeIfAbsent(k, x -> new ArrayList<>()).add(g);
         }
@@ -653,7 +663,7 @@ public final class InventoryCatalog {
                 String method = primary != null ? primary.method()
                         : (Text.blank(te.methodLabel()) ? "ANY" : te.methodLabel());
                 String rawPath = primary != null ? primary.path() : te.path();
-                String tpl = ActionEngine.normalizePathTemplate(rawPath);
+                String tpl = primary != null ? template(primary.host(), primary.path()) : ActionEngine.normalizePathTemplate(rawPath);
                 String key = normalizeKey(method, host, tpl);
                 emittedKeys.add(key);
 
@@ -672,7 +682,7 @@ public final class InventoryCatalog {
             emittedKeys.add(key);
             List<ApiGroup> gs = en.getValue();
             ApiGroup primary = gs.get(0);
-            String tpl = ActionEngine.normalizePathTemplate(primary.path());
+            String tpl = template(primary.host(), primary.path());
             EndpointMeta meta = metaByKey.get(key);
             String stt = !hasTargets ? "#" + autoIdx++ : "Extra-" + autoIdx++;
             rawRows.add(buildRow(key, stt, primary.method(), primary.host(), primary.path(), tpl,

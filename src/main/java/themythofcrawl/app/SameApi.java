@@ -20,6 +20,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.ApiIndex;
 import themythofcrawl.core.ApiMatch;
 import themythofcrawl.core.Config;
@@ -155,6 +156,23 @@ public final class SameApi {
         }
         String k = index.place(new ApiMatch.Call(method, host, path, o, ApiMatch.Shape.NONE, Set.of(), Map.of()));
         return e.config.dedupNormalizeIds ? ApiIndex.key(method, host, Text.normalizePathIds(ApiIndex.template(k)), o) : k;
+    }
+
+    /** The path with its variables, by what was captured on that host; null = nothing captured there, or an old workspace. */
+    public ApiIndex.Named known(String host, String path) {
+        return old ? null : index.named(host, path);
+    }
+
+    /** {@link #known} with every variable called {id}, and numbers and codes taken for IDs as well: for rules, ID pools and notes. */
+    public String common(String host, String path) {
+        ApiIndex.Named k = known(host, path);
+        return ActionEngine.normalizePathTemplate(k == null ? path : ApiIndex.common(k.template()));
+    }
+
+    /** The path of a line with its variables: what is sure, no more. */
+    public String template(ApiGroup g) {
+        ApiIndex.Named k = g.service() == null ? null : known(g.host(), g.path());
+        return k == null ? Text.stripQuery(g.path()) : k.template();
     }
 
     private String key(ApiGroup g) {

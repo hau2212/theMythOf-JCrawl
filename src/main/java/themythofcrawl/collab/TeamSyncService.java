@@ -331,7 +331,7 @@ public final class TeamSyncService implements AutoCloseable {
         if (mode == Mode.OFFLINE) {
             return;
         }
-        String tpl = themythofcrawl.core.ActionEngine.normalizePathTemplate(path);
+        String tpl = catalog.template(host, path);
         String key = InventoryCatalog.normalizeKey(method, host, tpl);
         ActionNotice notice = new ActionNotice(catalog.memberName(), method, host, tpl, phase, System.currentTimeMillis());
         recentActions.put(key, notice);

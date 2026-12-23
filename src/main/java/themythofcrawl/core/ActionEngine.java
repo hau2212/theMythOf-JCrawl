@@ -210,12 +210,12 @@ public final class ActionEngine {
         if (on) {
             interceptWaitEndpoints.add(key);
         } else {
-            interceptWaitEndpoints.remove(key);
+            interceptWaitEndpoints.removeAll(heldAs(interceptWaitEndpoints, method, path));
         }
     }
 
     public boolean isEndpointInterceptWait(String method, String path) {
-        return interceptWaitEndpoints.contains(endpointHoldKey(method, path));
+        return !heldAs(interceptWaitEndpoints, method, path).isEmpty();
     }
 
     /**
@@ -230,7 +230,7 @@ public final class ActionEngine {
         String m = method == null ? "" : method.trim().toUpperCase(Locale.ROOT);
         // 1. Specific API endpoint match (any method explicitly pinned by user)
         if (isEndpointInterceptWait(m, path)) {
-            return "Chặn API: " + m + " " + normalizePathTemplate(path);
+            return "Chặn API: " + m + " " + template(path);
         }
         boolean methodOk = interceptWaitMethods.isEmpty() || interceptWaitMethods.contains(m);
         // 2. Specific branch / path match (exact or sub-branch)
@@ -292,21 +292,53 @@ public final class ActionEngine {
     public void setEndpointProxyHold(String method, String path, boolean hold) {
         String key = endpointHoldKey(method, path);
         if (hold) proxyHoldEndpoints.add(key);
-        else proxyHoldEndpoints.remove(key);
+        else proxyHoldEndpoints.removeAll(heldAs(proxyHoldEndpoints, method, path));
     }
 
     public boolean isEndpointProxyHold(String method, String path) {
-        return proxyHoldEndpoints.contains(endpointHoldKey(method, path));
+        return !heldAs(proxyHoldEndpoints, method, path).isEmpty();
     }
 
     public Set<String> getProxyHoldEndpoints() {
         return new LinkedHashSet<>(proxyHoldEndpoints);
     }
 
-    private static String endpointHoldKey(String method, String path) {
+    /** The held endpoints that are this API, also one held by a value that was not known to be a value then. */
+    private List<String> heldAs(Set<String> held, String method, String path) {
+        if (held.isEmpty()) {
+            return List.of();
+        }
+        String key = endpointHoldKey(method, path);
+        String m = key.substring(0, key.indexOf(' ') + 1);
+        return held.stream().filter(k -> k.equals(key) || k.startsWith(m) && template(k.substring(m.length())).equals(key.substring(m.length()))).toList();
+    }
+
+    private String endpointHoldKey(String method, String path) {
         String m = method == null ? "*" : method.toUpperCase(Locale.ROOT);
-        String normPath = normalizePathTemplate(path);
+        String normPath = template(path);
         return m + " " + normPath;
+    }
+
+    private volatile java.util.function.UnaryOperator<String> names = ActionEngine::normalizePathTemplate;
+
+    /** V_16.14: what the workspace knows about its APIs: "/shops/an/orders" -> "/shops/{id}/orders" when "an" is a value. */
+    public void setNames(java.util.function.UnaryOperator<String> names) {
+        this.names = names;
+    }
+
+    /** {@link #normalizePathTemplate}, and the values that are words too. */
+    public String template(String path) {
+        return path == null || path.isEmpty() ? "/" : names.apply(path);
+    }
+
+    /** {@link #familyKey} of an API of this workspace. */
+    public String family(String path) {
+        return familyKey(template(path));
+    }
+
+    /** {@link #extractResourceKey} of an API of this workspace. */
+    public String resource(String path) {
+        return extractResourceKey(template(path));
     }
 
     /**
@@ -344,7 +376,7 @@ public final class ActionEngine {
             if (lower.equals("api") || lower.matches("v\\d+") || lower.equals("rest") || lower.equals("public") || lower.equals("private")) {
                 continue;
             }
-            if (PATH_SEGMENT_ID.matcher(p).matches()) {
+            if (p.startsWith("{") || PATH_SEGMENT_ID.matcher(p).matches()) {
                 return lastNoun;
             }
             if (!ACTION_PATH_HINT.matcher("/" + lower).find()) {
@@ -415,9 +447,9 @@ public final class ActionEngine {
     }
 
     /** True when the template has no ID after the family (a collection: list or create). */
-    static boolean isCollection(String path) {
-        String tpl = normalizePathTemplate(path);
-        return tpl.equals(familyKey(path));
+    boolean isCollection(String path) {
+        String tpl = template(path);
+        return tpl.equals(familyKey(tpl));
     }
 
     /** JSON fields that name the ID of THIS family's objects: id, _id, uuid, guid, order_id / orderId for /orders. */
@@ -475,7 +507,7 @@ public final class ActionEngine {
         if (!autoHarvest || path == null || status < 200 || status >= 300) {
             return;
         }
-        String family = familyKey(path);
+        String family = family(path);
         String m = method == null ? "GET" : method.toUpperCase(Locale.ROOT);
         String api = m + " " + Text.stripQuery(path);
         String lowerPath = Text.stripQuery(path).toLowerCase(Locale.ROOT);
@@ -561,15 +593,19 @@ public final class ActionEngine {
      */
     public List<String> getAvailableLiveIds(String path, String excludeId) {
         List<String> result = new ArrayList<>();
-        String family = familyKey(path).toLowerCase(Locale.ROOT);
+        String family = family(path).toLowerCase(Locale.ROOT);
         // newest first, IDs created by POST before IDs only seen in lists
-        CopyOnWriteArrayList<String> byFam = resourceLiveIds.get(family);
-        if (byFam != null) {
+        List<String> pools = resourceLiveIds.keySet().stream().filter(k -> k.equals(family) || k.startsWith("/") && template(k).equalsIgnoreCase(family)).toList();
+        for (String pool : pools) {
+            CopyOnWriteArrayList<String> byFam = resourceLiveIds.get(pool);
+            if (byFam == null) {
+                continue;
+            }
             List<String> rev = new ArrayList<>(byFam);
             java.util.Collections.reverse(rev);
             for (String pass : new String[] {"tạo mới", null}) {
                 for (String id : rev) {
-                    LiveIdSource src = liveIdSources.get(family + "|" + id);
+                    LiveIdSource src = liveIdSources.get(pool + "|" + id);
                     boolean created = src != null && "tạo mới".equals(src.how());
                     if ((pass == null || created) && !consumedIds.contains(id) && !id.equals(excludeId) && !result.contains(id)) {
                         result.add(id);
@@ -578,8 +614,8 @@ public final class ActionEngine {
             }
         }
         // IDs added by hand under the resource noun (legacy pool / CSV) still count for that noun
-        CopyOnWriteArrayList<String> byNoun = resourceLiveIds.get(extractResourceKey(path));
-        if (byNoun != null && byNoun != byFam) {
+        CopyOnWriteArrayList<String> byNoun = resourceLiveIds.get(resource(path));
+        if (byNoun != null) {
             for (String id : byNoun) {
                 if (!consumedIds.contains(id) && !id.equals(excludeId) && !result.contains(id)) {
                     result.add(id);
@@ -609,8 +645,13 @@ public final class ActionEngine {
     }
 
     public Integer findProducerGid(String path) {
-        Integer byFamily = resourceProducers.get(familyKey(path).toLowerCase(Locale.ROOT));
-        return byFamily != null ? byFamily : resourceProducers.get(extractResourceKey(path));
+        String family = family(path).toLowerCase(Locale.ROOT);
+        Integer byFamily = resourceProducers.get(family);
+        if (byFamily == null) {
+            byFamily = resourceProducers.entrySet().stream().filter(e -> e.getKey().startsWith("/") && template(e.getKey()).equalsIgnoreCase(family))
+                    .map(Map.Entry::getValue).findFirst().orElse(null);
+        }
+        return byFamily != null ? byFamily : resourceProducers.get(resource(path));
     }
 
     public void registerProducer(String resource, int gid) {
@@ -1254,9 +1295,10 @@ public final class ActionEngine {
      * First matching enabled rule wins (ALLOW stops evaluation and permits request through).
      */
     public InterceptDecision evaluateInterceptRules(String activeBranch, String host, String method, String path) {
+        themythofcrawl.model.ActionPolicy.Known known = policyLedger.known(host, path);
         for (int i = 0; i < interceptRules.size(); i++) {
             ActionInterceptRule r = interceptRules.get(i);
-            if (r.matches(activeBranch, host, method, path)) {
+            if (r.matches(activeBranch, host, method, path, known)) {
                 return new InterceptDecision(r.effect(), r, i);
             }
         }

@@ -75,7 +75,7 @@ public final class ActionMenus {
         byte[] origBytes = Blob.bytesOf(g.origRequest());
         List<String> detectedIds = engine.actionEngine().detectIds(g.path(), origBytes);
         String currentId = detectedIds.isEmpty() ? null : detectedIds.get(0);
-        String resource = ActionEngine.extractResourceKey(g.path());
+        String resource = engine.actionEngine().resource(g.path());
         List<String> liveIds = engine.actionEngine().getAvailableLiveIds(g.path(), currentId);
         boolean hasSnap = g.hasFirstOkSnapshot();
         boolean epHeld = engine.actionEngine().isEndpointProxyHold(g.method(), g.path());
@@ -343,7 +343,7 @@ public final class ActionMenus {
         form.add(updateGroupChk, gc);
 
         JCheckBox alsoAddToPoolChk = new JCheckBox("Lưu ID mới vào Kho ID sống của '"
-                + ActionEngine.extractResourceKey(g.path()) + "'", true);
+                + engine.actionEngine().resource(g.path()) + "'", true);
         alsoAddToPoolChk.setOpaque(false);
         gc.gridy = 3;
         form.add(alsoAddToPoolChk, gc);
@@ -363,7 +363,7 @@ public final class ActionMenus {
                 return;
             }
             if (alsoAddToPoolChk.isSelected()) {
-                engine.actionEngine().addLiveId(ActionEngine.familyKey(g.path()), newId, "nhập tay", g.method() + " " + g.path(), 0);
+                engine.actionEngine().addLiveId(engine.actionEngine().family(g.path()), newId, "nhập tay", g.method() + " " + g.path(), 0);
             }
             engine.replaceIdAndSend(g, oldId, newId, updateGroupChk.isSelected(), targets);
             dlg.dispose();

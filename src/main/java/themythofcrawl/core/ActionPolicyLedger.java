@@ -574,8 +574,7 @@ public final class ActionPolicyLedger {
         int removed = 0;
         String normBranch = (scopeType == ScopeType.BRANCH && !Text.blank(targetKey))
                 ? Hierarchy.normalize(targetKey) : null;
-        String normPath = (scopeType == ScopeType.API_EXACT && !Text.blank(targetKey))
-                ? ActionEngine.normalizePathTemplate(targetKey) : null;
+        ActionPolicy.Known known = known(null, targetKey);
         synchronized (this) {
             List<ActionPolicy> keep = new ArrayList<>();
             for (ActionPolicy p : policies) {
@@ -593,8 +592,7 @@ public final class ActionPolicyLedger {
                     } else if (scopeType == ScopeType.API_EXACT) {
                         if (targetGid != null && targetGid.equals(p.targetApiGid())) {
                             drop = true;
-                        } else if (normPath != null && !p.pathPattern().isEmpty()
-                                && ActionEngine.normalizePathTemplate(p.pathPattern()).equalsIgnoreCase(normPath)) {
+                        } else if (!Text.blank(targetKey) && !p.pathPattern().isEmpty() && ActionPolicy.sameApi(targetKey, p.pathPattern(), known)) {
                             drop = true;
                         }
                     } else if (scopeType == ScopeType.PATH_PATTERN && !Text.blank(targetKey)) {
@@ -742,6 +740,36 @@ public final class ActionPolicyLedger {
     // DETERMINISTIC EVALUATION & BATCH PRE-FLIGHT SIMULATOR
     // =========================================================================
 
+    private volatile java.util.function.BiFunction<String, String, ApiIndex.Named> names = (host, path) -> null;
+
+    /** V_16.14: host + path -> the path with its variables as the workspace knows it, null = nothing captured there. */
+    public void setNames(java.util.function.BiFunction<String, String, ApiIndex.Named> names) {
+        this.names = names;
+    }
+
+    /** Asked for once per request, and only when a rule needs it. */
+    ActionPolicy.Known known(String host, String rawPath) {
+        String at = Text.blank(host) ? null : host;
+        return new ActionPolicy.Known() {
+            private ApiIndex.Named got;
+            private boolean asked;
+
+            @Override
+            public ApiIndex.Named path() {
+                if (!asked) {
+                    got = names.apply(at, Text.nz(rawPath));
+                    asked = true;
+                }
+                return got;
+            }
+
+            @Override
+            public ApiIndex.Named of(String pattern) {
+                return names.apply(at, pattern);
+            }
+        };
+    }
+
     /**
      * Evaluates Proxy gate policies deterministically in priority order.
      * Never mutates hit counters (call {@link #recordHit} only on real Proxy traffic).
@@ -756,6 +784,7 @@ public final class ActionPolicyLedger {
             String activeBranch, String host, String method, String rawPath, Integer apiGid,
             java.util.function.Predicate<ActionPolicy> skip) {
         List<ActionPolicy> matched = new ArrayList<>();
+        ActionPolicy.Known known = known(host, rawPath);
         for (ActionPolicy p : policies) {
             if (!p.enabled() || !p.stage().appliesToProxy()) {
                 continue;
@@ -763,7 +792,7 @@ public final class ActionPolicyLedger {
             if (skip != null && skip.test(p)) {
                 continue;
             }
-            if (p.matches(activeBranch, host, method, rawPath, apiGid)) {
+            if (p.matches(activeBranch, host, method, rawPath, apiGid, known)) {
                 matched.add(p.copy());
             }
         }
@@ -786,11 +815,12 @@ public final class ActionPolicyLedger {
             String activeBranch, String host, String method, String rawPath, Integer apiGid,
             ActionEngine.ActionMode fallbackGlobalMode) {
         List<ActionPolicy> matched = new ArrayList<>();
+        ActionPolicy.Known known = known(host, rawPath);
         for (ActionPolicy p : policies) {
             if (!p.enabled() || !p.stage().appliesToReplay()) {
                 continue;
             }
-            if (p.matches(activeBranch, host, method, rawPath, apiGid)) {
+            if (p.matches(activeBranch, host, method, rawPath, apiGid, known)) {
                 matched.add(p.copy());
             }
         }

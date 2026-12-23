@@ -289,9 +289,7 @@ final class ProjectService {
         if (g.target() != null && d != null && d.row(ProjectData.stdRowId(g.target().rowNo())) != null) {
             return ProjectData.stdRowId(g.target().rowNo());
         }
-        String bk = g.bookKey();
-        String keyPath = bk != null && bk.lastIndexOf('|') >= 0 ? bk.substring(bk.lastIndexOf('|') + 1) : g.path();
-        return ProjectData.keyRowId(Engine.endpointKey(g.method(), keyPath));
+        return ProjectData.keyRowId(Engine.endpointKey(g));
     }
 
     // ------------------------------------------------------------------ tree: project APIs not called yet
