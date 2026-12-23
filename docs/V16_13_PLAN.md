@@ -3,8 +3,8 @@
 > **Bản nháp, sẽ bổ sung liên tục, chưa phải bản cuối.** Chưa code gì. Mỗi lần bổ sung ghi vào mục "Nhật ký bổ sung"
 > ở cuối file.
 
-Nền: V_16.12_beta. Đây là tính năng mới, nên theo `VERSIONING.md` tăng MINOR. Việc nhiều, đề xuất chia 4 bản
-(V_16.13 đến V_16.16, xem mục "Thứ tự làm"). Tên bản vẫn có hậu tố `_beta`.
+Nền: V_16.12_beta. Đây là tính năng mới, nên theo `VERSIONING.md` tăng MINOR. Việc nhiều, đề xuất chia 5 bản
+(V_16.13 đến V_16.17, xem mục "Thứ tự làm"). Tên bản vẫn có hậu tố `_beta`.
 
 Ví dụ trong file này là dữ liệu giả (`GET /api/v1/orders/{id}`, tài khoản A / B, người test `tester1`). Không ghi host,
 đường dẫn hay tên người của dự án thật vào repo.
@@ -29,6 +29,14 @@ Bổ sung 23/12/2026:
 9. **Menu chuột phải của nhánh** đang bị kéo dài gần hết màn hình.
 10. **Menu của extension trong Burp history**: thiết kế lại luôn.
 11. Chia **theo cụm chức năng, có màu**, để dễ nhìn hơn.
+
+Bổ sung 23/12/2026 (lần 2):
+
+12. **Nhánh trên cùng** có **viền đậm ôm cạnh trên và cạnh trái**, để phân biệt hoàn toàn. Chọn **phương án 1** cho màu cây.
+13. Đang làm một nhánh thì **các nhánh còn lại thành xám**; sang nhánh khác thì nhánh đó lên màu, nhánh cũ thành xám (mục L).
+14. **Áp phong cách này cho toàn bộ giao diện**, kiểm tra lại từng màn (mục N).
+15. **Rà soát toàn bộ**: cái nào không dùng, cái nào nâng cấp, tối ưu, loại bỏ được thì đề xuất hết (mục O).
+16. Thiết kế lại hộp **"Chuyển API sang đường dẫn khác"**, đang rất khó nhìn (mục M).
 
 ## Hiện trạng (đọc code V_16.12)
 
@@ -291,6 +299,10 @@ Trong cùng hạng: 2xx lên trước, mới hơn lên trước. Có ô "Chỉ 2
 
 ### G2. Cách vẽ mới
 
+- **Nhánh trên cùng có viền đậm**: vạch trái 6 px và vạch trên 4 px, màu xanh đen, liền nhau ở góc. Vạch trái chạy hết phần
+  của nhánh đó. Giữa hai nhánh trên cùng có khoảng hở 8 px, nên nhìn là biết hết nhánh này sang nhánh khác. Màu này không
+  trùng màu của cụm nào.
+- **Mỗi cụm** (cấp ngay dưới) cũng có viền trên và trái, mảnh hơn (2 px và 5 px), đúng màu của cụm.
 - **Vạch dọc theo từng cấp cha**: mỗi nhánh có một vạch 4 px ở đầu chỗ thụt vào của nó, chạy từ dòng nhánh xuống hết API
   và nhánh con cuối cùng. Đếm số vạch là biết API nằm trong mấy lớp.
 - **Dải ngang chỉ ở dòng nhánh**, bắt đầu từ vạch dọc của chính nhánh đó tới hết hàng. Nhánh càng sâu tô càng nhạt.
@@ -307,10 +319,10 @@ Trong cùng hạng: 2xx lên trước, mới hơn lên trước. Có ô "Chỉ 2
 - **Gộp chuỗi nhánh một con**: nhánh không có API riêng và chỉ có đúng một nhánh con thì viết chung một dòng
   (`button "Thanh toán" > switch "Giao nhanh" > button "Đặt hàng"`). Bật / tắt được. Dữ liệu và đường dẫn không đổi, chuột
   phải vào phần nào thì thao tác trên nhánh đó.
-- **Màu**: hai phương án, cùng cách kẻ, chỉ khác cách chọn màu.
-  - **Phương án 1 (đề xuất): mỗi cụm chức năng một màu.** Nhánh con dùng cùng màu với cụm, đậm nhạt xen kẽ. Cụm mặc
+- **Màu**: đã chốt phương án 1 (23/12/2026).
+  - **Phương án 1 (đã chọn): mỗi cụm chức năng một màu.** Nhánh con dùng cùng màu với cụm, đậm nhạt xen kẽ. Cụm mặc
     định là cấp ngay dưới nhánh gốc, đổi được cấp trong Cài đặt.
-  - **Phương án 2: mỗi cấp một màu** (hình `images/v16_13_cay_theo_cap.png`). Cha và con khác màu rõ hơn, nhưng hai cụm
+  - Phương án 2, không chọn: mỗi cấp một màu (hình `images/v16_13_cay_theo_cap.png`). Cha và con khác màu rõ hơn, nhưng hai cụm
     khác nhau lại cùng màu.
   - Cách "theo màu icon" hiện tại vẫn giữ trong Cài đặt. Màu người dùng tự chọn cho nhánh luôn được ưu tiên.
 - Màu tự gán cho cụm **không dùng cam, vàng, đỏ**: ba màu này để dành cho "cần xem" và lỗi.
@@ -431,14 +443,180 @@ Cùng một loại việc thì cùng màu ở menu nhánh, thanh trên và menu 
   được màu vẫn dùng được.
 - Khai báo một chỗ trong `Theme` (tên theo cụm, không theo màu). Kiểm độ tương phản sáng / tối bằng `ThemeContrastTest`.
 
+## L. Làm xám phần còn lại khi đang làm một nhánh
+
+![Làm xám phần còn lại](images/v16_13_lam_xam.png)
+
+Hiện có "Tập trung vào nhánh", nhưng nó **ẩn hẳn** các nhánh khác và dựng lại cây (`TreeTab.setFocusBranch`,
+`BranchTree.setFocus`), muốn sang nhánh khác phải thoát ra trước. Cái cần thêm: vẫn thấy cả cây, chỉ nhánh đang làm có màu.
+
+### L1. Cách hoạt động
+
+- **Nhánh đang làm** là nhánh của dòng đang chọn (chọn API thì lấy nhánh chứa API đó), tính cả nhánh con của nó.
+- Phần còn lại thành xám: vạch, dải ngang, icon, nhãn, chữ. Đường từ nhánh trên cùng xuống nhánh đang làm vẫn giữ màu để
+  biết mình đang ở đâu.
+- **Chọn sang nhánh khác thì tự đổi**: nhánh mới lên màu, nhánh cũ thành xám. Không phải bấm thêm gì.
+- Cây không dựng lại, không cuộn, không đóng mở nhánh. Chỉ vẽ lại màu, nên vị trí các dòng đứng yên.
+- **Dòng xám vẫn dùng được bình thường**: bấm, chuột phải, kéo thả.
+- **Không bao giờ làm xám**: request chờ bạn duyệt, dòng đang gửi, dòng vừa bắt được. Trình duyệt đang đợi mà dòng đó bị
+  chìm đi thì dễ bỏ sót. Thanh "Đang làm" cũng ghi số request chờ duyệt ở nhánh khác.
+- Nhãn "cần xem" ở nhánh khác thành xám nhưng còn nguyên chữ và số.
+
+### L2. Thanh "Đang làm"
+
+Một hàng 38 px ngay trên cây: tên nhánh đang làm, chọn **Làm xám / Ẩn phần còn lại**, **Ghim**, **Hiện màu tất cả**.
+
+- "Ẩn phần còn lại" chính là "Tập trung" hiện nay. Hai kiểu nằm chung một chỗ, bỏ dải "Tập trung" riêng ở Cây và ở Bảng API.
+- **Ghim** giữ nguyên nhánh đang làm khi bấm xem dòng ở nhánh khác.
+- Phím Esc trong cây: hiện màu tất cả. Chọn lại một dòng thì tiếp tục.
+- Cài đặt > Giao diện > "Khi chọn một nhánh": Làm xám phần còn lại / Ẩn / Không làm gì.
+- **Phạm vi có màu**: đúng nhánh đang chọn (như hình), hoặc cả cụm chức năng (câu hỏi 13).
+
+### L3. Lưu ý khi làm
+
+- Chữ xám vẫn phải đọc được: độ tương phản từ 4.5:1 trên nền trắng và nền tối, kiểm bằng `ThemeContrastTest`.
+- Tính một lần khi đổi dòng chọn (tập nhánh đang làm), bộ vẽ chỉ tra tập đó. Không tính lại đường dẫn ở từng dòng.
+- Giữ phím mũi tên chạy qua nhiều nhánh sẽ nhấp nháy: chờ khoảng 120 ms rồi mới đổi màu.
+- Bảng API dùng cùng quy tắc: dòng thuộc nhánh khác thành xám.
+
+## M. Hộp "Chuyển API sang nhánh khác"
+
+![Hộp chuyển nhánh](images/v16_13_chuyen_nhanh.png)
+
+### M1. Vì sao khó nhìn (`ui/PathPicker`)
+
+- Danh sách phẳng, mỗi dòng là **cả đường dẫn**. Dòng nào cũng bắt đầu giống nhau, phần khác nhau nằm ở cuối thì bị cắt.
+- Không icon, không màu, không thụt cấp, không biết nhánh có bao nhiêu API, không biết API đang nằm ở đâu.
+- Ô nhập ở dưới cho gõ tự do: gõ sai một chữ là **tạo nhánh mới mà không báo**.
+- Nút tên "Chọn", không nói sẽ làm gì. Cỡ cố định 640 × 520, không theo cỡ chữ.
+
+### M2. Thiết kế mới
+
+- **Trên cùng**: API nào đang được chuyển (Method, Path, số API) và **đang ở nhánh nào**. Nhiều API thì ghi "Chuyển 5 API từ
+  3 nhánh", bấm để xem danh sách.
+- **Ô tìm**: gõ vài chữ, không cần dấu, không cần đúng thứ tự.
+- **Gần đây** (5 nhánh vừa dùng) và **Nhánh đích**: bấm một lần là chọn.
+- **Cây cùng kiểu với cây chính** (viền đậm, vạch màu theo cụm, gộp chuỗi nhánh một con), mở sẵn đúng chỗ API đang nằm.
+  Dòng "đang ở đây" bị mờ và không chọn được.
+- **Khi tìm**: đổi thành danh sách 2 dòng, **tên nhánh ở trên, đường dẫn cha ở dưới**. Dài quá thì rút gọn ở giữa, tên cuối
+  không bao giờ bị cắt. Chữ khớp được tô.
+- **Khung "Sẽ nằm ở"**: đường dẫn đích đầy đủ và số API đang có. Nếu là nhánh chưa có thì khung đổi màu và ghi "Chưa có. Sẽ
+  tạo 1 nhánh mới: ...". Nếu có nhánh tên gần giống thì gợi ý dùng nhánh đó.
+- **"Nhánh mới trong ..."**: chỉ gõ tên nhánh, chọn loại (button, icon, menu...), không phải gõ cả đường dẫn.
+- Nút chính ghi đúng việc: **"Chuyển 1 API"**. Enter để chuyển, Esc để hủy, mũi tên lên xuống chạy được từ ô tìm.
+- Chuyển xong có thông báo kèm **Hoàn tác** và **Mở nhánh**. Kéo thả đã có Hoàn tác, chuyển bằng hộp này thì chưa.
+
+### M3. Dùng chung một hộp cho mọi chỗ chọn nhánh
+
+| Chỗ | Hiện tại |
+|---|---|
+| Chuyển API sang đường dẫn khác (`MainPanel`) | `PathPicker` |
+| Chọn đích cho request mới (`MainPanel`) | `PathPicker` |
+| Vị trí giữ chỗ, 2 chỗ (`AuditTab`) | `PathPicker` |
+| Thêm vào nhánh khác, từ Burp history (mục J) | ô gõ chữ trơn |
+
+## N. Áp phong cách này cho toàn bộ giao diện
+
+![Các màn khác](images/v16_13_cac_man.png)
+
+Tôi chụp lại các màn của V_16.12 với dữ liệu giả và xem từng màn. Bốn hình trên là mẫu, các màn khác theo cùng luật.
+
+### N1. Luật chung
+
+1. **Vạch màu mép trái** cho biết cụm chức năng (dòng API) hoặc loại việc (dòng việc). Nền trắng, không tô cả dòng.
+2. **Viền đậm trên và trái** chỉ dành cho nhóm lớn nhất của màn.
+3. **Một chiều cao nút (30 px)**, một thanh công cụ một hàng, một nút chính mỗi màn. Gửi tới site luôn màu cam, việc khác màu
+   xanh dương. Hiện "Gửi mục chọn" màu xanh còn "Gửi API" màu cam.
+4. **Method một kiểu**: nhãn có viền. Hiện có 3 kiểu (nhãn, chữ màu, chữ trơn).
+5. **Bảng nào cũng dùng `ThemedTable`**. Còn 5 bảng tự làm: `LoggerExportDialog`, `ServerEditor`, `ClientRoundsPanel`,
+   `ServerTab`, `PushListPage`.
+6. **Màn trống có hướng dẫn** một câu và một nút, không hiện dãy số 0.
+7. **Mỗi số liệu hiện một chỗ.** "11 API, 6 nhánh" hiện ra 4 lần trên cùng một màn.
+8. Chữ: không viết hoa cả dòng, không ghép tên API / nhánh vào dòng menu, không lẫn tiếng Anh ("Reset Dedup Cache",
+   "Clear All", "Real-time").
+
+### N2. Từng màn
+
+| Màn | Đang vướng | Sửa |
+|---|---|---|
+| Thu thập | Tiêu đề trang chiếm riêng một hàng; công cụ bên phải hiện mờ khi chưa chọn gì | Gộp vào thanh trên (mục I); chưa chọn thì hiện hướng dẫn |
+| Bảng API | "Cây nhánh" và "Danh sách nhánh" cạnh nhau, cùng nội dung | Chỉ còn cây; cột số API đưa vào dòng nhánh |
+| Phân quyền > Ma trận | 5 nút và chú thích màu chiếm 3 hàng | Một hàng; chỉ ô cần xem có nền màu; chú thích khi rê chuột |
+| Hộp việc > Đang chờ | Hiện cả mục bằng 0 | Chỉ hiện việc đang có, mỗi việc một nút |
+| Hộp việc > Cần xử lý | Cùng nhóm nút lặp ở thanh trên và khung dưới (`AuditTab`) | Giữ một chỗ, cạnh API đang chọn |
+| Hộp việc > Lỗi | 7 thẻ màu đều là 0 | Màn trống có hướng dẫn |
+| Dự án | 4 lớp điều hướng, 4 kiểu khác nhau | Một hàng trang duy nhất |
+| Dự án > Server | Một đoạn chữ dài, tiêu đề viết hoa | Thẻ số bấm được và biểu đồ thanh |
+| Báo cáo & Xuất | Dãy nút to nhỏ khác nhau | Danh sách file: tên, mô tả một dòng, nút Xuất (làm cùng mục A) |
+| Cài đặt | Tên tùy chọn bị cắt ("Kiểu n...", "Màu nhánh trên c..."), nút cuối bị cụt | Danh mục bên trái, cột tên đủ rộng |
+
+### N3. Một khung hộp thoại chung
+
+25 class tự dựng hộp thoại. Khoảng 9 class ghi cứng kích thước, 5 class đóng được bằng Esc. Khung chung lo: đầu, thân, chân
+(việc phụ bên trái, Hủy và nút chính bên phải), kích thước theo cỡ chữ và không vượt màn hình, nhớ kích thước, Esc, Enter.
+Chuyển dần, hộp nào sửa thì chuyển hộp đó. 88 chỗ gọi `JOptionPane`: chỉ thay các chỗ hỏi trước khi xóa hoặc gửi.
+
+## O. Rà soát toàn bộ: đề xuất bỏ, gộp, sửa, nâng cấp
+
+Cách làm: đọc code, quét bytecode tìm hàm không ai gọi, chụp các màn. **Chưa chạy trong Burp thật.** Chưa sửa gì, chờ duyệt
+từng dòng.
+
+### O1. Sửa trước (đang sai hoặc trái luật)
+
+| # | Chỗ | Vấn đề | Đề xuất |
+|---|---|---|---|
+| O1.1 | Ma trận > Đẩy sang Logger++ (`LoggerPushDialog`) | Có ô gắn header `X-JCrawl-Ref` (vai trò, nhánh) vào request gửi tới site. Tắt sẵn, nhưng bật là trái luật "không thêm gì vào request" | Bỏ ô và phần gắn header |
+| O1.2 | Cài đặt > Kiểm tra Logger++ (`Engine.sendLoggerCheck`) | Gửi `GET /?jcrawl-check=...` với `User-Agent: JCrawl-check`, mặc định tới chính site đang test | Bỏ; thay bằng hướng dẫn tìm một request vừa gửi |
+| O1.3 | Dự án > Server (`ServerTab`, khoảng dòng 320) | Ghi "Bảo vệ round: BẬT, gửi kiểm thử không tạo dòng mới". Từ V_13.9 phần này không còn chạy, nên **gửi kiểm thử vẫn được tính** | Sửa chữ cho đúng, bỏ dòng bộ lọc `X-JCrawl-Skip` |
+| O1.4 | Thông báo khi thêm vào Danh sách đẩy (`MainPanel`) | Ghi sai chỗ mở: "Hộp việc > Danh sách đẩy". Trang đã chuyển sang Dự án | Sửa chữ, thêm nút mở thẳng |
+| O1.5 | Hộp chọn nhánh (`PathPicker`) | Gõ sai là tạo nhánh mới, không báo | Mục M |
+| O1.6 | `UiPreview` | Chụp toàn bộ màn dừng giữa chừng từ V_16.12 vì trang Cây đã đổi chỗ, 12 bước sau không được chụp | Sửa, để còn kiểm giao diện mới |
+| O1.7 | Dữ liệu mẫu trong gợi ý, test, tài liệu cũ | Có tên và địa chỉ trông như thật | Đổi sang dữ liệu bịa |
+
+### O2. Bỏ (không ai dùng)
+
+| # | Cái gì | Ghi chú |
+|---|---|---|
+| O2.1 | `DupPopup`, `Terms`, `kit/StatusDot`, `Palette` | Khoảng 390 dòng, không có chỗ dùng trong bản chạy |
+| O2.2 | `ServerTab.checkLoggerFilter` | Không ai gọi; còn chứa phần gắn `X-JCrawl-Skip` |
+| O2.3 | 47 hàm và 13 biến không có chỗ gọi, kể cả trong test | Xóa từng nhóm nhỏ, chạy đủ test sau mỗi nhóm |
+| O2.4 | 74 hàm chỉ test gọi | **Giữ**; đa số là chỗ để test, bỏ sẽ mất test |
+
+### O3. Gộp (hai thứ làm cùng một việc)
+
+| # | Đang có | Đề xuất |
+|---|---|---|
+| O3.1 | "Đồng đội (cũ)" và "Phòng LAN" cạnh "Làm chung" của dự án. Khoảng 3.450 dòng; mỗi API bắt được còn bị ghi thêm một bản cho phần này | Bỏ phần cũ nếu nhóm không còn dùng (câu hỏi 14) |
+| O3.2 | Hai đường sang Logger++: `LoggerPushDialog` **gửi lại request**, Danh sách đẩy thì không | Chỉ giữ Danh sách đẩy |
+| O3.3 | Ba hộp cho việc chặn: Chặn, Chặn & gửi lại (6 tab), Bảo vệ dữ liệu | Một hộp, 3 phần. Làm sau cùng vì đụng việc giữ request |
+| O3.4 | Hai bộ luật chặn trong lõi (`ActionInterceptRule`, `ActionPolicyLedger`) | Chỉ còn một; luật đã lưu tự chuyển sang |
+| O3.5 | "Tập trung" viết hai lần (Cây, Bảng API) | Một thanh dùng chung (mục L) |
+| O3.6 | "Crawl bằng" ở 2 màn; "Bắt" ở thanh trên và thanh dưới | Mỗi thứ một chỗ |
+| O3.7 | Hơn 30 cách ghi khác nhau cho việc "Đẩy" | Ba động từ: **Gửi** (tới site), **Đẩy** (lên server), **Mở trong** (Repeater, Logger++) |
+| O3.8 | Tùy chọn "trả về Proxy Burp tự gửi (cũ)" | Giữ tới khi thử trong Burp thật, rồi bỏ |
+
+### O4. Nâng cấp và tối ưu
+
+| # | Cái gì | Lợi |
+|---|---|---|
+| O4.1 | Khung hộp thoại chung (mục N3) | Cửa sổ nào cũng Esc được, không bị cắt chữ |
+| O4.2 | 8 hàm tạo nút, khoảng 57 chỗ ghi cứng chiều cao: gom về một | Đồng đều, đổi cỡ chữ không vỡ |
+| O4.3 | Tìm nhanh (Ctrl+K): bỏ 8 dòng "(tab ... cũ)", thêm tìm nhánh và API | Nhảy tới nhánh không cần cuộn |
+| O4.4 | Hoàn tác cho mọi lần chuyển, đổi tên, xóa nhánh | Hiện chỉ một số thao tác có |
+| O4.5 | Tách hàm quá dài (`ActionLedgerTabBuilder.build` 820 dòng, `ProxyInterceptDialog.buildView` 600...) | Dễ sửa, ít lỗi. Chỉ tách khi đụng tới, không đổi hành vi |
+| O4.6 | Cây lớn: đo 5.000 dòng trước và sau khi vẽ kiểu mới | Có số để so, không đoán |
+
 ## Thứ tự làm (đề xuất, chờ chốt)
 
 | Bản | Nội dung | Vì sao |
 |---|---|---|
-| V_16.13 | G, H, I, J, K (cây, menu nhánh, thanh trên, menu trong Burp, màu theo cụm), F (ô chọn Danh sách đẩy) | Dùng hằng ngày, không đụng dữ liệu đã lưu |
-| V_16.14 | E (thay API từ history), D (STT cố định) | Sửa các ô lỗi trong Excel; menu ở J đã có sẵn chỗ cho E |
-| V_16.15 | A1 đến A5 (mô hình xuất, màn thiết kế, VI / EN, bổ sung `Xlsx`), B (file Hỏi đáp gửi khách) | Lõi mới; làm trước cho sổ dự án và Hỏi đáp |
-| V_16.16 | Chuyển mọi nút xuất còn lại sang mô hình mới, C (file tổng, file lẻ, bộ xuất), mẫu chung cả nhóm | Nhiều chỗ chạm, cần test golden cho từng nút |
+| V_16.13 | O1 (sửa trước), G, L (cây, viền đậm, làm xám), M (hộp chuyển nhánh), H, I, J, K (menu, thanh trên), F (ô chọn Danh sách đẩy) | Sửa chỗ sai trước; phần còn lại dùng hằng ngày, không đụng dữ liệu đã lưu |
+| V_16.14 | N (các màn còn lại, khung hộp thoại chung), O2 (bỏ code thừa), O3 trừ O3.3 và O3.4 | Cần khung cây và thanh trên của V_16.13 |
+| V_16.15 | E (thay API từ history), D (STT cố định) | Sửa các ô lỗi trong Excel; menu ở J đã có sẵn chỗ cho E |
+| V_16.16 | A1 đến A5 (mô hình xuất, màn thiết kế, VI / EN, bổ sung `Xlsx`), B (file Hỏi đáp gửi khách) | Lõi mới; làm trước cho sổ dự án và Hỏi đáp |
+| V_16.17 | Chuyển mọi nút xuất còn lại sang mô hình mới, C (file tổng, file lẻ, bộ xuất), mẫu chung cả nhóm | Nhiều chỗ chạm, cần test golden cho từng nút |
+
+Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì lỗi ở đây có thể làm lọt request chưa duyệt.
 
 ## Test (đặt tên theo bản)
 
@@ -450,17 +628,24 @@ Cùng một loại việc thì cùng màu ở menu nhánh, thanh trên và menu 
   còn chữ tiếng Anh cũ.
 - `V1613HeaderTest`: mọi nút của hai hàng cùng chiều cao; ở các độ rộng 1000 đến 1920 px không xuống dòng và tên nhánh đích
   không bị cắt (tên quá dài thì rút gọn và có chú thích đầy đủ).
+- `V1613TopFrameTest`: mỗi nhánh trên cùng có viền trên và trái liền nhau, chạy tới dòng cuối của nhánh; màu không trùng cụm.
+- `V1613DimTest`: chọn dòng thì đúng nhánh đó có màu, phần còn lại xám; đổi dòng thì đổi theo; Ghim giữ nguyên; request chờ
+  duyệt không bao giờ xám; cây không dựng lại, không đổi vị trí cuộn.
+- `V1613BranchPickerTest`: tìm không dấu; tên cuối không bị cắt ở mọi độ rộng; nhánh chưa có thì báo trước khi tạo; không chọn
+  được nhánh đang ở; Hoàn tác trả về đúng chỗ.
+- `V1613NoMarkerTest`: không đường gửi nào thêm header hay tham số của JCrawl (quét cả `X-JCrawl`, `jcrawl-check`).
+- `V1614DialogTest`: mọi hộp thoại dùng khung chung đóng được bằng Esc, có nút chính, không vượt màn hình 1366 × 768.
 - `V1613PushListIncludedTest`: đọc JSON cũ (thiếu `on`) vẫn bật; đẩy / xuất chỉ lấy mục chọn; số trên nút đúng.
-- `V1614HistoryMatchTest`: xếp hạng 5 mức với dữ liệu giả; ID kiểu số, UUID, chữ.
-- `V1614ReplaceFromHistoryTest`: Engine với bridge giả: thay xong ô thành Done, bản cũ vào lịch sử, trả lại được,
+- `V1615HistoryMatchTest`: xếp hạng 5 mức với dữ liệu giả; ID kiểu số, UUID, chữ.
+- `V1615ReplaceFromHistoryTest`: Engine với bridge giả: thay xong ô thành Done, bản cũ vào lịch sử, trả lại được,
   **bridge không gửi request nào**.
-- `V1614SttTest`: thêm API mới không đổi số cũ; sửa tay giữ qua lần dựng sau; đánh lại có xem trước; khóa chặn sửa;
+- `V1615SttTest`: thêm API mới không đổi số cũ; sửa tay giữ qua lần dựng sau; đánh lại có xem trước; khóa chặn sửa;
   dán danh sách ghép đúng.
-- `V1615ExportSpecTest`: lưu / đọc JSON; mẫu mặc định ra file giống bản cũ (golden).
-- `V1615ExportLabelsTest`: mọi khóa có đủ VI / EN; file English không còn chữ tiếng Việt ở phần JCrawl sinh ra.
-- `V1615XlsxProtectionTest`: thứ tự thẻ OOXML, ô trả lời mở khóa, cột Mã khóa, `dataValidation` đúng.
-- `V1615ClientQaTest`: file khách không có cột nội bộ; nhập lại câu trả lời được (cả "Mã" và "Key").
-- `V1616MasterWorkbookTest`: luật tên sheet (31 ký tự, ký tự cấm, trùng, "History"); mục lục có liên kết tới đủ sheet.
+- `V1616ExportSpecTest`: lưu / đọc JSON; mẫu mặc định ra file giống bản cũ (golden).
+- `V1616ExportLabelsTest`: mọi khóa có đủ VI / EN; file English không còn chữ tiếng Việt ở phần JCrawl sinh ra.
+- `V1616XlsxProtectionTest`: thứ tự thẻ OOXML, ô trả lời mở khóa, cột Mã khóa, `dataValidation` đúng.
+- `V1616ClientQaTest`: file khách không có cột nội bộ; nhập lại câu trả lời được (cả "Mã" và "Key").
+- `V1617MasterWorkbookTest`: luật tên sheet (31 ký tự, ký tự cấm, trùng, "History"); mục lục có liên kết tới đủ sheet.
 - Xem trước giao diện: `UiPreview` cho cây (sáng, tối, 3 mức khoảng cách) và hai menu, `-Donly=exportdesigner`, `-Donly=historypick`, `-Donly=pushlist`.
 - Thêm các bước thử trong Burp thật vào `BURP_CHECKLIST.md`: đọc history lớn, thay API, chuột phải trong history, cây 250
   API trở lên, đổi giao diện sáng / tối, cỡ chữ lớn.
@@ -469,6 +654,8 @@ Cùng một loại việc thì cùng màu ở menu nhánh, thanh trên và menu 
 
 - Vạch dọc đè mũi tên trong giao diện Burp (đã xảy ra ở V_12.8): đo mũi tên thật và thử trong Burp thật trước khi phát hành.
 - Dòng cao thấp khác nhau làm cây lớn chậm: đo trước, có sẵn cách dự phòng (mục G3).
+- Làm xám khiến bỏ sót việc ở nhánh khác: request chờ duyệt luôn giữ màu, thanh "Đang làm" có số đếm.
+- Bỏ nhầm thứ người khác trong nhóm còn dùng: hỏi trước từng dòng ở mục O, mỗi nhóm xóa một commit riêng để lấy lại được.
 - Người quen menu cũ phải tìm lại: giữ nguyên tên việc, ghi bảng "chỗ cũ, chỗ mới" vào CHANGELOG.
 - History lớn làm chậm: luồng nền, giới hạn kết quả, nút dừng; cần đo trong Burp thật.
 - Đổi cách chọn mục khi đẩy (F): người quen bôi dòng có thể bất ngờ; ghi rõ trên nút số mục sẽ đẩy.
@@ -479,7 +666,7 @@ Cùng một loại việc thì cùng màu ở menu nhánh, thanh trên và menu 
 
 ## Câu hỏi cần chốt
 
-1. Thứ tự 4 bản như trên (giao diện trước, rồi thay API và STT, rồi Excel) được không, hay làm phần Excel trước?
+1. Thứ tự 5 bản như trên (giao diện trước, rồi thay API và STT, rồi Excel) được không, hay làm phần Excel trước?
 2. File Hỏi đáp gửi khách: các cột mặc định ở mục B đã đủ chưa? Khách có cần thấy API (Method + Path), Hạn, Mức độ không?
 3. Ảnh trong file khách: sheet ảnh riêng có liên kết, hay ảnh ngay trong dòng?
 4. English: có muốn ô "Bản tiếng Anh" cho câu hỏi để tự gõ không?
@@ -489,8 +676,11 @@ Cùng một loại việc thì cùng màu ở menu nhánh, thanh trên và menu 
 8. "Áp dụng cho dự án": chỉ PIC / PIC phụ như mẫu cột bây giờ, hay ai cũng được?
 9. Danh sách đẩy: đẩy xong có tự bỏ chọn và ghi "Đã đẩy lúc..." không?
 10. Lấy history: chỉ Proxy HTTP history, hay thêm Site map / Organizer?
-11. Màu cây: phương án 1 (mỗi cụm chức năng một màu) hay phương án 2 (mỗi cấp một màu)?
+11. ~~Màu cây~~: **đã chốt phương án 1**, mỗi cụm chức năng một màu (23/12/2026).
 12. Gộp chuỗi nhánh một con thành một dòng: bật sẵn hay tắt sẵn?
+13. Khi làm xám: chỉ nhánh đang chọn có màu (như hình), hay cả cụm chức năng chứa nó? Bật sẵn hay tắt sẵn?
+14. Nhóm còn ai dùng "Đồng đội (cũ)" hoặc "Phòng LAN" không? Không thì bỏ.
+15. Duyệt các bảng ở mục O: dòng nào **không** đồng ý?
 
 ## Đề xuất chưa được duyệt
 
@@ -526,8 +716,21 @@ Hai ý nảy ra khi hỗ trợ, **chưa tính vào bản nào**:
 - Montoya 2026.7 (đọc bằng `javap`): `Proxy.history()`, `history(ProxyHistoryFilter)`, `ProxyHttpRequestResponse`
   (`finalRequest`, `response`, `originalResponse`, `edited`, `time`, `id`...), `Organizer.items(...)`.
 
+- Làm mờ phần không làm việc: Obsidian Focus Mode (https://community.obsidian.md/plugins/obsidian-focus-mode), Focus Lens
+  (https://community.obsidian.md/plugins/focus-lens); người dùng phải luôn biết mình đang ở đâu
+  (https://lightningdesignsystem.com/accessibility/guidelines/global-focus).
+- Hộp chọn nơi chuyển tới: cho thấy cái gì được chuyển, từ đâu, tới đâu, nút ghi đúng việc
+  (https://screensdesign.com/articles/mobile-folder-destination-picker-ux/); mở sẵn ở chỗ hiện tại
+  (https://jira.magnolia-cms.com/browse/MGNLUI-3761); tạo thư mục mới ngay trong hộp
+  (https://www.saasframe.io/examples/paper-move-file).
+- Đường dẫn dài: không cắt phần cuối
+  (https://claudeissues.com/issue/27240-feature-folder-picker-should-show-trailing-path-segments-instead-of-truncating-t);
+  tìm theo cả tên và đường dẫn (https://invent.kde.org/utilities/kate/-/merge_requests/168).
+
 ## Nhật ký bổ sung
 
 - 18/12/2026: bản nháp đầu.
 - 23/12/2026: thêm mục G đến K (cây, menu nhánh, thanh trên, menu trong Burp history, màu theo cụm), hình mẫu
   (`docs/mockups/v16_13/`, dữ liệu giả), xếp lại thành 4 bản, câu hỏi 11 và 12, mục "Đề xuất chưa được duyệt".
+- 23/12/2026 (lần 2): chốt màu cây phương án 1, thêm viền đậm cho nhánh trên cùng (G2); thêm mục L (làm xám phần còn lại),
+  M (hộp chuyển nhánh), N (toàn bộ giao diện), O (rà soát: sửa, bỏ, gộp, nâng cấp); xếp lại thành 5 bản; câu hỏi 13 đến 15.

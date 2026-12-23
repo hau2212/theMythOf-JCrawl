@@ -61,9 +61,63 @@ svg{display:block}
 .red{color:#b91c1c}
 .ico{width:15px;height:15px;color:var(--c)}
 .note{font-size:12px;color:var(--muted);margin-top:8px;max-width:380px}
+/* focus bar */
+.fbar{width:1180px;display:flex;align-items:center;gap:10px;height:38px;padding:0 8px 0 12px;border:1px solid var(--line);border-bottom:0;background:#f3f7ff;white-space:nowrap}
+.fbar b{font-weight:600}
+.r.sel{background:#dbe7fd}
+.r.sel:after{content:"";position:absolute;left:0;right:0;top:0;bottom:0;border:1px solid #2563eb;z-index:2;pointer-events:none}
+.off .nm b,.off .p,.off .nm span{color:#5f6775!important}.off .nm b{font-weight:500}
+.off .m,.off .chip:not(.hold){color:#5f6775;border-color:#d5d9e0;background:#fff}.off .s2,.off .s4{color:#5f6775;font-weight:500}
+.chip.hold{color:#b91c1c;border-color:#efb1b1;background:#fdf0f0;font-weight:600}
+/* dialogs */
+.dlgs{display:flex;gap:26px;align-items:flex-start}
+.dlg{width:660px;border:1px solid #b9bfca;background:#fff;box-shadow:0 8px 26px rgba(20,28,45,.16)}
+.dlg .tb{height:34px;display:flex;align-items:center;padding:0 14px;background:var(--alt);border-bottom:1px solid var(--line);font-weight:600}
+.dlg .bd{padding:12px 14px}
+.what{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.from{color:var(--muted);font-size:12.5px;margin-bottom:10px}
+.inp{height:32px;border:1px solid #aeb5c1;border-radius:4px;display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--muted)}
+.inp.on{border:2px solid #2563eb;color:var(--fg);padding:0 9px}
+.quick{display:flex;align-items:center;gap:6px;margin:10px 0;font-size:12.5px;color:var(--muted)}
+.quick .q{height:26px;display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:4px;padding:0 9px;color:var(--fg);background:#fff}
+.list{border:1px solid var(--line);height:300px;overflow:hidden}
+.t2{position:relative;display:flex;align-items:center;gap:7px;height:30px;white-space:nowrap}
+.res{padding:7px 12px;border-bottom:1px solid var(--soft);display:flex;align-items:center;gap:10px}
+.res .c{width:4px;align-self:stretch;margin:-7px 0 -7px -12px}
+.res b{font-weight:600}.res div div{color:var(--muted);font-size:12px}
+.res mark{background:#fde9a9;color:inherit}
+.res .n{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}
+.hot2{background:#dbe7fd}
+.goal{margin-top:10px;padding:9px 12px;border-left:4px solid #2563eb;background:#f3f7ff;font-size:12.5px;line-height:1.5}
+.goal.new{border-color:#d97706;background:#fdf6ea}
+.goal b{font-weight:600}
+.ft{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line);background:var(--alt)}
+.btn.blue{background:#2563eb;border-color:#2563eb;color:#fff;font-weight:600}
+/* screens */
+.scr{display:grid;grid-template-columns:800px 800px;gap:26px 28px}
+.pg{border:1px solid var(--line);height:396px;overflow:hidden;background:#fff}
+.pg .top{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--alt)}
+.pg .top>b{font-weight:600;font-size:14px;margin-right:4px}
+.cap2{font-weight:600;margin:0 0 6px;font-size:13.5px}
+.job{display:grid;grid-template-columns:4px 54px 1fr auto;align-items:center;height:56px;border-bottom:1px solid var(--soft);padding-right:12px}
+.job i{align-self:stretch;background:var(--c)}.job .k{font-size:20px;font-weight:600;text-align:center;color:var(--c)}
+.job span{color:var(--muted);font-size:12.5px;display:block}.job b{font-weight:600}
+.mt{display:grid;grid-template-columns:4px 62px 236px repeat(5,1fr);align-items:center;height:30px;border-bottom:1px solid var(--soft)}
+.mt.h{background:var(--alt);font-weight:600;font-size:12px}
+.mt .cell{margin:0 5px;height:21px;display:flex;align-items:center;justify-content:center;border-radius:3px;font-size:11.5px;font-weight:500}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px}
+.kpi{border:1px solid var(--line);border-left:4px solid var(--c);padding:9px 12px}.kpi b{font-size:22px;font-weight:600;display:block}.kpi span{color:var(--muted);font-size:12.5px}
+.bars{padding:0 12px}.brow{display:grid;grid-template-columns:90px 1fr 60px;align-items:center;gap:10px;height:28px}
+.brow i{display:block;height:12px;background:#0d9488}
+.set{display:grid;grid-template-columns:176px 1fr;height:100%}
+.set .l{border-right:1px solid var(--line);padding:8px 0;background:var(--alt)}.set .l div{height:32px;display:flex;align-items:center;gap:9px;padding:0 12px;border-left:4px solid transparent}
+.set .l .on{background:#e6eefc;border-color:#2563eb;font-weight:600}
+.opt{display:grid;grid-template-columns:186px 208px 1fr;align-items:center;gap:12px;height:44px;border-bottom:1px solid var(--soft);padding:0 14px}
+.opt span{color:var(--muted);font-size:12.5px}
 </style></head><body>
 <div class="shot" id="cay1"></div><br><div class="shot" id="cay2"></div><br>
-<div class="shot" id="thanh"></div><br><div class="shot" id="menu"></div>
+<div class="shot" id="thanh"></div><br><div class="shot" id="menu"></div><br>
+<div class="shot" id="xam"></div><br><div class="shot" id="chon"></div><br><div class="shot" id="man"></div>
 <script>
 const I={ // icon paths, 16x16 stroke
 eye:'M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8zM8 6.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z',
@@ -101,21 +155,26 @@ B(1,'icon','icon "Tài khoản"','1 API','','#0d9488'),
 A(2,'API 21','GET','/api/v1/me',200,'Cả 3 gọi được')];
 const LV=['#475569','#2563eb','#0d9488','#9333ea','#db2777','#4f46e5'];
 const IN=22,X0=8;
-function tree(mode){let stack=[],h='';
- rows.forEach((r,i)=>{ if(!r.api){stack=stack.slice(0,r.d);stack[r.d]=r}
-  const anc=stack.slice(0,r.api?r.d:r.d+1);
-  const col=(a,d)=>mode==1?(d==0?mix(a.h,.55):mix(a.h,[1,1,.62,1,.62,1][d])):LV[d%6];
+const EDGE='#334155',GREY='#c9ced7';
+// f = {from,to,path:[row indexes of the parents], sel}: rows outside go grey (null = normal colours)
+function tree(mode,f){let stack=[],h='';
+ rows.forEach((r,i)=>{ if(!r.api){stack=stack.slice(0,r.d);stack[r.d]={...r,i}}
+  const anc=stack.slice(0,r.api?r.d:r.d+1), on=!f||(i>=f.from&&i<=f.to), par=f&&f.path.includes(i), live=on||par;
+  const col=(a,d)=>{ if(f&&!(a.i>=f.from&&a.i<=f.to)&&!(f.path.includes(a.i)&&i<=f.to))return GREY;
+   return d==0?EDGE:mode==1?mix(a.h,[1,1,.62,1,.62,1][d]):LV[d%6]};
   const gap=r.api?0:(r.d<=1?8:4), H=r.api?25:(r.d<=1?32:29);
-  let s=`<div class="r ${r.api?'api':'br'}" style="height:${H+gap}px;padding-top:${gap}px">`;
-  anc.forEach((a,d)=>{const own=!r.api&&d==r.d;s+=`<div class="lane" style="left:${X0+d*IN}px;top:${own?gap:0}px;bottom:${r.api?-1:0}px;background:${col(a,d)}"></div>`});
-  if(!r.api){const c=mode==1?r.h:LV[r.d%6];const k=r.d<=1?.20:r.d==2?.13:.08;s+=`<div class="tint" style="left:${X0+r.d*IN}px;top:${gap}px;background:${mix(c,k)}"></div>`}
-  const pad=X0+(r.api?r.d:r.d)*IN+(r.api?6:9);
-  if(r.api){s+=`<div class="in nm" style="padding-left:${pad}px">${ic('right','#7b8494',12)}<span style="font-weight:500">${r.n}</span></div><div class="in"><span class="m ${r.m}">${r.m}</span></div><div class="in p">${r.p}</div><div class="in ${r.s==200?'s2':'s4'}">${r.s}</div><div class="in"><span class="chip ${r.x.startsWith('Cả')?'g':r.x.startsWith('Chờ')?'n':''}">${r.x}</span></div>`}
-  else{const c=mode==1?r.h:LV[r.d%6];s+=`<div class="in nm" style="padding-left:${pad}px;grid-column:1/-1">${ic('down','#4b5563',12)}${ic(r.t,c)}<b style="${r.d<=1?'font-size:13.5px':''}">${r.n}</b><span class="cnt">${r.c}</span>${r.w?`<span class="chip">${r.w}</span>`:''}</div>`}
+  let s=`<div class="r ${r.api?'api':'br'} ${live?'':'off'} ${f&&f.sel==i?'sel':''}" style="height:${H+gap}px;padding-top:${gap}px">`;
+  anc.forEach((a,d)=>{const own=!r.api&&d==r.d,w=d==0?6:d==1?5:4;s+=`<div class="lane" style="width:${w}px;left:${X0+d*IN}px;top:${own?gap:0}px;bottom:${r.api?-1:0}px;background:${col(a,d)}"></div>`});
+  if(!r.api){const c=!live?'#8b93a1':mode==1?r.h:LV[r.d%6];const k=!live?.10:r.d<=1?.20:r.d==2?.13:.08;
+   s+=`<div class="tint" style="left:${X0+r.d*IN}px;top:${gap}px;background:${mix(c,par?k*.6:k)}"></div>`;
+   if(r.d<=1)s+=`<div class="tint" style="left:${X0+r.d*IN}px;top:${gap}px;height:${r.d==0?4:2}px;bottom:auto;z-index:1;background:${live?(r.d==0?EDGE:c):GREY}"></div>`}
+  const pad=X0+r.d*IN+(r.api?6:11), ax=f&&f.hold==i?'Chờ bạn duyệt':r.x;
+  if(r.api){s+=`<div class="in nm" style="padding-left:${pad}px">${ic('right','#7b8494',12)}<span style="font-weight:500">${r.n}</span></div><div class="in"><span class="m ${r.m}">${r.m}</span></div><div class="in p">${r.p}</div><div class="in ${r.s==200?'s2':'s4'}">${f&&f.hold==i?'':r.s}</div><div class="in"><span class="chip ${ax=='Chờ bạn duyệt'?'hold':ax.startsWith('Cả')?'g':ax.startsWith('Chờ')?'n':''}">${ax}</span></div>`}
+  else{const c=!live?'#7b8494':r.d==0?EDGE:mode==1?r.h:LV[r.d%6];s+=`<div class="in nm" style="padding-left:${pad}px;grid-column:1/-1">${ic('down','#4b5563',12)}${ic(r.t,c)}<b style="${r.d<=1?'font-size:13.5px':''}">${r.n}</b><span class="cnt">${r.c}</span>${r.w?`<span class="chip">${r.w}</span>`:''}</div>`}
   h+=s+'</div>'});
  return `<div class="tree"><div class="hd"><div style="padding-left:10px">Nhánh / API</div><div>Method</div><div>Path</div><div>Status</div><div>Đánh giá</div></div>${h}<div style="height:8px"></div></div>`}
 const $=q=>document.getElementById(q);
-$('cay1').innerHTML=`<h2>Phương án 1: mỗi cụm chức năng một màu</h2><p class="sub">Cột dọc cho biết API nằm trong những nhánh nào; dải ngang chỉ tô ở dòng nhánh và bắt đầu đúng chỗ thụt vào của nhánh đó. Nhánh con cùng màu với cụm, đậm nhạt xen kẽ.</p>${tree(1)}`;
+$('cay1').innerHTML=`<h2>Phương án 1: mỗi cụm chức năng một màu</h2><p class="sub">Nhánh trên cùng có viền đậm ôm cạnh trên và cạnh trái, chạy hết phần của nó. Mỗi cụm cũng có viền trên và trái, mảnh hơn, đúng màu của cụm. Dòng API nền trắng.</p>${tree(1)}`;
 $('cay2').innerHTML=`<h2>Phương án 2: mỗi cấp một màu</h2><p class="sub">Cùng cách kẻ dọc và ngang, nhưng màu cho biết độ sâu (cấp 1, 2, 3...), không cho biết cụm chức năng.</p>${tree(2)}`;
 const cap=(c,n,t)=>`<span class="cap" style="color:${c};background:${mix(c,.08)}">${ic(n,c)}${t}</span>`;
 const S='#ea580c',K={bat:'#dc2626',gui:S,chan:'#a16207',dich:'#2563eb'};
@@ -142,4 +201,45 @@ ${mi('xep','plus','Thêm vào nhánh đích')}${mi('xep','more','Thêm vào nhá
 ${mi('sv','list','Thêm vào Danh sách đẩy','đang có 5')}${mi('sv','more','Đưa sang Logger++...')}${mi('sv','up','Đẩy lên server ngay...','chưa cấu hình')}</div>`;
 $('menu').innerHTML=`<div class="menus"><div><h2>Chuột phải nhánh trong cây</h2><p class="sub" style="max-width:380px">18 dòng còn 10. Tên nhánh chỉ ghi một lần ở đầu.</p><div style="display:flex;align-items:flex-start">${m1}${m1b}</div></div>
 <div><h2>Chuột phải trong Burp HTTP history</h2><p class="sub" style="max-width:400px">Một mục cha, 3 cụm. Cụm xanh ngọc không gửi lại request tới site.</p>${m2}</div></div>`;
+
+// ---------- focus
+const fb=(n,extra)=>`<div class="fbar">${ic('focus','#1e4fbd')}<span>Đang làm:</span><b>${n}</b><span class="sp"></span><span style="color:#b91c1c">${extra}</span>
+<div class="grp" style="padding:0 3px;height:28px"><div class="seg"><span class="on" style="background:#e6eefc;color:#1e4fbd">Làm xám phần còn lại</span><span>Ẩn phần còn lại</span></div></div><div class="btn" style="height:28px">Ghim</div><div class="btn" style="height:28px">Hiện màu tất cả</div></div>`;
+$('xam').innerHTML=`<h2>Đang làm trong "Thẻ quốc tế": phần còn lại thành xám</h2><p class="sub">Đường từ nhánh trên cùng xuống nhánh đang làm vẫn giữ màu. Phần xám vẫn đọc được, vẫn bấm được. Request chờ bạn duyệt luôn giữ màu đỏ.</p>${fb('"Thẻ quốc tế"','1 request chờ duyệt ở nhánh khác')}${tree(1,{from:9,to:12,path:[0,1,4],sel:10,hold:17})}
+<div style="height:22px"></div><h2>Bấm sang "Đơn đã mua": nhánh này lên màu, nhánh cũ thành xám</h2><p class="sub">Tự chuyển theo dòng đang chọn, không phải bấm thêm. Bấm Ghim thì giữ nguyên nhánh cũ.</p>${fb('icon "Đơn đã mua"','')}${tree(1,{from:13,to:17,path:[0],sel:14,hold:17})}`;
+// ---------- picker
+const pk=[['folder','Cửa hàng','11 API',0,EDGE],['icon','icon "Giỏ hàng"','7 API',1,'#2563eb'],['btn','button "Thanh toán" > switch "Giao nhanh" > button "Đặt hàng"','5 API',2,'#2563eb'],['folder','"Ví điện tử"','1 API',3,'#2563eb','hot'],['folder','"Thẻ quốc tế"','2 API',3,'#2563eb'],['btn','button "Thêm thẻ"','đang ở đây',4,'#2563eb','cur'],['icon','icon "Đơn đã mua"','3 API',1,'#9333ea'],['btn','button "Hủy đơn"','1 API',2,'#9333ea'],['icon','icon "Tài khoản"','1 API',1,'#0d9488']];
+const ptree=()=>{const st=[];return pk.map(([t,n,c,d,h,x])=>{st.length=d;st[d]=h;return `<div class="t2 ${x=='hot'?'hot2':''}" style="padding:0 12px 0 ${8+d*20+14}px">${d<=1?`<div class="lane" style="left:${8+d*20}px;width:auto;right:0;bottom:auto;height:${d==0?4:2}px;background:${h}"></div>`:''}${st.map((q,k)=>`<div class="lane" style="left:${8+k*20}px;width:${k==0?5:4}px;background:${k==0?EDGE:mix(q,k%2?1:.62)}"></div>`).join('')}${ic(t,x=='cur'?'#7b8494':h)}<b style="font-weight:${d<=1?600:500};${x=='cur'?'color:#5f6775':''}">${n}</b><span class="sp"></span>${x=='cur'?`<span class="chip n">${c}</span>`:`<span class="cnt">${c}</span>`}</div>`}).join('')};
+const head2=`<div class="what"><span class="m POST">POST</span><span class="p">/api/v1/payments/cards</span><span class="cnt">API 17</span></div><div class="from">Đang ở: Cửa hàng > ... > "Thẻ quốc tế" > button "Thêm thẻ"</div>`;
+const foot=(l,b)=>`<div class="ft"><div class="btn">${ic('plus','#16a34a')}${l}</div><span class="sp"></span><div class="btn">Hủy</div><div class="btn blue">${b}</div></div>`;
+const rs=(h,n,p,c,x='')=>`<div class="res ${x}"><div class="c" style="background:${h}"></div><div><b>${n}</b><div>${p}</div></div><span class="n">${c}</span></div>`;
+$('chon').innerHTML=`<div class="dlgs"><div><h2>Mở ra: cây cùng kiểu, đứng sẵn ở chỗ hiện tại</h2><p class="sub">Không còn danh sách dài lặp cả đường dẫn ở mỗi dòng.</p><div class="dlg"><div class="tb">Chuyển API sang nhánh khác</div><div class="bd">${head2}<div class="inp">${ic('search')}Tìm nhánh: gõ vài chữ, không cần dấu</div>
+<div class="quick">Gần đây: <span class="q">${ic('folder','#2563eb')}"Ví điện tử"</span><span class="q">${ic('icon','#0d9488')}icon "Tài khoản"</span><span style="margin-left:8px">Nhánh đích:</span><span class="q">${ic('folder','#2563eb')}"Thẻ quốc tế"</span></div>
+<div class="list">${ptree()}</div><div class="goal">Sẽ nằm ở: Cửa hàng > icon "Giỏ hàng" > button "Thanh toán" > switch "Giao nhanh" > button "Đặt hàng" > <b>"Ví điện tử"</b><br>Nhánh này đang có 1 API.</div></div>${foot('Nhánh mới trong "Ví điện tử"','Chuyển 1 API')}</div></div>
+<div><h2>Khi tìm: tên nhánh trước, đường dẫn cha ở dưới</h2><p class="sub">Tên cuối không bao giờ bị cắt. Gõ đường dẫn chưa có thì báo rõ sẽ tạo nhánh nào.</p><div class="dlg"><div class="tb">Chuyển API sang nhánh khác</div><div class="bd">${head2}<div class="inp on">${ic('search','#2563eb')}the gio hang</div>
+<div class="quick">2 nhánh khớp, 1 nhánh gần giống</div>
+<div class="list">${rs('#2563eb','"<mark>Thẻ</mark> quốc tế"','Cửa hàng > icon "<mark>Giỏ hàng</mark>" > ... > button "Đặt hàng"','2 API','hot2')}${rs('#2563eb','button "Thêm <mark>thẻ</mark>"','Cửa hàng > icon "<mark>Giỏ hàng</mark>" > ... > "<mark>Thẻ</mark> quốc tế"','đang ở đây')}${rs('#0d9488','"Thông tin <mark>thẻ</mark>"','Cửa hàng > icon "Tài khoản"','0 API')}</div>
+<div class="goal new">Nếu gõ cả đường dẫn: <b>Cửa hàng > icon "Giỏ hàng" > "Hoàn tiền"</b><br>Chưa có. Sẽ tạo 1 nhánh mới: "Hoàn tiền".</div></div>${foot('Nhánh mới trong "Thẻ quốc tế"','Chuyển 1 API')}</div></div></div>`;
+// ---------- screens
+const sg=(o,i)=>`<div class="grp" style="padding:0 3px"><div class="seg">${o.map((x,k)=>`<span ${k==i?'class="on" style="background:#e6eefc;color:#1e4fbd"':''}>${x}</span>`).join('')}</div></div>`;
+const job=(c,k,b,t,a,p)=>`<div class="job" style="--c:${c}"><i></i><div class="k">${k}</div><div><b>${b}</b><span>${t}</span></div><div class="btn ${p?'blue':''}">${a}</div></div>`;
+const V={ok:['#12803b','#fff','Đúng 200'],ch:['#475569','#fff','Bị chặn 403'],bac:['#b91c1c','#fde0e0','Cần xem 200'],no:['#7b8494','#fff','Chưa gửi']};
+const mr=(h,m,p,...c)=>`<div class="mt"><div style="background:${h};align-self:stretch"></div><div style="padding-left:8px"><span class="m ${m}">${m}</span></div><div class="p" style="padding-left:8px">${p}</div>${c.map(x=>`<div class="cell" style="color:${V[x][0]};background:${V[x][1]}">${V[x][2]}</div>`).join('')}</div>`;
+const kp=(c,n,t)=>`<div class="kpi" style="--c:${c}"><b>${n}</b><span>${t}</span></div>`, br=(n,v,m)=>`<div class="brow"><span>${n}</span><i style="width:${v/m*100}%"></i><span class="cnt">${v} API</span></div>`;
+const op=(a,b,c)=>`<div class="opt"><b style="font-weight:500">${a}</b><div class="btn" style="justify-content:space-between">${b}${ic('down','#626b7a',12)}</div><span>${c}</span></div>`;
+$('man').innerHTML=`<h2>Các màn khác theo cùng phong cách</h2><p class="sub">Một thanh 30 px, một nút chính mỗi màn, nền trắng, vạch màu ở mép trái cho biết cụm hoặc loại việc.</p><div class="scr">
+<div><div class="cap2">Hộp việc: chỉ hiện việc đang có</div><div class="pg"><div class="top"><b>Hộp việc</b>${sg(['Đang chờ (9)','Giữ chỗ','Lịch sử chỗ','Lỗi'],0)}<span class="sp"></span></div>
+${job('#dc2626',1,'Request chờ bạn duyệt','Trình duyệt đang đợi. Còn 8 phút.','Mở hàng chờ',1)}${job('#16a34a',5,'API mới chờ xếp chỗ','Bắt được nhưng chưa xác nhận vị trí trên cây','Xếp chỗ')}${job('#9333ea',2,'API bắt trùng','Giữ thêm bản hay bỏ','Xem')}${job('#0d9488',1,'Chờ đẩy lên server','Tự đẩy đang hỏi vì API này đã có','Đẩy hoặc bỏ')}
+<div style="padding:12px 16px;color:var(--muted)">Không có gì chờ ở: Server chưa đặt tên, Server chưa có, Lỗi đang mở.</div></div></div>
+<div><div class="cap2">Phân quyền: chữ đủ nghĩa, màu chỉ nổi ở ô cần xem</div><div class="pg"><div class="top"><b>Phân quyền</b>${sg(['Ma trận','Vai trò'],0)}<div class="btn">Chỉ ô cần xem</div><span class="sp"></span><div class="btn">Xuất ${ic('down','#626b7a',12)}</div><div class="btn pri">Gửi vai trò chưa gửi</div></div>
+<div class="mt h"><div></div><div style="padding-left:8px">Method</div><div style="padding-left:8px">Path</div><div class="cell">Admin</div><div class="cell">Nhân viên</div><div class="cell">Khách A</div><div class="cell">Khách B</div><div class="cell">Ẩn danh</div></div>
+${mr('#2563eb','GET','/api/v1/cart','ok','ok','ok','ok','ch')}${mr('#2563eb','POST','/api/v1/checkout','ok','ch','ok','ok','ch')}${mr('#2563eb','GET','/api/v1/payments/cards','ok','ch','ok','bac','ch')}${mr('#9333ea','GET','/api/v1/orders','ok','ok','ok','ok','ch')}${mr('#9333ea','GET','/api/v1/orders/{id}','ok','ok','ok','bac','ch')}${mr('#9333ea','POST','/api/v1/orders/{id}/cancel','no','no','no','no','no')}${mr('#0d9488','GET','/api/v1/me','ok','ok','ok','ok','ch')}
+<div style="padding:10px 14px;color:var(--muted)">7 API, 5 vai trò, 2 ô cần xem, 1 API chưa gửi.</div></div></div>
+<div><div class="cap2">Dự án: một hàng trang duy nhất, số liệu server là thẻ thay cho đoạn chữ</div><div class="pg"><div class="top"><b>Dự án</b>${sg(['Tổng quan','Danh sách API','Hỏi đáp','Khách hàng','Server','Đẩy','Xuất file'],4)}<span class="sp"></span><div class="btn blue">Lấy round ngay</div></div>
+<div class="kpis">${kp('#0d9488',10,'API trên server')}${kp('#16a34a','8/11','API JCrawl đã lên')}${kp('#d97706',3,'Chưa lên server')}${kp('#64748b',2,'Chỉ có trên server')}</div>
+<div class="bars"><div class="cap2" style="margin-top:4px">Theo người đẩy</div>${br('tester1',6,10)}${br('tester2',4,10)}<div class="cap2" style="margin-top:12px">Theo kết quả</div>${br('2xx',6,10)}${br('4xx',4,10)}</div>
+<div style="padding:10px 12px;color:var(--muted)">3 API chưa đặt tên. Bấm vào thẻ để mở danh sách đã lọc.</div></div></div>
+<div><div class="cap2">Cài đặt: danh mục bên trái, tên tùy chọn không bị cắt</div><div class="pg"><div class="set"><div class="l">${[['goal','Bắt API'],['swap','Trùng và vị trí'],['send','Gửi request'],['rule','Chặn'],['list','File Excel'],['up','Server'],['eye','Giao diện'],['folder','Workspace']].map(([i,t])=>`<div class="${t=='Giao diện'?'on':''}">${ic(i,t=='Giao diện'?'#1e4fbd':'#626b7a')}${t}</div>`).join('')}</div>
+<div>${op('Khoảng cách dòng của cây','Vừa','Gọn, Vừa, Thoáng')}${op('Màu cây','Theo cụm chức năng','Áp dụng ngay')}${op('Khi chọn một nhánh','Làm xám phần còn lại','Hoặc: ẩn, không làm gì')}${op('Kiểu nút','Icon và chữ','Áp dụng ngay')}${op('Cỡ chữ','100%','90% đến 120%')}${op('Gộp nhánh chỉ có một con','Bật','Đường dẫn thật không đổi')}
+<div style="padding:12px 14px;color:var(--muted)">Thay đổi được lưu ngay, không cần bấm Áp dụng.</div></div></div></div></div></div>`;
 </script></body></html>
