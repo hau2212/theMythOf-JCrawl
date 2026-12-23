@@ -21,10 +21,10 @@ class V104WordIdTest {
 
     @Test
     void placeholderMatchesWordsAndCanonicalIsShared() {
-        assertTrue(matches("/api/a/b/{ID}", "/api/a/b/new"));
+        assertTrue(matches("/api/a/b/{ID}", "/api/a/b/hoa"));
         assertTrue(matches("/api/a/b/{ID}", "/api/a/b/old"));
         assertTrue(matches("/api/a/b/{id}", "/api/a/b/15"));
-        assertEquals(PathMatch.canonical("/api/a/b/{ID}", "/api/a/b/new", false),
+        assertEquals(PathMatch.canonical("/api/a/b/{ID}", "/api/a/b/hoa", false),
                 PathMatch.canonical("/api/a/b/{ID}", "/api/a/b/old?x=1", false));
         assertNull(PathMatch.canonical("/api/a/b/c", "/api/a/b/c", false), "no placeholder: no canonical form");
     }
@@ -56,7 +56,7 @@ class V104WordIdTest {
         Engine e = V70MultiRoleTeamTest.engine(new V70MultiRoleTeamTest.Server(), "A");
         e.open(new MemoryStorage());
         e.setTargets(excel("/api/a/b/{ID}", "/api/a/b/export"));
-        ApiGroup n = e.process(V70MultiRoleTeamTest.msg("GET", "/api/a/b/new", "T"), "Proxy", true, e.activeBranch().id());
+        ApiGroup n = e.process(V70MultiRoleTeamTest.msg("GET", "/api/a/b/hoa", "T"), "Proxy", true, e.activeBranch().id());
         assertNotNull(n);
         ApiGroup old = e.process(V70MultiRoleTeamTest.msg("GET", "/api/a/b/old", "T"), "Proxy", true, e.activeBranch().id());
         assertNull(old, "same API (same Excel row with {ID}): not a new API");
@@ -64,6 +64,11 @@ class V104WordIdTest {
                 n.service(), "GET", "/api/a/b/zzz", null, "", "", null, new byte[0])).startsWith("Trùng"));
         ApiGroup exp = e.process(V70MultiRoleTeamTest.msg("GET", "/api/a/b/export", "T"), "Proxy", true, e.activeBranch().id());
         assertNotNull(exp, "a literal Excel row stays its own API");
+        // V_16.14: a word that names a function is not taken for an ID, or that API would never be seen
+        ApiGroup search = e.process(V70MultiRoleTeamTest.msg("GET", "/api/a/b/search", "T"), "Proxy", true, e.activeBranch().id());
+        assertNotNull(search, "a function the Excel list forgot");
+        assertNull(search.target(), "and it has no row");
+        assertNotNull(n.target());
         e.close();
     }
 
@@ -71,7 +76,7 @@ class V104WordIdTest {
     void capturedBeforeExcelAreMergedAndUserPatternWorks() {
         Engine e = V70MultiRoleTeamTest.engine(new V70MultiRoleTeamTest.Server(), "A");
         e.open(new MemoryStorage());
-        ApiGroup a = e.process(V70MultiRoleTeamTest.msg("GET", "/api/a/b/new", "T"), "Proxy", true, e.activeBranch().id());
+        ApiGroup a = e.process(V70MultiRoleTeamTest.msg("GET", "/api/a/b/hoa", "T"), "Proxy", true, e.activeBranch().id());
         ApiGroup b = e.process(V70MultiRoleTeamTest.msg("GET", "/api/a/b/old", "T"), "Proxy", true, e.activeBranch().id());
         assertNotNull(a);
         assertNotNull(b);

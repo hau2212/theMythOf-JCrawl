@@ -1,0 +1,1049 @@
+package themythofcrawl.app;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import themythofcrawl.core.ApiIndex;
+import themythofcrawl.core.ApiMatch;
+import themythofcrawl.core.Config;
+import themythofcrawl.core.Hierarchy;
+import themythofcrawl.core.HttpBytes;
+import themythofcrawl.core.Json;
+import themythofcrawl.excel.PathMatch;
+import themythofcrawl.excel.RowMarks;
+import themythofcrawl.core.Text;
+import themythofcrawl.excel.TargetEntry;
+import themythofcrawl.excel.TargetList;
+import themythofcrawl.model.ApiGroup;
+import themythofcrawl.model.ApiVersion;
+import themythofcrawl.model.Blob;
+import themythofcrawl.model.BugMark;
+import themythofcrawl.model.CallSeen;
+import themythofcrawl.model.Exchange;
+import themythofcrawl.model.QaItem;
+import themythofcrawl.model.RoleResult;
+import themythofcrawl.model.Service;
+import themythofcrawl.place.PlacementBook;
+
+/**
+ * V_16.14: which captures of the open workspace are the same API (docs/NHAN_DIEN_API_PLAN.md). {@link ApiIndex} knows; this class
+ * tells it about every capture and makes the lines follow: lines that turn out to be one API are put into one, a line that turns
+ * out to hold two is taken apart again. Whatever was captured always has a line, on the screen or in the list of hidden ones.
+ *
+ * <p>A workspace of before V_16.14 keeps its old way of comparing until the user has seen what would change ({@link #old}).
+ */
+public final class SameApi {
+    /** Requests with another value that are kept with their messages, per API, and how big one may be. */
+    private static final int CONTENTS = 10, CONTENT_MAX = 256 * 1024;
+    private static final int BODY_MAX = 4 * 1024 * 1024;
+    private static final List<String> NAMING = List.of("X-HTTP-Method-Override", "SOAPAction", "X-Amz-Target");
+
+    private final Engine e;
+    private final ApiIndex index = new ApiIndex();
+    private final ScheduledExecutorService exec = Executors.newSingleThreadScheduledExecutor(Engine.daemon("JCrawl-nhan-dien"));
+    private final AtomicBoolean waiting = new AtomicBoolean();
+    /** Held while lines are moved; taken before the engine's own monitor. */
+    private final Object work = new Object();
+    private volatile boolean old;
+    /** Counts the workspaces opened: what was started for another one is dropped. */
+    private volatile int opened;
+    private volatile int asked;
+
+    // the way of before V_16.14
+    private final List<String> patterns = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final Map<String, String> canonCache = Collections.synchronizedMap(new LinkedHashMap<String, String>(256, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, String> x) {
+            return size() > 4000;
+        }
+    });
+
+    SameApi(Engine e) {
+        this.e = e;
+    }
+
+    ScheduledExecutorService exec() {
+        return exec;
+    }
+
+    public ApiIndex index() {
+        return index;
+    }
+
+    /** True for a workspace of before V_16.14 whose lines were not looked through yet. */
+    public boolean old() {
+        return old;
+    }
+
+    // ------------------------------------------------------------------ what one request is
+    private static String text(byte[] msg) {
+        if (msg == null) {
+            return null;
+        }
+        int off = HttpBytes.bodyOffset(msg);
+        return off < 0 || off >= msg.length ? "" : new String(msg, off, Math.min(BODY_MAX, msg.length - off), StandardCharsets.UTF_8);
+    }
+
+    static ApiMatch.Reply reply(byte[] resp) {
+        Integer st = resp == null || "true".equalsIgnoreCase(HttpBytes.header(resp, "X-JCrawl-Held")) ? null : HttpBytes.statusCode(resp);
+        return st == null ? ApiMatch.Reply.NONE : ApiMatch.reply(st, HttpBytes.header(resp, "Content-Type"), text(resp));
+    }
+
+    static ApiMatch.Call call(String method, Service s, String path, byte[] req, ApiMatch.Reply reply) {
+        Map<String, String> h = new HashMap<>();
+        for (String n : NAMING) {
+            String v = req == null ? null : HttpBytes.header(req, n);
+            if (v != null) {
+                h.put(n, v);
+            }
+        }
+        return ApiMatch.Call.of(method, ApiIndex.host(s.protocol(), s.host(), s.port()), path, reply, text(req), h);
+    }
+
+    private static CallSeen seen(ApiMatch.Call c, byte[] resp) {
+        Integer st = resp == null ? null : HttpBytes.statusCode(resp);
+        return new CallSeen(ApiIndex.exact(c.method(), c.host(), c.path(), c.op()), Text.stripQuery(c.path()), c.op(), st == null ? 0 : st,
+                c.shape(), Set.copyOf(c.echoes()), System.currentTimeMillis(), 1);
+    }
+
+    private static ApiMatch.Call call(ApiGroup g, CallSeen c) {
+        return new ApiMatch.Call(g.method(), ApiIndex.host(g.protocol(), g.host(), g.port()), c.path(), c.op(), c.shape(), c.echoes(), Map.of());
+    }
+
+    /** The address of the API's own request, as the index knows it. */
+    public static String exact(ApiGroup g) {
+        return ApiIndex.exact(g.method(), ApiIndex.host(g.protocol(), g.host(), g.port()), g.path(), g.op());
+    }
+
+    // ------------------------------------------------------------------ keys
+    /** The key of a request on its way: what it asks for is read from its body too. */
+    public String key(String method, Service s, String path, byte[] request) {
+        return key(method, s, path, call(method, s, path, request, ApiMatch.Reply.NONE).op());
+    }
+
+    /**
+     * The "same API" key. {@code op}: what the address is asked to do, null = as far as the path tells. An Excel row the request
+     * falls on decides first (V_11.6): whatever the IDs, a base path in front or the query, it is one API per host.
+     */
+    String key(String method, Service s, String path, String op) {
+        TargetEntry t = row(method, path, s);
+        if (old) {
+            return t != null ? Text.dedupKey(method, s.protocol(), s.host(), s.port(), rowKeyPath(t), false)
+                    : Text.dedupKey(method, s.protocol(), s.host(), s.port(), canonicalPath(method, path, s.host()), e.config.dedupNormalizeIds);
+        }
+        String host = ApiIndex.host(s.protocol(), s.host(), s.port());
+        String o = op != null ? op : ApiMatch.operation(method, path, null, Map.of());
+        if (t != null) {
+            return ApiIndex.key(method, host, rowKeyPath(t), o);
+        }
+        String k = index.place(new ApiMatch.Call(method, host, path, o, ApiMatch.Shape.NONE, Set.of(), Map.of()));
+        return e.config.dedupNormalizeIds ? ApiIndex.key(method, host, Text.normalizePathIds(ApiIndex.template(k)), o) : k;
+    }
+
+    private String key(ApiGroup g) {
+        return key(g.method(), g.service(), g.path(), g.op());
+    }
+
+    /** V_11.6: the path part of the "same API" key of an Excel row: its template (+ query names when it has some). */
+    private static String rowKeyPath(TargetEntry t) {
+        String n = t.norm();
+        StringBuilder sb = new StringBuilder(n.isEmpty() ? "/" : n.startsWith("/") ? n : "/" + n);
+        if (!t.query().isEmpty()) {
+            List<String> names = new ArrayList<>();
+            for (String[] q : t.query()) {
+                names.add(q[0]);
+            }
+            Collections.sort(names);
+            sb.append("?").append(String.join("&", names));
+        }
+        return sb.toString();
+    }
+
+    /**
+     * The Excel row a request belongs to. V_16.14: the row /users/{id} does not take /users/export, which is another function that
+     * is missing in the file, nor a value that answers in another way than the others.
+     */
+    public TargetEntry row(String method, String path, Service s) {
+        TargetEntry t = e.targetMatch(method, path, s.host());
+        if (t == null || old) {
+            return t;
+        }
+        RowMarks m = marks();
+        List<Integer> vars = m.variables(t, path);
+        if (vars.isEmpty()) {
+            return t;
+        }
+        String host = ApiIndex.host(s.protocol(), s.host(), s.port());
+        List<String> have = ApiMatch.segments(path);
+        if (!index.knows(host)) {
+            return vars.stream().anyMatch(i -> index.function(have.get(i), i + 1)) ? null : t;
+        }
+        if (index.list(m.of(t, path, host))) {
+            later();
+        }
+        String[] now = ApiIndex.template(index.place(new ApiMatch.Call(method, host, path, ApiMatch.operation(method, path, null, Map.of()),
+                ApiMatch.Shape.NONE, Set.of(), Map.of()))).split("/", -1);
+        return vars.stream().allMatch(i -> i + 1 < now.length && now[i + 1].contains("{")) ? t : null;
+    }
+
+    private record Rows(TargetList list, boolean ids, int catalog, RowMarks marks) {
+    }
+
+    private volatile Rows rows;
+
+    private RowMarks marks() {
+        Rows r = rows;
+        TargetList list = e.targets();
+        boolean ids = e.config.targetIdsAsParams;
+        int catalog = PathMatch.catalogVersion();
+        if (r == null || r.list != list || r.ids != ids || r.catalog != catalog) {
+            r = new Rows(list, ids, catalog, new RowMarks(list, ids));
+            rows = r;
+        }
+        return r.marks;
+    }
+
+    /** What the Excel list says about every request of these lines. */
+    private List<ApiMatch.Rule> listed(Collection<ApiGroup> gs) {
+        Map<String, ApiMatch.Rule> out = new LinkedHashMap<>();
+        if (e.targets() != null) {
+            RowMarks m = marks();
+            for (ApiGroup g : gs) {
+                if (g.service() != null) {
+                    String host = ApiIndex.host(g.protocol(), g.host(), g.port());
+                    Set<String> paths = new LinkedHashSet<>(List.of(g.path()));
+                    g.calls().forEach(c -> paths.add(c.path()));
+                    for (String p : paths) {
+                        TargetEntry t = e.targetMatch(g.method(), p, g.host());
+                        if (t != null) {
+                            m.of(t, p, host).forEach(r -> out.put(ApiIndex.id(r), r));
+                        }
+                    }
+                }
+            }
+        }
+        return new ArrayList<>(out.values());
+    }
+
+    // ------------------------------------------------------------------ a capture
+    /** What {@link #arrive} says about one capture. */
+    record Arrival(String key, CallSeen seen) {
+    }
+
+    /** One request was captured (capture thread). Lines that turn out to be the same API because of it are put together here. */
+    Arrival arrive(String method, Service s, String path, byte[] req, byte[] resp) {
+        if (old) {
+            return new Arrival(key(method, s, path, (String) null), null);
+        }
+        ApiMatch.Reply r = reply(resp);
+        ApiMatch.Call c = call(method, s, path, req, r);
+        TargetEntry t = e.targetMatch(method, path, s.host());
+        if (t != null) {
+            index.list(marks().of(t, path, c.host()));
+        }
+        ApiIndex.Step st = index.add(c, r.said());
+        if (!st.changed().isEmpty()) {
+            follow(st.changed());
+        }
+        news();
+        if (index.unsettled()) {
+            later();
+        }
+        return new Arrival(key(method, s, path, c.op()), seen(c, resp));
+    }
+
+    /** The capture belongs to a line that is there: remember its value, and the first few with what was said. */
+    void keep(ApiGroup g, CallSeen c, byte[] req, byte[] resp) {
+        if (g == null || c == null) {
+            return;
+        }
+        ApiGroup o = lineOf(g);
+        if (o.addCall(c) && req != null && resp != null && req.length <= CONTENT_MAX && resp.length <= CONTENT_MAX
+                && o.versions().stream().filter(ApiVersion::call).count() < CONTENTS) {
+            e.exchanges.archive(o, ApiVersion.CALL, new Exchange(g.service(), g.method(), c.path(), Blob.of(req), Blob.of(resp), c.status(),
+                    HttpBytes.bodyLength(resp), c.lastMs(), null), "Cùng API, giá trị khác");
+        }
+        e.touch(o);
+    }
+
+    /** The line an API is shown in: its own, or the one it was put into. */
+    public ApiGroup lineOf(ApiGroup g) {
+        ApiGroup at = g;
+        for (int i = 0; i < 50 && at.foldedInto() != 0; i++) {
+            ApiGroup up = e.group(at.foldedInto());
+            if (up == null) {
+                break;
+            }
+            at = up;
+        }
+        return at;
+    }
+
+    // ------------------------------------------------------------------ working out in the background
+    private void later() {
+        if (e.closed || !waiting.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            exec.schedule(this::settle, Math.max(400, 4 * took), TimeUnit.MILLISECONDS);
+        } catch (RejectedExecutionException closing) {
+            waiting.set(false);
+        }
+    }
+
+    /** How long the last {@link #settle} took: a big site is not worked out without a break. */
+    private volatile long took;
+
+    private void settle() {
+        waiting.set(false);
+        int at = opened;
+        try {
+            long t0 = System.nanoTime();
+            Set<String> changed = index.settle();
+            took = (System.nanoTime() - t0) / 1_000_000;
+            if (at == opened && !changed.isEmpty()) {
+                e.captureExec.execute(() -> {
+                    if (at == opened) {
+                        follow(changed);
+                    }
+                });
+            }
+        } catch (RejectedExecutionException closing) {
+            return;
+        } catch (RuntimeException x) {
+            e.log("Nhận diện API bị lỗi, giữ nguyên các dòng: " + x, null);
+            return;
+        }
+        news();
+        if (index.unsettled()) {
+            later();
+        }
+    }
+
+    /** Works out everything now, on this thread. */
+    public void settleNow() {
+        e.betweenCaptures(this::all);   // every line: the background may have worked something out and not moved the lines yet
+    }
+
+    private void news() {
+        int n = index.asked();
+        if (n != asked) {
+            asked = n;
+            e.changes.status();
+        }
+    }
+
+    // ------------------------------------------------------------------ the lines follow
+    /**
+     * Gives every line the key it has now ({@code changed} null = look at all of them), puts lines of one API together and takes
+     * apart what does not belong together any more. Returns how many lines went into another one or became a further capture of it.
+     */
+    int follow(Set<String> changed) {
+        synchronized (work) {
+            Map<String, List<ApiGroup>> moved = new LinkedHashMap<>();
+            for (ApiGroup g : e.allGroups()) {
+                if (g.bookKey() == null || g.service() == null || changed != null && !changed.contains(exact(g))) {
+                    continue;
+                }
+                String nk = key(g);
+                if (!nk.equals(g.bookKey())) {
+                    e.rekey(g, nk);
+                    e.target(g, row(g.method(), g.path(), g.service()));
+                    moved.computeIfAbsent(nk, k -> new ArrayList<>()).add(g);
+                }
+            }
+            int n = 0;
+            if (old) {
+                for (Map.Entry<String, List<ApiGroup>> m : moved.entrySet()) {
+                    List<ApiGroup> cps = e.copiesOf(m.getKey());
+                    if (cps.size() > 1) {
+                        e.promoteToOrigin(cps.stream().min(Comparator.comparingInt(ApiGroup::gid)).orElse(cps.get(0)));
+                        n += (int) m.getValue().stream().filter(g -> !e.isOrigin(g)).count();
+                    }
+                }
+            } else {
+                Set<String> keys = new LinkedHashSet<>(moved.keySet());
+                for (ApiGroup c : e.hiddenGroups()) {
+                    if (c.foldedInto() != 0) {
+                        ApiGroup o = lineOf(c);
+                        if (o == c || o.foldedInto() != 0 || !String.valueOf(o.bookKey()).equals(c.bookKey())) {
+                            unfold(c);
+                            keys.add(c.bookKey());
+                        }
+                    }
+                }
+                for (String k : keys) {
+                    n += together(k);
+                }
+                callsHome(changed);
+            }
+            if (!moved.isEmpty()) {
+                e.changes.structure();
+                e.log("Nhận diện lại API: " + n + " dòng là lần gọi khác của một API đã có", null);
+            }
+            return n;
+        }
+    }
+
+    /** Every visible line of one API: the best one leads, the others go into it unless something would be lost. */
+    private int together(String key) {
+        List<ApiGroup> lines = e.copiesOf(key).stream().filter(g -> !g.hidden()).toList();
+        if (lines.isEmpty()) {
+            return 0;
+        }
+        PlacementBook.Record rec = e.book.get(key);
+        Comparator<ApiGroup> best = Comparator.comparing((ApiGroup g) -> !ok(g))
+                .thenComparing(g -> rec == null || rec.originGid == null || rec.originGid != g.gid()).thenComparingInt(ApiGroup::gid);
+        ApiGroup o = lines.stream().min(best).orElseThrow();
+        List<ApiGroup> rest = lines.stream().filter(g -> g != o).sorted(Comparator.comparingInt(ApiGroup::gid)).toList();
+        int no = 1;
+        o.setDupNo(no++);
+        for (ApiGroup c : rest) {
+            c.setDupNo(no++);
+            if (plain(c, o)) {
+                fold(c, o);
+            } else {
+                e.touch(c);
+            }
+        }
+        o.setDupPending(false);
+        e.book.setOrigin(key, o.gid(), o.branch());
+        if (!o.pending()) {
+            e.book.setPlace(key, o.branch());
+        }
+        e.touch(o);
+        return rest.size();
+    }
+
+    private static boolean ok(ApiGroup g) {
+        return g.origStatus() != null && g.origStatus() >= 200 && g.origStatus() < 300;
+    }
+
+    /** Nothing in {@code c} that would be out of sight inside {@code o}: bugs and questions move along, results of roles do not. */
+    private boolean plain(ApiGroup c, ApiGroup o) {
+        for (RoleResult r : c.results()) {
+            if (r.sentCount() > 0 || r.customRequest() != null || r.responseBlob() != null) {
+                return false;
+            }
+        }
+        return (c.pending() || Hierarchy.same(c.branch(), o.branch())) && c.roleOverrides().isEmpty() && c.copyStt() == null
+                && c.origResult().customRequest() == null && c.versions().stream().allMatch(ApiVersion::call);
+    }
+
+    private void fold(ApiGroup c, ApiGroup o) {
+        List<String> gave = new ArrayList<>();
+        for (BugMark b : c.bugs()) {
+            o.putBug(b);
+            c.removeBug(b.id());
+            gave.add("bug:" + b.id());
+        }
+        for (QaItem q : c.qa()) {
+            o.putQa(q);
+            c.removeQa(q.id());
+            gave.add("qa:" + q.id());
+        }
+        for (String t : c.tags()) {
+            if (!o.tags().contains(t)) {
+                o.addTag(t);
+                gave.add("tag:" + t);
+            }
+        }
+        c.seenBy().forEach(o::addSeenBy);
+        c.machines().forEach(o::addMachine);
+        own(c);
+        own(o);
+        c.calls().forEach(o::addCall);
+        c.setFolded(o.gid(), gave);
+        e.hide(List.of(c), "Cùng một API với " + Text.apiLabel(o.gid()));
+    }
+
+    /** An API of before V_16.14 does not know its own address yet. */
+    private void own(ApiGroup g) {
+        String id = exact(g);
+        if (g.callOf(id) == null) {
+            g.addCall(new CallSeen(id, Text.stripQuery(g.path()), g.op(), g.origStatus() == null ? 0 : g.origStatus(), ApiMatch.Shape.NONE,
+                    Set.of(), g.createdMillis(), 1));
+        }
+    }
+
+    private void unfold(ApiGroup c) {
+        List<ApiGroup> all = e.allGroups();
+        for (String x : c.foldedGave()) {
+            String id = x.substring(x.indexOf(':') + 1);
+            ApiGroup line = lineOf(c);
+            for (ApiGroup g : all) {
+                if (g == c) {
+                    continue;
+                }
+                if (x.startsWith("bug:")) {
+                    g.bugs().stream().filter(b -> b.id().equals(id)).findFirst().ifPresent(b -> {
+                        g.removeBug(id);
+                        c.putBug(b);
+                        e.touch(g);
+                    });
+                } else if (x.startsWith("qa:")) {
+                    g.qa().stream().filter(q -> q.id().equals(id)).findFirst().ifPresent(q -> {
+                        g.removeQa(id);
+                        c.putQa(q);
+                        e.touch(g);
+                    });
+                } else if (g == line) {
+                    g.removeTag(id);
+                    e.touch(g);
+                }
+            }
+        }
+        c.setFolded(0, List.of());
+        e.show(List.of(c));
+    }
+
+    /** A value that belongs to another API than the line it was put to: into that line, or a line of its own. */
+    private void callsHome(Set<String> changed) {
+        Map<String, ApiGroup> byAddress = null;
+        for (ApiGroup g : e.allGroups()) {
+            if (g.foldedInto() != 0 || g.service() == null || g.bookKey() == null) {
+                continue;
+            }
+            String mine = exact(g);
+            for (CallSeen c : g.calls()) {
+                if (c.id().equals(mine) || changed != null && !changed.contains(c.id())) {
+                    continue;
+                }
+                String k = key(g.method(), g.service(), c.path(), c.op());
+                if (k.equals(g.bookKey())) {
+                    continue;
+                }
+                if (byAddress == null) {
+                    byAddress = new HashMap<>();
+                    for (ApiGroup x : e.allGroups()) {
+                        byAddress.put(exact(x), x);
+                    }
+                }
+                g.removeCall(c.id());
+                ApiVersion kept = g.versions().stream().filter(v -> v.call() && id(g, v.exchange()).equals(c.id())).findFirst().orElse(null);
+                byte[] req = kept == null ? null : Blob.bytesOf(kept.exchange().request());
+                byte[] resp = kept == null ? null : Blob.bytesOf(kept.exchange().response());
+                if (kept != null) {
+                    e.exchanges.dropVersion(g, kept.id());
+                }
+                e.touch(g);
+                ApiGroup there = byAddress.get(c.id());
+                List<ApiGroup> same = there != null ? List.of(there) : e.copiesOf(k).stream().filter(x -> x != g).toList();
+                if (!same.isEmpty()) {
+                    keep(same.stream().filter(x -> !x.hidden()).findFirst().orElse(same.get(0)), c, req, resp);
+                } else {
+                    byAddress.put(c.id(), ownLine(g, c, req, resp));
+                }
+            }
+        }
+    }
+
+    private static String id(ApiGroup g, Exchange x) {
+        String p = Text.stripQuery(x.path());
+        return ApiIndex.exact(g.method(), ApiIndex.host(g.protocol(), g.host(), g.port()), p, g.op());
+    }
+
+    /** A line for a value that is an API of its own: from the messages kept with it, else from the request of {@code g}. */
+    private ApiGroup ownLine(ApiGroup g, CallSeen c, byte[] req, byte[] resp) {
+        byte[] r = req != null ? req : withPath(Blob.bytesOf(g.origRequest()), c.path());
+        ApiGroup n = e.process(new Engine.Message(g.service(), r, resp, null), g.source(), false, g.branchId());
+        if (n != null) {
+            e.remember(n);
+            if (req == null) {
+                n.setActiveIdNote("Tách ra từ " + Text.apiLabel(g.gid()) + ", chưa có trả lời riêng");
+            }
+            e.log("Tách " + Text.apiLabel(n.gid()) + " " + n.method() + " " + Text.shortPath(c.path(), 60) + " ra khỏi "
+                    + Text.apiLabel(g.gid()), n.gid());
+        }
+        return n;
+    }
+
+    private static byte[] withPath(byte[] req, String path) {
+        String s = req == null ? "GET / HTTP/1.1\r\n\r\n" : new String(req, StandardCharsets.ISO_8859_1);
+        int end = s.indexOf('\r') < 0 ? s.length() : s.indexOf('\r');
+        String[] l = s.substring(0, end).split(" ");
+        return ((l.length < 3 ? "GET " + path + " HTTP/1.1" : l[0] + " " + path + " " + l[l.length - 1]) + s.substring(end)).getBytes(StandardCharsets.ISO_8859_1);
+    }
+
+    // ------------------------------------------------------------------ marks of the user
+    /** Other marks. Slow: not on the EDT. Returns how many lines went into another one. */
+    public int setMarks(List<ApiMatch.Rule> next, String what) {
+        int[] n = new int[1];
+        e.betweenCaptures(() -> {
+            index.setRules(next);
+            n[0] = all();
+        });
+        e.markState();
+        themythofcrawl.core.ActivityLog.add(themythofcrawl.core.ActivityLog.Kind.CONFIG, "Nhận diện API: " + what, "");
+        return n[0];
+    }
+
+    /** Everything worked out and every line looked at, on this thread. */
+    private int all() {
+        for (int i = 0; i < 20 && index.unsettled(); i++) {
+            index.settle();
+        }
+        int n = follow(null);
+        news();
+        return n;
+    }
+
+    // ------------------------------------------------------------------ before V_16.14
+    /**
+     * V_10.4: the path that decides "same API or not" for a workspace of before V_16.14: the placeholder of an Excel row or of a
+     * path pattern replaces the piece of the path, an Excel row with the literal path wins. Cached.
+     */
+    public String canonicalPath(String method, String path, String host) {
+        String ck = PathMatch.catalogVersion() + "|" + method + "|" + host + "|" + path;
+        String hit = canonCache.get(ck);
+        if (hit != null) {
+            return hit;
+        }
+        String out = null;
+        TargetEntry t = e.targetMatch(method, path, host);
+        if (t != null) {
+            out = PathMatch.canonical(t.path(), path, e.config.targetIdsAsParams);
+        }
+        if (out == null && !patterns.isEmpty()) {
+            String norm = PathMatch.normalize(path);
+            for (String pp : patterns) {
+                int sp = pp.indexOf(' ');
+                String pm = sp > 0 ? pp.substring(0, sp) : "*";
+                String ptpl = sp > 0 ? pp.substring(sp + 1) : pp;
+                if ("*".equals(pm) || pm.equalsIgnoreCase(method)) {
+                    out = PathMatch.template(ptpl, false).exact().matcher(norm).matches() ? PathMatch.canonical(ptpl, path, false) : null;
+                    if (out != null) {
+                        break;
+                    }
+                }
+            }
+        }
+        String res = out != null ? out : Text.stripQuery(Text.nz(path));
+        canonCache.put(ck, res);
+        return res;
+    }
+
+    public List<String> patterns() {
+        return List.copyOf(patterns);
+    }
+
+    /** "METHOD /path/{id}": the paths that match it are one API. Returns how many lines became another capture of one. */
+    public int addPattern(String method, String template) {
+        String m = Text.blank(method) ? "*" : method.trim().toUpperCase(Locale.ROOT);
+        String pp = m + " " + template.trim();
+        if (!patterns.contains(pp)) {
+            patterns.add(pp);
+        }
+        themythofcrawl.core.ActivityLog.add(themythofcrawl.core.ActivityLog.Kind.CONFIG, "Mẫu path: " + pp, "");
+        if (!old) {
+            List<ApiMatch.Rule> next = new ArrayList<>(index.rules());
+            marksOf(pp).forEach(r -> join(next, r));
+            return setMarks(next, "mẫu " + pp);
+        }
+        return regroup();
+    }
+
+    public int removePattern(String pp) {
+        patterns.remove(pp);
+        if (!old) {
+            Set<String> gone = new HashSet<>(marksOf(pp).stream().map(ApiIndex::id).toList());
+            patterns.forEach(p -> marksOf(p).forEach(r -> gone.remove(ApiIndex.id(r))));
+            return setMarks(index.rules().stream().filter(r -> !gone.contains(ApiIndex.id(r))).toList(), "bỏ mẫu " + pp);
+        }
+        return regroup();
+    }
+
+    /** One mark per variable of the pattern, with the values seen there: a value nobody has seen is asked about. */
+    private List<ApiMatch.Rule> marksOf(String pattern) {
+        String tpl = pattern.substring(pattern.indexOf(' ') + 1);
+        String[] want = Text.stripQuery(tpl).split("/", -1);
+        List<String[]> paths = new ArrayList<>();
+        for (ApiGroup g : e.allGroups()) {
+            Set<String> all = new LinkedHashSet<>(List.of(g.path()));
+            g.calls().forEach(c -> all.add(c.path()));
+            for (String p : all) {
+                String[] have = ApiIndex.clean(p).split("/", -1);
+                if (fits(want, have)) {
+                    paths.add(have);
+                }
+            }
+        }
+        List<ApiMatch.Rule> out = new ArrayList<>();
+        StringBuilder at = new StringBuilder();
+        for (int i = 1; i < want.length; i++) {
+            int a = want[i].indexOf('{'), z = want[i].lastIndexOf('}');
+            if (a >= 0 && z > a) {
+                Set<String> yes = new TreeSet<>();
+                int no = i;
+                paths.forEach(p -> yes.add(ApiMatch.decode(p[no])));
+                String next = i + 1 >= want.length ? "$" : want[i + 1].contains("{") ? "{}" : want[i + 1];
+                out.add(new ApiMatch.Rule("*", at.toString(), want[i].substring(a + 1, z), List.of(want[i].substring(0, a), want[i].substring(z + 1)),
+                        yes, Set.of(), next.equals("{}") ? Set.of("*") : Set.of(next), false));
+            }
+            at.append('/').append(want[i]);
+        }
+        return out;
+    }
+
+    private static boolean fits(String[] want, String[] have) {
+        if (want.length != have.length) {
+            return false;
+        }
+        for (int i = 0; i < want.length; i++) {
+            int a = want[i].indexOf('{'), z = want[i].lastIndexOf('}');
+            boolean ok = a >= 0 && z > a ? have[i].length() > want[i].length() - (z - a + 1) && have[i].startsWith(want[i].substring(0, a))
+                    && have[i].endsWith(want[i].substring(z + 1)) : want[i].equals(have[i]);
+            if (!ok) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Adds a mark, or its values to the mark that is there at the same place. */
+    public static void join(List<ApiMatch.Rule> all, ApiMatch.Rule r) {
+        for (int i = 0; i < all.size(); i++) {
+            ApiMatch.Rule x = all.get(i);
+            if (ApiIndex.id(x).equals(ApiIndex.id(r))) {
+                Set<String> yes = new TreeSet<>(x.yes()), keep = new TreeSet<>(x.keep()), next = new TreeSet<>(x.next());
+                keep.addAll(r.keep());
+                keep.removeAll(r.yes());
+                yes.addAll(r.yes());
+                yes.removeAll(keep);
+                next.addAll(r.next());
+                all.set(i, new ApiMatch.Rule(x.host(), x.prefix(), x.name(), x.pieces(), yes, keep, next, x.all() || r.all()));
+                return;
+            }
+        }
+        all.add(r);
+    }
+
+    /**
+     * V_10.4: works out "same API" again for every line after the Excel list, a placeholder or a pattern changed, and which row
+     * each belongs to. On the EDT it only starts that and returns 0.
+     */
+    public int regroup() {
+        canonCache.clear();
+        int[] n = new int[1];
+        Runnable job = () -> {
+            if (!old) {
+                index.unlist();
+                index.list(listed(e.allGroups()));
+            }
+            n[0] = all();
+            e.allGroups().forEach(g -> e.target(g, g.service() == null ? null : row(g.method(), g.path(), g.service())));
+        };
+        if (!java.awt.EventQueue.isDispatchThread()) {
+            e.betweenCaptures(job);
+        } else if (!e.closed) {
+            // the rows can be shown at once; which lines are one API takes longer
+            e.allGroups().forEach(g -> e.target(g, e.targetMatch(g.method(), g.path(), g.host())));
+            e.captureExec.execute(() -> e.safely(job));
+        }
+        return n[0];
+    }
+
+    void forgetCache() {
+        canonCache.clear();
+    }
+
+    // ------------------------------------------------------------------ why
+    /** V_11.6 "Vì sao là API mới / trùng?": the key, the Excel row (or why none matched) and the captures. */
+    public String explain(ApiGroup g) {
+        if (g == null || g.service() == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        String key = key(g);
+        TargetList list = e.targets();
+        TargetEntry t = row(g.method(), g.path(), g.service());
+        sb.append("Khóa \"cùng 1 API\": ").append(g.method()).append(" ").append(g.host())
+                .append(g.service().port() == (g.service().secure() ? 443 : 80) ? "" : ":" + g.service().port())
+                .append(" ").append(key.substring(key.lastIndexOf('|') + 1)).append("\n");
+        if (t != null) {
+            sb.append("Khớp dòng Excel ").append(t.rowNo()).append(" (STT ").append(t.sttText()).append("): ")
+                    .append(t.path()).append(" -> mọi request khớp dòng này trên host ").append(g.host())
+                    .append(" là cùng 1 API.\n");
+        } else if (list == null) {
+            sb.append("Chưa tải file Excel chuẩn: ").append(old ? "gộp theo path, số / UUID tự thành {id}; ID dạng chữ cần mẫu \"Cùng 1 API\".\n"
+                    : "số và mã tự gộp khi trả lời giống nhau; chữ thì JCrawl hỏi bạn.\n");
+        } else {
+            sb.append("Không khớp dòng Excel nào");
+            TargetEntry near = e.targetMatch(g.method(), g.path(), g.host());
+            TargetEntry other = list.match(g.method(), g.path(), true, null, true, TargetList.QueryMode.IGNORE);
+            TargetEntry anyMethod = list.match("*", g.path(), true, null, true, TargetList.QueryMode.IGNORE);
+            if (near != null) {
+                sb.append(": dòng ").append(near.rowNo()).append(" là ").append(near.path())
+                        .append(", nhưng phần này giống tên một chức năng riêng");
+            } else if (other != null && other.host() != null) {
+                sb.append(": dòng ").append(other.rowNo()).append(" chỉ dành cho host ").append(other.host());
+            } else if (other != null) {
+                sb.append(": dòng ").append(other.rowNo()).append(" chỉ khớp khi bật \"cho phép tiền tố\" / ID là tham số");
+            } else if (anyMethod != null) {
+                sb.append(": dòng ").append(anyMethod.rowNo()).append(" khác method (").append(anyMethod.methodLabel()).append(")");
+            }
+            sb.append(".\n");
+        }
+        if (g.calls().size() > 1) {
+            sb.append("Đã gọi với ").append(g.calls().size() + g.moreCalls()).append(" giá trị khác nhau.\n");
+        }
+        List<ApiGroup> cps = e.copiesOf(g.bookKey()).stream().filter(c -> c.foldedInto() == 0).toList();
+        ApiGroup o = e.originOf(g.bookKey());
+        if (cps.size() > 1) {
+            sb.append("Có ").append(cps.size()).append(" lần bắt chung khóa này; bản gốc là ")
+                    .append(Text.apiLabel(o != null ? o.gid() : cps.get(0).gid())).append(".");
+        } else {
+            sb.append("Chưa có lần bắt nào khác cùng khóa.");
+        }
+        if (!key.equals(g.bookKey())) {
+            sb.append("\nKhóa đã lưu khác khóa hiện tại (Excel / mẫu vừa đổi): bấm \"Gộp lại theo Excel\".");
+        }
+        return sb.toString();
+    }
+
+    // ------------------------------------------------------------------ disk
+    void write(Map<String, Object> m) {
+        m.put("path_patterns", new ArrayList<Object>(patterns));
+        if (old) {
+            return;
+        }
+        m.put("api_identity", 2);
+        List<Object> marks = new ArrayList<>();
+        index.rules().forEach(r -> marks.add(toMap(r)));
+        m.put("api_marks", marks);
+        m.put("api_data", new ArrayList<Object>(index.usefulData()));
+    }
+
+    public static Map<String, Object> toMap(ApiMatch.Rule r) {
+        Map<String, Object> x = new LinkedHashMap<>();
+        x.put("host", r.host());
+        x.put("prefix", r.prefix());
+        x.put("name", r.name());
+        x.put("pieces", new ArrayList<Object>(r.pieces()));
+        x.put("yes", new ArrayList<Object>(new TreeSet<>(r.yes())));
+        x.put("keep", new ArrayList<Object>(new TreeSet<>(r.keep())));
+        x.put("next", new ArrayList<Object>(new TreeSet<>(r.next())));
+        x.put("all", r.all());
+        return x;
+    }
+
+    public static ApiMatch.Rule fromMap(Map<String, Object> x) {
+        List<String> pieces = texts(x, "pieces");
+        return new ApiMatch.Rule(Json.str(x, "host", "*"), Json.str(x, "prefix", ""), Json.str(x, "name", "id"),
+                pieces.size() < 2 ? List.of("", "") : pieces, new TreeSet<>(texts(x, "yes")), new TreeSet<>(texts(x, "keep")),
+                new TreeSet<>(texts(x, "next")), Json.bool(x, "all", false));
+    }
+
+    private static List<String> texts(Map<String, Object> m, String key) {
+        return Json.list(m, key).stream().map(String::valueOf).toList();
+    }
+
+    /** The workspace that was just opened. {@code fresh}: nothing was ever captured in it. */
+    @SuppressWarnings("unchecked")
+    void open(Map<String, Object> m, Collection<ApiGroup> loaded, boolean fresh) {
+        int at = ++opened;
+        canonCache.clear();
+        patterns.clear();
+        texts(m, "path_patterns").forEach(patterns::add);
+        index.clear();
+        asked = 0;
+        old = !fresh && Json.num(m, "api_identity", 1) < 2 && !(loaded.isEmpty() && patterns.isEmpty())
+                && loaded.stream().allMatch(g -> g.calls().isEmpty());
+        if (old) {
+            return;
+        }
+        List<ApiMatch.Rule> marks = new ArrayList<>();
+        for (Object o : Json.list(m, "api_marks")) {
+            if (o instanceof Map<?, ?> x) {
+                marks.add(fromMap((Map<String, Object>) x));
+            }
+        }
+        index.setRules(marks);
+        index.learn(texts(m, "api_data"));
+        index.list(listed(loaded));
+        for (ApiGroup g : loaded) {
+            boolean byRow = e.targetMatch(g.method(), g.path(), g.host()) != null || g.bookKey() == null;
+            for (CallSeen c : g.calls()) {
+                index.restore(call(g, c), byRow ? c.id() : g.bookKey());
+            }
+            if (g.callOf(exact(g)) == null) {
+                index.restore(new ApiMatch.Call(g.method(), ApiIndex.host(g.protocol(), g.host(), g.port()), g.path(), g.op(),
+                        ApiMatch.Shape.NONE, Set.of(), Map.of()), byRow ? exact(g) : g.bookKey());
+            }
+        }
+        if (!loaded.isEmpty()) {
+            List<ApiGroup> all = List.copyOf(loaded);
+            try {
+                exec.execute(() -> read(all, at));
+            } catch (RejectedExecutionException closing) {
+                // the extension is being unloaded
+            }
+        }
+    }
+
+    /** What the replies on disk hold as data, and the look of those that were captured before V_16.14. */
+    private void read(List<ApiGroup> all, int at) {
+        for (ApiGroup g : all) {
+            if (at != opened || e.closed) {
+                return;
+            }
+            try {
+                ApiMatch.Reply r = reply(Blob.bytesOf(g.origResponse()));
+                index.learn(r.said());
+                CallSeen c = g.callOf(exact(g));
+                if ((c == null || c.shape().equals(ApiMatch.Shape.NONE)) && !r.shape().equals(ApiMatch.Shape.NONE)) {
+                    ApiMatch.Call x = call(g.method(), g.service(), g.path(), Blob.bytesOf(g.origRequest()), r);
+                    if (x.op().equals(g.op())) {
+                        index.add(x, Set.of());
+                    }
+                }
+            } catch (RuntimeException broken) {
+                // a message that cannot be read says nothing
+            }
+        }
+        news();
+        later();
+    }
+
+    // ------------------------------------------------------------------ a workspace of before V_16.14
+    /**
+     * What the new way of comparing would do to the lines: {@code before} lines now, {@code after} then; {@code into}: line -> lines
+     * that go into it; {@code apart}: captures that become an API of their own; {@code asks}: questions afterwards.
+     */
+    public record Preview(int before, int after, Map<ApiGroup, List<ApiGroup>> into, List<ApiGroup> apart, int asks) {
+        public int folded() {
+            return into.values().stream().mapToInt(List::size).sum();
+        }
+    }
+
+    /** Reads every message: not on the EDT. Nothing is changed. */
+    public Preview preview() {
+        ApiIndex x = new ApiIndex();
+        Map<ApiGroup, String> op = new LinkedHashMap<>();
+        build(x, op);
+        Map<String, List<ApiGroup>> now = new LinkedHashMap<>(), then = new LinkedHashMap<>();
+        op.forEach((g, o) -> {
+            if (!g.hidden()) {
+                String host = ApiIndex.host(g.protocol(), g.host(), g.port());
+                TargetEntry t = e.targetMatch(g.method(), g.path(), g.host());
+                String own = x.keyOf(ApiIndex.exact(g.method(), host, g.path(), o));
+                String[] segs = ApiIndex.template(own).split("/", -1);
+                boolean fits = t != null && marks().variables(t, g.path()).stream().allMatch(i -> i + 1 < segs.length && segs[i + 1].contains("{"));
+                String k = fits ? ApiIndex.key(g.method(), host, rowKeyPath(t), o) : own;
+                now.computeIfAbsent(String.valueOf(g.bookKey()), n -> new ArrayList<>()).add(g);
+                then.computeIfAbsent(String.valueOf(k), n -> new ArrayList<>()).add(g);
+            }
+        });
+        Map<ApiGroup, List<ApiGroup>> into = new LinkedHashMap<>();
+        int before = (int) op.keySet().stream().filter(g -> !g.hidden()).count(), folded = 0;
+        for (List<ApiGroup> l : then.values()) {
+            ApiGroup o = l.stream().min(Comparator.comparing((ApiGroup g) -> !ok(g)).thenComparingInt(ApiGroup::gid)).orElseThrow();
+            List<ApiGroup> in = l.stream().filter(g -> g != o && plain(g, o)).toList();
+            if (!in.isEmpty()) {
+                into.put(o, in);
+                folded += in.size();
+            }
+        }
+        List<ApiGroup> apart = new ArrayList<>();
+        for (List<ApiGroup> l : now.values()) {
+            for (ApiGroup g : l.subList(1, l.size())) {
+                if (then.values().stream().noneMatch(t -> t.contains(g) && t.contains(l.get(0)))) {
+                    apart.add(g);
+                }
+            }
+        }
+        return new Preview(before, before - folded, into, apart, x.asks().size());
+    }
+
+    private void build(ApiIndex x, Map<ApiGroup, String> op) {
+        List<ApiMatch.Rule> marks = new ArrayList<>();
+        patterns.forEach(p -> marksOf(p).forEach(r -> join(marks, r)));
+        x.setRules(marks);
+        x.list(listed(e.allGroups()));
+        for (ApiGroup g : e.allGroups()) {
+            if (g.service() == null) {
+                continue;
+            }
+            ApiMatch.Reply r = reply(Blob.bytesOf(g.origResponse()));
+            ApiMatch.Call c = call(g.method(), g.service(), g.path(), Blob.bytesOf(g.origRequest()), r);
+            x.restore(c, ApiIndex.exact(c.method(), c.host(), c.path(), c.op()));
+            x.learn(r.said());
+            op.put(g, c.op());
+        }
+        for (int i = 0; i < 20 && x.unsettled(); i++) {
+            x.settle();
+        }
+    }
+
+    /** The user agreed: from now on the new way. Not on the EDT; the caller has made a copy of the workspace. */
+    public int upgrade() {
+        int[] n = new int[1];
+        e.betweenCaptures(() -> n[0] = upgradeNow());
+        return n[0];
+    }
+
+    private int upgradeNow() {
+        synchronized (work) {
+            if (!old) {
+                return 0;
+            }
+            index.clear();
+            Map<ApiGroup, String> op = new LinkedHashMap<>();
+            build(index, op);
+            op.forEach((g, o) -> {
+                g.setOp(o);
+                ApiMatch.Reply r = reply(Blob.bytesOf(g.origResponse()));
+                ApiMatch.Call c = call(g.method(), g.service(), g.path(), Blob.bytesOf(g.origRequest()), r);
+                CallSeen s = seen(c, Blob.bytesOf(g.origResponse()));
+                g.addCall(new CallSeen(s.id(), s.path(), s.op(), s.status(), s.shape(), s.echoes(), g.createdMillis(), 1));
+                e.touch(g);
+            });
+            old = false;
+            int n = follow(null);
+            e.renameKeys(k -> renamed(k));
+            e.markState();
+            news();
+            e.log("Workspace đã dùng cách nhận diện API mới: " + n + " dòng gộp vào API có sẵn.", null);
+            return n;
+        }
+    }
+
+    /** A key written the old way for which nothing is captured any more (a remembered place, a deleted API). */
+    private String renamed(String k) {
+        String[] p = k.split("\\|", 3);
+        int sep = p.length < 3 ? -1 : p[1].indexOf("://"), port = p.length < 3 ? -1 : p[1].lastIndexOf(':');
+        if (sep < 0 || port <= sep) {
+            return k;
+        }
+        try {
+            Service s = new Service(p[1].substring(sep + 3, port), Integer.parseInt(p[1].substring(port + 1)), p[1].startsWith("https"));
+            return p[2].contains("{") ? k : key(p[0], s, p[2], (String) null);
+        } catch (NumberFormatException odd) {
+            return k;
+        }
+    }
+
+    /** How lines are compared: shown in the diagnostics. */
+    String state() {
+        Config c = e.config;
+        return (old ? "cách cũ" : "cách mới, " + index.rules().size() + " mẫu, " + index.asks().size() + " câu hỏi")
+                + (c.dedupNormalizeIds ? ", số và UUID luôn là {id}" : "");
+    }
+}

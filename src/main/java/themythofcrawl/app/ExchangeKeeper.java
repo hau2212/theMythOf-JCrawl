@@ -164,11 +164,12 @@ final class ExchangeKeeper {
 
     /** Oldest first: errors of role rows, errors, answers of role rows, the rest. */
     static List<ApiVersion> overLimit(List<ApiVersion> all) {
-        int over = all.size() - MAX_VERSIONS;
+        List<ApiVersion> old = all.stream().filter(v -> !v.call()).toList();
+        int over = old.size() - MAX_VERSIONS;
         if (over <= 0) {
             return List.of();
         }
-        return all.stream().sorted(java.util.Comparator.comparingInt((ApiVersion v) -> (v.exchange().ok() ? 2 : 0)
+        return old.stream().sorted(java.util.Comparator.comparingInt((ApiVersion v) -> (v.exchange().ok() ? 2 : 0)
                 + (v.row() == null ? 1 : 0)).thenComparingInt(ApiVersion::id)).limit(over).toList();
     }
 
@@ -270,6 +271,13 @@ final class ExchangeKeeper {
         }
         e.log("Dùng lại bản cũ (" + x.status() + ") cho " + Text.apiLabel(g.gid()) + ", không gửi gì.", g.gid());
         return true;
+    }
+
+    void dropVersion(ApiGroup g, int id) {
+        if (g.removeVersion(id)) {
+            e.storage.drop(g.gid(), GroupCodec.versionReq(id));
+            e.storage.drop(g.gid(), GroupCodec.versionResp(id));
+        }
     }
 
     /** The first 2xx back as the current exchange. */

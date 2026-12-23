@@ -18,6 +18,7 @@ import themythofcrawl.app.GroupCodec;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
+import themythofcrawl.model.ApiVersion;
 import themythofcrawl.model.HeaderRule;
 import themythofcrawl.model.MergeNote;
 import themythofcrawl.rolereq.RoleRules;
@@ -498,9 +499,10 @@ public final class Merge {
 
     /** As in the open workspace: at most so many, errors of role rows go first. */
     private static void keepRoom(Api e, List<Object> all) {
-        int over = all.size() - GroupCodec.MAX_VERSIONS;
+        List<Object> old = all.stream().filter(o -> !ApiVersion.CALL.equals(Prints.map(o).get("row"))).toList();
+        int over = old.size() - GroupCodec.MAX_VERSIONS;
         if (over > 0) {
-            List<Object> go = all.stream().sorted(Comparator.comparingInt((Object o) -> (ok(Prints.map(o).get("status")) ? 2 : 0)
+            List<Object> go = old.stream().sorted(Comparator.comparingInt((Object o) -> (ok(Prints.map(o).get("status")) ? 2 : 0)
                     + (Prints.map(o).get("row") == null ? 1 : 0)).thenComparingLong(o -> Json.num(Prints.map(o), "id", 0))).limit(over).toList();
             for (Object o : go) {
                 long id = Json.num(Prints.map(o), "id", 0);

@@ -63,6 +63,14 @@ public final class ApiGroup {
     private volatile String copiedLabel;
     private volatile String bookKey;
     private volatile String dedupKey;
+    /** V_16.14: what the address is asked to do ("mutation doiTen"), "" for most APIs. */
+    private volatile String op = "";
+    /** V_16.14: every address of this API that was called, its own first (as long as it was captured by V_16.14 or later). */
+    private final java.util.LinkedHashMap<String, CallSeen> calls = new java.util.LinkedHashMap<>();
+    private volatile int moreCalls;
+    /** V_16.14: the API whose line this one was put into, 0 = it has a line of its own; and what it gave that line. */
+    private volatile int foldedInto;
+    private volatile List<String> foldedGave = List.of();
     private volatile boolean pending;
     private volatile boolean dupPending;
     private volatile int dupNo = 1;
@@ -437,6 +445,54 @@ public final class ApiGroup {
     public void setCopiedLabel(String s) { copiedLabel = s; }
     public String bookKey() { return bookKey; }
     public void setBookKey(String k) { bookKey = k; }
+    public String op() { return op; }
+    public void setOp(String o) { op = Text.nz(o); }
+
+    public List<CallSeen> calls() {
+        synchronized (calls) {
+            return List.copyOf(calls.values());
+        }
+    }
+
+    public CallSeen callOf(String id) {
+        synchronized (calls) {
+            return calls.get(id);
+        }
+    }
+
+    /** Remembers a call. False when it was known, or when there are too many to keep each one ({@link #moreCalls}). */
+    public boolean addCall(CallSeen c) {
+        synchronized (calls) {
+            CallSeen had = calls.get(c.id());
+            if (had == null && calls.size() >= MAX_CALLS) {
+                moreCalls++;
+                return false;
+            }
+            calls.put(c.id(), had == null ? c : had.again(c));
+            return had == null;
+        }
+    }
+
+    public CallSeen removeCall(String id) {
+        synchronized (calls) {
+            return calls.remove(id);
+        }
+    }
+
+    public static final int MAX_CALLS = 200;
+
+    /** Calls with a value of their own that found no room. */
+    public int moreCalls() { return moreCalls; }
+    public void setMoreCalls(int n) { moreCalls = n; }
+
+    public int foldedInto() { return foldedInto; }
+    public List<String> foldedGave() { return foldedGave; }
+
+    public void setFolded(int into, List<String> gave) {
+        foldedInto = into;
+        foldedGave = into == 0 ? List.of() : List.copyOf(gave);
+    }
+
     public String dedupKey() { return dedupKey; }
     public void setDedupKey(String k) { dedupKey = k; }
     public boolean pending() { return pending; }

@@ -308,6 +308,43 @@ public final class PlacementBook {
         return r.nextNo;
     }
 
+    /**
+     * V_16.14: an API got another key. Its place and tags are known under the new one too; {@code whole}: nobody uses the old key
+     * any more, everything about it moves.
+     */
+    public synchronized void follow(String from, String to, boolean whole, String method, String host, String path) {
+        Record o = entries.get(from);
+        Record r = ensure(to, method, host, path);
+        if (o == null || o == r) {
+            return;
+        }
+        if (r.place == null && o.place != null) {
+            setPlace(to, o.place);
+            r.placeConfirmed = whole ? o.placeConfirmed : r.placeConfirmed;
+        }
+        if (whole) {
+            r.tags.addAll(o.tags);
+            r.seen += o.seen;
+            r.skipped += o.skipped;
+            r.deleted += o.deleted;
+            r.refreshCount += o.refreshCount;
+            o.triggeredByActions.stream().filter(a -> !r.triggeredByActions.contains(a)).forEach(r.triggeredByActions::add);
+            r.deletedAt = r.deletedAt == null ? o.deletedAt : r.deletedAt;
+            r.lastSeen = r.lastSeen == null || o.lastSeen != null && o.lastSeen.compareTo(r.lastSeen) > 0 ? o.lastSeen : r.lastSeen;
+            r.lastFoundAt = r.lastFoundAt == null ? o.lastFoundAt : r.lastFoundAt;
+            r.nextNo = Math.max(r.nextNo, o.nextNo);
+            if (r.originGid == null) {
+                r.gid = o.gid;
+                r.originGid = o.originGid;
+                r.originBranch = o.originBranch;
+                r.originAt = o.originAt;
+                r.pending = o.pending;
+            }
+            entries.remove(from);
+        }
+        dirty = true;
+    }
+
     public synchronized Record forget(String key) {
         dirty = true;
         return entries.remove(key);

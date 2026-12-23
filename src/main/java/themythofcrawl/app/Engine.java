@@ -184,15 +184,6 @@ public final class Engine {
     final LinkedHashMap<Integer, ApiGroup> hidden = new LinkedHashMap<>();
     private final Map<String, List<ApiGroup>> copies = new HashMap<>();
     private final Set<String> seenKeys = new HashSet<>();
-    /** V_10.4: user path patterns "GET /api/a/b/{id}": requests matching one are the same API (IDs may be words). */
-    private final List<String> pathPatterns = new java.util.concurrent.CopyOnWriteArrayList<>();
-    private final Map<String, String> canonCache = java.util.Collections.synchronizedMap(
-            new LinkedHashMap<String, String>(256, 0.75f, true) {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<String, String> e) {
-                    return size() > 4000;
-                }
-            });
     private final Map<String, Integer> seenGid = new HashMap<>();
     private final List<String> recentDest = new ArrayList<>();
     private volatile List<ApiGroup> snapshot = List.of();
@@ -202,6 +193,7 @@ public final class Engine {
     final Set<Integer> deletedGids = new HashSet<>();
     /** V_16.13 (P2): when and where the workspace is written lives in {@link Saver}. */
     private final Saver saver = new Saver(this);
+    private final SameApi same = new SameApi(this);
     boolean stateDirty;
     volatile boolean closed;
 
@@ -541,7 +533,7 @@ public final class Engine {
         prefs.set(PREF_GSHEETS_URL, googleSheets.webAppUrl());
     }
 
-    private static java.util.concurrent.ThreadFactory daemon(String name) {
+    static java.util.concurrent.ThreadFactory daemon(String name) {
         AtomicInteger n = new AtomicInteger();
         return r -> {
             Thread t = new Thread(r, name + "-" + n.incrementAndGet());
@@ -1694,7 +1686,7 @@ public final class Engine {
         if (pr == null || pr.service() == null) {
             return "API mới";
         }
-        String key = placeKey(pr.method(), pr.service(), pr.path());
+        String key = same.key(pr.method(), pr.service(), pr.path(), pr.originalRequest());
         List<ApiGroup> cps = copiesOf(key);
         if (!cps.isEmpty()) {
             ApiGroup o = originOf(key);
@@ -1709,195 +1701,93 @@ public final class Engine {
     }
 
     // =================================================================== capture
+    /** V_16.14: which captures are the same API. */
+    public SameApi sameApi() {
+        return same;
+    }
+
+    /** The "same API" key of a request of which only the first line is known (a line of the server). */
     public String placeKey(String method, Service s, String path) {
-        // V_11.6: requests that fall on the same Excel row of the same host are ONE API, whatever the IDs, a base
-        // path in front of the Excel path or the query look like (another host stays its own API).
-        TargetEntry t = targets == null ? null : targetMatch(method, path, s.host());
-        if (t != null) {
-            return Text.dedupKey(method, s.protocol(), s.host(), s.port(), rowKeyPath(t), false);
-        }
-        return Text.dedupKey(method, s.protocol(), s.host(), s.port(), canonicalPath(method, path, s.host()),
-                config.dedupNormalizeIds);
+        return same.key(method, s, path, (String) null);
     }
 
-    /** V_11.6: the path part of the "same API" key of an Excel row: its template (+ query names when it has some). */
-    static String rowKeyPath(TargetEntry t) {
-        String n = t.norm();
-        StringBuilder sb = new StringBuilder(n.isEmpty() ? "/" : n.startsWith("/") ? n : "/" + n);
-        if (!t.query().isEmpty()) {
-            java.util.List<String> names = new java.util.ArrayList<>();
-            for (String[] q : t.query()) {
-                names.add(q[0]);
-            }
-            java.util.Collections.sort(names);
-            sb.append("?").append(String.join("&", names));
-        }
-        return sb.toString();
-    }
-
-    /** V_11.6 "Vì sao là API mới / trùng?": the key, the Excel row (or why none matched) and the captures. */
     public String explainSameApi(ApiGroup g) {
-        if (g == null || g.service() == null) {
-            return "";
-        }
-        StringBuilder sb = new StringBuilder();
-        String key = placeKey(g.method(), g.service(), g.path());
-        TargetEntry t = targets == null ? null : targetMatch(g.method(), g.path(), g.host());
-        sb.append("Khóa \"cùng 1 API\": ").append(g.method()).append(" ").append(g.host())
-                .append(g.service().port() == (g.service().secure() ? 443 : 80) ? "" : ":" + g.service().port())
-                .append(" ").append(key.substring(key.lastIndexOf('|') + 1)).append("\n");
-        if (t != null) {
-            sb.append("Khớp dòng Excel ").append(t.rowNo()).append(" (STT ").append(t.sttText()).append("): ")
-                    .append(t.path()).append(" -> mọi request khớp dòng này trên host ").append(g.host())
-                    .append(" là cùng 1 API.\n");
-        } else if (targets == null) {
-            sb.append("Chưa tải file Excel chuẩn: gộp theo path, số / UUID tự thành {id}; ID dạng chữ cần mẫu \"Cùng 1 API\".\n");
-        } else {
-            sb.append("Không khớp dòng Excel nào");
-            TargetEntry other = targets.match(g.method(), g.path(), true, null, true, TargetList.QueryMode.IGNORE);
-            TargetEntry anyMethod = targets.match("*", g.path(), true, null, true, TargetList.QueryMode.IGNORE);
-            if (other != null && other.host() != null) {
-                sb.append(": dòng ").append(other.rowNo()).append(" chỉ dành cho host ").append(other.host());
-            } else if (other != null) {
-                sb.append(": dòng ").append(other.rowNo()).append(" chỉ khớp khi bật \"cho phép tiền tố\" / ID là tham số");
-            } else if (anyMethod != null) {
-                sb.append(": dòng ").append(anyMethod.rowNo()).append(" khác method (").append(anyMethod.methodLabel()).append(")");
-            }
-            sb.append(".\n");
-        }
-        List<ApiGroup> cps = copiesOf(g.bookKey());
-        ApiGroup o = originOf(g.bookKey());
-        if (cps.size() > 1) {
-            sb.append("Có ").append(cps.size()).append(" lần bắt chung khóa này; bản gốc là ")
-                    .append(Text.apiLabel(o != null ? o.gid() : cps.get(0).gid())).append(".");
-        } else {
-            sb.append("Chưa có lần bắt nào khác cùng khóa.");
-        }
-        if (!java.util.Objects.equals(key, g.bookKey())) {
-            sb.append("\nKhóa đã lưu khác khóa hiện tại (Excel / mẫu vừa đổi): bấm \"Gộp lại theo Excel\".");
-        }
-        return sb.toString();
+        return same.explain(g);
     }
 
-    /**
-     * V_10.4: the path that decides "same API or not". When the request falls on an Excel row with a placeholder
-     * ({@code /api/a/b/{ID}}) or on a user path pattern, the placeholder segment is replaced, so {@code /api/a/b/new}
-     * and {@code /api/a/b/old} are ONE API (the second is a duplicate), whatever the ID looks like (number or word).
-     * An Excel row with the literal path ({@code /api/a/b/export}) wins and stays its own API. Cached.
-     */
+    /** See {@link SameApi#canonicalPath}. */
     public String canonicalPath(String method, String path, String host) {
-        String ck = PathMatch.catalogVersion() + "|" + method + "|" + host + "|" + path;
-        String hit = canonCache.get(ck);
-        if (hit != null) {
-            return hit;
-        }
-        String out = null;
-        TargetEntry t = targets == null ? null : targetMatch(method, path, host);
-        if (t != null) {
-            out = PathMatch.canonical(t.path(), path, config.targetIdsAsParams);
-        }
-        if (out == null && !pathPatterns.isEmpty()) {
-            String norm = PathMatch.normalize(path);
-            for (String pp : pathPatterns) {
-                int sp = pp.indexOf(' ');
-                String pm = sp > 0 ? pp.substring(0, sp) : "*";
-                String ptpl = sp > 0 ? pp.substring(sp + 1) : pp;
-                if (!"*".equals(pm) && !pm.equalsIgnoreCase(method)) {
-                    continue;
-                }
-                if (PathMatch.template(ptpl, false).exact().matcher(norm).matches()) {
-                    out = PathMatch.canonical(ptpl, path, false);
-                    if (out != null) {
-                        break;
-                    }
-                }
-            }
-        }
-        String res = out != null ? out : Text.stripQuery(Text.nz(path));
-        canonCache.put(ck, res);
-        return res;
+        return same.canonicalPath(method, path, host);
     }
 
     public List<String> pathPatterns() {
-        return List.copyOf(pathPatterns);
+        return same.patterns();
     }
 
-    /** Adds "METHOD /path/{id}" and merges the APIs already captured. Returns how many APIs became duplicates. */
     public int addPathPattern(String method, String template) {
-        String m = Text.blank(method) ? "*" : method.trim().toUpperCase(java.util.Locale.ROOT);
-        String pp = m + " " + template.trim();
-        if (!pathPatterns.contains(pp)) {
-            pathPatterns.add(pp);
-        }
-        synchronized (this) {
-            stateDirty = true;
-        }
-        canonCache.clear();
-        themythofcrawl.core.ActivityLog.add(themythofcrawl.core.ActivityLog.Kind.CONFIG, "Mẫu path: " + pp, "");
-        return regroup();
+        return same.addPattern(method, template);
     }
 
     public int removePathPattern(String pp) {
-        pathPatterns.remove(pp);
+        return same.removePattern(pp);
+    }
+
+    /** See {@link SameApi#regroup}. */
+    public int regroup() {
+        return same.regroup();
+    }
+
+    void markState() {
         synchronized (this) {
             stateDirty = true;
         }
-        canonCache.clear();
-        return regroup();
     }
 
-    /**
-     * V_10.4: recompute "same API" for every captured API after the Excel list, a placeholder or a path pattern
-     * changed: APIs that fall on the same template become captures of one API (the earliest is the bản gốc,
-     * the others Lần 2, 3...); the next request of that template is recognised as a duplicate. Returns how many
-     * APIs moved.
-     */
-    public int regroup() {
-        canonCache.clear();
-        Map<String, List<ApiGroup>> moved = new LinkedHashMap<>();
-        Config c = config;
-        for (ApiGroup g : allGroups()) {
-            String old = g.bookKey();
-            if (old == null || g.service() == null) {
-                continue;
+    /** The line gets another "same API" key; what was remembered for the old one goes along when no other line has it. */
+    void rekey(ApiGroup g, String nk) {
+        String old = g.bookKey();
+        boolean last;
+        synchronized (this) {
+            dropCopy(g);
+            last = copiesOf(old).isEmpty();
+            g.setBookKey(nk);
+            addCopy(g);
+            if (last) {
+                for (String k : new ArrayList<>(seenKeys)) {
+                    if (k.equals(old) || k.endsWith("|" + old)) {   // else a later request of that key would be skipped unseen
+                        seenKeys.remove(k);
+                        seenGid.remove(k);
+                    }
+                }
             }
-            String nk = placeKey(g.method(), g.service(), g.path());
-            if (nk.equals(old)) {
-                continue;
+            if (g.dedupKey() != null) {
+                remember(g);
             }
-            synchronized (this) {
-                dropCopy(g);
-                g.setBookKey(nk);
-                addCopy(g);
-                String base = c.dedupPerBranch ? "F" + g.branchId() + "|" + nk : nk;
-                seenKeys.add(base);
-                seenGid.putIfAbsent(base, g.gid());
-                stateDirty = true;
-            }
-            PlacementBook.Record oldRec = book.get(old);
-            PlacementBook.Record rec = book.ensure(nk, g.method(), g.host(), g.path());
-            if (rec.place == null && oldRec != null && oldRec.place != null) {
-                book.setPlace(nk, oldRec.place);
-            }
-            moved.computeIfAbsent(nk, k -> new ArrayList<>()).add(g);
-            touch(g);
+            stateDirty = true;
         }
-        int n = 0;
-        for (String k : moved.keySet()) {
-            List<ApiGroup> cps = copiesOf(k);
-            if (cps.size() > 1) {
-                ApiGroup first = cps.stream().min(Comparator.comparingInt(ApiGroup::gid)).orElse(cps.get(0));
-                promoteToOrigin(first);
-                for (ApiGroup g : moved.get(k)) {
-                    n += isOrigin(g) ? 0 : 1;
+        book.follow(old, nk, last && !same.old(), g.method(), g.host(), g.path());
+        touch(g);
+    }
+
+    /** The next request of this API is a known one. */
+    synchronized void remember(ApiGroup g) {
+        String k = config.dedupPerBranch ? "F" + g.branchId() + "|" + g.bookKey() : g.bookKey();
+        g.setDedupKey(k);
+        seenKeys.add(k);
+        seenGid.putIfAbsent(k, g.gid());
+        stateDirty = true;
+    }
+
+    /** Keys nothing is captured for any more, written another way ({@link SameApi#upgrade}). */
+    void renameKeys(java.util.function.UnaryOperator<String> to) {
+        for (PlacementBook.Record r : book.records()) {
+            if (copiesOf(r.key).isEmpty()) {
+                String k = to.apply(r.key);
+                if (!k.equals(r.key)) {
+                    book.follow(r.key, k, true, r.method, r.host, r.path);
                 }
             }
         }
-        if (!moved.isEmpty()) {
-            changes.structure();
-            log("Gộp API theo mẫu path: " + n + " API thành lần bắt trùng", null);
-        }
-        return n;
     }
 
     public TargetEntry targetMatch(String method, String path, String host) {
@@ -2278,7 +2168,8 @@ public final class Engine {
         Branch feat = branchId != null && branch(branchId) != null ? branch(branchId) : activeBranch();
         String standing = feat.name();
         final String crawlRole = resolveCrawlRole(m.request());
-        TargetEntry target = targetMatch(method, path, svc.host());
+        TargetEntry listed = targetMatch(method, path, svc.host());
+        TargetEntry target = same.row(method, path, svc);
         if (target != null && !target.position().isEmpty() && c.targetUsePosition) {
             feat = findOrCreateBranch(target.position(), false);
         }
@@ -2293,10 +2184,14 @@ public final class Engine {
                 }
             }
         };
-        String pkey = placeKey(method, svc, path);
         String key = null;
+        SameApi.Arrival arrival = null;
+        String reason = applyFilters ? filterReason(c, url, method, path, listed) : null;
+        if (reason == null) {
+            arrival = same.arrive(method, svc, path, m.request(), m.response());
+        }
+        String pkey = reason == null ? arrival.key() : null;
         if (applyFilters) {
-            String reason = filterReason(c, url, method, path, target);
             if (reason != null) {
                 skip(reason);
                 hit.accept(HitLog.Result.FILTERED, new Object[] {null, reason});
@@ -2346,6 +2241,7 @@ public final class Engine {
                             log("Role " + crawlRole + " cũng thấy " + method + " " + Text.shortPath(path, 60)
                                     + " (API #" + known.gid() + ") — không tạo bản trùng.", known.gid());
                         }
+                        same.keep(known, arrival.seen(), m.request(), m.response());
                         skip("dedup");
                         hit.accept(HitLog.Result.DUP, new Object[] {earlier, ""});
                         book.ensure(pkey, method, svc.host(), path);
@@ -2378,6 +2274,7 @@ public final class Engine {
 
         // Chính sách REFRESH M2 (AUTO_SKIP_DUP): đã có API GỐC #1 -> bỏ qua bản lặp ở nhánh mới
         if (isTaggedRefresh && !cps.isEmpty() && c.refreshPolicy == Config.RefreshPolicy.AUTO_SKIP_DUP) {
+            same.keep(originOf(pkey), arrival.seen(), m.request(), m.response());
             skip("refresh-tag");
             book.noteRefresh(pkey, recentAct != null ? recentAct.label() : null, standing);
             book.seen(pkey, standing, true);
@@ -2417,6 +2314,10 @@ public final class Engine {
         g.addSeenBy(crawlRole);
         g.setTarget(target);
         g.setBookKey(pkey);
+        if (arrival.seen() != null) {
+            g.setOp(arrival.seen().op());
+            g.addCall(arrival.seen());
+        }
         g.setPending(pending);
         g.setPlaceHint(hint);
         boolean isHeld = "Proxy-Held".equals(source)
@@ -4249,6 +4150,7 @@ public final class Engine {
             for (ApiGroup g : gs) {
                 if (hidden.remove(g.gid()) != null) {
                     g.setHidden(false);
+                    g.setFolded(0, List.of());
                     groups.put(g.gid(), g);
                     dirtyGroups.add(g);
                     book.event(PlacementBook.Action.SHOW, g.bookKey(), g.gid(), g.method(), g.path(), null, g.branch(), "");
@@ -4344,6 +4246,11 @@ public final class Engine {
             ids.add(g.gid());
             if (g.bookKey() != null && isOrigin(g)) {
                 originKeys.add(g.bookKey());
+            }
+        }
+        for (ApiGroup g : hiddenGroups()) {
+            if (g.foldedInto() != 0 && ids.contains(same.lineOf(g).gid()) && ids.add(g.gid())) {
+                list.add(g);        // V_16.14: the lines inside it are the same API
             }
         }
         remove(list, note);
@@ -4492,9 +4399,8 @@ public final class Engine {
         synchronized (this) {
             stateDirty = true;
         }
-        retag();
         // V_11.6: a new / changed Excel list always re-decides "same API" for what is already captured
-        int moved = regroup();
+        int moved = retag();
         if (moved > 0) {
             log("Excel chuẩn: đã gộp lại " + moved + " API theo dòng Excel (cùng host = cùng 1 API).", null);
         }
@@ -4515,23 +4421,28 @@ public final class Engine {
             stateDirty = true;
         }
         retag();
-        regroup();
         log("Đã cập nhật mẫu đường dẫn Excel dòng #" + rowNo + " -> " + newPath.trim(), null);
         return true;
     }
 
     /** Match every captured API against the current list (after load / option change). */
-    public void retag() {
-        canonCache.clear();
-        for (ApiGroup g : allGroups()) {
-            TargetEntry e = targets == null ? null : targetMatch(g.method(), g.path(), g.host());
-            if (e != g.target()) {
-                g.setTarget(e);
-                touch(g);
-            }
-        }
-        regroup();
+    public int retag() {
+        int moved = regroup();
         changes.structure();
+        return moved;
+    }
+
+    /** The Excel row of one API. */
+    void target(ApiGroup g, TargetEntry t) {
+        if (t != g.target()) {
+            g.setTarget(t);
+            touch(g);
+        }
+    }
+
+    /** See {@link Saver#betweenCaptures}. */
+    void betweenCaptures(Runnable job) {
+        saver.betweenCaptures(job);
     }
 
     public void resetHits() {
@@ -4739,7 +4650,7 @@ public final class Engine {
         m.put("next_gid", nextGid);
         m.put("recent_dest", new ArrayList<>(recentDest));
         m.put("seen", new ArrayList<>(seenKeys));
-        m.put("path_patterns", new ArrayList<>(pathPatterns));
+        same.write(m);
         Map<String, Object> sg = new LinkedHashMap<>(seenGid);
         m.put("seen_gid", sg);
         List<Object> rules = new ArrayList<>();
@@ -4848,6 +4759,7 @@ public final class Engine {
             bridge.err(Text.EXT_NAME + ": " + bad);
         }
         loaded.sort(Comparator.comparingInt(ApiGroup::gid));
+        boolean fresh = m == null && loaded.isEmpty();
         if (m == null) {
             m = StateRebuild.from(loaded);
         }
@@ -4888,11 +4800,6 @@ public final class Engine {
             for (Object o : Json.list(m, "seen")) {
                 seenKeys.add(String.valueOf(o));
             }
-            pathPatterns.clear();
-            for (Object o : Json.list(m, "path_patterns")) {
-                pathPatterns.add(String.valueOf(o));
-            }
-            canonCache.clear();
             Json.obj(m, "seen_gid").forEach((k, v) -> {
                 if (v instanceof Number n) {
                     seenGid.put(k, n.intValue());
@@ -4950,7 +4857,10 @@ public final class Engine {
         for (ApiGroup g : loaded) {
             Audit.recalc(g);
         }
-        regroup();
+        same.open(m, loaded, fresh);
+        if (same.old()) {
+            regroup();
+        }
         if (old != next) {
             old.close();
         }
@@ -5051,7 +4961,8 @@ public final class Engine {
         captureExec.shutdownNow();
         sendExec.shutdownNow();
         scheduler.shutdownNow();
-        awaitStopped(4_000L, scheduler, captureExec, sendExec);
+        same.exec().shutdownNow();
+        awaitStopped(4_000L, scheduler, captureExec, sendExec, same.exec());
         saver.stop();
         saver.flushQuietly();
         saver.rescue();

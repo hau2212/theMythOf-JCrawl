@@ -27,11 +27,14 @@ public final class ApiMatch {
 
         /** status 0 / body null = no reply. {@code headers}: only the few that name an operation. */
         public static Call of(String method, String host, String path, int status, String type, String body, String reqBody, Map<String, String> headers) {
-            Shape sh = ApiMatch.shape(status, type, body);
-            Set<String> echo = new TreeSet<>();
+            return of(method, host, path, reply(status, type, body), reqBody, headers);
+        }
+
+        public static Call of(String method, String host, String path, Reply reply, String reqBody, Map<String, String> headers) {
+            Shape sh = reply.shape;
+            Set<String> echo = new TreeSet<>(), said = reply.said;
             if (!sh.kind.isEmpty()) {
-                Set<String> said = dataOf(status, body);
-                segments(path).stream().filter(v -> said.contains(v) || said.contains(stem(v, tail(v)))).forEach(echo::add);
+                segments(path).stream().filter(v -> said.contains(v) || said.contains(stem(v, tail(v))) || reply.ids.contains(stem(v, tail(v)))).forEach(echo::add);
             }
             return new Call(method, host, path, operation(method, path, reqBody, headers), sh, echo, ApiMatch.fields(path, reqBody));
         }
@@ -41,9 +44,15 @@ public final class ApiMatch {
      * One answer of the user: below {@code prefix} the next segment is a variable. {@code pieces}: the fixed text around the
      * marked part(s) of the segment, ["",""] = the whole segment. {@code yes}: values approved; {@code keep}: values that stay
      * their own API; {@code next}: what may follow a value never seen before ("$" = nothing, "*" = anything);
-     * {@code all}: the user wants every new value taken in, also without proof.
+     * {@code all}: the user wants every new value taken in, also without proof. {@code listed}: said by the Excel list: a new
+     * value needs no proof, but one that sounds like a function or answers in another way stays an API of its own.
      */
-    public record Rule(String host, String prefix, String name, List<String> pieces, Set<String> yes, Set<String> keep, Set<String> next, boolean all) {
+    public record Rule(String host, String prefix, String name, List<String> pieces, Set<String> yes, Set<String> keep, Set<String> next, boolean all,
+                       boolean listed) {
+        public Rule(String host, String prefix, String name, List<String> pieces, Set<String> yes, Set<String> keep, Set<String> next, boolean all) {
+            this(host, prefix, name, pieces, yes, keep, next, all, false);
+        }
+
         public static Rule whole(String host, String prefix, String name, Set<String> yes, Set<String> keep, Set<String> next) {
             return new Rule(host, prefix, name, List.of("", ""), yes, keep, next, false);
         }
@@ -60,6 +69,10 @@ public final class ApiMatch {
         String inner(String v) {
             String a = pieces.get(0), z = pieces.get(pieces.size() - 1);
             return v.length() >= a.length() + z.length() ? v.substring(a.length(), v.length() - z.length()) : v;
+        }
+
+        boolean follows(String after) {
+            return next.contains("*") || next.contains(after);
         }
 
         boolean fits(String v) {
@@ -91,6 +104,11 @@ public final class ApiMatch {
      */
     public record Ask(String host, String prefix, String var, List<String> pieces, Set<String> values, Map<String, String> apart, Set<String> others, int score, List<String> why, Set<String> next,
                       boolean likely) {
+        /** Tells two questions apart: their place and their first value. */
+        String order() {
+            return host + " " + prefix + " " + pieces + (values.isEmpty() ? "" : " " + values.iterator().next());
+        }
+
         public Rule rule(String name) {
             Set<String> keep = new TreeSet<>(others);
             keep.addAll(apart.keySet());
@@ -111,6 +129,8 @@ public final class ApiMatch {
         public final List<Split> splits = new ArrayList<>();
         /** Values a rule took in although nobody approved them one by one: shown, never silent. true = its reply agrees. */
         public final Map<String, Map<String, Boolean>> absorbed = new TreeMap<>();
+        /** The same by mark: values a reply proves to belong to it. */
+        public final Map<Rule, Set<String>> proven = new HashMap<>();
         /** Values the user approved whose replies contradict the others: shown before and after saving. */
         public final Map<String, Set<String>> conflicts = new TreeMap<>();
     }
@@ -334,26 +354,47 @@ public final class ApiMatch {
             CARRIER = Set.of("data", "result", "results", "payload", "response", "content", "items", "records", "list", "rows", "body", "value");
 
     static Shape shape(int status, String type, String body) {
+        return reply(status, type, body).shape;
+    }
+
+    /**
+     * What one reply says: its look, the values it holds as data ({@link #dataOf}), and the numbers it calls an ID ("orderId":1001):
+     * those say something about its own request only, a number is in too many replies.
+     */
+    public record Reply(Shape shape, Set<String> said, Set<String> ids) {
+        public static final Reply NONE = new Reply(Shape.NONE, Set.of(), Set.of());
+    }
+
+    /** An error, an empty reply or no reply says nothing. */
+    public static Reply reply(int status, String type, String body) {
         if (status < 200 || status > 299 || body == null || body.isBlank()) {
-            return Shape.NONE;
+            return Reply.NONE;
         }
         String t = type == null ? "" : type.toLowerCase(Locale.ROOT), b = body.trim();
         if (b.startsWith("{") || b.startsWith("[")) {
             try {
-                Set<String> keys = new TreeSet<>();
-                keys("", Json.parse(b), 0, true, keys);
-                return new Shape("json", keys);
+                Object o = Json.parse(b);
+                TreeSet<String> keys = new TreeSet<>();
+                keys("", o, 0, true, keys);
+                while (keys.size() > NAMES) {
+                    keys.pollLast();
+                }
+                Set<String> said = new HashSet<>(), ids = new HashSet<>();
+                scalars("", o, 0, said, ids);
+                return new Reply(new Shape("json", keys), said, ids);
             } catch (RuntimeException e) {
-                return new Shape("text", Set.of());
+                return new Reply(new Shape("text", Set.of()), Set.of(), Set.of());
             }
         }
         for (String k : List.of("csv", "pdf", "html", "xml", "image", "excel", "spreadsheet", "zip", "octet")) {
             if (t.contains(k)) {
-                return new Shape(k, Set.of());
+                return new Reply(new Shape(k, Set.of()), Set.of(), Set.of());
             }
         }
-        return Shape.NONE;
+        return Reply.NONE;
     }
+
+    private static final int NAMES = 200;
 
     private static void keys(String at, Object o, int depth, boolean top, Set<String> out) {
         if (o instanceof Map<?, ?> m) {
@@ -409,28 +450,23 @@ public final class ApiMatch {
 
     /** Values said as data in a JSON reply: names, slugs, codes. Menus and permission lists hold function names: left out. */
     public static Set<String> dataOf(int status, String body) {
-        Set<String> out = new HashSet<>();
-        String b = body == null ? "" : body.trim();
-        if (status >= 200 && status <= 299 && (b.startsWith("{") || b.startsWith("["))) {
-            try {
-                scalars("", Json.parse(b), 0, out);
-            } catch (RuntimeException ignored) {
-                // not JSON after all
-            }
-        }
-        return out;
+        return reply(status, null, body).said;
     }
 
-    private static void scalars(String key, Object o, int depth, Set<String> out) {
+    private static final Pattern NAMES_ID = Pattern.compile("(?i:id|no|number|key)|.*(Id|ID|_id|-id|No|_no|Number|_number|Key|_key|Code|_code)|(ma|so|MA|SO)([A-Z_].*)?");
+
+    private static void scalars(String key, Object o, int depth, Set<String> out, Set<String> ids) {
         if (NAMES_FUNCTIONS.matcher(key).matches() || depth > 6) {
             return;
         }
         if (o instanceof Map<?, ?> m) {
-            m.forEach((k, v) -> scalars(String.valueOf(k), v, depth + 1, out));
+            m.forEach((k, v) -> scalars(String.valueOf(k), v, depth + 1, out, ids));
         } else if (o instanceof List<?> l) {
-            l.forEach(x -> scalars(key, x, depth + 1, out));
+            l.forEach(x -> scalars(key, x, depth + 1, out, ids));
         } else if (o instanceof String s && !s.isBlank() && s.length() <= 80) {
             out.add(s);
+        } else if (o instanceof Number n && n.doubleValue() == n.longValue() && ids.size() < 2_000 && NAMES_ID.matcher(key).matches()) {
+            ids.add(String.valueOf(n.longValue()));
         }
     }
 
@@ -545,7 +581,7 @@ public final class ApiMatch {
     }
 
     // ------------------------------------------------------------------ 5. the walk
-    static String decode(String s) {
+    public static String decode(String s) {
         if (s.indexOf('%') < 0) {
             return s;
         }
@@ -556,11 +592,11 @@ public final class ApiMatch {
         }
     }
 
-    private static String literal(String v) {
+    public static String literal(String v) {
         return v.replace("%", "%25").replace("/", "%2F").replace("{", "%7B").replace("}", "%7D");
     }
 
-    static List<String> segments(String path) {
+    public static List<String> segments(String path) {
         String p = path;
         for (char c : new char[] {'#', '?'}) {
             int i = p.indexOf(c);
@@ -635,19 +671,39 @@ public final class ApiMatch {
         }
     }
 
-    private final Map<String, List<Rule>> rules = new HashMap<>();
+    private final Map<String, List<Rule>> rules;
+    private final Map<Rule, Rule> given;        // the mark as it is used here -> as it was given
     private final Set<String> data;
     private final Result out = new Result();
 
+    private ApiMatch(ApiMatch same) {
+        rules = same.rules;
+        given = same.given;
+        data = same.data;
+    }
+
     ApiMatch(Collection<Rule> rs, Set<String> data) {
         this.data = data;
+        this.rules = new HashMap<>();
+        this.given = new HashMap<>();
         List<Rule> sorted = new ArrayList<>(rs);
-        sorted.sort(Comparator.comparingInt((Rule r) -> depth(r.prefix)).thenComparingInt(r -> -String.join("", r.pieces).length()).thenComparing(Rule::toString));
+        sorted.sort(Comparator.comparingInt((Rule r) -> depth(r.prefix)).thenComparingInt(r -> -String.join("", r.pieces).length())
+                .thenComparing(Rule::listed).thenComparing(Rule::toString));
         for (Rule r : sorted) {
             // a deeper rule was written before the one above it existed: carry it below the variable
             String p = rebase(r);
-            rules.computeIfAbsent(at(r.host, p), k -> new ArrayList<>()).add(new Rule(r.host, p, r.name, r.pieces, r.yes, r.keep, r.next, r.all));
+            Rule used = new Rule(r.host, p, r.name, r.pieces, r.yes, r.keep, r.next, r.all, r.listed);
+            given.put(used, r);
+            rules.computeIfAbsent(at(r.host, p), k -> new ArrayList<>()).add(used);
         }
+    }
+
+    /** The same, with other marks from now on; what was decided at each place stays until it is worked out again. */
+    ApiMatch with(Collection<Rule> rs) {
+        ApiMatch m = new ApiMatch(rs, data);
+        m.nodes.putAll(nodes);
+        m.opened.putAll(opened);
+        return m;
     }
 
     /** {id}, {key}, {session}: the name of a variable above does not decide whether a rule below applies. */
@@ -705,14 +761,20 @@ public final class ApiMatch {
         return finish(calls);
     }
 
-    /** Only the calls below one place of the tree: {@code prefix} is the template in front of it, {@code parent} its last piece. */
-    Result below(List<Call> calls, String host, String prefix, String parent) {
+    /**
+     * Only the calls below one place of the tree, again: {@code prefix} is the template in front of it. What is remembered for
+     * {@link #place} is brought up to date; the result holds these calls only.
+     */
+    Result below(List<Call> calls, String host, String prefix) {
+        ApiMatch m = new ApiMatch(this);
         List<Item> l = new ArrayList<>();
         for (int i = 0; i < calls.size(); i++) {
             l.add(Item.of(calls.get(i), i));
         }
-        node(host(host), prefix, parent, l, depth(prefix));
-        return finish(calls);
+        m.node(host(host), prefix, prefix.substring(prefix.lastIndexOf('/') + 1), l, depth(prefix));
+        nodes.putAll(m.nodes);
+        opened.putAll(m.opened);
+        return m.finish(calls);
     }
 
     private Result finish(List<Call> calls) {
@@ -724,7 +786,7 @@ public final class ApiMatch {
             }
         }
         m.out.asks.removeAll(m.out.later);
-        m.out.asks.sort(Comparator.comparingInt((Ask a) -> -a.score).thenComparing(a -> a.host + a.prefix + a.values));
+        m.out.asks.sort(Comparator.comparingInt((Ask a) -> -a.score).thenComparing(Ask::order));
         return m.out;
     }
 
@@ -737,8 +799,11 @@ public final class ApiMatch {
         return s.contains("{") || up.values.contains(decode(s));
     }
 
+    /** Without the port when it is the usual one: of the scheme when the host carries one ("https://a.test:443"). */
     static String host(String h) {
-        return h.toLowerCase(Locale.ROOT).replaceAll(":(80|443)$", "").replaceAll("\\.$", "");
+        String l = h.toLowerCase(Locale.ROOT);
+        l = l.startsWith("https://") ? l.replaceAll(":443$", "") : l.startsWith("http://") ? l.replaceAll(":80$", "") : l.replaceAll(":(80|443)$", "");
+        return l.replaceAll("\\.$", "");
     }
 
     private void node(String host, String prefix, String parent, List<Item> items, int d) {
@@ -808,10 +873,23 @@ public final class ApiMatch {
                     known.put(v, l);
                 }
             });
+            if (r.listed) {
+                // the numbers, codes and names from the data that agree with each other: what the rest is compared with
+                Map<String, List<Item>> first = new TreeMap<>();
+                kids.forEach((v, l) -> {
+                    if (!to.containsKey(v) && !doubt.containsKey(v) && r.fits(v) && routeWord(r.inner(v)) == 0 && l.stream().allMatch(it -> r.follows(it.next(d)))
+                            && !(endings.contains(tail(v)) && !r.pieces.get(r.pieces.size() - 1).endsWith(tail(v)))
+                            && (sure(kind(r.inner(v))) || known(v, "", l))) {
+                        first.put(v, l);
+                    }
+                });
+                first.keySet().retainAll(core(first, d));
+                known.putAll(first);
+            }
             known.keySet().forEach(v -> to.put(v, r.seg()));
             Set<String> odd = new TreeSet<>(known.keySet());
             odd.removeAll(core(known, d));
-            if (!odd.isEmpty()) {
+            if (!odd.isEmpty() && !r.listed) {
                 out.conflicts.put(host + " " + prefix + "/" + r.seg(), odd);
             }
             Set<String> behind = new HashSet<>();
@@ -832,7 +910,12 @@ public final class ApiMatch {
                     return;
                 }
                 to.put(v, r.seg());
-                out.absorbed.computeIfAbsent(host + " " + prefix + "/" + r.seg(), k -> new TreeMap<>()).put(v, same > 0);
+                if (!r.listed) {
+                    out.absorbed.computeIfAbsent(host + " " + prefix + "/" + r.seg(), k -> new TreeMap<>()).put(v, same > 0);
+                }
+                if (same > 0 && !r.listed) {
+                    out.proven.computeIfAbsent(given.get(r), k -> new TreeSet<>()).add(v);
+                }
             });
         }
     }
@@ -853,13 +936,16 @@ public final class ApiMatch {
             return "có đuôi " + end + ", có thể là một chức năng khác";
         }
         Set<Kind> kinds = o.kinds;
-        long inside = l.stream().filter(it -> r.next.contains("*") || r.next.contains(it.next(d))).count();
+        long inside = l.stream().filter(it -> r.follows(it.next(d))).count();
         if (inside == 0 && !r.all) {
             return null;
         }
         boolean open = kinds.isEmpty() || kinds.stream().anyMatch(k -> !sure(k));
         String in = r.inner(v);
         int word = routeWord(in);
+        if (r.listed) {
+            return same < 0 ? "trả về khác hẳn các giá trị khác của dòng Excel" : word == 2 || word == 1 && same == 0 ? "giống tên một chức năng" : "";
+        }
         boolean path = l.stream().anyMatch(it -> it.segs.size() > d + 1 && o.behind.contains(it.tail(d + 1)));
         return inside < l.size() ? "đứng ở chỗ {" + r.name + "} nhưng còn đường dẫn khác bên dưới"
                 : same < 0 ? "trả về khác hẳn các giá trị đã duyệt"
@@ -934,7 +1020,8 @@ public final class ApiMatch {
         List<Open> known = opened.getOrDefault(host + " " + prefix, List.of());
         for (int i = 0; i < rs.size(); i++) {
             if (rs.get(i).fits(v)) {
-                Open o = i < known.size() ? known.get(i) : new Open(rs.get(i), Set.of());
+                Rule r = rs.get(i);
+                Open o = known.stream().filter(x -> x.rule.equals(r)).findFirst().orElseGet(() -> new Open(r, Set.of()));
                 Set<String> all = new HashSet<>(n.to.keySet());
                 all.add(v);
                 all.addAll(rs.get(i).yes);
@@ -1122,8 +1209,23 @@ public final class ApiMatch {
         return kind(v) == Kind.CODE && routeWord(v) == 0 && v.replaceAll("\\D", "").length() >= 4;
     }
 
-    /** At least one pair of values answers with the same rich reply. */
+    /**
+     * At least one pair of values answers with the same rich reply, or with the same reply, however short, that names the value
+     * asked for: /orders/1001 answers {"id":1001,"total":5}. A short number (page 2, status 1) may stand there by chance.
+     */
     private boolean proven(Map<String, List<Item>> g, int d) {
+        Set<List<Object>> own = new HashSet<>();
+        for (Map.Entry<String, List<Item>> e : g.entrySet()) {
+            String v = e.getKey();
+            if (v.replaceAll("\\D", "").length() >= 3 && (echo(e.getValue(), v) || echo(e.getValue(), stem(v, tail(v))))) {
+                Set<List<Object>> mine = new HashSet<>();
+                e.getValue().stream().filter(it -> !it.shape.keys.isEmpty()).forEach(it -> mine.add(List.of(it.tail(d + 1), it.shape)));
+                if (mine.stream().anyMatch(own::contains)) {
+                    return true;
+                }
+                own.addAll(mine);
+            }
+        }
         List<Map<String, List<Shape>>> ps = new ArrayList<>();
         for (List<Item> l : g.values()) {
             Map<String, List<Shape>> p = profile(l, d + 1);
@@ -1234,7 +1336,17 @@ public final class ApiMatch {
             List<Shape> heads = new ArrayList<>();
             List<String> owner = new ArrayList<>();
             Map<String, List<Integer>> having = new HashMap<>();    // reply field -> heads that have it
+            Map<Shape, Integer> done = new HashMap<>();             // the same reply again: the same answer
             vs.forEach((v, shapes) -> shapes.forEach(s -> {
+                Integer like = done.get(s);
+                if (like != null) {
+                    if (compare(s, heads.get(like)) > 0 && !owner.get(like).equals(v)) {
+                        join(up, v, owner.get(like));
+                        proof.add(v);
+                        proof.add(owner.get(like));
+                    }
+                    return;
+                }
                 Set<Integer> near = new TreeSet<>();
                 s.keys.forEach(k -> near.addAll(having.getOrDefault(k, List.of())));
                 for (int i : near) {
@@ -1244,10 +1356,12 @@ public final class ApiMatch {
                             proof.add(v);
                             proof.add(owner.get(i));
                         }
+                        done.put(s, i);
                         return;
                     }
                 }
                 s.keys.forEach(k -> having.computeIfAbsent(k, x -> new ArrayList<>()).add(heads.size()));
+                done.put(s, heads.size());
                 heads.add(s);
                 owner.add(v);
             }));
@@ -1302,6 +1416,9 @@ public final class ApiMatch {
         String r = v;
         while (!up.get(r).equals(r)) {
             r = up.get(r);
+        }
+        for (String x = v; !x.equals(r); ) {
+            x = up.put(x, r);
         }
         return r;
     }

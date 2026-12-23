@@ -6,10 +6,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.IntFunction;
 
+import themythofcrawl.core.ApiIndex;
+import themythofcrawl.core.ApiMatch;
 import themythofcrawl.core.Json;
 import themythofcrawl.excel.TargetEntry;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.ApiVersion;
+import themythofcrawl.model.CallSeen;
 import themythofcrawl.model.Blob;
 import themythofcrawl.model.Exchange;
 import themythofcrawl.model.HeaderRule;
@@ -239,6 +242,7 @@ public final class GroupCodec {
         m.put("copied", g.copiedLabel());
         m.put("book_key", g.bookKey());
         m.put("dedup_key", g.dedupKey());
+        writeCalls(g, m);
         m.put("pending", g.pending());
         m.put("dup_pending", g.dupPending());
         m.put("dup_no", g.dupNo());
@@ -281,6 +285,76 @@ public final class GroupCodec {
         }
         m.put("results", rs);
         return Json.write(m);
+    }
+
+    /** V_16.14: the calls of an API; the few kinds of reply they share are written once. */
+    private static void writeCalls(ApiGroup g, Map<String, Object> m) {
+        if (!g.op().isEmpty()) {
+            m.put("op", g.op());
+        }
+        if (g.foldedInto() != 0) {
+            m.put("folded_into", g.foldedInto());
+            m.put("folded_gave", new ArrayList<Object>(g.foldedGave()));
+        }
+        List<Object> shapes = new ArrayList<>();
+        List<ApiMatch.Shape> known = new ArrayList<>();
+        List<Object> calls = new ArrayList<>();
+        for (CallSeen c : g.calls()) {
+            int at = known.indexOf(c.shape());
+            if (at < 0) {
+                at = known.size();
+                known.add(c.shape());
+                shapes.add(Map.of("kind", c.shape().kind(), "names", new ArrayList<Object>(new java.util.TreeSet<>(c.shape().keys()))));
+            }
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("path", c.path());
+            if (!c.op().isEmpty()) {
+                x.put("op", c.op());
+            }
+            x.put("status", c.status());
+            x.put("reply", at);
+            if (!c.echoes().isEmpty()) {
+                x.put("echo", new ArrayList<Object>(new java.util.TreeSet<>(c.echoes())));
+            }
+            x.put("last", c.lastMs());
+            x.put("times", c.times());
+            calls.add(x);
+        }
+        if (!calls.isEmpty()) {
+            m.put("replies", shapes);
+            m.put("calls", calls);
+            m.put("more_calls", g.moreCalls());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void readCalls(ApiGroup g, Map<String, Object> m) {
+        g.setOp(Json.str(m, "op", ""));
+        g.setFolded((int) Json.num(m, "folded_into", 0), Json.list(m, "folded_gave").stream().map(String::valueOf).toList());
+        List<ApiMatch.Shape> shapes = new ArrayList<>();
+        for (Object o : Json.list(m, "replies")) {
+            Map<String, Object> x = o instanceof Map<?, ?> r ? (Map<String, Object>) r : Map.of();
+            shapes.add(new ApiMatch.Shape(Json.str(x, "kind", ""), texts(x, "names")));
+        }
+        String host = ApiIndex.host(g.protocol(), g.host(), g.port());
+        for (Object o : Json.list(m, "calls")) {
+            if (o instanceof Map<?, ?> raw) {
+                Map<String, Object> x = (Map<String, Object>) raw;
+                String path = Json.str(x, "path", "/");
+                String op = Json.str(x, "op", "");
+                int at = (int) Json.num(x, "reply", -1);
+                g.addCall(new CallSeen(ApiIndex.exact(g.method(), host, path, op), path, op, (int) Json.num(x, "status", 0),
+                        at >= 0 && at < shapes.size() ? shapes.get(at) : ApiMatch.Shape.NONE, texts(x, "echo"), Json.num(x, "last", 0),
+                        Math.max(1, (int) Json.num(x, "times", 1))));
+            }
+        }
+        g.setMoreCalls((int) Json.num(m, "more_calls", 0));
+    }
+
+    private static java.util.Set<String> texts(Map<String, Object> m, String key) {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        Json.list(m, key).forEach(o -> out.add(String.valueOf(o)));
+        return out;
     }
 
     @SuppressWarnings("unchecked")
@@ -359,6 +433,7 @@ public final class GroupCodec {
         g.setCopiedLabel(Json.str(m, "copied", null));
         g.setBookKey(Json.str(m, "book_key", null));
         g.setDedupKey(Json.str(m, "dedup_key", null));
+        readCalls(g, m);
         g.setPending(Json.bool(m, "pending", false));
         g.setDupPending(Json.bool(m, "dup_pending", false));
         g.setDupNo((int) Json.num(m, "dup_no", 1));
