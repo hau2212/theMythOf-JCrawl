@@ -258,6 +258,7 @@ Ví dụ: API #12 `GET /api/v1/orders/{id}` của tài khoản A đang "Error 40
 - Chạy trên luồng `JCrawl-history-N`, có nút dừng, tối đa 500 kết quả. History có thể rất lớn và Montoya lọc trên toàn
   bộ, nên lọc một lần bằng trường rẻ (host, path) rồi mới xếp hạng. Cần thử trên dự án Burp lớn (thêm vào
   `BURP_CHECKLIST.md`).
+- Bộ đọc này dùng chung với trang Đối chiếu; cách đọc history rất lớn ghi ở mục 5 của [DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md).
 - Nguồn tùy chọn thêm: Site map, Organizer (`api.organizer().items()`). Cần thử trong Burp xem có đủ request không.
 - **Không gửi request nào tới site đang test.** Thay chỉ đổi dữ liệu trong JCrawl. Muốn gửi lại cho các vai trò thì
   dùng nút gửi lại sẵn có, người dùng tự bấm.
@@ -807,7 +808,7 @@ cha), hoặc khi đồng nghiệp gửi workspace. Khác P3 ở chỗ không có
 |---|---|---|
 | V_16.13 | P2 đến P5 (hai máy: chặn mất dữ liệu, bản cha / bản con, cài đặt theo dự án, gộp), R1 đến R4, O1 (sửa chỗ sai), chữ mờ và B1 đến B4, B6, B12, B13 của kế hoạch giao diện, V1 đến V6 của phần Server | Đang có thể mất dữ liệu thật; ít đụng giao diện |
 | V_16.14 | G, L (cây, viền đậm, làm xám), M (hộp chuyển nhánh), H, I, J, K (menu, thanh trên), F (ô chọn Danh sách đẩy), Q4 | Dùng hằng ngày |
-| V_16.15 | D (STT theo thứ tự tìm thấy), E (thay API từ history), R5 | Đánh số lần đầu theo số API đã gộp, nên làm sau P5 |
+| V_16.15 | D (STT theo thứ tự tìm thấy), E (thay API từ history), R5, **trang Đối chiếu** Burp history, extension, server ([DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md)) | Đánh số lần đầu theo số API đã gộp, nên làm sau P5; E và Đối chiếu dùng chung bộ đọc history |
 | V_16.16 | Excel: Tổng quan, Danh sách API, Hỏi đáp, Khách hàng (E1 đến E4 của kế hoạch giao diện), khung hộp thoại và bảng dùng chung, trang Server mới | Cần khung cây và thanh trên của V_16.14 |
 | V_16.17 | A1 đến A6 (mô hình xuất, màn duyệt, VI / EN, bổ sung `Xlsx`), B (file Hỏi đáp gửi khách), Q1, Q5, Q6, Q7 | Lõi mới; làm trước cho sổ dự án và Hỏi đáp |
 | V_16.18 | **Bảng Excel trên web** (W1), sửa ảnh trước khi gửi khách (W4), xem [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md) | Dùng chung bản nháp với màn duyệt của V_16.17 |
@@ -897,7 +898,8 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 17. Token đăng nhập của vai trò: đi theo bản con sang laptop, hay nhập lại ở từng máy?
 18. Mục Q và bảng Mở rộng ở P3 (R1 đến R7): chọn những dòng nào?
 
-Câu 19 đến 22 nằm ở mục 11 của [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md), câu 23 đến 25 ở mục 9 của [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md).
+Câu 19 đến 22 nằm ở mục 11 của [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md), câu 23 đến 25 ở mục 9 của [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md),
+câu 26 đến 30 ở mục 12 của [DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md).
 
 ## Đề xuất chưa được duyệt
 
@@ -969,3 +971,5 @@ Câu 19 đến 22 nằm ở mục 11 của [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md
   động; 16 hình mới; công cụ soi để so trước và sau; tách thêm V_16.19 và V_16.20; câu hỏi 19 đến 22.
 - 23/12/2026 (lần 7): thêm [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md): bảng Excel trên web (có bản chạy thử bấm được), ba tính năng web khác, sáu
   chỗ sai của phần Server kèm số đo, trang Server mới; chèn V_16.18 cho web nên V_16.18 đến V_16.20 cũ lùi một số; câu hỏi 23 đến 25.
+- 23/12/2026 (lần 8): thêm [DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md): "Gửi lại lên server các API chưa lên" thành tính năng đầy đủ (đẩy bản đã lưu, không
+  gửi lại tới site), trang Đối chiếu ba nơi có bản chạy thử, bốn chỗ báo nhầm đo được; xếp vào V_16.15; câu hỏi 26 đến 30.

@@ -137,7 +137,7 @@ Mượt là nhờ chỉ vẽ các hàng đang thấy (189 ô thay vì hơn 20.00
 | V2 | `TrackingService.writeNow`: đọc lại dòng trên server bị lỗi thì **vẫn ghi** | Có thể đè lên tên người khác vừa sửa | Không đọc được thì không ghi, báo lý do |
 | V3 | Lần sửa không nhớ thuộc round nào; ghi hàng loạt cũng lấy round đang chọn ở từng dòng | Đổi round giữa chừng thì phần còn lại, hoặc lần hoàn tác, đi sang round khác với mã cũ | Nhớ round theo lần ghi; khác round thì dừng và báo |
 | V4 | Đổi round nhưng số Todo, Doing và giờ lấy vẫn của round cũ | Đọc nhầm tiến độ | Xóa cùng lúc với danh sách |
-| V5 | "Gửi lại lên server các API chưa lên" **gửi lại request thật tới site** | Trái với luật "đẩy request cũ thì không gửi lại"; POST, DELETE có thể chạy hai lần | Đổi thành "Đẩy n API chưa có": đẩy bản đã lưu, như Danh sách đẩy |
+| V5 | "Gửi lại lên server các API chưa lên" **gửi lại request thật tới site** | Trái với luật "đẩy request cũ thì không gửi lại"; POST, DELETE có thể chạy hai lần | Đổi thành "Đẩy n API chưa có": đẩy bản đã lưu, như Danh sách đẩy. Thiết kế đầy đủ: [DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md) |
 | V6 | "Thay đổi" chỉ so với lần lấy ngay trước | Bật tự lấy lại thì thay đổi của đồng đội biến mất trước khi kịp thấy; bỏ sót sửa ghi chú, đổi người làm | Cộng dồn từ lần bạn xem gần nhất, kèm ai sửa, lúc nào |
 
 ### 5.2. Trang Server mới (S10)
@@ -151,7 +151,7 @@ Mượt là nhờ chỉ vẽ các hàng đang thấy (189 ô thay vì hơn 20.00
 | Tổng quan | Dòng tình trạng và chip có số; bảng theo người, host, ngày mở bằng nút "Thống kê" |
 | Danh sách server | Danh sách |
 | Theo nhánh | Danh sách, chọn "Gom theo nhánh" |
-| Đối chiếu | Danh sách, cột Tình trạng và chip lọc |
+| Đối chiếu | Danh sách, cột Tình trạng và chip lọc. Phần quyết định từng API và so với Burp history: trang [Đối chiếu](DOI_CHIEU_PLAN.md) riêng, dùng chung số |
 | Cần xử lý | Cần làm |
 | Thay đổi | Thay đổi, có thêm ghi chú và người làm |
 
@@ -190,6 +190,7 @@ Thêm một bản so với kế hoạch cũ (V_16.21), để bảng Excel trên 
 | Bản | Phần của kế hoạch này | Cần có trước |
 |---|---|---|
 | V_16.13 | V1 đến V6 | Không |
+| V_16.15 | Trang Đối chiếu, xem [DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md) | Bộ đọc Burp history |
 | V_16.16 | Trang Server mới (5.2), đọc và ghi (5.3), Lịch sử ghi | Bảng dùng chung |
 | V_16.17 | Bản nháp chung `ExportDraft`, màn duyệt trong Burp (A6) | |
 | V_16.18 | **W1 bảng Excel trên web**, W4 sửa ảnh | `ExportDraft` |
@@ -217,7 +218,7 @@ Thêm một bản so với kế hoạch cũ (V_16.21), để bảng Excel trên 
 - Kết quả đo server là với dữ liệu giả trong máy, chưa tính tốc độ mạng và server thật.
 - Đọc rồi mới ghi vẫn có khe hở rất ngắn nếu người khác sửa đúng lúc đó. Ghi xong đọc lại dòng trả về để phát hiện, không chặn được tuyệt đối vì server không hỗ trợ khóa (chưa xác nhận với người
   quản lý server).
-- V5 đổi hành vi của một nút đang có. Nếu bạn cố ý dùng nút đó để gửi lại thật thì nói, tôi giữ thành lệnh riêng ghi rõ "Gửi tới site".
+- V5 đổi hành vi của một nút đang có. Có giữ lệnh gửi lại thật hay không: câu 27 của [DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md).
 
 ## 9. Câu hỏi cần chốt
 

@@ -295,6 +295,7 @@ Không bỏ chức năng nào của phần Excel, trừ các dòng có ghi.
 | S16 | Gửi, soạn request | "Thứ tự ưu tiên: cờ Enabled..." | Một hộp Gửi: gửi cái gì, bằng ai, bao nhiêu request |
 | S17 | Chuột phải trong Burp | 7 dòng dài, viết hoa | Mục J |
 | S18 | Bản web (beta) | Từ khác extension; cột vai trò bị khuất; nhiều chữ dưới 12 px | [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md): chỉnh lại và thêm bảng Excel, so vai trò, đặt tên, sửa ảnh |
+| S19 | Đối chiếu (mới) | Chưa có; nút cũ ở trang Server gửi lại tới site và báo nhầm số | [DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md): chọn host, nhóm theo việc, khung bằng chứng |
 
 ### Hàng chờ (S14)
 
@@ -371,7 +372,7 @@ Khớp với 9 bản của kế hoạch chính.
 |---|---|---|
 | V_16.13 | Phần rẻ mà lợi nhiều, đi kèm bản sửa lỗi mất dữ liệu: chữ mờ, B1 đến B4, B6, B12, B13; đưa công cụ soi vào CI | Chữ mờ = 0, đè nhau = 0, ô nhập hẹp = 0 |
 | V_16.14 | S1, S2, S15 (thanh trên, cây, hộp nhánh), S17; toàn bộ bảng 2.3 | Tên nhánh đích hết bị cắt; B8, B10, B11 xong; luật chữ = 0 |
-| V_16.15 | STT và thay API (mục D, E), dùng khung mới | |
+| V_16.15 | STT và thay API (mục D, E), trang Đối chiếu ([DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md)), dùng khung mới | Không chữ cắt, chữ mờ; tổng các nhóm bằng tổng API |
 | V_16.16 | **Excel**: bảng chung, khung hộp thoại, E1, E2, E3, E4; trang Server mới (S10) | Các màn Excel và Server về 0 ở mọi loại lỗi; B7, B9 xong |
 | V_16.17 | **Excel**: E5 Xuất file, màn duyệt (A), file Hỏi đáp (B) | File ra giống bản cũ khi chưa chỉnh gì |
 | V_16.18 | Bảng Excel trên web (W1), sửa ảnh (W4) | Bấm thử đủ thao tác, file ra giống hệt bảng |

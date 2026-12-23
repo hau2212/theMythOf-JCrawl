@@ -1,0 +1,38 @@
+// node docs/mockups/giao_dien/doi_chieu/thu.js : clicks through the model and checks that the numbers always add up
+const { chromium } = require('playwright'); const path = require('path');
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1480, height: 860 } }); let bad = 0, n = 0; const errs = [], net = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('request', r => { if (!r.url().startsWith('file:') && !r.url().startsWith('data:')) net.push(r.url()); });
+  await p.goto('file://' + (process.argv[2] || path.join(__dirname, 'doi_chieu.html'))); await p.evaluate(() => { window.fast = 25; return document.fonts.ready; });
+  const ok = (t, c, x = '') => { n++; if (!c) bad++; console.log((c ? 'OK   ' : 'SAI  ') + t + (c ? '' : ' ' + JSON.stringify(x))); };
+  const C = () => p.evaluate(() => Object.fromEntries([...DC.G3, ...DC.G4].map(x => [x[0], DC.count(x[0])])));
+  const sum = async () => p.evaluate(() => { const l = DC.R.filter(DC.live), k = [...DC.G3, ...DC.G4].reduce((a, x) => a + DC.count(x[0]), 0); return l.length === k; });
+  const g = v => p.click(`[data-a=g][data-v=${v}]`), rows = () => p.locator('.lst2 [data-a=row]').count(), txt = s => p.locator(s).innerText();
+  let c = await C(); ok('Số đầu: 10, 5, 5, 2, khớp 83', c.hist === 10 && c.up === 5 && c.srv === 5 && c.nghi === 2 && c.ok === 83, c); ok('Mỗi API ở đúng một nhóm', await sum());
+  ok('Số trên thẻ bằng số dòng', await rows() === 10);
+  await p.click('[data-a=chk] >> nth=0'); await p.click('[data-a=chk] >> nth=1'); await p.click('.bulk [data-a=add]'); c = await C(); ok('Thêm 2 API vào extension: chuyển sang chưa lên server', c.hist === 8 && c.up === 7, c);
+  await p.click('.toast [data-a=undo]'); c = await C(); ok('Hoàn tác trả lại đúng số', c.hist === 10 && c.up === 5, c);
+  await p.click('[data-a=host] >> nth=1'); ok('Chọn cả host admin: 2 API', (await txt('.bulk b')).includes('2 API')); await p.click('[data-a=none]');
+  const m = await p.evaluate(() => DC.R.filter(r => r.p === '/api/v1/orders/{id}').map(r => r.m + ':' + DC.kind(r)).sort().join()); ok('Cùng đường dẫn, khác method là API riêng', m === 'DELETE:ok,GET:ok,PUT:hist', m);
+  await p.locator('.lst2 [data-a=row]').nth(3).click(); ok('Mặc định dùng bản 2xx mới nhất', (await txt('.side .cp:has(.on)')).includes('200')); await p.click('[data-a=copy] >> nth=1'); ok('Chọn được bản khác', (await txt('.side .cp:has(.on)')).includes('403'));
+  await p.locator('.side select').selectOption({ label: 'Quản trị > Báo cáo' }); ok('Đổi nhánh: bảng đổi theo', (await p.locator('.lst2 .sel').innerText()).includes('Báo cáo'));
+  await g('srv'); await p.click('.side [data-a=add]'); c = await C(); ok('API có cả history và server: lấy xong là khớp', c.srv === 4 && c.ok === 84, c);
+  await g('up'); await p.click('[data-a=all]'); await p.click('.bulk [data-a=push]'); ok('Hộp đẩy: 403 và chưa có response không tự tích', (await txt('[data-a=pok]')).includes('Đẩy 3 API'));
+  const before = await C(); await p.keyboard.press('Escape'); ok('Hủy thì không đẩy gì', JSON.stringify(await C()) === JSON.stringify(before));
+  await p.click('.bulk [data-a=push]'); await p.click('[data-a=px] >> nth=4'); ok('Không tích được API chưa có response', (await txt('[data-a=pok]')).includes('Đẩy 3 API'));
+  await p.click('[data-a=px] >> nth=2'); await p.click('[data-a=pok]'); await p.waitForFunction(() => !DC.ui.push); c = await C(); ok('Đẩy 4: còn 1, khớp tăng 4', c.up === 1 && c.ok === 88, c);
+  ok('Sau khi đẩy không có nút hoàn tác', await p.locator('[data-a=undo]').count() === 0);
+  await g('nghi'); await p.click('[data-a=one]'); c = await C(); ok('Gộp 5 giá trị thành một API: vào nhóm khớp', c.nghi === 1 && c.ok === 89, c);
+  await p.click('[data-a=many]'); c = await C(); ok('Tách GraphQL thành 3: 1 khớp, 1 server, 1 history', c.nghi === 0 && c.ok === 90 && c.srv === 5 && c.hist === 11, c); ok('Vẫn mỗi API một nhóm', await sum());
+  await p.click('.pagebar [data-a=undo]'); await p.click('.pagebar [data-a=undo]'); c = await C(); ok('Hoàn tác hai lần', c.nghi === 2 && c.ok === 88, c);
+  await g('hist'); await p.locator('.lst2 [data-a=row]', { hasText: '/internal/health' }).click(); await p.click('.side [data-a=ign]'); await p.click('[data-a=iok]'); c = await C(); ok('Bỏ qua 1 API', c.hist === 9 && c.bo === 13, c);
+  await g('bo'); await p.locator('.lst2 [data-a=row]', { hasText: '/internal/health' }).click(); ok('Nhớ lý do bỏ qua', (await txt('.side')).includes('Không phải API cần test')); await p.click('.side [data-a=back]'); c = await C(); ok('Thôi bỏ qua: trở lại nhóm cũ', c.hist === 10 && c.bo === 12, c);
+  await g('hist'); await p.click('.side [data-a=later]'); c = await C(); ok('Để sau', c.sau === 1 && c.hist === 9, c); await p.click('.pagebar [data-a=undo]');
+  await p.click('[data-a=hosts]'); ok('Danh sách có 100 host', await p.locator('[data-a=hx]').count() === 100); await p.fill('#hq', '*.example.test'); ok('Gõ mẫu *.example.test', await p.locator('[data-a=hx]').count() === 11); await p.click('[data-a=hall]');
+  ok('Chọn hết host đang hiện', (await txt('[data-a=hok]')).includes('11 host')); await p.click('[data-a=hok]'); c = await C(); ok('Thêm host: 3 API mới xuất hiện', c.hist === 13, c);
+  await p.click('[data-a=hosts]'); await p.click('[data-a=hscope]'); await p.click('[data-a=hok]'); c = await C(); ok('Chọn theo scope: còn 6 host', await p.evaluate(() => DC.picked.size) === 6 && c.hist === 10, c); ok('Đổi host vẫn mỗi API một nhóm', await sum());
+  await p.fill('#q', 'cart'); ok('Tìm: chỉ còn dòng khớp', await rows() === 2, await rows()); ok('Tìm không mất chỗ gõ', await p.evaluate(() => document.activeElement.id) === 'q'); await p.fill('#q', '');
+  await p.locator('.lst2 [data-a=row]').nth(0).click(); await p.keyboard.press('ArrowDown'); await p.keyboard.press(' '); ok('Bàn phím: xuống dòng, phím cách để tích', (await txt('.bulk b')).includes('1 API'));
+  ok('Không có lỗi JavaScript', !errs.length, errs); ok('Không gọi mạng', !net.length, net);
+  console.log(`${n - bad} / ${n} đạt`); process.exitCode = bad ? 1 : 0; await b.close();
+})();
