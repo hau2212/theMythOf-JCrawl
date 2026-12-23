@@ -99,8 +99,15 @@ public final class Config {
     public boolean showGhosts = true;
     /** V_12.8 tree: branch colours (BranchColors.Style / Source names) and "only the branch being viewed stays open". */
     public String treeColorStyle = BranchColors.Style.RAIL_TINT.name();
-    public String treeColorSource = BranchColors.Source.ICON.name();
+    public String treeColorSource = BranchColors.Source.CLUSTER.name();
     public boolean treeAccordion = false;
+    /** V_16.15 tree: level of the feature clusters, row spacing (TreeSpacing), what happens around the branch being worked on
+     *  (WorkScope.Mode), one row for a chain of only children, and a row of their own for the APIs of a branch that also has sub-branches. */
+    public int treeClusterLevel = BranchColors.DEFAULT_CLUSTER_LEVEL;
+    public String treeSpacing = TreeSpacing.NORMAL.name();
+    public String treeWorkMode = WorkScope.Mode.DIM.name();
+    public boolean treeChains = true;
+    public boolean treeApiRow = false;
     // sending
     public boolean autoRepeater = false;
     public boolean autoSend = false;
@@ -132,6 +139,13 @@ public final class Config {
     // Tag REFRESH (GET-after-Action)
     public RefreshPolicy refreshPolicy = RefreshPolicy.AUTO_SKIP_DUP;
     public boolean autoDetectRefresh = true;
+
+    /** V_16.15: true when the branch trees look the same with both settings (else they are built again). */
+    public boolean sameTree(Config o) {
+        return showGhosts == o.showGhosts && treeClusterLevel == o.treeClusterLevel && treeChains == o.treeChains
+                && treeApiRow == o.treeApiRow && treeSpacing.equals(o.treeSpacing) && treeColorStyle.equals(o.treeColorStyle)
+                && treeColorSource.equals(o.treeColorSource) && treeWorkMode.equals(o.treeWorkMode);
+    }
 
     public Config copy() {
         return fromMap(toMap());
@@ -186,8 +200,13 @@ public final class Config {
         m.put("held_push_direct", heldPushDirect);
         m.put("held_wait_minutes", heldWaitMinutes);
         m.put("tree_color_style", treeColorStyle);
-        m.put("tree_color_source", treeColorSource);
+        m.put("tree_branch_color", treeColorSource);
         m.put("tree_accordion", treeAccordion);
+        m.put("tree_cluster_level", treeClusterLevel);
+        m.put("tree_spacing", treeSpacing);
+        m.put("tree_work_mode", treeWorkMode);
+        m.put("tree_chains", treeChains);
+        m.put("tree_api_row", treeApiRow);
         m.put("gate_burp_scope", gateBurpScope);
         m.put("gate_hosts", gateHosts);
         m.put("gate_exclude", gateExclude);
@@ -246,8 +265,17 @@ public final class Config {
         c.heldPushDirect = b(m, "held_push_direct", c.heldPushDirect);
         c.heldWaitMinutes = Math.max(1, Math.min(120, i(m, "held_wait_minutes", c.heldWaitMinutes)));
         c.treeColorStyle = BranchColors.Style.of(s(m, "tree_color_style", c.treeColorStyle)).name();
-        c.treeColorSource = BranchColors.Source.of(s(m, "tree_color_source", c.treeColorSource)).name();
+        // V_16.15: a new key. Every older version wrote "ICON" (its default) whether or not the user had picked it,
+        // so only the choices that were not the default are taken over
+        String old = s(m, "tree_color_source", "");
+        c.treeColorSource = BranchColors.Source.of(s(m, "tree_branch_color",
+                "ICON".equalsIgnoreCase(old) ? c.treeColorSource : old)).name();
         c.treeAccordion = b(m, "tree_accordion", c.treeAccordion);
+        c.treeClusterLevel = Math.max(1, Math.min(BranchColors.MAX_CLUSTER_LEVEL, i(m, "tree_cluster_level", c.treeClusterLevel)));
+        c.treeSpacing = TreeSpacing.of(s(m, "tree_spacing", c.treeSpacing)).name();
+        c.treeWorkMode = WorkScope.Mode.of(s(m, "tree_work_mode", c.treeWorkMode)).name();
+        c.treeChains = b(m, "tree_chains", c.treeChains);
+        c.treeApiRow = b(m, "tree_api_row", c.treeApiRow);
         c.gateBurpScope = b(m, "gate_burp_scope", c.gateBurpScope);
         c.gateHosts = s(m, "gate_hosts", c.gateHosts);
         c.gateExclude = s(m, "gate_exclude", c.gateExclude);

@@ -9,4 +9,14 @@ public interface AuditRows {
     default Object accentAt(int modelRow) {
         return null;
     }
+
+    /** V_16.15: colour of the stripe at the start of the row; null = from {@link #accentAt}. */
+    default java.awt.Color stripeAt(themythofcrawl.ui.theme.Theme th, int modelRow) {
+        return null;
+    }
+
+    /** V_16.15: true for a row that is not part of the work right now ({@link WorkBar}): shown in grey, works as usual. */
+    default boolean dimmedAt(int modelRow) {
+        return false;
+    }
 }

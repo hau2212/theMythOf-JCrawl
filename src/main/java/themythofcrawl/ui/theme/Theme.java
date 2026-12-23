@@ -86,12 +86,19 @@ public final class Theme {
     public final Color selectionFg;
     public final Color dotNone;
     public final Color treeLine;
+    /** V_16.15: the thick frame around a top branch; no cluster ever gets this colour. */
+    public final Color frame;
+    /** V_16.15: a picked row of a tree: a light band with an edge, so the colours on the row stay readable. */
+    public final Color rowPick;
+    public final Color rowPickEdge;
     public final Color[] zebra;
 
     public final Font baseFont;
     public final Font mediumFont;
     public final Font boldFont;
     public final Font headingFont;
+    /** V_16.15: names of the top branches and the clusters in a tree: bold, one point larger. */
+    public final Font branchFont;
     public final Font smallFont;
     public final Font smallBoldFont;
     public final Font italicFont;
@@ -309,6 +316,7 @@ public final class Theme {
         this.mediumFont = FontManager.uiMedium(lf, basePt);
         this.boldFont = FontManager.uiBold(lf, basePt);
         this.headingFont = FontManager.uiBold(lf, basePt + 2f);
+        this.branchFont = FontManager.uiBold(lf, basePt + 1f);
         this.smallFont = FontManager.uiRegular(lf, smallPt);
         this.smallBoldFont = FontManager.uiBold(lf, smallPt);
         this.italicFont = baseFont.deriveFont(Font.ITALIC);
@@ -339,6 +347,9 @@ public final class Theme {
         this.amber = token(new Color(202, 138, 4));       // #CA8A04
         Color neuSolid = mix(surface, fg, dark ? 0.24 : 0.14);
         Color neuOnSolid = ensureContrast(this.fg, neuSolid, 4.6, !dark);
+        this.frame = dark ? new Color(148, 163, 184) : new Color(51, 65, 85);
+        this.rowPickEdge = dark ? mix(info.base(), Color.WHITE, 0.25) : info.base();
+        this.rowPick = mix(surface, info.base(), dark ? 0.30 : 0.15);
         this.neutral = new Token(dotNone, surfaceAlt, hover, border, this.fg, neuSolid, neuOnSolid);
 
         auditTokens.put(AuditLevel.OK, success);

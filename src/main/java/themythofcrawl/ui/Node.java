@@ -27,6 +27,8 @@ public final class Node extends DefaultMutableTreeNode {
     public Object renderCache;
     public int renderStamp;
     public boolean loaded = true;
+    /** V_16.15: the branches this one row stands for, from the top one to {@link #payload}; null = only its own. */
+    private java.util.List<String> chain;
 
     public Node(Kind kind, Object payload, String label, AuditLevel level, Object key, int depth) {
         super(label);
@@ -41,6 +43,49 @@ public final class Node extends DefaultMutableTreeNode {
     public Node(Kind kind, Object payload, String label, AuditLevel level, Object key, int depth, FolderMeta folderMeta) {
         this(kind, payload, label, level, key, depth);
         this.folderMeta = folderMeta;
+    }
+
+    /** Paths of the branches shown on this row: one, or a chain of only children written on one row. Empty for other rows. */
+    public java.util.List<String> chain() {
+        if (chain != null) {
+            return chain;
+        }
+        return kind == Kind.FOLDER && payload instanceof String p ? java.util.List.of(p) : java.util.List.of();
+    }
+
+    void setChain(java.util.List<String> paths) {
+        chain = java.util.List.copyOf(paths);
+        renderCache = null;
+    }
+
+    /** The branch of the row the user clicked on, when the row stands for several; null = the last one. */
+    private String part;
+
+    /** The branch this row acts on: the clicked one of a chain, else its own (the deepest). */
+    public String branch() {
+        return part != null ? part : payload instanceof String p && kind == Kind.FOLDER ? p : null;
+    }
+
+    /** Chooses a branch of the chain (null = the last one); true when that changed something. */
+    boolean pickPart(String path) {
+        String want = path == null || path.equals(payload) || !chain().contains(path) ? null : path;
+        boolean changed = !java.util.Objects.equals(want, part);
+        part = want;
+        return changed;
+    }
+
+    /** Level of the first branch on this row (1 = a top branch). */
+    public int firstLevel() {
+        return depth - Math.max(0, chain().size() - 1);
+    }
+
+    /** The branch row this row is in (itself for a branch), or null above every branch. */
+    public Node folder() {
+        Node n = this;
+        while (n != null && n.kind != Kind.FOLDER) {
+            n = n.getParent() instanceof Node p ? p : null;
+        }
+        return n;
     }
 
     public static Node placeholder() {

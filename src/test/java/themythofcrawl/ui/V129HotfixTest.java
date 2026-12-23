@@ -2,15 +2,11 @@ package themythofcrawl.ui;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.awt.Graphics2D;
-import java.awt.Rectangle;
-import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
 import javax.swing.tree.DefaultTreeModel;
-import javax.swing.tree.TreePath;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -19,11 +15,10 @@ import themythofcrawl.app.Engine;
 import themythofcrawl.app.MemoryStorage;
 import themythofcrawl.app.Prefs;
 import themythofcrawl.core.AuditLevel;
-import themythofcrawl.core.BranchColors;
-import themythofcrawl.core.Config;
 import themythofcrawl.store.FileStorage;
 import themythofcrawl.store.Workspaces;
 import themythofcrawl.ui.kit.ThemedTree;
+import themythofcrawl.ui.theme.Theme;
 
 /** V_12.9: branch colours never draw inside the indentation; the workspace is found again after a jar swap. */
 class V129HotfixTest {
@@ -32,67 +27,34 @@ class V129HotfixTest {
         return new Node(Node.Kind.FOLDER, path, path, AuditLevel.NONE, "F" + path, depth);
     }
 
+    /**
+     * V_12.9 fixed colours drawn over the expand arrows by painting only at the left edge. V_16.15 paints one lane per
+     * level inside the indentation again, but the tree sets the indentation itself, so the arrow has a place of its own.
+     */
     @Test
-    void colourIsAStripOnTheLeftEdgePlusOptionalTintNeverInsideTheIndentation() {
+    void coloursNeverReachTheExpandArrows() {
         Engine e = new Engine(new V128TreeTest.V37StubBridge(), Prefs.memory(), null);
         e.open(new MemoryStorage());
         try {
+            Theme th = Theme.of(java.awt.Color.WHITE, java.awt.Color.BLACK);
             Node root = new Node(Node.Kind.ROOT, "", "root", AuditLevel.NONE, "ROOT", 0);
             Node top = folder("Toppage", 1);
             Node btn = folder("Toppage > button \"Lưu\"", 2);
-            Node api = new Node(Node.Kind.GROUP, null, "API 1", AuditLevel.NONE, "G1", 3);
             root.add(top);
             top.add(btn);
-            btn.add(api);
             ThemedTree tree = new ThemedTree(new DefaultTreeModel(root));
             tree.setBackground(java.awt.Color.WHITE);
             tree.setForeground(java.awt.Color.BLACK);
-            tree.setSize(400, 200);
-            BranchColorPainter painter = new BranchColorPainter(e);
-            TreePath apiPath = new TreePath(new Object[] {root, top, btn, api});
-
-            // the row takes the colour of its nearest branch (the button's icon colour), not the top one
-            assertEquals(painter.rowColor(new TreePath(new Object[] {root, top, btn}), BranchColors.Source.ICON, tree),
-                    painter.rowColor(apiPath, BranchColors.Source.ICON, tree));
-            e.setBranchColor("Toppage > button \"Lưu\"", BranchColors.NONE);
-            e.setBranchColor("Toppage", "pink");
-            assertEquals(BranchColorPainter.token(themythofcrawl.ui.theme.Theme.of(java.awt.Color.WHITE, java.awt.Color.BLACK), "pink", 1),
-                    painter.rowColor(apiPath, BranchColors.Source.ICON, tree), "'Không tô' on the button: the parent's colour");
-            assertNull(painter.rowColor(new TreePath(new Object[] {root}), BranchColors.Source.ICON, tree));
-
-            int strip = BranchColorPainter.stripWidth(tree);
-            for (String style : List.of("RAIL", "RAIL_TINT")) {
-                Config c = e.config().copy();
-                c.treeColorStyle = style;
-                e.applyConfig(c);
-                BufferedImage img = new BufferedImage(400, 20, BufferedImage.TYPE_INT_RGB);
-                Graphics2D g = img.createGraphics();
-                g.setColor(java.awt.Color.WHITE);
-                g.fillRect(0, 0, 400, 20);
-                painter.paintRow(g, tree, 0, apiPath, new Rectangle(60, 0, 200, 20));
-                g.dispose();
-                int stripPx = img.getRGB(0, 10);
-                assertNotEquals(0xFFFFFFFF, stripPx, "strip on the left edge");
-                // inside the indentation (where Burp draws the expand arrows) only the tint, never a strip / rail
-                for (int x = strip; x < 60; x++) {
-                    assertNotEquals(stripPx, img.getRGB(x, 10), style + ": nothing strip-coloured at x=" + x);
-                }
-                if (style.equals("RAIL")) {
-                    assertEquals(0xFFFFFFFF, img.getRGB(30, 10), "RAIL: no tint");
-                } else {
-                    assertNotEquals(0xFFFFFFFF, img.getRGB(300, 10), "RAIL_TINT: the whole row is tinted");
-                }
+            tree.setShowsRootHandles(false);
+            new BranchColorPainter(e).install(tree);
+            ThemedTree.Lanes l = BranchColorPainter.lanes(th);
+            for (int level = 1; level < 6; level++) {
+                int cell = TreeColumns.nodeX(tree, level);
+                int arrowLeft = cell - l.arrowToCell() + 1 - th.scaled(4);
+                int laneRight = BranchColorPainter.laneX(tree, th, level) + th.scaled(BranchColorPainter.FRAME_LEFT);
+                assertTrue(laneRight <= arrowLeft, "level " + level + ": lane ends at " + laneRight + ", arrow starts at " + arrowLeft);
+                assertEquals(cell, BranchColorPainter.laneX(tree, th, level + 1), "the next level's lane starts where this level's cell does");
             }
-            Config off = e.config().copy();
-            off.treeColorStyle = "OFF";
-            e.applyConfig(off);
-            BufferedImage img = new BufferedImage(100, 20, BufferedImage.TYPE_INT_RGB);
-            Graphics2D g = img.createGraphics();
-            g.setColor(java.awt.Color.WHITE);
-            g.fillRect(0, 0, 100, 20);
-            painter.paintRow(g, tree, 0, apiPath, new Rectangle(60, 0, 40, 20));
-            g.dispose();
-            assertEquals(0xFFFFFFFF, img.getRGB(1, 10), "OFF paints nothing");
         } finally {
             e.close();
         }

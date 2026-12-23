@@ -34,6 +34,7 @@ class BranchTreeLayoutTest {
         Config c = e.config().copy();
         c.captureEnabled = true;
         c.confirmNewApis = false;
+        c.treeApiRow = true;   // V_16.15: an option now; by default the APIs are right below the branch
         e.applyConfig(c);
         e.setDestination("Toppage > Orders");
         e.process(UiSmokeTest.msg("GET", "/api/v1/orders"), "Proxy", true, e.activeBranch().id());

@@ -72,6 +72,7 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
     private Icon cellIcon;
     private boolean firstViewCol;
     private boolean cellSelected;
+    private boolean cellDim;
     private boolean isOrigRow;
     private int pathTruncFrom = -1;
 
@@ -262,7 +263,9 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
             lvl = AuditLevel.NONE;
         }
         this.isOrigRow = "ORIG".equals(accent);
-        this.branchColor = th.branchAccent(accent);
+        Color stripe = rows != null && mr >= 0 ? rows.stripeAt(th, mr) : null;
+        this.branchColor = stripe != null ? stripe : th.branchAccent(accent);
+        boolean dim = !selected && rows != null && mr >= 0 && rows.dimmedAt(mr);
         this.dotColor = isOrigRow ? th.orig.base() : (lvl == AuditLevel.NONE ? th.dotNone : th.audit(lvl).base());
 
         boolean hovered = false;
@@ -421,6 +424,11 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
             }
         }
 
+        this.cellDim = dim;
+        if (dim) {
+            grey(th, row, hovered);
+        }
+
         if (tooltip != null && mr >= 0) {
             setToolTipText(tooltip.apply(mr));
         } else if (kind == ColKind.PATH && pathUrlFn != null && mc == pathUrlCol && mr >= 0) {
@@ -437,6 +445,20 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
         }
 
         return this;
+    }
+
+    /** V_16.15: the cell in one quiet grey that can still be read; what it says stays the same. */
+    private void grey(Theme th, int row, boolean hovered) {
+        cellBg = hovered ? th.hover : th.rowBackground(AuditLevel.NONE, Math.max(0, row));
+        cellFg = th.muted;
+        dotColor = th.dotNone;
+        branchColor = branchColor == null ? null : BranchColorPainter.greyLane(th);
+        cellIcon = Icons.grayed(cellIcon, th.bg);
+        if (pillBg != null) {
+            pillBg = cellBg;
+            pillBorder = BranchColorPainter.greyLane(th);
+            pillFg = th.muted;
+        }
     }
 
     @Override

@@ -33,6 +33,7 @@ final class HistoryTab {
         tree.tree.addTreeSelectionListener(e -> {
             if (!tree.restoring()) {
                 ui.useSource(tree);
+                grey();
                 syncReportToSelection();
             }
         });
@@ -40,6 +41,7 @@ final class HistoryTab {
             ui.useSource(tree);
             TreeMenus.show(ui, tree, e.getComponent(), e.getX(), e.getY());
         }));
+        Ui.key(tree.tree, "ESCAPE", () -> tree.setWork(null));
         Ui.key(tree.tree, "ctrl shift C", () -> {
             ui.useSource(tree);
             ui.copy(ui.scope().groups());
@@ -124,13 +126,19 @@ final class HistoryTab {
         panel.add(split, BorderLayout.CENTER);
     }
 
+    /** V_16.15: the rest of the tree in grey, like on the tree page (there is no room for the "Đang làm" line here). */
+    private void grey() {
+        boolean on = themythofcrawl.core.WorkScope.Mode.of(engine.config().treeWorkMode) != themythofcrawl.core.WorkScope.Mode.NONE;
+        tree.setWork(on ? themythofcrawl.core.WorkScope.of(tree.selectedBranches()) : null);
+    }
+
     private void syncReportToSelection() {
         Node n = tree.selectedNode();
         if (n == null) {
             return;
         }
         if (n.kind == Node.Kind.FOLDER || n.kind == Node.Kind.APIS) {
-            report.scrollToBranchPath((String) n.payload);
+            report.scrollToBranchPath(BranchTree.branchOf(n));
         } else {
             ApiGroup g = BranchTree.groupOf(n);
             if (g != null) {

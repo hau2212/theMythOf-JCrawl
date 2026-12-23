@@ -28,12 +28,12 @@ final class TreeMenus {
         JPopupMenu m = new JPopupMenu();
         switch (n.kind) {
             case ROOT, FOLDER -> {
-                String prefix = n.kind == Node.Kind.FOLDER ? (String) n.payload : "";
+                String prefix = n.kind == Node.Kind.FOLDER ? n.branch() : "";
                 String title = prefix.isEmpty() ? "Tất cả" : prefix;
                 if (n.kind == Node.Kind.FOLDER) {
                     boolean isFocusedHere = tree.focusPath() != null && Hierarchy.same(tree.focusPath(), prefix);
                     if (isFocusedHere) {
-                        m.add(Ui.item("Thoát chế độ Tập trung (Hiện lại toàn bộ cây)", Icons::focus,
+                        m.add(Ui.item("Hiện lại toàn bộ cây", Icons::focus,
                                 () -> {
                                     if (tree == ui.api.tree) {
                                         ui.api.clearFocusBranch();
@@ -42,7 +42,7 @@ final class TreeMenus {
                                     }
                                 }));
                     } else {
-                        m.add(Ui.item("Tập trung vào nhánh \"" + Hierarchy.leaf(prefix) + "\" (Kèm nhánh con)", Icons::focus,
+                        m.add(Ui.item("Chỉ hiện nhánh \"" + Hierarchy.leaf(prefix) + "\"", Icons::focus,
                                 () -> {
                                     if (tree == ui.api.tree) {
                                         ui.api.setFocusBranch(prefix, true);
@@ -60,7 +60,7 @@ final class TreeMenus {
                     m.addSeparator();
                 } else {
                     if (tree.focusPath() != null) {
-                        m.add(Ui.item("Thoát chế độ Tập trung (Hiện lại toàn bộ cây)", Icons::focus,
+                        m.add(Ui.item("Hiện lại toàn bộ cây", Icons::focus,
                                 () -> {
                                     if (tree == ui.api.tree) {
                                         ui.api.clearFocusBranch();

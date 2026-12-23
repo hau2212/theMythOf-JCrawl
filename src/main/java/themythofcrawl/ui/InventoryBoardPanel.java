@@ -99,9 +99,9 @@ final class InventoryBoardPanel extends JPanel {
                 t -> Icons.arrowRight(t.accent.text()), t -> t.accent, () -> jumpSelected(false));
         jumpBtn.setToolTipText("Chuyển sang trang Thu thập và mở đúng Nhánh/API đang chọn");
 
-        JButton focusBranchBtn = Ui.secondaryBtn("Tập trung nhánh",
+        JButton focusBranchBtn = Ui.secondaryBtn("Chỉ hiện nhánh này",
                 t -> Icons.focus(t.accent.text(), 13), () -> jumpSelected(true));
-        focusBranchBtn.setToolTipText("Mở trang Thu thập và bật Tập trung (kèm nhánh con) vào đúng nhánh chứa API này");
+        focusBranchBtn.setToolTipText("Mở trang Thu thập, chỉ hiện nhánh chứa API này (kèm nhánh con)");
 
         JPanel row1 = new JPanel(new BorderLayout(6, 0));
         row1.setOpaque(false);
@@ -305,7 +305,7 @@ final class InventoryBoardPanel extends JPanel {
         JPopupMenu m = new JPopupMenu();
         m.add(Ui.item("Đi tới Nhánh trên Cây (" + Text.shortPath(row.primaryBranch(), 36) + ")",
                 t -> Icons.arrowRight(t.accent.text()), () -> jumpSelected(false)));
-        m.add(Ui.item("Tập trung (Focus) vào Nhánh này (Kèm nhánh con)",
+        m.add(Ui.item("Chỉ hiện nhánh này ở trang Thu thập",
                 t -> Icons.focus(t.accent.text(), 13), () -> jumpSelected(true)));
         m.addSeparator();
         String me = catalog.memberName();

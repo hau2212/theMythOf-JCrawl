@@ -565,6 +565,15 @@ public final class UiPreview {
                             ui[0].treeTab.tree.rebuild(false);
                             ui[0].treeTab.tree.expandFolders(true);
                         }
+                        if (System.getProperty("pick") != null) {   // V_16.15: -Dpick=<path of an API>, the rest turns grey
+                            themythofcrawl.ui.BranchColorPainter.now = () -> System.currentTimeMillis() + 600_000;
+                            gs.stream().filter(g -> g.path().equals(System.getProperty("pick"))).findFirst().ifPresent(g -> {
+                                ui[0].treeTab.tree.selectGroup(g);
+                                ui[0].api.select(g, null);
+                                ui[0].treeTab.work.selectionChanged();
+                                ui[0].api.work.selectionChanged();
+                            });
+                        }
                     });
                     Thread.sleep(900);
                     shot(fr[0], out.resolve("only_" + only.replaceAll("[^\\p{L}0-9]+", "_")

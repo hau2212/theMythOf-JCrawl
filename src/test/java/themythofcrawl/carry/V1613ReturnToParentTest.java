@@ -40,7 +40,7 @@ class V1613ReturnToParentTest {
                 TwoMachines.same(TwoMachines.tree(p.e), TwoMachines.tree(c.e), "carried tree");
                 assertNull(TwoMachines.giveBack(c, tmp, "khong", false), "nothing was done yet");
                 TwoMachines.work(c, r, 60);
-                p.e.flush();
+                themythofcrawl.app.Quiet.flush(p.e);
                 Map<String, String> filesBefore = TwoMachines.files(p.dir);
                 Map<Integer, Map<String, String>> before = TwoMachines.seen(p.e);
                 Map<String, String> treeBefore = TwoMachines.tree(p.e);
@@ -58,7 +58,7 @@ class V1613ReturnToParentTest {
                 assertTrue(u.kept().isEmpty(), u.kept().toString());
                 TwoMachines.same(before, TwoMachines.seen(p.e), "undone");
                 TwoMachines.same(treeBefore, TwoMachines.tree(p.e), "undone tree");
-                TwoMachines.same(filesBefore, TwoMachines.files(p.dir), "to the last byte");
+                TwoMachines.same(filesBefore, p.undone, "to the last byte");
             }
         }
     }
@@ -86,7 +86,7 @@ class V1613ReturnToParentTest {
                     TwoMachines.work(c, r, 5 + r.nextInt(30), names);
                     Map<Integer, Map<String, String>> main = TwoMachines.seen(p.e);
                     Map<Integer, Map<String, String>> other = TwoMachines.seen(c.e);
-                    p.e.flush();
+                    themythofcrawl.app.Quiet.flush(p.e);
                     Map<String, String> files = TwoMachines.files(p.dir);
                     Map<String, String> tree = TwoMachines.tree(p.e);
                     boolean all = r.nextInt(4) == 0;
@@ -100,7 +100,7 @@ class V1613ReturnToParentTest {
                             assertTrue(p.undo().kept().isEmpty());
                             TwoMachines.same(main, TwoMachines.seen(p.e), "undone");
                             TwoMachines.same(tree, TwoMachines.tree(p.e), "undone tree");
-                            TwoMachines.same(files, TwoMachines.files(p.dir), "undone, to the last byte");
+                            TwoMachines.same(files, p.undone, "undone, to the last byte");
                             assertEquals(round == 1 ? 0 : Clones.child(p.dir, id).merged().size(), Clones.child(p.dir, id).merged().size());
                             o = p.merge(back);
                         }

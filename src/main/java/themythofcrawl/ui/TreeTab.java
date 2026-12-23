@@ -28,7 +28,6 @@ import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.RoleResult;
 import themythofcrawl.ui.kit.Breadcrumb;
 import themythofcrawl.ui.kit.Pill;
-import themythofcrawl.ui.kit.SegmentedToggle;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -56,9 +55,7 @@ final class TreeTab {
     private final JButton windowBtn;
     private final JButton more;
     private final JPanel topHeaderStack;
-    private final JPanel focusBanner;
-    private JLabel focusLabel;
-    private SegmentedToggle focusScopeToggle;
+    final WorkBar work;
 
     private final JLabel reqLabel = Ui.bold(" Request — chọn 1 API / vai trò hoặc mục [Chờ duyệt] trong cây");
     private final JLabel respLabel = Ui.bold(" Response");
@@ -115,20 +112,6 @@ final class TreeTab {
         sendSelBtn.setToolTipText("Gửi tới site các mục đang chọn (gồm cả [Chờ duyệt] và API đã lưu)");
         sendSelBtn.addActionListener(Ui.safe(e -> sendSelectedItems()));
 
-        JButton focusTreeBtn = Ui.secondaryBtn("Tập trung", t -> Icons.focus(t.accent.text(), 13));
-        focusTreeBtn.setToolTipText("Tập trung vào nhánh đang chọn (mặc định hiển thị cả nhánh con bên dưới)");
-        focusTreeBtn.addActionListener(Ui.safe(e -> {
-            if (tree.focusPath() != null) {
-                clearFocusBranch();
-            } else {
-                String target = tree.selectedBranch();
-                if (target == null || target.isBlank()) {
-                    target = engine.activeBranch().name();
-                }
-                setFocusBranch(target, true);
-            }
-        }));
-
         JPanel leftBar = Ui.flow(FlowLayout.LEFT, ui.newTreeViewSwitch(), headerBreadcrumb, headerMeta);
         javax.swing.JComboBox<String> crawlRole = AccessMatrixTab.crawlRoleCombo(engine);
         crawlRole.setPrototypeDisplayValue("Tự nhận diện (token/cookie)");
@@ -142,9 +125,8 @@ final class TreeTab {
         // so the breadcrumb and the counts on the left are no longer cut
         iconOnly(expandAllBtn, "Mở hết: " + expandAllBtn.getToolTipText());
         iconOnly(collapseAllBtn, "Thu hết: " + collapseAllBtn.getToolTipText());
-        iconOnly(focusTreeBtn, "Tập trung: " + focusTreeBtn.getToolTipText());
         iconOnly(windowBtn, "Mở cửa sổ riêng: tách cây ra một cửa sổ (kéo sang màn hình thứ 2)");
-        JPanel rightBar = Ui.flow(FlowLayout.RIGHT, expandAllBtn, collapseAllBtn, focusTreeBtn,
+        JPanel rightBar = Ui.flow(FlowLayout.RIGHT, expandAllBtn, collapseAllBtn,
                 Ui.muted("Crawl bằng:"), crawlRole, sendSelBtn, more, windowBtn);
 
         JPanel head = new JPanel(new BorderLayout(Theme.SPACE_1, 0));
@@ -153,14 +135,43 @@ final class TreeTab {
         head.add(leftBar, BorderLayout.CENTER);
         head.add(rightBar, BorderLayout.EAST);
 
-        focusBanner = buildFocusBanner();
-        focusBanner.setVisible(false);
+        work = new WorkBar(engine, tree, new WorkBar.Page() {
+            @Override
+            public List<String> picked() {
+                return tree.selectedBranches();
+            }
+
+            @Override
+            public void colours(themythofcrawl.core.WorkScope scope) {
+                tree.setWork(scope);
+            }
+
+            @Override
+            public String only() {
+                return tree.focusPath();
+            }
+
+            @Override
+            public boolean onlyWithSubs() {
+                return tree.focusRecursive();
+            }
+
+            @Override
+            public void showOnly(String branch, boolean withSubs) {
+                setFocusBranch(branch, withSubs);
+            }
+
+            @Override
+            public void showEverything() {
+                clearFocusBranch();
+            }
+        });
         JPanel topStack = new JPanel(new BorderLayout(0, 2));
         topStack.setOpaque(false);
         topStack.add(head, BorderLayout.NORTH);
         markStrip = new MarkDialogs.Strip(ui);
         topStack.add(markStrip, BorderLayout.CENTER);
-        topStack.add(focusBanner, BorderLayout.SOUTH);
+        topStack.add(work.panel, BorderLayout.SOUTH);
         this.topHeaderStack = topStack;
 
         // Editable Request viewer right inside TreeTab (Tree-First inline quick edit!)
@@ -330,55 +341,7 @@ final class TreeTab {
         syncQuickButtons();
     }
 
-    private JPanel buildFocusBanner() {
-        focusLabel = new JLabel("Tập trung");
-        focusLabel.setIcon(Icons.themed(t -> Icons.focus(t.accent.text(), 14)));
-        focusLabel.setIconTextGap(6);
-        focusScopeToggle = new SegmentedToggle(
-                new SegmentedToggle.Option("Chỉ nhánh này", "Chỉ hiện API nằm trực tiếp trong nhánh đang tập trung", t -> t.accent, null),
-                new SegmentedToggle.Option("Kèm nhánh con", "Hiện cả các nhánh con và API bên dưới", t -> t.accent, null)
-        ).setFixedHeight(20).onChange(idx -> {
-            String fp = tree.focusPath();
-            if (fp != null) {
-                setFocusBranch(fp, idx == 1);
-            }
-        });
-        JButton exitBtn = Ui.button("Thoát", t -> Icons.error(t.danger.text(), 12), this::clearFocusBranch);
-        exitBtn.setToolTipText("Thoát chế độ Tập trung, hiển thị lại toàn bộ cây");
-        exitBtn.setPreferredSize(new Dimension(exitBtn.getPreferredSize().width, 20));
-
-        JPanel bar = new JPanel(new BorderLayout(8, 0)) {
-            @Override
-            public void updateUI() {
-                super.updateUI();
-                Theme t = Theme.current();
-                setBackground(t.accent.fill());
-                setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(1, 0, 1, 0, t.accent.border()),
-                        BorderFactory.createEmptyBorder(2, 8, 2, 6)));
-                if (focusLabel != null) {
-                    focusLabel.setFont(t.smallBoldFont);
-                    focusLabel.setForeground(t.accent.text());
-                }
-            }
-        };
-        bar.setOpaque(true);
-        bar.setBackground(Theme.current().accent.fill());
-        bar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 1, 0, Theme.current().accent.border()),
-                BorderFactory.createEmptyBorder(2, 8, 2, 6)));
-        bar.setPreferredSize(new Dimension(0, 26));
-        focusLabel.setFont(Theme.current().smallBoldFont);
-        focusLabel.setForeground(Theme.current().accent.text());
-        bar.add(focusLabel, BorderLayout.CENTER);
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 1));
-        right.setOpaque(false);
-        right.add(focusScopeToggle);
-        right.add(exitBtn);
-        bar.add(right, BorderLayout.EAST);
-        return bar;
-    }
-
+    /** Shows only this branch ("Ẩn phần còn lại"). */
     void setFocusBranch(String path, boolean recursive) {
         if (path == null || path.isBlank()) {
             clearFocusBranch();
@@ -386,24 +349,14 @@ final class TreeTab {
         }
         String clean = themythofcrawl.core.Hierarchy.normalize(path);
         tree.setFocus(clean, recursive);
-        focusLabel.setText("Tập trung: " + clean + (recursive ? "  (Kèm nhánh con)" : "  (Chỉ nhánh này)"));
-        focusScopeToggle.setSelectedIndex(recursive ? 1 : 0);
-        focusBanner.setVisible(true);
-        tree.rebuild(engine.config().showGhosts);
         tree.expandFolders(true);
         syncHeaderBreadcrumb();
-        topHeaderStack.revalidate();
-        topHeaderStack.repaint();
-        ui.flash("Đang tập trung vào: " + clean + (recursive ? " (Kèm nhánh con)" : " (Chỉ nhánh này)"));
+        ui.flash("Chỉ hiện nhánh: " + clean + (recursive ? " (kèm nhánh con)" : " (không kèm nhánh con)"));
     }
 
     void clearFocusBranch() {
         tree.clearFocus();
-        focusBanner.setVisible(false);
-        tree.rebuild(engine.config().showGhosts);
         syncHeaderBreadcrumb();
-        topHeaderStack.revalidate();
-        topHeaderStack.repaint();
     }
 
     /** Jumps directly to a specific API or Branch from the Excel / Inventory tab. */
@@ -633,7 +586,7 @@ final class TreeTab {
         m.add(Ui.item("Bật / Tắt vai trò cho mục đang chọn...", Icons::sliders, () -> {
             Node n = tree.selectedNode();
             if (n != null && n.kind == Node.Kind.FOLDER) {
-                ui.roleScopeDialog(false, themythofcrawl.model.RoleScopes.Scope.BRANCH, List.of((String) n.payload), null, null);
+                ui.roleScopeDialog(false, themythofcrawl.model.RoleScopes.Scope.BRANCH, List.of(n.branch()), null, null);
             } else {
                 ui.roleScopeDialog(false, themythofcrawl.model.RoleScopes.Scope.API, null, tree.selectedGroups(), null);
             }
@@ -680,6 +633,7 @@ final class TreeTab {
             return;
         }
         ui.useSource(tree);
+        work.selectionChanged();
         if (tree.selectionCount() > 1) {
             ui.flash("Đang chọn " + tree.selectionCount() + " mục trong cây = " + tree.selectedGroups().size() + " API");
         }
@@ -793,8 +747,8 @@ final class TreeTab {
     String currentBreadcrumbPath() {
         Node n = tree.selectedNode();
         if (n != null) {
-            if ((n.kind == Node.Kind.FOLDER || n.kind == Node.Kind.APIS) && n.payload instanceof String p) {
-                return p;
+            if (n.kind == Node.Kind.FOLDER || n.kind == Node.Kind.APIS) {
+                return BranchTree.branchOf(n);
             }
             PendingRequest pr = BranchTree.heldOf(n);
             if (pr != null) {

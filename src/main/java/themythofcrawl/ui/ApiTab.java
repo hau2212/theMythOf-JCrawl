@@ -53,7 +53,6 @@ import themythofcrawl.model.RoleResult;
 import themythofcrawl.model.RoleScopes;
 import themythofcrawl.ui.kit.Pill;
 import themythofcrawl.ui.kit.SearchField;
-import themythofcrawl.ui.kit.SegmentedToggle;
 import themythofcrawl.ui.kit.ThemedTable;
 import themythofcrawl.ui.theme.Theme;
 
@@ -108,10 +107,7 @@ final class ApiTab {
     private final UiHost.Viewer respViewer;
     private final JComboBox<String> pathEditor = new JComboBox<>();
     private JButton filterDropdownBtn;
-    private JButton focusBtn;
-    private JPanel focusBanner;
-    private JLabel focusLabel;
-    private SegmentedToggle focusScopeToggle;
+    final WorkBar work;
     private String focusPath;
     private boolean focusRecursive;
     private boolean expandedTabs = false;
@@ -164,7 +160,42 @@ final class ApiTab {
         toolbarHost.add(restoreStrip, BorderLayout.CENTER);
         toolbarHost.add(markStrip, BorderLayout.SOUTH);
         northWrap.add(toolbarHost, BorderLayout.NORTH);
-        northWrap.add(buildFocusBanner(), BorderLayout.SOUTH);
+        groupModel.setLook(tree.look());
+        work = new WorkBar(engine, tree, new WorkBar.Page() {
+            @Override
+            public List<String> picked() {
+                List<ApiGroup> rows = ui.source == tree ? List.of() : selectedGroups();
+                return rows.isEmpty() ? tree.selectedBranches() : rows.stream().map(ApiGroup::branch).distinct().toList();
+            }
+
+            @Override
+            public void colours(themythofcrawl.core.WorkScope scope) {
+                tree.setWork(scope);
+                groupModel.setWork(scope);
+                table.repaint();
+            }
+
+            @Override
+            public String only() {
+                return focusPath;
+            }
+
+            @Override
+            public boolean onlyWithSubs() {
+                return focusRecursive;
+            }
+
+            @Override
+            public void showOnly(String branch, boolean withSubs) {
+                setFocusBranch(branch, withSubs);
+            }
+
+            @Override
+            public void showEverything() {
+                clearFocusBranch();
+            }
+        });
+        northWrap.add(work.panel, BorderLayout.SOUTH);
         panel.add(northWrap, BorderLayout.NORTH);
 
         // left: branch tree + branch table (compact, no redundant bottom bar)
@@ -213,6 +244,7 @@ final class ApiTab {
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && !selecting) {
                 ui.useSource(table);
+                work.selectionChanged();
                 List<ApiGroup> sel = selectedGroups();
                 showGroup(sel.isEmpty() ? null : sel.get(0));
             }
@@ -924,21 +956,14 @@ final class ApiTab {
                 () -> toolsMenu().show(toolsRef[0], 0, toolsRef[0].getHeight()));
         toolsRef[0] = tools;
 
-        focusBtn = Ui.button("Tập trung", t -> Icons.focus(t.fg, 14), this::toggleFocusFromSelection);
-        themythofcrawl.ui.kit.RichHoverCard.install(focusBtn, new themythofcrawl.ui.kit.RichHoverCard.Spec(
-                "Chế độ Tập trung theo Nhánh",
-                "Chỉ hiển thị các API thuộc nhánh đang chọn để rà soát gọn gàng; bấm lại để quay về toàn bộ danh sách.",
-                null, t -> Icons.focus(t.info.text(), 14), t -> t.info,
-                () -> focusPath != null ? "Đang tập trung: " + focusPath : "Chế độ xem bình thường"));
-
         JButton[] compactToolsRef = new JButton[1];
         compactToolsDropdownBtn = Ui.dropdown("Thao tác", t -> Icons.withChevron(Icons.menu(t.fg, 13), t.fg),
-                "Menu tổng hợp: tùy chọn gửi, Chặn & gửi lại, Repeater, nhánh, tập trung, công cụ",
+                "Menu tổng hợp: tùy chọn gửi, Chặn & gửi lại, Repeater, nhánh, công cụ",
                 () -> buildCompactToolbarMenu().show(compactToolsRef[0], 0, compactToolsRef[0].getHeight()));
         compactToolsRef[0] = compactToolsDropdownBtn;
         compactToolsDropdownBtn.setVisible(false);
 
-        secondaryToolbarBtns = new java.awt.Component[] {sendMenu, actionMenuBtn, repMenu, branchBtn, focusBtn, tools};
+        secondaryToolbarBtns = new java.awt.Component[] {sendMenu, actionMenuBtn, repMenu, branchBtn, tools};
 
         search.setColumns(13);
         search.setToolTipText("Lọc nhanh bảng API theo #, method, path, nhánh, tag hoặc Excel STT (Ctrl+F)");
@@ -1011,7 +1036,7 @@ final class ApiTab {
                     refreshBar();
                 })));
         m.addSeparator();
-        m.add(Ui.item(focusPath != null ? "Thoát chế độ Tập trung (" + Hierarchy.leaf(focusPath) + ")" : "Bật chế độ Tập trung nhánh đang chọn",
+        m.add(Ui.item(focusPath != null ? "Hiện lại mọi nhánh" : "Chỉ hiện nhánh đang chọn",
                 Icons::focus, this::toggleFocusFromSelection));
         javax.swing.JMenu repSub = new javax.swing.JMenu("Burp Repeater");
         for (java.awt.Component c : repeaterMenu().getComponents()) {
@@ -1150,49 +1175,6 @@ final class ApiTab {
         return m;
     }
 
-    private JPanel buildFocusBanner() {
-        focusLabel = new JLabel("Tập trung");
-        focusLabel.setIcon(Icons.themed(t -> Icons.focus(t.accent.text(), 14)));
-        focusLabel.setIconTextGap(6);
-        focusScopeToggle = new SegmentedToggle(
-                new SegmentedToggle.Option("Chỉ nhánh này", "Chỉ hiện API nằm trực tiếp trong nhánh đang tập trung", t -> t.accent, null),
-                new SegmentedToggle.Option("Kèm nhánh con", "Hiện cả API trong các nhánh con bên dưới", t -> t.accent, null)
-        ).setFixedHeight(20).onChange(idx -> {
-            if (focusPath != null) {
-                setFocusBranch(focusPath, idx == 1);
-            }
-        });
-        JButton exitBtn = Ui.button("Thoát", t -> Icons.error(t.danger.text(), 12), this::clearFocusBranch);
-        exitBtn.setToolTipText("Thoát chế độ Tập trung, quay lại chế độ bình thường");
-        exitBtn.setPreferredSize(new Dimension(exitBtn.getPreferredSize().width, 20));
-
-        focusBanner = new JPanel(new BorderLayout(8, 0)) {
-            @Override
-            public void updateUI() {
-                super.updateUI();
-                Theme t = Theme.current();
-                setBackground(t.accent.fill());
-                setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(1, 0, 1, 0, t.accent.border()),
-                        BorderFactory.createEmptyBorder(1, 8, 1, 6)));
-                if (focusLabel != null) {
-                    focusLabel.setFont(t.smallBoldFont);
-                    focusLabel.setForeground(t.accent.text());
-                }
-            }
-        };
-        focusBanner.setOpaque(true);
-        focusBanner.setPreferredSize(new Dimension(0, 26));
-        focusBanner.add(focusLabel, BorderLayout.CENTER);
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 1));
-        right.setOpaque(false);
-        right.add(focusScopeToggle);
-        right.add(exitBtn);
-        focusBanner.add(right, BorderLayout.EAST);
-        focusBanner.setVisible(false);
-        return focusBanner;
-    }
-
     private void initFilterPills() {
         filterAll.setPadding(1, 6, 1, 6);
         filterAll.setToolTipText("Hiển thị tất cả API (bỏ lọc trạng thái)");
@@ -1298,7 +1280,13 @@ final class ApiTab {
     }
 
     // =================================================================== refresh
+    /** The colour strips of the table come from every branch, also while the tree on the left is not shown. */
+    private void colours() {
+        tree.look().colours(BranchTree.allBranches(engine, engine.groups()));
+    }
+
     void reloadAll() {
+        colours();
         groupModel.setAll(engine.groups());
         updateFilterStrip();
         updateResultSummary(currentGroup());
@@ -1310,6 +1298,7 @@ final class ApiTab {
     void apply(Changes.Batch b) {
         if (b.structure()) {
             List<ApiGroup> sel = selectedGroups();
+            colours();
             selecting = true;
             try {
                 groupModel.setAll(engine.groups());
@@ -1330,6 +1319,7 @@ final class ApiTab {
                 showGroup(null);
             }
         } else if (!b.added().isEmpty()) {
+            colours();
             groupModel.addAll(b.added());
             updateFilterStrip();
             treeStale = true;
@@ -1596,23 +1586,9 @@ final class ApiTab {
         focusRecursive = recursive;
         tree.setFocus(clean, recursive);
         groupModel.setBranchFilter(clean, !recursive);
-        if (focusLabel != null) {
-            focusLabel.setText("Tập trung: " + clean + (recursive ? "  (Kèm nhánh con)" : "  (Chỉ nhánh này)"));
-            focusLabel.setToolTipText("Đang cô lập hiển thị cho đường dẫn: " + clean);
-        }
-        if (focusScopeToggle != null) {
-            focusScopeToggle.setSelectedIndex(recursive ? 1 : 0, false);
-        }
-        if (focusBanner != null) {
-            focusBanner.setVisible(true);
-            focusBanner.revalidate();
-            focusBanner.repaint();
-        }
-        if (focusBtn != null) {
-            focusBtn.setText("Thoát Tập trung");
-        }
+        work.sync();
         updateFilterStrip();
-        ui.flash("Đang tập trung vào nhánh: " + clean + (recursive ? " (kèm nhánh con)" : " (chỉ nhánh này)"));
+        ui.flash("Chỉ hiện nhánh: " + clean + (recursive ? " (kèm nhánh con)" : " (không kèm nhánh con)"));
     }
 
     void clearFocusBranch() {
@@ -1627,12 +1603,7 @@ final class ApiTab {
         } else {
             groupModel.setBranchFilter(ui.selectedBranch(), false);
         }
-        if (focusBanner != null) {
-            focusBanner.setVisible(false);
-        }
-        if (focusBtn != null) {
-            focusBtn.setText("Tập trung");
-        }
+        work.sync();
         updateFilterStrip();
     }
 
@@ -1647,7 +1618,7 @@ final class ApiTab {
     private void toggleFocusFromSelection() {
         if (focusPath != null) {
             clearFocusBranch();
-            ui.flash("Đã thoát chế độ Tập trung — hiển thị lại toàn bộ cây");
+            ui.flash("Đang hiện mọi nhánh");
             return;
         }
         String target = ui.selectedBranch();
@@ -1680,7 +1651,7 @@ final class ApiTab {
                 parts.add("Làm ở " + engine.machineName(groupModel.machineFilter()));
             }
             if (focusPath != null) {
-                parts.add("Tập trung");
+                parts.add("Một nhánh");
             } else if (viewMode.getSelectedIndex() == 1) {
                 parts.add("Theo Nhánh");
             }
@@ -1843,6 +1814,7 @@ final class ApiTab {
             return;
         }
         ui.useSource(tree);
+        work.selectionChanged();
         if (tree.selectionCount() > 1) {
             ui.flash("Đang chọn " + tree.selectionCount() + " mục trong cây = " + tree.selectedGroups().size()
                     + " API (Ctrl / Shift + click để thêm bớt)");
@@ -1861,7 +1833,7 @@ final class ApiTab {
             }
             case FOLDER -> {
                 showHeldRequest(null);
-                String p = (String) n.payload;
+                String p = n.branch();
                 findSendBranch.setText("Gửi \"" + Text.shortPath("/" + Hierarchy.leaf(p), 19).substring(1) + "\" ("
                         + engine.groupsUnder(p).size() + " API)");
                 findSendBranch.setToolTipText("Gửi đệ quy toàn bộ nhánh: " + p);
@@ -2303,12 +2275,12 @@ final class ApiTab {
         m.add(Ui.item("Đẩy / Gửi Nhánh có chọn vai trò...", Icons::target, () -> ui.pushDialog(false, null, null)));
         m.addSeparator();
         if (focusPath != null) {
-            m.add(Ui.item("Thoát chế độ Tập trung (" + Hierarchy.leaf(focusPath) + ")", Icons::focus, this::clearFocusBranch));
+            m.add(Ui.item("Hiện lại mọi nhánh", Icons::focus, this::clearFocusBranch));
         } else {
             String selBranch = ui.selectedBranch();
             String label = selBranch == null || selBranch.isBlank()
-                    ? "Tập trung vào Nhánh Đích hiện tại"
-                    : "Tập trung vào nhánh \"" + Hierarchy.leaf(selBranch) + "\"";
+                    ? "Chỉ hiện nhánh đích hiện tại"
+                    : "Chỉ hiện nhánh \"" + Hierarchy.leaf(selBranch) + "\"";
             m.add(Ui.item(label, Icons::focus, this::toggleFocusFromSelection));
         }
         m.add(Ui.item("Đặt làm đích cho request mới", Icons::move, ui::destinationFromTree));

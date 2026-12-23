@@ -74,6 +74,14 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
         int totalW;
         int totalH;
+        /** V_16.15, branch trees: space above the row, not part of the work now, colour behind the text. */
+        int gapTop;
+        boolean dim;
+        Color under;
+        /** The names of a chain of only children, each with its place on the row (null = one name, {@code primaryText}). */
+        String[] parts;
+        int[] partX;
+        int[] partW;
         Color fill;
         Color edge;
         boolean dashedEdge;
@@ -171,6 +179,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             fill = null;
             edge = null;
             dashedEdge = false;
+            gapTop = 0;
+            under = null;
+            parts = null;
             grid = false;
             alignFrom = -1;
             roleCount = 0;
@@ -181,6 +192,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
     private final Engine engine;
     private NodeLayout active;
     private boolean activeSelected;
+    /** Which name of a chain was clicked; -1 = the row as a whole. */
+    private int activePart = -1;
+    private BranchColorPainter activeLook;
     private Theme activeTheme;
     private String currentText = "";
     private Icon currentIcon;
@@ -246,6 +260,20 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         return null;
     }
 
+    /** V_16.15: the branch whose name is under {@code relX} on a row that stands for a chain of branches; null elsewhere. */
+    String partAt(JTree tree, Node node, int relX) {
+        if (node.kind != Node.Kind.FOLDER || node.chain().size() < 2) {
+            return null;
+        }
+        NodeLayout nl = ensureLayout(tree, node, treeTheme(tree));
+        for (int i = 0; nl.parts != null && i < nl.parts.length; i++) {
+            if (relX >= nl.partX[i] && relX <= nl.partX[i] + nl.partW[i]) {
+                return node.chain().get(i);
+            }
+        }
+        return null;
+    }
+
     private static Theme treeTheme(JTree tree) {
         Color bg = tree != null && tree.getBackground() != null ? tree.getBackground() : UIManager.getColor("Tree.background");
         Color fgc = UIManager.getColor("Tree.textForeground") != null ? UIManager.getColor("Tree.textForeground")
@@ -259,6 +287,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         Theme th = treeTheme(tree);
         this.activeTheme = th;
         this.activeSelected = selected;
+        this.activeLook = BranchColorPainter.of(tree);
         if (!(value instanceof Node n)) {
             this.active = null;
             this.currentText = value == null ? "" : String.valueOf(value);
@@ -267,6 +296,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         }
         NodeLayout nl = ensureLayout(tree, n, th);
         this.active = nl;
+        this.activePart = selected && n.chain().size() > 1 && !n.branch().equals(n.payload) ? n.chain().indexOf(n.branch()) : -1;
         // V_12.8: the full path on hover (long names are shortened on the row)
         setToolTipText(n.kind == Node.Kind.FOLDER && n.payload instanceof String p ? p : null);
         this.currentText = nl.primaryText != null ? nl.primaryText : Icons.stripLeadingSymbol(n.label);
@@ -278,9 +308,11 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         int gen = Theme.generation();
         boolean grid = gridKind(n) && TreeColumns.enabled(tree);
         int est = grid ? TreeColumns.nodeX(tree, n.getLevel()) : 0;
+        BranchColorPainter look = BranchColorPainter.of(tree);
+        boolean dim = look != null && look.dimmed(n);
         if (n.renderCache instanceof NodeLayout cached && cached.theme == th && cached.gen == gen
                 && n.renderStamp == gen && cached.nodeLevel == n.level && !groupChanged(n, cached)
-                && cached.grid == grid && (!grid || (cached.colGen == TreeColumns.generation() && cached.estNodeX == est))) {
+                && cached.dim == dim && cached.grid == grid && (!grid || (cached.colGen == TreeColumns.generation() && cached.estNodeX == est))) {
             return cached;
         }
         NodeLayout nl = n.renderCache instanceof NodeLayout existing ? existing : new NodeLayout();
@@ -317,6 +349,8 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
     private void buildLayout(JTree tree, Node n, Theme th, NodeLayout nl, int gen) {
         nl.resetChips();
+        BranchColorPainter look = BranchColorPainter.of(tree);
+        nl.dim = look != null && look.dimmed(n);
         nl.theme = th;
         nl.gen = gen;
         nl.nodeLevel = n.level;
@@ -350,7 +384,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         int x = padL;
 
         switch (n.kind) {
-            case FOLDER, LOGBRANCH -> x = layoutFolder(n, th, nl, x, gap);
+            case FOLDER, LOGBRANCH -> x = layoutFolder(n, th, nl, x, gap, look);
             case ROOT -> x = layoutRoot(n, th, nl, x, gap);
             case APIS -> x = layoutApis(n, th, nl, x, gap);
             case CLUSTER -> x = layoutCluster(n, th, nl, x, gap);
@@ -367,6 +401,39 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
         nl.totalW = Math.max(th.scaled(40), x + padR);
         nl.totalH = rowH;
+        if (look != null) {
+            nl.gapTop = look.gap(th, n);
+            nl.totalH = look.height(th, n);
+            nl.under = n.kind == Node.Kind.FOLDER ? look.tint(th, n, nl.dim) : th.bg;
+            if (nl.dim) {
+                grey(th, nl, look.readable(th, th.muted, nl.under));
+            }
+        }
+    }
+
+    /** V_16.15: everything on the row in one quiet grey that can still be read; what it says stays the same. */
+    private static void grey(Theme th, NodeLayout nl, Color ink) {
+        nl.leadIcon = Icons.grayed(nl.leadIcon, th.bg);
+        nl.pinIcon = Icons.grayed(nl.pinIcon, th.bg);
+        nl.midIcon = Icons.grayed(nl.midIcon, th.bg);
+        nl.primaryColor = ink;
+        nl.statusColor = ink;
+        nl.tailColor = ink;
+        if (nl.fill != null) {
+            nl.fill = th.bg;
+            nl.edge = BranchColorPainter.greyLane(th);
+        }
+        for (int i = 0; i < nl.chipCount; i++) {
+            Chip c = nl.chips[i];
+            c.fill = th.bg;
+            c.border = BranchColorPainter.greyLane(th);
+            c.fg = th.muted;
+            c.icon = Icons.grayed(c.icon, th.bg);
+        }
+        Color square = Theme.mix(th.bg, th.fg, 0.26);
+        for (int i = 0; i < nl.roleCount; i++) {
+            nl.roleColors[i] = square;
+        }
     }
 
     private int addLeadIcon(NodeLayout nl, Icon ic, int x, int gapAfter) {
@@ -417,15 +484,16 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         return x + ch.w + gapAfter;
     }
 
-    private int layoutFolder(Node n, Theme th, NodeLayout nl, int x, int gap) {
+    private int layoutFolder(Node n, Theme th, NodeLayout nl, int x, int gap, BranchColorPainter look) {
         Icon lead;
-        if (engine != null && n.kind == Node.Kind.FOLDER && n.payload instanceof String path) {
-            NodeTypeCatalog.NodeType nt = engine.nodeTypeOf(path);
+        Theme.Token colour = look == null ? null : look.iconToken(th, n);
+        if (engine != null && n.kind == Node.Kind.FOLDER && n.payload instanceof String) {
+            NodeTypeCatalog.NodeType nt = engine.nodeTypeOf(n.chain().get(0));
             if (NodeTypeCatalog.DEFAULT_ID.equals(nt.id()) && nt.monogram().isEmpty() && nt.imagePath().isEmpty()
                     && "folder".equals(nt.iconKind())) {
-                lead = Icons.folder(th.level(n.depth).base(), 14);
+                lead = Icons.folder(colour != null ? colour.text() : th.level(n.firstLevel()).base(), 14);
             } else {
-                lead = Icons.nodeIcon(nt, th, 14);
+                lead = Icons.nodeIcon(nt, th, 14, colour);
             }
         } else {
             lead = Icons.folder(th.level(n.depth).base(), 14);
@@ -442,7 +510,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         }
 
         if (meta != null) {
-            x = addPrimary(nl, shortName(meta.name()), th.boldFont, th.fg, x, gap);
+            Font f = look != null && look.rowOf(n) != themythofcrawl.core.TreeSpacing.Row.BRANCH ? th.branchFont : th.boldFont;
+            x = n.kind == Node.Kind.FOLDER && n.chain().size() > 1 ? addChain(nl, n.chain(), f, th.fg, x, gap)
+                    : addPrimary(nl, shortName(meta.name()), f, th.fg, x, gap);
             // V_15.12: one quiet line of counts ("11 API · 6 chờ · 1 đã xóa"); only work that needs a look is a chip
             boolean hasVerdict = meta.verdictChip() != null && !meta.verdictChip().isEmpty() && !"-".equals(meta.verdictChip());
             boolean needsLook = hasVerdict && n.level.flagged();
@@ -462,6 +532,27 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         return x;
     }
 
+    /** V_16.15: a chain of only children on one row: "A > B > C", each name where it can be clicked on its own. */
+    private int addChain(NodeLayout nl, List<String> paths, Font f, Color c, int x, int gapAfter) {
+        FontMetrics fm = getFontMetrics(f);
+        int n = paths.size();
+        nl.parts = new String[n];
+        nl.partX = new int[n];
+        nl.partW = new int[n];
+        nl.primaryX = x;
+        int sep = fm.stringWidth(Hierarchy.SEP);
+        for (int i = 0; i < n; i++) {
+            nl.parts[i] = shortName(Hierarchy.leaf(paths.get(i)), n > 2 ? MAX_PART_CHARS : MAX_NAME_CHARS);
+            nl.partX[i] = x;
+            nl.partW[i] = fm.stringWidth(nl.parts[i]);
+            x += nl.partW[i] + (i + 1 < n ? sep : 0);
+        }
+        nl.primaryText = String.join(Hierarchy.SEP, nl.parts);
+        nl.primaryFont = f;
+        nl.primaryColor = c;
+        return x + gapAfter;
+    }
+
     /** V_15.12: the muted counts after a branch name: "11 API · 6 chờ · 1 đã xóa" (+ the verdict when all is fine). */
     static String folderTail(Node.FolderMeta meta, boolean withVerdict) {
         StringBuilder sb = new StringBuilder();
@@ -479,13 +570,19 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
     /** V_12.8: a branch name longer than this is shortened in the middle on the tree row. */
     static final int MAX_NAME_CHARS = 48;
+    /** The same for each name of a chain of three branches or more. */
+    static final int MAX_PART_CHARS = 30;
 
     static String shortName(String name) {
-        if (name == null || name.length() <= MAX_NAME_CHARS) {
+        return shortName(name, MAX_NAME_CHARS);
+    }
+
+    private static String shortName(String name, int max) {
+        if (name == null || name.length() <= max) {
             return name;
         }
-        int head = MAX_NAME_CHARS * 2 / 3;
-        int tail = MAX_NAME_CHARS - head - 3;
+        int head = max * 2 / 3;
+        int tail = max - head - 3;
         return name.substring(0, head) + "..." + name.substring(name.length() - tail);
     }
 
@@ -1190,8 +1287,17 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
                 return;
             }
 
-            Color fill = activeSelected ? th.selectionBg : nl.fill;
-            Color edge = activeSelected ? Theme.mix(th.selectionBg, th.fg, 0.3) : nl.edge;
+            // V_16.15: in a branch tree the decorator already painted the band of a picked row, across the whole tree;
+            // the row keeps its own colours on it
+            BranchColorPainter look = activeLook;
+            boolean inverted = activeSelected && look == null;
+            Color under = look == null ? null : activeSelected ? th.rowPick : nl.under;
+            if (nl.gapTop > 0) {
+                g2.translate(0, nl.gapTop);
+                h -= nl.gapTop;
+            }
+            Color fill = inverted ? th.selectionBg : activeSelected ? null : nl.fill;
+            Color edge = inverted ? Theme.mix(th.selectionBg, th.fg, 0.3) : nl.edge;
             if (fill != null) {
                 g2.setColor(fill);
                 g2.fillRect(0, 0, w - 1, h - 1);
@@ -1210,7 +1316,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
             // Tree-Table horizontal row border and vertical column cell separators
             g2.setColor(th.grid);
-            g2.drawLine(0, h - 1, w - 1, h - 1);
+            if (look == null) {
+                g2.drawLine(0, h - 1, w - 1, h - 1);
+            }
             int divPad = th.scaled(3);
             // V_7.0 grid rows: correct the estimated node x with the real painted x so columns line up exactly
             int shift = nl.grid && nl.alignFrom >= 0 && getParent() instanceof javax.swing.CellRendererPane
@@ -1226,28 +1334,31 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
                         g2.drawLine(cx, 2, cx, h - 3);
                     }
                 }
-            } else if (nl.monoPathLen > 0 && nl.monoPathX > divPad) {
-                g2.drawLine(nl.monoPathX - divPad, 2, nl.monoPathX - divPad, h - 3);
             }
-            if (nl.statusText != null && !nl.statusText.isEmpty() && nl.statusX > divPad) {
-                g2.drawLine(nl.statusX - divPad, 2, nl.statusX - divPad, h - 3);
-            }
-            if (nl.tailText != null && !nl.tailText.isEmpty() && nl.tailX > divPad) {
-                g2.drawLine(nl.tailX - divPad, 2, nl.tailX - divPad, h - 3);
-            }
-            if (nl.chipCount > 0 && nl.chips[0].x > divPad) {
-                g2.drawLine(nl.chips[0].x - divPad, 2, nl.chips[0].x - divPad, h - 3);
+            if (look == null) {
+                if (!nl.grid && nl.monoPathLen > 0 && nl.monoPathX > divPad) {
+                    g2.drawLine(nl.monoPathX - divPad, 2, nl.monoPathX - divPad, h - 3);
+                }
+                if (nl.statusText != null && !nl.statusText.isEmpty() && nl.statusX > divPad) {
+                    g2.drawLine(nl.statusX - divPad, 2, nl.statusX - divPad, h - 3);
+                }
+                if (nl.tailText != null && !nl.tailText.isEmpty() && nl.tailX > divPad) {
+                    g2.drawLine(nl.tailX - divPad, 2, nl.tailX - divPad, h - 3);
+                }
+                if (nl.chipCount > 0 && nl.chips[0].x > divPad) {
+                    g2.drawLine(nl.chips[0].x - divPad, 2, nl.chips[0].x - divPad, h - 3);
+                }
             }
 
             if (nl.leadIcon != null) {
                 nl.leadIcon.paintIcon(this, g2, nl.leadX, (h - nl.leadIcon.getIconHeight()) / 2);
             }
             if (nl.copyIcon != null) {
-                Icon cp = activeSelected ? Icons.copy(th.selectionFg) : nl.copyIcon;
+                Icon cp = inverted ? Icons.copy(th.selectionFg) : nl.copyIcon;
                 cp.paintIcon(this, g2, nl.copyX0, (h - cp.getIconHeight()) / 2);
             }
             if (nl.pinIcon != null) {
-                Icon pin = activeSelected ? Icons.pin(th.selectionFg, 12) : nl.pinIcon;
+                Icon pin = inverted ? Icons.pin(th.selectionFg, 12) : nl.pinIcon;
                 pin.paintIcon(this, g2, nl.pinX, (h - pin.getIconHeight()) / 2);
             }
             if (nl.midIcon != null) {
@@ -1258,16 +1369,22 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
                 g2.setFont(nl.primaryFont);
                 FontMetrics fm = g2.getFontMetrics(nl.primaryFont);
                 int ty = (h - fm.getHeight()) / 2 + fm.getAscent();
-                g2.setColor(activeSelected ? th.selectionFg : nl.primaryColor);
-                drawStringZeroAlloc(g2, nl.primaryText, nl.primaryX, ty);
+                Color c = inverted ? th.selectionFg : ink(th, nl.primaryColor, under);
+                if (nl.parts != null) {
+                    drawChain(g2, th, nl, fm, c, ty, under);
+                } else {
+                    g2.setColor(c);
+                    drawStringZeroAlloc(g2, nl.primaryText, nl.primaryX, ty);
+                }
             }
 
             if (nl.monoPathLen > 0) {
                 g2.setFont(nl.monoFont);
                 FontMetrics fm = g2.getFontMetrics(nl.monoFont);
                 int ty = (h - fm.getHeight()) / 2 + fm.getAscent();
-                Color baseCol = activeSelected ? th.selectionFg : th.fg;
-                Color mutedCol = activeSelected ? th.selectionFg : th.muted;
+                Color quiet = ink(th, th.muted, under);
+                Color baseCol = inverted ? th.selectionFg : nl.dim ? quiet : th.fg;
+                Color mutedCol = inverted ? th.selectionFg : quiet;
                 AuditRenderer.drawPathBuffer(g2, fm, nl.monoPath, nl.monoPathLen, -1,
                         nl.monoPathX + (nl.monoPathX >= af ? shift : 0), ty, baseCol, mutedCol);
             }
@@ -1276,7 +1393,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
                 g2.setFont(nl.statusFont);
                 FontMetrics fm = g2.getFontMetrics(nl.statusFont);
                 int ty = (h - fm.getHeight()) / 2 + fm.getAscent();
-                g2.setColor(activeSelected ? th.selectionFg : nl.statusColor);
+                g2.setColor(inverted ? th.selectionFg : ink(th, nl.statusColor, under));
                 drawStringZeroAlloc(g2, nl.statusText, nl.statusX + (nl.statusX >= af ? shift : 0), ty);
             }
 
@@ -1284,7 +1401,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
                 g2.setFont(nl.tailFont);
                 FontMetrics fm = g2.getFontMetrics(nl.tailFont);
                 int ty = (h - fm.getHeight()) / 2 + fm.getAscent();
-                g2.setColor(activeSelected ? th.selectionFg : nl.tailColor);
+                g2.setColor(inverted ? th.selectionFg : ink(th, nl.tailColor, under));
                 drawStringZeroAlloc(g2, nl.tailText, nl.tailX + (nl.tailX >= af ? shift : 0), ty);
             }
 
@@ -1296,7 +1413,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
                 for (int i = 0; i < nl.roleCount; i++) {
                     g2.setColor(nl.roleColors[i]);
                     g2.fillRect(rx, ry, sq, sq);
-                    if (activeSelected) {
+                    if (inverted) {
                         g2.setColor(th.selectionFg);
                         g2.drawRect(rx, ry, sq - 1, sq - 1);
                     }
@@ -1304,7 +1421,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
                 }
             }
 
-            int pillH = Math.max(th.scaled(15), h - th.scaled(7));
+            int pillH = look != null ? Math.min(th.scaled(19), h - th.scaled(5)) : Math.max(th.scaled(15), h - th.scaled(7));
             int pillY = (h - pillH) / 2;
             int ip = th.scaled(6);
             for (int i = 0; i < nl.chipCount; i++) {
@@ -1329,6 +1446,26 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             }
         } finally {
             g2.dispose();
+        }
+    }
+
+    /** A colour that can be read on the row; unchanged outside a branch tree. */
+    private Color ink(Theme th, Color c, Color under) {
+        return activeLook == null || under == null || c == null ? c : activeLook.readable(th, c, under);
+    }
+
+    private void drawChain(Graphics2D g2, Theme th, NodeLayout nl, FontMetrics fm, Color c, int ty, Color under) {
+        Color quiet = ink(th, th.muted, under);
+        for (int i = 0; i < nl.parts.length; i++) {
+            g2.setColor(activePart < 0 || activePart == i ? c : quiet);
+            g2.drawString(nl.parts[i], nl.partX[i], ty);
+            if (activePart == i) {
+                g2.fillRect(nl.partX[i], ty + Math.max(2, fm.getDescent() - 1), nl.partW[i], th.scaled(2));
+            }
+            if (i + 1 < nl.parts.length) {
+                g2.setColor(quiet);
+                g2.drawString(Hierarchy.SEP, nl.partX[i] + nl.partW[i], ty);
+            }
         }
     }
 

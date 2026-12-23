@@ -193,6 +193,59 @@ public final class Icons {
         };
     }
 
+    /** V_16.15: the same icon in greys, half faded into {@code under}: a row that is not part of the work right now. */
+    public static Icon grayed(Icon icon, Color under) {
+        return icon == null || icon instanceof Grayed ? icon : new Grayed(icon, under);
+    }
+
+    private static final class Grayed implements Icon {
+        private final Icon icon;
+        private final Color under;
+        private BufferedImage image;
+        private double scale;
+
+        Grayed(Icon icon, Color under) {
+            this.icon = icon;
+            this.under = under;
+        }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g;
+            double sc = Math.max(1, Math.abs(g2.getTransform().getScaleX()));
+            int w = getIconWidth();
+            int h = getIconHeight();
+            if (image == null || scale != sc) {
+                scale = sc;
+                image = new BufferedImage((int) Math.ceil(w * sc), (int) Math.ceil(h * sc), BufferedImage.TYPE_INT_ARGB);
+                Graphics2D i = image.createGraphics();
+                i.scale(sc, sc);
+                icon.paintIcon(c, i, 0, 0);
+                i.dispose();
+                boolean dark = Theme.isDark(under);
+                for (int py = 0; py < image.getHeight(); py++) {
+                    for (int px = 0; px < image.getWidth(); px++) {
+                        int v = image.getRGB(px, py);
+                        int lum = ((v >> 16 & 0xff) * 299 + (v >> 8 & 0xff) * 587 + (v & 0xff) * 114) / 1000;
+                        int soft = dark ? 90 + lum * 90 / 255 : 110 + lum * 110 / 255;
+                        image.setRGB(px, py, v & 0xff000000 | soft << 16 | soft << 8 | soft);
+                    }
+                }
+            }
+            g2.drawImage(image, x, y, w, h, null);
+        }
+
+        @Override
+        public int getIconWidth() {
+            return icon.getIconWidth();
+        }
+
+        @Override
+        public int getIconHeight() {
+            return icon.getIconHeight();
+        }
+    }
+
     // ------------------------------------------------------------------ core markers & status
     public static synchronized Icon dot(Color color, boolean square) {
         Color col = color != null ? color : Theme.current().dotNone;
@@ -1369,10 +1422,15 @@ public final class Icons {
 
     /** Resolves a NodeType's icon (embedded data-URI or file image, monogram 3 styles, or 42 vector icons). */
     public static Icon nodeIcon(NodeTypeCatalog.NodeType nt, Theme t, int size) {
+        return nodeIcon(nt, t, size, null);
+    }
+
+    /** V_16.15: the icon of a branch type in the colour of the branch's cluster ({@code colour} null = the type's own). */
+    public static Icon nodeIcon(NodeTypeCatalog.NodeType nt, Theme t, int size, Theme.Token colour) {
         if (nt == null) {
-            return folder(t.info.text(), size);
+            return folder((colour != null ? colour : t.info).text(), size);
         }
-        Theme.Token tok = tokenForNodeType(t, nt);
+        Theme.Token tok = colour != null ? colour : tokenForNodeType(t, nt);
         if ("image".equals(nt.iconKind()) && nt.imagePath() != null && !nt.imagePath().isBlank()) {
             Icon img = imageIcon(nt.imagePath(), size);
             if (img != null) {

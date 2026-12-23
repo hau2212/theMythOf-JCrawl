@@ -648,10 +648,39 @@ public final class ActionEngine {
         String family = family(path).toLowerCase(Locale.ROOT);
         Integer byFamily = resourceProducers.get(family);
         if (byFamily == null) {
-            byFamily = resourceProducers.entrySet().stream().filter(e -> e.getKey().startsWith("/") && template(e.getKey()).equalsIgnoreCase(family))
+            byFamily = resourceProducers.entrySet().stream().filter(e -> e.getKey().startsWith("/") && couldBe(e.getKey(), family)
+                    && template(e.getKey()).equalsIgnoreCase(family))
                     .map(Map.Entry::getValue).findFirst().orElse(null);
         }
         return byFamily != null ? byFamily : resourceProducers.get(resource(path));
+    }
+
+    /**
+     * V_16.15: false when the template of {@code path} can not be {@code template}: only whole pieces turn into variables, so
+     * every other piece has to be the same. Quick; {@link #template} (which asks about everything captured) is not.
+     */
+    static boolean couldBe(String path, String template) {
+        int a = 0, b = 0;
+        while (true) {
+            while (a < path.length() && path.charAt(a) == '/') {
+                a++;
+            }
+            while (b < template.length() && template.charAt(b) == '/') {
+                b++;
+            }
+            if (a >= path.length() || b >= template.length()) {
+                return a >= path.length() && b >= template.length();
+            }
+            int ae = path.indexOf('/', a), be = template.indexOf('/', b);
+            ae = ae < 0 ? path.length() : ae;
+            be = be < 0 ? template.length() : be;
+            String p = path.substring(a, ae), t = template.substring(b, be);
+            if (!p.equalsIgnoreCase(t) && t.indexOf('{') < 0 && t.indexOf('%') < 0 && p.indexOf('%') < 0 && p.indexOf(';') < 0) {
+                return false;
+            }
+            a = ae;
+            b = be;
+        }
     }
 
     public void registerProducer(String resource, int gid) {

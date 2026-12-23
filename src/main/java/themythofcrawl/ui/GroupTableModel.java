@@ -365,6 +365,32 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
         return g == null ? null : g.branchId();
     }
 
+    private BranchColorPainter look;
+    private themythofcrawl.core.WorkScope work;
+
+    /** V_16.15: rows take the colour of their feature cluster from the tree next to the table. */
+    void setLook(BranchColorPainter painter) {
+        look = painter;
+    }
+
+    /** V_16.15: rows outside these branches are grey; null = none. */
+    void setWork(themythofcrawl.core.WorkScope scope) {
+        work = scope;
+    }
+
+    @Override
+    public java.awt.Color stripeAt(themythofcrawl.ui.theme.Theme th, int r) {
+        ApiGroup g = at(r);
+        themythofcrawl.ui.theme.Theme.Token t = look == null || g == null ? null : look.tokenOf(th, g.branch());
+        return t == null ? null : t.base();
+    }
+
+    @Override
+    public boolean dimmedAt(int r) {
+        ApiGroup g = work == null ? null : at(r);
+        return g != null && !work.contains(g.branch()) && !BranchColorPainter.lively(g);
+    }
+
     @Override
     public Object getValueAt(int r, int c) {
         ApiGroup g = rows.get(r);

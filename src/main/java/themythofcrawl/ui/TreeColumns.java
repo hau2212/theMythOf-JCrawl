@@ -174,6 +174,10 @@ public final class TreeColumns {
         if (tree == null) {
             return;
         }
+        if (tree instanceof themythofcrawl.ui.kit.ThemedTree t) {
+            t.remeasure();
+            return;
+        }
         int h = tree.getRowHeight();
         if (h > 0) {
             tree.setRowHeight(h + 1);

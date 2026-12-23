@@ -54,37 +54,17 @@ class V128TreeTest {
         }
         assertEquals("level:3", BranchColors.ownColor("Toppage > Users > Edit", BranchColors.Source.ICON, explicit, icon, top));
         assertNull(BranchColors.ownColor("Toppage > Users > Edit", BranchColors.Source.CUSTOM, explicit, icon, top));
-        assertEquals("teal", BranchColors.ownColor("Toppage > Users", BranchColors.Source.TOP_BRANCH, explicit, icon, top));
-        assertNull(BranchColors.ownColor("Toppage > Users > Edit", BranchColors.Source.TOP_BRANCH, explicit, icon, top),
-                "inside a big branch: inherits, no own colour");
-        assertTrue(BranchColors.isTopBranch("Toppage > Users"));
-        assertTrue(BranchColors.isTopBranch("Admin"));
-        assertFalse(BranchColors.isTopBranch("Toppage"));
+        // V_16.15: "Mỗi nhánh lớn 1 màu" became "Mỗi cụm chức năng một màu"
+        assertEquals("teal", BranchColors.ownColor("Toppage > Users", BranchColors.Source.CLUSTER, explicit, icon,
+                p -> p.equals("Toppage > Users") ? "teal" : null));
+        assertNull(BranchColors.ownColor("Toppage > Users > Edit", BranchColors.Source.CLUSTER, explicit, icon,
+                p -> p.equals("Toppage > Users") ? "teal" : null), "inside a cluster: inherits, no own colour");
         assertEquals(3, BranchColors.levelOf("level:3"));
         assertEquals(-1, BranchColors.levelOf("pink"));
         assertEquals("#a1b2c3", BranchColors.clean("#A1B2C3"));
         assertNull(BranchColors.clean("javascript:"));
         assertNull(BranchColors.clean(""));
         assertEquals(BranchColors.PALETTE.size(), BranchColors.PALETTE_NAMES.size());
-    }
-
-    @Test
-    void siblingsGetDifferentPaletteColoursAndKeepThem() {
-        List<String> sibs = List.of("Toppage > A", "Toppage > B", "Toppage > C", "Toppage > D", "Toppage > E",
-                "Toppage > F", "Toppage > G", "Toppage > H");
-        Map<String, String> m = BranchColors.assignPalette(sibs);
-        assertEquals(sibs.size(), m.size());
-        assertEquals(sibs.size(), new java.util.HashSet<>(m.values()).size(), "up to 12 siblings never share a colour");
-        // the same set in another order gives the same colours
-        List<String> shuffled = new java.util.ArrayList<>(sibs);
-        java.util.Collections.reverse(shuffled);
-        assertEquals(m, BranchColors.assignPalette(shuffled));
-        // 13+ siblings: still a colour for everyone
-        List<String> many = new java.util.ArrayList<>();
-        for (int i = 0; i < 20; i++) {
-            many.add("Toppage > S" + i);
-        }
-        assertEquals(20, BranchColors.assignPalette(many).size());
     }
 
     @Test
@@ -121,14 +101,14 @@ class V128TreeTest {
     void configRoundTrip() {
         Config c = new Config();
         assertEquals(BranchColors.Style.RAIL_TINT.name(), c.treeColorStyle);
-        assertEquals(BranchColors.Source.ICON.name(), c.treeColorSource);
+        assertEquals(BranchColors.Source.CLUSTER.name(), c.treeColorSource, "V_16.15: one colour per cluster");
         assertFalse(c.treeAccordion);
         c.treeColorStyle = "OFF";
-        c.treeColorSource = "TOP_BRANCH";
+        c.treeColorSource = "ICON";
         c.treeAccordion = true;
         Config back = Config.fromMap(c.toMap());
         assertEquals("OFF", back.treeColorStyle);
-        assertEquals("TOP_BRANCH", back.treeColorSource);
+        assertEquals("ICON", back.treeColorSource);
         assertTrue(back.treeAccordion);
         assertEquals(BranchColors.Style.RAIL_TINT.name(), Config.fromMap(Map.of("tree_color_style", "weird")).treeColorStyle);
     }

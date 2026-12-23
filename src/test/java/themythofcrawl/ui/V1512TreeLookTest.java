@@ -33,11 +33,12 @@ class V1512TreeLookTest {
     }
 
     @Test
-    void bandIsStrongOnTheBranchLightOnItsApisAndKeepsTextReadable() {
+    void bandIsStrongOnTheClusterLighterBelowAndKeepsTextReadable() {
         assertTrue(BranchColorPainter.BRANCH_ROW > BranchColorPainter.SUB_BRANCH_ROW);
-        assertTrue(BranchColorPainter.SUB_BRANCH_ROW > BranchColorPainter.CHILD_ROW);
-        assertTrue(BranchColorPainter.CHILD_ROW > 0.05, "visible, not the old near-invisible tint");
-        assertEquals("Dải màu bên trái + tô ngang cả hàng", BranchColors.Style.RAIL_TINT.label);
+        // V_16.15: API rows are white, the third tint is for branches deeper in a cluster
+        assertTrue(BranchColorPainter.SUB_BRANCH_ROW > BranchColorPainter.DEEP_ROW);
+        assertTrue(BranchColorPainter.DEEP_ROW > 0.05, "visible, not the old near-invisible tint");
+        assertEquals("Vạch dọc và tô ngang dòng nhánh", BranchColors.Style.RAIL_TINT.label);
         Theme light = Theme.of(Color.WHITE, Color.BLACK);
         Theme dark = Theme.of(new Color(30, 31, 34), new Color(220, 220, 220));
         for (Theme th : List.of(light, dark)) {
@@ -45,8 +46,8 @@ class V1512TreeLookTest {
                 Color band = Theme.mix(th.bg, BranchColorPainter.token(th, key, 1).base(), BranchColorPainter.BRANCH_ROW);
                 double c = Theme.contrast(th.fg, band);
                 assertTrue(c >= 4.5, key + " branch row: text contrast " + c);
-                Color edge = Theme.mix(th.bg, BranchColorPainter.token(th, key, 1).base(), BranchColorPainter.EDGE);
-                assertNotEquals(band, edge, "the branch edge line is visible");
+                Color lane = Theme.mix(th.bg, BranchColorPainter.token(th, key, 1).base(), BranchColorPainter.SOFT_LANE);
+                assertNotEquals(band, lane, "the lane is visible next to the band");
             }
             for (int lv = 1; lv <= 4; lv++) {
                 Color band = Theme.mix(th.bg, th.level(lv).base(), BranchColorPainter.BRANCH_ROW);

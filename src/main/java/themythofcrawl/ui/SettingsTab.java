@@ -104,6 +104,14 @@ final class SettingsTab {
     /** V_12.8 tree: branch colours and "only the branch being viewed stays open". */
     private final JComboBox<String> treeColorStyleBox = new JComboBox<>();
     private final JComboBox<String> treeColorSourceBox = new JComboBox<>();
+    private final JComboBox<String> treeClusterBox = new JComboBox<>(new String[] {"Nhánh trên cùng", "Ngay dưới nhánh trên cùng",
+        "Cấp 3", "Cấp 4"});
+    private final JComboBox<String> treeSpacingBox = new JComboBox<>(java.util.Arrays.stream(themythofcrawl.core.TreeSpacing.values())
+            .map(s -> s.label).toArray(String[]::new));
+    private final JComboBox<String> treeWorkBox = new JComboBox<>(java.util.Arrays.stream(themythofcrawl.core.WorkScope.Mode.values())
+            .map(m -> m.label).toArray(String[]::new));
+    private final JCheckBox treeChainsChk = new JCheckBox("Viết chung một dòng các nhánh chỉ có đúng một nhánh con (A > B > C)");
+    private final JCheckBox treeApiRowChk = new JCheckBox("Gom API của nhánh vào một dòng riêng khi nhánh còn có nhánh con");
     private final JCheckBox treeAccordionChk = new JCheckBox("Chỉ mở nhánh đang xem (mở 1 nhánh thì đóng các nhánh bên cạnh)");
     private final JCheckBox autoDetectRefreshChk = new JCheckBox("Tự phát hiện API GET xuất hiện ngay sau hành động (<= 2.5s) & gợi ý tag Tải lại?");
     private final JComboBox<String> profile = new JComboBox<>();
@@ -308,8 +316,13 @@ final class SettingsTab {
                 adv(field("Font giao diện:", uiFontBox, Ui.muted("Be Vietnam Pro / IBM Plex"))),
                 adv(field("Font mã / URL:", monoFontBox, Ui.muted("JetBrains Mono"))),
                 field("Cỡ chữ:", fontScaleBox, Ui.muted("áp dụng ngay")),
-                field("Màu nhánh trên cây:", treeColorStyleBox, Ui.muted("mỗi nhánh 1 màu cho dễ nhìn")),
+                field("Khoảng cách dòng:", treeSpacingBox, Ui.muted("độ cao và khoảng hở của dòng nhánh, dòng API trên cây")),
+                field("Khi chọn một nhánh:", treeWorkBox, Ui.muted("để tập trung vào nhánh đang làm")),
+                field("Màu trên cây:", treeColorStyleBox, Ui.muted("vạch dọc theo từng cấp, dải ngang ở dòng nhánh")),
                 adv(field("Màu lấy từ:", treeColorSourceBox, Ui.muted("chuột phải nhánh > Màu nhánh để tự chọn"))),
+                adv(field("Cụm chức năng là:", treeClusterBox, Ui.muted("mỗi nhánh ở cấp này có một màu riêng"))),
+                adv(row(treeChainsChk)),
+                adv(row(treeApiRowChk)),
                 adv(row(treeAccordionChk)),
                 adv(row(animationsBox)),
                 field("Phiên bản:", diagVersion, null),
@@ -386,7 +399,7 @@ final class SettingsTab {
 
         for (JCheckBox b : new JCheckBox[] {scope, ignoreStatic, regexOn, options, dedup, dedupIds, dedupBranch, confirmNew, restore, dupNew,
             ghosts, autoDetectRefreshChk, sendOriginal, quietSend, heldViaProxy, heldPushDirect, holdActionProxyChk, number, branchInTab, targetOnly, targetPosition, targetPrefix, targetIds, positionCopy,
-            treeAccordionChk}) {
+            treeAccordionChk, treeChainsChk, treeApiRowChk}) {
             b.addActionListener(Ui.safe(e -> apply()));
             b.setOpaque(false);
         }
@@ -451,7 +464,7 @@ final class SettingsTab {
             }
         }));
         for (JComboBox<?> c : new JComboBox<?>[] {refreshPolicyBox, profile, actionModeBox, lock2xxStrategyBox, queryMode, copyFallback,
-            treeColorStyleBox, treeColorSourceBox}) {
+            treeColorStyleBox, treeColorSourceBox, treeClusterBox, treeSpacingBox, treeWorkBox}) {
             c.addActionListener(Ui.safe(e -> apply()));
         }
         regex.getDocument().addDocumentListener(new DocumentListener() {
@@ -602,6 +615,11 @@ final class SettingsTab {
             refreshPolicyBox.setSelectedIndex(c.refreshPolicy.ordinal());
             treeColorStyleBox.setSelectedIndex(themythofcrawl.core.BranchColors.Style.of(c.treeColorStyle).ordinal());
             treeColorSourceBox.setSelectedIndex(themythofcrawl.core.BranchColors.Source.of(c.treeColorSource).ordinal());
+            treeClusterBox.setSelectedIndex(c.treeClusterLevel - 1);
+            treeSpacingBox.setSelectedIndex(themythofcrawl.core.TreeSpacing.of(c.treeSpacing).ordinal());
+            treeWorkBox.setSelectedIndex(themythofcrawl.core.WorkScope.Mode.of(c.treeWorkMode).ordinal());
+            treeChainsChk.setSelected(c.treeChains);
+            treeApiRowChk.setSelected(c.treeApiRow);
             treeAccordionChk.setSelected(c.treeAccordion);
             autoDetectRefreshChk.setSelected(c.autoDetectRefresh);
             profile.setSelectedIndex(c.sendProfile.ordinal());
@@ -702,6 +720,11 @@ final class SettingsTab {
         c.refreshPolicy = Config.RefreshPolicy.values()[Math.max(0, refreshPolicyBox.getSelectedIndex())];
         c.treeColorStyle = themythofcrawl.core.BranchColors.Style.values()[Math.max(0, treeColorStyleBox.getSelectedIndex())].name();
         c.treeColorSource = themythofcrawl.core.BranchColors.Source.values()[Math.max(0, treeColorSourceBox.getSelectedIndex())].name();
+        c.treeClusterLevel = treeClusterBox.getSelectedIndex() + 1;
+        c.treeSpacing = themythofcrawl.core.TreeSpacing.values()[Math.max(0, treeSpacingBox.getSelectedIndex())].name();
+        c.treeWorkMode = themythofcrawl.core.WorkScope.Mode.values()[Math.max(0, treeWorkBox.getSelectedIndex())].name();
+        c.treeChains = treeChainsChk.isSelected();
+        c.treeApiRow = treeApiRowChk.isSelected();
         c.treeAccordion = treeAccordionChk.isSelected();
         c.autoDetectRefresh = autoDetectRefreshChk.isSelected();
         Config.SendProfile p = Config.SendProfile.values()[Math.max(0, profile.getSelectedIndex())];

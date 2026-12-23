@@ -2222,7 +2222,7 @@ public final class MainPanel {
                 case ROOT:
                     return new Scope(engine.groups(), "Tất cả API");
                 case FOLDER:
-                    return new Scope(engine.groupsUnder((String) n.payload), "Nhánh \"" + n.payload + "\"");
+                    return new Scope(engine.groupsUnder(n.branch()), "Nhánh \"" + n.branch() + "\"");
                 case APIS:
                     return new Scope(BranchTree.directGroups(n), "API trực tiếp của nhánh \"" + n.payload + "\"");
                 case CLUSTER: {
@@ -2777,7 +2777,7 @@ public final class MainPanel {
         treeTab.jumpTo(g, branchPath, focusOnBranch);
         String dest = g != null ? g.branch() : branchPath;
         if (!Text.blank(dest)) {
-            flash("Đã đi tới nhánh: " + dest + (focusOnBranch ? " (Đang Tập trung kèm nhánh con)" : ""));
+            flash("Đã đi tới nhánh: " + dest + (focusOnBranch ? " (chỉ hiện nhánh này)" : ""));
         }
     }
 

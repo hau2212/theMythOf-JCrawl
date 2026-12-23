@@ -148,7 +148,34 @@ public final class ApiMatch {
             JUNK = Pattern.compile("(?i)undefined|null|nan|none|\\[object object\\]|\\{\\w*\\}|:id|\\$\\{.*\\}|<\\w+>"),
             CHUNK = Pattern.compile("[A-Z]?[a-z]+|[A-Z]+|\\d+");
 
+    /**
+     * V_16.15: {@link #kind} and {@link #mask} look only at the value and are asked about the same few thousand values over
+     * and over (every capture, every row of a big site): remembered, up to a limit.
+     */
+    private static final int REMEMBERED = 60_000, REMEMBERED_LENGTH = 120;
+    private static final Map<String, Kind> KINDS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, java.util.Optional<String>> MASKS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static <T> T remembered(Map<String, T> of, String v, java.util.function.Function<String, T> work) {
+        if (v.length() > REMEMBERED_LENGTH) {
+            return work.apply(v);
+        }
+        T known = of.get(v);
+        if (known == null) {
+            known = work.apply(v);
+            if (of.size() >= REMEMBERED) {
+                of.clear();
+            }
+            of.put(v, known);
+        }
+        return known;
+    }
+
     public static Kind kind(String v) {
+        return remembered(KINDS, v, ApiMatch::kindOf);
+    }
+
+    private static Kind kindOf(String v) {
         if (v.isEmpty()) {
             return Kind.EMPTY;
         }
@@ -224,6 +251,10 @@ public final class ApiMatch {
 
     /** The segment with its certain ID replaced ("1042" -> "{id}", "1042.pdf", "Orders(1042)", "1042:cancel"), or null. */
     static String mask(String v) {
+        return remembered(MASKS, v, x -> java.util.Optional.ofNullable(maskOf(x))).orElse(null);
+    }
+
+    private static String maskOf(String v) {
         Matcher m = EXT.matcher(v);
         if (m.matches() && sure(kind(m.group(1)))) {        // first: 507f1f77bcf86cd799439011.rdf looks like one long key
             return mask(m.group(1)) + m.group(2);

@@ -28,6 +28,7 @@ public final class RoleStripRenderer extends JComponent implements TableCellRend
     private List<RoleResult> results = List.of();
     private ApiGroup group;
     private Color bg;
+    private boolean dim;
     private Theme theme;
 
     public RoleStripRenderer(GroupTableModel model) {
@@ -44,7 +45,8 @@ public final class RoleStripRenderer extends JComponent implements TableCellRend
         group = model.at(mr);
         results = group == null ? List.of() : group.results();
         AuditLevel lvl = group == null ? AuditLevel.NONE : Audit.display(group);
-        bg = selected ? th.selectionBg : th.rowBackground(lvl, Math.max(0, row));
+        dim = !selected && model.dimmedAt(mr);
+        bg = selected ? th.selectionBg : th.rowBackground(dim ? AuditLevel.NONE : lvl, Math.max(0, row));
         setToolTipText(tooltip());
         return this;
     }
@@ -93,7 +95,7 @@ public final class RoleStripRenderer extends JComponent implements TableCellRend
                     g2.drawString("+" + (results.size() - i), x, y + sq);
                     break;
                 }
-                g2.setColor(colorOf(th, group, results.get(i)));
+                g2.setColor(dim ? BranchColorPainter.greyLane(th) : colorOf(th, group, results.get(i)));
                 g2.fillRect(x, y, sq, sq);
                 x += sq + gap;
             }

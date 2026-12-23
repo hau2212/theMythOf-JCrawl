@@ -89,8 +89,15 @@ final class TwoMachines {
             return e.whileStill(() -> Clones.mergeReturn(dir, pack, pack.items().get(0), me, e.lineUp()), this::reopen);
         }
 
+        /** The files right after {@link #undo}, before the workspace is read again: reading it may work something out and save it. */
+        Map<String, String> undone;
+
         Clones.Undone undo() {
-            return e.whileStill(() -> Clones.undo(dir, me), this::reopen);
+            return e.whileStill(() -> {
+                Clones.Undone u = Clones.undo(dir, me);
+                undone = files(dir);
+                return u;
+            }, this::reopen);
         }
 
         Snapshot now() {

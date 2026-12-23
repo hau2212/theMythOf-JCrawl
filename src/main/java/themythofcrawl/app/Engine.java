@@ -675,7 +675,7 @@ public final class Engine {
                 sendExec.setMaximumPoolSize(c.threads);
             }
         }
-        if (old.showGhosts != c.showGhosts) {
+        if (!old.sameTree(c)) {
             changes.structure();
         }
         changes.status();
