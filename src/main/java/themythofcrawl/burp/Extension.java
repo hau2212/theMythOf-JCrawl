@@ -85,6 +85,11 @@ public final class Extension implements BurpExtension {
         workspaces.useRecentFile(Workspaces.defaultRecentFile());
         String projectId = projectId(api);
         String projectName = new MontoyaUiHost(api).projectName();
+        engine.setRescue(() -> {
+            String at = engine.workspaceLocation();
+            return workspaces.copyBeside(engine.savedOnDisk() ? java.nio.file.Path.of(at) : null,
+                    engine.savedOnDisk() ? engine.workspaceName() : projectName, "chưa lưu");
+        });
         try {
             FileStorage st = workspaces.start(projectId, projectName);
             engine.open(st);
@@ -102,7 +107,10 @@ public final class Extension implements BurpExtension {
             panel[0] = new MainPanel(engine, workspaces, new MontoyaUiHost(api), projectId);
             api.userInterface().registerSuiteTab(Text.EXT_NAME, panel[0].root());
             loadLine[0] = themythofcrawl.ui.Diagnostics.loadLogLine();
-            SwingUtilities.invokeLater(() -> panel[0].askAboutGuessedProject());
+            SwingUtilities.invokeLater(() -> {
+                panel[0].findCopies();
+                panel[0].askAboutGuessedProject();
+            });
         };
         try {
             SwingUtilities.invokeAndWait(build);

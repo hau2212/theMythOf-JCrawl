@@ -186,6 +186,89 @@ public final class Workspaces {
         }
     }
 
+    private FileStorage storage(Path dir, String name) {
+        return new FileStorage(dir, name).by(machine());
+    }
+
+    /** V_16.13: this computer, for "làm ở máy nào" and the list of what was saved. */
+    public Machine machine() {
+        return Machine.of(prefs);
+    }
+
+    public Machine renameMachine(String name) {
+        return Machine.rename(prefs, name);
+    }
+
+    /** V_16.13: the id of a workspace, the same on every computer it is copied to; made the first time it is needed. */
+    public static String idOf(Path dir) {
+        String id = metaValue(dir, "id");
+        if (id.isBlank()) {
+            byte[] b = new byte[9];
+            new java.security.SecureRandom().nextBytes(b);
+            id = java.util.HexFormat.of().formatHex(b);
+            setMeta(dir, "id", id);
+        }
+        return id;
+    }
+
+    /**
+     * V_16.13 (P2): an empty workspace beside {@code of} for a copy that could not be saved in it ("chưa lưu", "bản riêng").
+     * It says whose copy it is, so the project does not count it as one more web account. Goes to the usual workspace folder when
+     * the folder beside is not there any more.
+     */
+    public FileStorage copyBeside(Path of, String name, String label) {
+        String shown = name + " (" + label + " " + java.time.LocalDateTime.now().format(COPY_TIME) + ")";
+        Path parent = of == null ? null : of.toAbsolutePath().getParent();
+        String project = parent == null ? "Default" : parent.getFileName().toString();
+        Info i = of == null ? null : info(of);
+        if (i != null) {
+            project = i.project();
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("name", shown);
+        m.put("project", project);
+        m.put("created", Clock.stamp());
+        m.put("version", 2);
+        if (of != null) {
+            m.put(COPY_OF, of.toAbsolutePath().normalize().toString());
+        }
+        for (String k : List.of("account", "project_id")) {
+            String v = of == null ? "" : metaValue(of, k);
+            if (!v.isBlank()) {
+                m.put(k, v);
+            }
+        }
+        List<Path> places = new ArrayList<>();
+        if (parent != null && Files.isDirectory(parent)) {
+            places.add(parent);
+        }
+        places.add(base().resolve(safe(project)));
+        RuntimeException last = null;
+        for (Path place : places) {
+            Path dir = place.resolve(safe(shown));
+            for (int n = 2; Files.exists(dir); n++) {
+                dir = place.resolve(safe(shown) + " (" + n + ")");
+            }
+            try {
+                FileStorage.writeAtomic(dir.resolve(FileStorage.META), Json.pretty(m).getBytes(StandardCharsets.UTF_8));
+                return storage(dir, shown);
+            } catch (RuntimeException e) {
+                last = e;
+            }
+        }
+        throw last;
+    }
+
+    /** Meta key: the folder this workspace is a copy of ({@link #copyBeside}). */
+    public static final String COPY_OF = "copy_of";
+    private static final java.time.format.DateTimeFormatter COPY_TIME = java.time.format.DateTimeFormatter.ofPattern("dd-MM HH.mm.ss");
+
+    /** Copies of this workspace beside it that wait to be merged back or deleted. */
+    public static List<Info> copiesOf(Path dir) {
+        String me = dir.toAbsolutePath().normalize().toString();
+        return inProject(dir.toAbsolutePath().getParent()).stream().filter(i -> metaValue(i.dir(), COPY_OF).equals(me)).toList();
+    }
+
     public FileStorage create(String projectName, String name) {
         Path dir = base().resolve(safe(projectName)).resolve(safe(name));
         int n = 2;
@@ -198,7 +281,7 @@ public final class Workspaces {
         m.put("created", Clock.stamp());
         m.put("version", 2);
         FileStorage.writeAtomic(dir.resolve(FileStorage.META), Json.pretty(m).getBytes(StandardCharsets.UTF_8));
-        return new FileStorage(dir, name);
+        return storage(dir, name);
     }
 
     /**
@@ -224,7 +307,7 @@ public final class Workspaces {
         m.put("parent", parentDir.toAbsolutePath().toString());
         m.put("account", account);
         FileStorage.writeAtomic(dir.resolve(FileStorage.META), Json.pretty(m).getBytes(StandardCharsets.UTF_8));
-        FileStorage st = new FileStorage(dir, account);
+        FileStorage st = storage(dir, account);
         if (templateState != null) {
             st.saveState(templateState);
         }
@@ -271,7 +354,7 @@ public final class Workspaces {
         if (i == null) {
             throw new IllegalArgumentException("Không phải thư mục workspace: " + dir);
         }
-        return new FileStorage(dir, i.name());
+        return storage(dir, i.name());
     }
 
     public void delete(Path dir) {
@@ -352,7 +435,7 @@ public final class Workspaces {
         m.put("created", Clock.stamp());
         m.put("version", 2);
         FileStorage.writeAtomic(dir.resolve(FileStorage.META), Json.pretty(m).getBytes(StandardCharsets.UTF_8));
-        return new FileStorage(dir, name);
+        return storage(dir, name);
     }
 
     /** Every workspace directly inside a project folder. */

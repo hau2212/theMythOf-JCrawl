@@ -673,6 +673,31 @@ public final class MainPanel {
         right.put(web.port() > 0 ? "Bản web (beta): đang chạy" : "Mở bản web (beta)", this::openWeb);
         right.put(Diagnostics.VERSION, () -> selectTab(log.panel));
         shell.setStatus(left, right);
+        syncSaveAlert();
+    }
+
+    /** V_16.13 (P2): copies of the open workspace that wait beside it (read off the EDT when it is opened). */
+    volatile List<Workspaces.Info> unmergedCopies = List.of();
+    /** The notes the user closed with "Đã hiểu". */
+    List<String> notesSeen = List.of();
+    private themythofcrawl.app.SaveHold holdShown;
+
+    private void syncSaveAlert() {
+        String mark = SaveHoldDialog.mark(engine);
+        if (mark != null) {
+            shell.setAlert(mark, true, () -> SaveHoldDialog.open(this));
+        } else {
+            List<String> notes = SaveHoldDialog.notes(this);
+            boolean show = !notes.isEmpty() && !notes.equals(notesSeen);
+            shell.setAlert(show ? "Lưu ý khi mở workspace (" + notes.size() + ")" : null, false, () -> SaveHoldDialog.openNotes(this));
+        }
+        themythofcrawl.app.SaveHold h = engine.saveHold();
+        if (h == null) {
+            holdShown = null;
+        } else if (h != holdShown && root.isShowing()) {
+            holdShown = h;                                   // once by itself, then only from the status bar
+            javax.swing.SwingUtilities.invokeLater(() -> SaveHoldDialog.open(this));
+        }
     }
 
     public void dispose() {
@@ -1914,7 +1939,13 @@ public final class MainPanel {
 
     private void openWorkspace(FileStorage st) {
         engine.open(st);
+        workspaceOpened(st);
+    }
+
+    /** Everything around the engine follows the workspace it has just opened. */
+    void workspaceOpened(FileStorage st) {
         workspaces.remember(projectId, st);
+        findCopies();
         java.nio.file.Path pd = themythofcrawl.project.ProjectStore.projectDirOf(st.dir());
         workspaces.rememberProject(pd);
         if (uiPrefs != null) {
@@ -1926,6 +1957,21 @@ public final class MainPanel {
         tick(true);
         flash("Đang dùng workspace " + st.name() + " (" + engine.groups().size() + " API)"
                 + (engine.referenceLabel() != null ? " · so với tài khoản " + engine.referenceLabel() : ""));
+    }
+
+    /** Looks for copies left beside the open workspace ("chưa lưu", "bản riêng"), off the EDT. */
+    public void findCopies() {
+        unmergedCopies = List.of();
+        if (!engine.savedOnDisk()) {
+            return;
+        }
+        java.nio.file.Path dir = java.nio.file.Path.of(engine.workspaceLocation());
+        background("find-copies", () -> Workspaces.copiesOf(dir), found -> {
+            if (engine.savedOnDisk() && java.nio.file.Path.of(engine.workspaceLocation()).equals(dir)) {
+                unmergedCopies = found;
+                syncStatusBar();
+            }
+        });
     }
 
     /** V_11.4: open the workspace in this folder (after joining a project / moving it to OneDrive). */

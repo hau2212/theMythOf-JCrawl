@@ -77,12 +77,12 @@ public class V1613KeepOkTest {
         }
     }
 
-    static byte[] resp(int status, String body) {
+    public static byte[] resp(int status, String body) {
         return ("HTTP/1.1 " + status + " X\r\nContent-Type: application/json\r\nContent-Length: " + body.length() + "\r\n\r\n" + body)
                 .getBytes(StandardCharsets.ISO_8859_1);
     }
 
-    static byte[] req(String method, String path) {
+    public static byte[] req(String method, String path) {
         return (method + " " + path + " HTTP/1.1\r\nHost: api.example.test\r\nAuthorization: Bearer CRAWL\r\n\r\n")
                 .getBytes(StandardCharsets.ISO_8859_1);
     }

@@ -339,6 +339,58 @@ public final class UiPreview {
             }
             System.exit(0);
         }
+        if ("savehold".equals(only)) {
+            // V_16.13 (P2): saving on hold, each reason, and the notes after opening
+            java.nio.file.Path base = java.nio.file.Files.createTempDirectory("jcrawl-hold");
+            Workspaces hw = ui[0].workspaces;
+            hw.setRoot(base);
+            for (int k = 0; k < 3; k++) {
+                themythofcrawl.store.FileStorage st = hw.create("Cong DVC", "admin" + k);
+                e.copyTo(st);
+                e.open(st);
+                e.flush();
+                java.nio.file.Path dir = st.dir();
+                if (k == 0) {
+                    java.nio.file.Files.writeString(dir.resolve("state.json"), java.nio.file.Files.readString(dir.resolve("state.json")) + " ");
+                } else if (k == 1) {
+                    java.nio.file.Files.move(dir, base.resolve("di-roi"));
+                } else {
+                    for (String f : List.of("state.json", "state.1.json", "state.2.json", "state.3.json")) {
+                        java.nio.file.Files.writeString(dir.resolve(f), "{");
+                    }
+                    e.open(hw.open(dir));
+                }
+                e.setBranchColor("Toppage", k % 2 == 0 ? "#2563eb" : "#16a34a");
+                e.flush();
+                SwingUtilities.invokeAndWait(() -> ui[0].tick(true));
+                Thread.sleep(1200);
+                for (java.awt.Window w : java.awt.Window.getWindows()) {
+                    if (w instanceof javax.swing.JDialog d && d.isVisible()) {
+                        shotWindow(d, out.resolve("savehold_" + k + ".png").toFile());
+                        SwingUtilities.invokeAndWait(d::dispose);
+                    }
+                }
+                if (k == 0) {
+                    shot(fr[0], out.resolve("savehold_bar.png").toFile());
+                }
+            }
+            e.resumeSaving();
+            e.setBranchColor("Toppage", "#9333ea");
+            e.flush();
+            java.nio.file.Files.delete(java.nio.file.Path.of(e.workspaceLocation()).resolve("state.json"));
+            e.open(hw.open(java.nio.file.Path.of(e.workspaceLocation())));
+            SwingUtilities.invokeAndWait(() -> {
+                ui[0].tick(true);
+                SaveHoldDialog.openNotes(ui[0]);
+            });
+            Thread.sleep(800);
+            for (java.awt.Window w : java.awt.Window.getWindows()) {
+                if (w instanceof javax.swing.JDialog d && d.isVisible() && d.getTitle().startsWith("Lưu ý")) {
+                    shotWindow(d, out.resolve("savehold_notes.png").toFile());
+                }
+            }
+            System.exit(0);
+        }
         if ("selfcheck".equals(only)) {
             // V_16.12 Tự kiểm tra window on the preview data (not in Burp, so the Burp line is "Cần xem")
             SwingUtilities.invokeLater(() -> SelfCheckDialog.open(ui[0]));

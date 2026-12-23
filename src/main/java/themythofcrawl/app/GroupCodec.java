@@ -80,6 +80,36 @@ public final class GroupCodec {
         return r.original() ? "orig.sent.resp" : "r" + r.id() + ".resp";
     }
 
+    /** Every message of an API with the name of its file (what {@link #toJson} says is there). */
+    public static Map<String, Blob> files(ApiGroup g) {
+        Map<String, Blob> m = new LinkedHashMap<>();
+        m.put(ORIG_REQ, g.origRequest());
+        Exchange ok = g.firstOk();
+        m.put(ORIG_RESP, ok != null && !g.firstOkOwnFiles() ? ok.response() : g.origResponse());
+        if (ok != null && g.firstOkOwnFiles()) {
+            m.put(OK_REQ, ok.request());
+            m.put(OK_RESP, ok.response());
+        }
+        Exchange now = g.ownExchange();
+        if (now != null && now.request() != g.origRequest()) {
+            m.put(PAIR_REQ, now.request());
+        }
+        for (ApiVersion v : g.versions()) {
+            m.put(versionReq(v.id()), v.exchange().request());
+            m.put(versionResp(v.id()), v.exchange().response());
+        }
+        m.put(CAPTURED_REQ, g.capturedRequest());
+        List<RoleResult> all = new ArrayList<>(g.results());
+        all.add(0, g.origResult());
+        for (RoleResult r : all) {
+            m.put(reqName(r), r.customRequest());
+            m.put(sentReqName(r), r.sentRequest());
+            m.put(respName(r), r.responseBlob());
+        }
+        m.values().removeIf(java.util.Objects::isNull);
+        return m;
+    }
+
     static Map<String, Object> result(RoleResult r) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", r.id());

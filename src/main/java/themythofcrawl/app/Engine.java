@@ -165,8 +165,8 @@ public final class Engine {
     private volatile Role originalProfile = new Role(Role.ORIGINAL_PROFILE_NAME, false, List.of());
     private volatile List<BranchRule> branchRules = List.of();
     private volatile TargetList targets;
-    private final HitLog hits = new HitLog();
-    private final PlacementBook book = new PlacementBook();
+    final HitLog hits = new HitLog();
+    final PlacementBook book = new PlacementBook();
 
     // ---- workspace state (guarded by this)
     Storage storage = new MemoryStorage();
@@ -179,9 +179,9 @@ public final class Engine {
     private final java.util.Deque<RecentAction> recentActions = new java.util.ArrayDeque<>();
     private int activeBranchId = 1;
     private int nextBranchId = 2;
-    private int nextGid = 1;
-    private final LinkedHashMap<Integer, ApiGroup> groups = new LinkedHashMap<>();
-    private final LinkedHashMap<Integer, ApiGroup> hidden = new LinkedHashMap<>();
+    int nextGid = 1;
+    final LinkedHashMap<Integer, ApiGroup> groups = new LinkedHashMap<>();
+    final LinkedHashMap<Integer, ApiGroup> hidden = new LinkedHashMap<>();
     private final Map<String, List<ApiGroup>> copies = new HashMap<>();
     private final Set<String> seenKeys = new HashSet<>();
     /** V_10.4: user path patterns "GET /api/a/b/{id}": requests matching one are the same API (IDs may be words). */
@@ -198,9 +198,11 @@ public final class Engine {
     private volatile List<ApiGroup> snapshot = List.of();
     private int skipped;
     private String lastSkip = "";
-    private final Set<ApiGroup> dirtyGroups = new LinkedHashSet<>();
-    private final Set<Integer> deletedGids = new HashSet<>();
-    private boolean stateDirty;
+    final Set<ApiGroup> dirtyGroups = new LinkedHashSet<>();
+    final Set<Integer> deletedGids = new HashSet<>();
+    /** V_16.13 (P2): when and where the workspace is written lives in {@link Saver}. */
+    private final Saver saver = new Saver(this);
+    boolean stateDirty;
     volatile boolean closed;
 
     public Engine(Bridge bridge, Prefs prefs, RoleRequestBuilder builder) {
@@ -256,7 +258,7 @@ public final class Engine {
                 }, line -> log(line, null), System::currentTimeMillis, Math::random);
         branches.add(new Branch(1, Hierarchy.DEFAULT_PATH, null));
         proxyQueue.addListener(changes::structure);
-        scheduler.scheduleWithFixedDelay(this::flushQuietly, 2, 2, TimeUnit.SECONDS);
+        scheduler.scheduleWithFixedDelay(saver::flushQuietly, 2, 2, TimeUnit.SECONDS);
     }
 
     private volatile ActionEngine.ActionMode lastActiveQuickMode = ActionEngine.ActionMode.INTERCEPT_WAIT;
@@ -1358,6 +1360,7 @@ public final class Engine {
         }
         m.put("next_gid", 1);
         m.put("next_cluster_id", 1);
+        m.remove("save");
         return Json.write(m);
     }
 
@@ -1534,7 +1537,7 @@ public final class Engine {
         snapshot = List.copyOf(groups.values());
     }
 
-    private synchronized List<ApiGroup> allGroups() {
+    synchronized List<ApiGroup> allGroups() {
         List<ApiGroup> out = new ArrayList<>(groups.values());
         out.addAll(hidden.values());
         return out;
@@ -2386,11 +2389,7 @@ public final class Engine {
         filed[0] = feat;
         List<RoleScopes.Indexed> eff = RoleScopes.effective(roles.all(), feat.name(), branchRules, null);
 
-        int gid;
-        synchronized (this) {
-            gid = nextGid++;
-            stateDirty = true;
-        }
+        int gid = saver.newGid();
         Blob req = storage.put(gid, GroupCodec.ORIG_REQ, m.request());
         Blob resp = m.response() != null ? storage.put(gid, GroupCodec.ORIG_RESP, m.response()) : null;
         ApiGroup g = new ApiGroup(gid, svc, method, path, url, source, feat.id(), feat.name(), req, resp, Clock.hms(),
@@ -3699,6 +3698,10 @@ public final class Engine {
                     }
                 }
             }
+            if (!saver.alive(g)) {
+                // its number may belong to another API (or another workspace) now: nothing of it may be written
+                throw new IllegalStateException("API đã bị xóa hoặc đã mở workspace khác");
+            }
             r.setElapsedMs(sent.elapsedMs() > 0 ? sent.elapsedMs() : System.currentTimeMillis() - started);
             r.incSent();
             // V_8.2: keep what was REALLY sent when it differs from the built request (ID swapped, unique refresh...),
@@ -4616,36 +4619,55 @@ public final class Engine {
         return storage.location();
     }
 
-    /** Save what changed (API documents, workspace state). Runs every 2 s and on close. */
-    public void flush() {
-        List<ApiGroup> dirty;
-        List<Integer> deleted;
-        String state = null;
-        Storage st;
-        synchronized (this) {
-            st = storage;
-            dirty = new ArrayList<>(dirtyGroups);
-            dirtyGroups.clear();
-            deleted = new ArrayList<>(deletedGids);
-            deletedGids.clear();
-            if (stateDirty || book.dirty() || hits.dirty()) {
-                state = stateJson();
-                stateDirty = false;
-            }
-        }
-        for (int gid : deleted) {
-            st.deleteGroup(gid);
-        }
-        if (!dirty.isEmpty()) {
-            st.saveGroups(dirty, GroupCodec::toJson);
-        }
-        if (state != null) {
-            st.saveState(state);
-        }
+    /** Save what changed. False = saving is on hold; throws when it failed (it is tried again). See {@link Saver#flush}. */
+    public boolean flush() {
+        return saver.flush();
+    }
+
+    /** V_16.13 (P2): why nothing is being written, or null. */
+    public SaveHold saveHold() {
+        return saver.saveHold();
+    }
+
+    /** The last save failed (disk full, no permission...): tried again every 2 s. Null = fine. */
+    public String saveError() {
+        return saver.saveError();
+    }
+
+    /** What went wrong while opening this workspace, for the user; empty = nothing. */
+    public List<String> openNotes() {
+        return saver.openNotes();
+    }
+
+    /** False = this workspace is only in memory. */
+    public boolean savedOnDisk() {
+        return saver.savedOnDisk();
+    }
+
+    public boolean unsaved() {
+        return saver.unsaved();
+    }
+
+    /** See {@link Saver#setRescue}. */
+    public void setRescue(java.util.function.Supplier<Storage> target) {
+        saver.setRescue(target);
+    }
+
+    /** See {@link Saver#resumeSaving}. */
+    public boolean resumeSaving() {
+        return saver.resumeSaving();
+    }
+
+    /** See {@link Saver#copyTo}. */
+    public void copyTo(Storage target) {
+        saver.copyTo(target);
     }
 
     /** Append the activity log to the open workspace folder (on close / workspace switch / export). */
     public void persistActivity() {
+        if (saver.saveHold() != null) {
+            return;   // V_16.13: nothing goes into the folder while saving is on hold
+        }
         try {
             Storage st;
             synchronized (this) {
@@ -4660,17 +4682,12 @@ public final class Engine {
         }
     }
 
-    private void flushQuietly() {
-        try {
-            flush();
-        } catch (RuntimeException e) {
-            bridge.err(Text.EXT_NAME + ": không lưu được workspace: " + e);
-        }
-    }
-
-    private String stateJson() {
+    String stateJson() {
+        // writing them down clears their own marks: whoever asked may not be saving, so the next save must still see them
+        stateDirty |= book.dirty() || hits.dirty();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("version", 3);
+        m.put("save", saver.saveNo());
         List<Object> bs = new ArrayList<>();
         for (Branch b : branches) {
             bs.add(Map.of("id", b.id(), "name", b.name(), "created", b.created()));
@@ -4705,26 +4722,52 @@ public final class Engine {
     }
 
     /** Close the current workspace (saving it) and open another one. */
-    @SuppressWarnings("unchecked")
     public void open(Storage next) {
+        saver.betweenCaptures(() -> openNow(next));
+    }
+
+    /** See {@link Saver#moveTo}. */
+    public void moveTo(Storage target) {
+        saver.moveTo(target);
+    }
+
+    void openNow(Storage next) {
         cancelPending("Đổi workspace");
-        flushQuietly();
+        synchronized (saver.lock) {
+            openLocked(next);
+        }
+        if (saver.saveHold() == null) {
+            saver.verify(next, next.stateNotes().isEmpty() ? saver.saveNo() : 0);   // an older copy was used: said already
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void openLocked(Storage next) {
+        saver.flushQuietly();
+        List<String> notes = new ArrayList<>();
+        String rescued = saver.rescue();
+        if (rescued != null) {
+            notes.add(rescued);
+        }
         persistActivity();
+        themythofcrawl.core.ActivityLog.persistTo(null);     // the lines left belong to the workspace being closed
         Map<String, Object> m;
+        SaveHold broken = null;
         try {
-            String raw = next.loadState();
-            m = raw == null || raw.isBlank() ? Map.of() : Json.parseObject(raw);
+            m = next.readState();
+            notes.addAll(next.stateNotes());
         } catch (RuntimeException e) {
-            m = Map.of();
-            bridge.err(Text.EXT_NAME + ": state.json bị lỗi, bắt đầu workspace trống: " + e);
+            m = null;
+            broken = new SaveHold(SaveHold.Kind.UNREADABLE, e.getMessage() == null ? e.toString() : e.getMessage());
+            bridge.err(Text.EXT_NAME + ": không đọc được state.json: " + e);
         }
         TargetList t = null;
-        String tj = Json.str(m, "targets", null);
+        String tj = m == null ? null : Json.str(m, "targets", null);
         if (tj != null) {
             try {
                 t = TargetList.fromJson(tj);
-            } catch (RuntimeException ignored) {
-                // list dropped, APIs kept
+            } catch (RuntimeException e) {
+                notes.add("Danh sách Excel chuẩn trong workspace bị lỗi, không đọc được: nạp lại file Excel chuẩn.");
             }
         }
         Map<Integer, TargetEntry> byRow = new HashMap<>();
@@ -4734,18 +4777,19 @@ public final class Engine {
             }
         }
         List<ApiGroup> loaded = new ArrayList<>();
-        for (String doc : next.loadGroupDocs()) {
-            try {
-                loaded.add(GroupCodec.fromJson(doc, next, byRow::get));
-            } catch (RuntimeException e) {
-                bridge.err(Text.EXT_NAME + ": bỏ qua 1 API hỏng trong workspace: " + e);
-            }
+        for (String bad : next.loadGroups(doc -> loaded.add(GroupCodec.fromJson(doc, next, byRow::get)))) {
+            notes.add(bad);
+            bridge.err(Text.EXT_NAME + ": " + bad);
         }
         loaded.sort(Comparator.comparingInt(ApiGroup::gid));
+        if (m == null) {
+            m = StateRebuild.from(loaded);
+        }
         Storage old;
         synchronized (this) {
             old = storage;
             storage = next;
+            saver.opened(Json.num(m, "save", 0), notes);
             themythofcrawl.core.ActivityLog.add(themythofcrawl.core.ActivityLog.Kind.ENGINE, "Mở workspace: " + next.name(), "");
             groups.clear();
             hidden.clear();
@@ -4770,7 +4814,7 @@ public final class Engine {
             }
             activeBranchId = (int) Json.num(m, "active_branch", branches.get(0).id());
             nextBranchId = (int) Json.num(m, "next_branch", branches.stream().mapToInt(Branch::id).max().orElse(1) + 1);
-            int maxGid = loaded.stream().mapToInt(ApiGroup::gid).max().orElse(0);
+            int maxGid = Math.max(next.highestNumber(), loaded.stream().mapToInt(ApiGroup::gid).max().orElse(0));
             nextGid = Math.max((int) Json.num(m, "next_gid", 1), maxGid + 1);
             for (Object o : Json.list(m, "recent_dest")) {
                 recentDest.add(String.valueOf(o));
@@ -4841,6 +4885,23 @@ public final class Engine {
         regroup();
         if (old != next) {
             old.close();
+        }
+        SaveHold first = next.attach();
+        if (broken != null || first != null) {
+            saver.hold(next, broken != null ? broken : first);
+        }
+        Set<Integer> again = next.outdated();
+        if (!again.isEmpty()) {
+            synchronized (this) {
+                for (ApiGroup g : loaded) {
+                    if (again.contains(g.gid())) {
+                        dirtyGroups.add(g);
+                    }
+                }
+            }
+        }
+        for (String n : notes) {
+            log(n, null);
         }
         changes.structure();
         log("Đang dùng workspace " + next.name() + " (" + loaded.size() + " API) - " + next.location(), null);
@@ -4923,7 +4984,9 @@ public final class Engine {
         sendExec.shutdownNow();
         scheduler.shutdownNow();
         awaitStopped(4_000L, scheduler, captureExec, sendExec);
-        flushQuietly();
+        saver.stop();
+        saver.flushQuietly();
+        saver.rescue();
         persistActivity();
         synchronized (this) {
             storage.close();

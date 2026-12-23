@@ -353,6 +353,9 @@ public final class ProjectData {
                 fam.add(i);
             }
         }
+        // V_16.13: a copy made because the workspace could not be saved is not one more web account
+        fam.removeIf(i -> !Workspaces.metaValue(i.dir(), Workspaces.COPY_OF).isEmpty()
+                && !i.dir().toAbsolutePath().normalize().equals(anyWorkspace.toAbsolutePath().normalize()));
         Set<String> used = new LinkedHashSet<>();
         for (Workspaces.Info i : fam) {
             String l = Workspaces.metaValue(i.dir(), "letter").trim().toUpperCase(Locale.ROOT);

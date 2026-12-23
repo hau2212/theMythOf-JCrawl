@@ -111,6 +111,10 @@ final class Shell {
     private final JLabel areaTitle = new JLabel();
     private final JPanel statusLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, Theme.SPACE_3, 1));
     private final JPanel statusRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, Theme.SPACE_3, 1));
+    /** V_16.13: something about saving needs the user; always the first thing in the status bar. */
+    final JLabel alert = new JLabel();
+    private Runnable alertClick;
+    private boolean alertSerious;
     private final MainPanel ui;
     private final Map<Area, List<Component>> pages = new EnumMap<>(Area.class);
     private final Map<Area, Component> lastPage = new EnumMap<>(Area.class);
@@ -145,6 +149,19 @@ final class Shell {
         statusLeft.setOpaque(false);
         statusRight.setOpaque(false);
         statusBar.add(statusLeft, BorderLayout.CENTER);
+        alert.setVisible(false);
+        alert.setOpaque(true);
+        alert.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        alert.setToolTipText("Bấm để xem và chọn cách xử lý");
+        alert.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent ev) {
+                if (alertClick != null) {
+                    Ui.safe(x -> alertClick.run()).actionPerformed(null);
+                }
+            }
+        });
+        statusBar.add(alert, BorderLayout.WEST);
         statusBar.add(statusRight, BorderLayout.EAST);
         applyColours();
     }
@@ -299,6 +316,24 @@ final class Shell {
         fill(statusRight, right);
     }
 
+    /** Null text = nothing to say. {@code serious} = data is not being saved (red), else something to look at (amber). */
+    void setAlert(String text, boolean serious, Runnable click) {
+        alertClick = click;
+        alertSerious = serious;
+        alert.setText(text == null ? "" : text);
+        alert.setVisible(text != null);
+        colourAlert();
+    }
+
+    private void colourAlert() {
+        Theme th = Theme.current();
+        Theme.Token t = alertSerious ? th.danger : th.warning;
+        alert.setFont(th.smallBoldFont);
+        alert.setBackground(alertSerious ? t.solidFill() : t.fill());
+        alert.setForeground(alertSerious ? t.onSolid() : t.text());
+        alert.setBorder(BorderFactory.createEmptyBorder(1, Theme.SPACE_2, 1, Theme.SPACE_2));
+    }
+
     private void fill(JPanel p, LinkedHashMap<String, Runnable> parts) {
         // reuse labels when the texts did not change (no flicker on every tick)
         List<String> now = new ArrayList<>(parts.keySet());
@@ -349,6 +384,9 @@ final class Shell {
         pageBar.setOpaque(false);
         areaTitle.setFont(th.boldFont);
         areaTitle.setForeground(th.fg);
+        if (alert != null) {
+            colourAlert();
+        }
         for (Component c : statusLeft.getComponents()) {
             c.setForeground(th.muted);
         }
