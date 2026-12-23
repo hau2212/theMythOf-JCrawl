@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** V_16.14: the lines of the workspace follow what is known about the APIs, and nothing that was captured is ever lost. */
 public class V1614LinesTest {
-    static final Bridge NO_BURP = new Bridge() {
+    public static final Bridge NO_BURP = new Bridge() {
         @Override
         public Sent send(Service s, byte[] r) {
             throw new AssertionError("không được gửi gì tới site");
@@ -51,7 +51,7 @@ public class V1614LinesTest {
         }
     };
 
-    static Engine engine(Storage st) {
+    public static Engine engine(Storage st) {
         Engine e = new Engine(NO_BURP, Prefs.memory(), null);
         e.open(st);
         Config c = e.config().copy();
@@ -65,7 +65,7 @@ public class V1614LinesTest {
         return e;
     }
 
-    static ApiGroup capture(Engine e, SiteTraffic.Sent c) {
+    public static ApiGroup capture(Engine e, SiteTraffic.Sent c) {
         return e.process(new Engine.Message(new Service(c.host(), 443, true), c.request(), c.response(), null), "Proxy", true, e.activeBranch().id());
     }
 
@@ -74,7 +74,7 @@ public class V1614LinesTest {
     }
 
     /** Every call captured is in exactly one line, the line of its API; no line without a call, no two lines for one API. */
-    static Map<String, Set<String>> check(Engine e, List<SiteTraffic.Sent> seen, String when) {
+    public static Map<String, Set<String>> check(Engine e, List<SiteTraffic.Sent> seen, String when) {
         Map<String, Set<String>> want = new TreeMap<>(), have = new TreeMap<>();
         seen.forEach(c -> want.computeIfAbsent(key(e, c), k -> new TreeSet<>()).add(c.exact()));
         for (ApiGroup g : e.groups()) {

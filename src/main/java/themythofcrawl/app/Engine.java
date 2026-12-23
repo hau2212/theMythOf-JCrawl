@@ -204,7 +204,15 @@ public final class Engine {
         onSetting = told;
     }
 
+    /** V_16.14: works something out beside the one the user sees ({@link LineUp}): writes in no shared log. */
+    private final boolean aside;
+
     public Engine(Bridge bridge, Prefs prefs, RoleRequestBuilder builder) {
+        this(bridge, prefs, builder, false);
+    }
+
+    Engine(Bridge bridge, Prefs prefs, RoleRequestBuilder builder, boolean aside) {
+        this.aside = aside;
         this.bridge = bridge;
         this.prefs = new Prefs() {
             @Override
@@ -233,7 +241,9 @@ public final class Engine {
             actionEngine.policyLedger().migrateFromLegacyRules(actionEngine.interceptRules());
         }
         placeholders.loadJson(prefs.get(PREF_EXCEL_PLACEHOLDERS));
-        PathMatch.setActiveCatalog(placeholders);
+        if (!aside) {
+            PathMatch.setActiveCatalog(placeholders);
+        }
         actionEngine.setNames(p -> same.common(null, p));
         actionEngine.policyLedger().setNames(same::known);
         inventoryCatalog.setNames(same::common);
@@ -558,6 +568,9 @@ public final class Engine {
     }
 
     public void log(String text, Integer gid) {
+        if (aside) {
+            return;
+        }
         themythofcrawl.core.ActivityLog.add(themythofcrawl.core.ActivityLog.Kind.ENGINE,
                 (gid != null ? "[" + Text.apiLabel(gid) + "] " : "") + text, "");
         Logbook.Line l = logbook.add(text, gid);
@@ -3936,7 +3949,7 @@ public final class Engine {
         if (rec != null && rec.originGid != null) {
             for (ApiGroup c : cps) {
                 if (c.gid() == rec.originGid) {
-                    return c;
+                    return same.lineOf(c);
                 }
             }
         }
@@ -4452,6 +4465,11 @@ public final class Engine {
         }
     }
 
+    /** V_16.14: how this JCrawl looks through the lines of a workspace that is being merged. */
+    public LineUp.Settings lineUp() {
+        return new LineUp.Settings(config.copy(), placeholders.toJson());
+    }
+
     /** See {@link Saver#betweenCaptures}. */
     void betweenCaptures(Runnable job) {
         saver.betweenCaptures(job);
@@ -4609,7 +4627,7 @@ public final class Engine {
 
     /** Append the activity log to the open workspace folder (on close / workspace switch / export). */
     public void persistActivity() {
-        if (saver.saveHold() != null) {
+        if (aside || saver.saveHold() != null) {
             return;   // V_16.13: nothing goes into the folder while saving is on hold
         }
         try {
@@ -4739,7 +4757,9 @@ public final class Engine {
             notes.add(rescued);
         }
         persistActivity();
-        themythofcrawl.core.ActivityLog.persistTo(null);     // the lines left belong to the workspace being closed
+        if (!aside) {
+            themythofcrawl.core.ActivityLog.persistTo(null);     // the lines left belong to the workspace being closed
+        }
         Map<String, Object> m;
         SaveHold broken = null;
         try {
@@ -4780,7 +4800,9 @@ public final class Engine {
             old = storage;
             storage = next;
             saver.opened(Json.num(m, "save", 0), notes);
-            themythofcrawl.core.ActivityLog.add(themythofcrawl.core.ActivityLog.Kind.ENGINE, "Mở workspace: " + next.name(), "");
+            if (!aside) {
+                themythofcrawl.core.ActivityLog.add(themythofcrawl.core.ActivityLog.Kind.ENGINE, "Mở workspace: " + next.name(), "");
+            }
             groups.clear();
             hidden.clear();
             copies.clear();

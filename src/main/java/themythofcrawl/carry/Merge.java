@@ -13,9 +13,12 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import themythofcrawl.app.GroupCodec;
 import themythofcrawl.core.Hierarchy;
+import themythofcrawl.core.ApiIndex;
+import themythofcrawl.core.ApiMatch;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiVersion;
@@ -84,6 +87,8 @@ public final class Merge {
         public final TreeSet<Integer> updated = new TreeSet<>();
         /** APIs one side deleted and the other changed: kept. */
         public final TreeSet<Integer> kept = new TreeSet<>();
+        /** V_16.14: APIs of {@link #added} that are shown inside the line of another one. */
+        final Set<Integer> inside = new HashSet<>();
         /** What differs outside the APIs and was decided for the main side. */
         public final List<String> notes = new ArrayList<>();
         /** The two sides have not the same Excel list: rows are matched again when the workspace opens. */
@@ -94,6 +99,11 @@ public final class Merge {
         }
 
         boolean stateChanged;
+
+        /** New lines the user gets to see. */
+        public int newLines() {
+            return added.size() - inside.size();
+        }
     }
 
     private final WsDoc main;
@@ -107,6 +117,14 @@ public final class Merge {
     private final Function<Conflict, Take> choose;
     private final Result out = new Result();
     private final Names names;
+    /** V_16.14: the marks after the merge, and the values each side decided differently. */
+    final List<ApiMatch.Rule> marks;
+    final Set<String> odd = new TreeSet<>();
+    private final MergeApis apis;
+    /** API of the main side -> number, on the other side, of the API whose line it goes into. */
+    private final Map<Integer, Integer> foldTo = new HashMap<>();
+    /** Lines the workspace has to look at: taken out of another one, or new here and the first of their API on the other side. */
+    final Set<Integer> look = new TreeSet<>();
     /** Main side: the document of every API that lives on (renamed branches applied), before and after changes. */
     private final TreeMap<Integer, Map<String, Object>> docs = new TreeMap<>();
 
@@ -122,6 +140,9 @@ public final class Merge {
         this.now = now;
         this.choose = choose == null ? c -> null : choose;
         this.names = Names.of(main.state, other.state, known);
+        this.marks = MergeApis.marks(MergeApis.rules(main.state), MergeApis.rules(other.state), known == null ? List.of() : MergeApis.rules(known.mainState()),
+                known == null ? List.of() : MergeApis.rules(known.otherState()), known != null, odd);
+        this.apis = new MergeApis(main, other, marks);
     }
 
     /**
@@ -160,6 +181,7 @@ public final class Merge {
             deletedThere(pairs, fresh);
         }
         add(fresh);
+        lines();
         MergeState st = new MergeState(this, main, other, known, names, docs, out);
         out.state = st.run();
         out.stateChanged = !Prints.same(out.state, main.state);
@@ -204,7 +226,7 @@ public final class Merge {
         }
         Map<String, List<Integer>> free = new HashMap<>();
         docs.forEach((m, d) -> {
-            String k = Json.str(d, "book_key", null);
+            String k = apis.main(m);
             if (k != null && !taken.contains(m) && !going.contains(m)) {
                 free.computeIfAbsent(k, x -> new ArrayList<>()).add(m);
             }
@@ -213,7 +235,7 @@ public final class Merge {
         for (int round = 0; round < 2; round++) {
             for (Integer c : otherPrints.keySet()) {
                 Map<String, Object> d = other.apis.get(c);
-                List<Integer> same = d == null || pairs.containsKey(c) || bothHad(c) && otherSame(c) ? null : free.get(Json.str(d, "book_key", ""));
+                List<Integer> same = d == null || pairs.containsKey(c) || bothHad(c) && otherSame(c) ? null : free.get(apis.other(c));
                 if (same == null) {
                     continue;
                 }
@@ -221,6 +243,14 @@ public final class Merge {
                 boolean first = Json.num(d, "dup_no", 1) <= 1;
                 for (Integer m : same) {
                     Map<String, Object> md = docs.get(m);
+                    if (into(d) != 0 || into(md) != 0) {     // inside another line: only the same address is the same
+                        if ((into(d) != 0) == (into(md) != 0) && address(d).equals(address(md))) {
+                            pairs.put(c, m);
+                            same.remove(m);
+                            break;
+                        }
+                        continue;
+                    }
                     if (round == 0 ? Hierarchy.same(Json.str(md, "branch", ""), branch) : first && Json.num(md, "dup_no", 1) <= 1) {
                         pairs.put(c, m);
                         same.remove(m);
@@ -230,6 +260,14 @@ public final class Merge {
             }
         }
         return pairs;
+    }
+
+    private static int into(Map<String, Object> doc) {
+        return (int) Json.num(doc, "folded_into", 0);
+    }
+
+    private static String address(Map<String, Object> doc) {
+        return ApiIndex.clean(Json.str(doc, "path", "/"));
     }
 
     /** Not new on the other side; the main side may have deleted it since, or long ago. */
@@ -350,7 +388,7 @@ public final class Merge {
         Map<String, Object> mb = common ? known.main().get(m) : null;
         Map<String, Object> cb = common ? known.other().get(c) : null;
         Map<String, Object> theirs = other.apis.get(c);
-        if (common && otherSame(c) && Prints.same(part(cp, Prints.NOTES), part(cb, Prints.NOTES))) {
+        if (common && otherSame(c) && Stream.of(Prints.NOTES, Prints.CALLS, Prints.FOLD).allMatch(k -> Prints.same(part(cp, k), part(cb, k)))) {
             return;
         }
         if (theirs == null) {
@@ -361,11 +399,20 @@ public final class Merge {
         versions(m, c, mp, cp, mb, cb, theirs);
         rows(m, c, mp, cp, mb, cb, theirs);
         place(m, c, cp, mb, cb, theirs);
+        fold(m, mp, cp, mb, cb, theirs);
         tags(m, mp, cp, cb);
         items(m, c, Prints.BUGS, mp, cp, mb, cb, theirs);
         items(m, c, Prints.QA, mp, cp, mb, cb, theirs);
         fields(m, Prints.OVERRIDES, mp, cp, mb, cb);
         fields(m, Prints.MISC, mp, cp, mb, cb);
+        Map<String, Object> calls = apis.calls(m, docs.get(m), c, theirs, common ? Json.obj(mb, Prints.CALLS) : null,
+                common ? Json.obj(cb, Prints.CALLS) : Map.of());
+        if (calls != null) {
+            edit(m).doc().putAll(calls);
+        }
+        if (Json.str(docs.get(m), "op", "").isEmpty() && !Json.str(theirs, "op", "").isEmpty()) {
+            edit(m).doc().put("op", theirs.get("op"));
+        }
         union(m, "seen_by", theirs);
         union(m, "machines", theirs);
         notes(m, cb, theirs);
@@ -418,7 +465,10 @@ public final class Merge {
             }
         }
         if (mine) {
-            boolean stays = archive(e, null, loser, "Bản ở " + (t == Take.OTHER ? "bản chính" : otherName) + " trước khi gộp");
+            // two first captures of one API are two calls of it, as on one computer
+            boolean call = mb == null && apis.joint;
+            boolean stays = archive(e, call ? ApiVersion.CALL : null, loser, call ? "Cùng API, bắt ở " + (t == Take.OTHER ? "bản chính" : otherName)
+                    : "Bản ở " + (t == Take.OTHER ? "bản chính" : otherName) + " trước khi gộp");
             if (mb != null) {
                 noteConflict(e, "Request, response sửa ở cả hai nơi: đang hiện bản của " + (t == Take.OTHER ? otherName : "bản chính")
                         + (stays ? ", bản kia nằm trong Bản cũ." : ", bản kia không có response nên không giữ."));
@@ -723,10 +773,78 @@ public final class Merge {
                 moved.add(m);
             }
         }
-        boolean hidThere = Json.bool(theirs, "hidden", false);
-        if (hidThere != Json.bool(ours, "hidden", false) && (cb != null && hidThere != Json.bool(cw, "hidden", false))) {
+        boolean hidThere = Prints.hidden(theirs);
+        if (hidThere != Prints.hidden(ours) && into(ours) == 0 && (cb != null && hidThere != Json.bool(cw, "hidden", false))) {
             edit(m).doc().put("hidden", hidThere);
         }
+    }
+
+    /** V_16.14: put into another line there, or taken out again, and not here. */
+    private void fold(int m, Map<String, Object> mp, Map<String, Object> cp, Map<String, Object> mb, Map<String, Object> cb, Map<String, Object> theirs) {
+        if (cb == null || Prints.same(part(cp, Prints.FOLD), part(cb, Prints.FOLD)) || !Prints.same(part(mp, Prints.FOLD), part(mb, Prints.FOLD))) {
+            return;
+        }
+        if (into(theirs) == 0) {
+            unfold(m);
+            edit(m).doc().put("hidden", Json.bool(theirs, "hidden", false));
+        } else {
+            Map<String, Object> d = edit(m).doc();
+            d.put("hidden", true);
+            d.put("folded_gave", new ArrayList<>(Json.list(theirs, "folded_gave")));
+            foldTo.put(m, into(theirs));
+        }
+    }
+
+    private void unfold(int m) {
+        Map<String, Object> d = edit(m).doc();
+        d.remove("folded_into");
+        d.remove("folded_gave");
+        d.put("hidden", false);
+        foldTo.remove(m);
+        look.add(m);
+    }
+
+    /**
+     * Every API shown inside the line of another one: that one must be there, and nothing of the user's may be out of sight. When in
+     * doubt it gets a line of its own; the workspace puts it back when it opens, if it can.
+     */
+    private void lines() {
+        foldTo.forEach((m, there) -> {
+            Integer to = out.gids.get(there);
+            if (to == null || to.equals(m)) {
+                docs.get(m).remove("folded_into");
+            } else {
+                edit(m).doc().put("folded_into", (long) to);
+            }
+        });
+        for (Integer m : new ArrayList<>(docs.keySet())) {
+            Map<String, Object> d = docs.get(m);
+            if (into(d) == 0 && !foldTo.containsKey(m)) {
+                continue;
+            }
+            Set<Integer> way = new HashSet<>(List.of(m));
+            int at = into(d);
+            while (docs.containsKey(at) && way.add(at) && into(docs.get(at)) != 0) {
+                at = into(docs.get(at));
+            }
+            if (!docs.containsKey(at) || into(docs.get(at)) != 0 || !plain(d)) {
+                unfold(m);
+            }
+        }
+        out.added.stream().filter(a -> into(docs.get(a.gid())) != 0).forEach(a -> out.inside.add(a.gid()));
+        for (Added a : out.added) {
+            if (!out.inside.contains(a.gid()) && Json.num(other.apis.get(a.from()), "dup_no", 1) <= 1) {
+                look.add(a.gid());
+            }
+        }
+    }
+
+    /** Nothing in it that is only shown in its own line. */
+    private static boolean plain(Map<String, Object> d) {
+        return Json.list(d, "bugs").isEmpty() && Json.list(d, "qa").isEmpty() && Json.obj(d, "overrides").values().stream().allMatch(java.util.Objects::isNull)
+                && d.get("copy_stt") == null && !Json.bool(Json.obj(d, "orig"), "custom_req", false) && Json.list(d, "merge_notes").isEmpty()
+                && Json.list(d, "results").stream().allMatch(x -> Prints.blank(Prints.map(x)))
+                && Json.list(d, "versions").stream().allMatch(v -> ApiVersion.CALL.equals(Prints.map(v).get("row")));
     }
 
     /** Main APIs that went to the other side's branch. */
@@ -967,6 +1085,10 @@ public final class Merge {
             Map<String, Src> files = new LinkedHashMap<>();
             for (String n : GroupCodec.fileNames(theirs)) {
                 files.put(n, src(other, c, n));
+            }
+            if (into(d) != 0) {
+                foldTo.put(gid, into(d));
+                d.remove("folded_into");
             }
             Api a = new Api(d, files);
             if (kept.containsKey(c)) {

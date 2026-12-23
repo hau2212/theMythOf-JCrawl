@@ -35,6 +35,11 @@ public final class Prints {
     public static final String OVERRIDES = "over";
     /** What an earlier merge wrote for "Cần xử lý" and nobody looked at yet. */
     public static final String NOTES = "notes";
+    /** V_16.14: the addresses an API was called with, and how often. Another call is not work on the API. */
+    public static final String CALLS = "calls";
+    /** V_16.14: the API whose line this one was put into; JCrawl does that by itself. */
+    public static final String FOLD = "fold";
+    private static final List<String> NOT_WORK = List.of(NOTES, CALLS, FOLD);
     /** Stands for the crawl account's own row in {@link #rowFiles}. */
     public static final String ORIGINAL = "@goc";
 
@@ -95,6 +100,8 @@ public final class Prints {
         List<Object> notes = new ArrayList<>();
         Json.list(doc, "merge_notes").forEach(n -> notes.add(hash(n)));
         p.put(NOTES, notes);
+        p.put(CALLS, MergeApis.print(doc));
+        p.put(FOLD, Json.num(doc, "folded_into", 0));
         return p;
     }
 
@@ -125,8 +132,13 @@ public final class Prints {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("branch", Json.str(doc, "branch", ""));
         m.put("pending", Json.bool(doc, "pending", false));
-        m.put("hidden", Json.bool(doc, "hidden", false));
+        m.put("hidden", hidden(doc));
         return m;
+    }
+
+    /** Hidden by the user, not because it is shown inside another line. */
+    static boolean hidden(Map<String, Object> doc) {
+        return Json.bool(doc, "hidden", false) && Json.num(doc, "folded_into", 0) == 0;
     }
 
     /** Each role's row, by role; a role listed twice gets a number. The crawl account's row belongs to {@link #MSG}. */
@@ -191,17 +203,29 @@ public final class Prints {
         return canon(a).equals(canon(b));
     }
 
-    /** Two prints of an API that differ at most in what was looked at: that is not work on the API. */
+    /** Two prints that differ at most in how often the API was called. */
+    static boolean sameButTimes(Map<String, Object> a, Map<String, Object> b) {
+        if (a == null || b == null) {
+            return a == b;
+        }
+        Map<String, Object> x = new LinkedHashMap<>(a);
+        Map<String, Object> y = new LinkedHashMap<>(b);
+        x.remove(CALLS);
+        y.remove(CALLS);
+        return same(x, y) && Json.obj(a, CALLS).keySet().equals(Json.obj(b, CALLS).keySet());
+    }
+
+    /** Two prints of an API that differ at most in what was looked at or called: that is not work on the API. */
     static boolean sameWork(Map<String, Object> a, Map<String, Object> b) {
         return same(work(a), work(b));
     }
 
     static Map<String, Object> work(Map<String, Object> print) {
-        if (print == null || !print.containsKey(NOTES)) {
-            return print;
+        if (print == null) {
+            return null;
         }
         Map<String, Object> m = new LinkedHashMap<>(print);
-        m.remove(NOTES);
+        m.keySet().removeAll(NOT_WORK);
         return m;
     }
 

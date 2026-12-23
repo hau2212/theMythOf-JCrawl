@@ -378,9 +378,9 @@ final class Carry {
             if (olderToo) {
                 for (Path old : i.older()) {
                     if (same(old, here())) {
-                        engine().whileStill(() -> Clones.mergeOlder(dir, old, me()));
+                        engine().whileStill(() -> Clones.mergeOlder(dir, old, me(), engine().lineUp()));
                     } else {
-                        Clones.mergeOlder(dir, old, me());
+                        Clones.mergeOlder(dir, old, me(), engine().lineUp());
                     }
                 }
             }
@@ -401,7 +401,7 @@ final class Carry {
         if (no != null) {
             throw new IllegalStateException(no);
         }
-        Clones.Outcome o = engine().whileStill(() -> Clones.mergeReturn(i.dir(), pack, i.item(), me()), () -> ui.workspaces.open(i.dir()));
+        Clones.Outcome o = engine().whileStill(() -> Clones.mergeReturn(i.dir(), pack, i.item(), me(), engine().lineUp()), () -> ui.workspaces.open(i.dir()));
         after(o);
         return o;
     }
@@ -410,14 +410,14 @@ final class Carry {
         if (o.result().otherList) {
             engine().retag();
         }
-        engine().log("Đã gộp từ " + o.from() + ": thêm " + o.result().added.size() + " API, cập nhật " + o.result().updated.size()
+        engine().log("Đã gộp từ " + o.from() + ": thêm " + o.result().newLines() + " API, cập nhật " + o.result().updated.size()
                 + ", xóa " + o.result().delete.size() + ", khác nhau " + o.result().conflicts.size(), null);
     }
 
     /** What merging another workspace into the open one would do; nothing is written. */
     Clones.Outcome preview(Clones.Source from) {
         Path ws = here();
-        return engine().whileStill(() -> Clones.mergeOther(ws, from, null, false, me()));
+        return engine().whileStill(() -> Clones.mergeOther(ws, from, null, false, me(), engine().lineUp()));
     }
 
     Clones.Outcome mergeOther(Clones.Source from, Function<Merge.Conflict, Merge.Take> choose) {
@@ -426,7 +426,7 @@ final class Carry {
         if (no != null) {
             throw new IllegalStateException(no);
         }
-        Clones.Outcome o = engine().whileStill(() -> Clones.mergeOther(ws, from, choose, true, me()), () -> ui.workspaces.open(ws));
+        Clones.Outcome o = engine().whileStill(() -> Clones.mergeOther(ws, from, choose, true, me(), engine().lineUp()), () -> ui.workspaces.open(ws));
         after(o);
         return o;
     }

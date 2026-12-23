@@ -650,7 +650,7 @@ final class CarryDialogs {
         List<Merge.Added> moved = new ArrayList<>();
         for (Clones.Outcome o : out) {
             Merge.Result r = o.result();
-            added += r.added.size();
+            added += r.newLines();
             updated += r.updated.size();
             deleted += r.delete.size();
             kept += r.kept.size();
@@ -793,7 +793,7 @@ final class CarryDialogs {
             JPanel top = new JPanel();
             top.setLayout(new javax.swing.BoxLayout(top, javax.swing.BoxLayout.Y_AXIS));
             top.setOpaque(false);
-            top.add(DialogFrame.count(t -> Icons.plus(t.success.text()), "API chỉ có ở " + from.name() + ", sẽ thêm", "" + r.added.size()));
+            top.add(DialogFrame.count(t -> Icons.plus(t.success.text()), "API chỉ có ở " + from.name() + ", sẽ thêm", "" + r.newLines()));
             top.add(DialogFrame.count(t -> Icons.refresh(t.info.text()), "API có ở cả hai, nhận thêm từ bên kia", "" + r.updated.size()));
             top.add(DialogFrame.count(t -> Icons.edit(t.warning.text()), "Chỗ khác nhau, chọn ở dưới", "" + r.conflicts.size()));
             in.add(top, BorderLayout.NORTH);

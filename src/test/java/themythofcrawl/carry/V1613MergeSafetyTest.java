@@ -256,7 +256,7 @@ class V1613MergeSafetyTest {
                 Path fresh = TwoMachines.carry(p, d, "con2");
                 assertFalse(fresh.equals(old));
                 assertEquals(List.of(old), Clones.older(List.of(old, fresh, p.dir), Clones.parent(fresh).workspaceId(), Clones.parent(fresh).cloneId()));
-                Clones.Outcome o = Clones.mergeOlder(fresh, old, TwoMachines.LAPTOP);
+                Clones.Outcome o = Clones.mergeOlder(fresh, old, TwoMachines.LAPTOP, null);
                 try (Side c = new Side(fresh, TwoMachines.LAPTOP)) {
                     ThreeWay.check(split, split, identity(split), main, theirs, o.result().gids, TwoMachines.seen(c.e), false);
                     TwoMachines.sound(c);
@@ -292,10 +292,10 @@ class V1613MergeSafetyTest {
                 b.e.flush();
                 Map<String, String> filesB = TwoMachines.files(b.dir);
                 Clones.Source src = new Clones.Source(b.dir, "Laptop", TwoMachines.LAPTOP.id());
-                Clones.Outcome dry = a.e.whileStill(() -> Clones.mergeOther(a.dir, src, null, false, TwoMachines.PC));
+                Clones.Outcome dry = a.e.whileStill(() -> Clones.mergeOther(a.dir, src, null, false, TwoMachines.PC, a.e.lineUp()));
                 TwoMachines.same(main, TwoMachines.seen(a.e), "only looked");
                 Clones.Outcome o = a.e.whileStill(() -> Clones.mergeOther(a.dir, src, q -> q.other() % 2 == 0 ? Merge.Take.OTHER : Merge.Take.MAIN, true,
-                        TwoMachines.PC), a::reopen);
+                        TwoMachines.PC, a.e.lineUp()), a::reopen);
                 assertEquals(dry.result().conflicts.size(), o.result().conflicts.size());
                 assertTrue(o.result().delete.isEmpty());
                 ThreeWay.check(Map.of(), Map.of(), Map.of(), main, other, o.result().gids, TwoMachines.seen(a.e), false);

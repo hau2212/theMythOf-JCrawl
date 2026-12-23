@@ -86,7 +86,7 @@ final class TwoMachines {
         }
 
         Clones.Outcome merge(Pack.Opened pack) {
-            return e.whileStill(() -> Clones.mergeReturn(dir, pack, pack.items().get(0), me), this::reopen);
+            return e.whileStill(() -> Clones.mergeReturn(dir, pack, pack.items().get(0), me, e.lineUp()), this::reopen);
         }
 
         Clones.Undone undo() {

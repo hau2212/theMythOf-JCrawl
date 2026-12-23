@@ -19,6 +19,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 import themythofcrawl.app.GroupCodec;
+import themythofcrawl.app.LineUp;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
 import themythofcrawl.project.ProjectStore;
@@ -243,6 +244,8 @@ public final class Clones {
     private static Waiting waiting(Path child, int since, Snapshot now) {
         Snapshot was = base(child, since);
         TreeSet<Integer> apis = changed(was, now);
+        apis.removeIf(g -> Prints.sameButTimes(now.prints().get(g), was.prints().get(g))
+                || !was.prints().containsKey(g) && Json.num(now.prints().get(g), Prints.FOLD, 0) != 0);   // shown inside another line
         int added = (int) apis.stream().filter(g -> !was.prints().containsKey(g)).count();
         int deleted = 0;
         for (Integer g : was.prints().keySet()) {
@@ -636,7 +639,7 @@ public final class Clones {
      * @throws Already     it was merged before
      * @throws IOException not possible, the message says what to do; nothing was changed
      */
-    public static Outcome mergeReturn(Path ws, Pack.Opened pack, Map<String, Object> item, Machine me) throws IOException {
+    public static Outcome mergeReturn(Path ws, Pack.Opened pack, Map<String, Object> item, Machine me, LineUp.Settings how) throws IOException {
         Child c = child(ws, Json.str(item, "clone", ""));
         if (c == null) {
             throw new IOException("Bản cha không còn thông tin của bản con này.");
@@ -663,8 +666,9 @@ public final class Clones {
         Merge.Result r = Merge.run(main, other, now.prints(), new Merge.Known(cha.prints(), cha.state(), con.prints(), con.state(), c.gids(),
                 c.branches()), pack.machine(), pack.machineId(), at, null);
         List<Merged> merged = new ArrayList<>(c.merged());
-        merged.add(new Merged(pack.id(), (int) Json.num(item, "no", 0), at, r.added.size(), r.updated.size()));
+        merged.add(new Merged(pack.id(), (int) Json.num(item, "no", 0), at, r.newLines(), r.updated.size()));
         Child next = new Child(c.id(), c.workspace(), pack.machine(), c.at(), false, merged, new TreeMap<>(r.gids), new TreeMap<>(r.branches));
+        lineUp(main, r, how);
         Snapshot after = after(main, r);
         Map<String, byte[]> files = new LinkedHashMap<>();
         files.put(CHILDREN + "/" + c.id() + ".cha.json.gz", after.bytes());
@@ -684,10 +688,11 @@ public final class Clones {
      * @param choose the user's choice per difference
      */
     public static Outcome mergeOther(Path ws, Source from, java.util.function.Function<Merge.Conflict, Merge.Take> choose, boolean write,
-                                     Machine me) {
+                                     Machine me, LineUp.Settings how) {
         WsDoc main = WsDoc.read(ws);
         WsDoc other = source(from.dir());
         Merge.Result r = Merge.run(main, other, Prints.of(other), null, from.name(), from.machineId(), System.currentTimeMillis(), choose);
+        lineUp(main, r, how);
         return new Outcome(r, write ? write(ws, r, after(main, r), Map.of(), "other", from.name(), me) : null, from.name());
     }
 
@@ -706,12 +711,12 @@ public final class Clones {
      *
      * @param fresh the new child, just unpacked
      */
-    public static Outcome mergeOlder(Path fresh, Path old, Machine me) {
+    public static Outcome mergeOlder(Path fresh, Path old, Machine me, LineUp.Settings how) {
         Parent p = parent(old);
         Child c = p == null ? null : child(fresh, p.cloneId());
         String name = "bản con cũ";
         if (c == null) {
-            Outcome o = mergeOther(fresh, new Source(old, name, me.id()), null, true, me);
+            Outcome o = mergeOther(fresh, new Source(old, name, me.id()), null, true, me, how);
             Workspaces.setMeta(old, REPLACED, fresh.getFileName().toString());
             return o;
         }
@@ -722,9 +727,39 @@ public final class Clones {
         WsDoc other = WsDoc.read(old);
         Merge.Result r = Merge.run(main, other, Prints.of(other), new Merge.Known(cha.prints(), cha.state(), con.prints(), con.state(),
                 c.gids(), c.branches()), name, me.id(), System.currentTimeMillis(), null);
+        lineUp(main, r, how);
         Outcome o = new Outcome(r, write(fresh, r, after(main, r), Map.of(), "older", name, me), name);
         Workspaces.setMeta(old, REPLACED, fresh.getFileName().toString());
         return o;
+    }
+
+    /** The lines put together as the workspace does it when it is open, so that it is part of the merge and taken back with it. */
+    private static void lineUp(WsDoc main, Merge.Result r, LineUp.Settings how) {
+        if (how == null || Json.num(r.state, "api_identity", 1) < 2) {
+            return;
+        }
+        Map<Integer, Map<String, Object>> docs = new TreeMap<>(main.apis);
+        docs.keySet().removeAll(r.delete);
+        r.write.forEach((g, a) -> docs.put(g, a.doc()));
+        LineUp up = LineUp.run(docs, r.state, (g, n) -> {
+            Merge.Api a = r.write.get(g);
+            Merge.Src s = a == null ? null : a.files().get(n);
+            return a == null ? main.messages.read(g, n) : s == null ? null : s.bytes();
+        }, main.numbers.isEmpty() ? 0 : main.numbers.last(), how);
+        up.changed().forEach((g, doc) -> {
+            Merge.Api was = r.write.get(g);
+            Map<String, Merge.Src> files = new LinkedHashMap<>();
+            for (String n : GroupCodec.fileNames(doc)) {
+                byte[] b = up.written(g, n);
+                files.put(n, b != null ? () -> b : was != null && was.files().containsKey(n) ? was.files().get(n) : () -> main.messages.read(g, n));
+            }
+            r.write.put(g, new Merge.Api(doc, files));
+        });
+        Map<String, Object> state = new LinkedHashMap<>(up.state());
+        state.put("save", r.state.get("save"));
+        r.state = state;
+        r.inside.clear();
+        r.added.stream().filter(a -> Json.num(r.write.get(a.gid()).doc(), "folded_into", 0) != 0).forEach(a -> r.inside.add(a.gid()));
     }
 
     /** What the workspace is once the result is written. */
@@ -751,7 +786,7 @@ public final class Clones {
         c.info.put("kind", kind);
         c.info.put("from", from);
         c.info.put("at", System.currentTimeMillis());
-        c.info.put("added", (long) r.added.size());
+        c.info.put("added", (long) r.newLines());
         c.info.put("updated", (long) r.updated.size());
         c.info.put("deleted", (long) r.delete.size());
         return FolderChange.apply(ws, c, me.id());
@@ -826,6 +861,12 @@ public final class Clones {
         }
         for (int g : asWas) {
             Map<String, Object> doc = new LinkedHashMap<>(before.apis.get(g));
+            if (main.apis.containsKey(g)) {                  // called again since: that stays known
+                Map<String, Object> did = Json.obj(after.prints().get(g), Prints.CALLS);
+                Map<String, Object> calls = Prints.same(Json.obj(now.get(g), Prints.CALLS), did) ? null
+                        : MergeApis.calls(doc, null, main.apis.get(g), null, Map.of(), did);
+                doc.putAll(calls == null ? Map.of() : calls);
+            }
             Merge.Api merged = r.write.get(g);
             if (!nothingSince) {
                 if (merged == null) {

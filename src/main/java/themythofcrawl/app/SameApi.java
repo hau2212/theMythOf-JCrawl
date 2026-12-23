@@ -66,6 +66,11 @@ public final class SameApi {
     /** Counts the workspaces opened: what was started for another one is dropped. */
     private volatile int opened;
     private volatile int asked;
+    /**
+     * Two workspaces were merged and the lines not looked through since; in it those that may belong into another line. Saved, so
+     * that it is not forgotten. Null = no.
+     */
+    private volatile Set<Integer> look;
 
     // the way of before V_16.14
     private final List<String> patterns = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -102,12 +107,12 @@ public final class SameApi {
         return off < 0 || off >= msg.length ? "" : new String(msg, off, Math.min(BODY_MAX, msg.length - off), StandardCharsets.UTF_8);
     }
 
-    static ApiMatch.Reply reply(byte[] resp) {
+    public static ApiMatch.Reply reply(byte[] resp) {
         Integer st = resp == null || "true".equalsIgnoreCase(HttpBytes.header(resp, "X-JCrawl-Held")) ? null : HttpBytes.statusCode(resp);
         return st == null ? ApiMatch.Reply.NONE : ApiMatch.reply(st, HttpBytes.header(resp, "Content-Type"), text(resp));
     }
 
-    static ApiMatch.Call call(String method, Service s, String path, byte[] req, ApiMatch.Reply reply) {
+    public static ApiMatch.Call call(String method, Service s, String path, byte[] req, ApiMatch.Reply reply) {
         Map<String, String> h = new HashMap<>();
         for (String n : NAMING) {
             String v = req == null ? null : HttpBytes.header(req, n);
@@ -360,6 +365,17 @@ public final class SameApi {
         e.betweenCaptures(this::all);   // every line: the background may have worked something out and not moved the lines yet
     }
 
+    /** Waits until the replies of the workspace that was opened are read. Not on the EDT. */
+    public void awaitRead() {
+        try {
+            exec.submit(() -> { }).get(60, TimeUnit.SECONDS);
+        } catch (InterruptedException x) {
+            Thread.currentThread().interrupt();
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException | RejectedExecutionException x) {
+            e.log("Chưa đọc xong các trả lời đã lưu: " + x, null);
+        }
+    }
+
     private void news() {
         int n = index.asked();
         if (n != asked) {
@@ -388,6 +404,7 @@ public final class SameApi {
                 }
             }
             int n = 0;
+            boolean merged = changed == null && look != null;
             if (old) {
                 for (Map.Entry<String, List<ApiGroup>> m : moved.entrySet()) {
                     List<ApiGroup> cps = e.copiesOf(m.getKey());
@@ -398,6 +415,22 @@ public final class SameApi {
                 }
             } else {
                 Set<String> keys = new LinkedHashSet<>(moved.keySet());
+                if (merged) {
+                    for (int gid : look) {
+                        ApiGroup g = e.group(gid);
+                        if (g == null || g.bookKey() == null || g.hidden()) {
+                            continue;
+                        }
+                        // the first line of its API on one side and the first of the same API on the other: they never met.
+                        // Further captures of one API that a side had on purpose stay what they are
+                        if (e.copiesOf(g.bookKey()).stream().noneMatch(x -> x != g && !x.hidden() && x.dupNo() > 1 && !look.contains(x.gid()))) {
+                            keys.add(g.bookKey());
+                        }
+                    }
+                    look = null;
+                    e.renameKeys(this::renamed);
+                    e.markState();
+                }
                 for (ApiGroup c : e.hiddenGroups()) {
                     if (c.foldedInto() != 0) {
                         ApiGroup o = lineOf(c);
@@ -409,6 +442,14 @@ public final class SameApi {
                 }
                 for (String k : keys) {
                     n += together(k);
+                }
+                if (merged) {
+                    for (ApiGroup c : e.hiddenGroups()) {        // what is inside a line was called on that line
+                        ApiGroup o = lineOf(c);
+                        if (o != c && c.calls().stream().filter(x -> o.callOf(x.id()) == null).peek(o::addCall).count() > 0) {
+                            e.touch(o);
+                        }
+                    }
                 }
                 callsHome(changed);
             }
@@ -847,6 +888,10 @@ public final class SameApi {
         index.rules().forEach(r -> marks.add(toMap(r)));
         m.put("api_marks", marks);
         m.put("api_data", new ArrayList<Object>(index.usefulData()));
+        Set<Integer> l = look;
+        if (l != null) {
+            m.put("api_look", new ArrayList<Object>(l));
+        }
     }
 
     public static Map<String, Object> toMap(ApiMatch.Rule r) {
@@ -882,6 +927,7 @@ public final class SameApi {
         texts(m, "path_patterns").forEach(patterns::add);
         index.clear();
         asked = 0;
+        look = null;
         old = !fresh && Json.num(m, "api_identity", 1) < 2 && !(loaded.isEmpty() && patterns.isEmpty())
                 && loaded.stream().allMatch(g -> g.calls().isEmpty());
         if (old) {
@@ -893,6 +939,7 @@ public final class SameApi {
                 marks.add(fromMap((Map<String, Object>) x));
             }
         }
+        look = !(m.get("api_look") instanceof List<?>) ? null : Json.list(m, "api_look").stream().filter(Number.class::isInstance).map(o -> ((Number) o).intValue()).collect(java.util.stream.Collectors.toUnmodifiableSet());
         index.setRules(marks);
         index.learn(texts(m, "api_data"));
         index.list(listed(loaded));
@@ -918,6 +965,8 @@ public final class SameApi {
 
     /** What the replies on disk hold as data, and the look of those that were captured before V_16.14. */
     private void read(List<ApiGroup> all, int at) {
+        Set<String> changed = new HashSet<>();
+        boolean every = look != null;
         for (ApiGroup g : all) {
             if (at != opened || e.closed) {
                 return;
@@ -926,18 +975,45 @@ public final class SameApi {
                 ApiMatch.Reply r = reply(Blob.bytesOf(g.origResponse()));
                 index.learn(r.said());
                 CallSeen c = g.callOf(exact(g));
-                if ((c == null || c.shape().equals(ApiMatch.Shape.NONE)) && !r.shape().equals(ApiMatch.Shape.NONE)) {
-                    ApiMatch.Call x = call(g.method(), g.service(), g.path(), Blob.bytesOf(g.origRequest()), r);
-                    if (x.op().equals(g.op())) {
-                        index.add(x, Set.of());
+                if (c == null || c.shape().equals(ApiMatch.Shape.NONE) && !r.shape().equals(ApiMatch.Shape.NONE)) {
+                    String was = exact(g);
+                    ApiMatch.Call x = describe(g, r);
+                    if (!was.equals(exact(g))) {
+                        index.drop(Set.of(was));
+                        every = true;
                     }
+                    changed.addAll(index.add(x, Set.of()).changed());
                 }
             } catch (RuntimeException broken) {
                 // a message that cannot be read says nothing
             }
         }
+        if (every || !changed.isEmpty()) {
+            boolean whole = every;
+            try {
+                e.captureExec.execute(() -> {
+                    if (at == opened && !e.closed) {
+                        e.safely(whole ? this::all : () -> follow(changed));
+                    }
+                });
+            } catch (RejectedExecutionException closing) {
+                return;
+            }
+        }
         news();
         later();
+    }
+
+    /** What the own messages of a line say, for one that does not know it yet: captured before V_16.14. */
+    private ApiMatch.Call describe(ApiGroup g, ApiMatch.Reply r) {
+        ApiMatch.Call c = call(g.method(), g.service(), g.path(), Blob.bytesOf(g.origRequest()), r);
+        if (g.calls().isEmpty()) {
+            g.setOp(c.op());
+        }
+        CallSeen s = seen(c, Blob.bytesOf(g.origResponse()));
+        g.addCall(new CallSeen(s.id(), s.path(), s.op(), s.status(), s.shape(), s.echoes(), g.createdMillis(), g.callOf(s.id()) == null ? 1 : 0));
+        e.touch(g);
+        return c;
     }
 
     // ------------------------------------------------------------------ a workspace of before V_16.14
@@ -1027,11 +1103,7 @@ public final class SameApi {
             build(index, op);
             op.forEach((g, o) -> {
                 g.setOp(o);
-                ApiMatch.Reply r = reply(Blob.bytesOf(g.origResponse()));
-                ApiMatch.Call c = call(g.method(), g.service(), g.path(), Blob.bytesOf(g.origRequest()), r);
-                CallSeen s = seen(c, Blob.bytesOf(g.origResponse()));
-                g.addCall(new CallSeen(s.id(), s.path(), s.op(), s.status(), s.shape(), s.echoes(), g.createdMillis(), 1));
-                e.touch(g);
+                describe(g, reply(Blob.bytesOf(g.origResponse())));
             });
             old = false;
             int n = follow(null);

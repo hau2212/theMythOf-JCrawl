@@ -76,6 +76,7 @@ final class MergeState {
         if (common && Prints.same(main.get("recent_dest"), mainWas.get("recent_dest"))) {
             state.put("recent_dest", new ArrayList<>(Json.list(other, "recent_dest")));
         }
+        apis();
         clusters();
         state.put("skipped", Json.num(main, "skipped", 0) + Math.max(0, Json.num(other, "skipped", 0) - Json.num(otherWas, "skipped", 0)));
         excel();
@@ -93,6 +94,35 @@ final class MergeState {
             state.put("save", Json.num(main, "save", 0) + 1);
         }
         return state;
+    }
+
+    /** V_16.14: how the sides tell APIs apart, and which lines the workspace has to look at when it opens. */
+    private void apis() {
+        boolean here = Json.num(main, "api_identity", 1) >= 2;
+        boolean there = Json.num(other, "api_identity", 1) >= 2;
+        if (!here && !there) {
+            return;
+        }
+        if (!here && !docs.isEmpty() && mainDoc.apis.size() > 0) {
+            out.notes.add("Bên kia đã dùng cách nhận diện API mới nên bản này cũng dùng: các lần gọi của cùng một API nằm chung một dòng.");
+        }
+        state.put("api_identity", 2L);
+        List<Object> marks = new ArrayList<>();
+        merge.marks.forEach(r -> marks.add(themythofcrawl.app.SameApi.toMap(r)));
+        state.put("api_marks", marks);
+        if (!merge.odd.isEmpty()) {
+            out.notes.add("Hai bên đánh dấu khác nhau, đang để thành API riêng: " + String.join(", ", merge.odd.stream().limit(8).toList())
+                    + (merge.odd.size() > 8 ? " và " + (merge.odd.size() - 8) + " giá trị khác." : "."));
+        }
+        Set<String> data = new java.util.TreeSet<>();
+        for (Map<String, Object> s : List.of(main, other)) {
+            Json.list(s, "api_data").forEach(o -> data.add(String.valueOf(o)));
+        }
+        state.put("api_data", new ArrayList<Object>(data));
+        Set<Long> look = new java.util.TreeSet<>();
+        Json.list(main, "api_look").forEach(o -> look.add(((Number) o).longValue()));
+        merge.look.forEach(g -> look.add((long) g));
+        state.put("api_look", new ArrayList<Object>(look));
     }
 
     // ------------------------------------------------------------------ small pieces
@@ -639,6 +669,18 @@ final class MergeState {
         return n;
     }
 
+    private int shownIn(int gid, List<Integer> living) {
+        int at = gid;
+        for (int i = 0; i < 50; i++) {
+            int up = (int) Json.num(docs.get(at), "folded_into", 0);
+            if (up == 0 || !living.contains(up)) {
+                break;
+            }
+            at = up;
+        }
+        return at;
+    }
+
     /** The record agrees with the APIs that are there now. */
     private void settle(String key, Map<String, Object> entries, List<Integer> living, boolean whole) {
         if (!entries.containsKey(key)) {
@@ -663,6 +705,11 @@ final class MergeState {
             no = Math.max(no, Json.num(docs.get(g), "dup_no", 1));
         }
         r.put("next_no", no);
+        for (String k : List.of("gid", "origin_gid")) {      // a line that went into another one is found there
+            if (r.get(k) instanceof Number n && living.contains(n.intValue())) {
+                r.put(k, (long) shownIn(n.intValue(), living));
+            }
+        }
         Object now = r.get("gid");
         Integer gid = now instanceof Number n && living.contains(n.intValue()) ? (Integer) n.intValue() : null;
         if (gid == null) {
