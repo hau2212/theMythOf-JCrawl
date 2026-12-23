@@ -24,7 +24,7 @@ import themythofcrawl.model.Service;
  * Nothing here sends anything.
  */
 final class ExchangeKeeper {
-    static final int MAX_VERSIONS = 30;
+    static final int MAX_VERSIONS = GroupCodec.MAX_VERSIONS;
     static final String NOTE_RESENT = "Do gửi lại";
     private final Engine e;
 
@@ -241,6 +241,7 @@ final class ExchangeKeeper {
         r.setLength(len);
         r.setState(ResultState.DONE);
         r.setError("");
+        r.setAt(System.currentTimeMillis());
         r.setSentNote(note);
     }
 

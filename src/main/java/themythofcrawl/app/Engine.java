@@ -2395,6 +2395,7 @@ public final class Engine {
         ApiGroup g = new ApiGroup(gid, svc, method, path, url, source, feat.id(), feat.name(), req, resp, Clock.hms(),
                 nowMs);
         g.setCapturedAtBranch(standing);
+        g.addMachine(machine);
         g.addSeenBy(crawlRole);
         g.setTarget(target);
         g.setBookKey(pkey);
@@ -3704,6 +3705,8 @@ public final class Engine {
             }
             r.setElapsedMs(sent.elapsedMs() > 0 ? sent.elapsedMs() : System.currentTimeMillis() - started);
             r.incSent();
+            r.setAt(System.currentTimeMillis());
+            g.addMachine(machine);
             // V_8.2: keep what was REALLY sent when it differs from the built request (ID swapped, unique refresh...),
             // so the viewer, HAR and Repeater show the request that produced this response.
             String via = quiet ? ROUTE_QUIET : ROUTE_BURP;
@@ -4682,6 +4685,26 @@ public final class Engine {
         }
     }
 
+    /** V_16.13 (R4): this computer's id, and every computer that worked in the open workspace: id -> name. */
+    private volatile String machine = "";
+    private volatile String machineName = "";
+    private final Map<String, String> machines = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public void setMachine(String id, String name) {
+        machine = Text.nz(id);
+        machineName = Text.nz(name);
+        changes.structure();
+    }
+
+    public String machine() {
+        return machine;
+    }
+
+    /** Name of a computer of {@link ApiGroup#machines()}. */
+    public String machineName(String id) {
+        return machine.equals(id) ? machineName : machines.getOrDefault(id, "Máy khác");
+    }
+
     String stateJson() {
         // writing them down clears their own marks: whoever asked may not be saving, so the next save must still see them
         stateDirty |= book.dirty() || hits.dirty();
@@ -4714,6 +4737,11 @@ public final class Engine {
         }
         m.put("clusters", cls);
         m.put("next_cluster_id", nextClusterId);
+        Map<String, Object> pcs = new java.util.TreeMap<>(machines);
+        if (!machine.isEmpty()) {
+            pcs.put(machine, machineName);
+        }
+        m.put("machines", pcs);
         m.put("skipped", skipped);
         m.put("targets", targets == null ? null : targets.toJson());
         m.put("hits", hits.toJson());
@@ -4729,6 +4757,26 @@ public final class Engine {
     /** See {@link Saver#moveTo}. */
     public void moveTo(Storage target) {
         saver.moveTo(target);
+    }
+
+    /** See {@link Saver#still}: {@code job} gets the folder of the open workspace. */
+    public <T> T whileStill(java.util.concurrent.Callable<T> job) {
+        return saver.still(d -> call(job), null);
+    }
+
+    /** The same, and the workspace is read again from disk when the job changed it (its result is not null). */
+    public <T> T whileStill(java.util.concurrent.Callable<T> job, java.util.function.Supplier<Storage> reopen) {
+        return saver.still(d -> call(job), reopen);
+    }
+
+    private static <T> T call(java.util.concurrent.Callable<T> job) throws java.io.IOException {
+        try {
+            return job.call();
+        } catch (java.io.IOException | RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     void openNow(Storage next) {
@@ -4843,6 +4891,8 @@ public final class Engine {
                     pathColors.put(k, c);
                 }
             });
+            machines.clear();
+            Json.obj(m, "machines").forEach((k, v) -> machines.put(k, String.valueOf(v)));
             for (Object o : Json.list(m, "clusters")) {
                 if (o instanceof Map<?, ?> cm) {
                     GroupCluster cl = GroupCluster.fromMap((Map<String, Object>) cm);

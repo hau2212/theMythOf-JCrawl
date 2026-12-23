@@ -114,4 +114,8 @@ public interface Storage {
     }
 
     void close();
+
+    /** V_16.13 (P3): JCrawl itself replaced the folder's content: this object writes nothing more, also not when it is closed. */
+    default void leave() {
+    }
 }

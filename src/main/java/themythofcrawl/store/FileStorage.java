@@ -62,7 +62,11 @@ public final class FileStorage implements Storage {
     private FileChannel lockChannel;
     private FileLock lock;
 
+    /** A merge that was cut off was taken back before this folder was read, or null. */
+    private final String recovered;
+
     public FileStorage(Path dir, String name) {
+        this.recovered = FolderChange.recover(dir);
         this.dir = dir;
         this.name = name;
         this.state = new StateFile(dir);
@@ -353,7 +357,12 @@ public final class FileStorage implements Storage {
 
     @Override
     public List<String> stateNotes() {
-        return state.notes();
+        if (recovered == null) {
+            return state.notes();
+        }
+        List<String> l = new ArrayList<>(state.notes());
+        l.add(recovered);
+        return l;
     }
 
     private boolean hasApis() {
@@ -456,9 +465,16 @@ public final class FileStorage implements Storage {
         return manifest.machine();
     }
 
+    private volatile boolean left;
+
+    @Override
+    public void leave() {
+        left = true;
+    }
+
     @Override
     public void close() {
-        if (!holding && saveNo > 0 && Files.isDirectory(dir.resolve("apis"))) {
+        if (!left && !holding && saveNo > 0 && Files.isDirectory(dir.resolve("apis"))) {
             try {
                 manifest.write(saveNo, machineId, AppVersion.NAME);
             } catch (RuntimeException e) {

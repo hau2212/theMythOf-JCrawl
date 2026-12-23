@@ -407,6 +407,25 @@ public final class ApiGroup {
         }
     }
 
+    /** V_16.13 (R4): ids of the computers that captured this API or worked on it, the capturing one first. */
+    private final LinkedHashSet<String> machines = new LinkedHashSet<>();
+
+    public synchronized Set<String> machines() {
+        return new LinkedHashSet<>(machines);
+    }
+
+    public synchronized void addMachine(String id) {
+        if (!Text.blank(id)) {
+            machines.add(id);
+        }
+    }
+
+    /** V_16.13 (P3): what a merge decided for the user and should be looked at ("Khác nhau khi gộp"). */
+    private volatile List<MergeNote> mergeNotes = List.of();
+
+    public List<MergeNote> mergeNotes() { return mergeNotes; }
+    public void setMergeNotes(List<MergeNote> notes) { mergeNotes = notes == null ? List.of() : List.copyOf(notes); }
+
     public boolean suspectedRefresh() { return suspectedRefresh; }
     public void setSuspectedRefresh(boolean s) { suspectedRefresh = s; }
     public String triggeredByAction() { return triggeredByAction; }

@@ -332,6 +332,44 @@ final class Saver {
         });
     }
 
+    /** What {@link #still} runs while nothing is written in the folder of the open workspace. */
+    interface Job<T> {
+        T run(java.nio.file.Path dir) throws java.io.IOException;
+    }
+
+    /**
+     * V_16.13 (P3): runs {@code job} while the open workspace is wholly on disk and nothing writes in it (captures wait in
+     * their queue). With {@code reopen} the job replaced files of the folder: it is read again from disk. Never on the EDT.
+     *
+     * @throws IllegalStateException the workspace is only in memory, or could not be saved
+     */
+    <T> T still(Job<T> job, java.util.function.Supplier<Storage> reopen) {
+        Object[] out = new Object[1];
+        betweenCaptures(() -> {
+            synchronized (lock) {
+                if (!savedOnDisk()) {
+                    throw new IllegalStateException("Workspace này chỉ có trong bộ nhớ, chưa lưu ra ổ đĩa.");
+                }
+                if (!flush()) {
+                    throw new IllegalStateException("Workspace đang ngừng lưu (" + saveHold.reason() + ") Xử lý việc đó trước.");
+                }
+                Storage st = e.storage;
+                try {
+                    out[0] = job.run(java.nio.file.Path.of(st.location()));
+                } catch (java.io.IOException x) {
+                    throw new java.io.UncheckedIOException(x);
+                }
+                if (reopen != null && out[0] != null) {
+                    st.leave();
+                    e.openNow(reopen.get());
+                }
+            }
+        });
+        @SuppressWarnings("unchecked")
+        T t = (T) out[0];
+        return t;
+    }
+
     /** True while {@link #moveTo} opens the copy: what was not saved is in it already. */
     private volatile boolean moved;
 

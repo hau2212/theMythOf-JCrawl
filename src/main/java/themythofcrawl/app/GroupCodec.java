@@ -31,6 +31,9 @@ public final class GroupCodec {
     public static final String OK_REQ = "ok.req";
     public static final String OK_RESP = "ok.resp";
 
+    /** At most so many replaced exchanges are kept per API. */
+    public static final int MAX_VERSIONS = 30;
+
     private GroupCodec() {
     }
 
@@ -110,6 +113,49 @@ public final class GroupCodec {
         return m;
     }
 
+    /** The files a saved document says its API has ({@link #files} for a document that is not open). */
+    public static java.util.Set<String> fileNames(Map<String, Object> doc) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        out.add(ORIG_REQ);
+        if (Json.bool(doc, "has_orig_resp", false)) {
+            out.add(ORIG_RESP);
+        }
+        if (Json.bool(Json.obj(doc, "first_ok"), "own", false)) {
+            out.add(OK_REQ);
+            out.add(OK_RESP);
+        }
+        if (Json.bool(Json.obj(doc, "exchange"), "own_req", false)) {
+            out.add(PAIR_REQ);
+        }
+        if (Json.bool(doc, "captured_req", false)) {
+            out.add(CAPTURED_REQ);
+        }
+        for (Object o : Json.list(doc, "versions")) {
+            if (o instanceof Map<?, ?> v && v.get("id") instanceof Number id) {
+                out.add(versionReq(id.intValue()));
+                out.add(versionResp(id.intValue()));
+            }
+        }
+        List<Object> rows = new ArrayList<>(Json.list(doc, "results"));
+        rows.add(0, doc.get("orig"));
+        for (int i = 0; i < rows.size(); i++) {
+            if (!(rows.get(i) instanceof Map<?, ?> r)) {
+                continue;
+            }
+            String n = i == 0 ? "orig" : "r" + (r.get("id") instanceof Number id ? id.intValue() : 0);
+            if (Boolean.TRUE.equals(r.get("custom_req"))) {
+                out.add(i == 0 ? "orig.custom.req" : n + ".req");
+            }
+            if (Boolean.TRUE.equals(r.get("sent_req"))) {
+                out.add(n + ".sent.req");
+            }
+            if (Boolean.TRUE.equals(r.get("resp"))) {
+                out.add(i == 0 ? "orig.sent.resp" : n + ".resp");
+            }
+        }
+        return out;
+    }
+
     static Map<String, Object> result(RoleResult r) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", r.id());
@@ -125,6 +171,9 @@ public final class GroupCodec {
         m.put("status", r.status());
         m.put("length", r.length());
         m.put("elapsed", r.elapsedMs());
+        if (r.at() > 0) {
+            m.put("at", r.at());
+        }
         m.put("state", r.state());
         m.put("error", r.error());
         m.put("sent", r.sentCount());
@@ -207,6 +256,12 @@ public final class GroupCodec {
             qaList.add(q.toMap());
         }
         m.put("qa", qaList);
+        if (!g.machines().isEmpty()) {
+            m.put("machines", new ArrayList<>(g.machines()));
+        }
+        if (!g.mergeNotes().isEmpty()) {
+            m.put("merge_notes", new ArrayList<Object>(g.mergeNotes().stream().map(themythofcrawl.model.MergeNote::toMap).toList()));
+        }
         m.put("suspected_refresh", g.suspectedRefresh());
         m.put("triggered_by_action", g.triggeredByAction());
         PlaceHint h = g.placeHint();
@@ -236,6 +291,7 @@ public final class GroupCodec {
         r.setLength(l instanceof Number n ? n.intValue() : null);
         Object e = m.get("elapsed");
         r.setElapsedMs(e instanceof Number n ? n.longValue() : null);
+        r.setAt(Json.num(m, "at", 0));
         String state = Json.str(m, "state", r.state());
         // a send that was running when Burp closed did not finish
         r.setState(state.equals("Queued") || state.equals("Sending") || state.equals("Chờ thử lại")
@@ -337,6 +393,16 @@ public final class GroupCodec {
                 g.putQa(themythofcrawl.model.QaItem.fromMap(mm));
             }
         }
+        for (Object o : Json.list(m, "machines")) {
+            g.addMachine(o == null ? null : String.valueOf(o));
+        }
+        List<themythofcrawl.model.MergeNote> notes = new ArrayList<>();
+        for (Object o : Json.list(m, "merge_notes")) {
+            if (o instanceof Map<?, ?> nm) {
+                notes.add(themythofcrawl.model.MergeNote.fromMap((Map<String, Object>) nm));
+            }
+        }
+        g.setMergeNotes(notes);
         g.setSuspectedRefresh(Json.bool(m, "suspected_refresh", false));
         g.setTriggeredByAction(Json.str(m, "triggered_by_action", null));
         Map<String, Object> hm = Json.obj(m, "hint");
@@ -371,7 +437,7 @@ public final class GroupCodec {
     }
 
     @SuppressWarnings("unchecked")
-    static List<HeaderRule> rules(Map<String, Object> m) {
+    public static List<HeaderRule> rules(Map<String, Object> m) {
         List<HeaderRule> out = new ArrayList<>();
         for (Object o : Json.list(m, "rules")) {
             Map<String, Object> h = (Map<String, Object>) o;

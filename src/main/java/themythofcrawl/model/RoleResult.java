@@ -21,6 +21,7 @@ public final class RoleResult {
     private volatile Integer status;
     private volatile Integer length;
     private volatile Long elapsedMs;
+    private volatile long at;             // V_16.13: when this result was got (0 = before it was kept)
     private volatile String state;
     private volatile String error = "";
     private volatile int sentCount;
@@ -63,6 +64,8 @@ public final class RoleResult {
     public void setLength(Integer l) { length = l; }
     public Long elapsedMs() { return elapsedMs; }
     public void setElapsedMs(Long e) { elapsedMs = e; }
+    public long at() { return at; }
+    public void setAt(long ms) { at = ms; }
     public String state() { return state; }
     public void setState(String s) { state = s; }
     public String error() { return error; }
