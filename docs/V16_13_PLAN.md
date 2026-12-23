@@ -42,7 +42,8 @@ Bổ sung 23/12/2026 (lần 3):
 
 17. **Tự duyệt cột nào được xuất hiện**, thêm / xóa / sửa nhanh trong extension rồi mới xuất (mục A6).
 18. Chưa có file Excel chuẩn thì **crawl như bình thường và đánh số theo thứ tự tìm thấy** API (mục D).
-19. Quan trọng: làm trên **hai máy** (PC công ty khoảng 80%, laptop ở nhà) mà **workspace vẫn đồng nhất** (mục P).
+19. Quan trọng: làm trên **hai máy** (PC công ty khoảng 80%, laptop ở nhà) mà **workspace vẫn đồng nhất** (mục P). Hai máy
+    **tách biệt hoàn toàn**: không chung OneDrive, không chung mạng.
 20. Đề xuất thêm những gì giúp thuận công việc (mục Q).
 
 ## Hiện trạng (đọc code V_16.12)
@@ -605,7 +606,7 @@ từng dòng.
 | O1.5 | Hộp chọn nhánh (`PathPicker`) | Gõ sai là tạo nhánh mới, không báo | Mục M |
 | O1.6 | `UiPreview` | Chụp toàn bộ màn dừng giữa chừng từ V_16.12 vì trang Cây đã đổi chỗ, 12 bước sau không được chụp | Sửa, để còn kiểm giao diện mới |
 | O1.7 | Dữ liệu mẫu trong gợi ý, test, tài liệu cũ | Có tên và địa chỉ trông như thật | Đổi sang dữ liệu bịa |
-| O1.8 | Mở / lưu workspace (`Engine.open`, `Engine.flush`) | `state.json` hỏng thì mở trống rồi ghi đè; hai máy mở cùng lúc thì xóa phần của nhau | Mục P2, **làm đầu tiên** |
+| O1.8 | Mở / lưu workspace (`Engine.open`, `Engine.flush`) | `state.json` hỏng thì mở trống rồi ghi đè; hai máy mở cùng lúc, hoặc chép đè thư mục, thì xóa phần của nhau | Mục P2, P5, **làm đầu tiên** |
 
 ### O2. Bỏ (không ai dùng)
 
@@ -646,6 +647,9 @@ từng dòng.
 
 Mục tiêu: crawl ở máy nào cũng thấy cùng cây, cùng số API, cùng vai trò và luật chặn.
 
+**Đã chốt 23/12/2026:** hai máy tách biệt hoàn toàn, nên cách chính là **mang một file gói qua lại** (P3) và **gộp** khi cả hai máy
+đều đã làm thêm (P5). Thư mục đồng bộ như OneDrive chỉ là phương án phụ (P6).
+
 ### P1. Hiện trạng (V_16.12)
 
 | Nằm trong thư mục workspace / dự án (chép đi là có) | Nằm trong Burp của từng máy (không đi theo) |
@@ -656,14 +660,21 @@ Mục tiêu: crawl ở máy nào cũng thấy cùng cây, cùng số API, cùng 
 | Hỏi đáp, ảnh, lỗi đã đánh dấu, Danh sách đẩy | Loại nhánh, Tag, `{placeholder}`, kiểu tên khi đẩy |
 | Cấu hình dự án, báo cáo, sao lưu | Token server theo dõi, mật khẩu Elastic (**cố ý** không đi theo) |
 
-Hai lỗi mất dữ liệu, đã thử lại bằng dữ liệu giả (hai `Engine` trên cùng một thư mục):
+Ba trường hợp mất dữ liệu, đã thử lại bằng dữ liệu giả:
 
 - **Mở cùng lúc ở hai máy thì máy lưu sau xóa phần của máy kia.** JCrawl đọc `state.json` một lần lúc mở rồi ghi đè cả file.
   Số API cũng cấp riêng ở từng máy, nên hai API khác nhau có thể cùng số và ghi vào cùng thư mục `apis/<số>/`.
 - **File tải về dở dang thì mất cả cây.** `state.json` hỏng thì JCrawl mở workspace trống, lần lưu kế tiếp ghi đè file cũ, không
   để lại bản dự phòng (`Engine.open`).
 
-"Làm chung" qua Google Sheet không thay được việc này: Sheet chỉ mang trạng thái, ghi chú, hỏi đáp; không mang request và cây.
+- **Chép đè hai thư mục đã làm riêng thì mất API.** Thử: chung API 1, 2; PC thêm 3, 4; laptop thêm 3. Chép đè xong, API 3 của PC
+  biến mất.
+
+Đã thử và **đúng**: tắt Burp, chép cả thư mục dự án sang máy khác (đường dẫn khác), làm tiếp, chép ngược về. Cây, API, request,
+response đủ hết ở cả hai chiều.
+
+"Làm chung" qua Google Sheet không thay được việc này: nó mang trạng thái, ghi chú, hỏi đáp; tùy chọn "Chia sẻ chi tiết" có thêm
+request đã che token và cây, nhưng chỉ để **xem** của đồng đội, không thành workspace để làm tiếp.
 
 ### P2. Chặn mất dữ liệu (làm trước, kể cả khi chỉ dùng một máy)
 
@@ -672,18 +683,28 @@ Hai lỗi mất dữ liệu, đã thử lại bằng dữ liệu giả (hai `Eng
 - Mỗi lần lưu ghi thêm `ban-ke.json`: số lần lưu, mã máy, phiên bản JCrawl, danh sách file kèm kích thước. Lúc mở so lại để biết
   còn thiếu file nào.
 - Trước khi ghi: `state.json` trên đĩa khác bản mình đọc lần cuối thì **dừng ghi và hỏi**, không ghi đè.
-- Thấy file trùng do OneDrive tách ra (tên có thêm tên máy) thì báo và mở phần gộp (P5).
 
-### P3. Bàn giao giữa hai máy
+### P3. Gói chuyển máy (cách chính)
 
-- Mỗi máy có tên do người dùng đặt ("PC công ty", "Laptop"). Lúc mở, ghi "máy nào đang giữ" vào workspace.
-- Menu Dự án > **"Xong ở máy này"**: lưu hết, đóng workspace, ghi dấu đã bàn giao, nhắc chờ OneDrive hiện dấu tích xanh rồi hãy
-  tắt máy. Tắt Burp bình thường cũng ghi dấu này.
-- Máy kia mở sẽ thấy hộp kiểm (hình trên): máy trước đã đóng chưa, đã tải đủ file chưa, có cùng phiên bản không, cài đặt khác
-  chỗ nào.
-- Máy trước chưa đóng: chọn **Chờ**, **Chỉ xem**, hoặc **Làm bản riêng rồi gộp sau**. Máy trước bị treo hay mất điện thì có
-  "Lấy quyền ghi", kèm cảnh báo.
-- JCrawl **không biết chắc** OneDrive đã tải lên xong hay chưa. Chỉ kiểm được ở phía máy mở, bằng danh sách file.
+- **Máy đang làm:** menu Dự án > **"Đóng gói mang đi..."** ra một file `.jcrawl`, tên có dự án, máy, ngày giờ. Trong gói có workspace
+  và cài đặt (P4). Mang bằng USB hay cách nào công ty cho phép; JCrawl không tự gửi đi đâu.
+- **Bắt buộc mật khẩu** (AES-GCM, khóa dẫn từ mật khẩu bằng PBKDF2, có sẵn trong JDK), vì bên trong có token và request của khách.
+  Quên mật khẩu thì không mở được gói, bản gốc ở máy cũ vẫn còn.
+- **Máy kia:** menu Dự án > **"Mở gói..."**. JCrawl cho biết gói từ máy nào, lúc nào, bao nhiêu API, rồi tự chọn đúng cách:
+
+| Tình trạng máy nhận | JCrawl làm |
+|---|---|
+| Chưa có dự án này | Tạo mới từ gói |
+| Đã có, **không** làm thêm gì từ lần đổi gói trước | Thay bằng bản trong gói, sao lưu bản cũ |
+| Đã có và **có** làm thêm | Gộp (P5), xem trước rồi mới làm |
+| Gói cũ hơn bản đang có | Báo và không làm gì |
+
+- Nhận biết nhờ mã dự án và số lần lưu của **từng máy** ghi trong `ban-ke.json`, không dựa vào giờ của máy.
+- Mỗi máy có tên do người dùng đặt ("PC công ty", "Laptop").
+- **Nhắc trước khi về:** đóng workspace mà có việc mới chưa đóng gói thì hiện "12 API mới chưa đóng gói". Tắt được trong Cài đặt.
+- Gói hỏng hoặc chép thiếu: kiểm toàn bộ trước khi đụng tới bản đang có; sai thì dừng, bản đang có không đổi.
+- **Gói nhẹ** (tùy chọn): chỉ cây, danh sách API, STT, kết quả; không có request, response, token. Dùng khi không được mang request của
+  khách ra ngoài: ở nhà biết API nào đã làm, nhưng không gửi lại được các API đó.
 
 ### P4. Cài đặt đi theo dự án
 
@@ -696,7 +717,8 @@ Hai lỗi mất dữ liệu, đã thử lại bằng dữ liệu giả (hai `Eng
 
 ### P5. Gộp hai bản đã lệch nhau
 
-Dùng khi quên bàn giao, khi đã lỡ crawl riêng ở hai máy, hoặc khi đồng nghiệp gửi workspace.
+Dùng khi mở gói mà cả hai máy đều đã làm thêm, và cho **lần đầu** gom hai workspace đang rời nhau hiện nay (chọn một bản làm bản
+chính).
 
 - Ghép API theo Method + host + path đã chuẩn hóa, **không** theo số.
 - **Số đang dùng ở bản chính giữ nguyên.** API mới từ bản kia lấy số kế tiếp, theo thứ tự lúc tìm thấy. STT (mục D) cũng vậy.
@@ -704,26 +726,25 @@ Dùng khi quên bàn giao, khi đã lỡ crawl riêng ở hai máy, hoặc khi �
 - Vị trí trên cây khác nhau, hoặc một bên xóa một bên sửa: đưa vào danh sách để chọn, có "Lấy hết của bản mới hơn".
 - Xem trước: thêm bao nhiêu API, cập nhật bao nhiêu, bao nhiêu chỗ phải chọn. Tự sao lưu cả hai bản trước khi gộp. Có Hoàn tác.
 
-### P6. Không dùng được OneDrive thì dùng "Gói chuyển máy"
+### P6. Thư mục đồng bộ (phụ, chỉ làm khi có người cần)
 
-- Một file `.jcrawl` gồm workspace và cài đặt (P4), **bắt buộc đặt mật khẩu** (AES-GCM, khóa dẫn từ mật khẩu bằng PBKDF2, có sẵn
-  trong JDK), vì bên trong có token và request của khách.
-- Mở gói ở máy kia: chưa có thì tạo mới, đã có thì gộp theo P5.
-- Thay cho đề xuất "Xuất / nhập Cài đặt và Vai trò" trước đây.
+- Dành cho hai máy cùng đăng nhập một OneDrive công ty. Ghi "máy nào đang giữ" vào workspace, có nút "Xong ở máy này"; máy kia mở khi
+  chưa bàn giao thì chọn Chờ, Chỉ xem, hoặc làm bản riêng rồi gộp.
+- Thấy file trùng do OneDrive tách ra (tên có thêm tên máy) thì báo và mở phần gộp (P5).
 
 ### P7. So sánh các cách
 
 | Cách | Giống nhau tới đâu | Điều kiện |
 |---|---|---|
-| Điều khiển từ xa vào PC công ty | 100%, vì là cùng một máy | Công ty cho phép, PC bật suốt, mạng ổn |
-| **Một workspace trong OneDrive công ty + bàn giao (đề xuất)** | Giống hết, trừ token từng máy | OneDrive công ty trên cả hai máy |
-| Gói chuyển máy | Giống hết ở lần chép gần nhất | Phải chép tay mỗi lần |
-| Hai workspace riêng rồi gộp | Giống sau khi gộp | Có P5 |
+| **Gói chuyển máy + gộp (đã chọn)** | Giống hết sau mỗi lần đổi gói, trừ token từng máy | Mang được một file giữa hai máy |
+| Một workspace trong OneDrive công ty | Giống hết, trừ token từng máy | Hai máy chung OneDrive: **không có** |
+| Điều khiển từ xa vào PC công ty | 100%, vì là cùng một máy | Hai máy có mạng tới nhau: **không có** |
+| Không mang được file nào | **Không thể giống nhau** | Mỗi máy một phạm vi riêng |
 
 - **File project của Burp (`.burp`) không để trong OneDrive**: PortSwigger ghi nhận hỏng file khi để ở thư mục đồng bộ hay ổ mạng.
   Để ở ổ cứng từng máy. Workspace JCrawl không phụ thuộc file này, nhưng **history của Burp vẫn riêng từng máy**, nên mục E ở
   laptop chỉ thấy history của laptop.
-- Dữ liệu là của khách: chỉ dùng OneDrive công ty, ổ laptop có mã hóa (BitLocker), và hỏi công ty trước khi mang về nhà.
+- Dữ liệu là của khách: hỏi công ty trước khi mang về nhà; ổ laptop và USB nên mã hóa (BitLocker).
 
 ## Q. Đề xuất thêm cho thuận việc (chờ duyệt từng dòng)
 
@@ -743,11 +764,11 @@ Dùng khi quên bàn giao, khi đã lỡ crawl riêng ở hai máy, hoặc khi �
 
 | Bản | Nội dung | Vì sao |
 |---|---|---|
-| V_16.13 | P2, P3, P4 (hai máy: chặn mất dữ liệu, bàn giao, cài đặt theo dự án), O1 (sửa chỗ sai), Q4, Q7 | Đang có thể mất dữ liệu thật; ít đụng giao diện |
-| V_16.14 | G, L (cây, viền đậm, làm xám), M (hộp chuyển nhánh), H, I, J, K (menu, thanh trên), F (ô chọn Danh sách đẩy) | Dùng hằng ngày |
-| V_16.15 | D (STT theo thứ tự tìm thấy), P5, P6 (gộp hai bản, gói chuyển máy), E (thay API từ history) | Gộp cần STT cố định trước |
+| V_16.13 | P2 đến P5 (hai máy: chặn mất dữ liệu, gói chuyển máy, cài đặt theo dự án, gộp), O1 (sửa chỗ sai) | Đang có thể mất dữ liệu thật; ít đụng giao diện |
+| V_16.14 | G, L (cây, viền đậm, làm xám), M (hộp chuyển nhánh), H, I, J, K (menu, thanh trên), F (ô chọn Danh sách đẩy), Q4 | Dùng hằng ngày |
+| V_16.15 | D (STT theo thứ tự tìm thấy), E (thay API từ history) | Đánh số lần đầu theo số API đã gộp, nên làm sau P5 |
 | V_16.16 | N (các màn còn lại, khung hộp thoại chung), O2 (bỏ code thừa), O3 trừ O3.3 và O3.4 | Cần khung cây và thanh trên của V_16.14 |
-| V_16.17 | A1 đến A6 (mô hình xuất, màn duyệt, VI / EN, bổ sung `Xlsx`), B (file Hỏi đáp gửi khách), Q1, Q5, Q6 | Lõi mới; làm trước cho sổ dự án và Hỏi đáp |
+| V_16.17 | A1 đến A6 (mô hình xuất, màn duyệt, VI / EN, bổ sung `Xlsx`), B (file Hỏi đáp gửi khách), Q1, Q5, Q6, Q7 | Lõi mới; làm trước cho sổ dự án và Hỏi đáp |
 | V_16.18 | Chuyển mọi nút xuất còn lại sang mô hình mới, C (file tổng, file lẻ, bộ xuất), Q2, Q3, mẫu chung cả nhóm | Nhiều chỗ chạm, cần test golden cho từng nút |
 
 Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì lỗi ở đây có thể làm lọt request chưa duyệt.
@@ -771,10 +792,11 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 - `V1616DialogTest`: mọi hộp thoại dùng khung chung đóng được bằng Esc, có nút chính, không vượt màn hình 1366 × 768.
 - `V1614PushListIncludedTest`: đọc JSON cũ (thiếu `on`) vẫn bật; đẩy / xuất chỉ lấy mục chọn; số trên nút đúng.
 - `V1613StateSafetyTest`: `state.json` cụt, rỗng, thiếu: không mở trống, không ghi đè, lấy được bản tốt gần nhất.
-- `V1613TwoMachinesTest`: hai `Engine` trên một thư mục: máy thứ hai không ghi khi máy đầu đang giữ; file trên đĩa đã đổi thì dừng
-  ghi; thiếu file thì báo đúng số; dấu bàn giao có sau khi đóng.
+- `V1613CarryPackageTest`: đóng gói rồi mở ở đường dẫn khác thì đủ cây, API, request, response; đủ 4 tình trạng ở bảng P3; sai mật
+  khẩu, gói cụt, gói cũ thì bản đang có không đổi; trong gói không có token server và mật khẩu Elastic.
+- `V1613DiskChangedTest`: `state.json` trên đĩa đã bị đổi thì dừng ghi và hỏi.
 - `V1613ProjectSettingsTest`: vai trò, bộ lọc, luật chặn đi theo dự án; token server và mật khẩu Elastic không có trong file nào.
-- `V1615MergeWorkspacesTest`: số cũ không đổi, không mất API nào, xung đột vào danh sách, hoàn tác về đúng như trước.
+- `V1613MergeWorkspacesTest`: chung API 1, 2, mỗi máy thêm số 3 khác nhau thì còn đủ cả hai; số cũ không đổi, không mất API nào, xung đột vào danh sách, hoàn tác về đúng như trước.
 - `V1617ReviewExportTest`: cột mới mặc định tắt; file khách không có cột nội bộ; sửa ô không đổi dữ liệu gốc; lần sau nhớ chỉnh sửa;
   thấy token thì khóa nút xuất.
 - `V1615HistoryMatchTest`: xếp hạng 5 mức với dữ liệu giả; ID kiểu số, UUID, chữ.
@@ -795,8 +817,7 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 
 - Vạch dọc đè mũi tên trong giao diện Burp (đã xảy ra ở V_12.8): đo mũi tên thật và thử trong Burp thật trước khi phát hành.
 - Dòng cao thấp khác nhau làm cây lớn chậm: đo trước, có sẵn cách dự phòng (mục G3).
-- Hai máy: OneDrive tải chậm hoặc người dùng quên bàn giao. Có hộp kiểm lúc mở, chỉ xem, và phần gộp; phải thử với OneDrive thật
-  trên hai máy, test tự động không thay được.
+- Hai máy: quên mang gói thì hai bản lệch nhau. Có nhắc lúc đóng workspace và phần gộp; phải thử thật trên hai máy.
 - Dữ liệu khách nằm trên laptop cá nhân: cần công ty đồng ý; gói chuyển máy bắt buộc mật khẩu.
 - Làm xám khiến bỏ sót việc ở nhánh khác: request chờ duyệt luôn giữ màu, thanh "Đang làm" có số đếm.
 - Bỏ nhầm thứ người khác trong nhóm còn dùng: hỏi trước từng dòng ở mục O, mỗi nhóm xóa một commit riêng để lấy lại được.
@@ -825,8 +846,9 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 13. Khi làm xám: chỉ nhánh đang chọn có màu (như hình), hay cả cụm chức năng chứa nó? Bật sẵn hay tắt sẵn?
 14. Nhóm còn ai dùng "Đồng đội (cũ)" hoặc "Phòng LAN" không? Không thì bỏ.
 15. Duyệt các bảng ở mục O: dòng nào **không** đồng ý?
-16. Hai máy: công ty có cho để workspace trong OneDrive công ty và đăng nhập trên laptop không? Không thì dùng gói chuyển máy (P6).
-17. Token đăng nhập của vai trò: đi theo dự án sang laptop, hay nhập lại ở từng máy?
+16. ~~OneDrive~~: **không dùng, hai máy tách biệt** (23/12/2026). Còn lại: có mang được file (USB...) giữa hai máy không, và có được mang
+    request của khách không hay chỉ gói nhẹ (P3)?
+17. Token đăng nhập của vai trò: đi theo gói sang laptop, hay nhập lại ở từng máy?
 18. Mục Q: chọn những dòng nào?
 
 ## Đề xuất chưa được duyệt
@@ -834,7 +856,7 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 Ý nảy ra khi hỗ trợ, **chưa tính vào bản nào**:
 
 - Nút **"Làm lại từ đầu"**: như Clear All nhưng quên luôn các vị trí giữ chỗ (hiện chỉ quên được từng mục).
-- ~~Xuất / nhập Cài đặt và Vai trò~~: đã đưa vào mục P4 và P6.
+- ~~Xuất / nhập Cài đặt và Vai trò~~: đã đưa vào mục P3 và P4.
 
 ## Nguồn đã tìm hiểu
 
@@ -891,3 +913,5 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
   M (hộp chuyển nhánh), N (toàn bộ giao diện), O (rà soát: sửa, bỏ, gộp, nâng cấp); xếp lại thành 5 bản; câu hỏi 13 đến 15.
 - 23/12/2026 (lần 3): thêm A6 (duyệt rồi mới xuất), chốt STT theo thứ tự tìm thấy (D), mục P (làm trên hai máy), mục Q (đề xuất
   thêm), O1.8 (hai lỗi mất dữ liệu đã thử lại được); xếp lại thành 6 bản, hai máy lên đầu; câu hỏi 16 đến 18.
+- 23/12/2026 (lần 4): hai máy tách biệt hoàn toàn, nên gói chuyển máy (P3) thành cách chính, gộp (P5) lên V_16.13, OneDrive thành
+  phương án phụ (P6); thêm kết quả thử chép thư mục qua lại; sửa câu về "Làm chung" (có tùy chọn chia sẻ request đã che và cây để xem).

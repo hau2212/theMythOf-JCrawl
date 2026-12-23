@@ -138,7 +138,7 @@ svg{display:block}
 .ex .sum b{color:var(--fg);font-weight:600}
 /* two computers */
 .flow{display:grid;grid-template-columns:1fr 60px 1fr 60px 1fr;align-items:center;width:1370px;margin-bottom:22px}
-.st{border:1px solid var(--line);border-top:4px solid var(--c);border-left:4px solid var(--c);padding:12px 14px;min-height:88px}
+.st{border:1px solid var(--line);border-top:4px solid var(--c);border-left:4px solid var(--c);padding:12px 14px;min-height:92px}
 .st b{font-weight:600;font-size:14px;display:block;margin-bottom:4px}.st span{color:var(--muted);line-height:1.5;display:block}
 .ar{height:2px;background:#8b94a3;margin:0 8px;position:relative}.ar:after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left-color:#8b94a3}
 .rowk{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;height:31px;border-bottom:1px solid var(--soft)}
@@ -293,12 +293,12 @@ ${gr('new',1,'','Chung','Môi trường test mở tới ngày nào?',0,'')}
 <div class="ft"><div class="btn">Lưu thành mẫu</div><div class="btn">Về như ban đầu</div><span class="sp"></span><div class="btn">Hủy</div><div class="btn blue">Duyệt và xuất file</div></div></div>`;
 // ---------- two computers
 const st2=(c,b,t)=>`<div class="st" style="--c:${c}"><b>${b}</b><span>${t}</span></div>`, rk=(i,c,a,b)=>`<div class="rowk">${ic(i,c)}<span>${a}</span><em>${b}</em></div>`;
-$('may').innerHTML=`<h2>Hai máy, một workspace: máy nào đang giữ thì máy đó được ghi</h2><p class="sub">Dữ liệu nằm trong thư mục đồng bộ của công ty. JCrawl trông để hai máy không ghi đè nhau.</p>
-<div class="flow">${st2('#2563eb','PC công ty','Làm xong bấm "Xong ở máy này". JCrawl lưu hết, đóng workspace, ghi dấu đã bàn giao.')}<div class="ar"></div>${st2('#64748b','Thư mục đồng bộ','OneDrive tải lên rồi tải xuống laptop. JCrawl có danh sách file để biết đã đủ chưa.')}<div class="ar"></div>${st2('#0d9488','Laptop ở nhà','Mở là thấy đúng cây, số API, vai trò, luật chặn như ở công ty. Làm tiếp chỗ dở.')}</div>
-<div class="dlgs"><div class="dlg"><div class="tb">Mở workspace trên Laptop</div><div class="bd"><div class="what"><b style="font-weight:600;font-size:14px">Cửa hàng, tài khoản admin</b></div><div class="from">Lần cuối: PC công ty, hôm nay 17:42</div>
-${rk('check','#16a34a','PC công ty đã đóng workspace','17:42')}${rk('check','#16a34a','Đã tải đủ file','812 / 812')}${rk('check','#16a34a','Cùng phiên bản JCrawl','')}${rk('swap','#2563eb','Dùng vai trò, luật chặn, bộ lọc của dự án','khác máy này 3 chỗ')}${rk('lock','#d97706','Token server theo dõi: nhập riêng ở máy này','chưa có')}
-<div class="goal">Làm tiếp từ: <b>icon "Đơn đã mua"</b>. Còn 5 API chờ xếp chỗ.</div></div><div class="ft"><div class="btn">Xem khác 3 chỗ nào</div><span class="sp"></span><div class="btn">Chỉ xem</div><div class="btn blue">Mở và làm tiếp</div></div></div>
-<div class="dlg"><div class="tb">Khoan mở: PC công ty chưa đóng</div><div class="bd"><div class="what"><b style="font-weight:600;font-size:14px">Cửa hàng, tài khoản admin</b></div><div class="from">Lần cuối: PC công ty, 12 phút trước</div>
-${rk('close','#dc2626','PC công ty còn đang giữ workspace','chưa bấm Xong')}${rk('close','#dc2626','Chưa tải đủ file','774 / 812')}${rk('check','#16a34a','Cùng phiên bản JCrawl','')}
-<div class="goal new">Mở lúc này thì hai máy sẽ có hai bản khác nhau.<br>Nếu cần làm ngay, JCrawl tách một <b>bản làm riêng ở laptop</b>. Khi về công ty thì <b>gộp lại</b>, không bản nào bị ghi đè.</div><div style="height:31px"></div></div><div class="ft"><div class="btn">Làm bản riêng rồi gộp sau</div><span class="sp"></span><div class="btn">Chỉ xem</div><div class="btn blue">Chờ PC đóng</div></div></div></div>`;
+$('may').innerHTML=`<h2>Hai máy tách biệt: mang một file gói qua lại</h2><p class="sub">Không cần chung mạng hay OneDrive. Sáng mang gói từ nhà lên, chiều mang gói từ công ty về.</p>
+<div class="flow">${st2('#2563eb','PC công ty','Dự án > Đóng gói mang đi. Mọi thứ vào một file có mật khẩu.')}<div class="ar"></div>${st2('#64748b','USB hoặc cách công ty cho phép','JCrawl không tự gửi file đi đâu. Không có mật khẩu thì không mở được.')}<div class="ar"></div>${st2('#0d9488','Laptop ở nhà','Dự án > Mở gói. Thấy đúng cây, số API, vai trò như ở công ty. Hôm sau làm ngược lại.')}</div>
+<div class="dlgs"><div class="dlg"><div class="tb">Đóng gói mang đi (PC công ty)</div><div class="bd"><div class="what"><b style="font-weight:600;font-size:14px">Cửa hàng</b></div><div class="from">14 API mới từ lần đổi gói trước</div>
+${rk('check','#16a34a','Cây và 225 API, kèm request, response, kết quả','38 MB')}${rk('check','#16a34a','Vai trò, bộ lọc, luật chặn, loại nhánh, tag','có kèm')}${rk('close','#64748b','Token đăng nhập của vai trò','không kèm, bật được')}${rk('lock','#d97706','Token server theo dõi, mật khẩu Elastic','không bao giờ kèm')}${rk('lock','#2563eb','Mật khẩu của gói','bắt buộc')}
+<div class="goal">Quên mật khẩu thì không mở được gói. Bản ở PC này vẫn còn nguyên.</div></div><div class="ft"><div class="btn">Gói nhẹ, không kèm request</div><span class="sp"></span><div class="btn">Hủy</div><div class="btn blue">Lưu gói...</div></div></div>
+<div class="dlg"><div class="tb">Mở gói (Laptop)</div><div class="bd"><div class="what"><b style="font-weight:600;font-size:14px">Cửa hàng</b></div><div class="from">Gói từ PC công ty, hôm nay 17:42</div>
+${rk('plus','#16a34a','API mới trong gói','14')}${rk('plus','#0d9488','API laptop đã làm thêm','6')}${rk('swap','#2563eb','Trùng nhau, giữ kết quả mới hơn','2')}${rk('edit','#d97706','Khác chỗ trên cây, cần bạn chọn','1')}${rk('check','#16a34a','Sau khi gộp','229 API')}
+<div class="goal new">Cả hai máy đều đã làm thêm, nên JCrawl <b>gộp</b> chứ không chép đè.</div></div><div class="ft"><div class="btn">Xem từng API</div><span class="sp"></span><div class="btn">Hủy</div><div class="btn blue">Sao lưu rồi gộp</div></div></div></div>`;
 </script></body></html>
