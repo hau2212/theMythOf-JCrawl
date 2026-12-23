@@ -3,8 +3,8 @@
 > **Bản nháp, sẽ bổ sung liên tục, chưa phải bản cuối.** Chưa code gì. Mỗi lần bổ sung ghi vào mục "Nhật ký bổ sung"
 > ở cuối file.
 
-Nền: V_16.12_beta. Đây là tính năng mới, nên theo `VERSIONING.md` tăng MINOR. Việc nhiều, đề xuất chia 6 bản
-(V_16.13 đến V_16.20, xem mục "Thứ tự làm"). Tên bản vẫn có hậu tố `_beta`.
+Nền: V_16.12_beta. Đây là tính năng mới, nên theo `VERSIONING.md` tăng MINOR. Việc nhiều, đề xuất chia 9 bản
+(V_16.13 đến V_16.21, xem mục "Thứ tự làm"). Tên bản vẫn có hậu tố `_beta`.
 
 Ví dụ trong file này là dữ liệu giả (`GET /api/v1/orders/{id}`, tài khoản A / B, người test `tester1`). Không ghi host,
 đường dẫn hay tên người của dự án thật vào repo.
@@ -594,7 +594,7 @@ Chỗ nào hai bản khác nhau thì theo bản chi tiết.
 
 25 class tự dựng hộp thoại. Khoảng 9 class ghi cứng kích thước, 5 class đóng được bằng Esc. Khung chung lo: đầu, thân, chân
 (việc phụ bên trái, Hủy và nút chính bên phải), kích thước theo cỡ chữ và không vượt màn hình, nhớ kích thước, Esc, Enter.
-Chuyển dần theo từng bản, tới V_16.20 thì hết. 89 chỗ gọi `JOptionPane` cũng về khung này; chỗ hỏi trước khi xóa hoặc gửi làm trước.
+Chuyển dần theo từng bản, tới V_16.21 thì hết. 89 chỗ gọi `JOptionPane` cũng về khung này; chỗ hỏi trước khi xóa hoặc gửi làm trước.
 
 ## O. Rà soát toàn bộ: đề xuất bỏ, gộp, sửa, nâng cấp
 
@@ -805,14 +805,15 @@ cha), hoặc khi đồng nghiệp gửi workspace. Khác P3 ở chỗ không có
 
 | Bản | Nội dung | Vì sao |
 |---|---|---|
-| V_16.13 | P2 đến P5 (hai máy: chặn mất dữ liệu, bản cha / bản con, cài đặt theo dự án, gộp), R1 đến R4, O1 (sửa chỗ sai), chữ mờ và B1 đến B4, B6, B12, B13 của kế hoạch giao diện | Đang có thể mất dữ liệu thật; ít đụng giao diện |
+| V_16.13 | P2 đến P5 (hai máy: chặn mất dữ liệu, bản cha / bản con, cài đặt theo dự án, gộp), R1 đến R4, O1 (sửa chỗ sai), chữ mờ và B1 đến B4, B6, B12, B13 của kế hoạch giao diện, V1 đến V6 của phần Server | Đang có thể mất dữ liệu thật; ít đụng giao diện |
 | V_16.14 | G, L (cây, viền đậm, làm xám), M (hộp chuyển nhánh), H, I, J, K (menu, thanh trên), F (ô chọn Danh sách đẩy), Q4 | Dùng hằng ngày |
 | V_16.15 | D (STT theo thứ tự tìm thấy), E (thay API từ history), R5 | Đánh số lần đầu theo số API đã gộp, nên làm sau P5 |
-| V_16.16 | Excel: Tổng quan, Danh sách API, Hỏi đáp, Khách hàng (E1 đến E4 của kế hoạch giao diện), khung hộp thoại và bảng dùng chung | Cần khung cây và thanh trên của V_16.14 |
+| V_16.16 | Excel: Tổng quan, Danh sách API, Hỏi đáp, Khách hàng (E1 đến E4 của kế hoạch giao diện), khung hộp thoại và bảng dùng chung, trang Server mới | Cần khung cây và thanh trên của V_16.14 |
 | V_16.17 | A1 đến A6 (mô hình xuất, màn duyệt, VI / EN, bổ sung `Xlsx`), B (file Hỏi đáp gửi khách), Q1, Q5, Q6, Q7 | Lõi mới; làm trước cho sổ dự án và Hỏi đáp |
-| V_16.18 | Chuyển mọi nút xuất còn lại sang mô hình mới, C (file tổng, file lẻ, bộ xuất), Q2, Q3, mẫu chung cả nhóm | Nhiều chỗ chạm, cần test golden cho từng nút |
-| V_16.19 | N: các màn còn lại, O2 (bỏ code thừa), O3 trừ O3.3 và O3.4 | Dùng lại khung và bảng của V_16.16 |
-| V_16.20 | Chặn (O3.3, O3.4), rồi bản web nếu còn dùng | Sai là lọt request chưa duyệt, nên làm sau cùng |
+| V_16.18 | **Bảng Excel trên web** (W1), sửa ảnh trước khi gửi khách (W4), xem [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md) | Dùng chung bản nháp với màn duyệt của V_16.17 |
+| V_16.19 | Chuyển mọi nút xuất còn lại sang mô hình mới, C (file tổng, file lẻ, bộ xuất), Q2, Q3, mẫu chung cả nhóm | Nhiều chỗ chạm, cần test golden cho từng nút |
+| V_16.20 | N: các màn còn lại, O2 (bỏ code thừa), O3 trừ O3.3 và O3.4; web: so hai vai trò, đặt tên trên server (W2, W3), chỉnh bản web hiện tại | Dùng lại khung và bảng của V_16.16 |
+| V_16.21 | Chặn (O3.3, O3.4) | Sai là lọt request chưa duyệt, nên làm sau cùng |
 
 Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì lỗi ở đây có thể làm lọt request chưa duyệt.
 
@@ -853,7 +854,7 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 - `V1617ExportLabelsTest`: mọi khóa có đủ VI / EN; file English không còn chữ tiếng Việt ở phần JCrawl sinh ra.
 - `V1617XlsxProtectionTest`: thứ tự thẻ OOXML, ô trả lời mở khóa, cột Mã khóa, `dataValidation` đúng.
 - `V1617ClientQaTest`: file khách không có cột nội bộ; nhập lại câu trả lời được (cả "Mã" và "Key").
-- `V1618MasterWorkbookTest`: luật tên sheet (31 ký tự, ký tự cấm, trùng, "History"); mục lục có liên kết tới đủ sheet.
+- `V1619MasterWorkbookTest`: luật tên sheet (31 ký tự, ký tự cấm, trùng, "History"); mục lục có liên kết tới đủ sheet.
 - Xem trước giao diện: `UiPreview` cho cây (sáng, tối, 3 mức khoảng cách) và hai menu, `-Donly=exportdesigner`, `-Donly=historypick`, `-Donly=pushlist`.
 - Thêm các bước thử trong Burp thật vào `BURP_CHECKLIST.md`: đọc history lớn, thay API, chuột phải trong history, cây 250
   API trở lên, đổi giao diện sáng / tối, cỡ chữ lớn.
@@ -876,7 +877,7 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 
 ## Câu hỏi cần chốt
 
-1. Thứ tự 6 bản như trên (hai máy trước vì có thể mất dữ liệu, rồi giao diện, STT, Excel) được không?
+1. Thứ tự 9 bản như trên (hai máy trước vì có thể mất dữ liệu, rồi giao diện, STT, Excel) được không?
 2. File Hỏi đáp gửi khách: các cột mặc định ở mục B đã đủ chưa? Khách có cần thấy API (Method + Path), Hạn, Mức độ không?
 3. Ảnh trong file khách: sheet ảnh riêng có liên kết, hay ảnh ngay trong dòng?
 4. English: có muốn ô "Bản tiếng Anh" cho câu hỏi để tự gõ không?
@@ -896,7 +897,7 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 17. Token đăng nhập của vai trò: đi theo bản con sang laptop, hay nhập lại ở từng máy?
 18. Mục Q và bảng Mở rộng ở P3 (R1 đến R7): chọn những dòng nào?
 
-Câu 19 đến 22 nằm ở mục 11 của [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md).
+Câu 19 đến 22 nằm ở mục 11 của [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md), câu 23 đến 25 ở mục 9 của [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md).
 
 ## Đề xuất chưa được duyệt
 
@@ -966,3 +967,5 @@ Câu 19 đến 22 nằm ở mục 11 của [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md
   R7, kết quả thử gộp; phát hiện kết quả vai trò chưa lưu giờ gửi và workspace chưa có mã cố định.
 - 23/12/2026 (lần 6): thêm [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md) (thiết kế lại toàn bộ giao diện, trọng tâm là phần Excel) và danh mục sinh tự
   động; 16 hình mới; công cụ soi để so trước và sau; tách thêm V_16.19 và V_16.20; câu hỏi 19 đến 22.
+- 23/12/2026 (lần 7): thêm [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md): bảng Excel trên web (có bản chạy thử bấm được), ba tính năng web khác, sáu
+  chỗ sai của phần Server kèm số đo, trang Server mới; chèn V_16.18 cho web nên V_16.18 đến V_16.20 cũ lùi một số; câu hỏi 23 đến 25.

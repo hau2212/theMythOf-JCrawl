@@ -1,9 +1,10 @@
-// node docs/mockups/giao_dien/shoot.js [excel|khac]: draws the screens of docs/GIAO_DIEN_PLAN.md (made-up data)
+// node docs/mockups/giao_dien/shoot.js [excel|khac|web_server]: draws the screens of docs/GIAO_DIEN_PLAN.md (made-up data)
 const { chromium } = require('playwright');
 const path = require('path');
 const SETS = { excel: { ds: 'excel_danh_sach', ds2: 'excel_so_voi_file', qa: 'excel_hoi_dap', kh: 'excel_khach_hang', xf: 'excel_xuat_file',
   tq: 'excel_tong_quan', tt: 'excel_trang_thai', hop: 'excel_hop_thoai' }, khac: { cho: 'hang_cho', bang: 'bang_api', vai: 'vai_tro', chan: 'chan',
-  day: 'day_len_server', con: 'man_con_lai', khung: 'khung_hop_thoai' } };
+  day: 'day_len_server', con: 'man_con_lai', khung: 'khung_hop_thoai' }, web_server: { may: 'server', dat: 'web_dat_ten',
+  so: 'web_so_vai_tro', anh: 'web_sua_anh' } };
 (async () => {
   const b = await chromium.launch();
   await Promise.all(Object.keys(SETS).filter(k => !process.argv[2] || process.argv[2] === k).map(async k => {

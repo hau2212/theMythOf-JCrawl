@@ -1,6 +1,7 @@
 # Kế hoạch thiết kế lại toàn bộ giao diện
 
-**Trạng thái: bản nháp để duyệt, chưa sửa dòng code nào.** Đi cùng [V16_13_PLAN.md](V16_13_PLAN.md) (mục N trỏ về đây).
+**Trạng thái: bản nháp để duyệt, chưa sửa dòng code nào.** Đi cùng [V16_13_PLAN.md](V16_13_PLAN.md) (mục N trỏ về đây)
+và [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md) (bản web, phần Server).
 Danh mục từng file, hộp thoại, menu và từng chỗ sai chữ: [GIAO_DIEN_DANH_MUC.md](GIAO_DIEN_DANH_MUC.md).
 Hình mẫu: `docs/mockups/giao_dien/`, mọi dữ liệu trong hình đều là dữ liệu giả.
 
@@ -14,7 +15,8 @@ Hình mẫu: `docs/mockups/giao_dien/`, mọi dữ liệu trong hình đều là
 ## 2. Kết quả soi V_16.12
 
 Tôi chạy extension ngoài Burp với dữ liệu giả, chụp 115 hình (33 trang, 56 hộp thoại kể cả từng tab, 26 menu), xem bằng mắt và cho máy
-đo. Chưa soi: bản web WCrawl, và các chỗ chỉ có trong Burp thật (khung request / response của Burp, giữ request thật).
+đo. Bản web WCrawl soi riêng, kết quả ở [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md). Chưa soi: các chỗ chỉ có trong Burp thật (khung request / response của
+Burp, giữ request thật).
 
 ### 2.1. Số đo làm mốc
 
@@ -284,7 +286,7 @@ Không bỏ chức năng nào của phần Excel, trừ các dòng có ghi.
 | S7 | Đang chờ | Hiện cả mục bằng 0 | Hình ở mục N |
 | S8 | Cần xử lý | Hai cụm nút giống nhau, ngày bị cắt | Làm lần lượt, xong một việc tự sang việc kế |
 | S9 | Lỗi | 7 thẻ mức độ đều bằng 0 | Chỉ hiện mức đang có |
-| S10 | Server | Bảng tự làm, 6 cột bị cắt, đoạn chữ viết hoa | Bảng chung; 6 tab còn 4 |
+| S10 | Server | Bảng tự làm, 6 cột bị cắt, đoạn chữ viết hoa; Burp đứng khi round lớn | Bảng chung, 4 tab; xem mục 5 của [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md) |
 | S11 | Đẩy lên server | Hai nút cho hai đường đi, không rõ khác gì | Chọn đường đi trước, rồi một nút |
 | S12 | Cài đặt | Hơn 40 chỗ cắt chữ | Danh mục bên trái, hình ở mục N |
 | S13 | Nhật ký, tự kiểm tra, báo lỗi | Câu hướng dẫn bị cắt, thuật ngữ kỹ thuật | Trong Cài đặt > Hỗ trợ |
@@ -292,7 +294,7 @@ Không bỏ chức năng nào của phần Excel, trừ các dòng có ghi.
 | S15 | Hộp thoại về nhánh | 7 hộp, mỗi hộp một kiểu | Mục M và khung chung |
 | S16 | Gửi, soạn request | "Thứ tự ưu tiên: cờ Enabled..." | Một hộp Gửi: gửi cái gì, bằng ai, bao nhiêu request |
 | S17 | Chuột phải trong Burp | 7 dòng dài, viết hoa | Mục J |
-| S18 | Bản web (beta) | **Chưa soi** | Sau khi bản chính xong thì chỉnh theo cùng bảng màu và từ vựng |
+| S18 | Bản web (beta) | Từ khác extension; cột vai trò bị khuất; nhiều chữ dưới 12 px | [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md): chỉnh lại và thêm bảng Excel, so vai trò, đặt tên, sửa ảnh |
 
 ### Hàng chờ (S14)
 
@@ -363,18 +365,19 @@ người kiểm gì.
 
 ## 8. Thứ tự làm
 
-Khớp với 6 bản của kế hoạch chính, thêm 2 bản cuối.
+Khớp với 9 bản của kế hoạch chính.
 
 | Bản | Phần giao diện | Xong khi |
 |---|---|---|
 | V_16.13 | Phần rẻ mà lợi nhiều, đi kèm bản sửa lỗi mất dữ liệu: chữ mờ, B1 đến B4, B6, B12, B13; đưa công cụ soi vào CI | Chữ mờ = 0, đè nhau = 0, ô nhập hẹp = 0 |
 | V_16.14 | S1, S2, S15 (thanh trên, cây, hộp nhánh), S17; toàn bộ bảng 2.3 | Tên nhánh đích hết bị cắt; B8, B10, B11 xong; luật chữ = 0 |
 | V_16.15 | STT và thay API (mục D, E), dùng khung mới | |
-| V_16.16 | **Excel**: bảng chung, khung hộp thoại, E1, E2, E3, E4 | Các màn Excel về 0 ở mọi loại lỗi; B7, B9 xong |
+| V_16.16 | **Excel**: bảng chung, khung hộp thoại, E1, E2, E3, E4; trang Server mới (S10) | Các màn Excel và Server về 0 ở mọi loại lỗi; B7, B9 xong |
 | V_16.17 | **Excel**: E5 Xuất file, màn duyệt (A), file Hỏi đáp (B) | File ra giống bản cũ khi chưa chỉnh gì |
-| V_16.18 | Mọi nút xuất còn lại, file tổng (C) | |
-| V_16.19 | S3 đến S13, S16, dọn code thừa (O2, O3 trừ O3.3 và O3.4) | Mọi trang về 0; B5 xong |
-| V_16.20 | S14 Chặn (O3.3, O3.4), rồi bản web S18 | Test giữ request xanh và bạn đã thử trong Burp thật |
+| V_16.18 | Bảng Excel trên web (W1), sửa ảnh (W4) | Bấm thử đủ thao tác, file ra giống hệt bảng |
+| V_16.19 | Mọi nút xuất còn lại, file tổng (C) | |
+| V_16.20 | S3 đến S9, S11 đến S13, S16, S18, dọn code thừa (O2, O3 trừ O3.3 và O3.4); W2, W3 trên web | Mọi trang về 0; B5 xong |
+| V_16.21 | S14 Chặn (O3.3, O3.4) | Test giữ request xanh và bạn đã thử trong Burp thật |
 
 Muốn thấy Excel sớm hơn thì đổi chỗ V_16.15 với V_16.16 được; STT khi đó hiện như bây giờ thêm một bản.
 
@@ -391,7 +394,7 @@ Muốn thấy Excel sớm hơn thì đổi chỗ V_16.15 với V_16.16 được;
 - `V1616QaPageTest`: hạn sai thì báo; Nội bộ không bao giờ vào phần khách thấy; chuyển câu không mất chữ đang gõ.
 - `V1616ClientStepsTest`: 4 bước, nút chính đúng bước, nhận rồi hoàn tác, file khách hỏng thì chỉ đúng dòng.
 - `V1616DialogTest`: Esc, Enter, vừa 1366 x 768 cho mọi hộp thoại; nút gửi thật và xóa hẳn không đứng sẵn.
-- `V1620GateUiTest`: sau khi gộp, mọi luật chặn cũ cho cùng kết quả với cùng request.
+- `V1621GateUiTest`: sau khi gộp, mọi luật chặn cũ cho cùng kết quả với cùng request.
 
 ## 10. Rủi ro và chỗ chưa chắc
 
@@ -409,4 +412,4 @@ Nối tiếp câu 1 đến 18 của kế hoạch chính.
 19. Danh sách API gộp thành một bảng ba góc nhìn như hình: đồng ý không?
 20. Ô tài khoản trên màn hiện tiếng Việt ("Đã gọi", "Chưa gọi"), file xuất theo ngôn ngữ của file. Hay vẫn muốn thấy "Done / Missing" trên màn?
 21. Có cho Excel làm sớm hơn (đổi V_16.16 lên trước V_16.15) không?
-22. Bản web WCrawl có còn dùng không? Không thì bỏ khỏi S18.
+22. ~~Bản web WCrawl có còn dùng không~~: **giữ và mở rộng** (23/12/2026), xem [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md).

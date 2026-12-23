@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Duyệt file Excel (bản chạy thử)</title>
+<link rel="stylesheet" href="excel.css"></head><body>
+<div class="note"><b>Bản chạy thử, dữ liệu giả.</b><span>Bấm, kéo, sửa thoải mái, không ảnh hưởng gì.</span><span class="sp"></span><button class="link" id="big">Thử với 3.000 dòng</button><button class="link" id="reset">Làm lại từ đầu</button></div>
+<div class="bar"><h1 id="fname">BaoCao_CuaHang.xlsx</h1><span class="mu nw hide" id="draft"></span><span class="sp"></span>
+<select id="who" aria-label="File cho ai"><option value="kh">Gửi khách hàng</option><option value="nb">Nội bộ</option></select>
+<select id="lang" class="hide" aria-label="Ngôn ngữ file"><option value="vi">Tiếng Việt</option><option value="en">English</option></select>
+<button class="only" id="sideBtn">Cột</button><button class="main" id="export">Duyệt và xuất file</button></div>
+<div class="bar tools" id="tools" role="toolbar" aria-label="Công cụ">
+<button id="undo">Hoàn tác</button><button id="redo">Làm lại</button><span class="sep"></span>
+<button data-t="b" class="sw" title="In đậm" aria-label="In đậm"><b>B</b></button><button data-t="ok" class="sw g-ok" title="Nền xanh lá" aria-label="Nền xanh lá">A</button><button data-t="warn" class="sw g-warn" title="Nền vàng" aria-label="Nền vàng">A</button><button data-t="bad" class="sw g-bad" title="Nền đỏ" aria-label="Nền đỏ">A</button><button data-t="blue" class="sw g-blue" title="Nền xanh dương" aria-label="Nền xanh dương">A</button><button data-t="" class="sw" title="Bỏ màu" aria-label="Bỏ màu">x</button><button id="wrap">Xuống dòng</button><span class="sep"></span>
+<button id="insR">Chèn hàng</button><button id="insC">Chèn cột</button><button id="delR">Bỏ hàng</button><button id="hideC">Ẩn cột</button><span class="sep"></span>
+<button id="asc">Xếp A đến Z</button><button id="desc">Xếp Z đến A</button><button id="freeze">Cố định cột</button><span class="sep"></span>
+<input type="search" id="find" placeholder="Tìm trong sheet" aria-label="Tìm trong sheet"><select id="zoom" aria-label="Thu phóng"><option value=".8">80%</option><option value="1" selected>100%</option><option value="1.25">125%</option></select></div>
+<div class="fx"><b id="ref">A2</b><input type="text" id="val" aria-label="Nội dung ô"><span id="orig"></span></div>
+<div class="mid"><div id="view" tabindex="0" role="grid" aria-label="Bảng tính"><div id="head"></div><div id="rows"></div><div id="drop"></div></div><aside id="side" aria-label="Cột và kiểm tra"></aside></div>
+<div class="tabs" id="tabs"></div><div id="toast" role="status"></div><dialog id="dlg"></dialog>
+<script src="excel.js"></script></body></html>
