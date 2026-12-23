@@ -185,16 +185,17 @@ Mượt là nhờ chỉ vẽ các hàng đang thấy (189 ô thay vì hơn 20.00
 
 ## 6. Thứ tự làm
 
-Thêm một bản so với kế hoạch cũ (V_16.21), để bảng Excel trên web có bản riêng và không làm chậm phần lõi xuất file.
+Thêm một bản so với kế hoạch cũ, để bảng Excel trên web có bản riêng và không làm chậm phần lõi xuất file.
 
 | Bản | Phần của kế hoạch này | Cần có trước |
 |---|---|---|
 | V_16.13 | V1 đến V6 | Không |
-| V_16.15 | Trang Đối chiếu, xem [DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md) | Bộ đọc Burp history |
-| V_16.16 | Trang Server mới (5.2), đọc và ghi (5.3), Lịch sử ghi | Bảng dùng chung |
-| V_16.17 | Bản nháp chung `ExportDraft`, màn duyệt trong Burp (A6) | |
-| V_16.18 | **W1 bảng Excel trên web**, W4 sửa ảnh | `ExportDraft` |
-| V_16.20 | W2, W3, chỉnh bản web hiện tại (S18), W5 nếu cần | Trang Server mới |
+| V_16.14 | Web xem và đánh dấu mẫu đường dẫn, xem [NHAN_DIEN_API_PLAN.md](NHAN_DIEN_API_PLAN.md) | Không |
+| V_16.16 | Trang Đối chiếu, xem [DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md) | Bộ đọc Burp history của V_16.14 |
+| V_16.17 | Trang Server mới (5.2), đọc và ghi (5.3), Lịch sử ghi | Bảng dùng chung |
+| V_16.18 | Bản nháp chung `ExportDraft`, màn duyệt trong Burp (A6) | |
+| V_16.19 | **W1 bảng Excel trên web**, W4 sửa ảnh | `ExportDraft` |
+| V_16.21 | W2, W3, chỉnh bản web hiện tại (S18), W5 nếu cần | Trang Server mới |
 
 ## 7. Test
 
@@ -202,13 +203,13 @@ Thêm một bản so với kế hoạch cũ (V_16.21), để bảng Excel trên 
 - `V1613ServerWriteTest`: không đọc được thì không ghi; đổi round giữa đợt thì dừng; hoàn tác khác round bị từ chối; không có lệnh nào ngoài đọc và sửa 3 trường.
 - `V1613ServerPushMissingTest`: "Đẩy API chưa có" không gửi request nào tới site.
 - `V1613ServerChangesTest`: hai lần tự lấy lại vẫn còn thay đổi chưa xem; thấy cả ghi chú và người làm.
-- `V1616ServerBatchTest`: dừng, làm tiếp, một dòng lỗi giữa chừng, hoàn tác cả lần, còn sau khi mở lại.
-- `V1616ServerRetryTest`: đọc thử lại 3 lần; ghi không bao giờ tự thử lại.
-- `V1617ExportDraftTest`: từng thao tác và hoàn tác; hai bên cùng sửa thì không đè.
-- `V1618WebSheetGoldenTest`: đọc ngược file, so từng ô với bảng trên web; chữ bắt đầu bằng `=` vẫn là chữ; chưa sửa gì thì giống file cũ.
-- `V1618WebSafetyTest`: token, mật khẩu, header vai trò không có trong bất kỳ trả lời nào của web; chỉ tải được file vừa xuất.
-- `V1618ImageRedactTest`: điểm ảnh ở vùng che là màu đặc, không còn dữ liệu cũ, không còn thông tin ẩn.
-- `V1620RoleDiffTest`: thứ tự trường khác nhau không tính là khác; không gửi request.
+- `V1617ServerBatchTest`: dừng, làm tiếp, một dòng lỗi giữa chừng, hoàn tác cả lần, còn sau khi mở lại.
+- `V1617ServerRetryTest`: đọc thử lại 3 lần; ghi không bao giờ tự thử lại.
+- `V1618ExportDraftTest`: từng thao tác và hoàn tác; hai bên cùng sửa thì không đè.
+- `V1619WebSheetGoldenTest`: đọc ngược file, so từng ô với bảng trên web; chữ bắt đầu bằng `=` vẫn là chữ; chưa sửa gì thì giống file cũ.
+- `V1619WebSafetyTest`: token, mật khẩu, header vai trò không có trong bất kỳ trả lời nào của web; chỉ tải được file vừa xuất.
+- `V1619ImageRedactTest`: điểm ảnh ở vùng che là màu đặc, không còn dữ liệu cũ, không còn thông tin ẩn.
+- `V1621RoleDiffTest`: thứ tự trường khác nhau không tính là khác; không gửi request.
 - Bài bấm thử `thu.js` chuyển thành test chạy với extension có dữ liệu giả.
 
 ## 8. Rủi ro

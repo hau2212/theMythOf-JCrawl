@@ -4,7 +4,7 @@
 > ở cuối file.
 
 Nền: V_16.12_beta. Đây là tính năng mới, nên theo `VERSIONING.md` tăng MINOR. Việc nhiều, đề xuất chia 9 bản
-(V_16.13 đến V_16.21, xem mục "Thứ tự làm"). Tên bản vẫn có hậu tố `_beta`.
+(V_16.13 đến V_16.22, xem mục "Thứ tự làm"). Tên bản vẫn có hậu tố `_beta`.
 
 Ví dụ trong file này là dữ liệu giả (`GET /api/v1/orders/{id}`, tài khoản A / B, người test `tester1`). Không ghi host,
 đường dẫn hay tên người của dự án thật vào repo.
@@ -246,6 +246,9 @@ là 1). Số hiện ngay ở cột STT của cây và Bảng API, trong lệnh C
 - "Lấy danh sách hiện tại làm Excel chuẩn (PIC)" giữ nguyên và dùng STT cố định thay vì đánh lại từ 1.
 
 ## E. Thay API đang lỗi bằng request trong Burp HTTP history
+
+**Cập nhật 23/12/2026:** phần này nằm trong [NHAN_DIEN_API_PLAN.md](NHAN_DIEN_API_PLAN.md) mục 9: mỗi API có tab "Trong Burp history (n)", đếm số lần, so và thay ngay tại
+đó. E1 và E4 dưới đây giữ nguyên; E2, E3 thay bằng bản mới.
 
 Ví dụ: API #12 `GET /api/v1/orders/{id}` của tài khoản A đang "Error 400". Trong Burp HTTP history có bản 200 người dùng
 đã bấm trên trình duyệt. Người dùng chọn bản đó để thay, ô Excel thành "Done 200" và ghi nguồn.
@@ -595,7 +598,7 @@ Chỗ nào hai bản khác nhau thì theo bản chi tiết.
 
 25 class tự dựng hộp thoại. Khoảng 9 class ghi cứng kích thước, 5 class đóng được bằng Esc. Khung chung lo: đầu, thân, chân
 (việc phụ bên trái, Hủy và nút chính bên phải), kích thước theo cỡ chữ và không vượt màn hình, nhớ kích thước, Esc, Enter.
-Chuyển dần theo từng bản, tới V_16.21 thì hết. 89 chỗ gọi `JOptionPane` cũng về khung này; chỗ hỏi trước khi xóa hoặc gửi làm trước.
+Chuyển dần theo từng bản, tới V_16.22 thì hết. 89 chỗ gọi `JOptionPane` cũng về khung này; chỗ hỏi trước khi xóa hoặc gửi làm trước.
 
 ## O. Rà soát toàn bộ: đề xuất bỏ, gộp, sửa, nâng cấp
 
@@ -806,36 +809,37 @@ cha), hoặc khi đồng nghiệp gửi workspace. Khác P3 ở chỗ không có
 
 | Bản | Nội dung | Vì sao |
 |---|---|---|
-| V_16.13 | P2 đến P5 (hai máy: chặn mất dữ liệu, bản cha / bản con, cài đặt theo dự án, gộp), R1 đến R4, O1 (sửa chỗ sai), chữ mờ và B1 đến B4, B6, B12, B13 của kế hoạch giao diện, V1 đến V6 của phần Server | Đang có thể mất dữ liệu thật; ít đụng giao diện |
-| V_16.14 | G, L (cây, viền đậm, làm xám), M (hộp chuyển nhánh), H, I, J, K (menu, thanh trên), F (ô chọn Danh sách đẩy), Q4 | Dùng hằng ngày |
-| V_16.15 | D (STT theo thứ tự tìm thấy), E (thay API từ history), R5, **trang Đối chiếu** Burp history, extension, server ([DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md)) | Đánh số lần đầu theo số API đã gộp, nên làm sau P5; E và Đối chiếu dùng chung bộ đọc history |
-| V_16.16 | Excel: Tổng quan, Danh sách API, Hỏi đáp, Khách hàng (E1 đến E4 của kế hoạch giao diện), khung hộp thoại và bảng dùng chung, trang Server mới | Cần khung cây và thanh trên của V_16.14 |
-| V_16.17 | A1 đến A6 (mô hình xuất, màn duyệt, VI / EN, bổ sung `Xlsx`), B (file Hỏi đáp gửi khách), Q1, Q5, Q6, Q7 | Lõi mới; làm trước cho sổ dự án và Hỏi đáp |
-| V_16.18 | **Bảng Excel trên web** (W1), sửa ảnh trước khi gửi khách (W4), xem [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md) | Dùng chung bản nháp với màn duyệt của V_16.17 |
-| V_16.19 | Chuyển mọi nút xuất còn lại sang mô hình mới, C (file tổng, file lẻ, bộ xuất), Q2, Q3, mẫu chung cả nhóm | Nhiều chỗ chạm, cần test golden cho từng nút |
-| V_16.20 | N: các màn còn lại, O2 (bỏ code thừa), O3 trừ O3.3 và O3.4; web: so hai vai trò, đặt tên trên server (W2, W3), chỉnh bản web hiện tại | Dùng lại khung và bảng của V_16.16 |
-| V_16.21 | Chặn (O3.3, O3.4) | Sai là lọt request chưa duyệt, nên làm sau cùng |
+| V_16.13 | P2 đến P5 (hai máy: chặn mất dữ liệu, bản cha / bản con, cài đặt theo dự án, gộp), R1 đến R4, O1 (sửa chỗ sai), chữ mờ và B1 đến B4, B6, B12, B13 của kế hoạch giao diện, V1 đến V6 của phần Server, **giữ và đẩy đúng bản 200** ([NHAN_DIEN_API_PLAN.md](NHAN_DIEN_API_PLAN.md) mục 8) | Đang có thể mất dữ liệu thật; ít đụng giao diện |
+| V_16.14 | **Nhận diện đúng API**, bôi đen phần `{id}`, history của từng API, E (thay API từ history) ([NHAN_DIEN_API_PLAN.md](NHAN_DIEN_API_PLAN.md)) | STT, đối chiếu, Excel, server đều đếm theo số API; đếm sai thì các phần sau sai theo |
+| V_16.15 | G, L (cây, viền đậm, làm xám), M (hộp chuyển nhánh), H, I, J, K (menu, thanh trên), F (ô chọn Danh sách đẩy), Q4 | Dùng hằng ngày |
+| V_16.16 | D (STT theo thứ tự tìm thấy), R5, **trang Đối chiếu** Burp history, extension, server ([DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md)) | Đánh số lần đầu theo số API đã gộp, nên làm sau P5 và V_16.14; dùng lại bộ đọc history của V_16.14 |
+| V_16.17 | Excel: Tổng quan, Danh sách API, Hỏi đáp, Khách hàng (E1 đến E4 của kế hoạch giao diện), khung hộp thoại và bảng dùng chung, trang Server mới | Cần khung cây và thanh trên của V_16.15 |
+| V_16.18 | A1 đến A6 (mô hình xuất, màn duyệt, VI / EN, bổ sung `Xlsx`), B (file Hỏi đáp gửi khách), Q1, Q5, Q6, Q7 | Lõi mới; làm trước cho sổ dự án và Hỏi đáp |
+| V_16.19 | **Bảng Excel trên web** (W1), sửa ảnh trước khi gửi khách (W4), xem [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md) | Dùng chung bản nháp với màn duyệt của V_16.18 |
+| V_16.20 | Chuyển mọi nút xuất còn lại sang mô hình mới, C (file tổng, file lẻ, bộ xuất), Q2, Q3, mẫu chung cả nhóm | Nhiều chỗ chạm, cần test golden cho từng nút |
+| V_16.21 | N: các màn còn lại, O2 (bỏ code thừa), O3 trừ O3.3 và O3.4; web: so hai vai trò, đặt tên trên server (W2, W3), chỉnh bản web hiện tại | Dùng lại khung và bảng của V_16.17 |
+| V_16.22 | Chặn (O3.3, O3.4) | Sai là lọt request chưa duyệt, nên làm sau cùng |
 
 Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì lỗi ở đây có thể làm lọt request chưa duyệt.
 
 ## Test (đặt tên theo bản)
 
-- `V1614TreeLanesTest`: số vạch dọc của một dòng bằng số nhánh cha; vạch không đè mũi tên ở nhiều giao diện và cỡ chữ; dòng
+- `V1615TreeLanesTest`: số vạch dọc của một dòng bằng số nhánh cha; vạch không đè mũi tên ở nhiều giao diện và cỡ chữ; dòng
   API không có dải ngang; màu tự gán không dùng cam, vàng, đỏ; màu người dùng chọn được ưu tiên.
-- `V1614TreeSpacingTest`: chiều cao theo loại dòng ở 3 mức Gọn / Vừa / Thoáng; cột vẫn thẳng hàng; đổi giao diện không mất.
-- `V1614ChainTest`: chỉ gộp nhánh không có API riêng và có đúng một con; đường dẫn dữ liệu không đổi.
-- `V1614MenuTest`: không dòng menu nào chứa đường dẫn nhánh; đủ 18 chức năng cũ; menu con chỉ một lớp; menu trong Burp không
+- `V1615TreeSpacingTest`: chiều cao theo loại dòng ở 3 mức Gọn / Vừa / Thoáng; cột vẫn thẳng hàng; đổi giao diện không mất.
+- `V1615ChainTest`: chỉ gộp nhánh không có API riêng và có đúng một con; đường dẫn dữ liệu không đổi.
+- `V1615MenuTest`: không dòng menu nào chứa đường dẫn nhánh; đủ 18 chức năng cũ; menu con chỉ một lớp; menu trong Burp không
   còn chữ tiếng Anh cũ.
-- `V1614HeaderTest`: mọi nút của hai hàng cùng chiều cao; ở các độ rộng 1000 đến 1920 px không xuống dòng và tên nhánh đích
+- `V1615HeaderTest`: mọi nút của hai hàng cùng chiều cao; ở các độ rộng 1000 đến 1920 px không xuống dòng và tên nhánh đích
   không bị cắt (tên quá dài thì rút gọn và có chú thích đầy đủ).
-- `V1614TopFrameTest`: mỗi nhánh trên cùng có viền trên và trái liền nhau, chạy tới dòng cuối của nhánh; màu không trùng cụm.
-- `V1614DimTest`: chọn dòng thì đúng nhánh đó có màu, phần còn lại xám; đổi dòng thì đổi theo; Ghim giữ nguyên; request chờ
+- `V1615TopFrameTest`: mỗi nhánh trên cùng có viền trên và trái liền nhau, chạy tới dòng cuối của nhánh; màu không trùng cụm.
+- `V1615DimTest`: chọn dòng thì đúng nhánh đó có màu, phần còn lại xám; đổi dòng thì đổi theo; Ghim giữ nguyên; request chờ
   duyệt không bao giờ xám; cây không dựng lại, không đổi vị trí cuộn.
-- `V1614BranchPickerTest`: tìm không dấu; tên cuối không bị cắt ở mọi độ rộng; nhánh chưa có thì báo trước khi tạo; không chọn
+- `V1615BranchPickerTest`: tìm không dấu; tên cuối không bị cắt ở mọi độ rộng; nhánh chưa có thì báo trước khi tạo; không chọn
   được nhánh đang ở; Hoàn tác trả về đúng chỗ.
 - `V1613NoMarkerTest`: không đường gửi nào thêm header hay tham số của JCrawl (quét cả `X-JCrawl`, `jcrawl-check`).
-- `V1616DialogTest`: mọi hộp thoại dùng khung chung đóng được bằng Esc, có nút chính, không vượt màn hình 1366 × 768.
-- `V1614PushListIncludedTest`: đọc JSON cũ (thiếu `on`) vẫn bật; đẩy / xuất chỉ lấy mục chọn; số trên nút đúng.
+- `V1617DialogTest`: mọi hộp thoại dùng khung chung đóng được bằng Esc, có nút chính, không vượt màn hình 1366 × 768.
+- `V1615PushListIncludedTest`: đọc JSON cũ (thiếu `on`) vẫn bật; đẩy / xuất chỉ lấy mục chọn; số trên nút đúng.
 - `V1613StateSafetyTest`: `state.json` cụt, rỗng, thiếu: không mở trống, không ghi đè, lấy được bản tốt gần nhất.
 - `V1613CloneTest`: tạo con rồi thêm ở đường dẫn khác thì đủ cây, API, request, response; con không bị tính thành tài khoản web mới; trong
   file không có token server và mật khẩu Elastic; sai mật khẩu hoặc file cụt thì bản đang có không đổi.
@@ -844,18 +848,18 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 - `V1613DiskChangedTest`: `state.json` trên đĩa đã bị đổi thì dừng ghi và hỏi.
 - `V1613ProjectSettingsTest`: vai trò, bộ lọc, luật chặn đi theo dự án; token server và mật khẩu Elastic không có trong file nào.
 - `V1613MergeWorkspacesTest`: chung API 1, 2, mỗi máy thêm số 3 khác nhau thì còn đủ cả hai; số cũ không đổi, không mất API nào, xung đột vào danh sách, hoàn tác về đúng như trước.
-- `V1617ReviewExportTest`: cột mới mặc định tắt; file khách không có cột nội bộ; sửa ô không đổi dữ liệu gốc; lần sau nhớ chỉnh sửa;
+- `V1618ReviewExportTest`: cột mới mặc định tắt; file khách không có cột nội bộ; sửa ô không đổi dữ liệu gốc; lần sau nhớ chỉnh sửa;
   thấy token thì khóa nút xuất.
-- `V1615HistoryMatchTest`: xếp hạng 5 mức với dữ liệu giả; ID kiểu số, UUID, chữ.
-- `V1615ReplaceFromHistoryTest`: Engine với bridge giả: thay xong ô thành Done, bản cũ vào lịch sử, trả lại được,
+- `V1614HistoryMatchTest`: xếp hạng 5 mức với dữ liệu giả; ID kiểu số, UUID, chữ.
+- `V1614ReplaceFromHistoryTest`: Engine với bridge giả: thay xong ô thành Done, bản cũ vào lịch sử, trả lại được,
   **bridge không gửi request nào**.
-- `V1615SttTest`: thêm API mới không đổi số cũ; sửa tay giữ qua lần dựng sau; đánh lại có xem trước; khóa chặn sửa;
+- `V1616SttTest`: thêm API mới không đổi số cũ; sửa tay giữ qua lần dựng sau; đánh lại có xem trước; khóa chặn sửa;
   dán danh sách ghép đúng.
-- `V1617ExportSpecTest`: lưu / đọc JSON; mẫu mặc định ra file giống bản cũ (golden).
-- `V1617ExportLabelsTest`: mọi khóa có đủ VI / EN; file English không còn chữ tiếng Việt ở phần JCrawl sinh ra.
-- `V1617XlsxProtectionTest`: thứ tự thẻ OOXML, ô trả lời mở khóa, cột Mã khóa, `dataValidation` đúng.
-- `V1617ClientQaTest`: file khách không có cột nội bộ; nhập lại câu trả lời được (cả "Mã" và "Key").
-- `V1619MasterWorkbookTest`: luật tên sheet (31 ký tự, ký tự cấm, trùng, "History"); mục lục có liên kết tới đủ sheet.
+- `V1618ExportSpecTest`: lưu / đọc JSON; mẫu mặc định ra file giống bản cũ (golden).
+- `V1618ExportLabelsTest`: mọi khóa có đủ VI / EN; file English không còn chữ tiếng Việt ở phần JCrawl sinh ra.
+- `V1618XlsxProtectionTest`: thứ tự thẻ OOXML, ô trả lời mở khóa, cột Mã khóa, `dataValidation` đúng.
+- `V1618ClientQaTest`: file khách không có cột nội bộ; nhập lại câu trả lời được (cả "Mã" và "Key").
+- `V1620MasterWorkbookTest`: luật tên sheet (31 ký tự, ký tự cấm, trùng, "History"); mục lục có liên kết tới đủ sheet.
 - Xem trước giao diện: `UiPreview` cho cây (sáng, tối, 3 mức khoảng cách) và hai menu, `-Donly=exportdesigner`, `-Donly=historypick`, `-Donly=pushlist`.
 - Thêm các bước thử trong Burp thật vào `BURP_CHECKLIST.md`: đọc history lớn, thay API, chuột phải trong history, cây 250
   API trở lên, đổi giao diện sáng / tối, cỡ chữ lớn.
@@ -973,3 +977,6 @@ câu 26 đến 30 ở mục 12 của [DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md).
   chỗ sai của phần Server kèm số đo, trang Server mới; chèn V_16.18 cho web nên V_16.18 đến V_16.20 cũ lùi một số; câu hỏi 23 đến 25.
 - 23/12/2026 (lần 8): thêm [DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md): "Gửi lại lên server các API chưa lên" thành tính năng đầy đủ (đẩy bản đã lưu, không
   gửi lại tới site), trang Đối chiếu ba nơi có bản chạy thử, bốn chỗ báo nhầm đo được; xếp vào V_16.15; câu hỏi 26 đến 30.
+- 23/12/2026 (lần 9): thêm [NHAN_DIEN_API_PLAN.md](NHAN_DIEN_API_PLAN.md): nhận diện API có phần thay đổi là chữ, bôi đen phần `{id}`, history của từng API, giữ và
+  đẩy đúng bản 200; thuật toán thử nghiệm kèm bộ kiểm ở `docs/thu_nghiem/nhan_dien_api/`; chèn V_16.14 nên V_16.14 đến V_16.21 cũ lùi một số;
+  câu 27 đã chốt (không gửi lại tới site để đẩy); câu hỏi 31 đến 34.

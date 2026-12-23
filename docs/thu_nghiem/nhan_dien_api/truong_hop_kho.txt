@@ -1,0 +1,467 @@
+# Bảng trường hợp khó. Dòng @: kết quả phải có | mô tả | data=giá trị đã thấy trong dữ liệu trả về.
+#   gộp  = tự nhận đúng, không cần hỏi.   hỏi = không tự gộp, phải hỏi, trả lời xong thì đúng hoàn toàn.
+#   tách = để riêng và không hỏi (giới hạn đã biết: chỉ thừa dòng, không mất API; người dùng bôi đen để gộp).
+# Dòng dưới: chữ cái = API thật, method, path, kiểu trả về, rồi << thân request hoặc header.
+# Cùng chữ cái là cùng 1 API. Gộp hai chữ cái khác nhau là LỖI NẶNG ở mọi trường hợp.
+
+@ gộp | số thường, có hàm nằm cạnh
+A GET /api/orders/1001 order
+A GET /api/orders/1002 order
+B GET /api/orders/export csv
+C GET /api/orders list:order
+D GET /api/orders/count count
+@ gộp | khác method là khác API
+A GET /api/orders/1001 order
+B DELETE /api/orders/1001 ok
+C PUT /api/orders/1001 order
+A GET /api/orders/1002 order
+@ gộp | số nhỏ có trả lời chứng minh
+A GET /api/orders/1 order
+A GET /api/orders/2 order
+A GET /api/orders/3 order-
+@ hỏi | số nhỏ, không có trả lời
+A GET /api/orders/1 -
+A GET /api/orders/2 -
+@ hỏi | số nhỏ, trả lời chỉ có success
+A POST /api/orders/1/cancel ok
+A POST /api/orders/2/cancel ok
+@ hỏi | số lớn, trả lời chỉ có success
+A POST /api/orders/1001/cancel ok
+A POST /api/orders/1002/cancel ok
+B POST /api/orders/1001/confirm ok
+@ gộp | UUID có và không có gạch, chữ hoa chữ thường
+A GET /api/files/550e8400-e29b-41d4-a716-446655440000 file
+A GET /api/files/550E8400-E29B-41D4-A716-446655440001 file
+A GET /api/files/550e8400e29b41d4a716446655440002 file
+@ gộp | ObjectId của Mongo
+A GET /api/users/507f1f77bcf86cd799439011 user
+A GET /api/users/507f191e810c19729de860ea user
+@ gộp | ULID
+A GET /api/events/01ARZ3NDEKTSV4RRFFQ69G5FAV event
+A GET /api/events/01BX5ZZKBKACTAV9WEVGEMMVRZ event
+@ gộp | nanoid, khóa ngắn 21 ký tự
+A GET /api/share/V1StGXR8_Z5jdHi6B-myT share
+A GET /api/share/9kLm2QpX7_aB3dEfG4hJq share
+@ gộp | JWT trong path
+A GET /api/verify/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc-1 verify
+A GET /api/verify/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIyIn0.xyz-2 verify
+@ gộp | email
+A GET /api/users/an@example.test user
+A GET /api/users/binh@example.test user
+@ gộp | email mã hóa phần trăm
+A GET /api/users/an%40example.test user
+A GET /api/users/binh%40example.test user
+@ gộp | ngày nhiều kiểu
+A GET /api/report/2026-01-01 report
+A GET /api/report/2026-12-31 report
+A GET /api/report/20260704 report
+@ gộp | năm và tháng
+A GET /api/salary/2025/10 salary
+A GET /api/salary/2025/11 salary
+A GET /api/salary/2026/01 salary
+@ gộp | số âm và số không
+A GET /api/categories/-1 category
+A GET /api/categories/0 category
+A GET /api/categories/15 category
+@ gộp | tọa độ
+A GET /api/weather/10.7769,106.7009 weather
+A GET /api/weather/21.0285,105.8542 weather
+@ gộp | danh sách số
+A GET /api/orders/1,2,3 list:order
+A GET /api/orders/7,8 list:order
+@ gộp | nhiều biến cùng lúc
+A GET /api/shops/10001/orders/20001/items/30001 item
+A GET /api/shops/10002/orders/20002/items/30002 item
+B GET /api/shops/10001/orders/20001 order
+@ gộp | tên con nằm sau ID là API riêng
+A GET /api/users/1001/orders list:order
+A GET /api/users/1002/orders list:order
+B GET /api/users/1001/roles list:role
+C GET /api/users/1001 user
+@ gộp | phiên bản API không phải ID
+A GET /api/v1/users/1001 user
+A GET /api/v1/users/1002 user
+B GET /api/v2/users/1001 userv2
+@ gộp | số phiên bản không có chữ v
+A GET /api/1/users/1001 user
+B GET /api/2/users/1001 userv2
+A GET /api/1/users/1002 user
+@ gộp | các bước của một trình tự, trả về khác nhau
+A POST /api/register/step/1 stepa
+B POST /api/register/step/2 stepb
+C POST /api/register/step/3 stepc
+@ hỏi | các bước trả về giống nhau: chỉ người dùng biết
+A POST /api/register/step/1 wizard
+B POST /api/register/step/2 wizard
+C POST /api/register/step/3 wizard
+@ gộp | mã chức năng dạng số
+A POST /gateway/func/1045 balance
+B POST /gateway/func/1046 transfer
+C POST /gateway/func/2001 history
+@ hỏi | mã chức năng dạng số, không có trả lời
+A POST /gateway/func/1045 204
+B POST /gateway/func/1046 204
+@ gộp | mã chức năng ở chỗ không ai ngờ, trả về khác nhau
+A POST /xyz/1045 balance
+B POST /xyz/1046 transfer
+C POST /xyz/2001 history
+@ gộp | GraphQL: cùng địa chỉ, khác thao tác
+A POST /graphql user << {"operationName":"GetUser","query":"query GetUser{user{id}}"}
+B POST /graphql ok << {"operationName":"DeleteUser","query":"mutation DeleteUser{deleteUser{ok}}"}
+A POST /graphql user << {"operationName":"GetUser","query":"query GetUser{user{id name}}"}
+@ gộp | GraphQL không tên
+A POST /graphql user << {"query":"{ user(id:1){id} }"}
+B POST /graphql list:order << {"query":"{ orders{id} }"}
+A POST /graphql user << {"query":"query { user(id:2){id} }"}
+@ gộp | GraphQL lưu sẵn, chỉ có mã băm
+A POST /graphql user << {"extensions":{"persistedQuery":{"version":1,"sha256Hash":"aaa111"}}}
+B POST /graphql order << {"extensions":{"persistedQuery":{"version":1,"sha256Hash":"bbb222"}}}
+@ gộp | GraphQL qua GET
+A GET /graphql?operationName=GetUser&variables=1 user
+B GET /graphql?operationName=ListOrder&variables=1 list:order
+A GET /graphql?operationName=GetUser&variables=2 user
+@ gộp | mã băm thao tác nằm trong path
+A GET /graphql/persisted/0123456789abcdef0123456789abcdef user
+B GET /graphql/persisted/fedcba9876543210fedcba9876543210 order
+@ gộp | JSON-RPC
+A POST /rpc user << {"jsonrpc":"2.0","method":"user.get","params":[1],"id":1}
+B POST /rpc ok << {"jsonrpc":"2.0","method":"user.delete","params":[1],"id":2}
+A POST /rpc user << {"jsonrpc":"2.0","method":"user.get","params":[2],"id":3}
+@ gộp | SOAP theo header
+A POST /ws/Service html << H:SOAPAction="GetUser"
+B POST /ws/Service html << H:SOAPAction="DeleteUser"
+@ gộp | SOAP theo thân request
+A POST /ws/Service html << <soap:Envelope><soap:Body><m:GetUser><id>1</id></m:GetUser></soap:Body></soap:Envelope>
+B POST /ws/Service html << <soap:Envelope><soap:Body><m:DeleteUser><id>1</id></m:DeleteUser></soap:Body></soap:Envelope>
+A POST /ws/Service html << <soap:Envelope><soap:Body><m:GetUser><id>2</id></m:GetUser></soap:Body></soap:Envelope>
+@ gộp | ?action= là chức năng
+A GET /ajax.php?action=list&page=1 list:order
+A GET /ajax.php?action=list&page=2 list:order
+B GET /ajax.php?action=delete&id=5 ok
+@ gộp | cmd trong thân JSON
+A POST /api/gateway user << {"cmd":"getUser","id":1}
+B POST /api/gateway ok << {"cmd":"lockUser","id":1}
+A POST /api/gateway user << {"cmd":"getUser","id":2}
+@ gộp | funcCode dạng số trong thân JSON
+A POST /api/gateway balance << {"funcCode":1045,"acc":"1"}
+B POST /api/gateway transfer << {"funcCode":1046,"acc":"1"}
+@ gộp | method ghi đè bằng header
+A POST /api/orders/1001 ok << H:X-HTTP-Method-Override=DELETE
+B POST /api/orders/1001 order
+@ gộp | method ghi đè bằng form
+A POST /api/orders/1001 ok << _method=DELETE&x=1
+B POST /api/orders/1001 order << name=a
+@ gộp | tham số thường không tạo API mới
+A GET /api/orders?page=1&size=20 list:order
+A GET /api/orders?page=2 list:order
+A GET /api/orders list:order
+@ gộp | dấu gạch cuối, cổng mặc định
+A GET /api/orders/1001/ order
+A GET /api/orders/1002 order
+@ gộp | jsessionid dính trong path
+A GET /app/home;jsessionid=AB12CD home
+A GET /app/home;jsessionid=ZZ99XX home
+A GET /app/home home
+@ gộp | tham số ma trận
+A GET /cars;color=red;year=2012/list list:car
+A GET /cars;color=blue;year=2013/list list:car
+@ gộp | OData
+A GET /odata/Orders(42) order
+A GET /odata/Orders(43) order
+B GET /odata/Orders(42)/Items list:item
+B GET /odata/Orders(43)/Items list:item
+C GET /odata/Orders list:order
+@ gộp | hành động kiểu Google, số đã được chứng minh ở chỗ khác
+A POST /v1/orders/1001:cancel ok
+A POST /v1/orders/1002:cancel ok
+B GET /v1/orders/1001 order
+B GET /v1/orders/1002 order
+@ hỏi | hành động kiểu Google
+A POST /v1/orders/1001:cancel ok
+A POST /v1/orders/1002:cancel ok
+B POST /v1/orders/1001:refund ok
+@ hỏi | tên file là số
+A GET /api/invoice/1001.pdf pdf
+A GET /api/invoice/1002.pdf pdf
+B GET /api/invoice/1001.xlsx excel
+@ gộp | id=5 trong đoạn path
+A GET /api/item/id=1005 item
+A GET /api/item/id=1006 item
+B GET /api/item/sku=1006 sku
+@ gộp | mã đơn có chữ, trả về giống nhau
+A GET /api/orders/ORD-10234 order
+A GET /api/orders/ORD-10235 order
+B GET /api/orders/export csv
+@ hỏi | mã đơn có chữ, không có trả lời
+A GET /api/orders/ORD-10234 -
+A GET /api/orders/ORD-10235 -
+@ hỏi | cùng khuôn mã, hai tên biểu mẫu khác nhau
+A GET /api/forms/BM-1001 -
+B GET /api/forms/BM-1002 -
+@ gộp | cùng khuôn mã nhưng trả về khác nhau
+A GET /api/forms/BM-1001 forma
+B GET /api/forms/BM-1002 formb
+@ gộp | undefined, null do trang lỗi
+A GET /api/users/1001/orders list:order
+A GET /api/users/undefined/orders 400
+A GET /api/users/null/orders 400
+A GET /api/users/1002/orders list:order
+@ gộp | undefined ở chỗ không có biến nào
+A GET /api/undefined/orders 404
+B GET /api/shop/orders list:order
+@ gộp | trả về 400, 404 không làm tách API
+A GET /api/orders/1001 order
+A GET /api/orders/9999 404
+A GET /api/orders/1002 order
+A GET /api/orders/8888 400
+@ hỏi | danh sách rỗng không làm tách API
+A GET /api/users/1001/orders list:order
+A GET /api/users/1002/orders empty
+@ gộp | thiếu vài trường không làm tách API
+A GET /api/orders/1001 order
+A GET /api/orders/1002 order-
+A GET /api/orders/1003 order+
+
+@ hỏi | ví dụ của người dùng: 3 biến đều là chữ
+A GET /api/binh/a/sach/b/moi result
+A GET /api/an/a/but/b/cu result
+A GET /api/chi/a/vo/b/tot result
+@ hỏi | ví dụ của người dùng, không có trả lời nào
+A GET /api/binh/a/sach/b/moi -
+A GET /api/an/a/but/b/cu -
+A GET /api/chi/a/vo/b/tot -
+@ hỏi | session là chuỗi ngắn lẫn chữ số
+A GET /api/s8k2/a/sach/b result
+A GET /api/x9p1/a/but/b result
+@ hỏi | session ngẫu nhiên, danh mục là chữ
+A GET /api/a8Kd92mQzP71xL0c/a/sach/b/list list:item
+A GET /api/Zq71Lm0pX82nVb5T/a/but/b/list list:item
+B GET /api/a8Kd92mQzP71xL0c/a/sach/c detail
+B GET /api/Zq71Lm0pX82nVb5T/a/but/c detail
+@ hỏi | tên người dùng nằm cạnh hàm
+A GET /api/users/binh user
+A GET /api/users/an user
+B GET /api/users/me user
+C GET /api/users/search list:user
+D GET /api/users/export csv
+@ hỏi | tên người dùng, "me" trả về y hệt
+A GET /api/users/binh user
+A GET /api/users/chi user
+B GET /api/users/me user
+@ hỏi | chữ và số cùng một chỗ
+A GET /api/users/1001 user
+A GET /api/users/1002 user
+A GET /api/users/binh user
+@ hỏi | slug tiếng Việt không dấu
+A GET /api/products/ao-thun-nam product
+A GET /api/products/quan-jean-nu product
+B GET /api/products/ban-chay list:product
+@ hỏi | slug có dấu, có khoảng trắng
+A GET /api/products/%C3%A1o%20thun product
+A GET /api/products/qu%E1%BA%A7n%20jean product
+@ hỏi | danh mục là chữ, phía sau giống nhau
+A GET /api/categories/sach/items list:item
+A GET /api/categories/but/items list:item
+A GET /api/categories/vo/items list:item
+@ hỏi | tên thật thấy trong dữ liệu trả về | data=sach,but
+A GET /api/kho/sach 204
+A GET /api/kho/but 204
+B GET /api/kho/nhap 204
+@ hỏi | một giá trị duy nhất nhưng thấy trong dữ liệu trả về, chỗ đã có số | data=binh
+A GET /api/users/1001/orders list:order
+A GET /api/users/1002/orders list:order
+A GET /api/users/binh/orders list:order
+@ hỏi | tên người trùng tên hàm | data=search,binh,an
+A GET /api/users/binh user
+A GET /api/users/an user
+A GET /api/users/search user
+@ hỏi | mã tiền tệ
+A GET /api/rates/USD rate
+A GET /api/rates/VND rate
+A GET /api/rates/EUR rate
+@ hỏi | mã quốc gia rồi mã tỉnh
+A GET /api/geo/VN/HCM geo
+A GET /api/geo/VN/HN geo
+A GET /api/geo/US/CA geo
+@ hỏi | ngôn ngữ ở đầu
+A GET /vi/api/news list:news
+A GET /en/api/news list:news
+@ hỏi | tên khách thuê ở đầu path
+A GET /congty-a/api/orders list:order
+A GET /congty-b/api/orders list:order
+A GET /congty-c/api/orders list:order
+@ hỏi | trạng thái là chữ: danh mục hay chức năng, người dùng quyết
+A GET /api/tickets/moi-tao list:ticket
+A GET /api/tickets/dang-lam list:ticket
+A GET /api/tickets/da-xong list:ticket
+@ hỏi | hai loại ID ở cùng chỗ, không rõ cùng loại
+A GET /api/orders/1001 -
+A GET /api/orders/550e8400-e29b-41d4-a716-446655440000 -
+@ gộp | hai loại ID ở cùng chỗ, trả về giống nhau
+A GET /api/orders/1001 order
+A GET /api/orders/550e8400-e29b-41d4-a716-446655440000 order
+A GET /api/orders/1002 order
+@ gộp | hai loại ID ở cùng chỗ, hai hàm khác nhau
+A GET /api/orders/1001 order
+A GET /api/orders/1002 order
+B GET /api/orders/2026-12-01 list:order
+B GET /api/orders/2026-12-02 list:order
+@ hỏi | biến đa hình: hai kiểu trả về cho cùng một API
+A GET /api/docs/1001 invoice
+A GET /api/docs/1002 invoice
+A GET /api/docs/1003 invoice
+A GET /api/docs/2001 contract
+
+@ gộp | tên đối tượng ngay sau /api không phải biến
+A GET /api/users/1001 user
+B GET /api/orders/1001 order
+C GET /api/products/1001 product
+A GET /api/users/1002 user
+@ gộp | cùng đuôi /list nhưng khác đối tượng
+A GET /api/users/list list:user
+B GET /api/orders/list list:order
+C GET /api/products/list list:product
+@ gộp | cùng đuôi, không có trả lời: không được gộp
+A GET /api/users/list -
+B GET /api/orders/list -
+C GET /api/products/list -
+@ gộp | mọi hàm đều trả success
+A POST /api/users/lock ok
+B POST /api/users/unlock ok
+C POST /api/users/resetPassword ok
+D POST /api/users/sendOtp ok
+@ hỏi | hai hàm có cùng kiểu trả về
+A GET /api/orders/latest order
+B GET /api/orders/biggest order
+C GET /api/orders/smallest order
+@ gộp | tên hàm có số: không phải mã
+A GET /api/auth/oauth2 ok
+B GET /api/auth/sha256 ok
+C GET /api/auth/md5 ok
+D GET /api/net/ipv4 ok
+E GET /api/net/ipv6 ok
+@ gộp | tên hàm có chữ v và số ở cuối
+A GET /api/getOrderHistoryV2 list:order
+B GET /api/getOrderHistoryV3 list:orderx
+@ gộp | hàm dạng chữ liền trong path RPC
+A POST /api/user/getUserInfo user
+B POST /api/user/updateUserInfo ok
+C POST /api/user/deleteUserInfo ok
+@ gộp | tên hàm tiếng Việt
+A GET /api/don-hang/danh-sach list:order
+B GET /api/don-hang/thong-ke stats
+C POST /api/don-hang/tim-kiem list:order
+D GET /api/don-hang/1001 order
+D GET /api/don-hang/1002 order
+@ gộp | tên hàm dài 16 ký tự hex: "deadbeef" là chữ
+A GET /api/cafe ok
+B GET /api/decade ok
+C GET /api/facade ok
+@ gộp | chuỗi hex toàn chữ, dài 16: không chắc nên không gộp
+A GET /api/x/abcdefabcdefabcd ok
+B GET /api/x/feedfacefeedface ok
+@ gộp | ID là số, một số trùng tên hàm số khác hẳn
+A GET /api/error/404 html
+B GET /api/error/500 errorb
+@ gộp | danh sách và chi tiết khác nhau
+A GET /api/orders list:order
+B GET /api/orders/1001 order
+@ gộp | path rỗng và /
+A GET / html
+A GET / html
+@ gộp | hai host là hai API
+A GET //a.example.test/api/orders/1001 order
+B GET //b.example.test/api/orders/1001 order
+@ gộp | chữ hoa chữ thường khác nhau: để riêng
+A GET /api/Orders/1001 order
+B GET /api/orders/1001 order
+@ gộp | dấu gạch chéo mã hóa %2F không tách đoạn
+A GET /api/files/a%2Fb/meta filemeta
+B GET /api/files/a/b/meta other
+@ gộp | ngoặc nhọn gõ thật trong path không thành biến
+A GET /api/files/%7Bx%7Dz file
+B GET /api/files/1001 filenum
+@ hỏi | người khác ghi {id} lên server theo dõi
+A GET /api/orders/{id}/items -
+A GET /api/orders/7/items -
+@ gộp | {id} ghi trên server, history có số lớn
+A GET /api/orders/{id}/items -
+A GET /api/orders/1001/items list:item
+A GET /api/orders/1002/items list:item
+@ gộp | ID là số rất dài
+A GET /api/tx/99999999999999999999999999999 tx
+A GET /api/tx/10000000000000000000000000001 tx
+@ hỏi | file có tên là chữ
+A GET /api/download/hop-dong.pdf pdf
+A GET /api/download/bao-gia.pdf pdf
+@ gộp | file JSON tĩnh khác nhau
+A GET /assets/i18n/vi.json langa
+B GET /assets/i18n/config.json langb
+@ gộp | đoạn cuối là số trang
+A GET /api/news/page/1 list:news
+A GET /api/news/page/2 list:news
+B GET /api/news/1001 news
+@ gộp | SĐT có dấu cộng
+A GET /api/customers/+84901234567 customer
+A GET /api/customers/+84901234568 customer
+@ gộp | hai ID liền nhau
+A GET /api/compare/1001/2002 compare
+A GET /api/compare/1003/2004 compare
+@ gộp | con số ngay sau tên miền
+A GET /1001/profile user
+A GET /1002/profile user
+@ gộp | khóa ngẫu nhiên kèm chữ phía trước
+A GET /api/s/sess_a8Kd92mQzP71 session
+A GET /api/s/sess_Zq71Lm0pX82n session
+@ gộp | tên hàm có gạch dưới và số
+A GET /api/report/bao_cao_01 reporta
+B GET /api/report/bao_cao_02 reportb
+@ hỏi | mẫu báo cáo 01, 02 trả về giống nhau
+A GET /api/report/mau_01 wizard
+B GET /api/report/mau_02 wizard
+@ gộp | 2 method có thân khác nhau trên cùng ID chữ và số
+A GET /api/carts/1001/items list:item
+B POST /api/carts/1001/items item
+A GET /api/carts/1002/items list:item
+B POST /api/carts/1002/items item
+@ hỏi | mã giao dịch ngay sau /api, trả về giống nhau
+A POST /api/MB1045 wizard
+B POST /api/MB1046 wizard
+@ hỏi | số lớn ngay sau /api, không có trả lời
+A POST /api/1045 204
+B POST /api/1046 204
+@ gộp | số lớn ngay sau /api, trả về khác nhau
+A POST /api/1045 balance
+B POST /api/1046 transfer
+@ hỏi | {id} do người khác ghi, đứng cạnh chữ | data=binh
+A GET /api/users/{id} -
+A GET /api/users/binh user
+@ gộp | báo cáo xuất file: mỗi tên một chức năng
+A GET /api/report/export.xlsx excel
+B GET /api/report/summary.xlsx excel
+@ hỏi | cùng khuôn mã: hai mã giống nhau, một mã trả về khác hẳn
+A GET /api/orders/ORD-10234 order
+A GET /api/orders/ORD-10235 order
+B GET /api/orders/ORD-90000 table
+@ hỏi | khóa và số ở cùng chỗ: chi tiết giống nhau, bản in khác nhau
+A GET /api/orders/1001 order
+A GET /api/orders/1002 order
+A GET /api/orders/550e8400-e29b-41d4-a716-446655440000 order
+B GET /api/orders/550e8400-e29b-41d4-a716-446655440000/print pdf
+B GET /api/orders/1002/print html
+@ gộp | số:hành động, mỗi số trả về một kiểu
+A POST /v1/jobs/1001:run joba
+B POST /v1/jobs/1002:run jobb
+@ hỏi | tên trùng tên hàm nhưng trả lời nhắc lại chính nó | data=binh
+A GET /api/users/binh user
+A GET /api/users/an user
+A GET /api/users/export user=export
+@ hỏi | các kiểu ghi tham số trong tài liệu
+A GET /api/a1/:id/x -
+A GET /api/a1/<id>/x -
+A GET /api/a1/$%7Bid%7D/x -
+@ hỏi | ba hàm trả về giống nhau một phần: không kết luận
+A GET /api/orders/1001 order
+A GET /api/orders/1002 order
+B GET /api/orders/gan-nhat orderx
+C GET /api/orders/lon-nhat orderx

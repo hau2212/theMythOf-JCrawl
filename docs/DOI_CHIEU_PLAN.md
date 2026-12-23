@@ -104,6 +104,9 @@ K1 ảnh hưởng cả con số trên trang Server hiện nay, không chỉ tín
 
 ### 4.2. Khi nào hai API là một
 
+**Cập nhật 23/12/2026:** cách nhận diện đầy đủ, đã thử trên 141.480 API giả, ở [NHAN_DIEN_API_PLAN.md](NHAN_DIEN_API_PLAN.md) mục 4. Mục này và 4.3 giữ lại phần dành
+cho trang Đối chiếu. Khác với bên dưới: **số cũng cần bằng chứng** mới tự gộp, và mã kiểu `DH-10234` tự gộp được khi trả về giống nhau.
+
 So lần lượt, khớp ở bước nào thì dừng:
 
 1. Cùng dòng trong file Excel chuẩn.
@@ -196,30 +199,30 @@ Các công cụ quản lý API làm giống vậy: so danh sách khai báo với
 
 ## 9. Thứ tự làm
 
-Không thêm bản mới, không đổi số bản cũ.
+Đi theo thứ tự chung ở [V16_13_PLAN.md](V16_13_PLAN.md).
 
 | Bản | Phần | Cần có trước |
 |---|---|---|
 | V_16.13 | Nút cũ thôi gửi lại tới site (V5), sửa K2, nhớ đã đẩy gì, không tự đẩy lại mù | Không |
-| V_16.15 | Bộ đọc history dùng chung, `core/ApiMatch` (4.2, 4.3, sửa K1), `addFromHistory` (K3, K4), **trang Đối chiếu**, C1, C3 | Hộp chọn nhánh của V_16.14 |
-| V_16.16 | Trang Server và Hộp việc dùng chung số; nút "Chưa đẩy" ở Server mở trang này; C2, C5 | Trang Server mới |
-| V_16.19 | C4 | Lõi xuất file |
+| V_16.14 | Bộ đọc history dùng chung, `core/ApiMatch` (4.2, 4.3, sửa K1), `addFromHistory` (K3, K4), nằm trong [NHAN_DIEN_API_PLAN.md](NHAN_DIEN_API_PLAN.md) | Không |
+| V_16.16 | **Trang Đối chiếu**, C1, C3 | Hộp chọn nhánh của V_16.15 |
+| V_16.17 | Trang Server và Hộp việc dùng chung số; nút "Chưa đẩy" ở Server mở trang này; C2, C5 | Trang Server mới |
+| V_16.20 | C4 | Lõi xuất file |
 
-- V_16.15 nặng thêm. Nếu quá lớn thì STT (mục D) tách ra trước, Đối chiếu theo sau.
-- Phần bảng của trang này viết sẵn thành bảng dùng chung, V_16.16 dùng lại.
+- Phần bảng của trang này viết sẵn thành bảng dùng chung, V_16.17 dùng lại.
 - Số API chưa lên ở trang Server sẽ **giảm hẳn** khi sửa K1. Ghi vào CHANGELOG để không tưởng là mất dữ liệu.
 
 ## 10. Test
 
 - `V1613ReconcileCopiesTest`: hai bản của một API, server có một dòng, không báo thiếu.
 - `V1613PushMemoryTest`: đẩy, tắt, mở lại vẫn nhớ; lỗi mạng thì đọc lại round trước khi đẩy lại; đổi round giữa chừng thì dừng.
-- `V1615ApiMatchTest`: method, ID số, UUID, hex, `/v1` và `/v2`, `http` và `https`, dấu `/` cuối; mã lẫn số và ID dạng chữ chỉ gợi ý.
-- `V1615OperationSplitTest`: GraphQL, JSON-RPC, SOAPAction tách đúng việc; body hỏng thì không lỗi.
-- `V1615CompareGroupsTest`: đủ 7 trường hợp; mỗi API đúng một nhóm; tổng các nhóm bằng tổng API, kể cả sau bỏ qua, gộp, tách, đổi host.
-- `V1615AddFromHistoryTest`: bật "Tự gửi" và "Tự mở Repeater", thêm 20 API, bridge **không gửi request nào**; giờ là giờ trong history; không có bản trùng.
-- `V1615HistoryReaderTest`: 50.000 dòng giả; dừng được; lần hai chỉ xét dòng mới; host không chọn không để lại dữ liệu.
-- `V1615ComparePushTest`: site 0 request; tới Elastic chỉ có đọc mẫu và thêm mới; 403 không tự tích; chưa có response thì không đẩy.
-- `V1615CompareDecisionsTest`: bỏ qua, để sau, gộp, tách còn sau khi mở lại, đi theo bản con và gộp về bản cha.
+- `V1614ApiMatchTest`: method, ID số, UUID, hex, `/v1` và `/v2`, `http` và `https`, dấu `/` cuối; mã lẫn số và ID dạng chữ chỉ gợi ý.
+- `V1614OperationSplitTest`: GraphQL, JSON-RPC, SOAPAction tách đúng việc; body hỏng thì không lỗi.
+- `V1616CompareGroupsTest`: đủ 7 trường hợp; mỗi API đúng một nhóm; tổng các nhóm bằng tổng API, kể cả sau bỏ qua, gộp, tách, đổi host.
+- `V1614AddFromHistoryTest`: bật "Tự gửi" và "Tự mở Repeater", thêm 20 API, bridge **không gửi request nào**; giờ là giờ trong history; không có bản trùng.
+- `V1614HistoryReaderTest`: 50.000 dòng giả; dừng được; lần hai chỉ xét dòng mới; host không chọn không để lại dữ liệu.
+- `V1616ComparePushTest`: site 0 request; tới Elastic chỉ có đọc mẫu và thêm mới; 403 không tự tích; chưa có response thì không đẩy.
+- `V1616CompareDecisionsTest`: bỏ qua, để sau, gộp, tách còn sau khi mở lại, đi theo bản con và gộp về bản cha.
 - Bài bấm thử `doi_chieu/thu.js` (35 kiểm tra) chuyển thành test cho trang Swing.
 - Thêm vào `BURP_CHECKLIST.md`: đọc history từ 50.000 dòng, bấm Dừng, đổi scope, đổi file dự án Burp, đẩy 3 API rồi xem Logger của Burp không có request tới site.
 
@@ -236,7 +239,7 @@ Không thêm bản mới, không đổi số bản cũ.
 Nối tiếp câu 1 đến 25.
 
 26. API chỉ có trên server do đồng đội làm: để chung nhóm rồi lọc theo người (đề xuất), hay tự chuyển sang "Đồng đội làm"?
-27. Đẩy thẳng cần cấu hình Elastic. Có giữ thêm lệnh riêng "Gửi lại tới site để Logger++ đẩy" cho máy chưa cấu hình không? Đề xuất giữ, chỉ cho GET.
+27. **Đã chốt 23/12/2026:** bỏ hẳn lệnh gửi lại tới site để Logger++ đẩy, chỉ đẩy đúng bản đã lưu. Máy chưa cấu hình Elastic thì xuất file để nhập tay.
 28. Chống trùng khi mất mạng: cho phép JCrawl tự đặt mã cho dòng mới trên Elastic không? Server sẽ từ chối dòng trùng mã, vẫn là chỉ thêm. Cần thử xem server
     theo dõi có đọc được không.
 29. Quyết định bỏ qua, gộp: giữ riêng từng người (đề xuất), hay chia sẻ cho cả nhóm?

@@ -271,7 +271,7 @@ Không bỏ chức năng nào của phần Excel, trừ các dòng có ghi.
 
 - Đích: 3.000 dòng, 5 tài khoản. Lọc và đổi góc nhìn dưới 200 ms, nạp file dưới 3 giây, không đứng giao diện.
 - Đọc file, tính số, dựng xem trước chạy ở luồng nền có tên `JCrawl-...`, dừng được. Xem trước chỉ dựng 50 dòng đầu.
-- Đây là đích, **chưa đo**. Đo ở bước đầu của V_16.16 trước khi chốt cách làm.
+- Đây là đích, **chưa đo**. Đo ở bước đầu của V_16.17 trước khi chốt cách làm.
 
 ## 5. Các màn còn lại
 
@@ -371,31 +371,32 @@ Khớp với 9 bản của kế hoạch chính.
 | Bản | Phần giao diện | Xong khi |
 |---|---|---|
 | V_16.13 | Phần rẻ mà lợi nhiều, đi kèm bản sửa lỗi mất dữ liệu: chữ mờ, B1 đến B4, B6, B12, B13; đưa công cụ soi vào CI | Chữ mờ = 0, đè nhau = 0, ô nhập hẹp = 0 |
-| V_16.14 | S1, S2, S15 (thanh trên, cây, hộp nhánh), S17; toàn bộ bảng 2.3 | Tên nhánh đích hết bị cắt; B8, B10, B11 xong; luật chữ = 0 |
-| V_16.15 | STT và thay API (mục D, E), trang Đối chiếu ([DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md)), dùng khung mới | Không chữ cắt, chữ mờ; tổng các nhóm bằng tổng API |
-| V_16.16 | **Excel**: bảng chung, khung hộp thoại, E1, E2, E3, E4; trang Server mới (S10) | Các màn Excel và Server về 0 ở mọi loại lỗi; B7, B9 xong |
-| V_16.17 | **Excel**: E5 Xuất file, màn duyệt (A), file Hỏi đáp (B) | File ra giống bản cũ khi chưa chỉnh gì |
-| V_16.18 | Bảng Excel trên web (W1), sửa ảnh (W4) | Bấm thử đủ thao tác, file ra giống hệt bảng |
-| V_16.19 | Mọi nút xuất còn lại, file tổng (C) | |
-| V_16.20 | S3 đến S9, S11 đến S13, S16, S18, dọn code thừa (O2, O3 trừ O3.3 và O3.4); W2, W3 trên web | Mọi trang về 0; B5 xong |
-| V_16.21 | S14 Chặn (O3.3, O3.4) | Test giữ request xanh và bạn đã thử trong Burp thật |
+| V_16.14 | Hộp bôi đen `{id}`, tab "Trong Burp history", cột "Số lần" ([NHAN_DIEN_API_PLAN.md](NHAN_DIEN_API_PLAN.md)) | Bấm thử đủ 40 bước; không chữ cắt, chữ mờ |
+| V_16.15 | S1, S2, S15 (thanh trên, cây, hộp nhánh), S17; toàn bộ bảng 2.3 | Tên nhánh đích hết bị cắt; B8, B10, B11 xong; luật chữ = 0 |
+| V_16.16 | STT (mục D), trang Đối chiếu ([DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md)), dùng khung mới | Không chữ cắt, chữ mờ; tổng các nhóm bằng tổng API |
+| V_16.17 | **Excel**: bảng chung, khung hộp thoại, E1, E2, E3, E4; trang Server mới (S10) | Các màn Excel và Server về 0 ở mọi loại lỗi; B7, B9 xong |
+| V_16.18 | **Excel**: E5 Xuất file, màn duyệt (A), file Hỏi đáp (B) | File ra giống bản cũ khi chưa chỉnh gì |
+| V_16.19 | Bảng Excel trên web (W1), sửa ảnh (W4) | Bấm thử đủ thao tác, file ra giống hệt bảng |
+| V_16.20 | Mọi nút xuất còn lại, file tổng (C) | |
+| V_16.21 | S3 đến S9, S11 đến S13, S16, S18, dọn code thừa (O2, O3 trừ O3.3 và O3.4); W2, W3 trên web | Mọi trang về 0; B5 xong |
+| V_16.22 | S14 Chặn (O3.3, O3.4) | Test giữ request xanh và bạn đã thử trong Burp thật |
 
-Muốn thấy Excel sớm hơn thì đổi chỗ V_16.15 với V_16.16 được; STT khi đó hiện như bây giờ thêm một bản.
+Muốn thấy Excel sớm hơn thì đổi chỗ V_16.16 với V_16.17 được; STT khi đó hiện như bây giờ thêm một bản.
 
 ## 9. Test
 
 - `V1613ContrastTest`: chữ phụ, chữ trên nút, chữ trên dòng đang chọn đạt 4,5:1 ở mọi giao diện sáng, tối.
-- `V1614WordingTest`: 9 luật chữ, từ đã bỏ; chạy trên mọi chuỗi giao diện.
+- `V1615WordingTest`: 9 luật chữ, từ đã bỏ; chạy trên mọi chuỗi giao diện.
 - `V1613HeldQueueLayoutTest`: hàng chờ ở 1060 x 640 và 900 x 560 không nút nào đè nhau.
 - `V1613VietnameseButtonsTest`: hộp hỏi và chọn file không còn nút tiếng Anh.
-- `V1616ScreenMapTest`: file giao diện nào cũng thuộc một màn; mỗi chức năng cũ của Excel còn đường tới.
-- `V1616ApiListViewsTest`: đổi góc nhìn giữ dòng chọn; chip khớp số dòng; nhóm, sửa ô, hoàn tác, nhiều dòng.
-- `V1616SameNumbersTest`: tiến độ, ngoài file, cần xử lý bằng nhau ở mọi màn.
-- `V1616BaselineImportTest`: đoán cột, dòng sai, nạp lại thấy phần khác, không ghi vào file gốc.
-- `V1616QaPageTest`: hạn sai thì báo; Nội bộ không bao giờ vào phần khách thấy; chuyển câu không mất chữ đang gõ.
-- `V1616ClientStepsTest`: 4 bước, nút chính đúng bước, nhận rồi hoàn tác, file khách hỏng thì chỉ đúng dòng.
-- `V1616DialogTest`: Esc, Enter, vừa 1366 x 768 cho mọi hộp thoại; nút gửi thật và xóa hẳn không đứng sẵn.
-- `V1621GateUiTest`: sau khi gộp, mọi luật chặn cũ cho cùng kết quả với cùng request.
+- `V1617ScreenMapTest`: file giao diện nào cũng thuộc một màn; mỗi chức năng cũ của Excel còn đường tới.
+- `V1617ApiListViewsTest`: đổi góc nhìn giữ dòng chọn; chip khớp số dòng; nhóm, sửa ô, hoàn tác, nhiều dòng.
+- `V1617SameNumbersTest`: tiến độ, ngoài file, cần xử lý bằng nhau ở mọi màn.
+- `V1617BaselineImportTest`: đoán cột, dòng sai, nạp lại thấy phần khác, không ghi vào file gốc.
+- `V1617QaPageTest`: hạn sai thì báo; Nội bộ không bao giờ vào phần khách thấy; chuyển câu không mất chữ đang gõ.
+- `V1617ClientStepsTest`: 4 bước, nút chính đúng bước, nhận rồi hoàn tác, file khách hỏng thì chỉ đúng dòng.
+- `V1617DialogTest`: Esc, Enter, vừa 1366 x 768 cho mọi hộp thoại; nút gửi thật và xóa hẳn không đứng sẵn.
+- `V1622GateUiTest`: sau khi gộp, mọi luật chặn cũ cho cùng kết quả với cùng request.
 
 ## 10. Rủi ro và chỗ chưa chắc
 
@@ -412,5 +413,5 @@ Nối tiếp câu 1 đến 18 của kế hoạch chính.
 
 19. Danh sách API gộp thành một bảng ba góc nhìn như hình: đồng ý không?
 20. Ô tài khoản trên màn hiện tiếng Việt ("Đã gọi", "Chưa gọi"), file xuất theo ngôn ngữ của file. Hay vẫn muốn thấy "Done / Missing" trên màn?
-21. Có cho Excel làm sớm hơn (đổi V_16.16 lên trước V_16.15) không?
+21. Có cho Excel làm sớm hơn (đổi V_16.17 lên trước V_16.16) không?
 22. ~~Bản web WCrawl có còn dùng không~~: **giữ và mở rộng** (23/12/2026), xem [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md).
