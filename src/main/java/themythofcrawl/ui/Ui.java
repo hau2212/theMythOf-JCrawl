@@ -724,7 +724,7 @@ public final class Ui {
         JPanel wrap = new JPanel(new BorderLayout());
         wrap.setOpaque(false);
         wrap.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_3, Theme.SPACE_1, Theme.SPACE_3));
-        wrap.add(new themythofcrawl.ui.kit.SectionHeader(title, subtitle, rightSlot, null), BorderLayout.CENTER);
+        Component right = rightSlot;
         if (!"Báo lỗi".equals(title)) {
             // V_10.4: every window can report a problem in the user's own words (stored in the Nhật ký)
             javax.swing.JButton report = new javax.swing.JButton("Báo lỗi");
@@ -732,11 +732,15 @@ public final class Ui {
             report.setMargin(new java.awt.Insets(0, 4, 0, 4));
             report.setFont(Theme.current().smallFont);
             report.addActionListener(e -> ReportIssueDialog.open(report, title));
-            JPanel east = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 0, 0));
+            JPanel east = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, Theme.SPACE_2, 0));
             east.setOpaque(false);
+            if (rightSlot != null) {
+                east.add(rightSlot);
+            }
             east.add(report);
-            wrap.add(east, BorderLayout.EAST);
+            right = east;                                    // inside the header: its line runs under the button too
         }
+        wrap.add(new themythofcrawl.ui.kit.SectionHeader(title, subtitle, right, null), BorderLayout.CENTER);
         return wrap;
     }
 }

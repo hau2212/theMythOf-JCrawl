@@ -38,6 +38,8 @@ public final class Clones {
     static final String PARENT_FILE = PARENT + "/ban-cha.json";
     /** Meta key of a child's workspace.json: the id of its parent. */
     public static final String CLONE_OF = "clone_of";
+    /** Meta key of a child whose work went into a newer child: the folder name of that one. */
+    public static final String REPLACED = "replaced_by";
     private static final String QA_IMAGES = "anh-qa";
     private static final String EXCEL = "excel-chuan";
     private static final long MAX_EXTRA = 200L << 20;
@@ -209,8 +211,20 @@ public final class Clones {
         return m == null ? null : Parent.from(m);
     }
 
-    /** What a child changed since it last gave something back. */
-    public record Waiting(TreeSet<Integer> apis, boolean tree) {
+    /**
+     * What a child changed since it last gave something back.
+     *
+     * @param apis    every API that is new, changed or deleted
+     * @param tree    also the tree itself: branches, colours, groups, rules
+     * @param branches new branches
+     */
+    public record Waiting(TreeSet<Integer> apis, boolean tree, int added, int deleted, int branches) {
+        public static final Waiting NONE = new Waiting(new TreeSet<>(), false, 0, 0, 0);
+
+        public int changed() {
+            return apis.size() - added - deleted;
+        }
+
         public boolean nothing() {
             return apis.isEmpty() && !tree;
         }
@@ -218,18 +232,28 @@ public final class Clones {
 
     public static Waiting waiting(Path child, WsDoc now) {
         Parent p = parent(child);
-        return p == null ? new Waiting(new TreeSet<>(), false) : waiting(child, p.lastReturn(), Snapshot.of(now));
+        return p == null ? Waiting.NONE : waiting(child, p.lastReturn(), Snapshot.of(now));
+    }
+
+    /** Everything since the split. */
+    public static Waiting all(Path child, WsDoc now) {
+        return parent(child) == null ? Waiting.NONE : waiting(child, 0, Snapshot.of(now));
     }
 
     private static Waiting waiting(Path child, int since, Snapshot now) {
         Snapshot was = base(child, since);
         TreeSet<Integer> apis = changed(was, now);
+        int added = (int) apis.stream().filter(g -> !was.prints().containsKey(g)).count();
+        int deleted = 0;
         for (Integer g : was.prints().keySet()) {
             if (!now.prints().containsKey(g)) {
                 apis.add(g);
+                deleted++;
             }
         }
-        return new Waiting(apis, !States.same(was.state(), now.state()));
+        Set<Long> branches = new TreeSet<>(Renames.names(now.state()).keySet());
+        branches.removeAll(Renames.names(was.state()).keySet());
+        return new Waiting(apis, !States.same(was.state(), now.state()), added, deleted, branches.size());
     }
 
     private static TreeSet<Integer> changed(Snapshot was, Snapshot now) {
@@ -404,7 +428,7 @@ public final class Clones {
                 out.add("ws" + i + "/nay.json.gz", nows.get(i).bytes());
                 apis(docs.get(i), "ws" + i + "/", sent.get(i), out);
             }
-            extras(ProjectStore.projectDirOf(from.get(0)), docs, new Options("", o.images(), null), out);
+            extras(ProjectStore.projectDirOf(from.get(0)), docs, new Options("", o.images(), o.settings()), out);
         });
         for (int i = 0; i < from.size(); i++) {
             Path ws = from.get(i);
@@ -464,7 +488,7 @@ public final class Clones {
             }
         }
         if (o.settings() != null) {
-            out.add("cau-hinh-may.json", o.settings());
+            out.add(SharedSettings.FILE, o.settings());
         }
         if (!Text.blank(o.childMachine())) {
             files(project.resolve(EXCEL), EXCEL + "/", out);
@@ -510,7 +534,8 @@ public final class Clones {
         List<Path> out = new ArrayList<>();
         for (Path w : workspaces) {
             Parent p = Files.isRegularFile(w.resolve(PARENT_FILE)) ? parent(w) : null;
-            if (p != null && p.workspaceId().equals(parentId) && !p.cloneId().equals(cloneId) && !waiting(w, WsDoc.read(w)).nothing()) {
+            if (p != null && p.workspaceId().equals(parentId) && !p.cloneId().equals(cloneId) && Workspaces.metaValue(w, REPLACED).isBlank()
+                    && !waiting(w, WsDoc.read(w)).nothing()) {
                 out.add(w);
             }
         }
@@ -550,6 +575,15 @@ public final class Clones {
                     pack.machine(), pack.at(), List.of()).toMap()));
         }
         ProjectStore.write(from.resolve(FileStorage.META), json(meta));
+        SharedSettings set = SharedSettings.read(pack.dir().resolve(SharedSettings.FILE));
+        if (set != null) {                                   // with their login tokens they stay in the .jcrawl file
+            if (clone) {
+                SharedSettings.agreed(from, set);
+            }
+            if (!Files.exists(proj.resolve(SharedSettings.FILE))) {
+                ProjectStore.write(proj.resolve(SharedSettings.FILE), set.withoutTokens().bytes());
+            }
+        }
         Files.move(from, to);                                // the same disk: all of it or nothing
         projectFiles(pack, proj);
         return to;
@@ -677,7 +711,9 @@ public final class Clones {
         Child c = p == null ? null : child(fresh, p.cloneId());
         String name = "bản con cũ";
         if (c == null) {
-            return mergeOther(fresh, new Source(old, name, me.id()), null, true, me);
+            Outcome o = mergeOther(fresh, new Source(old, name, me.id()), null, true, me);
+            Workspaces.setMeta(old, REPLACED, fresh.getFileName().toString());
+            return o;
         }
         Path kids = fresh.resolve(CHILDREN);
         Snapshot cha = snapshot(kids.resolve(c.id() + ".cha.json.gz"));
@@ -686,7 +722,9 @@ public final class Clones {
         WsDoc other = WsDoc.read(old);
         Merge.Result r = Merge.run(main, other, Prints.of(other), new Merge.Known(cha.prints(), cha.state(), con.prints(), con.state(),
                 c.gids(), c.branches()), name, me.id(), System.currentTimeMillis(), null);
-        return new Outcome(r, write(fresh, r, after(main, r), Map.of(), "older", name, me), name);
+        Outcome o = new Outcome(r, write(fresh, r, after(main, r), Map.of(), "older", name, me), name);
+        Workspaces.setMeta(old, REPLACED, fresh.getFileName().toString());
+        return o;
     }
 
     /** What the workspace is once the result is written. */

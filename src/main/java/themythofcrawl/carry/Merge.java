@@ -393,8 +393,7 @@ public final class Merge {
             boolean okThere = ok(theirs.get("orig_status"));
             t = okHere != okThere ? okThere ? Take.OTHER : Take.MAIN : changedAt(theirs) > changedAt(ours) && mb != null ? Take.OTHER : Take.MAIN;
             if (mb != null) {                                // two first captures of one API: not a difference anyone made
-                t = decide(m, c, Prints.MSG, "", "Request, response của bản chính: " + status(ours.get("orig_status")),
-                        "Của " + otherName + ": " + status(theirs.get("orig_status")), t);
+                t = decide(m, c, Prints.MSG, "", status(ours.get("orig_status")), status(theirs.get("orig_status")), t);
             }
         }
         Api e = edit(m);
@@ -594,8 +593,7 @@ public final class Merge {
             boolean quiet = atHere > 0 && atThere > 0 && Objects.equals(here.get("status"), there.get("status"))
                     && Prints.same(here.get("length"), there.get("length"));
             if (!quiet) {
-                t = decide(m, c, Prints.ROLES, role, "Vai trò " + role + " ở bản chính: " + result(here),
-                        "Ở " + otherName + ": " + result(there), t);
+                t = decide(m, c, Prints.ROLES, role, result(here), result(there), t);
             }
             Api e = edit(m);
             Exchanged loser = t == Take.OTHER ? sent(main, m, main.apis.get(m), role, here) : sent(other, c, theirs, role, there);
@@ -699,7 +697,7 @@ public final class Merge {
                 t = waitsHere ? Take.OTHER : Take.MAIN;      // confirmed on one side is confirmed
             } else if (mine) {
                 boolean later = mb != null && MergeState.placedAt(other.state, theirs, now) > MergeState.placedAt(main.state, main.apis.get(m), now);
-                t = decide(m, c, Prints.PLACE, "", "Bản chính để ở " + here, otherName + " để ở " + there, later ? Take.OTHER : Take.MAIN);
+                t = decide(m, c, Prints.PLACE, "", here, there, later ? Take.OTHER : Take.MAIN);
                 noteConflict(edit(m), "Để ở hai chỗ khác nhau: bản chính " + here + ", " + otherName + " " + there + ". Đang theo "
                         + (t == Take.OTHER ? otherName : "bản chính") + ".");
             }
@@ -790,7 +788,7 @@ public final class Merge {
                 changed = true;
                 continue;
             }
-            Take t = decide(m, c, part, id, "Lỗi ở bản chính: " + bug(x), "Ở " + otherName + ": " + bug(z), Take.MAIN);
+            Take t = decide(m, c, part, id, bug(x), bug(z), Take.MAIN);
             noteConflict(edit(m), "Một lỗi được sửa ở cả hai nơi: đang giữ " + (t == Take.OTHER ? bug(z) + " của " + otherName : bug(x) + " của bản chính")
                     + ", nơi kia ghi " + (t == Take.OTHER ? bug(x) : bug(z)) + ".");
             if (t == Take.OTHER) {

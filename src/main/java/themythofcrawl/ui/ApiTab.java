@@ -1246,6 +1246,19 @@ final class ApiTab {
         }
         m.add(Ui.item("Quản lý Tag & Chính sách REFRESH...", Icons::tag, ui::openTagManager));
         m.addSeparator();
+        List<String> machines = groupModel.machines();
+        if (machines.size() > 1 || groupModel.machineFilter() != null) {     // V_16.13 (R4): worked on over two computers
+            javax.swing.JRadioButtonMenuItem any = new javax.swing.JRadioButtonMenuItem("Làm ở: Mọi máy", groupModel.machineFilter() == null);
+            any.addActionListener(Ui.safe(e -> filterMachine(null)));
+            m.add(any);
+            for (String id : machines) {
+                javax.swing.JRadioButtonMenuItem it = new javax.swing.JRadioButtonMenuItem("Làm ở: " + engine.machineName(id)
+                        + (id.equals(engine.machine()) ? " (máy này)" : ""), id.equals(groupModel.machineFilter()));
+                it.addActionListener(Ui.safe(e -> filterMachine(id)));
+                m.add(it);
+            }
+            m.addSeparator();
+        }
         javax.swing.JRadioButtonMenuItem allBranches = new javax.swing.JRadioButtonMenuItem(
                 "Phạm vi: Tất cả API (Mặc định)", focusPath == null && viewMode.getSelectedIndex() == 0);
         allBranches.addActionListener(Ui.safe(e -> {
@@ -1439,6 +1452,7 @@ final class ApiTab {
             }
             groupModel.setBranchFilter(null);
             groupModel.setTagFilter(null);
+            groupModel.setMachineFilter(null);
             clearAuditFilters();
             viewMode.setSelectedIndex(0);
         }
@@ -1633,6 +1647,11 @@ final class ApiTab {
         setFocusBranch(target, true);
     }
 
+    private void filterMachine(String id) {
+        groupModel.setMachineFilter(id);
+        updateFilterStrip();
+    }
+
     private void updateFilterStrip() {
         filterAll.setActive(activeFilters.isEmpty());
         for (Map.Entry<AuditLevel, Pill> en : filterPills.entrySet()) {
@@ -1646,6 +1665,9 @@ final class ApiTab {
             String tf = groupModel.tagFilter();
             if (tf != null) {
                 parts.add(GroupTableModel.TAG_FILTER_SUSPECTED.equals(tf) ? "Tag: ?Refresh" : "Tag: " + tf);
+            }
+            if (groupModel.machineFilter() != null) {
+                parts.add("Làm ở " + engine.machineName(groupModel.machineFilter()));
             }
             if (focusPath != null) {
                 parts.add("Tập trung");
@@ -1666,6 +1688,7 @@ final class ApiTab {
         viewMode.setSelectedIndex(0);
         groupModel.setBranchFilter(null);
         groupModel.setTagFilter(null);
+        groupModel.setMachineFilter(null);
         branchTable.clearSelection();
         updateFilterStrip();
     }

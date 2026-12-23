@@ -205,9 +205,27 @@ public final class Engine {
     boolean stateDirty;
     volatile boolean closed;
 
+    private volatile java.util.function.Consumer<String> onSetting = k -> { };
+
+    /** V_16.13: told after a setting was saved, on the thread that saved it. */
+    public void onSetting(java.util.function.Consumer<String> told) {
+        onSetting = told;
+    }
+
     public Engine(Bridge bridge, Prefs prefs, RoleRequestBuilder builder) {
         this.bridge = bridge;
-        this.prefs = prefs;
+        this.prefs = new Prefs() {
+            @Override
+            public String get(String key) {
+                return prefs.get(key);
+            }
+
+            @Override
+            public void set(String key, String value) {
+                prefs.set(key, value);
+                onSetting.accept(key);
+            }
+        };
         this.builder = builder == null ? RoleRules.INSTANCE : builder;
         this.config = loadConfig();
         compileFilters(config);

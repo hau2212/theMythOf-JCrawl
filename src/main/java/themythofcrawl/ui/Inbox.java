@@ -55,6 +55,9 @@ final class Inbox {
         kinds.add(new Kind("Còn bản 200", "API đang hiện lỗi vì đã gửi lại, bản 200 lúc bắt vẫn còn trong workspace",
                 t -> Icons.undo(t.success.text(), 16), () -> (int) e.groups().stream().filter(ApiGroup::recoverableOk).count(),
                 "Lấy lại...", () -> askRestore(ui)));
+        kinds.add(new Kind("Khác nhau khi gộp", "Hai máy cùng đổi một chỗ. Đã lấy bản mới hơn, bản kia nằm trong Bản cũ của API",
+                t -> Icons.strategySwap(t.warning.text(), 16), () -> (int) e.groups().stream().filter(g -> !g.mergeNotes().isEmpty()).count(),
+                "Xem", () -> CarryDialogs.differences(ui)));
         kinds.add(new Kind("Chờ đẩy lên server", "Tự đẩy lên server hỏi bạn (API đúp, không có trong Excel...). Request đã tới web.",
                 t -> Icons.send(t.accent.text(), 16), () -> ui.autoPush.pending().size(), "Đẩy / Bỏ",
                 () -> ui.selectTab(ui.autoPushQueue.panel)));

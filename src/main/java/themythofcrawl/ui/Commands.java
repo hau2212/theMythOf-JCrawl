@@ -72,6 +72,17 @@ final class Commands {
                 () -> ui.selectTab(ui.api.panel)));
         l.add(new Command("Ma trận phân quyền", "Phân quyền > Ma trận (trang Ma trận cũ)", "matrix access bac idor", "Alt+2",
                 () -> ui.selectTab(ui.matrix.panel)));
+        l.add(new Command("Thêm workspace từ file...", "File .jcrawl: bản con, file trả về, workspace của người khác", "mo import nhap nhan ban con may khac gop",
+                null, () -> CarryDialogs.add(ui)));
+        if (ui.carry.state.child()) {
+            l.add(new Command("Trả về bản cha...", "Xuất phần đã làm ở máy này", "clone hai may ve cong ty xuat", null, () -> CarryDialogs.giveBack(ui)));
+        } else {
+            l.add(new Command("Tạo bản con mang đi...", "Làm tiếp ở máy khác rồi gộp lại", "clone hai may laptop ve nha", null, () -> CarryDialogs.makeChild(ui)));
+            l.add(new Command("Bản con đang ở ngoài", "Máy nào đang giữ, đã trả chưa", "clone hai may danh sach", null, () -> CarryDialogs.children(ui)));
+        }
+        l.add(new Command("Gộp một workspace khác vào đây...", "Xem trước rồi mới gộp", "merge hop nhat hai may", null, () -> CarryDialogs.mergeOther(ui)));
+        l.add(new Command("So cài đặt với dự án...", "Vai trò, bộ lọc, luật chặn của dự án và của máy này", "settings cau hinh hai may", null,
+                () -> CarryDialogs.settingsAgain(ui)));
         l.add(new Command("Vai trò", "Phân quyền > Vai trò: token / cookie / JWT", "role token cookie jwt tai khoan", "Alt+3",
                 () -> ui.selectTab(ui.roles.panel)));
         l.add(new Command("Hộp việc: tổng hợp", "Mọi việc đang chờ bạn", "inbox viec tong hop", "Alt+4", () -> ui.selectTab(ui.inbox.panel)));

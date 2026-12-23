@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 
 import themythofcrawl.app.Engine;
+import themythofcrawl.carry.Clones;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
 import themythofcrawl.excel.TargetEntry;
@@ -355,6 +356,16 @@ public final class ProjectData {
         }
         // V_16.13: a copy made because the workspace could not be saved is not one more web account
         fam.removeIf(i -> !Workspaces.metaValue(i.dir(), Workspaces.COPY_OF).isEmpty()
+                && !i.dir().toAbsolutePath().normalize().equals(anyWorkspace.toAbsolutePath().normalize()));
+        // V_16.13 (P3): nor is a child that stands beside its parent, or beside a newer child of the same parent
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (Workspaces.Info i : fam) {
+            ids.add(Workspaces.metaValue(i.dir(), "id"));
+        }
+        ids.remove("");
+        String mine = Workspaces.metaValue(anyWorkspace, Clones.CLONE_OF);   // a child is open: its parent beside it is the one left out
+        fam.removeIf(i -> !mine.isEmpty() && mine.equals(Workspaces.metaValue(i.dir(), "id")));
+        fam.removeIf(i -> (ids.contains(Workspaces.metaValue(i.dir(), Clones.CLONE_OF)) || !Workspaces.metaValue(i.dir(), Clones.REPLACED).isEmpty())
                 && !i.dir().toAbsolutePath().normalize().equals(anyWorkspace.toAbsolutePath().normalize()));
         Set<String> used = new LinkedHashSet<>();
         for (Workspaces.Info i : fam) {

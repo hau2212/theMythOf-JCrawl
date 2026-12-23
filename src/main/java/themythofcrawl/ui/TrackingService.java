@@ -298,6 +298,7 @@ final class TrackingService implements Engine.TrackingGuard {
         themythofcrawl.app.Prefs p = projectPrefs() != null ? projectPrefs() : prefs();
         if (p != null) {
             p.set(PREF_NAME_STYLES, themythofcrawl.server.NameStyle.saveCustom(all));
+            ui.carry.nameStylesChanged();
         }
     }
 
@@ -311,6 +312,7 @@ final class TrackingService implements Engine.TrackingGuard {
         themythofcrawl.app.Prefs p = projectPrefs() != null ? projectPrefs() : prefs();
         if (p != null) {
             p.set(PREF_NAME_STYLE, id);
+            ui.carry.nameStylesChanged();
         }
     }
 

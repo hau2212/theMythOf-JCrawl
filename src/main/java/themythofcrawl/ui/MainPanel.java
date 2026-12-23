@@ -157,6 +157,8 @@ public final class MainPanel {
     /** V_11.6: always-visible warning while "Gửi riêng" is on (Logger++ / the logging server see nothing). */
     private final Pill quietChip = new Pill("Gửi riêng: Logger++ không thấy", t -> t.warning, t -> Icons.warn(t.warning.text(), 12));
     /** V_11.7: "Round 4902 · 120 trên server · 118/120 của tôi" (red on error). */
+    /** V_16.13: this workspace is a child ("Bản con"), or children of it are out for long. */
+    private final Pill carryChip = new Pill("Bản con", t -> t.teal, t -> Icons.strategySwap(t.teal.text(), 12));
     private final Pill roundChip = new Pill("Round", t -> t.info, t -> Icons.upload(t.info.text(), 12));
     private final Pill excelChip = new Pill("Excel 0/0", t -> t.info, t -> Icons.excel(t.info.text(), 12));
     private final JLabel diagBadge = Ui.muted("");
@@ -266,6 +268,8 @@ public final class MainPanel {
     final ServerTab server;
     /** V_15.11 WCrawl web UI (beta): started on demand, stopped in {@link #dispose()}. */
     final WebBridge web = new WebBridge(this);
+    /** V_16.13: working on two computers (parent, child, merging, settings of the project). */
+    final Carry carry = new Carry(this);
 
     /** V_15.11 "Mở bản web (beta)": WCrawl in the browser on 127.0.0.1. EDT; the server starts off the EDT. */
     public void openWeb() {
@@ -411,6 +415,7 @@ public final class MainPanel {
         });
         engine.actionEngine().policyLedger().addListener(policyLedgerListener);
 
+        carry.start();
         syncHeader();
         api.reloadAll();
         timer = new Timer(TICK_MS, e -> tick(false));
@@ -670,6 +675,16 @@ public final class MainPanel {
             left.put(autoPush.statusLine(), () -> AutoPushDialog.open(this));
         }
         java.util.LinkedHashMap<String, Runnable> right = new java.util.LinkedHashMap<>();
+        String wait = carryLine();
+        if (wait != null) {
+            left.put(wait, () -> {
+                if (carry.state.child()) {
+                    CarryDialogs.giveBack(this);
+                } else {
+                    CarryDialogs.children(this);
+                }
+            });
+        }
         right.put(web.port() > 0 ? "Bản web (beta): đang chạy" : "Mở bản web (beta)", this::openWeb);
         right.put(Diagnostics.VERSION, () -> selectTab(log.panel));
         shell.setStatus(left, right);
@@ -679,6 +694,58 @@ public final class MainPanel {
     /** V_16.13 (P2): copies of the open workspace that wait beside it (read off the EDT when it is opened). */
     volatile List<Workspaces.Info> unmergedCopies = List.of();
     /** The notes the user closed with "Đã hiểu". */
+    /** R2: what is not back yet; null = nothing to remind of. */
+    String carryLine() {
+        Carry.State s = carry.state;
+        if (s.child()) {
+            return s.waiting().nothing() ? null : "Chưa trả về " + s.parent().machine() + ": " + CarryDialogs.left(s.waiting());
+        }
+        List<themythofcrawl.carry.Clones.Child> late = s.out().stream().filter(CarryDialogs::late).toList();
+        return late.isEmpty() ? null : late.size() == 1 ? late.get(0).machine() + " " + (System.currentTimeMillis() - late.get(0).heard()) / 86_400_000L
+                + " ngày chưa trả" : late.size() + " bản con lâu chưa trả";
+    }
+
+    /** What {@link Carry} read about the open workspace is shown. */
+    void syncCarry() {
+        Carry.State s = carry.state;
+        carryChip.setVisible(s.child());
+        if (s.child()) {
+            carryChip.setText("Bản con");
+            carryChip.setToolTipText("Bản con của " + s.parent().name() + " ở " + s.parent().machine() + ", tách lúc " + CarryDialogs.when(s.parent().at())
+                    + (s.waiting().nothing() ? ". Chưa có gì mới để trả" : ". Chưa trả: " + CarryDialogs.left(s.waiting())));
+        }
+        syncStatusBar();
+    }
+
+    /** Everything about a second computer, in one menu. */
+    private void carryItems(javax.swing.JComponent m) {
+        Carry.State s = carry.state;
+        if (s.child()) {
+            m.add(Ui.item("Trả về bản cha (" + s.parent().machine() + ")...", t -> Icons.upload(t.fg, 14), () -> CarryDialogs.giveBack(this)));
+        } else {
+            m.add(Ui.item("Tạo bản con mang đi...", t -> Icons.upload(t.fg, 14), () -> CarryDialogs.makeChild(this)));
+            m.add(Ui.item("Bản con đang ở ngoài (" + s.out().size() + ")...", Icons::folder, () -> CarryDialogs.children(this)));
+        }
+        m.add(Ui.item("Gộp một workspace khác vào đây...", t -> Icons.strategySwap(t.fg, 14), () -> CarryDialogs.mergeOther(this)));
+        if (s.last() != null) {
+            m.add(Ui.item("Hoàn tác lần gộp từ " + themythofcrawl.core.Json.str(s.last().info(), "from", "?") + "...", Icons::undo, () -> CarryDialogs.undo(this)));
+        }
+        m.add(Ui.item("So cài đặt với dự án...", t -> Icons.gear(t.fg), () -> CarryDialogs.settingsAgain(this)));
+        m.add(Ui.item("Xuất workspace ra file...", t -> Icons.export(t.fg, 14), () -> CarryDialogs.export(this)));
+        m.add(Ui.item("Tên máy này: " + (carry.me().named() ? carry.me().name() : "chưa đặt") + "...", t -> Icons.edit(t.fg), () -> CarryDialogs.renameMachine(this)));
+        if (s.child()) {
+            m.add(Ui.item("Xóa bản con khỏi máy này...", t -> Icons.trash(t.danger.text()), () -> CarryDialogs.deleteChild(this)));
+        }
+    }
+
+    private void carryMenu() {
+        JPopupMenu m = new JPopupMenu();
+        m.add(Ui.item("Bản con của " + carry.state.parent().name() + " ở " + carry.state.parent().machine(), false, () -> { }));
+        m.addSeparator();
+        carryItems(m);
+        m.show(carryChip, 0, carryChip.getHeight());
+    }
+
     List<String> notesSeen = List.of();
     private themythofcrawl.app.SaveHold holdShown;
 
@@ -702,6 +769,7 @@ public final class MainPanel {
 
     public void dispose() {
         watching = false;
+        carry.stop();
         engine.setScopeAsk(null);
         web.stop();
         project.shutdown();
@@ -725,6 +793,7 @@ public final class MainPanel {
             engine.actionEngine().policyLedger().removeListener(policyLedgerListener);
             policyLedgerListener = null;
         }
+        DialogFrame.closeFor(this);
         ProxyInterceptDialog.closeFor(this);
         synchronized (BY_ENGINE) {
             var ref = BY_ENGINE.get(engine);
@@ -1083,6 +1152,12 @@ public final class MainPanel {
         roundChip.setPadding(1, 7, 1, 7);
         roundChip.setVisible(false);
         roundChip.onClick(() -> selectTab(server.panel));
+        carryChip.setAlignmentY(Component.CENTER_ALIGNMENT);
+        carryChip.setPadding(1, 7, 1, 7);
+        carryChip.setVisible(false);
+        carryChip.onClick(this::carryMenu);
+        headerRightFull.add(carryChip);
+        headerRightFull.add(Box.createHorizontalStrut(2));
         headerRightFull.add(roundChip);
         headerRightFull.add(Box.createHorizontalStrut(2));
         headerRightFull.add(quietChip);
@@ -1692,6 +1767,7 @@ public final class MainPanel {
         m.addSeparator();
         m.add(Ui.item("Dự án mới... (thư mục mới, tách hẳn dự án cũ)", Icons::plus, this::newProject));
         m.add(Ui.item("Mở dự án...", Icons::folder, this::openProjectDialog));
+        m.add(Ui.item("Thêm workspace từ file...", t -> Icons.download(t.fg, 14), () -> CarryDialogs.add(this)));
         m.add(Ui.item("Tìm workspace cũ trên máy...", Icons::folder, this::findOldWorkspaces));
         JMenu recent = new JMenu("Dự án gần đây");
         recent.setIcon(Icons.themed(t -> Icons.clock(t.fg)));
@@ -1724,6 +1800,10 @@ public final class MainPanel {
             }
         }));
         m.add(mine);
+        JMenu two = new JMenu("Làm trên hai máy");
+        two.setIcon(Icons.themed(t -> Icons.strategySwap(t.fg, 14)));
+        carryItems(two);
+        m.add(two);
         m.add(Ui.item("Tổng quan dự án (việc cần làm, nhật ký nhóm)" + (excel != null && excel.overview != null
                 && excel.overview.lastUnseen() > 0 ? "   (" + excel.overview.lastUnseen() + " mới)" : ""), Icons::excel, () -> {
             selectTab(excel.panel);
@@ -1962,6 +2042,7 @@ public final class MainPanel {
     /** Looks for copies left beside the open workspace ("chưa lưu", "bản riêng"), off the EDT. */
     public void findCopies() {
         unmergedCopies = List.of();
+        carry.refresh(true);
         if (!engine.savedOnDisk()) {
             return;
         }
@@ -2071,6 +2152,9 @@ public final class MainPanel {
             audit.stale = true;
             matrix.stale = true;
             bugs.stale = true;
+        }
+        if (carry.state.child() && (b.structure() || !b.dirty().isEmpty())) {
+            carry.refresh(false);
         }
         api.refreshVisible(force);
         treeTab.refreshIfVisible();

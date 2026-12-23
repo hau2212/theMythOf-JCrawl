@@ -56,6 +56,8 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
     private String prefix;
     private boolean exactBranchOnly;
     private String tagFilter;
+    /** V_16.13 (R4): id of the computer an API was captured or worked on; null = all. */
+    private String machineFilter;
     private String textFilter = "";
     private final Engine engine;
     private final Function<ApiGroup, Integer> hits;
@@ -83,6 +85,9 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
             } else if (!g.hasTag(tagFilter)) {
                 return false;
             }
+        }
+        if (machineFilter != null && !g.machines().contains(machineFilter)) {
+            return false;
         }
         if (!textFilter.isEmpty() && !matchesText(g, textFilter)) {
             return false;
@@ -217,6 +222,27 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
         tagFilter = clean;
         rebuildView();
         fireTableDataChanged();
+    }
+
+    public void setMachineFilter(String id) {
+        String clean = id == null || id.isBlank() ? null : id;
+        if (java.util.Objects.equals(clean, machineFilter)) {
+            return;
+        }
+        machineFilter = clean;
+        rebuildView();
+        fireTableDataChanged();
+    }
+
+    public String machineFilter() {
+        return machineFilter;
+    }
+
+    /** Computers of the APIs in the open workspace, in the order they came. */
+    public List<String> machines() {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        all.forEach(g -> out.addAll(g.machines()));
+        return new ArrayList<>(out);
     }
 
     public String tagFilter() {
