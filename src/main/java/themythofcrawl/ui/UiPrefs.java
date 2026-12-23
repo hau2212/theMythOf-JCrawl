@@ -20,6 +20,7 @@ public final class UiPrefs {
     public static final String KEY_FONT_UI = "tmoc.ui.fontUi";
     public static final String KEY_FONT_MONO = "tmoc.ui.fontMono";
     public static final String KEY_DISPLAY_MODE = "tmoc.ui.displayMode";
+    public static final String KEY_RAIL_COLLAPSED = "tmoc.ui.railCollapsed";
     public static final String KEY_TOP_COMPACT = "tmoc.ui.topCompact";
     public static final String KEY_INSPECTOR_EXPANDED = "tmoc.ui.inspectorExpanded";
     public static final String KEY_LINEAGE_W = "tmoc.ui.lineage.width";
@@ -189,6 +190,17 @@ public final class UiPrefs {
     public static void setTreeStartCollapsed(Prefs prefs, boolean on) {
         if (prefs != null) {
             prefs.set("tmoc.tree.startCollapsed", Boolean.toString(on));
+        }
+    }
+
+    /** V_16.13: the left menu shows icons only. */
+    public static boolean railCollapsed(Prefs prefs) {
+        return prefs != null && "true".equalsIgnoreCase(prefs.get(KEY_RAIL_COLLAPSED));
+    }
+
+    public static void setRailCollapsed(Prefs prefs, boolean on) {
+        if (prefs != null) {
+            prefs.set(KEY_RAIL_COLLAPSED, Boolean.toString(on));
         }
     }
 

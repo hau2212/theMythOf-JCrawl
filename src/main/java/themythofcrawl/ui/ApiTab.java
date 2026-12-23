@@ -682,6 +682,8 @@ final class ApiTab {
         m.add(layoutCheck("Khung chi tiết (vai trò + Request/Response)", "Ctrl+Alt+2", paneVisible(Pane.DETAIL),
                 () -> togglePane(Pane.DETAIL)));
         m.add(layoutCheck("Thanh công cụ Bảng API", "Ctrl+Alt+3", paneVisible(Pane.TOOLBAR), () -> togglePane(Pane.TOOLBAR)));
+        m.add(layoutCheck("Menu trái có tên", "Ctrl+Alt+M", !ui.shell.railCollapsed(),
+                () -> ui.shell.setRailCollapsed(!ui.shell.railCollapsed())));
         m.add(layoutCheck("Thanh trên cùng của extension", "Ctrl+Alt+H", ui.headerVisible(), () -> {
             ui.setHeaderVisible(!ui.headerVisible());
             saveLayout();

@@ -18,7 +18,7 @@ dependencies {
     testImplementation 'net.portswigger.burp.extensions:montoya-api:2026.7'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testImplementation 'com.formdev:flatlaf:3.5.4'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+    testImplementation 'org.junit.platform:junit-platform-launcher:1.11.4'
 }
 
 java {
@@ -34,6 +34,8 @@ tasks.withType(JavaCompile).configureEach {
 
 test {
     useJUnitPlatform()
+    // test classes run side by side, one JVM each (V_16.13); every JVM has its own recent-workspaces file (TestJvm)
+    maxParallelForks = Math.max(1, Math.min(4, Runtime.runtime.availableProcessors()))
     // File names with Vietnamese letters need a UTF-8 file-name encoding on Linux / CI.
     environment 'LC_ALL', 'C.UTF-8'
     systemProperty 'sun.jnu.encoding', 'UTF-8'

@@ -120,9 +120,13 @@ final class Shell {
     private SegmentedToggle pageSwitch;
     private Area pageSwitchArea;
     private boolean syncing;
+    /** V_16.13: icons only, so the pages get the width of the labels back. */
+    private boolean railCollapsed;
+    final RailToggle railToggle;
 
     Shell(MainPanel ui) {
         this.ui = ui;
+        railCollapsed = UiPrefs.railCollapsed(ui.uiPrefs);
         rail.setLayout(new BoxLayout(rail, BoxLayout.Y_AXIS));
         rail.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_2, 0, Theme.SPACE_2, 0));
         for (Area a : Area.values()) {
@@ -131,6 +135,8 @@ final class Shell {
             rail.add(it);
         }
         rail.add(javax.swing.Box.createVerticalGlue());
+        railToggle = new RailToggle();
+        rail.add(railToggle);
         areaTitle.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, Theme.SPACE_2));
         pageBarLeft.setOpaque(false);
         pageBarLeft.add(areaTitle);
@@ -141,6 +147,29 @@ final class Shell {
         statusBar.add(statusLeft, BorderLayout.CENTER);
         statusBar.add(statusRight, BorderLayout.EAST);
         applyColours();
+    }
+
+    boolean railCollapsed() {
+        return railCollapsed;
+    }
+
+    /** V_16.13: narrow rail (icons, counts, tooltips) or the full one (icons with names); remembered. */
+    void setRailCollapsed(boolean on) {
+        if (railCollapsed == on) {
+            return;
+        }
+        railCollapsed = on;
+        UiPrefs.setRailCollapsed(ui.uiPrefs, on);
+        railToggle.sync();
+        for (RailItem it : items.values()) {
+            it.invalidate();
+        }
+        rail.revalidate();
+        rail.repaint();
+    }
+
+    RailItem railItem(Area a) {
+        return items.get(a);
     }
 
     /** Puts {@code page} (already a tab of {@link MainPanel#tabs}) into an area. */
@@ -401,7 +430,7 @@ final class Shell {
         @Override
         public Dimension getPreferredSize() {
             Theme th = Theme.current();
-            return new Dimension(th.scaled(84), th.scaled(58));
+            return railCollapsed ? new Dimension(th.scaled(44), th.scaled(42)) : new Dimension(th.scaled(84), th.scaled(58));
         }
 
         @Override
@@ -433,27 +462,136 @@ final class Shell {
                     g.fillRoundRect(0, th.scaled(10), th.scaled(3), h - th.scaled(20), th.scaled(3), th.scaled(3));
                 }
                 Color fg = selected ? th.accent.text() : th.muted;
-                int is = th.scaled(18);
+                int is = th.scaled(railCollapsed ? 20 : 18);
                 Icon ic = area.icon.apply(fg, is);
-                ic.paintIcon(this, g, (w - ic.getIconWidth()) / 2, th.scaled(9));
-                g.setFont(selected ? th.smallBoldFont : th.smallFont);
-                g.setColor(selected ? th.fg : th.muted);
-                FontMetrics fm = g.getFontMetrics();
-                String t = area.title;
-                g.drawString(t, (w - fm.stringWidth(t)) / 2, th.scaled(9) + is + th.scaled(6) + fm.getAscent());
+                ic.paintIcon(this, g, (w - ic.getIconWidth()) / 2, railCollapsed ? (h - ic.getIconHeight()) / 2 : th.scaled(9));
+                if (!railCollapsed) {
+                    g.setFont(selected ? th.smallBoldFont : th.smallFont);
+                    g.setColor(selected ? th.fg : th.muted);
+                    FontMetrics fm = g.getFontMetrics();
+                    String t = area.title;
+                    g.drawString(t, (w - fm.stringWidth(t)) / 2, th.scaled(9) + is + th.scaled(6) + fm.getAscent());
+                }
                 if (count > 0) {
                     String s = count > 99 ? "99+" : String.valueOf(count);
                     g.setFont(th.smallBoldFont);
                     FontMetrics bm = g.getFontMetrics();
                     int bw = Math.max(bm.getHeight(), bm.stringWidth(s) + th.scaled(8));
                     int bh = bm.getHeight();
-                    int bx = w / 2 + th.scaled(4);
-                    int by = th.scaled(4);
+                    // the count stays inside the item, also "99+" on the narrow rail
+                    int bx = Math.min(w / 2 + th.scaled(railCollapsed ? 2 : 4), w - bw - 1);
+                    int by = th.scaled(railCollapsed ? 2 : 4);
                     g.setColor(th.danger.solidFill());
                     g.fillRoundRect(bx, by, bw, bh, bh, bh);
                     g.setColor(th.danger.onSolid());
                     g.drawString(s, bx + (bw - bm.stringWidth(s)) / 2, by + bm.getAscent());
                 }
+            } finally {
+                g.dispose();
+            }
+        }
+    }
+
+    /** V_16.13: last thing on the rail: narrows it to icons, or shows the names again. */
+    final class RailToggle extends JPanel {
+        private boolean hover;
+
+        RailToggle() {
+            setOpaque(false);
+            setFocusable(true);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    setRailCollapsed(!railCollapsed);
+                }
+
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    hover = true;
+                    repaint();
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    hover = false;
+                    repaint();
+                }
+            });
+            addKeyListener(new java.awt.event.KeyAdapter() {
+                @Override
+                public void keyPressed(KeyEvent e) {
+                    if (e.getKeyCode() == KeyEvent.VK_ENTER || e.getKeyCode() == KeyEvent.VK_SPACE) {
+                        setRailCollapsed(!railCollapsed);
+                    }
+                }
+            });
+            addFocusListener(new java.awt.event.FocusAdapter() {
+                @Override
+                public void focusGained(java.awt.event.FocusEvent e) {
+                    repaint();
+                }
+
+                @Override
+                public void focusLost(java.awt.event.FocusEvent e) {
+                    repaint();
+                }
+            });
+            sync();
+        }
+
+        void sync() {
+            String name = railCollapsed ? "Mở rộng menu" : "Thu gọn menu";
+            setToolTipText(railCollapsed ? "Mở rộng menu: hiện lại tên (Ctrl+Alt+M)" : "Thu gọn menu: chỉ còn icon, thêm chỗ cho bảng (Ctrl+Alt+M)");
+            getAccessibleContext().setAccessibleName(name);
+            hover = false;
+            invalidate();
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            Theme th = Theme.current();
+            return new Dimension(th.scaled(railCollapsed ? 44 : 84), th.scaled(30));
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public Dimension getMinimumSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Theme th = Theme.current();
+            Graphics2D g = (Graphics2D) g0.create();
+            try {
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                int w = getWidth();
+                int h = getHeight();
+                int pad = th.scaled(4);
+                if (hover || isFocusOwner()) {
+                    g.setColor(th.hover);
+                    g.fillRoundRect(pad, 1, w - 2 * pad, h - 2, th.scaled(8), th.scaled(8));
+                }
+                int is = th.scaled(12);
+                Icon ic = railCollapsed ? Icons.chevronRight(th.muted, is) : Icons.chevronLeft(th.muted, is);
+                if (railCollapsed) {
+                    ic.paintIcon(this, g, (w - ic.getIconWidth()) / 2, (h - ic.getIconHeight()) / 2);
+                    return;
+                }
+                g.setFont(th.smallFont);
+                FontMetrics fm = g.getFontMetrics();
+                String t = "Thu gọn";
+                int gap = th.scaled(4);
+                int x = Math.max(pad, (w - ic.getIconWidth() - gap - fm.stringWidth(t)) / 2);
+                ic.paintIcon(this, g, x, (h - ic.getIconHeight()) / 2);
+                g.setColor(th.muted);
+                g.drawString(t, x + ic.getIconWidth() + gap, (h - fm.getHeight()) / 2 + fm.getAscent());
             } finally {
                 g.dispose();
             }

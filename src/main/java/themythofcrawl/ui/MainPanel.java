@@ -2701,6 +2701,7 @@ public final class MainPanel {
             setHeaderVisible(!headerVisible());
             api.saveLayout();
         });
+        registerRootShortcut("ctrl alt M", "tmoc.layout.rail", () -> shell.setRailCollapsed(!shell.railCollapsed()));
         registerRootShortcut("ctrl alt 0", "tmoc.layout.max", () -> {
             if (isTreeTabActive()) {
                 treeTab.toggleMaximized();

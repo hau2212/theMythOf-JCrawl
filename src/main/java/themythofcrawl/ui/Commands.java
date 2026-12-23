@@ -130,6 +130,8 @@ final class Commands {
         l.add(new Command("Báo lỗi JCrawl...", "Gửi mô tả lỗi kèm nhật ký (đã che dữ liệu)", "report bug bao loi", "Ctrl+Alt+E",
                 () -> ReportIssueDialog.open(ui.root(), "Ctrl+K")));
         l.add(new Command("Ẩn / hiện đầu trang", "Thêm chỗ cho bảng", "header dau trang", "Ctrl+Alt+H", () -> ui.setHeaderVisible(!ui.headerVisible())));
+        l.add(new Command("Thu gọn / mở rộng menu trái", "Menu trái chỉ còn icon, thêm chỗ cho bảng", "rail menu sidebar icon thu gon mo rong", "Ctrl+Alt+M",
+                () -> ui.shell.setRailCollapsed(!ui.shell.railCollapsed())));
         return l;
     }
 }

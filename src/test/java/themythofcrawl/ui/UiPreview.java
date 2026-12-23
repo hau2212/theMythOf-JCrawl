@@ -253,6 +253,9 @@ public final class UiPreview {
             f.setSize(new Dimension(1500, 950));
             f.setVisible(true);
             fr[0] = f;
+            if (Boolean.getBoolean("rail")) {   // V_16.13: -Drail=true shows the narrow left menu
+                ui[0].shell.setRailCollapsed(true);
+            }
         });
         javax.swing.JTabbedPane tabs = find(ui[0].root(), javax.swing.JTabbedPane.class);
         String only = System.getProperty("only");
