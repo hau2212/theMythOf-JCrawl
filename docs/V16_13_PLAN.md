@@ -4,7 +4,7 @@
 > ở cuối file.
 
 Nền: V_16.12_beta. Đây là tính năng mới, nên theo `VERSIONING.md` tăng MINOR. Việc nhiều, đề xuất chia 6 bản
-(V_16.13 đến V_16.18, xem mục "Thứ tự làm"). Tên bản vẫn có hậu tố `_beta`.
+(V_16.13 đến V_16.20, xem mục "Thứ tự làm"). Tên bản vẫn có hậu tố `_beta`.
 
 Ví dụ trong file này là dữ liệu giả (`GET /api/v1/orders/{id}`, tài khoản A / B, người test `tester1`). Không ghi host,
 đường dẫn hay tên người của dự án thật vào repo.
@@ -557,6 +557,10 @@ Một hàng 38 px ngay trên cây: tên nhánh đang làm, chọn **Làm xám / 
 
 Tôi chụp lại các màn của V_16.12 với dữ liệu giả và xem từng màn. Bốn hình trên là mẫu, các màn khác theo cùng luật.
 
+**Bản chi tiết của mục này là [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md)** (lần 6): kết quả soi 115 hình, luật giao diện, phần Excel làm lại
+thành 7 trang, mọi màn còn lại, cách kiểm trước và sau. Danh mục từng chỗ trong code: [GIAO_DIEN_DANH_MUC.md](GIAO_DIEN_DANH_MUC.md).
+Chỗ nào hai bản khác nhau thì theo bản chi tiết.
+
 ### N1. Luật chung
 
 1. **Vạch màu mép trái** cho biết cụm chức năng (dòng API) hoặc loại việc (dòng việc). Nền trắng, không tô cả dòng.
@@ -590,7 +594,7 @@ Tôi chụp lại các màn của V_16.12 với dữ liệu giả và xem từng
 
 25 class tự dựng hộp thoại. Khoảng 9 class ghi cứng kích thước, 5 class đóng được bằng Esc. Khung chung lo: đầu, thân, chân
 (việc phụ bên trái, Hủy và nút chính bên phải), kích thước theo cỡ chữ và không vượt màn hình, nhớ kích thước, Esc, Enter.
-Chuyển dần, hộp nào sửa thì chuyển hộp đó. 88 chỗ gọi `JOptionPane`: chỉ thay các chỗ hỏi trước khi xóa hoặc gửi.
+Chuyển dần theo từng bản, tới V_16.20 thì hết. 89 chỗ gọi `JOptionPane` cũng về khung này; chỗ hỏi trước khi xóa hoặc gửi làm trước.
 
 ## O. Rà soát toàn bộ: đề xuất bỏ, gộp, sửa, nâng cấp
 
@@ -801,12 +805,14 @@ cha), hoặc khi đồng nghiệp gửi workspace. Khác P3 ở chỗ không có
 
 | Bản | Nội dung | Vì sao |
 |---|---|---|
-| V_16.13 | P2 đến P5 (hai máy: chặn mất dữ liệu, bản cha / bản con, cài đặt theo dự án, gộp), R1 đến R4, O1 (sửa chỗ sai) | Đang có thể mất dữ liệu thật; ít đụng giao diện |
+| V_16.13 | P2 đến P5 (hai máy: chặn mất dữ liệu, bản cha / bản con, cài đặt theo dự án, gộp), R1 đến R4, O1 (sửa chỗ sai), chữ mờ và B1 đến B4, B6, B12, B13 của kế hoạch giao diện | Đang có thể mất dữ liệu thật; ít đụng giao diện |
 | V_16.14 | G, L (cây, viền đậm, làm xám), M (hộp chuyển nhánh), H, I, J, K (menu, thanh trên), F (ô chọn Danh sách đẩy), Q4 | Dùng hằng ngày |
 | V_16.15 | D (STT theo thứ tự tìm thấy), E (thay API từ history), R5 | Đánh số lần đầu theo số API đã gộp, nên làm sau P5 |
-| V_16.16 | N (các màn còn lại, khung hộp thoại chung), O2 (bỏ code thừa), O3 trừ O3.3 và O3.4 | Cần khung cây và thanh trên của V_16.14 |
+| V_16.16 | Excel: Tổng quan, Danh sách API, Hỏi đáp, Khách hàng (E1 đến E4 của kế hoạch giao diện), khung hộp thoại và bảng dùng chung | Cần khung cây và thanh trên của V_16.14 |
 | V_16.17 | A1 đến A6 (mô hình xuất, màn duyệt, VI / EN, bổ sung `Xlsx`), B (file Hỏi đáp gửi khách), Q1, Q5, Q6, Q7 | Lõi mới; làm trước cho sổ dự án và Hỏi đáp |
 | V_16.18 | Chuyển mọi nút xuất còn lại sang mô hình mới, C (file tổng, file lẻ, bộ xuất), Q2, Q3, mẫu chung cả nhóm | Nhiều chỗ chạm, cần test golden cho từng nút |
+| V_16.19 | N: các màn còn lại, O2 (bỏ code thừa), O3 trừ O3.3 và O3.4 | Dùng lại khung và bảng của V_16.16 |
+| V_16.20 | Chặn (O3.3, O3.4), rồi bản web nếu còn dùng | Sai là lọt request chưa duyệt, nên làm sau cùng |
 
 Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì lỗi ở đây có thể làm lọt request chưa duyệt.
 
@@ -890,6 +896,8 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 17. Token đăng nhập của vai trò: đi theo bản con sang laptop, hay nhập lại ở từng máy?
 18. Mục Q và bảng Mở rộng ở P3 (R1 đến R7): chọn những dòng nào?
 
+Câu 19 đến 22 nằm ở mục 11 của [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md).
+
 ## Đề xuất chưa được duyệt
 
 Ý nảy ra khi hỗ trợ, **chưa tính vào bản nào**:
@@ -956,3 +964,5 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
   phương án phụ (P6); thêm kết quả thử chép thư mục qua lại; sửa câu về "Làm chung" (có tùy chọn chia sẻ request đã che và cây để xem).
 - 23/12/2026 (lần 5): theo ý người dùng, P3 thành **bản cha / bản con** (tạo con, trả về, tự gộp), thêm bảng gộp ba bên, bảng Mở rộng R1 đến
   R7, kết quả thử gộp; phát hiện kết quả vai trò chưa lưu giờ gửi và workspace chưa có mã cố định.
+- 23/12/2026 (lần 6): thêm [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md) (thiết kế lại toàn bộ giao diện, trọng tâm là phần Excel) và danh mục sinh tự
+  động; 16 hình mới; công cụ soi để so trước và sau; tách thêm V_16.19 và V_16.20; câu hỏi 19 đến 22.
