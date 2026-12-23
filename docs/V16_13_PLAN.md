@@ -44,6 +44,8 @@ Bổ sung 23/12/2026 (lần 3):
 18. Chưa có file Excel chuẩn thì **crawl như bình thường và đánh số theo thứ tự tìm thấy** API (mục D).
 19. Quan trọng: làm trên **hai máy** (PC công ty khoảng 80%, laptop ở nhà) mà **workspace vẫn đồng nhất** (mục P). Hai máy
     **tách biệt hoàn toàn**: không chung OneDrive, không chung mạng.
+    Workspace gốc **tạo bản con** để mang sang máy khác; làm xong bấm nút **trả về bản cha**, ra file; mang lên công ty thêm vào là
+    **tự gộp** (mục P3).
 20. Đề xuất thêm những gì giúp thuận công việc (mục Q).
 
 ## Hiện trạng (đọc code V_16.12)
@@ -647,8 +649,8 @@ từng dòng.
 
 Mục tiêu: crawl ở máy nào cũng thấy cùng cây, cùng số API, cùng vai trò và luật chặn.
 
-**Đã chốt 23/12/2026:** hai máy tách biệt hoàn toàn, nên cách chính là **mang một file gói qua lại** (P3) và **gộp** khi cả hai máy
-đều đã làm thêm (P5). Thư mục đồng bộ như OneDrive chỉ là phương án phụ (P6).
+**Đã chốt 23/12/2026:** hai máy tách biệt hoàn toàn, nên cách chính là **bản cha / bản con** (P3): cha tạo con, con trả về,
+cha tự gộp (P5). Thư mục đồng bộ như OneDrive chỉ là phương án phụ (P6).
 
 ### P1. Hiện trạng (V_16.12)
 
@@ -684,27 +686,62 @@ request đã che token và cây, nhưng chỉ để **xem** của đồng đội
   còn thiếu file nào.
 - Trước khi ghi: `state.json` trên đĩa khác bản mình đọc lần cuối thì **dừng ghi và hỏi**, không ghi đè.
 
-### P3. Gói chuyển máy (cách chính)
+### P3. Bản cha và bản con (cách chính, theo ý người dùng 23/12/2026)
 
-- **Máy đang làm:** menu Dự án > **"Đóng gói mang đi..."** ra một file `.jcrawl`, tên có dự án, máy, ngày giờ. Trong gói có workspace
-  và cài đặt (P4). Mang bằng USB hay cách nào công ty cho phép; JCrawl không tự gửi đi đâu.
-- **Bắt buộc mật khẩu** (AES-GCM, khóa dẫn từ mật khẩu bằng PBKDF2, có sẵn trong JDK), vì bên trong có token và request của khách.
-  Quên mật khẩu thì không mở được gói, bản gốc ở máy cũ vẫn còn.
-- **Máy kia:** menu Dự án > **"Mở gói..."**. JCrawl cho biết gói từ máy nào, lúc nào, bao nhiêu API, rồi tự chọn đúng cách:
+| Bước | Ở đâu | Người dùng làm | JCrawl làm |
+|---|---|---|---|
+| 1 | PC công ty | Dự án > **"Tạo bản con mang đi..."** | Ra một file `.jcrawl` có mật khẩu; ghi vào cha: con tên gì, tạo lúc nào |
+| 2 | Laptop | **"Thêm workspace từ file..."** | Mở như workspace bình thường, trên đầu có nhãn "Bản con của ... / PC công ty" |
+| 3 | Laptop | Làm xong, bấm **"Trả về bản cha..."** | Ra file **chỉ gồm phần đã làm thêm hoặc đã đổi** nên nhẹ |
+| 4 | PC công ty | **"Thêm workspace từ file..."** | Nhận ra con của mình, sao lưu, **tự gộp**, hiện kết quả và nút Hoàn tác |
 
-| Tình trạng máy nhận | JCrawl làm |
+**Khả thi.** Đã thử gộp bằng dữ liệu giả ở mức file: chung 2 API, cha thêm 3, con thêm 3 (trùng 1) thì ra đủ 7 API; API nào đúng request và
+response của nó; API gặp lại sau đó vẫn được nhận là trùng. Phải mang theo cả sổ vị trí (`places`), thiếu nó thì số thứ tự bản trùng bị sai.
+
+Vì sao gộp tự động được: bản con giữ **ảnh chụp lúc tách** (dấu của từng API, kết quả, vị trí). So ba bên lúc tách / cha / con thì biết bên
+nào đã đổi cái gì, kể cả **xóa**:
+
+| Lúc tách so với bây giờ | Kết quả gộp |
 |---|---|
-| Chưa có dự án này | Tạo mới từ gói |
-| Đã có, **không** làm thêm gì từ lần đổi gói trước | Thay bằng bản trong gói, sao lưu bản cũ |
-| Đã có và **có** làm thêm | Gộp (P5), xem trước rồi mới làm |
-| Gói cũ hơn bản đang có | Báo và không làm gì |
+| Chỉ con đổi, thêm hoặc xóa | Lấy của con |
+| Chỉ cha đổi, thêm hoặc xóa | Giữ của cha |
+| Cả hai đổi giống nhau | Giữ một |
+| Cả hai đổi khác nhau | Lấy bản mới hơn, giữ bản kia trong lịch sử, đưa vào **Cần xử lý** để xem lại |
+| Một bên xóa, bên kia sửa | Giữ lại, đưa vào **Cần xử lý** |
 
-- Nhận biết nhờ mã dự án và số lần lưu của **từng máy** ghi trong `ban-ke.json`, không dựa vào giờ của máy.
-- Mỗi máy có tên do người dùng đặt ("PC công ty", "Laptop").
-- **Nhắc trước khi về:** đóng workspace mà có việc mới chưa đóng gói thì hiện "12 API mới chưa đóng gói". Tắt được trong Cài đặt.
-- Gói hỏng hoặc chép thiếu: kiểm toàn bộ trước khi đụng tới bản đang có; sai thì dừng, bản đang có không đổi.
-- **Gói nhẹ** (tùy chọn): chỉ cây, danh sách API, STT, kết quả; không có request, response, token. Dùng khi không được mang request của
-  khách ra ngoài: ở nhà biết API nào đã làm, nhưng không gửi lại được các API đó.
+Chi tiết phải làm đúng:
+
+- **Một cửa vào**: chỉ có một nút "Thêm workspace từ file...". File tự nói nó là bản con, file trả về hay workspace thường.
+- **Thêm trùng file không sao**: file trả về đã gộp rồi thì báo "đã gộp lúc ...", không gộp lần hai.
+- **Trả về nhiều lần được**: con dùng tiếp sau khi trả; lần sau chỉ gửi phần mới.
+- **Mang bản con mới về mà laptop còn việc chưa trả**: gộp vào con đang có, không ghi đè.
+- **Số API**: bản cha không đổi số nào. API mới của con giữ số nếu còn trống, không thì lấy số kế tiếp; kết quả gộp ghi "231 thành 245".
+- **File của cha khác**: không tự gộp, hỏi chọn dự án rồi mới gộp (P5).
+- **Cha không bị khóa** khi con đang ở ngoài. Mất con thì bấm "Bỏ bản con này", cha không ảnh hưởng.
+- **Bản con mặc định không nối Google Sheet của nhóm**, để không gửi trùng dưới cùng một tên. Trả về rồi thì cha gửi.
+- Mỗi tài khoản web là một workspace: mặc định mang cái đang mở, có ô chọn mang thêm các tài khoản khác của dự án.
+- File có mật khẩu (AES-GCM, khóa dẫn từ mật khẩu bằng PBKDF2, có sẵn trong JDK), kiểm đủ và đúng trước khi đụng tới bản đang có.
+  Hai máy khác phiên bản JCrawl thì báo máy nào cần cập nhật.
+
+Phải thêm vào dữ liệu (hiện chưa có):
+
+- **Mã cố định** cho workspace. Hiện chỉ có tên và đường dẫn.
+- **Giờ gửi** cho từng kết quả của vai trò. Hiện không lưu, nên không biết kết quả nào mới hơn. Kết quả cũ không có giờ thì đưa vào Cần xử
+  lý khi hai bên khác nhau.
+- Trường riêng `clone_of`. **Không** dùng `parent` sẵn có: nó đang nghĩa là "tài khoản web kế tiếp" (bắt đầu không có API), dùng chung thì sổ
+  dự án sẽ đếm bản con thành một tài khoản nữa.
+
+#### Mở rộng thêm
+
+| # | Mở rộng | Lợi | Đánh giá |
+|---|---|---|---|
+| R1 | **Nhiều bản con** cùng lúc, có danh sách: con nào, ở đâu, tạo lúc nào, đã trả chưa | Nhiều máy, hoặc đưa cho đồng nghiệp làm phụ | Nên làm |
+| R2 | **Nhắc chưa trả**: ở con "12 API chưa trả về cha", ở cha "Laptop 3 ngày chưa trả" | Đỡ quên | Nên làm |
+| R3 | **Xóa bản con sau khi trả** (hỏi trước, nhắc nếu còn việc chưa trả) | Không để dữ liệu khách trên máy cá nhân | Nên làm |
+| R4 | **Nhãn "làm ở máy nào"**: lọc API theo PC công ty / Laptop | Kiểm lại phần làm ở nhà | Nên làm |
+| R5 | **Mang một phần**: chỉ vài nhánh, hoặc gói nhẹ không kèm request, response, token | File nhỏ, ít dữ liệu khách ra ngoài | Nên làm, sau |
+| R6 | **Giao việc**: chọn nhánh cần làm ở nhà, lúc trả về báo "xong 12/15" | Hợp khi chia cho đồng nghiệp | Tùy |
+| R7 | Con của con | Dễ rối, ít khi cần | Không nên |
 
 ### P4. Cài đặt đi theo dự án
 
@@ -717,14 +754,14 @@ request đã che token và cây, nhưng chỉ để **xem** của đồng đội
 
 ### P5. Gộp hai bản đã lệch nhau
 
-Dùng khi mở gói mà cả hai máy đều đã làm thêm, và cho **lần đầu** gom hai workspace đang rời nhau hiện nay (chọn một bản làm bản
-chính).
+Dùng chung bộ gộp của P3 cho hai workspace **không** có quan hệ cha con: **lần đầu** gom hai bản đang rời nhau hiện nay (chọn một bản làm
+cha), hoặc khi đồng nghiệp gửi workspace. Khác P3 ở chỗ không có ảnh chụp lúc tách, nên **xem trước rồi mới gộp**.
 
 - Ghép API theo Method + host + path đã chuẩn hóa, **không** theo số.
 - **Số đang dùng ở bản chính giữ nguyên.** API mới từ bản kia lấy số kế tiếp, theo thứ tự lúc tìm thấy. STT (mục D) cũng vậy.
-- Cùng một API, cùng vai trò: giữ kết quả mới hơn, bản cũ vào lịch sử.
-- Vị trí trên cây khác nhau, hoặc một bên xóa một bên sửa: đưa vào danh sách để chọn, có "Lấy hết của bản mới hơn".
-- Xem trước: thêm bao nhiêu API, cập nhật bao nhiêu, bao nhiêu chỗ phải chọn. Tự sao lưu cả hai bản trước khi gộp. Có Hoàn tác.
+- Không đoán được bên nào đã xóa: API chỉ có ở một bên thì giữ.
+- Vị trí hoặc kết quả khác nhau: đưa vào danh sách để chọn, có "Lấy hết của bản chính" và "Lấy hết của bản kia".
+- Tự sao lưu trước khi gộp. Có Hoàn tác.
 
 ### P6. Thư mục đồng bộ (phụ, chỉ làm khi có người cần)
 
@@ -736,7 +773,7 @@ chính).
 
 | Cách | Giống nhau tới đâu | Điều kiện |
 |---|---|---|
-| **Gói chuyển máy + gộp (đã chọn)** | Giống hết sau mỗi lần đổi gói, trừ token từng máy | Mang được một file giữa hai máy |
+| **Bản cha / bản con (đã chọn)** | Giống hết sau mỗi lần trả về và gộp, trừ token từng máy | Mang được một file giữa hai máy |
 | Một workspace trong OneDrive công ty | Giống hết, trừ token từng máy | Hai máy chung OneDrive: **không có** |
 | Điều khiển từ xa vào PC công ty | 100%, vì là cùng một máy | Hai máy có mạng tới nhau: **không có** |
 | Không mang được file nào | **Không thể giống nhau** | Mỗi máy một phạm vi riêng |
@@ -764,9 +801,9 @@ chính).
 
 | Bản | Nội dung | Vì sao |
 |---|---|---|
-| V_16.13 | P2 đến P5 (hai máy: chặn mất dữ liệu, gói chuyển máy, cài đặt theo dự án, gộp), O1 (sửa chỗ sai) | Đang có thể mất dữ liệu thật; ít đụng giao diện |
+| V_16.13 | P2 đến P5 (hai máy: chặn mất dữ liệu, bản cha / bản con, cài đặt theo dự án, gộp), R1 đến R4, O1 (sửa chỗ sai) | Đang có thể mất dữ liệu thật; ít đụng giao diện |
 | V_16.14 | G, L (cây, viền đậm, làm xám), M (hộp chuyển nhánh), H, I, J, K (menu, thanh trên), F (ô chọn Danh sách đẩy), Q4 | Dùng hằng ngày |
-| V_16.15 | D (STT theo thứ tự tìm thấy), E (thay API từ history) | Đánh số lần đầu theo số API đã gộp, nên làm sau P5 |
+| V_16.15 | D (STT theo thứ tự tìm thấy), E (thay API từ history), R5 | Đánh số lần đầu theo số API đã gộp, nên làm sau P5 |
 | V_16.16 | N (các màn còn lại, khung hộp thoại chung), O2 (bỏ code thừa), O3 trừ O3.3 và O3.4 | Cần khung cây và thanh trên của V_16.14 |
 | V_16.17 | A1 đến A6 (mô hình xuất, màn duyệt, VI / EN, bổ sung `Xlsx`), B (file Hỏi đáp gửi khách), Q1, Q5, Q6, Q7 | Lõi mới; làm trước cho sổ dự án và Hỏi đáp |
 | V_16.18 | Chuyển mọi nút xuất còn lại sang mô hình mới, C (file tổng, file lẻ, bộ xuất), Q2, Q3, mẫu chung cả nhóm | Nhiều chỗ chạm, cần test golden cho từng nút |
@@ -792,8 +829,10 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 - `V1616DialogTest`: mọi hộp thoại dùng khung chung đóng được bằng Esc, có nút chính, không vượt màn hình 1366 × 768.
 - `V1614PushListIncludedTest`: đọc JSON cũ (thiếu `on`) vẫn bật; đẩy / xuất chỉ lấy mục chọn; số trên nút đúng.
 - `V1613StateSafetyTest`: `state.json` cụt, rỗng, thiếu: không mở trống, không ghi đè, lấy được bản tốt gần nhất.
-- `V1613CarryPackageTest`: đóng gói rồi mở ở đường dẫn khác thì đủ cây, API, request, response; đủ 4 tình trạng ở bảng P3; sai mật
-  khẩu, gói cụt, gói cũ thì bản đang có không đổi; trong gói không có token server và mật khẩu Elastic.
+- `V1613CloneTest`: tạo con rồi thêm ở đường dẫn khác thì đủ cây, API, request, response; con không bị tính thành tài khoản web mới; trong
+  file không có token server và mật khẩu Elastic; sai mật khẩu hoặc file cụt thì bản đang có không đổi.
+- `V1613ReturnToParentTest`: đủ 5 dòng của bảng gộp ở P3; thêm cùng một file hai lần thì lần hai không đổi gì; trả về hai lần chỉ gửi phần
+  mới; số API của cha không đổi; Hoàn tác về đúng như trước.
 - `V1613DiskChangedTest`: `state.json` trên đĩa đã bị đổi thì dừng ghi và hỏi.
 - `V1613ProjectSettingsTest`: vai trò, bộ lọc, luật chặn đi theo dự án; token server và mật khẩu Elastic không có trong file nào.
 - `V1613MergeWorkspacesTest`: chung API 1, 2, mỗi máy thêm số 3 khác nhau thì còn đủ cả hai; số cũ không đổi, không mất API nào, xung đột vào danh sách, hoàn tác về đúng như trước.
@@ -817,8 +856,8 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 
 - Vạch dọc đè mũi tên trong giao diện Burp (đã xảy ra ở V_12.8): đo mũi tên thật và thử trong Burp thật trước khi phát hành.
 - Dòng cao thấp khác nhau làm cây lớn chậm: đo trước, có sẵn cách dự phòng (mục G3).
-- Hai máy: quên mang gói thì hai bản lệch nhau. Có nhắc lúc đóng workspace và phần gộp; phải thử thật trên hai máy.
-- Dữ liệu khách nằm trên laptop cá nhân: cần công ty đồng ý; gói chuyển máy bắt buộc mật khẩu.
+- Hai máy: quên trả về thì hai bản lệch nhau. Có nhắc (R2) và phần gộp; phải thử thật trên hai máy.
+- Dữ liệu khách nằm trên laptop cá nhân: cần công ty đồng ý; file mang đi bắt buộc mật khẩu, trả xong nên xóa bản con (R3).
 - Làm xám khiến bỏ sót việc ở nhánh khác: request chờ duyệt luôn giữ màu, thanh "Đang làm" có số đếm.
 - Bỏ nhầm thứ người khác trong nhóm còn dùng: hỏi trước từng dòng ở mục O, mỗi nhóm xóa một commit riêng để lấy lại được.
 - Người quen menu cũ phải tìm lại: giữ nguyên tên việc, ghi bảng "chỗ cũ, chỗ mới" vào CHANGELOG.
@@ -846,10 +885,10 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
 13. Khi làm xám: chỉ nhánh đang chọn có màu (như hình), hay cả cụm chức năng chứa nó? Bật sẵn hay tắt sẵn?
 14. Nhóm còn ai dùng "Đồng đội (cũ)" hoặc "Phòng LAN" không? Không thì bỏ.
 15. Duyệt các bảng ở mục O: dòng nào **không** đồng ý?
-16. ~~OneDrive~~: **không dùng, hai máy tách biệt** (23/12/2026). Còn lại: có mang được file (USB...) giữa hai máy không, và có được mang
-    request của khách không hay chỉ gói nhẹ (P3)?
-17. Token đăng nhập của vai trò: đi theo gói sang laptop, hay nhập lại ở từng máy?
-18. Mục Q: chọn những dòng nào?
+16. ~~OneDrive~~: **không dùng, hai máy tách biệt** (23/12/2026). Mang file qua lại bằng tay. Còn lại: có được mang request của
+    khách ra ngoài không, hay chỉ gói nhẹ (R5)?
+17. Token đăng nhập của vai trò: đi theo bản con sang laptop, hay nhập lại ở từng máy?
+18. Mục Q và bảng Mở rộng ở P3 (R1 đến R7): chọn những dòng nào?
 
 ## Đề xuất chưa được duyệt
 
@@ -915,3 +954,5 @@ Gộp phần chặn request (O3.3, O3.4) để riêng một bản sau cùng, vì
   thêm), O1.8 (hai lỗi mất dữ liệu đã thử lại được); xếp lại thành 6 bản, hai máy lên đầu; câu hỏi 16 đến 18.
 - 23/12/2026 (lần 4): hai máy tách biệt hoàn toàn, nên gói chuyển máy (P3) thành cách chính, gộp (P5) lên V_16.13, OneDrive thành
   phương án phụ (P6); thêm kết quả thử chép thư mục qua lại; sửa câu về "Làm chung" (có tùy chọn chia sẻ request đã che và cây để xem).
+- 23/12/2026 (lần 5): theo ý người dùng, P3 thành **bản cha / bản con** (tạo con, trả về, tự gộp), thêm bảng gộp ba bên, bảng Mở rộng R1 đến
+  R7, kết quả thử gộp; phát hiện kết quả vai trò chưa lưu giờ gửi và workspace chưa có mã cố định.
