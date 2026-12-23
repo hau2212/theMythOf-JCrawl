@@ -43,6 +43,8 @@ public record SyncRecord(String id, String type, String owner, String account, M
     public static final String RENAME = "rename";
     /** V_11.6: "pattern:<hash>" a "Cùng 1 API" path pattern shared by the team ("GET /api/u/{id}/orders"). */
     public static final String PATTERN = "pattern";
+    /** V_16.14: "apimark:<hash>" one mark "this part of the path changes": place, name, values approved and kept apart. */
+    public static final String APIMARK = "apimark";
 
     public SyncRecord {
         id = Text.nz(id);

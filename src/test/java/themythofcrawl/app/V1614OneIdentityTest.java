@@ -12,6 +12,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
 
+import themythofcrawl.core.ApiMarks;
 import themythofcrawl.collab.InventoryCatalog;
 import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.ActionPolicyLedger;
@@ -57,7 +58,7 @@ class V1614OneIdentityTest {
             e.sameApi().settleNow();
             if (marked) {
                 List<ApiMatch.Rule> marks = new ArrayList<>();
-                e.sameApi().index().asks().stream().filter(a -> a.score() >= 60).forEach(q -> SameApi.join(marks, q.rule("x")));
+                e.sameApi().index().asks().stream().filter(a -> a.score() >= 60).forEach(q -> ApiMarks.join(marks, q.rule("x")));
                 e.sameApi().setMarks(marks, "thử");
             }
             Map<String, ApiGroup> lineOf = new HashMap<>();

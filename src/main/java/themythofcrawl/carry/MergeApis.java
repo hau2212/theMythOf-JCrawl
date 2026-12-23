@@ -10,6 +10,7 @@ import java.util.TreeSet;
 
 import themythofcrawl.app.SameApi;
 import themythofcrawl.core.ApiIndex;
+import themythofcrawl.core.ApiMarks;
 import themythofcrawl.core.ApiMatch;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
@@ -285,83 +286,7 @@ final class MergeApis {
     // ------------------------------------------------------------------ marks
     static List<ApiMatch.Rule> rules(Map<String, Object> state) {
         List<ApiMatch.Rule> out = new ArrayList<>();
-        Json.list(state, "api_marks").forEach(o -> out.add(SameApi.fromMap(Prints.map(o))));
+        Json.list(state, "api_marks").forEach(o -> out.add(ApiMarks.fromMap(Prints.map(o))));
         return out;
-    }
-
-    /**
-     * The marks of both sides. A value one side approved and the other keeps apart stays apart: an API too many can be seen, one
-     * that is hidden in another cannot.
-     *
-     * @param odd gets the values both sides decided differently
-     */
-    static List<ApiMatch.Rule> marks(List<ApiMatch.Rule> mine, List<ApiMatch.Rule> their, List<ApiMatch.Rule> mineWas, List<ApiMatch.Rule> theirWas,
-                                     boolean common, Set<String> odd) {
-        Map<String, ApiMatch.Rule> m = byId(mine), o = byId(their), mw = byId(mineWas), ow = byId(theirWas);
-        Map<String, ApiMatch.Rule> r = new LinkedHashMap<>(m);
-        if (common) {
-            for (String k : ow.keySet()) {
-                if (!o.containsKey(k) && m.containsKey(k) && m.get(k).equals(mw.get(k))) {
-                    r.remove(k);
-                }
-            }
-        }
-        o.forEach((k, y) -> {
-            if (y.equals(ow.get(k))) {
-                return;
-            }
-            ApiMatch.Rule x = m.get(k);
-            r.put(k, x == null ? y : both(x, y, mw.get(k), ow.get(k), odd));
-        });
-        // the same place under two names: one mark when they have a value in common, else nobody knows whether they mean the same
-        List<ApiMatch.Rule> out = new ArrayList<>();
-        r.forEach((k, x) -> {
-            for (int i = 0; i < out.size(); i++) {
-                ApiMatch.Rule z = out.get(i);
-                if (!(m.containsKey(k) && m.containsKey(ApiIndex.id(z))) && place(z).equals(place(x)) && z.yes().stream().anyMatch(x.yes()::contains)) {
-                    ApiMatch.Rule same = new ApiMatch.Rule(x.host(), z.prefix(), z.name(), x.pieces(), x.yes(), x.keep(), x.next(), x.all());
-                    out.set(i, both(z, same, null, null, odd));
-                    return;
-                }
-            }
-            out.add(x);
-        });
-        return out;
-    }
-
-    private static String place(ApiMatch.Rule r) {
-        return r.host() + " " + r.prefix().replaceAll("\\{[^/{}]*\\}", "{}") + "/" + String.join("{}", r.pieces());
-    }
-
-    private static Map<String, ApiMatch.Rule> byId(List<ApiMatch.Rule> l) {
-        Map<String, ApiMatch.Rule> m = new LinkedHashMap<>();
-        l.forEach(r -> m.put(ApiIndex.id(r), r));
-        return m;
-    }
-
-    private static ApiMatch.Rule both(ApiMatch.Rule x, ApiMatch.Rule y, ApiMatch.Rule xw, ApiMatch.Rule yw, Set<String> odd) {
-        Set<String> all = new TreeSet<>(x.yes());
-        all.addAll(x.keep());
-        all.addAll(y.yes());
-        all.addAll(y.keep());
-        Set<String> yes = new TreeSet<>(), keep = new TreeSet<>();
-        for (String v : all) {
-            int a = says(x, v), b = says(y, v);
-            boolean mine = a != says(xw, v), their = b != says(yw, v);
-            int now = !their ? a : !mine || a == b ? b : Math.min(a, b);
-            if (their && mine && a * b < 0) {
-                odd.add(v);
-            }
-            (now > 0 ? yes : now < 0 ? keep : new TreeSet<String>()).add(v);
-        }
-        Set<String> next = new TreeSet<>();
-        Merge.three(List.copyOf(x.next()), List.copyOf(y.next()), yw == null ? List.of() : List.copyOf(yw.next())).forEach(o -> next.add((String) o));
-        boolean every = x.all() == y.all() ? x.all() : yw != null && y.all() != yw.all() ? y.all() : xw != null && x.all() != xw.all() && x.all();
-        return new ApiMatch.Rule(x.host(), x.prefix(), x.name(), x.pieces(), yes, keep, next, every);
-    }
-
-    /** 1 = one of the values, -1 = kept apart, 0 = nothing said. */
-    private static int says(ApiMatch.Rule r, String v) {
-        return r == null ? 0 : r.keep().contains(v) ? -1 : r.yes().contains(v) ? 1 : 0;
     }
 }

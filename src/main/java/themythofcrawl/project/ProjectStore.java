@@ -188,7 +188,10 @@ public final class ProjectStore {
         return records.get(id);
     }
 
-    /** Keeps the newer of each record; returns the records that changed. */
+    /**
+     * Keeps the newer of each record; returns the records that changed. What was changed here and is still to be sent stays, but for
+     * a mark: {@link MarkSync} remembers what this computer knows and puts it together with what the team has.
+     */
     public synchronized List<SyncRecord> merge(Collection<SyncRecord> incoming) {
         List<SyncRecord> changed = new ArrayList<>();
         for (SyncRecord r : incoming) {
@@ -196,6 +199,13 @@ public final class ProjectStore {
                 continue;
             }
             SyncRecord cur = records.get(r.id());
+            if (pending.containsKey(r.id())) {
+                if (!SyncRecord.APIMARK.equals(r.type())) {
+                    continue;
+                }
+                pending.remove(r.id());
+                cur = null;
+            }
             if (cur == null || r.at() > cur.at() || (r.at() == cur.at() && !r.sameContent(cur))) {
                 records.put(r.id(), r);
                 if (cur == null || !cur.sameContent(r)) {
@@ -220,13 +230,24 @@ public final class ProjectStore {
         return new ArrayList<>(pending.values());
     }
 
+    /**
+     * What arrived in the team sheet, with the time of the sheet: from now on that time counts, also when the clock of this computer
+     * is ahead. A record changed again while it was on its way stays to be sent.
+     */
     public synchronized void pushed(Collection<SyncRecord> stamped) {
         for (SyncRecord r : stamped) {
-            pending.remove(r.id());
+            SyncRecord again = pending.get(r.id());
+            if (again != null && !again.sameContent(r)) {
+                again = again.withBase(r.at());
+                pending.put(r.id(), again);
+                records.put(r.id(), again);
+                continue;
+            }
             SyncRecord cur = records.get(r.id());
-            if (cur == null || r.at() >= cur.at()) {
+            if (again != null || cur == null || cur.sameContent(r) || r.at() >= cur.at()) {
                 records.put(r.id(), r);
             }
+            pending.remove(r.id());
         }
     }
 

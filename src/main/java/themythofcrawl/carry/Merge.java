@@ -18,6 +18,7 @@ import java.util.stream.Stream;
 import themythofcrawl.app.GroupCodec;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.ApiIndex;
+import themythofcrawl.core.ApiMarks;
 import themythofcrawl.core.ApiMatch;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
@@ -140,7 +141,7 @@ public final class Merge {
         this.now = now;
         this.choose = choose == null ? c -> null : choose;
         this.names = Names.of(main.state, other.state, known);
-        this.marks = MergeApis.marks(MergeApis.rules(main.state), MergeApis.rules(other.state), known == null ? List.of() : MergeApis.rules(known.mainState()),
+        this.marks = ApiMarks.merge(MergeApis.rules(main.state), MergeApis.rules(other.state), known == null ? List.of() : MergeApis.rules(known.mainState()),
                 known == null ? List.of() : MergeApis.rules(known.otherState()), known != null, odd);
         this.apis = new MergeApis(main, other, marks);
     }

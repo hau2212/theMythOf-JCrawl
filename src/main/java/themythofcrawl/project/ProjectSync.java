@@ -81,7 +81,22 @@ public final class ProjectSync implements AutoCloseable {
         default void targetsChanged(String targetsJson) {
         }
 
-        /** V_11.6: a teammate added / removed a pattern. */
+        /**
+         * V_16.14: the marks "this part of the path changes" of the workspace in {@code ws}. {@code change} gets those that are
+         * there and gives back what they should be; the lines follow before this returns. Null = another workspace is open, or it
+         * still compares APIs the way of before V_16.14: nothing was changed.
+         */
+        default List<themythofcrawl.core.ApiMatch.Rule> marks(Path ws,
+                java.util.function.UnaryOperator<List<themythofcrawl.core.ApiMatch.Rule>> change) {
+            return null;
+        }
+
+        /** Counts how often the user changed marks: values that joined a mark by themselves are not worth a message. */
+        default long marksChanged() {
+            return 0;
+        }
+
+        /** V_11.6: a teammate added / removed a pattern. Done when this returns. */
         default void patternsChanged(Set<String> add, Set<String> remove) {
         }
     }
@@ -116,6 +131,7 @@ public final class ProjectSync implements AutoCloseable {
     public ProjectSync(ProjectStore store, Host host) {
         this.store = store;
         this.host = host;
+        this.marks = new MarkSync(store, host);
         loadState();
     }
 
@@ -248,7 +264,8 @@ public final class ProjectSync implements AutoCloseable {
         cfg.applyAccountRecords(store.records());
         registerLocalAccounts(locals, me);
         autoMerge(me);
-        syncPatterns(me);
+        syncPatterns(me, ws);
+        marks.run(me, ws);
         ProjectData d = ProjectData.build(cfg, locals, store.records(), me);
         int conflicts = 0;
         if (hubOn()) {
@@ -262,7 +279,9 @@ public final class ProjectSync implements AutoCloseable {
                         locals = ProjectData.loadLocal(ws);
                     }
                     autoMerge(me);
-                    syncPatterns(me);
+                    syncPatterns(me, ws);
+                    marks.run(me, ws);
+                    sendMarks();
                     d = ProjectData.build(cfg, locals, store.records(), me);
                     renderIfElected(d, me);
                     failures = 0;
@@ -294,19 +313,27 @@ public final class ProjectSync implements AutoCloseable {
     }
 
     // ------------------------------------------------------------------ "Cùng 1 API" patterns (V_11.6)
-    /** Patterns this machine already has in step with the team (to tell "someone removed it" from "new here"). */
-    private final Set<String> knownPatterns = new LinkedHashSet<>();
+    /** Workspace -> patterns it already has in step with the team (to tell "someone removed it" from "new here"). */
+    private final Map<String, Set<String>> knownIn = new LinkedHashMap<>();
+    /** The same, written before V_16.14, when nobody knew for which workspace. */
+    private final Set<String> knownBefore = new LinkedHashSet<>();
+    private final MarkSync marks;
 
     public static String patternId(String pattern) {
         String norm = Text.nz(pattern).trim();
         return SyncRecord.PATTERN + ":" + Integer.toHexString(norm.toLowerCase(java.util.Locale.ROOT).hashCode());
     }
 
-    private void syncPatterns(String me) {
+    private void syncPatterns(String me, Path ws) {
         List<String> local = host.patterns();
-        if (local == null) {
-            return;
+        if (local == null || ws == null || ws.getFileName() == null || !ws.equals(host.workspaceDir())) {
+            return;                                          // another workspace was opened just now
         }
+        Set<String> knownPatterns = knownIn.computeIfAbsent(ws.getFileName().toString(), k -> {
+            Set<String> s = new LinkedHashSet<>(knownBefore);
+            s.removeIf(p -> !local.contains(p));
+            return s;
+        });
         Set<String> mine = new LinkedHashSet<>();
         for (String p : local) {
             if (!Text.blank(p)) {
@@ -532,7 +559,7 @@ public final class ProjectSync implements AutoCloseable {
                 }
             }
         }
-        out.addAll(store.pending());
+        store.pending().stream().filter(r -> !SyncRecord.APIMARK.equals(r.type())).forEach(out::add); // marks: see sendMarks
         int conflicts = 0;
         if (!out.isEmpty()) {
             SheetHub.Pushed p = hub.push(out);
@@ -558,6 +585,14 @@ public final class ProjectSync implements AutoCloseable {
         }
         apply(changed, me, localQa);
         return conflicts;
+    }
+
+    /** Marks go last: put together with what the team has just now, so that nobody writes over what somebody else decided. */
+    private void sendMarks() throws IOException {
+        List<SyncRecord> out = store.pending().stream().filter(r -> SyncRecord.APIMARK.equals(r.type())).toList();
+        if (!out.isEmpty()) {
+            store.pushed(hub().push(out).stamped());
+        }
     }
 
     static String hash(SyncRecord r) {
@@ -1060,8 +1095,14 @@ public final class ProjectSync implements AutoCloseable {
                 createdLetters.add(String.valueOf(o));
             }
             for (Object o : Json.list(m, "patterns")) {
-                knownPatterns.add(String.valueOf(o));
+                knownBefore.add(String.valueOf(o));
             }
+            Json.obj(m, "patterns_in").forEach((k, v) -> {
+                if (v instanceof List<?> l) {
+                    knownIn.put(k, new LinkedHashSet<>(l.stream().map(String::valueOf).toList()));
+                }
+            });
+            marks.load(Json.obj(m, "marks_in"));
         } catch (IOException | RuntimeException ignored) {
             // start fresh: a full push / pull
         }
@@ -1077,7 +1118,11 @@ public final class ProjectSync implements AutoCloseable {
         m.put("answers", new LinkedHashMap<>(appliedAnswers));
         m.put("details", new LinkedHashMap<>(details));
         m.put("created", new ArrayList<>(createdLetters));
-        m.put("patterns", new ArrayList<>(knownPatterns));
+        m.put("patterns", new ArrayList<>(knownBefore));
+        Map<String, Object> in = new LinkedHashMap<>();
+        knownIn.forEach((k, v) -> in.put(k, new ArrayList<Object>(v)));
+        m.put("patterns_in", in);
+        m.put("marks_in", marks.toMap());
         try {
             ProjectStore.write(stateFile(), Json.write(m).getBytes(StandardCharsets.UTF_8));
         } catch (RuntimeException ignored) {

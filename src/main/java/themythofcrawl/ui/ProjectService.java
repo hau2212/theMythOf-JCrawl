@@ -11,6 +11,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.SwingUtilities;
 
 import themythofcrawl.app.Engine;
+import themythofcrawl.core.ApiIndex;
+import themythofcrawl.core.ApiMatch;
 import themythofcrawl.core.ActivityLog;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
@@ -424,19 +426,38 @@ final class ProjectService {
 
         @Override
         public void patternsChanged(java.util.Set<String> add, java.util.Set<String> remove) {
+            // on the sync thread: working out the lines again takes a while, and the next sync has to find them done
+            int merged = ui.engine.sameApi().teamPatterns(add, remove);
+            String said = "Nhóm: " + (add.isEmpty() ? "" : "nhận " + add.size() + " mẫu Cùng 1 API" + (merged > 0 ? " (gộp " + merged + " API)" : ""))
+                    + (remove.isEmpty() ? "" : (add.isEmpty() ? "" : ", ") + "bỏ " + remove.size() + " mẫu");
             SwingUtilities.invokeLater(() -> {
-                int merged = 0;
-                for (String pp : add) {
-                    int sp = pp.indexOf(' ');
-                    merged += sp > 0 ? ui.engine.addPathPattern(pp.substring(0, sp), pp.substring(sp + 1)) : ui.engine.addPathPattern("*", pp);
-                }
-                for (String pp : remove) {
-                    ui.engine.removePathPattern(pp);
-                }
-                ui.flash("Nhóm: " + (add.isEmpty() ? "" : "nhận " + add.size() + " mẫu Cùng 1 API" + (merged > 0 ? " (gộp " + merged + " API)" : ""))
-                        + (remove.isEmpty() ? "" : (add.isEmpty() ? "" : ", ") + "bỏ " + remove.size() + " mẫu"));
+                ui.flash(said);
                 ui.tick(true);
             });
+        }
+
+        @Override
+        public List<ApiMatch.Rule> marks(Path ws, java.util.function.UnaryOperator<List<ApiMatch.Rule>> change) {
+            int[] n = new int[2];
+            List<ApiMatch.Rule> now = ui.engine.sameApi().changeMarks(() -> ws.equals(workspaceDir()), mine -> {
+                List<ApiMatch.Rule> next = change.apply(mine);
+                n[0] = (int) next.stream().filter(r -> !mine.contains(r)).count();
+                n[1] = (int) mine.stream().filter(r -> next.stream().noneMatch(x -> ApiIndex.id(x).equals(ApiIndex.id(r)))).count();
+                return next;
+            });
+            if (n[0] + n[1] > 0) {
+                SwingUtilities.invokeLater(() -> {
+                    ui.flash("Nhóm: " + (n[0] > 0 ? "nhận " + n[0] + " chỗ đã đánh dấu trong path" : "") + (n[0] > 0 && n[1] > 0 ? ", " : "")
+                            + (n[1] > 0 ? "bỏ " + n[1] + " chỗ đánh dấu" : ""));
+                    ui.tick(true);
+                });
+            }
+            return now;
+        }
+
+        @Override
+        public long marksChanged() {
+            return ui.engine.sameApi().marksChanged();
         }
     };
 }

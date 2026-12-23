@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.IntStream;
 
+import themythofcrawl.core.ApiMarks;
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.SameApi;
 import themythofcrawl.app.V1614LinesTest;
@@ -94,7 +95,7 @@ class V1614CarryTest {
         List<ApiMatch.Rule> marks = new ArrayList<>(e.sameApi().index().rules());
         for (ApiMatch.Ask q : e.sameApi().index().asks()) {
             if (r.nextInt(3) > 0) {
-                SameApi.join(marks, q.rule(name));
+                ApiMarks.join(marks, q.rule(name));
             }
         }
         e.sameApi().setMarks(marks, "thử");
@@ -394,7 +395,7 @@ class V1614CarryTest {
         for (Object[] c : cases) {
             Set<String> odd = new java.util.TreeSet<>();
             List<ApiMatch.Rule> was = list(c[0]);
-            assertEquals(c[3], text(MergeApis.marks(list(c[1]), list(c[2]), was, was, c[0] != null, odd)), java.util.Arrays.toString(c));
+            assertEquals(c[3], text(ApiMarks.merge(list(c[1]), list(c[2]), was, was, c[0] != null, odd)), java.util.Arrays.toString(c));
             assertEquals(c[4], String.join(" ", odd), java.util.Arrays.toString(c));
         }
     }

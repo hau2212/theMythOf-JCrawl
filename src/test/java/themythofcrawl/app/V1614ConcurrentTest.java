@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.core.ApiMarks;
 import themythofcrawl.core.ActionEngine;
 import themythofcrawl.model.ActionPolicy;
 import themythofcrawl.core.ApiMatch;
@@ -59,7 +60,7 @@ class V1614ConcurrentTest {
                 if (r.nextInt(3) == 0) {
                     marks.clear();
                 } else {
-                    e.sameApi().index().asks().stream().filter(q -> r.nextBoolean()).forEach(q -> SameApi.join(marks, q.rule("x")));
+                    e.sameApi().index().asks().stream().filter(q -> r.nextBoolean()).forEach(q -> ApiMarks.join(marks, q.rule("x")));
                 }
                 e.sameApi().setMarks(marks, "thử");
                 Thread.sleep(r.nextInt(20));

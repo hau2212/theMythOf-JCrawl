@@ -64,6 +64,8 @@ public final class TeamLog {
                 }
                 case SyncRecord.PATTERN -> out.add(new Entry(r.at(), by, Kind.PATTERN,
                         (r.deleted() ? "bỏ mẫu " : "thêm mẫu ") + r.str("pattern"), r.id()));
+                case SyncRecord.APIMARK -> out.add(new Entry(r.at(), by, Kind.PATTERN,
+                        (r.deleted() ? "bỏ đánh dấu " : "đánh dấu ") + MarkSync.text(r.data()), r.id()));
                 case SyncRecord.PROJECT -> {
                     if (!r.deleted()) {
                         out.add(new Entry(r.at(), cfg.canonical(r.str("updated_by").isEmpty() ? r.by() : r.str("updated_by")),

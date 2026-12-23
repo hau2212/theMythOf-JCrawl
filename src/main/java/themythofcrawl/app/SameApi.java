@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.ApiIndex;
+import themythofcrawl.core.ApiMarks;
 import themythofcrawl.core.ApiMatch;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.Hierarchy;
@@ -697,12 +698,52 @@ public final class SameApi {
     public int setMarks(List<ApiMatch.Rule> next, String what) {
         int[] n = new int[1];
         e.betweenCaptures(() -> {
+            forget(next);
             index.setRules(next);
+            changes++;
             n[0] = all();
         });
         e.markState();
         themythofcrawl.core.ActivityLog.add(themythofcrawl.core.ActivityLog.Kind.CONFIG, "Nhận diện API: " + what, "");
         return n[0];
+    }
+
+    /** How often the user changed the marks since the extension was loaded. */
+    private volatile long changes;
+
+    public long marksChanged() {
+        return changes;
+    }
+
+    /**
+     * Marks changed by a rule instead of by the user (those of the team): {@code change} gets the ones that are there. Nobody
+     * captures or marks meanwhile. Returns the marks afterwards, null = {@code still} is false or the workspace compares the old way.
+     */
+    public List<ApiMatch.Rule> changeMarks(java.util.function.BooleanSupplier still, java.util.function.UnaryOperator<List<ApiMatch.Rule>> change) {
+        List<List<ApiMatch.Rule>> out = new ArrayList<>();
+        e.betweenCaptures(() -> {
+            if (e.closed || old || !still.getAsBoolean()) {
+                return;
+            }
+            List<ApiMatch.Rule> now = index.rules(), next = change.apply(now);
+            if (!Set.copyOf(next).equals(Set.copyOf(now))) {
+                forget(next);
+                index.setRules(next);
+                all();
+                e.markState();
+            }
+            out.add(index.rules());
+        });
+        return out.isEmpty() ? null : out.get(0);
+    }
+
+    /** A pattern of before V_16.14 whose marks are gone is gone too. */
+    private void forget(List<ApiMatch.Rule> next) {
+        Set<String> had = new HashSet<>(index.rules().stream().map(ApiIndex::id).toList());
+        next.forEach(r -> had.remove(ApiIndex.id(r)));
+        if (!had.isEmpty()) {
+            patterns.removeIf(p -> marksOf(p).stream().map(ApiIndex::id).anyMatch(had::contains));
+        }
     }
 
     /** Everything worked out and every line looked at, on this thread. */
@@ -764,7 +805,7 @@ public final class SameApi {
         themythofcrawl.core.ActivityLog.add(themythofcrawl.core.ActivityLog.Kind.CONFIG, "Mẫu path: " + pp, "");
         if (!old) {
             List<ApiMatch.Rule> next = new ArrayList<>(index.rules());
-            marksOf(pp).forEach(r -> join(next, r));
+            marksOf(pp).forEach(r -> ApiMarks.join(next, r));
             return setMarks(next, "mẫu " + pp);
         }
         return regroup();
@@ -778,6 +819,44 @@ public final class SameApi {
             return setMarks(index.rules().stream().filter(r -> !gone.contains(ApiIndex.id(r))).toList(), "bỏ mẫu " + pp);
         }
         return regroup();
+    }
+
+    /**
+     * Patterns the team added and removed, all at once. The one who added a pattern has not seen the values of this computer: one that
+     * looks like the name of a function is asked about, and one kept apart here stays apart. Returns how many lines went into others.
+     */
+    public int teamPatterns(java.util.Collection<String> add, java.util.Collection<String> remove) {
+        int[] n = new int[1];
+        e.betweenCaptures(() -> {
+            if (e.closed) {
+                return;
+            }
+            Set<String> gone = new HashSet<>();
+            if (!old) {
+                remove.forEach(p -> marksOf(p).forEach(r -> gone.add(ApiIndex.id(r))));
+            }
+            patterns.removeAll(remove);
+            add.stream().filter(p -> !patterns.contains(p)).forEach(patterns::add);
+            if (old) {
+                n[0] = regroup();
+                return;
+            }
+            patterns.forEach(p -> marksOf(p).forEach(r -> gone.remove(ApiIndex.id(r))));
+            List<ApiMatch.Rule> next = new ArrayList<>(index.rules());
+            next.removeIf(r -> gone.contains(ApiIndex.id(r)));
+            for (String p : add) {
+                for (ApiMatch.Rule r : marksOf(p)) {
+                    Set<String> yes = new TreeSet<>(r.yes());
+                    yes.removeIf(v -> ApiMatch.routeWord(v) > 0);
+                    next.stream().filter(x -> ApiIndex.id(x).equals(ApiIndex.id(r))).forEach(x -> yes.removeAll(x.keep()));
+                    ApiMarks.join(next, new ApiMatch.Rule(r.host(), r.prefix(), r.name(), r.pieces(), yes, r.keep(), r.next(), r.all()));
+                }
+            }
+            index.setRules(next);
+            n[0] = all();
+            e.markState();
+        });
+        return n[0];
     }
 
     /** One mark per variable of the pattern, with the values seen there: a value nobody has seen is asked about. */
@@ -825,24 +904,6 @@ public final class SameApi {
             }
         }
         return true;
-    }
-
-    /** Adds a mark, or its values to the mark that is there at the same place. */
-    public static void join(List<ApiMatch.Rule> all, ApiMatch.Rule r) {
-        for (int i = 0; i < all.size(); i++) {
-            ApiMatch.Rule x = all.get(i);
-            if (ApiIndex.id(x).equals(ApiIndex.id(r))) {
-                Set<String> yes = new TreeSet<>(x.yes()), keep = new TreeSet<>(x.keep()), next = new TreeSet<>(x.next());
-                keep.addAll(r.keep());
-                keep.removeAll(r.yes());
-                yes.addAll(r.yes());
-                yes.removeAll(keep);
-                next.addAll(r.next());
-                all.set(i, new ApiMatch.Rule(x.host(), x.prefix(), x.name(), x.pieces(), yes, keep, next, x.all() || r.all()));
-                return;
-            }
-        }
-        all.add(r);
     }
 
     /**
@@ -936,33 +997,13 @@ public final class SameApi {
         }
         m.put("api_identity", 2);
         List<Object> marks = new ArrayList<>();
-        index.rules().forEach(r -> marks.add(toMap(r)));
+        index.rules().forEach(r -> marks.add(ApiMarks.toMap(r)));
         m.put("api_marks", marks);
         m.put("api_data", new ArrayList<Object>(index.usefulData()));
         Set<Integer> l = look;
         if (l != null) {
             m.put("api_look", new ArrayList<Object>(l));
         }
-    }
-
-    public static Map<String, Object> toMap(ApiMatch.Rule r) {
-        Map<String, Object> x = new LinkedHashMap<>();
-        x.put("host", r.host());
-        x.put("prefix", r.prefix());
-        x.put("name", r.name());
-        x.put("pieces", new ArrayList<Object>(r.pieces()));
-        x.put("yes", new ArrayList<Object>(new TreeSet<>(r.yes())));
-        x.put("keep", new ArrayList<Object>(new TreeSet<>(r.keep())));
-        x.put("next", new ArrayList<Object>(new TreeSet<>(r.next())));
-        x.put("all", r.all());
-        return x;
-    }
-
-    public static ApiMatch.Rule fromMap(Map<String, Object> x) {
-        List<String> pieces = texts(x, "pieces");
-        return new ApiMatch.Rule(Json.str(x, "host", "*"), Json.str(x, "prefix", ""), Json.str(x, "name", "id"),
-                pieces.size() < 2 ? List.of("", "") : pieces, new TreeSet<>(texts(x, "yes")), new TreeSet<>(texts(x, "keep")),
-                new TreeSet<>(texts(x, "next")), Json.bool(x, "all", false));
     }
 
     private static List<String> texts(Map<String, Object> m, String key) {
@@ -987,7 +1028,7 @@ public final class SameApi {
         List<ApiMatch.Rule> marks = new ArrayList<>();
         for (Object o : Json.list(m, "api_marks")) {
             if (o instanceof Map<?, ?> x) {
-                marks.add(fromMap((Map<String, Object>) x));
+                marks.add(ApiMarks.fromMap((Map<String, Object>) x));
             }
         }
         look = !(m.get("api_look") instanceof List<?>) ? null : Json.list(m, "api_look").stream().filter(Number.class::isInstance).map(o -> ((Number) o).intValue()).collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -1120,7 +1161,7 @@ public final class SameApi {
 
     private void build(ApiIndex x, Map<ApiGroup, String> op) {
         List<ApiMatch.Rule> marks = new ArrayList<>();
-        patterns.forEach(p -> marksOf(p).forEach(r -> join(marks, r)));
+        patterns.forEach(p -> marksOf(p).forEach(r -> ApiMarks.join(marks, r)));
         x.setRules(marks);
         x.list(listed(e.allGroups()));
         for (ApiGroup g : e.allGroups()) {

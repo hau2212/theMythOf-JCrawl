@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
+import themythofcrawl.core.ApiMarks;
 import themythofcrawl.core.ApiMatch;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.Json;
@@ -149,7 +150,7 @@ public class V1614LinesTest {
             // the user answers every question, right or wrong: lines go together and nothing is lost
             List<ApiMatch.Rule> marks = new ArrayList<>();
             for (int round = 0; round < 6 && !e.sameApi().index().asks().isEmpty(); round++) {
-                e.sameApi().index().asks().forEach(q -> SameApi.join(marks, q.rule("x")));
+                e.sameApi().index().asks().forEach(q -> ApiMarks.join(marks, q.rule("x")));
                 e.sameApi().setMarks(marks, "thử");
                 check(e, all, site + ", đánh dấu lần " + round);
             }

@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 
+import themythofcrawl.core.ApiMarks;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
@@ -108,7 +109,7 @@ final class MergeState {
         }
         state.put("api_identity", 2L);
         List<Object> marks = new ArrayList<>();
-        merge.marks.forEach(r -> marks.add(themythofcrawl.app.SameApi.toMap(r)));
+        merge.marks.forEach(r -> marks.add(ApiMarks.toMap(r)));
         state.put("api_marks", marks);
         if (!merge.odd.isEmpty()) {
             out.notes.add("Hai bên đánh dấu khác nhau, đang để thành API riêng: " + String.join(", ", merge.odd.stream().limit(8).toList())
