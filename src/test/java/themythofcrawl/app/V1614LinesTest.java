@@ -3,6 +3,7 @@ package themythofcrawl.app;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -17,6 +18,7 @@ import java.util.TreeSet;
 
 import themythofcrawl.core.ApiMatch;
 import themythofcrawl.core.Config;
+import themythofcrawl.core.Json;
 import themythofcrawl.core.SiteTraffic;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.CallSeen;
@@ -50,6 +52,23 @@ public class V1614LinesTest {
             return true;
         }
     };
+
+    /** A workspace as V_16.13 left it: nothing of what V_16.14 writes. */
+    @SuppressWarnings("unchecked")
+    public static void asBefore(Path ws) throws java.io.IOException {
+        Path state = ws.resolve("state.json");
+        Map<String, Object> s = Json.parseObject(Files.readString(state));
+        s.keySet().removeAll(List.of("api_identity", "api_marks", "api_data", "api_look"));
+        Files.writeString(state, Json.write(s));
+        Files.deleteIfExists(ws.resolve("state.json.truoc"));
+        try (var all = Files.walk(ws.resolve("apis"))) {
+            for (Path p : all.filter(f -> f.endsWith("meta.json")).toList()) {
+                Map<String, Object> d = Json.parseObject(Files.readString(p));
+                d.keySet().removeAll(List.of("calls", "replies", "more_calls", "op"));
+                Files.writeString(p, Json.write(d));
+            }
+        }
+    }
 
     public static Engine engine(Storage st) {
         Engine e = new Engine(NO_BURP, Prefs.memory(), null);

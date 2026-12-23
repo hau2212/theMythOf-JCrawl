@@ -297,7 +297,9 @@ public final class SameApi {
         if (g == null || c == null) {
             return;
         }
-        ApiGroup o = lineOf(g);
+        ApiGroup at = lineOf(g);
+        ApiGroup o = at.callOf(c.id()) != null || at.bookKey() == null ? at        // another capture of the API may be the one with this address
+                : e.copiesOf(at.bookKey()).stream().filter(x -> !x.hidden() && x.callOf(c.id()) != null).findFirst().orElse(at);
         if (o.addCall(c) && req != null && resp != null && req.length <= CONTENT_MAX && resp.length <= CONTENT_MAX
                 && o.versions().stream().filter(ApiVersion::call).count() < CONTENTS) {
             e.exchanges.archive(o, ApiVersion.CALL, new Exchange(g.service(), g.method(), c.path(), Blob.of(req), Blob.of(resp), c.status(),
@@ -468,10 +470,9 @@ public final class SameApi {
             return 0;
         }
         PlacementBook.Record rec = e.book.get(key);
-        Comparator<ApiGroup> best = Comparator.comparing((ApiGroup g) -> !ok(g))
-                .thenComparing(g -> rec == null || rec.originGid == null || rec.originGid != g.gid()).thenComparingInt(ApiGroup::gid);
-        ApiGroup o = lines.stream().min(best).orElseThrow();
-        List<ApiGroup> rest = lines.stream().filter(g -> g != o).sorted(Comparator.comparingInt(ApiGroup::gid)).toList();
+        ApiGroup o = best(lines, leads != null ? leads : rec == null || rec.originGid == null ? Set.of() : Set.of(rec.originGid));
+        List<ApiGroup> rest = lines.stream().filter(g -> g != o)
+                .sorted(Comparator.comparing((ApiGroup g) -> plain(g, o)).thenComparingInt(ApiGroup::gid)).toList();       // those that stay: #2, #3...
         int no = 1;
         o.setDupNo(no++);
         for (ApiGroup c : rest) {
@@ -489,6 +490,27 @@ public final class SameApi {
         }
         e.touch(o);
         return rest.size();
+    }
+
+    /** The line the others go into: one that got a good reply, then one the user made the first of its API, then the oldest. */
+    private static ApiGroup best(List<ApiGroup> lines, Set<Integer> first) {
+        return lines.stream().min(Comparator.comparing((ApiGroup g) -> !ok(g)).thenComparing(g -> !first.contains(g.gid()))
+                .thenComparingInt(ApiGroup::gid)).orElseThrow();
+    }
+
+    /** While an old workspace is taken over: the first captures of the APIs that had several, before their keys change. */
+    private Set<Integer> leads;
+
+    private Set<Integer> firsts() {
+        Map<String, Long> n = new HashMap<>();
+        e.allGroups().stream().filter(g -> g.bookKey() != null).forEach(g -> n.merge(g.bookKey(), 1L, Long::sum));
+        Set<Integer> out = new HashSet<>();
+        n.forEach((k, many) -> {
+            if (many > 1) {
+                out.add(e.originOf(k).gid());
+            }
+        });
+        return out;
     }
 
     private static boolean ok(ApiGroup g) {
@@ -514,10 +536,10 @@ public final class SameApi {
             gave.add("bug:" + b.id());
         }
         for (QaItem q : c.qa()) {
-            o.putQa(q);
-            c.removeQa(q.id());
+            e.moveQa(c, o, q);
             gave.add("qa:" + q.id());
         }
+        syncTags(gave, c, o);
         for (String t : c.tags()) {
             if (!o.tags().contains(t)) {
                 o.addTag(t);
@@ -559,8 +581,7 @@ public final class SameApi {
                     });
                 } else if (x.startsWith("qa:")) {
                     g.qa().stream().filter(q -> q.id().equals(id)).findFirst().ifPresent(q -> {
-                        g.removeQa(id);
-                        c.putQa(q);
+                        e.moveQa(g, c, q);
                         e.touch(g);
                     });
                 } else if (g == line) {
@@ -569,8 +590,38 @@ public final class SameApi {
                 }
             }
         }
+        ApiGroup line = lineOf(c);
+        List<String> had = c.foldedGave();
         c.setFolded(0, List.of());
+        if (line != c) {
+            for (ApiGroup x : all) {                         // a tag another line in it has too stays
+                if (x.foldedInto() == line.gid()) {
+                    List<String> gave = new ArrayList<>(x.foldedGave());
+                    x.tags().stream().filter(t -> !line.hasTag(t)).forEach(t -> {
+                        line.addTag(t);
+                        gave.add("tag:" + t);
+                    });
+                    if (gave.size() > x.foldedGave().size()) {
+                        x.setFolded(line.gid(), gave);
+                        e.touch(x);
+                    }
+                }
+            }
+        }
+        syncTags(had, c, line);
         e.show(List.of(c));
+    }
+
+    /** The tags for bugs and questions follow them. */
+    private void syncTags(List<String> moved, ApiGroup a, ApiGroup b) {
+        if (moved.stream().anyMatch(x -> x.startsWith("bug:"))) {
+            e.syncBugTag(a);
+            e.syncBugTag(b);
+        }
+        if (moved.stream().anyMatch(x -> x.startsWith("qa:"))) {
+            e.syncQaTags(a);
+            e.syncQaTags(b);
+        }
     }
 
     /** A value that belongs to another API than the line it was put to: into that line, or a line of its own. */
@@ -1046,9 +1097,10 @@ public final class SameApi {
             }
         });
         Map<ApiGroup, List<ApiGroup>> into = new LinkedHashMap<>();
+        Set<Integer> first = firsts();
         int before = (int) op.keySet().stream().filter(g -> !g.hidden()).count(), folded = 0;
         for (List<ApiGroup> l : then.values()) {
-            ApiGroup o = l.stream().min(Comparator.comparing((ApiGroup g) -> !ok(g)).thenComparingInt(ApiGroup::gid)).orElseThrow();
+            ApiGroup o = best(l, first);
             List<ApiGroup> in = l.stream().filter(g -> g != o && plain(g, o)).toList();
             if (!in.isEmpty()) {
                 into.put(o, in);
@@ -1105,8 +1157,23 @@ public final class SameApi {
                 g.setOp(o);
                 describe(g, reply(Blob.bytesOf(g.origResponse())));
             });
+            leads = firsts();
             old = false;
-            int n = follow(null);
+            int n;
+            try {
+                n = follow(null);
+                // captures that shared a line's key already, because of a pattern: one line per API from now on
+                Map<String, List<ApiGroup>> by = new LinkedHashMap<>();
+                e.groups().stream().filter(g -> g.bookKey() != null).forEach(g -> by.computeIfAbsent(g.bookKey(), k -> new ArrayList<>()).add(g));
+                for (Map.Entry<String, List<ApiGroup>> l : by.entrySet()) {
+                    ApiGroup o = e.originOf(l.getKey());
+                    if (l.getValue().stream().anyMatch(g -> g != o && plain(g, o))) {
+                        n += together(l.getKey());
+                    }
+                }
+            } finally {
+                leads = null;
+            }
             e.renameKeys(k -> renamed(k));
             e.markState();
             news();

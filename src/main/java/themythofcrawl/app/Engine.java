@@ -1256,7 +1256,7 @@ public final class Engine {
         return true;
     }
 
-    private void syncBugTag(ApiGroup g) {
+    void syncBugTag(ApiGroup g) {
         if (g.openBugCount() > 0) {
             g.addTag(ApiTagCatalog.TAG_BUG);
         } else {
@@ -1298,7 +1298,7 @@ public final class Engine {
         return true;
     }
 
-    private void syncQaTags(ApiGroup g) {
+    void syncQaTags(ApiGroup g) {
         if (g.hasQa(themythofcrawl.model.QaItem.Kind.QA)) {
             g.addTag(ApiTagCatalog.TAG_QA);
         } else {
@@ -1357,6 +1357,18 @@ public final class Engine {
         String name = "qa-img-" + java.util.UUID.randomUUID().toString().substring(0, 8) + "." + ext;
         storage.put(g.gid(), name, data);
         return name;
+    }
+
+    /** V_16.14: a question goes to another line of the same API, its pictures with it. */
+    void moveQa(ApiGroup from, ApiGroup to, themythofcrawl.model.QaItem q) {
+        for (String n : q.images()) {
+            byte[] b = qaImage(from, n);
+            if (b != null && qaImage(to, n) == null) {
+                storage.put(to.gid(), n, b);
+            }
+        }
+        to.putQa(q);
+        from.removeQa(q.id());
     }
 
     public byte[] qaImage(ApiGroup g, String name) {
