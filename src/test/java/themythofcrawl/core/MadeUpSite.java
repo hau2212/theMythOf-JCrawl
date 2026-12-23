@@ -1,10 +1,12 @@
+package themythofcrawl.core;
+
 import java.util.*;
 
 /**
  * Random web sites whose true APIs are known. The function names come from their own lists: more than half are NOT in the
  * dictionary of ApiMatch, so the test does not repeat what the algorithm already believes.
  */
-final class TrangGia {
+final class MadeUpSite {
     static final String[] NOUN = "orders users products invoices tickets shops carts coupons vouchers branches staff devices sensors wallets loans claims contracts courses lessons rooms bookings trips drivers vehicles parcels don-hang san-pham khach-hang hoa-don kho chi-nhanh nhan-vien phieu-thu lich-hen benh-nhan phong-ban du-an cong-viec tai-khoan the-tin-dung giao-dich".split(" ");
     static final String[] FUNC = ("export search count me stats latest import approve-all danh-sach thong-ke xuat-excel tim-kiem "
             + "biggest nearby roster ledger heat hotline quota limits budget kpi leaderboard forecast margin anomalies duplicates orphans expiring overdue unpaid birthdays "
@@ -16,14 +18,14 @@ final class TrangGia {
             + "alpha beta gamma delta epsilon zeta omega sigma lambda kappa java python golang ruby scala kotlin swift dart perl lua").split(" ");
 
     final Random r;
-    final List<ApiMatch.Call> calls = new ArrayList<>();
+    final List<ApiMatchBench.Raw> calls = new ArrayList<>();
     final List<String> truth = new ArrayList<>();
     Set<String> data = Set.of();
     private final Set<String> seen = new TreeSet<>(), menu = new TreeSet<>();
     final boolean blind;
     private int endpoints, shapes;
 
-    private TrangGia(long seed, boolean blind) {
+    private MadeUpSite(long seed, boolean blind) {
         r = new Random(seed);
         this.blind = blind;
     }
@@ -92,9 +94,9 @@ final class TrangGia {
             if (s.equals(shape) && s.startsWith("m") && p(0.25)) {
                 s += p(0.5) ? "-" : "+";
             }
-            ApiMatch.Call c = Thu.call(method, "//" + host + path + (p(0.2) ? "?page=" + r.nextInt(5) : ""), s, null);
+            ApiMatchBench.Raw c = ApiMatchBench.call(method, "//" + host + path + (p(0.2) ? "?page=" + r.nextInt(5) : ""), s, null);
             if (tpl.endsWith("}") && s.startsWith("m") && p(0.6)) {     // the detail of "minh" says "minh"
-                c = new ApiMatch.Call(c.src(), c.method(), c.host(), c.path(), c.status(), c.type(),
+                c = new ApiMatchBench.Raw(c.src(), c.method(), c.host(), c.path(), c.status(), c.type(),
                         c.body().replace("_f1\":1", "_f1\":\"" + path.substring(path.lastIndexOf('/') + 1) + "\""), c.reqBody(), c.headers());
             }
             calls.add(c);
@@ -107,18 +109,18 @@ final class TrangGia {
         return x < 0.72 ? "m" + shapes++ : x < 0.84 ? "ok" : x < 0.92 ? "204" : "list:m" + shapes++;
     }
 
-    static TrangGia make(long seed, boolean blind) {
-        TrangGia t = new TrangGia(seed, blind);
+    static MadeUpSite make(long seed, boolean blind) {
+        MadeUpSite t = new MadeUpSite(seed, blind);
         int hosts = 1 + t.r.nextInt(2);
         for (int h = 0; h < hosts; h++) {
             t.site("h" + h + ".example.test");
         }
         // one list that shows many of the values as data, one menu that shows function names
-        t.calls.add(new ApiMatch.Call("H", "GET", "h0.example.test", "/lookup/all", 200, "application/json", "{\"data\":[\"" + String.join("\",\"", t.seen) + "\"]}", null, Map.of()));
+        t.calls.add(new ApiMatchBench.Raw("H", "GET", "h0.example.test", "/lookup/all", 200, "application/json", "{\"data\":[\"" + String.join("\",\"", t.seen) + "\"]}", null, Map.of()));
         t.truth.add("E-lookup GET h0.example.test/lookup/all");
-        t.calls.add(new ApiMatch.Call("H", "GET", "h0.example.test", "/menu", 200, "application/json", "{\"data\":{\"permissions\":[\"" + String.join("\",\"", t.menu) + "\"]}}", null, Map.of()));
+        t.calls.add(new ApiMatchBench.Raw("H", "GET", "h0.example.test", "/menu", 200, "application/json", "{\"data\":{\"permissions\":[\"" + String.join("\",\"", t.menu) + "\"]}}", null, Map.of()));
         t.truth.add("E-menu GET h0.example.test/menu");
-        t.data = ApiMatch.dataOf(t.calls);
+        t.data = ApiMatchBench.dataOf(t.calls);
         return t;
     }
 

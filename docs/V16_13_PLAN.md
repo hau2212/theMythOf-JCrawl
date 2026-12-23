@@ -978,5 +978,5 @@ câu 26 đến 30 ở mục 12 của [DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md).
 - 23/12/2026 (lần 8): thêm [DOI_CHIEU_PLAN.md](DOI_CHIEU_PLAN.md): "Gửi lại lên server các API chưa lên" thành tính năng đầy đủ (đẩy bản đã lưu, không
   gửi lại tới site), trang Đối chiếu ba nơi có bản chạy thử, bốn chỗ báo nhầm đo được; xếp vào V_16.15; câu hỏi 26 đến 30.
 - 23/12/2026 (lần 9): thêm [NHAN_DIEN_API_PLAN.md](NHAN_DIEN_API_PLAN.md): nhận diện API có phần thay đổi là chữ, bôi đen phần `{id}`, history của từng API, giữ và
-  đẩy đúng bản 200; thuật toán thử nghiệm kèm bộ kiểm ở `docs/thu_nghiem/nhan_dien_api/`; chèn V_16.14 nên V_16.14 đến V_16.21 cũ lùi một số;
+  đẩy đúng bản 200; thuật toán kèm bộ kiểm (nay ở `src/`, `core/ApiMatch`); chèn V_16.14 nên V_16.14 đến V_16.21 cũ lùi một số;
   câu 27 đã chốt (không gửi lại tới site để đẩy); câu hỏi 31 đến 34.

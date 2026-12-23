@@ -5,7 +5,7 @@
 Mọi dữ liệu trong hình, bản chạy thử và bài kiểm là dữ liệu giả.
 
 - Bản bấm thử: mở `docs/mockups/giao_dien/mot_api/mot_api.html` bằng trình duyệt.
-- Thuật toán chạy được và bộ kiểm: [thu_nghiem/nhan_dien_api](thu_nghiem/nhan_dien_api/README.md). Nằm ngoài `src/`, chưa vào extension.
+- Thuật toán: `src/main/java/themythofcrawl/core/ApiMatch.java`. Bộ kiểm: `src/test/java/themythofcrawl/core/ApiMatchBench.java` và các test `V1614ApiMatch*`.
 
 ## 1. Yêu cầu (23/12/2026)
 
@@ -132,6 +132,26 @@ Những lần sai đã gặp trong lúc thử và đã sửa, đều thành ca k
 - Trả lời xong một câu thì chức năng lạ đứng cạnh bị kéo theo. Nay câu hỏi liệt kê hết giá trị đứng cùng chỗ.
 - Chức năng `biggest` trả về giống hệt chi tiết đơn nên bị nhận làm giá trị. Nay chữ thường cần bằng chứng khác ngoài kiểu trả về.
 - Ví dụ ba biến chữ của bạn ban đầu **không ra câu hỏi nào**. Nay ra, và trả lời ba câu là đúng.
+
+### 6.1. Thử với đường dẫn thật
+
+Trang tự tạo thì thuật toán không sai lần nào, nên phải thử bằng dữ liệu không do mình nghĩ ra. Nguồn: 963 bản mô tả API công khai của
+[APIs.guru](https://github.com/APIs-guru/openapi-directory) (giấy phép CC0), đổi thành 135.657 lượt gọi có giá trị và trả lời mẫu, 57.957 API thật.
+
+| | Lần đầu | Sau khi sửa |
+|---|---|---|
+| Tự gộp nhầm, chưa hỏi câu nào | 13 | **8** |
+| Gộp nhầm sau khi trả lời đúng mọi câu | 731 | **29** |
+| Gộp nhầm khi nhận thêm giá trị mới | 979 | **22** |
+| Dòng thừa sau khi trả lời | 6.106 | **1.513** (2,6% số API) |
+| Câu có đề nghị sẵn mà đề nghị sai | chưa đo | 53 trên 865 |
+
+Đã sửa nhờ dữ liệu thật: `{tên}:cancel` và `{tên}.json` là hàm riêng, đuôi lạ (`.rdf`, `.ttl`, `.jsonld`), `series-{mã}`, `X-Amz-Target`, `?acl` không có dấu bằng,
+nhóm chức năng ở đầu đường dẫn (`/v1/customers`, `/v1/invoices`) không còn được đề nghị gộp chỉ vì phía sau giống nhau.
+Câu hỏi giờ chia hai loại: **có đề nghị sẵn** (tích sẵn) và **tự chọn** (không tích gì).
+
+Chỗ còn nhầm: phần lớn vì chính bản mô tả viết hai kiểu cho một đường dẫn (`/{authenticator}/...` cạnh `/authn-ldap/...`), hoặc coi `?view=status` là API riêng.
+16 bản mô tả tiêu biểu nằm trong `src/test/resources/nhan_dien_that.tsv.gz`, chạy cùng bộ test, bắt buộc gộp nhầm bằng 0.
 
 ## 7. Giới hạn đã biết
 

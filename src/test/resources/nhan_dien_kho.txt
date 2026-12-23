@@ -465,3 +465,30 @@ A GET /api/orders/1001 order
 A GET /api/orders/1002 order
 B GET /api/orders/gan-nhat orderx
 C GET /api/orders/lon-nhat orderx
+# ---- Gặp trên đường dẫn thật (963 bản mô tả API công khai, APIs.guru, CC0)
+@ gộp | đuôi lạ sau một mã là hàm khác
+A GET /record/v2/507f1f77bcf86cd799439011.rdf rdf
+B GET /record/v2/507f1f77bcf86cd799439011.ttl ttl
+C GET /record/v2/507f1f77bcf86cd799439011.jsonld ld
+A GET /record/v2/507f191e810c19729de860ea.rdf rdf
+B GET /record/v2/507f191e810c19729de860ea.ttl ttl
+C GET /record/v2/507f191e810c19729de860ea.jsonld ld
+@ hỏi | tên:thao-tác không phải là một giá trị mới | data=an,binh
+A GET /v1/jobs/an job
+A GET /v1/jobs/binh job
+B GET /v1/jobs/an:getPolicy policy
+B GET /v1/jobs/binh:getPolicy policy
+@ hỏi | nhiều thao tác sau cùng một tên
+A POST /v1/topics/an:pause ok
+A POST /v1/topics/binh:pause ok
+B POST /v1/topics/an:purge ok
+B POST /v1/topics/binh:purge ok
+@ gộp | X-Amz-Target cùng một đường dẫn
+A POST / x << H:X-Amz-Target=DynamoDB_20120810.GetItem
+B POST / x << H:X-Amz-Target=DynamoDB_20120810.PutItem
+A POST / x << H:X-Amz-Target=DynamoDB_20120810.GetItem
+@ gộp | chữ trần sau dấu hỏi là hàm khác
+A GET /bucket/1001?acl acl
+B GET /bucket/1001?policy policy
+A GET /bucket/1002?acl acl
+B GET /bucket/1002?policy policy

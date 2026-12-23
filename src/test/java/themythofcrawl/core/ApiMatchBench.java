@@ -1,20 +1,77 @@
+package themythofcrawl.core;
+
 import java.nio.file.*;
 import java.util.*;
 
-/** Hard tests of ApiMatch: the table truong_hop_kho.txt, rules, random sites with known answers, invariants, speed. */
-public final class Thu {
+/**
+ * Checks of {@link ApiMatch}, shared by the V1614ApiMatch* tests: the table {@code nhan_dien_kho.txt}, marks, random sites with
+ * known answers, laws, speed. Run by hand for longer: {@code main(<part> <sites> <seed>)}, parts bang, trang, luat, nhanh.
+ */
+final class ApiMatchBench {
+    /** A call with its messages, as a test writes it. */
+    record Raw(String src, String method, String host, String path, int status, String type, String body, String reqBody, Map<String, String> headers) {
+        static Raw line(String src, String method, String host, String path) {
+            return new Raw(src, method, host, path, 0, null, null, null, Map.of());
+        }
+
+        ApiMatch.Call call() {
+            return ApiMatch.Call.of(method, host, path, status, type, body, reqBody, headers);
+        }
+    }
+
+    static ApiMatch.Result run(List<Raw> calls, Collection<ApiMatch.Rule> rules, Set<String> data) {
+        return ApiMatch.run(calls.stream().map(Raw::call).toList(), rules, data);
+    }
+
+    static Set<String> dataOf(List<Raw> calls) {
+        Set<String> out = new HashSet<>();
+        calls.forEach(c -> out.addAll(ApiMatch.dataOf(c.status, c.body)));
+        return out;
+    }
+
+    static ApiMatch.Shape shapeOf(Raw c) {
+        return ApiMatch.shape(c.status, c.type, c.body);
+    }
+
+    static Map<String, String> fieldsOf(Raw c) {
+        return ApiMatch.fields(c.path, c.reqBody);
+    }
+
+    static String operation(Raw c) {
+        return ApiMatch.operation(c.method, c.path, c.reqBody, c.headers);
+    }
+
     static int checks, bad;
+    static final List<String> wrong = new ArrayList<>();
 
     static void ok(boolean good, String what) {
         checks++;
         if (!good) {
             bad++;
+            wrong.add(what);
             System.out.println("  SAI  " + what);
         }
     }
 
+    static final Path TABLE = Path.of("src/test/resources/nhan_dien_kho.txt");
+
+    /** Runs one part and fails with what went wrong. */
+    static void check(org.junit.jupiter.api.function.Executable part) throws Exception {     // no lock: laws() reports from many threads
+        checks = 0;
+        bad = 0;
+        wrong.clear();
+        try {
+            part.execute();
+        } catch (Exception | Error e) {
+            throw e;
+        } catch (Throwable e) {
+            throw new IllegalStateException(e);
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(checks > 0 && bad == 0, bad + "/" + checks + " sai:\n" + String.join("\n", wrong.subList(0, Math.min(20, wrong.size()))));
+    }
+
     // ------------------------------------------------------------------ fake replies
-    static ApiMatch.Call call(String method, String url, String shape, String extra) {
+    static Raw call(String method, String url, String shape, String extra) {
         String host = "shop.example.test", path = url;
         if (url.startsWith("//")) {
             int i = url.indexOf('/', 2);
@@ -42,7 +99,7 @@ public final class Thu {
             case "html" -> { type = "text/html"; body = "<html></html>"; }
             default -> body = json(shape);
         }
-        return new ApiMatch.Call("H", method, host, path, st, type, body, req, h);
+        return new Raw("H", method, host, path, st, type, body, req, h);
     }
 
     static String json(String shape) {
@@ -80,7 +137,7 @@ public final class Thu {
     }
 
     /** Ticks only the values that really fill one variable; the others stay their own API. */
-    static ApiMatch.Rule answer(ApiMatch.Ask q, List<ApiMatch.Call> calls, List<String> truth) {
+    static ApiMatch.Rule answer(ApiMatch.Ask q, List<Raw> calls, List<String> truth) {
         int d = q.prefix().isEmpty() ? 0 : q.prefix().length() - q.prefix().replace("/", "").length();
         Map<String, Set<String>> same = new TreeMap<>();
         Set<String> all = new TreeSet<>(q.values());
@@ -129,10 +186,10 @@ public final class Thu {
         int yes, no;
     }
 
-    static Talk talk(List<ApiMatch.Call> calls, List<String> truth, Set<String> data, int minScore) {
+    static Talk talk(List<Raw> calls, List<String> truth, Set<String> data, int minScore) {
         Talk t = new Talk();
         for (int round = 0; round < 40; round++) {
-            t.last = ApiMatch.run(calls, t.rules, data);
+            t.last = run(calls, t.rules, data);
             List<ApiMatch.Rule> add = new ArrayList<>();
             for (ApiMatch.Ask q : t.last.asks) {
                 if (q.score() >= minScore) {
@@ -154,7 +211,7 @@ public final class Thu {
     }
 
     // ------------------------------------------------------------------ 1. the table
-    record Case(String mode, String name, Set<String> data, List<String> truth, List<ApiMatch.Call> calls) {
+    record Case(String mode, String name, Set<String> data, List<String> truth, List<Raw> calls) {
     }
 
     static List<Case> table(Path file) throws Exception {
@@ -177,7 +234,7 @@ public final class Thu {
     static void tableTest(Path file) throws Exception {
         Map<String, int[]> n = new TreeMap<>();
         for (Case c : table(file)) {
-            ApiMatch.Result r = ApiMatch.run(c.calls, List.of(), c.data);
+            ApiMatch.Result r = run(c.calls, List.of(), c.data);
             Talk t = talk(c.calls, c.truth, c.data, 0);
             String got = wrongMerges(r, c.truth) > 0 ? "GỘP NHẦM" : extra(r, c.truth) == 0 && r.asks.isEmpty() ? "gộp"
                     : extra(t.last, c.truth) == 0 && wrongMerges(t.last, c.truth) == 0 && !r.asks.isEmpty() ? "hỏi" : "tách";
@@ -196,8 +253,8 @@ public final class Thu {
         List<String> notes = Collections.synchronizedList(new ArrayList<>());
         long[] z = java.util.stream.LongStream.range(from, from + n).parallel().mapToObj(seed -> {
             long[] o = new long[24];
-            TrangGia t = TrangGia.make(seed, false);
-            ApiMatch.Result r = ApiMatch.run(t.calls, List.of(), t.data);
+            MadeUpSite t = MadeUpSite.make(seed, false);
+            ApiMatch.Result r = run(t.calls, List.of(), t.data);
             o[0] = wrongMerges(r, t.truth);
             show("tự gộp nhầm, trang " + seed, r, t.truth, notes);
             o[1] = extra(r, t.truth);
@@ -217,13 +274,13 @@ public final class Thu {
             o[7] = k.no;
             // the hasty user: accepts every proposal as it stands
             List<ApiMatch.Rule> all = new ArrayList<>();
-            r.asks.stream().filter(q -> q.score() >= 6).forEach(q -> all.add(q.rule("x")));
-            ApiMatch.Result hasty = ApiMatch.run(t.calls, all, t.data);
+            r.asks.stream().filter(q -> q.likely()).forEach(q -> all.add(q.rule("x")));
+            ApiMatch.Result hasty = run(t.calls, all, t.data);
             o[8] = wrongMerges(hasty, t.truth);
             later(t, seed, o, notes);
             // function numbers without any telling reply
-            TrangGia b = TrangGia.make(seed, true);
-            ApiMatch.Result br = ApiMatch.run(b.calls, List.of(), b.data);
+            MadeUpSite b = MadeUpSite.make(seed, true);
+            ApiMatch.Result br = run(b.calls, List.of(), b.data);
             o[9] = wrongMerges(br, b.truth);
             for (int i = 0; i < 3; i++) {
                 int[] v = old(t, i > 0, i > 1);
@@ -245,7 +302,7 @@ public final class Thu {
         System.out.printf("  V_16.12 nhận mọi gợi ý gộp:  gộp nhầm %d, dòng thừa %d%n", z[14], z[15]);
         System.out.printf("  mới, chưa trả lời câu nào:   gộp nhầm %d, dòng thừa %d%n", z[0], z[1]);
         System.out.printf("  mới, đã trả lời:             gộp nhầm %d, dòng thừa %d; %d câu đúng, %d câu thừa (%.1f câu / trang)%n", z[4], z[5], z[6], z[7], (z[6] + z[7]) / (double) n);
-        System.out.printf("  mới, bấm Đồng ý không đọc (điểm từ 6): gộp nhầm %d%n", z[8]);
+        System.out.printf("  mới, bấm Đồng ý không đọc (câu có đề nghị sẵn): gộp nhầm %d%n", z[8]);
         System.out.printf("  giá trị mới sau khi đã đánh dấu: %d giá trị được nhận vào biến, gộp nhầm %d, dòng thừa %d, hỏi thêm %d; bật \"nhận mọi giá trị\": gộp nhầm %d%n", z[18], z[16], z[17], z[19], z[20]);
         System.out.printf("  trang mù (số là hàm, trả lời không nói gì): gộp nhầm %d%n", z[9]);
         System.out.println("  điểm câu hỏi [đúng, thừa]: " + String.join("  ", byScore.entrySet().stream().map(e -> e.getKey() + ":" + Arrays.toString(e.getValue())).toList()));
@@ -266,9 +323,9 @@ public final class Thu {
     }
 
     /** Rules are answered on half of the traffic; then the other half arrives, with values and functions never seen. */
-    static void later(TrangGia t, long seed, long[] o, List<String> notes) {
+    static void later(MadeUpSite t, long seed, long[] o, List<String> notes) {
         Random r = new Random(seed * 31);
-        List<ApiMatch.Call> half = new ArrayList<>();
+        List<Raw> half = new ArrayList<>();
         List<String> truth = new ArrayList<>();
         for (int i = 0; i < t.calls.size(); i++) {
             if (r.nextBoolean()) {
@@ -277,7 +334,7 @@ public final class Thu {
             }
         }
         Talk k = talk(half, truth, t.data, 0);
-        ApiMatch.Result all = ApiMatch.run(t.calls, k.rules, t.data);
+        ApiMatch.Result all = run(t.calls, k.rules, t.data);
         o[16] = wrongMerges(all, t.truth);
         show("giá trị mới bị nuốt, trang " + seed, all, t.truth, notes);
         o[17] = extra(all, t.truth);
@@ -285,7 +342,7 @@ public final class Thu {
         o[19] = all.asks.size() + all.later.size();
         List<ApiMatch.Rule> open = new ArrayList<>();
         k.rules.forEach(x -> open.add(x.yes().isEmpty() ? x : x.everything()));
-        o[20] = wrongMerges(ApiMatch.run(t.calls, open, t.data), t.truth);
+        o[20] = wrongMerges(run(t.calls, open, t.data), t.truth);
     }
 
     // ------------------------------------------------------------------ 3. laws that must hold for any input
@@ -314,7 +371,7 @@ public final class Thu {
         String[] bits = {"a", "1", "1001", "{id}", "%2F", "%", "%zz", "..", "", ";x=1", "é", "A-1", "api", "v1", "null", "Orders(1)", "a:b", "1:b", "x.json", "*", "$", "\\E", "0123456789abcdef0123", "2026-01-01", "+", "%20", "🙂", "a,b", "1,2", "step", "{", "}", "a=1", "export"};
         java.util.stream.LongStream.range(from, from + n).parallel().forEach(seed -> {
             Random r = new Random(seed);
-            TrangGia t = TrangGia.make(seed, false);
+            MadeUpSite t = MadeUpSite.make(seed, false);
             for (int i = 0; i < 40; i++) {
                 StringBuilder p = new StringBuilder(r.nextInt(9) == 0 ? "" : "/");
                 for (int k = r.nextInt(5); k >= 0; k--) {
@@ -325,33 +382,33 @@ public final class Thu {
                 t.truth.add("rác " + i);
             }
             int size = t.calls.size();
-            ApiMatch.Result one = ApiMatch.run(t.calls, List.of(), t.data);
+            ApiMatch.Result one = run(t.calls, List.of(), t.data);
             int held = one.apis.values().stream().mapToInt(a -> a.calls.size()).sum();
-            synchronized (Thu.class) {
+            synchronized (ApiMatchBench.class) {
                 ok(held == size && one.keyOf.size() == size, "luật 1, không mất lượt gọi nào: trang " + seed);
             }
             int[] o = order(size, r);
-            List<ApiMatch.Call> mixed = new ArrayList<>();
+            List<Raw> mixed = new ArrayList<>();
             for (int i : o) {
                 mixed.add(t.calls.get(i));
             }
             Set<Set<Integer>> base = partition(one, order(size, null));
-            boolean sameOrder = partition(ApiMatch.run(mixed, List.of(), t.data), o).equals(base);
+            boolean sameOrder = partition(run(mixed, List.of(), t.data), o).equals(base);
             List<ApiMatch.Rule> rules = new ArrayList<>();
             one.asks.forEach(q -> rules.add(q.rule("x")));
             one.later.forEach(q -> rules.add(q.rule("y")));
-            ApiMatch.Result with = ApiMatch.run(t.calls, rules, t.data);
+            ApiMatch.Result with = run(t.calls, rules, t.data);
             List<ApiMatch.Rule> back = new ArrayList<>(rules);
             Collections.shuffle(back, r);
-            boolean ruleOrder = partition(ApiMatch.run(mixed, back, t.data), o).equals(partition(with, order(size, null)));
-            boolean undo = partition(ApiMatch.run(t.calls, List.of(), t.data), order(size, null)).equals(base);
+            boolean ruleOrder = partition(run(mixed, back, t.data), o).equals(partition(with, order(size, null)));
+            boolean undo = partition(run(t.calls, List.of(), t.data), order(size, null)).equals(base);
             // twice the same traffic is the same list
-            List<ApiMatch.Call> twice = new ArrayList<>(t.calls);
+            List<Raw> twice = new ArrayList<>(t.calls);
             twice.addAll(t.calls);
-            boolean same = ApiMatch.run(twice, rules, t.data).apis.keySet().equals(with.apis.keySet());
+            boolean same = run(twice, rules, t.data).apis.keySet().equals(with.apis.keySet());
             boolean method = with.apis.values().stream().allMatch(a -> a.calls.stream().allMatch(i -> t.calls.get(i).method().equalsIgnoreCase(a.method)
                     && ApiMatch.host(t.calls.get(i).host()).equals(a.host)));
-            synchronized (Thu.class) {
+            synchronized (ApiMatchBench.class) {
                 ok(sameOrder, "luật 2, đảo thứ tự bắt: trang " + seed);
                 ok(ruleOrder, "luật 3, đảo thứ tự luật: trang " + seed);
                 ok(undo, "luật 4, bỏ luật thì về như cũ: trang " + seed);
@@ -371,15 +428,15 @@ public final class Thu {
     }
 
     static String keys(List<ApiMatch.Rule> rules, String... lines) {
-        List<ApiMatch.Call> calls = new ArrayList<>();
+        List<Raw> calls = new ArrayList<>();
         for (String l : lines) {
             String[] w = l.split(" ");
-            ApiMatch.Call c = call(w[0], w[1], w.length > 2 ? w[2].split(":khac")[0] : "-", null);
+            Raw c = call(w[0], w[1], w.length > 2 ? w[2].split(":khac")[0] : "-", null);
             boolean own = c.body() != null && !w[2].endsWith(":khac");      // a detail names itself
-            calls.add(!own ? c : new ApiMatch.Call(c.src(), c.method(), c.host(), c.path(), c.status(), c.type(),
+            calls.add(!own ? c : new Raw(c.src(), c.method(), c.host(), c.path(), c.status(), c.type(),
                     c.body().replace("_f1\":1", "_f1\":\"" + w[1].substring(w[1].lastIndexOf('/') + 1) + "\""), null, Map.of()));
         }
-        return String.join(" | ", ApiMatch.run(calls, rules, Set.of()).apis.keySet()).replace(" shop.example.test", "");
+        return String.join(" | ", run(calls, rules, Set.of()).apis.keySet()).replace(" shop.example.test", "");
     }
 
     static void eq(String got, String want, String what) {
@@ -425,26 +482,26 @@ public final class Thu {
         eq(keys(List.of(two), "GET /api/x/vnd-to-usd r", "GET /api/x/eur-to-jpy r", "GET /api/x/tong"), "GET /api/x/tong | GET /api/x/{q}-to-{q}", "hai biến trong một đoạn");
         eq(keys(List.of(two, mark("/api/x", "w", "vnd-to-usd le", "", "$")), "GET /api/x/vnd-to-usd r", "GET /api/x/le r"), "GET /api/x/{q}-to-{q} | GET /api/x/{w}", "luật cụ thể hơn được xét trước");
         eq(keys(List.of(mark("/api/orders", "id", "1001 1002", "", "$")), "GET /api/orders/1001", "GET /api/orders/7", "GET /api/orders/roster"), "GET /api/orders/roster | GET /api/orders/{id}", "đã duyệt số: số mới nhận, chữ mới không");
-        ApiMatch.Result r = ApiMatch.run(List.of(call("GET", "/api/users/list", "list:user", null), call("GET", "/api/orders/list", "list:order", null)), List.of(mark("/api", "x", "users orders", "", "list")), Set.of());
+        ApiMatch.Result r = run(List.of(call("GET", "/api/users/list", "list:user", null), call("GET", "/api/orders/list", "list:order", null)), List.of(mark("/api", "x", "users orders", "", "list")), Set.of());
         ok(r.conflicts.toString().contains("/api/{x}") && r.apis.size() == 1, "người dùng đánh dấu nhầm hai chức năng: phải cảnh báo " + r.conflicts);
         eq(keys(List.of(mark("", "tenant", "congty-a congty-b", "", "api")), "GET /congty-a/api/x", "GET /congty-b/api/x", "GET /health"), "GET /health | GET /{tenant}/api/x", "biến ngay đầu path");
         eq(keys(List.of(mark("/api/a%2Fb", "x", "p q", "", "$")), "GET /api/a%2Fb/p", "GET /api/a%2Fb/q"), "GET /api/a%2Fb/{x}", "luật nằm dưới đoạn có %2F");
         // one address, several functions
-        List<ApiMatch.Call> one = new ArrayList<>();
+        List<Raw> one = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
             one.add(call("POST", "/api/gw", i % 2 == 0 ? "balance" : "transfer", "{\"mid\":\"" + (i % 2 == 0 ? "M1" : "M2") + "\",\"n\":" + i + "}"));
         }
-        r = ApiMatch.run(one, List.of(), Set.of());
+        r = run(one, List.of(), Set.of());
         ok(r.splits.size() == 1 && r.splits.get(0).param().equals("mid"), "một địa chỉ nhiều chức năng: phải chỉ ra trường mid " + r.splits);
     }
 
     // ------------------------------------------------------------------ the small parts, one by one
-    static ApiMatch.Call raw(String method, String path, int status, String type, String body, String req, String... header) {
-        return new ApiMatch.Call("H", method, "shop.example.test", path, status, type, body, req, header.length == 0 ? Map.of() : Map.of(header[0], header[1]));
+    static Raw raw(String method, String path, int status, String type, String body, String req, String... header) {
+        return new Raw("H", method, "shop.example.test", path, status, type, body, req, header.length == 0 ? Map.of() : Map.of(header[0], header[1]));
     }
 
     static void op(String want, String path, String req, String... header) {
-        eq(ApiMatch.operation(raw("POST", path, 200, null, null, req, header)), want, "tên thao tác của " + path + " " + req);
+        eq(operation(raw("POST", path, 200, null, null, req, header)), want, "tên thao tác của " + path + " " + req);
     }
 
     static void small() {
@@ -489,13 +546,13 @@ public final class Thu {
         String[][] shapes = {{"", "[]"}, {"text", "[]", "{ hỏng", "application/json"}, {"csv", "[]", "a,b", "text/csv"}, {"", "[]", "abc", "text/plain"}, {"", "[]", "abc", null}, {"json", "[]", "{\"data\":\"x\",\"code\":0}", null},
                 {"json", "[a, a.b, a.b.c]", "{\"a\":{\"b\":{\"c\":{\"d\":1}}}}", null}, {"json", "[[].id]", "[{\"id\":1},2]", null}, {"json", "[m, m.{}]", "{\"m\":{\"1001\":1,\"1002\":2}}", null}, {"json", "[[].id]", "{\"data\":{\"items\":[{\"id\":1}],\"total\":3}}", null}};
         for (String[] x : shapes) {
-            ApiMatch.Shape got = ApiMatch.shape(raw("GET", "/x", 200, x.length > 3 ? x[3] : null, x.length > 2 ? x[2] : null, null));
+            ApiMatch.Shape got = shapeOf(raw("GET", "/x", 200, x.length > 3 ? x[3] : null, x.length > 2 ? x[2] : null, null));
             eq(got.kind() + " " + got.keys(), x[0] + " " + x[1], "kiểu trả về của " + (x.length > 2 ? x[2] : null));
         }
         for (int st : new int[] {0, 199, 302, 404, 500}) {
-            eq(ApiMatch.shape(raw("GET", "/x", st, null, "{\"a\":1}", null)).kind(), "", "status " + st + " không phải bằng chứng");
+            eq(shapeOf(raw("GET", "/x", st, null, "{\"a\":1}", null)).kind(), "", "status " + st + " không phải bằng chứng");
         }
-        eq(ApiMatch.shape(raw("GET", "/x", 200, null, " ", null)).kind(), "", "thân rỗng không phải bằng chứng");
+        eq(shapeOf(raw("GET", "/x", 200, null, " ", null)).kind(), "", "thân rỗng không phải bằng chứng");
         String[][] cmp = {{"1", "a b c d", "a b c d"}, {"1", "a b c d e", "a b c d"}, {"0", "a b", "a b"}, {"0", "a b c", "a b c d e f g h i"}, {"0", "a b c d", "a b x y"}, {"0", "a b c d e", "a b c x y"}, {"-1", "a b c d", "a x y z"}, {"-1", "a", "b"}, {"0", "", "a"}, {"0", "a", ""}};
         for (String[] c : cmp) {
             eq("" + ApiMatch.compare(new ApiMatch.Shape("json", set(c[1])), new ApiMatch.Shape("json", set(c[2]))), c[0], "so hai trả lời [" + c[1] + "] và [" + c[2] + "]");
@@ -508,12 +565,12 @@ public final class Thu {
             eq(ApiMatch.segments(x[1]).toString(), x[0], "tách đoạn của " + x[1]);
         }
         String big = "{\"name\":\"binh\",\"menu\":[{\"code\":\"roster\"}],\"roleName\":\"kho\",\"list\":[\"an\",\" \",\"" + "x".repeat(81) + "\",3],\"a\":{\"b\":{\"c\":{\"d\":{\"e\":{\"f\":{\"g\":\"sau\"}}}}}}}";
-        eq(new TreeSet<>(ApiMatch.dataOf(List.of(raw("GET", "/x", 200, null, big, null), raw("GET", "/x", 404, null, "{\"a\":\"loi\"}", null), raw("GET", "/x", 100, null, "{\"a\":\"loi\"}", null), raw("GET", "/x", 200, null, "{hỏng", null),
+        eq(new TreeSet<>(dataOf(List.of(raw("GET", "/x", 200, null, big, null), raw("GET", "/x", 404, null, "{\"a\":\"loi\"}", null), raw("GET", "/x", 100, null, "{\"a\":\"loi\"}", null), raw("GET", "/x", 200, null, "{hỏng", null),
                 raw("GET", "/x", 200, null, "[\"mang\"]", null), raw("GET", "/x", 200, null, "chu", null), raw("GET", "/x", 200, null, null, null)))).toString(), "[an, binh, mang]", "dữ liệu lấy từ trả lời: không lấy tên trong menu, quyền, lỗi");
-        eq(ApiMatch.fields(raw("POST", "/x?a=1&b&=2&long=" + "y".repeat(90), 200, null, null, "{\"c\":true,\"d\":null,\"e\":2,\"f\":[1]}")).toString(), "{a=1, c=true, e=2}", "trường của request JSON");
-        eq(ApiMatch.fields(raw("POST", "/x", 200, null, null, "a=1&b=x%20y")).toString(), "{a=1, b=x y}", "trường của form");
-        eq(ApiMatch.fields(raw("POST", "/x", 200, null, null, "{hỏng")).toString(), "{}", "thân hỏng không có trường");
-        eq(ApiMatch.fields(raw("POST", "/x", 200, null, null, "<a>")).toString() + ApiMatch.fields(raw("POST", "/x", 200, null, null, "[1]")), "{}{}", "XML và mảng không có trường");
+        eq(fieldsOf(raw("POST", "/x?a=1&b&=2&long=" + "y".repeat(90), 200, null, null, "{\"c\":true,\"d\":null,\"e\":2,\"f\":[1]}")).toString(), "{a=1, c=true, e=2}", "trường của request JSON");
+        eq(fieldsOf(raw("POST", "/x", 200, null, null, "a=1&b=x%20y")).toString(), "{a=1, b=x y}", "trường của form");
+        eq(fieldsOf(raw("POST", "/x", 200, null, null, "{hỏng")).toString(), "{}", "thân hỏng không có trường");
+        eq(fieldsOf(raw("POST", "/x", 200, null, null, "<a>")).toString() + fieldsOf(raw("POST", "/x", 200, null, null, "[1]")), "{}{}", "XML và mảng không có trường");
         for (String w : "export me danh-sach getList export-excel createOrder order-list tim-kiem tim-kiem-nang-cao thongKe my-orders order-history thong-ke-theo-ngay".split(" ")) {
             ok(ApiMatch.routeWord(w) > 0, "phải coi là tên hàm: " + w);
         }
@@ -524,32 +581,32 @@ public final class Thu {
         String[][] split = {{"1", "a:1:balance a:2:transfer a:1:balance a:2:transfer"}, {"0", "a:1:balance a:2:transfer a:1:transfer a:2:balance"}, {"0", "a:1:balance b:2:transfer a:1:balance b:2:transfer"},
                 {"0", "a:1:balance a:2:transfer a:3:balance a:4:transfer a:5:balance"}, {"0", "a:1:balance a:1:balance"}, {"0", "a:1:balance a:2:balance"}, {"1", "a:1:balance a:2:transfer"}, {"0", "a:1:empty a:2:transfer"}, {"0", "a:1:balance a:2:transfer a:3:balance"}, {"0", "a:1:balance a:2:transfer b:1:transfer"}};
         for (String[] x : split) {
-            List<ApiMatch.Call> l = new ArrayList<>();
+            List<Raw> l = new ArrayList<>();
             for (String c : x[1].split(" ")) {
                 String[] w = c.split(":");
                 l.add(call("POST", "/api/gw?" + w[0] + "=" + w[1], w[2], null));
             }
-            eq("" + ApiMatch.run(l, List.of(), Set.of()).splits.size(), x[0], "tìm trường quyết định chức năng: " + x[1]);
+            eq("" + run(l, List.of(), Set.of()).splits.size(), x[0], "tìm trường quyết định chức năng: " + x[1]);
         }
-        List<ApiMatch.Call> sorts = new ArrayList<>();
+        List<Raw> sorts = new ArrayList<>();
         for (String v : "1001 1002 2026-01-01 2026-01-02 550e8400-e29b-41d4-a716-446655440000 a@b.vn".split(" ")) {
             sorts.add(call("GET", "/api/x/" + v, v.startsWith("2026") ? "khac" : v.contains("@") ? "-" : "order", null));
         }
-        eq(ApiMatch.run(sorts, List.of(), Set.of()).apis.keySet().toString().replace(" shop.example.test", ""), "[GET /api/x/{date}, GET /api/x/{email}, GET /api/x/{id}]", "bốn loại ID ở cùng một chỗ");
-        ApiMatch.Result lines = ApiMatch.run(List.of(ApiMatch.Call.line("S", "GET", "Shop.Example.Test.:443", "/api/orders/1001"), call("GET", "/api/orders/1002", "order", null), call("GET", "/api/orders/1003", "order", null)), List.of(), Set.of());
+        eq(run(sorts, List.of(), Set.of()).apis.keySet().toString().replace(" shop.example.test", ""), "[GET /api/x/{date}, GET /api/x/{email}, GET /api/x/{id}]", "bốn loại ID ở cùng một chỗ");
+        ApiMatch.Result lines = run(List.of(Raw.line("S", "GET", "Shop.Example.Test.:443", "/api/orders/1001"), call("GET", "/api/orders/1002", "order", null), call("GET", "/api/orders/1003", "order", null)), List.of(), Set.of());
         ok(lines.apis.size() == 1 && !lines.apis.values().iterator().next().unproven, "dòng server và history về cùng một API " + lines.apis.keySet());
-        ApiMatch.Result keyOnly = ApiMatch.run(List.of(call("GET", "/api/f/550e8400-e29b-41d4-a716-446655440000", "-", null), call("GET", "/api/f/550e8400-e29b-41d4-a716-446655440001", "-", null)), List.of(), Set.of());
+        ApiMatch.Result keyOnly = run(List.of(call("GET", "/api/f/550e8400-e29b-41d4-a716-446655440000", "-", null), call("GET", "/api/f/550e8400-e29b-41d4-a716-446655440001", "-", null)), List.of(), Set.of());
         ok(keyOnly.apis.size() == 1 && keyOnly.apis.values().iterator().next().unproven, "gộp mà chưa có trả lời chứng minh thì phải gắn cờ");
     }
 
     // ------------------------------------------------------------------ what each question says: found by breaking the code on purpose
     static String asks(Set<String> data, List<ApiMatch.Rule> rules, String... lines) {
-        List<ApiMatch.Call> calls = new ArrayList<>();
+        List<Raw> calls = new ArrayList<>();
         for (String l : lines) {
             String[] w = l.split(" ", 4);
             calls.add(w.length > 3 ? raw(w[0], w[1], Integer.parseInt(w[2]), "application/json", w[3], null) : call(w[0], w[1], w.length > 2 ? w[2] : "-", null));
         }
-        return String.join(" | ", ApiMatch.run(calls, rules, data).asks.stream().map(a -> a.prefix() + "/" + String.join("*", a.pieces()) + " " + a.values() + " riêng" + a.apart().keySet() + " biến=" + a.var() + " vì " + a.why()).toList());
+        return String.join(" | ", run(calls, rules, data).asks.stream().map(a -> a.prefix() + "/" + String.join("*", a.pieces()) + " " + a.values() + " riêng" + a.apart().keySet() + " biến=" + a.var() + " vì " + a.why()).toList());
     }
 
     static void has(String got, String... want) {
@@ -568,27 +625,27 @@ public final class Thu {
             eq("" + ApiMatch.compare(new ApiMatch.Shape("json", set(c[1])), new ApiMatch.Shape("json", set(c[2]))), c[0], "ngưỡng so hai trả lời [" + c[1] + "] và [" + c[2] + "]");
         }
         eq(ApiMatch.segments("/%6de").toString(), "[me]", "ký tự mã hóa ở ngay đầu đoạn");
-        eq("" + ApiMatch.dataOf(List.of(raw("GET", "/x", 200, null, "{\"a\":\"" + "y".repeat(80) + "\"}", null))).size(), "1", "giá trị dài đúng 80 ký tự vẫn là dữ liệu");
-        eq(ApiMatch.fields(raw("POST", "/x", 200, null, null, "{\"u\":\"a=1&b=2\"}")).toString(), "{u=a=1&b=2}", "JSON có dấu = và & không bị đọc như form");
-        eq(ApiMatch.fields(raw("POST", "/x", 200, null, null, "<a b=\"1\" c=\"2\"/>")).toString(), "{}", "XML có dấu = không bị đọc như form");
+        eq("" + dataOf(List.of(raw("GET", "/x", 200, null, "{\"a\":\"" + "y".repeat(80) + "\"}", null))).size(), "1", "giá trị dài đúng 80 ký tự vẫn là dữ liệu");
+        eq(fieldsOf(raw("POST", "/x", 200, null, null, "{\"u\":\"a=1&b=2\"}")).toString(), "{u=a=1&b=2}", "JSON có dấu = và & không bị đọc như form");
+        eq(fieldsOf(raw("POST", "/x", 200, null, null, "<a b=\"1\" c=\"2\"/>")).toString(), "{}", "XML có dấu = không bị đọc như form");
 
         // a new value under a mark: what counts as evidence
         var u = mark("/api/users", "user", "binh an", "", "$");
         eq(keys(List.of(u), "GET /api/users/binh", "GET /api/users/roster 404"), "GET /api/users/roster | GET /api/users/{user}", "giá trị mới chỉ có trả lời lỗi: không nhận");
         for (String[] x : new String[][] {{"404", "{\"username\":\"roster\"}", "lời báo lỗi nhắc lại giá trị"}, {"200", "{\"menu\":[{\"code\":\"roster\"}],\"a\":1}", "giá trị chỉ có trong menu"}}) {
-            var r = ApiMatch.run(List.of(call("GET", "/api/users/binh", "-", null), raw("GET", "/api/users/roster", Integer.parseInt(x[0]), "application/json", x[1], null)), List.of(u), Set.of());
+            var r = run(List.of(call("GET", "/api/users/binh", "-", null), raw("GET", "/api/users/roster", Integer.parseInt(x[0]), "application/json", x[1], null)), List.of(u), Set.of());
             ok(r.apis.size() == 2, x[2] + " không phải bằng chứng " + r.apis.keySet());
         }
-        var r = ApiMatch.run(List.of(call("GET", "/api/users/binh", "-", null), call("GET", "/api/users/order-history", "-", null)), List.of(u), Set.of("order-history"));
+        var r = run(List.of(call("GET", "/api/users/binh", "-", null), call("GET", "/api/users/order-history", "-", null)), List.of(u), Set.of("order-history"));
         ok(r.apis.size() == 2, "tên giống hàm, chưa có trả lời thì phải hỏi dù chữ đó có trong dữ liệu " + r.apis.keySet());
-        r = ApiMatch.run(List.of(call("GET", "/api/users/binh", "user", null), call("GET", "/api/users/minh", "user", null), call("GET", "/api/users/lan", "-", null)), List.of(u), set("minh lan"));
+        r = run(List.of(call("GET", "/api/users/binh", "user", null), call("GET", "/api/users/minh", "user", null), call("GET", "/api/users/lan", "-", null)), List.of(u), set("minh lan"));
         eq(r.absorbed.toString(), "{shop.example.test /api/users/{user}={lan=false, minh=true}}", "giá trị mới được nhận phải ghi lại, kèm có trả lời chứng minh hay không");
 
         // certain IDs
         eq(keys(List.of(), "GET /api/12/x order", "GET /api/13/x order"), "GET /api/12/x | GET /api/13/x", "số hai chữ số ngay sau gốc có thể là phiên bản");
         has(asks(Set.of(), List.of(), "GET /api/shop/orders/11", "GET /api/shop/orders/12"), "số nhỏ, chưa có trả lời");
         has(asks(Set.of(), List.of(), "GET /api/shop/orders/111", "GET /api/shop/orders/112"), "là số nhưng chưa có trả lời", "!số nhỏ");
-        r = ApiMatch.run(List.of(call("GET", "/api/f/550e8400-e29b-41d4-a716-446655440000", "-", null)), List.of(), Set.of());
+        r = run(List.of(call("GET", "/api/f/550e8400-e29b-41d4-a716-446655440000", "-", null)), List.of(), Set.of());
         ok(!r.apis.values().iterator().next().unproven, "chỉ có một giá trị thì chưa gộp gì, không gắn cờ");
         String two = asks(Set.of(), List.of(), "POST /api/shop/don/1001:cancel", "POST /api/shop/don/1002:cancel", "POST /api/shop/don/1001:confirm", "POST /api/shop/don/1002:confirm");
         has(two, "/api/shop/don/*:cancel [1001:cancel, 1002:cancel]", "/api/shop/don/*:confirm [1001:confirm, 1002:confirm]");
@@ -596,7 +653,7 @@ public final class Thu {
         // what a question proposes and why
         String me = asks(Set.of(), List.of(), "GET /api/shop/users/binh user", "GET /api/shop/users/an user", "GET /api/shop/users/me user");
         has(me, "[an, binh] riêng[me]", "trả về cùng một kiểu dữ liệu", "!do bạn đánh dấu", "!chỗ này đã có biến", "!giá trị khác nhau ở cùng một chỗ", "!có trong dữ liệu");
-        has(asks(set("my-orders"), List.of(), "GET /api/shop/list/binh user", "GET /api/shop/list/my-orders user"), "[binh, my-orders] riêng[]", "1 giá trị có trong dữ liệu");
+        has(asks(set("my-orders"), List.of(), "GET /api/shop/list/an user", "GET /api/shop/list/binh user", "GET /api/shop/list/my-orders user"), "[an, binh] riêng[my-orders]");
         has(asks(Set.of(), List.of(), "GET /api/shop/list/binh 200 {\"name\":\"binh\",\"b\":1,\"c\":2}", "GET /api/shop/list/my-orders 200 {\"name\":\"my-orders\",\"b\":1,\"c\":2}"), "[binh, my-orders] riêng[]", "2 giá trị có trong dữ liệu");
         has(asks(Set.of(), List.of(), "GET /api/shop/t/a user", "GET /api/shop/t/b user", "GET /api/shop/t/c user", "GET /api/shop/t/d user", "GET /api/shop/t/e user", "GET /api/shop/t/f user", "GET /api/shop/t/g user", "GET /api/shop/t/h user"), "8 giá trị khác nhau");
         eq(asks(Set.of(), List.of(), "GET /api/shop/orders/1001 order", "GET /api/shop/orders/1002 order", "GET /api/shop/orders/me order"), "", "cạnh {id} chỉ có một tên hàm: không hỏi");
@@ -622,44 +679,44 @@ public final class Thu {
         eq(keys(List.of(g1), "GET /api/f/get-a/x", "GET /api/f/get-b/x"), "GET /api/f/get-{t}/x", "phần chữ cố định giống tên hàm không cản giá trị mới");
         ok(!keys(List.of(), "GET /api/shop/don/DH-1001 order", "GET /api/shop/don/DH-1002 order").contains("|"), "mã 4 chữ số, trả về giống: tự gộp");
         ok(keys(List.of(), "GET /api/shop/don/DH-101 order", "GET /api/shop/don/DH-102 order").contains("|"), "mã 3 chữ số: chưa tự gộp");
-        eq(ApiMatch.shape(raw("GET", "/x", 299, null, "{\"a\":1}", null)).kind(), "json", "status 299 vẫn là thành công");
+        eq(shapeOf(raw("GET", "/x", 299, null, "{\"a\":1}", null)).kind(), "json", "status 299 vẫn là thành công");
 
         // the parameter that decides the function
         for (String[] x : new String[][] {{"1", "b:9:empty a:1:balance a:2:transfer"}, {"0", "a:1:balance a:2:balance a:1:balance a:2:balance"}, {"1", "a:1:balance a:2:transfer a:3:balance a:1:balance a:2:transfer a:3:balance"}}) {
-            List<ApiMatch.Call> l = new ArrayList<>();
+            List<Raw> l = new ArrayList<>();
             for (String c : x[1].split(" ")) {
                 String[] w = c.split(":");
                 l.add(call("POST", "/api/gw?" + w[0] + "=" + w[1], w[2], null));
             }
-            eq("" + ApiMatch.run(l, List.of(), Set.of()).splits.size(), x[0], "tìm trường quyết định chức năng: " + x[1]);
+            eq("" + run(l, List.of(), Set.of()).splits.size(), x[0], "tìm trường quyết định chức năng: " + x[1]);
         }
-        eq("" + ApiMatch.run(List.of(raw("POST", "/api/gw?a=1", 200, null, "{\"a\":1,\"b\":1,\"c\":1,\"d\":1}", null), raw("POST", "/api/gw?a=2", 200, null, "{\"a\":1,\"b\":1,\"x\":1,\"y\":1}", null)), List.of(), Set.of()).splits.size(), "0", "hai trả lời chưa rõ khác nhau: không đề nghị tách");
+        eq("" + run(List.of(raw("POST", "/api/gw?a=1", 200, null, "{\"a\":1,\"b\":1,\"c\":1,\"d\":1}", null), raw("POST", "/api/gw?a=2", 200, null, "{\"a\":1,\"b\":1,\"x\":1,\"y\":1}", null)), List.of(), Set.of()).splits.size(), "0", "hai trả lời chưa rõ khác nhau: không đề nghị tách");
     }
 
     // ------------------------------------------------------------------ 5. speed
     static void speed() {
-        List<ApiMatch.Call> calls = new ArrayList<>();
+        List<Raw> calls = new ArrayList<>();
         for (long seed = 9000; calls.size() < 50000; seed++) {
-            calls.addAll(TrangGia.make(seed, false).calls);
+            calls.addAll(MadeUpSite.make(seed, false).calls);
         }
         long t0 = System.nanoTime();
-        int apis = ApiMatch.run(calls, List.of(), Set.of()).apis.size();
+        int apis = run(calls, List.of(), Set.of()).apis.size();
         long t1 = System.nanoTime();
-        List<ApiMatch.Call> wide = new ArrayList<>();
+        List<Raw> wide = new ArrayList<>();
         for (int i = 0; i < 20000; i++) {
             wide.add(call("GET", "/api/users/u" + Integer.toString(i * 7919, 36), i % 3 == 0 ? "m" + i : "user", null));
         }
-        ApiMatch.run(wide, List.of(), Set.of());
+        run(wide, List.of(), Set.of());
         long t2 = System.nanoTime();
         System.out.printf("%ntốc độ: %d lượt gọi, %d API: %d ms; 20.000 giá trị ở cùng một chỗ, 1/3 trả về mỗi cái một kiểu: %d ms%n", calls.size(), apis, (t1 - t0) / 1000000, (t2 - t1) / 1000000);
         ok(t1 - t0 < 20e9 && t2 - t1 < 20e9, "quá chậm");
     }
 
     /** What V_16.12 does with the same calls: {wrong merges, extra lines}. */
-    static int[] old(TrangGia t, boolean ids, boolean suggestions) {
+    static int[] old(MadeUpSite t, boolean ids, boolean suggestions) {
         List<String[]> apis = new ArrayList<>();
         List<String> keys = new ArrayList<>();
-        for (ApiMatch.Call c : t.calls) {
+        for (Raw c : t.calls) {
             String p = themythofcrawl.core.Text.stripQuery(c.path());
             p = ids ? themythofcrawl.core.Text.normalizePathIds(p) : p;
             keys.add(c.method() + " " + c.host() + " " + p);
@@ -684,12 +741,11 @@ public final class Thu {
     }
 
     public static void main(String[] a) throws Exception {
-        Path dir = Path.of(a[0]);
-        String part = a.length > 1 ? a[1] : "";
-        int n = a.length > 2 ? Integer.parseInt(a[2]) : 300;
-        long from = a.length > 3 ? Long.parseLong(a[3]) : 1;
+        String part = a.length > 0 ? a[0] : "";
+        int n = a.length > 1 ? Integer.parseInt(a[1]) : 300;
+        long from = a.length > 2 ? Long.parseLong(a[2]) : 1;
         if (part.isEmpty() || part.equals("bang")) {
-            tableTest(dir.resolve("truong_hop_kho.txt"));
+            tableTest(TABLE);
             marks();
             small();
             evidence();
