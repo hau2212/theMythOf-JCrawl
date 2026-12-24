@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+import themythofcrawl.app.GroupCodec;
 import themythofcrawl.app.SameApi;
 import themythofcrawl.core.ApiIndex;
 import themythofcrawl.core.ApiMarks;
@@ -87,7 +88,9 @@ final class MergeApis {
             index.restore(x, id);
             there |= id.equals(exact) && !x.shape().equals(ApiMatch.Shape.NONE);
         }
-        if (!there) {                                        // captured before V_16.14: from its messages
+        if (!there && Json.bool(doc, GroupCodec.BARE, false)) {
+            index.restore(new ApiMatch.Call(method(doc), host, Json.str(doc, "path", "/"), op, ApiMatch.Shape.NONE, Set.of(), Map.of()), exact);
+        } else if (!there) {                                 // captured before V_16.14: from its messages
             ApiMatch.Reply r = SameApi.reply(Json.bool(doc, "has_orig_resp", false) ? d.messages.read(gid, "orig.resp") : null);
             ApiMatch.Call x = SameApi.call(method(doc), service(doc), Json.str(doc, "path", "/"), d.messages.read(gid, "orig.req"), r);
             exact = ApiIndex.exact(x.method(), host, x.path(), x.op());

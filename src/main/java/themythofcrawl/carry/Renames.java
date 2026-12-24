@@ -23,6 +23,11 @@ final class Renames {
 
     /** Pairs of the same key: how a branch is called on one side, and how it is called on the other. */
     static Renames between(Map<Long, String> base, Map<Long, String> now) {
+        return between(base, now, java.util.Set.of());
+    }
+
+    /** @param unknown ids the other side never had: whether they moved too cannot be told, so no parent of theirs is taken as renamed */
+    static Renames between(Map<Long, String> base, Map<Long, String> now, java.util.Set<Long> unknown) {
         Renames r = new Renames();
         base.forEach((id, old) -> {
             String n = now.get(id);
@@ -35,7 +40,7 @@ final class Renames {
             base.forEach((id, old) -> {
                 String n = now.get(id);
                 if (n != null && !Hierarchy.same(n, old)) {
-                    r.parentRename(old, n, base, now);
+                    r.parentRename(old, n, base, now, unknown);
                 }
             });
         }
@@ -43,7 +48,7 @@ final class Renames {
     }
 
     /** "A > x" became "B > x" because A was renamed: true when everything that was in A is in B now. */
-    private void parentRename(String old, String name, Map<Long, String> base, Map<Long, String> now) {
+    private void parentRename(String old, String name, Map<Long, String> base, Map<Long, String> now, java.util.Set<Long> unknown) {
         List<String> a = new ArrayList<>(Hierarchy.split(old));
         List<String> b = new ArrayList<>(Hierarchy.split(name));
         while (a.size() > 1 && b.size() > 1 && a.get(a.size() - 1).equalsIgnoreCase(b.get(b.size() - 1))) {
@@ -56,6 +61,9 @@ final class Renames {
             }
             for (Map.Entry<Long, String> e : base.entrySet()) {
                 String n = now.get(e.getKey());
+                if (unknown.contains(e.getKey()) && Hierarchy.matchesPrefix(e.getValue(), from)) {
+                    return;
+                }
                 if (n != null && Hierarchy.matchesPrefix(e.getValue(), from) && !Hierarchy.same(Hierarchy.replacePrefix(e.getValue(), from, to), n)) {
                     return;
                 }

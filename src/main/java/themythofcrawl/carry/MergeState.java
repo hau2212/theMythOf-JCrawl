@@ -151,7 +151,7 @@ final class MergeState {
             }
             Object mine = m.get(k);
             Object value = in.apply(v);
-            if (!m.containsKey(k) || Prints.same(mine, value) || mw.containsKey(k) && Prints.same(mine, mw.get(k))) {
+            if (!m.containsKey(k) || Prints.same(mine, value) || ow.containsKey(k) && mw.containsKey(k) && Prints.same(mine, mw.get(k))) {
                 r.put(k, value);
             } else {
                 r.put(k, both.pick(mine, value));
@@ -419,7 +419,8 @@ final class MergeState {
             }
             changed = true;
             Map<String, Object> x = Prints.map(rows.get(k));
-            boolean onlyThere = !rows.containsKey(k) || Prints.same(x, mineWas.get(k));
+            // the other side's row takes the place of ours only when both started from the same one
+            boolean onlyThere = !rows.containsKey(k) || Prints.same(x, mineWas.get(k)) && Prints.same(mapRow(w), mineWas.get(k));
             rows.put(k, onlyThere ? mapRow(y) : addRow(x, y, w));
         }
         if (changed) {
@@ -602,11 +603,12 @@ final class MergeState {
             }
             changed.add(k);
             Map<String, Object> x = Prints.map(em.get(k));
-            boolean onlyThere = !em.containsKey(k) || mw.containsKey(k) && Prints.same(x, mw.get(k));
+            boolean shared = ew.containsKey(k) && mw.containsKey(k);
+            boolean onlyThere = !em.containsKey(k) || shared && Prints.same(x, mw.get(k)) && Prints.same(mapRecord(w), mw.get(k));
             if (onlyThere) {
                 whole.add(k);
             }
-            r.put(k, onlyThere ? mapRecord(y) : both(x, mapRecord(y), mapRecord(w), Prints.map(mw.get(k))));
+            r.put(k, onlyThere ? mapRecord(y) : both(x, mapRecord(y), mapRecord(w), shared ? Prints.map(mw.get(k)) : Map.of()));
         });
         for (int g : out.write.keySet()) {
             changed.add(Json.str(docs.get(g), "book_key", ""));

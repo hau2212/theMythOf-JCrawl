@@ -28,6 +28,9 @@ public final class HarExport {
         List<Object> entries = new ArrayList<>();
         for (ApiGroup g : groups) {
             Integer st = g.origStatus();
+            if (g.bare()) {
+                continue;                                    // no message of it is on this computer
+            }
             if (onlyOrig2xx && (st == null || st < 200 || st >= 300)) {
                 continue;
             }

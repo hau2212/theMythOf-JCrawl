@@ -42,10 +42,15 @@ public final class Merge {
      *
      * @param gids     the other side's API number to the main side's; one that is not named has none there, never the same number
      * @param branches the other side's branch id to the main side's, in the same way
+     * @param part     V_16.16: the other side only ever had some of the branches
      */
     public record Known(Map<Integer, Map<String, Object>> main, Map<String, Object> mainState,
                         Map<Integer, Map<String, Object>> other, Map<String, Object> otherState,
-                        Map<Integer, Integer> gids, Map<Long, Long> branches) {
+                        Map<Integer, Integer> gids, Map<Long, Long> branches, boolean part) {
+        Known(Map<Integer, Map<String, Object>> main, Map<String, Object> mainState, Map<Integer, Map<String, Object>> other,
+              Map<String, Object> otherState, Map<Integer, Integer> gids, Map<Long, Long> branches) {
+            this(main, mainState, other, otherState, gids, branches, false);
+        }
     }
 
     /**
@@ -284,8 +289,8 @@ public final class Merge {
             boolean lives = otherPrints.containsKey(c) && sameApi(otherPrints.get(c), known.other().get(c));
             boolean mainLives = m != null && sameApi(mainPrints.get(m), known.main().get(m));
             if (lives && !mainLives && !pairs.containsKey(c)) {
-                if (otherSame(c)) {
-                    fresh.remove(c);                         // deleted here, not touched there
+                if (otherSame(c) || !other.apis.containsKey(c)) {
+                    fresh.remove(c);                         // deleted here, not touched there: what was touched is in the file
                 } else {
                     kept.put(c, "Bản chính đã xóa API này, " + otherName + " có sửa nên giữ lại.");
                 }
@@ -430,14 +435,25 @@ public final class Merge {
                          Map<String, Object> theirs) {
         Object a = part(mp, Prints.MSG);
         Object b = part(cp, Prints.MSG);
+        if (Prints.BARE.equals(b)) {
+            return;                                          // the other side never had them
+        }
+        if (cb != null && Prints.BARE.equals(part(cb, Prints.MSG)) && !Prints.BARE.equals(a)) {
+            mb = null;                                       // captured there again: two captures of one API
+        }
         boolean mine = mb == null || !Objects.equals(a, part(mb, Prints.MSG));
         boolean their = cb == null || !Objects.equals(b, part(cb, Prints.MSG));
         if (Objects.equals(a, b) || !their) {
             return;
         }
+        if (!mine && cb != null && !Objects.equals(a, part(cb, Prints.MSG))) {
+            // the sides had each their own already: what is new there was made from theirs and says nothing about ours
+            mb = null;
+            mine = true;
+        }
         Map<String, Object> ours = docs.get(m);
         Take t = Take.OTHER;
-        if (mine) {
+        if (mine && !Prints.BARE.equals(a)) {
             boolean okHere = ok(ours.get("orig_status"));
             boolean okThere = ok(theirs.get("orig_status"));
             t = okHere != okThere ? okThere ? Take.OTHER : Take.MAIN : changedAt(theirs) > changedAt(ours) && mb != null ? Take.OTHER : Take.MAIN;
@@ -465,7 +481,7 @@ public final class Merge {
                 }
             }
         }
-        if (mine) {
+        if (mine && !Prints.BARE.equals(a)) {
             // two first captures of one API are two calls of it, as on one computer
             boolean call = mb == null && apis.joint;
             boolean stays = archive(e, call ? ApiVersion.CALL : null, loser, call ? "Cùng API, bắt ở " + (t == Take.OTHER ? "bản chính" : otherName)
@@ -630,20 +646,21 @@ public final class Merge {
             Map<String, Object> here = rowsHere.get(role);
             Map<String, Object> there = rowsThere.get(role);
             boolean mine = mb == null ? !x.isEmpty() : !x.equals(Json.str(Json.obj(mb, Prints.ROLES), role, ""));
+            boolean apart = !mine && cb != null && !x.isEmpty() && !x.equals(Json.str(Json.obj(cb, Prints.ROLES), role, ""));   // see message()
             if (y.isEmpty()) {                               // cleared there: only when nothing was done here
                 if (!mine && here != null) {
                     takeRow(edit(m), role, here, there, c);
                 }
                 continue;
             }
-            if (!mine || x.isEmpty()) {
+            if (!mine && !apart || x.isEmpty()) {
                 takeRow(edit(m), role, here, there, c);
                 continue;
             }
             long atHere = Json.num(here, "at", 0);
             long atThere = Json.num(there, "at", 0);
             Take t = atThere > atHere ? Take.OTHER : Take.MAIN;
-            boolean quiet = atHere > 0 && atThere > 0 && Objects.equals(here.get("status"), there.get("status"))
+            boolean quiet = apart || atHere > 0 && atThere > 0 && Objects.equals(here.get("status"), there.get("status"))
                     && Prints.same(here.get("length"), there.get("length"));
             if (!quiet) {
                 t = decide(m, c, Prints.ROLES, role, result(here), result(there), t);

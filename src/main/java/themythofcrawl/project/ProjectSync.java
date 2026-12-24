@@ -785,6 +785,11 @@ public final class ProjectSync implements AutoCloseable {
                 if (cur != null && cur.startsWith(sig + "|")) {
                     continue;
                 }
+                byte[] meta = l.image(a.gid(), "meta.json");
+                if (meta != null && Json.bool(Json.parseObject(new String(meta, java.nio.charset.StandardCharsets.UTF_8)), "bare", false)) {
+                    details.put(key, sig + "|");             // its request and response are on another computer (V_16.16)
+                    continue;
+                }
                 byte[] json = detailJson(l, a).getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 SheetHub.Uploaded u = hub.uploadFile("api-" + l.letter() + "-" + a.gid(), "chi-tiet.json", "application/json", json);
                 details.put(key, sig + "|" + u.id());

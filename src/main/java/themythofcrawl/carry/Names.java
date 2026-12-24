@@ -109,7 +109,14 @@ final class Names {
                 mainTo.put(j, target);
             }
         });
-        Names n = new Names(Renames.between(mn, mainTo), Renames.between(on, otherTo), Renames.between(mb, mainWas), Renames.between(ob, otherWas));
+        Set<Long> unknown = new HashSet<>();
+        if (known.part()) {
+            unknown.addAll(mb.keySet());
+            unknown.addAll(mn.keySet());
+            unknown.removeAll(known.branches().values());
+        }
+        Names n = new Names(Renames.between(mn, mainTo, unknown), Renames.between(on, otherTo), Renames.between(mb, mainWas, unknown),
+                Renames.between(ob, otherWas));
         n.goneHere.addAll(gh);
         n.goneThere.addAll(gt);
         return n;

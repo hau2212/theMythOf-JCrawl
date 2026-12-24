@@ -76,6 +76,7 @@ public final class ApiGroup {
     private volatile int dupNo = 1;
     private volatile int dupTotal = 1;
     private volatile boolean hidden;
+    private volatile boolean bare;
     private volatile PlaceHint placeHint;
     private final List<String> placeHistory = new ArrayList<>();
     private volatile AuditLevel auditLevel;
@@ -531,6 +532,14 @@ public final class ApiGroup {
     public void setDupNo(int n) { dupNo = n; }
     public int dupTotal() { return dupTotal; }
     public void setDupTotal(int n) { dupTotal = n; }
+    /**
+     * V_16.16 (R5): the messages stayed on the other computer ("gói nhẹ"). {@link #origRequest} is only the request line then: it is
+     * never sent and never given to anyone, until this computer has a request of its own.
+     */
+    public boolean bare() { return bare; }
+
+    public void setBare(boolean b) { bare = b; }
+
     public boolean hidden() { return hidden; }
     public void setHidden(boolean h) { hidden = h; }
     public PlaceHint placeHint() { return placeHint; }

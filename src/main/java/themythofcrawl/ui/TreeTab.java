@@ -716,7 +716,8 @@ final class TreeTab {
         callTabs.show(g);
         inlineCardLayout.show(inlineActionBar, CARD_API);
         Object st = r.status() != null ? r.status() : r.state();
-        reqLabel.setText(" Request [" + Text.groupId(g.gid()) + " | " + r.roleName() + ", sửa trực tiếp tại đây] " + g.endpoint());
+        reqLabel.setText(g.bare() ? " Request: " + Engine.NO_REQUEST
+                : " Request [" + Text.groupId(g.gid()) + " | " + r.roleName() + ", sửa trực tiếp tại đây] " + g.endpoint());
         respLabel.setText(" Response [" + r.roleName() + " | Status: " + st + " | Length: " + (r.length() != null ? r.length() : "-") + "]");
         req.show(g.service(), engine.shownRequestOf(g, r));
         resp.show(g.service(), engine.responseOf(g, r));

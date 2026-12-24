@@ -16,6 +16,7 @@ import themythofcrawl.app.Prefs;
 import themythofcrawl.carry.Clones;
 import themythofcrawl.carry.Merge;
 import themythofcrawl.carry.Pack;
+import themythofcrawl.carry.Part;
 import themythofcrawl.carry.SharedSettings;
 import themythofcrawl.carry.WsDoc;
 import themythofcrawl.core.Json;
@@ -251,15 +252,19 @@ final class Carry {
     }
 
     Clones.Made makeChild(Path file, char[] password, List<Path> list, String machine, boolean images, boolean tokens) {
-        byte[] set = settings(tokens).bytes();
-        ui.project.keepNumbers(project(list.get(0)));
-        return engine().whileStill(() -> Clones.carry(file, password, list, me(), new Clones.Options(machine, images, set)));
+        return makeChild(file, password, list, machine, images, tokens, Part.ALL);
     }
 
-    Clones.Made export(Path file, char[] password, boolean images) {
+    Clones.Made makeChild(Path file, char[] password, List<Path> list, String machine, boolean images, boolean tokens, Part part) {
+        byte[] set = settings(tokens).bytes();
+        ui.project.keepNumbers(project(list.get(0)));
+        return engine().whileStill(() -> Clones.carry(file, password, list, me(), new Clones.Options(machine, images, set, part)));
+    }
+
+    Clones.Made export(Path file, char[] password, boolean images, Part part) {
         Path ws = here();
         ui.project.keepNumbers(project(ws));
-        return engine().whileStill(() -> Clones.export(file, password, ws, me(), new Clones.Options("", images, null)));
+        return engine().whileStill(() -> Clones.export(file, password, ws, me(), new Clones.Options("", images, null, part)));
     }
 
     /** What the children would give back now, together. */

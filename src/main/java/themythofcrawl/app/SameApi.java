@@ -416,6 +416,12 @@ public final class SameApi {
             return;
         }
         ApiGroup at = lineOf(g);
+        if (req != null && resp != null && e.exchanges.fill(at, new Exchange(g.service(), g.method(), c.path(), Blob.of(req), Blob.of(resp),
+                c.status(), HttpBytes.bodyLength(resp), c.lastMs(), null))) {
+            at.addCall(c);
+            e.touch(at);
+            return;
+        }
         ApiGroup o = at.callOf(c.id()) != null || at.bookKey() == null ? at        // another capture of the API may be the one with this address
                 : e.copiesOf(at.bookKey()).stream().filter(x -> !x.hidden() && x.callOf(c.id()) != null).findFirst().orElse(at);
         if (o.addCall(c) && req != null && resp != null && req.length <= CONTENT_MAX && resp.length <= CONTENT_MAX
@@ -1201,6 +1207,9 @@ public final class SameApi {
             if (at != opened || e.closed) {
                 return;
             }
+            if (g.bare()) {
+                continue;                                    // its messages are on another computer, what they said came along
+            }
             try {
                 ApiMatch.Reply r = reply(Blob.bytesOf(g.origResponse()));
                 index.learn(r.said());
@@ -1307,7 +1316,8 @@ public final class SameApi {
                 continue;
             }
             ApiMatch.Reply r = reply(Blob.bytesOf(g.origResponse()));
-            ApiMatch.Call c = call(g.method(), g.service(), g.path(), Blob.bytesOf(g.origRequest()), r);
+            ApiMatch.Call c = g.bare() ? new ApiMatch.Call(g.method(), ApiIndex.host(g.protocol(), g.host(), g.port()), g.path(), g.op(),
+                    ApiMatch.Shape.NONE, Set.of(), Map.of()) : call(g.method(), g.service(), g.path(), Blob.bytesOf(g.origRequest()), r);
             x.restore(c, ApiIndex.exact(c.method(), c.host(), c.path(), c.op()));
             x.learn(r.said());
             op.put(g, c.op());

@@ -97,6 +97,31 @@ final class CarryPreview {
         });
     }
 
+    private static void tick(String text, java.util.function.Consumer<BranchTicks> then) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for (Window w : Window.getWindows()) {
+                if (w instanceof JDialog d && d.isVisible()) {
+                    all(d.getContentPane(), javax.swing.JToggleButton.class).stream().filter(b -> b.getText().equals(text)).forEach(b -> b.doClick(0));
+                    if (then != null) {
+                        all(d.getContentPane(), BranchTicks.class).forEach(then);
+                    }
+                }
+            }
+        });
+    }
+
+    private static <T> List<T> all(Container c, Class<T> of) {
+        List<T> out = new java.util.ArrayList<>();
+        for (Component k : c.getComponents()) {
+            if (of.isInstance(k)) {
+                out.add(of.cast(k));
+            } else if (k instanceof Container ct) {
+                out.addAll(all(ct, of));
+            }
+        }
+        return out;
+    }
+
     private void open(Runnable r) {
         SwingUtilities.invokeLater(r);
     }
@@ -132,6 +157,23 @@ final class CarryPreview {
         click("Tạo file...");
         pc.shot("1_tao_ban_con_loi");
         closeAll();
+        for (int i = 1; i <= 9; i++) {
+            pc.api("Toppage > Đơn hàng" + (i % 2 == 0 ? " > Hủy" : i % 3 == 0 ? " > Lịch sử giao hàng" : ""), "GET", "/api/v1/don/" + (char) ('a' + i));
+            pc.api("Kho", "GET", "/api/v1/kho/" + (char) ('a' + i));
+        }
+        pc.open(() -> CarryDialogs.makeChild(pc.ui));
+        Thread.sleep(400);
+        tick("Chọn nhánh", b -> {
+            b.tick("Toppage > Đơn hàng");
+            b.untick("Toppage > Đơn hàng > Hủy");
+        });
+        pc.shot("1_mang_vai_nhanh");
+        tick("Kèm request và response", null);
+        pc.shot("1_goi_nhe");
+        closeAll();
+        if ("part".equals(System.getProperty("only"))) {
+            System.exit(0);
+        }
         pc.ui.carry.renameMachine("PC công ty");
         pc.e.roles().setAll(List.of(new Role("Quản trị", true, List.of(HeaderRule.of("Authorization", "Bearer mau", "REPLACE"))),
                 new Role("Khách", true, List.of(HeaderRule.of("Cookie", "sid=mau", "REPLACE")))));

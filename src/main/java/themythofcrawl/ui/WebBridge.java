@@ -302,7 +302,7 @@ final class WebBridge implements WebModel {
             tests.add(t);
         }
         a.put("tests", tests);
-        a.put("request", text(Blob.bytesOf(g.origRequest())));
+        a.put("request", g.bare() ? Engine.NO_REQUEST : text(Blob.bytesOf(g.origRequest())));
         a.put("response", text(Blob.bytesOf(g.origResponse())));
         List<Object> bugs = new ArrayList<>();
         for (BugMark b : g.bugs()) {

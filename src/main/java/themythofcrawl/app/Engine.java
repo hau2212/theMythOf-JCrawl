@@ -2603,7 +2603,7 @@ public final class Engine {
         if (r.customRequest() != null) {
             return r.customRequest().bytes();
         }
-        byte[] orig = Blob.bytesOf(g.origRequest());
+        byte[] orig = g.bare() ? null : Blob.bytesOf(g.origRequest());
         if (orig == null) {
             return null;
         }
@@ -3081,7 +3081,7 @@ public final class Engine {
      * trích xuất ID vừa tạo, thay vào API hiện tại rồi Gửi tới site.
      */
     public void sendWithProducer(ApiGroup g, Integer explicitProducerGid, Collection<RoleResult> targets) {
-        if (g == null) return;
+        if (g == null || nothingToSend(g)) return;
         Integer prodGid = explicitProducerGid != null ? explicitProducerGid
                 : (g.producerGid() != null ? g.producerGid() : actionEngine.findProducerGid(g.path()));
         ApiGroup producer = prodGid != null ? group(prodGid) : null;
@@ -3161,12 +3161,12 @@ public final class Engine {
     private ApiGroup resolveProducer(ApiGroup g) {
         Integer prodGid = g.producerGid() != null ? g.producerGid() : actionEngine.findProducerGid(g.path());
         ApiGroup producer = prodGid != null ? group(prodGid) : null;
-        if (producer != null && producer.gid() != g.gid()) {
+        if (producer != null && producer.gid() != g.gid() && !producer.bare()) {
             return producer;
         }
         String fam = actionEngine.family(g.path());
         for (ApiGroup cand : groups()) {
-            if (cand.gid() != g.gid() && "POST".equalsIgnoreCase(cand.method())
+            if (cand.gid() != g.gid() && !cand.bare() && "POST".equalsIgnoreCase(cand.method())
                     && fam.equalsIgnoreCase(actionEngine.family(cand.path()))) {
                 return cand;
             }
@@ -3182,7 +3182,7 @@ public final class Engine {
      * control row (its own fresh object, expected 2xx). Every row records which ID it used.
      */
     public void sendEachRoleOwnObject(ApiGroup g, Collection<RoleResult> targets) {
-        if (g == null) {
+        if (g == null || nothingToSend(g)) {
             return;
         }
         List<RoleResult> rows = new ArrayList<>(targets == null || targets.isEmpty() ? defaultTargets(g, true) : targets);
@@ -3256,7 +3256,7 @@ public final class Engine {
      * Phương pháp 4B: Làm mới các trường Unique (email, username, code, phone, nonce...) trong body rồi Gửi.
      */
     public boolean sendWithUniqueRefresh(ApiGroup g, Collection<RoleResult> targets) {
-        if (g == null) return false;
+        if (g == null || nothingToSend(g)) return false;
         byte[] orig = Blob.bytesOf(g.origRequest());
         if (orig == null) return false;
         byte[] refreshed = actionEngine.refreshUniqueFields(orig);
@@ -3270,7 +3270,7 @@ public final class Engine {
     }
 
     private String executeProducerForNewId(ApiGroup producer, int consumerGid) {
-        byte[] prodReq = Blob.bytesOf(producer.origRequest());
+        byte[] prodReq = producer.bare() ? null : Blob.bytesOf(producer.origRequest());
         if (prodReq == null) return null;
         byte[] freshProdReq = actionEngine.refreshUniqueFields(prodReq);
         try {
@@ -3295,8 +3295,22 @@ public final class Engine {
         return null;
     }
 
+    /** V_16.16: said when an API is to be sent whose request stayed on the other computer. */
+    public static final String NO_REQUEST = "Chưa có request ở máy này (gói nhẹ). Mở lại trang có API này để JCrawl bắt lại.";
+
+    private boolean nothingToSend(ApiGroup g) {
+        if (g != null && g.bare()) {
+            log(g.method() + " " + Text.shortPath(g.path(), 60) + ": " + NO_REQUEST, g.gid());
+            return true;
+        }
+        return false;
+    }
+
     /** Queue requests on the paced dispatcher; never blocks. */
     public void replay(ApiGroup g, Collection<RoleResult> results) {
+        if (nothingToSend(g)) {
+            return;
+        }
         if (g != null && ActionEngine.isActionMethod(g.method())) {
             ActionEngine.ActionMode mode = effectiveActionMode(g);
             if (mode == ActionEngine.ActionMode.LOCK_2XX
@@ -3323,6 +3337,9 @@ public final class Engine {
 
     /** V_10.4 "Gửi riêng": like a normal send but outside Burp, so Logger / Logger++ do not log it. */
     public void replayQuiet(ApiGroup g, Collection<RoleResult> results) {
+        if (nothingToSend(g)) {
+            return;
+        }
         List<Work> works = new ArrayList<>();
         for (RoleResult r : results) {
             works.add(new Work(g, r, null, "", false, true));
@@ -3341,7 +3358,7 @@ public final class Engine {
 
     private void submitWorks(ApiGroup g, List<Work> works) {
         List<Work> todo = works.stream().filter(w -> !BUSY.contains(w.result().state())).toList();
-        if (todo.isEmpty()) {
+        if (todo.isEmpty() || nothingToSend(g)) {
             return;
         }
         activeSends.addAndGet(todo.size());
@@ -3672,8 +3689,8 @@ public final class Engine {
         ActionEngine.ActionMode mode = effectiveActionMode(g);
         try {
             byte[] baseReq = requestOf(g, r);
-            if (baseReq == null) {
-                throw new IllegalStateException("request could not be built");
+            if (baseReq == null || g.bare()) {
+                throw new IllegalStateException(g.bare() ? NO_REQUEST : "request could not be built");
             }
             byte[] request = work.override() != null ? work.override()
                     : forceRaw ? baseReq : prepareActionRequestBeforeSend(g, baseReq, mode);
@@ -3793,6 +3810,9 @@ public final class Engine {
     // =================================================================== Repeater
     /** Push rows to Burp Repeater (off the caller's thread, in order). Returns the group title. */
     public String toRepeater(ApiGroup g, List<RoleResult> results, boolean compact) {
+        if (nothingToSend(g)) {
+            return "";
+        }
         Config c = config;
         List<RoleResult> rs = List.copyOf(results);
         captureExec.execute(() -> {
@@ -3838,6 +3858,15 @@ public final class Engine {
         touch(g);
         changes.structure();
         return true;
+    }
+
+    /** V_16.16: rows that came without what their role adds to a request. */
+    void rowsFollowRoles(ApiGroup g) {
+        for (RoleResult r : g.results()) {
+            roles.all().stream().filter(x -> x.name().equals(r.roleKey())).findFirst().ifPresent(x -> r.setRules(x.rules()));
+        }
+        syncRoles(g);
+        applyOriginalProfile(g);
     }
 
     public List<BranchRule> branchRules() {
@@ -5012,7 +5041,7 @@ public final class Engine {
             return new ProbeResult(role == null ? "" : role.name(), null, 0, "Thiếu API mẫu hoặc Role");
         }
         byte[] orig = requestOf(sample, sample.origResult());
-        if (orig == null || orig.length == 0) {
+        if (orig == null || orig.length == 0 || sample.bare()) {
             return new ProbeResult(role.name(), null, 0, "Không có dữ liệu request gốc");
         }
         try {

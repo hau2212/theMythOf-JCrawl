@@ -163,7 +163,7 @@ class V1616CarryNumbersTest {
     void aColleagueGetsTheNumbersToo() throws Exception {
         pc.get("/api/third");
         Path f = file();
-        pc.ui.carry.export(f, PASS.clone(), false);
+        pc.ui.carry.export(f, PASS.clone(), false, themythofcrawl.carry.Part.ALL);
         bring(laptop, f);
         assertEquals(Map.of("/api/zebra", "1", "/api/apple", "2", "/api/third", "3"), all(laptop));
     }

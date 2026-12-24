@@ -194,7 +194,7 @@ public final class RequestComposerDialog {
         Theme th = Theme.current();
         byte[] initialBytes = (initialRole != null)
                 ? engine.requestOf(api, initialRole)
-                : Blob.bytesOf(api.origRequest());
+                : engine.requestOf(api, api.origResult());
         if (initialBytes == null) {
             initialBytes = new byte[0];
         }

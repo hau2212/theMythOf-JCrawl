@@ -62,7 +62,29 @@ final class ExchangeKeeper {
             }
             Blob newResp = resp == null ? g.origResponse() : e.storage.put(g.gid(), GroupCodec.ORIG_RESP, resp);
             g.setOriginal(newReq, newResp);
+            if (g.bare() && req != null) {
+                g.setBare(false);
+                e.rowsFollowRoles(g);
+            }
         }
+    }
+
+    // ------------------------------------------------------------------ an API that came without its messages (V_16.16, R5)
+    static final String NOTE_FILLED = "Bắt lại ở máy này";
+
+    /**
+     * The API was called on this computer: every line of it that came without its messages gets these. An error never replaces a 2xx,
+     * also not one that is only remembered.
+     */
+    boolean fill(ApiGroup g, Exchange x) {
+        boolean any = false;
+        List<ApiGroup> all = g.bookKey() == null ? List.of(g) : e.copiesOf(g.bookKey());
+        for (ApiGroup o : all.contains(g) ? all : List.of(g)) {
+            Integer st = o.origStatus();
+            boolean good = st != null && st >= 200 && st < 300;
+            any |= o.bare() && !o.hidden() && (!good || x.ok()) && use(o, null, x, NOTE_FILLED);
+        }
+        return any;
     }
 
     /** Gives the first 2xx its own files. */
@@ -106,7 +128,7 @@ final class ExchangeKeeper {
             if (!nothing) {
                 archive(g, null, g.exchange(), "Bản " + cur + " trước khi gửi lại ra " + status);
             }
-            writeOriginal(g, null, response);
+            writeOriginal(g, g.bare() ? request : null, response);
             Exchange now = new Exchange(svc, method, path, g.origRequest(), g.origResponse(), status, length, sentAtMs, null);
             if (!Arrays.equals(request, Blob.bytesOf(g.origRequest())) || !svc.equals(g.service())) {
                 now = now.withBlobs(e.storage.put(g.gid(), GroupCodec.PAIR_REQ, request), g.origResponse());
@@ -191,7 +213,7 @@ final class ExchangeKeeper {
                 showCurrent(g, why);
             } else if (row == null || row.original()) {
                 archive(g, null, g.exchange(), why);
-                boolean asRequest = x.by() == null;   // a role's exchange never becomes the crawl account's request
+                boolean asRequest = x.by() == null || g.bare();   // a role's exchange never becomes the crawl account's request
                 writeOriginal(g, asRequest ? req : null, resp);
                 if (asRequest) {
                     if (x.service() != null) {

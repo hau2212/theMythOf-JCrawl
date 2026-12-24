@@ -53,9 +53,14 @@ public final class Clones {
     public record Merged(String pack, int no, long at, int added, int updated) {
     }
 
-    /** A child as its parent knows it. */
+    /**
+     * A child as its parent knows it.
+     *
+     * @param part  V_16.16: the branches it was made of, empty = all
+     * @param light V_16.16: made without requests and responses
+     */
     public record Child(String id, String workspace, String machine, long at, boolean dropped, List<Merged> merged,
-                        Map<Integer, Integer> gids, Map<Long, Long> branches) {
+                        Map<Integer, Integer> gids, Map<Long, Long> branches, List<String> part, boolean light) {
         public int lastReturn() {
             return merged.stream().mapToInt(Merged::no).max().orElse(0);
         }
@@ -89,6 +94,12 @@ public final class Clones {
             Map<String, Object> b = new LinkedHashMap<>();
             branches.forEach((k, v) -> b.put(String.valueOf(k), v));
             m.put("branches", b);
+            if (!part.isEmpty()) {
+                m.put("part", new ArrayList<Object>(part));
+            }
+            if (light) {
+                m.put("light", true);
+            }
             return m;
         }
 
@@ -104,11 +115,11 @@ public final class Clones {
             Map<Long, Long> b = new TreeMap<>();
             Json.obj(m, "branches").forEach((k, v) -> b.put(Long.parseLong(k), ((Number) v).longValue()));
             return new Child(Json.str(m, "id", ""), Json.str(m, "workspace", ""), Json.str(m, "machine", ""), Json.num(m, "at", 0),
-                    Json.bool(m, "dropped", false), l, g, b);
+                    Json.bool(m, "dropped", false), l, g, b, Json.list(m, "part").stream().map(String::valueOf).toList(), Json.bool(m, "light", false));
         }
 
         Child with(boolean drop) {
-            return new Child(id, workspace, machine, at, drop, merged, gids, branches);
+            return new Child(id, workspace, machine, at, drop, merged, gids, branches, part, light);
         }
     }
 
@@ -295,8 +306,12 @@ public final class Clones {
     /**
      * @param images   also the pictures of the questions
      * @param settings {@code cau-hinh-may.json} to take along, or null
+     * @param part     what of the workspaces goes along
      */
-    public record Options(String childMachine, boolean images, byte[] settings) {
+    public record Options(String childMachine, boolean images, byte[] settings, Part part) {
+        public Options(String childMachine, boolean images, byte[] settings) {
+            this(childMachine, images, settings, Part.ALL);
+        }
     }
 
     /** What went into a file. */
@@ -330,6 +345,7 @@ public final class Clones {
         List<Object> items = new ArrayList<>();
         List<WsDoc> docs = new ArrayList<>();
         List<byte[]> bases = new ArrayList<>();
+        List<byte[]> wholes = new ArrayList<>();
         List<Child> children = new ArrayList<>();
         long now = System.currentTimeMillis();
         int apis = 0;
@@ -338,18 +354,24 @@ public final class Clones {
             if (parent(ws) != null) {
                 throw new IOException("Workspace này là bản con, trả về bản cha trước rồi tạo bản con từ bản cha.");
             }
-            WsDoc d = readable(ws);
+            WsDoc whole = readable(ws);
+            WsDoc d = o.part().of(whole);
+            if (d.apis.isEmpty() && !whole.apis.isEmpty()) {
+                throw new IOException("Workspace " + ProjectStore.safe(Json.str(item(ws, i), "name", "")) + " không có API trong các nhánh đã chọn.");
+            }
             docs.add(d);
             bases.add(Snapshot.of(d).bytes());
+            wholes.add(d == whole ? bases.get(i) : Snapshot.of(whole).bytes());
             String id = newId();
             Map<String, Object> it = item(ws, i);
             it.put("clone", id);
             it.put("apis", d.apis.size());
             items.add(it);
             children.add(new Child(id, Json.str(it, "name", ""), o.childMachine(), now, false, List.of(), same(d.apis.keySet()),
-                    same(Renames.names(d.state).keySet())));
+                    same(Renames.names(d.state).keySet()), o.part().names(), !o.part().messages()));
             apis += d.apis.size();
         }
+        Set<String> keys = o.part().keys(docs);
         Pack.write(file, password, head(Pack.Kind.CLONE, me, items), out -> {
             for (int i = 0; i < list.size(); i++) {
                 String at = "ws" + i + "/";
@@ -357,7 +379,7 @@ public final class Clones {
                 out.add(at + PARENT + "/goc-0.json.gz", bases.get(i));
                 apis(docs.get(i), at, docs.get(i).apis.keySet(), out);
                 Path kids = list.get(i).resolve(CHILDREN);   // lets the other computer join the work of an older child to this one
-                for (Child c : children(list.get(i))) {
+                for (Child c : o.part().all() ? children(list.get(i)) : List.<Child>of()) {   // they tell all of the parent
                     if (!c.dropped()) {
                         for (String f : List.of(".json", ".cha.json.gz", ".con.json.gz")) {
                             out.add(at + CHILDREN + "/" + c.id() + f, Files.readAllBytes(kids.resolve(c.id() + f)));
@@ -366,12 +388,12 @@ public final class Clones {
                 }
             }
             extras(ProjectStore.projectDirOf(list.get(0)), docs, o, out);
-            out.add(CarriedNumbers.FILE, CarriedNumbers.bytes(CarriedNumbers.of(ProjectStore.projectDirOf(list.get(0)), null)));
+            out.add(CarriedNumbers.FILE, CarriedNumbers.bytes(CarriedNumbers.of(ProjectStore.projectDirOf(list.get(0)), keys)));
         });
         for (int i = 0; i < list.size(); i++) {
             Path kids = list.get(i).resolve(CHILDREN);
             String id = children.get(i).id();
-            ProjectStore.write(kids.resolve(id + ".cha.json.gz"), bases.get(i));
+            ProjectStore.write(kids.resolve(id + ".cha.json.gz"), wholes.get(i));
             ProjectStore.write(kids.resolve(id + ".con.json.gz"), bases.get(i));
             ProjectStore.write(kids.resolve(id + ".json"), json(children.get(i).toMap()));
         }
@@ -380,14 +402,19 @@ public final class Clones {
 
     /** "Xuất workspace ra file": for a colleague, no tie is kept. */
     public static Made export(Path file, char[] password, Path ws, Machine me, Options o) throws IOException {
-        WsDoc d = readable(ws);
+        WsDoc whole = readable(ws);
+        WsDoc d = o.part().of(whole);
+        if (d.apis.isEmpty() && !whole.apis.isEmpty()) {
+            throw new IOException("Không có API trong các nhánh đã chọn.");
+        }
+        Set<String> keys = o.part().keys(List.of(d));
         Map<String, Object> it = item(ws, 0);
         it.put("apis", d.apis.size());
         Pack.write(file, password, head(Pack.Kind.WORKSPACE, me, List.of(it)), out -> {
             out.add("ws0/state.json", Json.write(d.state).getBytes(StandardCharsets.UTF_8));
             apis(d, "ws0/", d.apis.keySet(), out);
             extras(ProjectStore.projectDirOf(ws), List.of(d), o, out);
-            out.add(CarriedNumbers.FILE, CarriedNumbers.bytes(CarriedNumbers.of(ProjectStore.projectDirOf(ws), null)));
+            out.add(CarriedNumbers.FILE, CarriedNumbers.bytes(CarriedNumbers.of(ProjectStore.projectDirOf(ws), keys)));
         });
         return new Made(file, d.apis.size(), List.of(), Files.size(file));
     }
@@ -510,10 +537,12 @@ public final class Clones {
             out.add(SharedSettings.FILE, o.settings());
         }
         if (!Text.blank(o.childMachine())) {
-            files(project.resolve(EXCEL), EXCEL + "/", out);
+            if (o.part().excel()) {
+                files(project.resolve(EXCEL), EXCEL + "/", out);
+            }
             Map<String, Object> cfg = readMap(project.resolve(ProjectStore.CONFIG));
             if (cfg != null) {
-                cfg = new LinkedHashMap<>(cfg);
+                cfg = o.part().config(cfg);
                 cfg.remove("sync");
                 out.add(ProjectStore.CONFIG, json(cfg));
             }
@@ -687,10 +716,11 @@ public final class Clones {
         WsDoc main = WsDoc.read(ws);
         long at = System.currentTimeMillis();
         Merge.Result r = Merge.run(main, other, now.prints(), new Merge.Known(cha.prints(), cha.state(), con.prints(), con.state(), c.gids(),
-                c.branches()), pack.machine(), pack.machineId(), at, null);
+                c.branches(), !c.part().isEmpty()), pack.machine(), pack.machineId(), at, null);
         List<Merged> merged = new ArrayList<>(c.merged());
         merged.add(new Merged(pack.id(), (int) Json.num(item, "no", 0), at, r.newLines(), r.updated.size()));
-        Child next = new Child(c.id(), c.workspace(), pack.machine(), c.at(), false, merged, new TreeMap<>(r.gids), new TreeMap<>(r.branches));
+        Child next = new Child(c.id(), c.workspace(), pack.machine(), c.at(), false, merged, new TreeMap<>(r.gids), new TreeMap<>(r.branches),
+                c.part(), c.light());
         lineUp(main, r, how);
         Snapshot after = after(main, r);
         Map<String, byte[]> files = new LinkedHashMap<>();
@@ -751,7 +781,7 @@ public final class Clones {
         WsDoc main = WsDoc.read(fresh);
         WsDoc other = WsDoc.read(old);
         Merge.Result r = Merge.run(main, other, Prints.of(other), new Merge.Known(cha.prints(), cha.state(), con.prints(), con.state(),
-                c.gids(), c.branches()), name, me.id(), System.currentTimeMillis(), null);
+                c.gids(), c.branches(), !c.part().isEmpty()), name, me.id(), System.currentTimeMillis(), null);
         lineUp(main, r, how);
         Outcome o = new Outcome(r, write(fresh, r, after(main, r), Map.of(), "older", name, me), name);
         Workspaces.setMeta(old, REPLACED, fresh.getFileName().toString());

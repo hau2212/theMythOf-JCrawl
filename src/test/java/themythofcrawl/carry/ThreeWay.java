@@ -99,7 +99,7 @@ final class ThreeWay {
                     if (plain && !Objects.equals(now, theirs ? b : a)) {
                         bad.add(at + " list\n   got " + now + "\n   want " + (theirs ? b : a));
                     }
-                } else if (theirs != mine) {
+                } else if (theirs != mine && !(theirs && (k.equals("msg") || k.startsWith("vai")) && !Objects.equals(xw.get(k), yw.get(k)))) {
                     if (!Objects.equals(now, theirs ? b : a)) {
                         bad.add(at + (theirs ? " changed there" : " changed here") + "\n   got " + now + "\n   want " + (theirs ? b : a) + "\n   other " + (theirs ? a : b));
                     }

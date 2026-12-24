@@ -37,6 +37,8 @@ public final class Prints {
     public static final String NOTES = "notes";
     /** V_16.14: the addresses an API was called with, and how often. Another call is not work on the API. */
     public static final String CALLS = "calls";
+    /** {@link #MSG} of an API whose messages stayed on the other computer. */
+    static final String BARE = "nhe";
     /** V_16.14: the API whose line this one was put into; JCrawl does that by itself. */
     public static final String FOLD = "fold";
     private static final List<String> NOT_WORK = List.of(NOTES, CALLS, FOLD);
@@ -44,7 +46,7 @@ public final class Prints {
     public static final String ORIGINAL = "@goc";
 
     static final List<String> MSG_KEYS = List.of("host", "port", "secure", "method", "path", "orig_status", "orig_length", "has_orig_resp",
-            "first_ok", "exchange", "captured_req", "captured_host", "captured_port", "captured_secure");
+            "first_ok", "exchange", "captured_req", "captured_host", "captured_port", "captured_secure", themythofcrawl.app.GroupCodec.BARE);
     static final List<String> MSG_FILES = List.of("orig.req", "orig.resp", "orig.captured.req", "orig.pair.req", "ok.req", "ok.resp");
     /** What a role's row says about its last send; when and how long it took is not a difference. */
     static final List<String> MISC_KEYS = List.of("suspected_refresh", "triggered_by_action", "copy_stt", "copied");
@@ -76,7 +78,7 @@ public final class Prints {
             }
         }
         add(h, "row", row(d, gid, ORIGINAL, Json.obj(doc, "orig")));
-        p.put(MSG, hex(h));
+        p.put(MSG, Json.bool(doc, themythofcrawl.app.GroupCodec.BARE, false) ? BARE : hex(h));
         List<Object> old = new ArrayList<>();
         for (Object o : Json.list(doc, "versions")) {
             old.add(version(d, gid, map(o)));

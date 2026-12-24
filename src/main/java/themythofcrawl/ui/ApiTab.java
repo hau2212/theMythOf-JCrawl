@@ -1654,7 +1654,7 @@ final class ApiTab {
             respViewer.show(null, new byte[0]);
             return;
         }
-        reqHeader.setText(" Request · " + Text.groupId(g.gid()) + " · " + r.roleName());
+        reqHeader.setText(" Request · " + (g.bare() ? Engine.NO_REQUEST : Text.groupId(g.gid()) + " · " + r.roleName()));
         reqViewer.show(g.service(), engine.shownRequestOf(g, r));
         showResponse(r);
     }

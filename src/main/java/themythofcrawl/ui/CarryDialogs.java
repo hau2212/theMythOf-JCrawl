@@ -44,6 +44,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 import themythofcrawl.carry.Clones;
 import themythofcrawl.carry.Merge;
 import themythofcrawl.carry.Pack;
+import themythofcrawl.carry.Part;
 import themythofcrawl.carry.Sealed;
 import themythofcrawl.carry.SharedSettings;
 import themythofcrawl.core.Text;
@@ -104,6 +105,69 @@ final class CarryDialogs {
                 Arrays.fill(a, '\0');
                 Arrays.fill(b, '\0');
             }
+        }
+    }
+
+    /** V_16.16 (R5): what of the workspace goes along. */
+    static final class What {
+        final JRadioButton all;
+        final JRadioButton some = new JRadioButton("Chọn nhánh");
+        final BranchTicks ticks;
+        final JCheckBox messages = new JCheckBox("Kèm request và response", true);
+        final JCheckBox excel = new JCheckBox("Kèm file Excel chuẩn", true);
+        private final WrappedText light = WrappedText.muted("Gói nhẹ: chỉ có đường dẫn, mã trả lời, vị trí trong cây, nhãn, lỗi và câu hỏi. Ở máy kia chưa gửi lại "
+                + "được cho tới khi mở lại trang có API đó. Nội dung lỗi và câu hỏi vẫn đi theo, kể cả chữ bạn đã dán vào.", 500);
+
+        What(MainPanel ui) {
+            all = new JRadioButton("Tất cả nhánh (" + ui.engine.groups().size() + " API)", true);
+            ticks = new BranchTicks(ui.engine, () -> { });
+        }
+
+        void into(DialogFrame f) {
+            JLabel l = new JLabel("Mang theo");
+            l.setFont(Theme.current().boldFont);
+            f.add(l, Theme.SPACE_1);
+            ButtonGroup g = new ButtonGroup();
+            JPanel row = Ui.flow(FlowLayout.LEFT);
+            for (JRadioButton b : List.of(all, some)) {
+                g.add(b);
+                row.add(b);
+            }
+            f.add(row, Theme.SPACE_1);
+            f.add(ticks, Theme.SPACE_2);
+            ticks.setVisible(false);
+            some.addItemListener(e -> {
+                ticks.setVisible(some.isSelected());
+                f.fit();
+                if (some.isSelected()) {
+                    (ticks.search.isVisible() ? ticks.search : ticks.list).requestFocusInWindow();
+                }
+            });
+            f.add(messages, 2);
+            f.add(light, 0);
+            f.add(Box.createVerticalStrut(Theme.SPACE_1), Theme.SPACE_1);
+            light.setVisible(false);
+            messages.addItemListener(e -> {
+                light.setVisible(!messages.isSelected());
+                f.fit();
+            });
+        }
+
+        /** The last of the ticks, next to those for pictures and tokens. */
+        void excel(MainPanel ui, DialogFrame f) {
+            if (ui.engine.targets() != null) {
+                f.add(excel, 2);
+            }
+        }
+
+        /** Null = fine. */
+        String wrong() {
+            return some.isSelected() && ticks.picked().isEmpty() && ticks.pickedOwn().isEmpty() ? "Chưa chọn nhánh nào để mang theo." : null;
+        }
+
+        Part part() {
+            return new Part(some.isSelected() ? ticks.picked() : List.of(), some.isSelected() ? ticks.pickedOwn() : List.of(), messages.isSelected(),
+                    excel.isSelected());
         }
     }
 
@@ -189,18 +253,22 @@ final class CarryDialogs {
         JPanel accounts = new JPanel();
         accounts.setLayout(new javax.swing.BoxLayout(accounts, javax.swing.BoxLayout.Y_AXIS));
         accounts.setOpaque(false);
+        What what = new What(ui);
+        what.into(f);
         f.add(accounts, 0);
         NewPassword pw = new NewPassword();
         pw.into(f);
+        what.excel(ui, f);
         JCheckBox images = new JCheckBox("Kèm ảnh của câu hỏi", true);
         JCheckBox tokens = new JCheckBox("Kèm token đăng nhập của các vai trò", false);
         f.add(images, 2);
         f.add(tokens);
         f.add(DialogFrame.note("Bản này vẫn làm tiếp được bình thường trong lúc bản con ở ngoài. Request đã bắt vốn có token và cookie của tài khoản crawl, "
-                + "nên giữ file cẩn thận. Token server theo dõi và mật khẩu Elastic không bao giờ nằm trong file.", t -> t.info));
+                + "nên giữ file cẩn thận, hoặc bỏ chọn \"Kèm request và response\". Token server theo dõi và mật khẩu Elastic không bao giờ nằm trong file.",
+                t -> t.info));
         JButton go = Ui.solidPrimary("Tạo file...", null);
         go.addActionListener(e -> {
-            String wrong = pw.wrong();
+            String wrong = what.wrong() != null ? what.wrong() : pw.wrong();
             if (!name(ui, f, machine)) {
                 return;
             }
@@ -219,9 +287,10 @@ final class CarryDialogs {
                 }
             }
             char[] p = pw.one.getPassword();
+            Part part = what.part();
             f.work("Đang ghi và kiểm lại file...", () -> {
                 try {
-                    return ui.carry.makeChild(file, p, list, to.getText().trim(), images.isSelected(), tokens.isSelected());
+                    return ui.carry.makeChild(file, p, list, to.getText().trim(), images.isSelected(), tokens.isSelected(), part);
                 } finally {
                     Arrays.fill(p, '\0');
                 }
@@ -269,13 +338,16 @@ final class CarryDialogs {
         DialogFrame f = new DialogFrame(ui, "Xuất workspace ra file", "Workspace " + ui.engine.workspaceName() + ", " + ui.engine.groups().size() + " API", 560);
         f.add(WrappedText.body("Dùng khi đưa workspace cho người khác xem hoặc gộp vào của họ. Muốn mang về nhà làm rồi gộp lại thì chọn \"Tạo bản con mang đi...\".", 500));
         JTextField machine = machineField(ui, f);
+        What what = new What(ui);
+        what.into(f);
         NewPassword pw = new NewPassword();
         pw.into(f);
+        what.excel(ui, f);
         JCheckBox images = new JCheckBox("Kèm ảnh của câu hỏi", true);
         f.add(images);
         JButton go = Ui.solidPrimary("Tạo file...", null);
         go.addActionListener(e -> {
-            String wrong = pw.wrong();
+            String wrong = what.wrong() != null ? what.wrong() : pw.wrong();
             if (!name(ui, f, machine)) {
                 return;
             }
@@ -286,7 +358,8 @@ final class CarryDialogs {
             Path file = saveAs(ui, f, ProjectStore.safe(ui.engine.workspaceName()) + "-" + today() + Pack.EXT);
             if (file != null) {
                 char[] p = pw.one.getPassword();
-                f.work("Đang ghi và kiểm lại file...", () -> ui.carry.export(file, p, images.isSelected()), m -> {
+                Part part = what.part();
+                f.work("Đang ghi và kiểm lại file...", () -> ui.carry.export(file, p, images.isSelected(), part), m -> {
                     f.close();
                     written(ui, "Đã xuất workspace", m, "Người nhận mở JCrawl, bấm Workspace, chọn \"Thêm workspace từ file...\" và nhập mật khẩu.", null);
                 });
@@ -903,12 +976,12 @@ final class CarryDialogs {
         }
         DialogFrame f = new DialogFrame(ui, "Bản con đang ở ngoài", "Workspace " + ui.engine.workspaceName() + " ở " + ui.carry.me().name(), 720);
         List<Clones.Child> all = new ArrayList<>(ui.carry.state.children());
-        java.util.function.Supplier<List<List<Object>>> rows = () -> all.stream().map(c -> List.of((Object) c.machine(), when(c.at()),
+        java.util.function.Supplier<List<List<Object>>> rows = () -> all.stream().map(c -> List.of((Object) c.machine(), when(c.at()), took(c),
                 c.merged().isEmpty() ? "chưa trả lần nào" : when(c.heard()), c.merged().size(),
                 c.dropped() ? "đã bỏ" : late(c) ? "lâu chưa trả" : "đang ở ngoài")).toList();
-        Rows m = new Rows(List.of("Máy", "Tạo lúc", "Trả lần cuối", "Số lần trả", "Trạng thái"), rows.get());
+        Rows m = new Rows(List.of("Máy", "Tạo lúc", "Mang theo", "Trả lần cuối", "Số lần trả", "Trạng thái"), rows.get());
         ThemedTable t = new ThemedTable(m);
-        style(t, 160, 140, 140, 80, 120);
+        style(t, 120, 130, 170, 130, 80, 110);
         t.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         if (all.isEmpty()) {
             f.add(WrappedText.body("Chưa có bản con nào. Bấm \"Tạo bản con mang đi...\" để có một file mang sang máy khác làm tiếp.", 600));
@@ -939,6 +1012,11 @@ final class CarryDialogs {
             makeChild(ui);
         }));
         f.show();
+    }
+
+    private static String took(Clones.Child c) {
+        String b = c.part().isEmpty() ? "tất cả nhánh" : c.part().size() == 1 ? c.part().get(0) : c.part().size() + " nhánh";
+        return c.light() ? b + ", gói nhẹ" : b;
     }
 
     static boolean late(Clones.Child c) {

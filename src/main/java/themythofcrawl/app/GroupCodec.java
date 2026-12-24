@@ -35,6 +35,9 @@ public final class GroupCodec {
     public static final String OK_REQ = "ok.req";
     public static final String OK_RESP = "ok.resp";
 
+    /** V_16.16: see {@link ApiGroup#bare()}. */
+    public static final String BARE = "bare";
+
     /** At most so many replaced exchanges are kept per API. */
     public static final int MAX_VERSIONS = 30;
 
@@ -248,6 +251,9 @@ public final class GroupCodec {
         m.put("dup_pending", g.dupPending());
         m.put("dup_no", g.dupNo());
         m.put("hidden", g.hidden());
+        if (g.bare()) {
+            m.put(BARE, true);
+        }
         m.put("captured_at_branch", g.capturedAtBranch());
         m.put("tags", new ArrayList<>(g.tags()));
         m.put("seen_by", new ArrayList<>(g.seenBy()));
@@ -439,6 +445,7 @@ public final class GroupCodec {
         g.setDupPending(Json.bool(m, "dup_pending", false));
         g.setDupNo((int) Json.num(m, "dup_no", 1));
         g.setHidden(Json.bool(m, "hidden", false));
+        g.setBare(Json.bool(m, BARE, false));
         String capAt = Json.str(m, "captured_at_branch", null);
         if (capAt != null && !capAt.isBlank()) {
             g.setCapturedAtBranch(capAt);
