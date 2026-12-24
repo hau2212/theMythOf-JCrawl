@@ -109,6 +109,22 @@ public final class Marking {
         }, "gộp thành một API ở " + q.prefix());
     }
 
+    /** V_16.17: "GET /api/u/{id}/orders": the paths that match each of these are one API, all in one change. */
+    public SameApi.Edit templates(List<String> of) {
+        if (same.old()) {
+            int n = 0;
+            for (String pp : of) {
+                n += same.addPattern(pp.substring(0, pp.indexOf(' ')), pp.substring(pp.indexOf(' ') + 1));
+            }
+            return new SameApi.Edit(List.of(), List.of(), n);
+        }
+        return same.edit(now -> {
+            List<Rule> out = new ArrayList<>(now);
+            of.forEach(pp -> same.marksOf(pp).forEach(r -> ApiMarks.join(out, r)));
+            return out;
+        }, "gộp theo " + of.size() + " mẫu gợi ý");
+    }
+
     /** "These are not one variable": nothing is merged there, and it is not asked again. */
     public SameApi.Edit refuse(ApiMatch.Ask q) {
         Set<String> no = new TreeSet<>(q.values());

@@ -30,7 +30,7 @@ final class ListWorld implements AutoCloseable {
 
     /** Threads that read for a page, or write what was done on it. */
     private static final List<String> PAGES = List.of("JCrawl-list", "JCrawl-qa", "JCrawl-client", "JCrawl-overview", "JCrawl-export", "JCrawl-snapshot", "JCrawl-account", "JCrawl-dialog",
-            "JCrawl-project-edit");
+            "JCrawl-project-edit", "JCrawl-save", "JCrawl-odd", "JCrawl-merge", "JCrawl-export-read", "JCrawl-client-read");
 
     final FakeTracking t = new FakeTracking();
     Path dir;

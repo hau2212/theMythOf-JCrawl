@@ -70,7 +70,7 @@ final class OverviewPage {
     final EdgeCard steps, accounts, file, people, machines, lately;
     private final JButton load = Ui.secondaryBtn("Nạp file chuẩn...", t -> Icons.upload(t.fg), this::loadFile);
     private final JButton child = Ui.secondaryBtn("Tạo bản con...", t -> Icons.strategySwap(t.fg, 14), this::child);
-    private final JButton restore = Ui.secondaryBtn("Khôi phục...", t -> Icons.undo(t.fg, 14), () -> ProjectDialogs.backups(ui()));
+    private final JButton restore = Ui.secondaryBtn("Bản lưu...", t -> Icons.undo(t.fg, 14), () -> SavesDialog.open(ui()));
     private final LinkButton seen = new LinkButton("Đánh dấu đã xem", this::markSeen);
     private final CardStack stack = new CardStack();
     private final CardLayout cards = new CardLayout();
@@ -559,7 +559,7 @@ final class OverviewPage {
         }
         int odd = facts.data().conflicts().size();
         if (odd > 0) {
-            g.line("Ghi khác nhau", odd + " chỗ hai người ghi khác nhau", t -> t.warning, link("Chọn bản đúng...", () -> ProjectDialogs.backups(ui)));
+            g.line("Ghi khác nhau", odd + " chỗ hai người ghi khác nhau", t -> t.warning, link("Chọn bản đúng...", () -> OddDialog.open(ui)));
         }
         people.put(g);
     }

@@ -10,7 +10,6 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -28,14 +27,12 @@ import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
-import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
 
-import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.QaItem;
@@ -47,7 +44,6 @@ import themythofcrawl.project.ProjectStore;
 import themythofcrawl.project.ProjectSync;
 import themythofcrawl.project.ProjectWorkbook;
 import themythofcrawl.project.SheetDef;
-import themythofcrawl.project.SyncRecord;
 import themythofcrawl.ui.kit.ThemedTable;
 import themythofcrawl.ui.theme.Theme;
 
@@ -67,6 +63,10 @@ final class ProjectDialogs {
         dlg.setContentPane(root);
         dlg.setSize(new Dimension(Theme.current().scaled(w), Theme.current().scaled(h)));
         dlg.setLocationRelativeTo(ui.root());
+        if (body.getLayout() instanceof BorderLayout b && b.getLayoutComponent(BorderLayout.SOUTH) instanceof JPanel buttons) {
+            buttons.setBorder(BorderFactory.createCompoundBorder(new DialogFrame.TopLine(), BorderFactory.createEmptyBorder(Theme.SPACE_2, 0, 0, 0)));
+        }
+        WindowHabits.on(dlg, WindowHabits.name(title));
         return dlg;
     }
 
@@ -476,12 +476,17 @@ final class ProjectDialogs {
     }
 
     static void export(MainPanel ui) {
+        ui.background("export-read", ui.project::buildNow, d -> {      // V_16.17: a large project is read off the EDT
+            if (d == null) {
+                ui.info("Workspace này chưa lưu trên đĩa.");
+            } else {
+                export(ui, d);
+            }
+        });
+    }
+
+    private static void export(MainPanel ui, ProjectData d) {
         ProjectService ps = ui.project;
-        ProjectData d = ps.buildNow();
-        if (d == null) {
-            ui.info("Workspace này chưa lưu trên đĩa.");
-            return;
-        }
         String name = "BaoCao_" + ProjectStore.safe(ps.config().name) + "_" + LocalDateTime.now().format(STAMP) + ".xlsx";
         ExportForm form = exportForm(ui, d, false, name);
         JDialog[] ref = new JDialog[1];
@@ -562,8 +567,17 @@ final class ProjectDialogs {
 
     // ================================================================== Gửi khách hàng / Nhập phản hồi
     static void sendClient(MainPanel ui) {
+        ui.background("client-read", ui.project::buildNow, d -> {
+            if (d == null) {
+                ui.info("Workspace này chưa lưu trên đĩa.");
+            } else {
+                sendClient(ui, d);
+            }
+        });
+    }
+
+    private static void sendClient(MainPanel ui, ProjectData d) {
         ProjectService ps = ui.project;
-        ProjectData d = ps.buildNow();
         String name = "BaoCao_" + ProjectStore.safe(ps.config().name) + ".xlsx";
         ExportForm form = exportForm(ui, d, true, name);
         form.perAccount().setVisible(false);
@@ -574,14 +588,27 @@ final class ProjectDialogs {
                 Ui.accent("Tạo vòng gửi khách hàng", t -> Icons.send(t.accent.onSolid()), t -> t.accent, () -> {
                     List<String> letters = form.chosenLetters(ps, d);
                     List<SheetDef> sheets = form.chosenSheets();
+                    if (letters.isEmpty() || sheets.isEmpty()) {
+                        Ui.hint(form.file(), "Chọn ít nhất 1 tài khoản và 1 sheet");
+                        return;
+                    }
                     ref[0].dispose();
-                    try {
-                        ProjectWorkbook.Options o = new ProjectWorkbook.Options(letters, (String) form.profile().getSelectedItem(),
-                                form.images().isSelected(), form.px(), true, List.of(), null, ps.config().name);
-                        byte[] x = ProjectWorkbook.xlsx(d, sheets, o);
-                        String fn = form.file().getText().trim().isEmpty() ? name : form.file().getText().trim();
-                        ClientRound.Sent s = ClientRound.send(ps.store(), x, fn.endsWith(".xlsx") ? fn : fn + ".xlsx", ps.me(),
-                                Map.of("letters", letters, "profile", String.valueOf(form.profile().getSelectedItem())));
+                    ProjectWorkbook.Options o = new ProjectWorkbook.Options(letters, (String) form.profile().getSelectedItem(),
+                            form.images().isSelected(), form.px(), true, List.of(), null, ps.config().name);
+                    String want = form.file().getText().trim(), fn = want.isEmpty() ? name : want;
+                    ui.flash("Đang tạo file gửi khách...");
+                    ui.background("client-round", () -> {
+                        try {
+                            return ClientRound.send(ps.store(), ProjectWorkbook.xlsx(d, sheets, o), fn.endsWith(".xlsx") ? fn : fn + ".xlsx", ps.me(),
+                                    Map.of("letters", letters, "profile", o.profile()));
+                        } catch (IOException | RuntimeException e) {
+                            return e;
+                        }
+                    }, x -> {
+                        if (!(x instanceof ClientRound.Sent s)) {
+                            ui.info("Không tạo được: " + rootMessage((Exception) x));
+                            return;
+                        }
                         for (ProjectData.QaRef q : d.allQa()) {
                             if (q.local() && q.item().status() == QaItem.Status.OPEN && letters.contains(q.letter())) {
                                 ApiGroup g = ui.engine.groups().stream().filter(gg -> gg.gid() == q.gid()).findFirst().orElse(null);
@@ -596,9 +623,7 @@ final class ProjectDialogs {
                         if (locked) {
                             ui.flash("Đã khóa STT vì vừa gửi khách. Mở khóa ở Dự án > Đánh STT");
                         }
-                    } catch (IOException | RuntimeException e) {
-                        ui.info("Không tạo được: " + rootMessage(e));
-                    }
+                    });
                 })), BorderLayout.SOUTH);
         ref[0] = dialog(ui, "Gửi khách hàng", "Tạo vòng mới: bao-cao/khach-hang/vong-N_ngày/ có goc/ (giữ lại, không share) và chia-se/"
                 + " (share cho khách hàng). Q&A 'Mới' chuyển thành 'Đã gửi khách hàng'.", body, 820, 600);
@@ -615,7 +640,7 @@ final class ProjectDialogs {
                   3. Nên đặt ngày hết hạn cho link. Chỉ share file / thư mục chia-se, không share cả thư mục dự án.
                   4. Khách hàng mở link bằng Excel trên web, xem ảnh, ghi vào cột "Khách hàng trả lời", có thể dán ảnh.
 
-                Khách gửi lại qua mail thay vì sửa trên OneDrive? Excel > Hỏi đáp & Khách hàng > Vòng gửi khách > "Nhập file khách gửi lại..."
+                Khách gửi lại qua mail thay vì sửa trên OneDrive? Dự án > Khách hàng > "Chọn file khách gửi lại..."
                 (JCrawl tự nhận ra vòng nhờ mã ẩn trong file, kể cả khi khách đổi tên file).
 
                 JCrawl tự kiểm file mỗi phút: khi khách trả lời sẽ có thông báo "Khách hàng đã sửa vòng ..." và bảng
@@ -630,68 +655,6 @@ final class ProjectDialogs {
         body.add(Ui.flow(FlowLayout.RIGHT, Ui.button("Mở thư mục chia-se", Icons::folder, "", () -> Ui.open(ui, s.shared().getParent())),
                 Ui.secondaryBtn("Đóng", null, () -> ref[0].dispose())), BorderLayout.SOUTH);
         ref[0] = dialog(ui, "Đã tạo vòng gửi khách hàng", s.shared().toString(), body, 720, 420);
-        ref[0].setVisible(true);
-    }
-
-    /** V_11.6, no standard Excel: suggests "Cùng 1 API" patterns from the team's list; chosen ones sync to everyone. */
-    static void suggestMerges(MainPanel ui) {
-        ProjectData d = ui.project.data();
-        if (d == null) {
-            return;
-        }
-        List<String[]> apis = new ArrayList<>();
-        for (ProjectData.Row r : d.listRows()) {
-            apis.add(new String[] {r.method, r.path});
-        }
-        java.util.Set<String> already = new java.util.LinkedHashSet<>(ui.engine.pathPatterns());
-        List<themythofcrawl.excel.PatternSuggest.Suggestion> sug = themythofcrawl.excel.PatternSuggest.suggest(apis, 2, already);
-        if (sug.isEmpty()) {
-            ui.info("Không thấy API nào chỉ khác nhau ở 1 đoạn path. (Đã có " + already.size() + " mẫu Cùng 1 API.)");
-            return;
-        }
-        DefaultTableModel m = new DefaultTableModel(new Object[] {"Gộp", "Mẫu", "Số dòng", "Ví dụ"}, 0) {
-            @Override
-            public Class<?> getColumnClass(int c) {
-                return c == 0 ? Boolean.class : Object.class;
-            }
-
-            @Override
-            public boolean isCellEditable(int r, int c) {
-                return c == 0;
-            }
-        };
-        for (themythofcrawl.excel.PatternSuggest.Suggestion x : sug) {
-            m.addRow(new Object[] {false, x.line(), x.paths().size(), Text.shortPath(String.join(" · ", x.paths()), 140)});
-        }
-        javax.swing.JTable t = new javax.swing.JTable(m);
-        Ui.widths(t, 46, 300, 70, 520);
-        JDialog[] ref = new JDialog[1];
-        JPanel body = new JPanel(new BorderLayout(0, Theme.SPACE_2));
-        body.add(MainPanel.scroll(t), BorderLayout.CENTER);
-        body.add(Ui.flow(FlowLayout.RIGHT, Ui.muted("Chỉ chọn khi đoạn {id} thật sự là ID (tên người, mã...). Mẫu được gửi cho cả nhóm."),
-                Ui.secondaryBtn("Đóng", null, () -> ref[0].dispose()),
-                Ui.accent("Gộp các mẫu đã chọn", t2 -> Icons.check(t2.accent.onSolid()), t2 -> t2.accent, () -> {
-                    List<themythofcrawl.excel.PatternSuggest.Suggestion> take = new ArrayList<>();
-                    for (int i = 0; i < sug.size(); i++) {
-                        if (Boolean.TRUE.equals(m.getValueAt(i, 0))) {
-                            take.add(sug.get(i));
-                        }
-                    }
-                    ref[0].dispose();
-                    ui.background("merge-suggested", () -> {
-                        int moved = 0;
-                        for (themythofcrawl.excel.PatternSuggest.Suggestion x : take) {
-                            moved += ui.engine.addPathPattern(x.method(), x.pattern());
-                        }
-                        return moved;
-                    }, moved -> {
-                        ui.project.syncSoon();
-                        ui.tick(true);
-                        ui.flash("Đã thêm " + take.size() + " mẫu Cùng 1 API (gộp " + moved + " API ở máy này; nhóm nhận ở lần đồng bộ tới)");
-                    });
-                })), BorderLayout.SOUTH);
-        ref[0] = dialog(ui, "Gợi ý gộp API", "Không có Excel chuẩn: các API chỉ khác 1 đoạn path có thể là 1 API với ID dạng chữ.",
-                body, 980, 520);
         ref[0].setVisible(true);
     }
 
@@ -712,249 +675,6 @@ final class ProjectDialogs {
             }
         }
         return false;
-    }
-
-    // ================================================================== Sao lưu & xung đột
-    static void backups(MainPanel ui) {
-        ProjectService ps = ui.project;
-        ProjectStore store = ps.store();
-        JTabbedPane tabs = new JTabbedPane();
-        // bản lưu
-        DefaultListModel<ProjectStore.Snapshot> lm = new DefaultListModel<>();
-        Runnable reload = () -> {
-            lm.clear();
-            for (ProjectStore.Snapshot s : store.snapshots()) {
-                lm.addElement(s);
-            }
-        };
-        reload.run();
-        JList<ProjectStore.Snapshot> list = new JList<>(lm);
-        list.setCellRenderer(new javax.swing.DefaultListCellRenderer() {
-            @Override
-            public java.awt.Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
-                super.getListCellRendererComponent(l, v, i, s, f);
-                if (v instanceof ProjectStore.Snapshot sn) {
-                    setText(sn.label() + " · " + sn.file().getFileName());
-                }
-                return this;
-            }
-        });
-        JPanel snap = new JPanel(new BorderLayout(0, 4));
-        snap.add(Ui.muted("Tự lưu mỗi giờ (giữ 7 ngày) và mỗi ngày (giữ 30 ngày) trong sao-luu/ của thư mục dự án (OneDrive của bạn)."),
-                BorderLayout.NORTH);
-        snap.add(new JScrollPane(list), BorderLayout.CENTER);
-        snap.add(Ui.flow(FlowLayout.LEFT,
-                Ui.button("Sao lưu ngay", Icons::save, "Lưu toàn bộ dữ liệu nhóm hiện có", () -> {
-                    store.snapshot(true);
-                    reload.run();
-                    ui.flash("Đã sao lưu");
-                }),
-                Ui.button("So sánh & khôi phục...", Icons::compare, "Xem khác biệt với bản lưu, chọn mục để lấy lại", () -> {
-                    ProjectStore.Snapshot s = list.getSelectedValue();
-                    if (s == null) {
-                        Ui.hint(list, "Chọn 1 bản lưu");
-                        return;
-                    }
-                    restoreFrom(ui, s);
-                }),
-                Ui.button("Mở thư mục sao lưu", Icons::folder, "", () -> Ui.open(ui, store.folder("sao-luu")))), BorderLayout.SOUTH);
-        tabs.addTab("Bản lưu", snap);
-
-        // Google Sheet
-        JTextArea info = new JTextArea("""
-                Google Sheet là bảng làm việc chung; dữ liệu gốc luôn còn trên máy mỗi người (Excel của tôi + sao-luu/).
-
-                Mất Sheet / ai đó xóa sheet, cột, dòng / Sheet hỏng:
-                  - Tạo Google Sheet mới + dán lại Apps Script (Làm chung > PIC > Google Sheet), dán link mới,
-                  - rồi bấm "Dựng lại Google Sheet từ máy này": mọi dữ liệu nhóm máy này có được gửi lên lại, các sheet được vẽ lại.
-                  - Gửi mã mời mới cho thành viên (link đổi).
-                Sửa sai hàng loạt trên Sheet: tab Bản lưu > So sánh & khôi phục.
-                "Dọn dữ liệu" gộp các dòng cũ trong sheet ẩn _data (Sheet nhẹ hơn), không mất gì.
-                """);
-        info.setEditable(false);
-        info.setLineWrap(true);
-        info.setWrapStyleWord(true);
-        JPanel gs = new JPanel(new BorderLayout(0, 4));
-        gs.add(new JScrollPane(info), BorderLayout.CENTER);
-        gs.add(Ui.flow(FlowLayout.LEFT,
-                Ui.button("Dựng lại Google Sheet từ máy này", Icons::refresh, "Gửi lại toàn bộ dữ liệu nhóm máy này đang giữ", () -> {
-                    if (!ps.canManage()) {
-                        ui.info("Chỉ PIC / PIC phụ.");
-                        return;
-                    }
-                    background(ui, "Đang dựng lại Google Sheet...", () -> ps.sync().rebuildSheet() + " bản ghi đã gửi lại");
-                }),
-                Ui.button("Dọn dữ liệu Sheet", Icons::clean, "Gộp dòng cũ trong _data", () -> {
-                    if (!ps.canManage()) {
-                        ui.info("Chỉ PIC / PIC phụ.");
-                        return;
-                    }
-                    background(ui, "Đang dọn...", () -> {
-                        new themythofcrawl.project.SheetHub(ps.config().sheetUrl, ps.config().sheetPass).compact();
-                        return "Đã dọn dữ liệu Sheet";
-                    });
-                })), BorderLayout.SOUTH);
-        tabs.addTab("Google Sheet", gs);
-
-        // Xung đột
-        tabs.addTab("Xung đột", conflictsPanel(ui));
-        JDialog[] ref = new JDialog[1];
-        JPanel body = new JPanel(new BorderLayout(0, Theme.SPACE_2));
-        body.add(tabs, BorderLayout.CENTER);
-        body.add(Ui.flow(FlowLayout.RIGHT, Ui.secondaryBtn("Đóng", null, () -> ref[0].dispose())), BorderLayout.SOUTH);
-        ref[0] = dialog(ui, "Sao lưu & khôi phục", "Mất một bên thì lấy bên còn lại làm tiếp: Google Sheet và Excel / bản lưu trên OneDrive"
-                + " của từng người.", body, 880, 560);
-        ref[0].setVisible(true);
-    }
-
-    interface Job {
-        String run() throws Exception;
-    }
-
-    static void background(MainPanel ui, String busy, Job job) {
-        ui.flash(busy);
-        new SwingWorker<String, Void>() {
-            @Override
-            protected String doInBackground() throws Exception {
-                return job.run();
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    ui.flash(get());
-                } catch (Exception e) {
-                    ui.info("Không làm được: " + rootMessage(e));
-                }
-            }
-        }.execute();
-    }
-
-    private static void restoreFrom(MainPanel ui, ProjectStore.Snapshot s) {
-        ProjectService ps = ui.project;
-        Map<String, SyncRecord> old;
-        try {
-            old = ProjectStore.readSnapshot(s.file());
-        } catch (IOException e) {
-            ui.info("Không đọc được bản lưu: " + e.getMessage());
-            return;
-        }
-        Map<String, SyncRecord> cur = ps.store().records();
-        List<SyncRecord> diffs = new ArrayList<>();
-        for (SyncRecord r : old.values()) {
-            String type = r.type();
-            if (!(SyncRecord.MARK.equals(type) || SyncRecord.NOTE.equals(type) || SyncRecord.QANS.equals(type) || SyncRecord.PROJECT.equals(type))) {
-                continue;
-            }
-            SyncRecord c = cur.get(r.id());
-            if (c == null || !c.sameContent(r)) {
-                diffs.add(r);
-            }
-        }
-        if (diffs.isEmpty()) {
-            ui.info("Không có khác biệt (đặt tay, ghi chú, câu trả lời, cài đặt dự án) so với bản lưu này.");
-            return;
-        }
-        DefaultTableModel m = new DefaultTableModel(new Object[] {"Lấy lại", "Mục", "Trong bản lưu", "Hiện tại"}, 0) {
-            @Override
-            public Class<?> getColumnClass(int c) {
-                return c == 0 ? Boolean.class : Object.class;
-            }
-
-            @Override
-            public boolean isCellEditable(int r, int c) {
-                return c == 0;
-            }
-        };
-        for (SyncRecord r : diffs) {
-            SyncRecord c = cur.get(r.id());
-            m.addRow(new Object[] {true, r.id(), Text.shortPath(Json.write(new LinkedHashMap<>(r.data())), 120),
-                c == null ? "(không còn)" : Text.shortPath(Json.write(new LinkedHashMap<>(c.data())), 120)});
-        }
-        javax.swing.JTable t = new javax.swing.JTable(m);
-        Ui.widths(t, 60, 220, 300, 300);
-        JDialog[] ref = new JDialog[1];
-        JPanel body = new JPanel(new BorderLayout(0, Theme.SPACE_2));
-        body.add(MainPanel.scroll(t), BorderLayout.CENTER);
-        body.add(Ui.flow(FlowLayout.RIGHT, Ui.secondaryBtn("Đóng", null, () -> ref[0].dispose()),
-                Ui.accent("Khôi phục mục đã chọn", t2 -> Icons.undo(t2.accent.onSolid()), t2 -> t2.accent, () -> {
-                    List<SyncRecord> chosen = new ArrayList<>();
-                    for (int i = 0; i < diffs.size(); i++) {
-                        if (Boolean.TRUE.equals(m.getValueAt(i, 0))) {
-                            chosen.add(diffs.get(i));
-                        }
-                    }
-                    int n = ps.sync().restore(chosen);
-                    ps.store().saveRecords();
-                    ps.syncSoon();
-                    ui.flash("Đã khôi phục " + n + " mục (gửi lên Sheet ở lần đồng bộ tới)");
-                    ref[0].dispose();
-                })), BorderLayout.SOUTH);
-        ref[0] = dialog(ui, "So sánh & khôi phục", s.label(), body, 980, 520);
-        ref[0].setVisible(true);
-    }
-
-    private static JPanel conflictsPanel(MainPanel ui) {
-        ProjectService ps = ui.project;
-        DefaultTableModel m = new DefaultTableModel(new Object[] {"Mục", "Người A", "Giá trị A", "Người B", "Giá trị B"}, 0) {
-            @Override
-            public boolean isCellEditable(int r, int c) {
-                return false;
-            }
-        };
-        javax.swing.JTable t = new javax.swing.JTable(m);
-        Ui.widths(t, 220, 100, 230, 100, 230);
-        List<SyncRecord> list = new ArrayList<>();
-        Runnable fill = () -> {
-            list.clear();
-            m.setRowCount(0);
-            ProjectData d = ps.data();
-            if (d == null) {
-                return;
-            }
-            for (SyncRecord c : d.conflicts()) {
-                list.add(c);
-                m.addRow(new Object[] {c.str("target"), c.str("theirsBy"), c.str("theirs"), c.str("mineBy"), c.str("mine")});
-            }
-        };
-        fill.run();
-        java.util.function.Consumer<Boolean> pick = keepFirst -> {
-            int i = t.getSelectedRow();
-            if (i < 0) {
-                Ui.hint(t, "Chọn 1 xung đột");
-                return;
-            }
-            if (!ps.canManage()) {
-                ui.info("Chỉ PIC / PIC phụ chọn bên giữ lại.");
-                return;
-            }
-            SyncRecord c = list.get(i);
-            String target = c.str("target");
-            String json = keepFirst ? c.str("theirs") : c.str("mine");
-            Map<String, Object> data;
-            try {
-                data = Json.parseObject(json);
-            } catch (RuntimeException e) {
-                data = Map.of();
-            }
-            SyncRecord cur = ps.store().record(target);
-            ps.store().putLocal(SyncRecord.of(target, cur == null ? ps.me() : cur.owner(), cur == null ? "" : cur.account(), data, ps.me()));
-            ps.store().putLocal(new SyncRecord(c.id(), SyncRecord.CONFLICT, c.owner(), c.account(), c.data(), System.currentTimeMillis(), ps.me(),
-                    true, 0L));
-            ps.store().saveRecords();
-            ps.syncSoon();
-            ui.flash("Đã chọn giá trị của " + (keepFirst ? c.str("theirsBy") : c.str("mineBy")));
-            m.removeRow(i);
-            list.remove(i);
-        };
-        JPanel p = new JPanel(new BorderLayout(0, 4));
-        p.add(Ui.muted("Hai người ghi khác nhau cùng một ô (đặt tay, ghi chú, câu trả lời). PIC / PIC phụ chọn giá trị giữ lại."),
-                BorderLayout.NORTH);
-        p.add(MainPanel.scroll(t), BorderLayout.CENTER);
-        p.add(Ui.flow(FlowLayout.LEFT, Ui.button("Giữ giá trị người A", Icons::check, "", () -> pick.accept(true)),
-                Ui.button("Giữ giá trị người B", Icons::check, "", () -> pick.accept(false)),
-                Ui.button("Tải lại", Icons::refresh, "", fill)), BorderLayout.SOUTH);
-        return p;
     }
 
     /** An existing web account with a similar name / other name, or null. */

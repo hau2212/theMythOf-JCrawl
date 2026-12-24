@@ -105,6 +105,7 @@ final class ClientDialogs {
         f.add(SidePane.titled("Khách viết", SidePane.text(l.answer(), t -> t.baseFont, null)), Theme.SPACE_3);
         SidePane.Area reply = new SidePane.Area(4);
         reply.getAccessibleContext().setAccessibleName("Trả lời khách");
+        WindowHabits.draft(reply, "again:" + l.id());
         f.add(SidePane.titled("Trả lời khách, hỏi lại cho rõ", reply.box()), 0);
         JButton go = Ui.solidPrimary("Đưa vào vòng sau", t -> Icons.check(t.accent.onSolid()), () -> {
             if (reply.getText().isBlank()) {
@@ -112,6 +113,7 @@ final class ClientDialogs {
                 reply.requestFocusInWindow();
                 return;
             }
+            WindowHabits.saved("again:" + l.id());
             f.close();
             done.accept(reply.getText());
         });

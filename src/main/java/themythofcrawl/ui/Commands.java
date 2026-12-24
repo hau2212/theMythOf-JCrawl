@@ -192,7 +192,7 @@ final class Commands {
     static final Map<String, String> OLD = Map.ofEntries(Map.entry("Danh sách API", "Sổ dự án Excel chuẩn Độ phủ"), Map.entry("Đọc lại dữ liệu nhóm", "Làm mới Sổ dự án"),
             Map.entry("Cột...", "Cột của Sổ dự án"), Map.entry("Chọn sheet của báo cáo...", "Sổ dự án chọn sheet"), Map.entry("Chọn cột, đổi tên cột...", "Cột của báo cáo mẫu cột"),
             Map.entry("Thêm tài khoản...", "Tài khoản tiếp theo thêm tài khoản con"), Map.entry("Danh sách tài khoản web...", "Tên tài khoản web gộp tách tài khoản cha con"),
-            Map.entry("Xem API của người khác...", "xem cua dong doi"), Map.entry("Khôi phục...", "Sao lưu khôi phục"), Map.entry("Nạp file chuẩn...", "Nạp Excel chỉ bắt API có trong file"),
+            Map.entry("Xem API của người khác...", "xem cua dong doi"), Map.entry("Bản lưu...", "Sao lưu khôi phục"), Map.entry("Nạp file chuẩn...", "Nạp Excel chỉ bắt API có trong file"),
             Map.entry("Cách ghép path...", "Placeholder kiểm thử khớp"), Map.entry("Gửi API trong file chưa gửi...", "Gửi các API đã bắt trong danh sách"),
             Map.entry("Đếm lại số lần gặp từ 0...", "Đặt lại bộ đếm lượt gặp"), Map.entry("Lấy danh sách này làm file chuẩn", "Lấy danh sách hiện tại làm Excel chuẩn"),
             Map.entry("Xuất hỏi đáp nội bộ...", "Xuất Q&A"), Map.entry("Mở thư mục báo cáo", "Mở thư mục báo cáo"), Map.entry("Vòng mới...", "Gửi khách hàng"),

@@ -33,6 +33,7 @@ final class ReportIssueDialog {
         text.setLineWrap(true);
         text.setWrapStyleWord(true);
         text.putClientProperty("JTextField.placeholderText", "Bạn bấm gì, mong đợi gì, thấy gì?");
+        WindowHabits.draft(text, "report");
         JPanel root = new JPanel(new BorderLayout(0, Theme.SPACE_2));
         root.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2));
         root.add(Ui.dialogHeader("Báo lỗi", "Ghi lại vấn đề bằng lời của bạn. Nơi xảy ra (" + where
@@ -54,12 +55,13 @@ final class ReportIssueDialog {
                                 .append(e.ms() > 0 ? " (" + e.ms() + " ms)" : "").append('\n');
                     }
                     ActivityLog.add(ActivityLog.Kind.REPORT, "[" + kind.getSelectedItem() + "] " + text.getText().trim(), ctx.toString());
+                    WindowHabits.saved("report");
                     Ui.hint(text, "Đã lưu vào Nhật ký");
                     dlg.dispose();
                 })), BorderLayout.SOUTH);
         dlg.setContentPane(root);
         dlg.setSize(new Dimension(Theme.current().scaled(620), Theme.current().scaled(380)));
         dlg.setLocationRelativeTo(Ui.ownerWindow(owner));
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, "report");
     }
 }

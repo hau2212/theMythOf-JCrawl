@@ -70,7 +70,7 @@ final class TeamCollabDialog {
         dlg.setSize(new Dimension(940, 640));
         dlg.setLocationRelativeTo(owner);
         Ui.fastScroll(dlg.getContentPane());
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, "collab");
     }
 
     static JPanel buildPanel(Component parent, Engine engine, int initialTab, Runnable onChanged, Runnable onClose) {

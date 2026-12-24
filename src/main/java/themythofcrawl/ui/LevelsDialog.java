@@ -139,6 +139,6 @@ final class LevelsDialog {
         Theme.track(d);
         d.setSize(new Dimension(560, 460));
         d.setLocationRelativeTo(owner);
-        d.setVisible(true);
+        WindowHabits.show(d, "levels");
     }
 }

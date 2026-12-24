@@ -260,7 +260,7 @@ final class NodeEditorDialog {
         d.setMinimumSize(new Dimension(640, 440));
         d.setLocationRelativeTo(owner);
         SwingUtilities.invokeLater(nameField::requestFocusInWindow);
-        d.setVisible(true);
+        WindowHabits.show(d, "node-add");
         return out[0];
     }
 
@@ -384,7 +384,7 @@ final class NodeEditorDialog {
         d.pack();
         d.setMinimumSize(new Dimension(640, 360));
         d.setLocationRelativeTo(owner);
-        d.setVisible(true);
+        WindowHabits.show(d, "node-edit");
         return out[0];
     }
 

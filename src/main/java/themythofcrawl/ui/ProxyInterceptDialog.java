@@ -192,7 +192,7 @@ public final class ProxyInterceptDialog {
 
         activeFloating = new FloatingRef(new WeakReference<>(ui), new WeakReference<>(dlg), view.refresh());
         Ui.fastScroll(dlg.getContentPane());
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, null);
     }
 
     /** Closes any open floating window owned by {@code ui} (called on {@link MainPanel#dispose()}). */

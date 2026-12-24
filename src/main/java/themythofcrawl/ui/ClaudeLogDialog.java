@@ -217,6 +217,6 @@ final class ClaudeLogDialog {
         dlg.setContentPane(root);
         dlg.setSize(new Dimension(Theme.current().scaled(900), Theme.current().scaled(640)));
         dlg.setLocationRelativeTo(Ui.ownerWindow(owner));
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, "log");
     }
 }

@@ -396,7 +396,8 @@ public final class ProjectStore {
         return m;
     }
 
-    public record Snapshot(Path file, String label, long at) {
+    /** {@code kind}: "Theo giờ", "Theo ngày", "Lưu tay". */
+    public record Snapshot(Path file, String kind, long at) {
     }
 
     public List<Snapshot> snapshots() {
@@ -409,8 +410,8 @@ public final class ProjectStore {
             for (Path p : s) {
                 long t = Files.getLastModifiedTime(p).toMillis();
                 String n = p.getFileName().toString();
-                String kind = n.startsWith("ngay-") ? "Theo ngày" : n.startsWith("tay-") ? "Sao lưu tay" : "Theo giờ";
-                out.add(new Snapshot(p, kind + " · " + TS.format(Instant.ofEpochMilli(t)), t));
+                String kind = n.startsWith("ngay-") ? "Theo ngày" : n.startsWith("tay-") ? "Lưu tay" : "Theo giờ";
+                out.add(new Snapshot(p, kind, t));
             }
         } catch (IOException ignored) {
             // none

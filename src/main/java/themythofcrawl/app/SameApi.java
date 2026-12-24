@@ -1048,7 +1048,7 @@ public final class SameApi {
     }
 
     /** One mark per variable of the pattern, with the values seen there: a value nobody has seen is asked about. */
-    private List<ApiMatch.Rule> marksOf(String pattern) {
+    List<ApiMatch.Rule> marksOf(String pattern) {
         String tpl = pattern.substring(pattern.indexOf(' ') + 1);
         String[] want = Text.stripQuery(tpl).split("/", -1);
         List<String[]> paths = new ArrayList<>();

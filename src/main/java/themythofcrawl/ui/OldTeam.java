@@ -24,6 +24,7 @@ final class OldTeam {
             window.getContentPane().add(board);
             window.setSize(1100, 720);
             window.setLocationRelativeTo(ui.root());
+            WindowHabits.on(window, "old-team");
         }
         window.setVisible(true);
         window.toFront();

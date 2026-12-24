@@ -259,6 +259,7 @@ public final class MainPanel {
         this.host = host;
         this.projectId = projectId;
         this.uiPrefs = UiPrefs.resolve(workspaces, engine);
+        WindowHabits.sizes(uiPrefs::get, uiPrefs::set);
         Ask.folder(() -> uiPrefs.get("tmoc.folder"), x -> uiPrefs.set("tmoc.folder", x));
         UiPrefs.applyStartup(this.uiPrefs);
         TreeColumns.load(this.uiPrefs);
@@ -772,6 +773,7 @@ public final class MainPanel {
             policyLedgerListener = null;
         }
         DialogFrame.closeFor(this);
+        WindowHabits.closeAll();
         ProxyInterceptDialog.closeFor(this);
         synchronized (BY_ENGINE) {
             var ref = BY_ENGINE.get(engine);

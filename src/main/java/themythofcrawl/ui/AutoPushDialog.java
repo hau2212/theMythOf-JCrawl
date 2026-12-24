@@ -1,7 +1,5 @@
 package themythofcrawl.ui;
 
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -9,22 +7,18 @@ import java.util.function.Predicate;
 
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
-import javax.swing.JDialog;
 import javax.swing.JOptionPane;
-import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
-import javax.swing.SwingWorker;
 
 import themythofcrawl.core.HttpBytes;
 import themythofcrawl.core.Text;
 import themythofcrawl.server.AutoPush;
 import themythofcrawl.server.ElasticPush;
-import themythofcrawl.ui.theme.Theme;
 
 /** V_14.10 settings of "Tự đẩy lên server": the switch, the rules, the Elastic connection (as in Logger++). */
 final class AutoPushDialog {
@@ -36,12 +30,12 @@ final class AutoPushDialog {
         AutoPush.Settings s = svc.settings();
         ElasticPush.Config e = svc.elastic();
 
-        JCheckBox enabled = new JCheckBox("Bật tự đẩy lên server (request vừa xảy ra trên Proxy, không gửi lại)", s.enabled());
+        JCheckBox enabled = new JCheckBox("Tự đẩy lên server", s.enabled());
         JCheckBox scope = new JCheckBox("Chỉ host trong Burp Scope", s.burpScopeOnly());
         JTextArea hosts = area(s.hosts());
         JTextArea excludes = area(s.excludes());
         JTextArea paths = area(s.paths());
-        JCheckBox excel = new JCheckBox("Chỉ API có trong file Excel", s.excelOnly());
+        JCheckBox excel = new JCheckBox("Chỉ API có trong file chuẩn", s.excelOnly());
         JComboBox<String> notInExcel = choices(s.notInExcel());
         JComboBox<String> status = new JComboBox<>();
         for (AutoPush.StatusRule r : AutoPush.StatusRule.values()) {
@@ -62,42 +56,37 @@ final class AutoPushDialog {
         JTextField user = new JTextField(e.username(), 18);
         JTextField keyId = new JTextField(e.apiKeyId(), 18);
         JPasswordField pass = new JPasswordField(24);
-        JCheckBox sessionOnly = new JCheckBox("Chỉ giữ mật khẩu trong phiên này", svc.secret.sessionOnly());
+        JCheckBox sessionOnly = new JCheckBox("Chỉ giữ mật khẩu đến khi tắt Burp", svc.secret.sessionOnly());
         JTextField proxy = new JTextField(e.proxy().isEmpty() ? ui.tracking.config().proxy() : e.proxy(), 20);
 
         TrackingDialog.Form f = new TrackingDialog.Form();
         f.section("Công tắc");
-        f.row("", enabled, "Mặc định tắt. Bật: request bạn bấm trên trình duyệt (đi qua Proxy) khớp điều kiện dưới đây được JCrawl ghi "
-                + "thẳng lên server (Elastic của round " + ui.tracking.config().round() + "), đúng response gốc. Không gửi lại, không đổi request.");
+        f.row("", enabled, "Request bạn bấm trên trình duyệt mà khớp điều kiện dưới đây thì JCrawl ghi luôn lên round " + ui.tracking.config().round()
+                + ", đúng bản vừa xảy ra. Không gửi lại tới trang web, không đổi request.");
         f.section("Điều kiện");
         f.row("", scope, null);
-        f.row("Chỉ host", new JScrollPane(hosts), "Mỗi dòng 1 host: *.shop.vn, api.x.com:8443. Trống = mọi host");
-        f.row("Path", new JScrollPane(paths), "Mỗi dòng 1 mẫu: /api/* (1 cấp), /admin/** (mọi cấp), /orders. Trống = mọi path");
-        f.row("Trừ", new JScrollPane(excludes), "Host hoặc path không bao giờ đẩy");
+        f.row("Chỉ host", new JScrollPane(hosts), "Mỗi dòng một host, ví dụ *.shop.example hoặc api.shop.example:8443. Để trống là mọi host.");
+        f.row("Path", new JScrollPane(paths), "Mỗi dòng một mẫu: /api/* là một cấp, /admin/** là mọi cấp. Để trống là mọi path.");
+        f.row("Trừ", new JScrollPane(excludes), "Host hoặc path không bao giờ đẩy.");
         f.row("", excel, null);
-        f.row("API không có trong Excel", notInExcel, "Khi bật \"Chỉ API có trong file Excel\"");
-        f.row("Status được đẩy", status, null);
-        f.row("Method", methods, "Ví dụ: POST, PUT, DELETE. Trống = mọi method");
+        f.row("API ngoài file chuẩn", notInExcel, "Dùng khi đã chọn Chỉ API có trong file chuẩn.");
+        f.row("Mã trả về", status, null);
+        f.row("Method", methods, "Ví dụ POST, PUT, DELETE. Để trống là mọi method.");
         f.row("", skipStatic, null);
-        f.row("API trùng", dup, "Trùng = server đã có API này / JCrawl đã đẩy / cùng dòng Excel. Hỏi tôi: request vẫn đi bình thường, "
-                + "dòng vào danh sách \"Chờ đẩy\" ở tab Server để bạn bấm Đẩy / Bỏ. Bản y hệt đã đẩy thì không bao giờ đẩy lại.");
+        f.row("API trùng", dup, "Trùng là server đã có API này, JCrawl đã đẩy, hoặc cùng một dòng của file chuẩn. Chọn Hỏi tôi thì request vẫn đi bình thường, "
+                + "còn dòng đó chờ bạn ở trang Dự án > Đẩy lên server. Bản y hệt đã đẩy thì không đẩy lại.");
         f.row("", capturing, null);
-        f.section("Kết nối Elastic (giống ô Elastic Exporter của Logger++)");
+        f.section("Kết nối Elastic, giống ô Elastic Exporter của Logger++");
         f.row("Giao thức", proto, null);
-        f.row("Địa chỉ", host, "Vd elastic.example.com");
-        f.row("Port", port, null);
+        f.row("Địa chỉ", host, "Ví dụ elastic.example.com.");
+        f.row("Cổng", port, null);
         f.row("Đăng nhập", auth, null);
-        f.row("Username", user, "Basic: vd an01");
-        f.row("API key ID", keyId, "Chỉ khi dùng API key");
-        f.row("Mật khẩu / API key", pass, svc.secret.present() ? "Đang có (để trống = giữ nguyên)" : "Chưa có");
+        f.row("Tên đăng nhập", user, "Dùng khi đăng nhập kiểu Basic, ví dụ an01.");
+        f.row("Mã API key", keyId, "Dùng khi đăng nhập bằng API key.");
+        f.row("Mật khẩu hoặc API key", pass, svc.secret.present() ? "Đang có, để trống là giữ nguyên." : "Chưa có.");
         f.row("", sessionOnly, null);
-        f.row("Proxy", proxy, "Ví dụ 10.0.0.10:8080 (proxy công ty). Trống = đi thẳng");
-        f.row("Index", new javax.swing.JLabel(svc.index().isEmpty() ? "(chưa có round)" : svc.index() + " (= round, đổi ở Cài đặt server)"), null);
-        JTextArea result = new JTextArea(2, 60);
-        result.setEditable(false);
-        result.setLineWrap(true);
-        result.setOpaque(false);
-        f.row("", result, null);
+        f.row("Proxy", proxy, "Proxy của công ty, ví dụ 10.0.0.10:8080. Để trống là đi thẳng.");
+        f.row("Index", new javax.swing.JLabel(svc.index().isEmpty() ? "Chưa có round" : svc.index()), "Là số round, đổi ở Server theo dõi.");
         f.end();
 
         Runnable save = () -> {
@@ -114,40 +103,18 @@ final class AutoPushDialog {
             }
             pass.setText("");
         };
-        JDialog[] ref = new JDialog[1];
-        JPanel body = new JPanel(new BorderLayout(0, Theme.SPACE_2));
-        JScrollPane sp = new JScrollPane(f.panel);
-        sp.getVerticalScrollBar().setUnitIncrement(16);
-        body.add(sp, BorderLayout.CENTER);
-        body.add(Ui.flow(FlowLayout.RIGHT,
-                Ui.secondaryBtn("Kiểm tra kết nối", null, () -> {
-                    save.run();
-                    result.setText("Đang kiểm tra...");
-                    new SwingWorker<String, Void>() {
-                        @Override
-                        protected String doInBackground() {
-                            return svc.check();
-                        }
-
-                        @Override
-                        protected void done() {
-                            try {
-                                result.setText(get());
-                            } catch (Exception ex) {
-                                result.setText("Lỗi: " + ex.getMessage());
-                            }
-                        }
-                    }.execute();
-                }),
-                Ui.secondaryBtn("Hủy", null, () -> ref[0].dispose()),
-                Ui.accent("Lưu", t -> Icons.check(t.accent.onSolid()), t -> t.accent, () -> {
-                    save.run();
-                    ui.flash(svc.statusLine());
-                    ref[0].dispose();
-                })), BorderLayout.SOUTH);
-        ref[0] = ProjectDialogs.dialog(ui, "Tự đẩy lên server", "Ghi request vừa xảy ra lên server theo dõi, không gửi lại, không đổi request",
-                body, 860, 800);
-        ref[0].setVisible(true);
+        DialogFrame d = new DialogFrame(ui, "Tự đẩy lên server", "Ghi request vừa xảy ra lên server theo dõi, không gửi lại tới trang web.", 780);
+        d.add(f.panel, 0);
+        d.left(Ui.button("Kiểm tra kết nối", Icons::refresh, "Lưu rồi thử nối, chỉ đọc, không ghi gì", () -> {
+            save.run();
+            d.work("Đang kiểm tra...", svc::check, x -> d.say(x, null));
+        }));
+        d.right(d.closeButton("Hủy"), Ui.solidPrimary("Lưu", t -> Icons.check(t.accent.onSolid()), () -> {
+            save.run();
+            ui.flash(svc.statusLine());
+            d.close();
+        }));
+        d.show();
     }
 
     /**

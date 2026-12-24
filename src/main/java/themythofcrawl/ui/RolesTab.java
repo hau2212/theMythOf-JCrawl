@@ -951,7 +951,7 @@ final class RolesTab {
         dlg.setContentPane(body);
         dlg.setSize(860, 440);
         dlg.setLocationRelativeTo(panel);
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, "roles-take");
     }
 
     private void replaceOrAddRule(HeaderRule incoming) {
@@ -1183,7 +1183,7 @@ final class RolesTab {
         dlg.setContentPane(body);
         dlg.setSize(760, 400);
         dlg.setLocationRelativeTo(panel);
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, "roles-check");
     }
 
     private void compareRolesDialog() {
@@ -1295,7 +1295,7 @@ final class RolesTab {
         dlg.setContentPane(body);
         dlg.setSize(800, 420);
         dlg.setLocationRelativeTo(panel);
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, "roles-compare");
     }
 
     private static Map<String, HeaderRule> indexRules(Role r) {

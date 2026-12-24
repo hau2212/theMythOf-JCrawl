@@ -180,7 +180,7 @@ public final class RequestComposerDialog {
         dlg.setSize(UiPrefs.composerSize(prefs));
         dlg.setLocationRelativeTo(owner);
         Ui.fastScroll(dlg.getContentPane());
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, null);
     }
 
     /** Builds the headless-safe Composer view panel. */

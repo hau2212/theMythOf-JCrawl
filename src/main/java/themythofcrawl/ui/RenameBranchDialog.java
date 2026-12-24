@@ -240,7 +240,7 @@ final class RenameBranchDialog {
         dlg.setLocationRelativeTo(ui.root());
         leaf.selectAll();
         leaf.requestFocusInWindow();
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, null);
         return chosen[0];
     }
 }

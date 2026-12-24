@@ -125,7 +125,7 @@ public final class ActionWorkbenchDialog {
         dlg.setSize(new Dimension(1120, 730));
         dlg.setLocationRelativeTo(owner);
         Ui.fastScroll(dlg.getContentPane());
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, "workbench");
     }
 
     /** Builds the streamlined 5-tab Workbench panel (also reusable for headless tests &amp; previews). */

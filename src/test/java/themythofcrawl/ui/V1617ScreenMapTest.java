@@ -21,7 +21,7 @@ class V1617ScreenMapTest {
         {"Sổ dự án", "Danh sách API", ""}, {"Cột của Sổ dự án", "Cột...", "Danh sách API"}, {"Làm mới", "Đọc lại dữ liệu nhóm", "Danh sách API > Thao tác"},
         {"Sổ dự án, chọn sheet", "Chọn sheet của báo cáo...", "Xuất file > Sửa sheet và cột"}, {"Cột của báo cáo", "Chọn cột, đổi tên cột...", "Xuất file > Sửa sheet và cột"},
         {"Làm chung", "Làm chung...", "Tổng quan"}, {"Tài khoản tiếp theo", "Thêm tài khoản...", "Tổng quan"}, {"Tên tài khoản web", "Danh sách tài khoản web...", "Tổng quan > Thao tác"},
-        {"Xem của đồng đội", "Xem API của người khác...", "Tổng quan > Thao tác"}, {"Sao lưu, khôi phục", "Khôi phục...", "Tổng quan"},
+        {"Xem của đồng đội", "Xem API của người khác...", "Tổng quan > Thao tác"}, {"Sao lưu, khôi phục", "Bản lưu...", "Tổng quan"},
         {"Chuyển dự án sang thư mục khác", "Chuyển dự án sang thư mục khác...", ""}, {"Mở thư mục dự án", "Mở thư mục dự án", ""},
         {"Nạp Excel", "Nạp file chuẩn...", ""}, {"Placeholder, Kiểm thử khớp", "Cách ghép path...", "Danh sách API > Thao tác"}, {"Gợi ý gộp API", "Gợi ý gộp API...", "Danh sách API > Thao tác"},
         {"Gửi các API đã bắt trong danh sách", "Gửi API trong file chưa gửi...", "Danh sách API > Thao tác"}, {"Đặt lại bộ đếm lượt gặp", "Đếm lại số lần gặp từ 0...", "Danh sách API > Thao tác"},

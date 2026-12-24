@@ -43,18 +43,21 @@ public final class PushDialog {
     private PushDialog() {
     }
 
+    private static String title(String label, boolean send) {
+        return (send ? "Gửi theo vai trò: " : "Mở trong Repeater theo vai trò: ") + label;
+    }
+
     public static Choice show(Component parent, List<ApiGroup> groups, String label, Choice memory, boolean send) {
         Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
-        JDialog d = new JDialog(Ui.ownerWindow(owner), "Đẩy / Gửi có chọn vai trò - " + label, JDialog.ModalityType.APPLICATION_MODAL);
+        JDialog d = new JDialog(Ui.ownerWindow(owner), title(label, send), JDialog.ModalityType.APPLICATION_MODAL);
         d.setLayout(new BorderLayout(6, 6));
         Theme th = Theme.current();
         Choice mem = memory != null ? memory : new Choice(false, false, Set.of(), Set.of(), false, true);
         JPanel head = new JPanel(new BorderLayout(0, Theme.SPACE_1));
         long branches = groups.stream().map(ApiGroup::branch).distinct().count();
-        head.add(Ui.dialogHeader("Đẩy / Gửi có chọn vai trò - " + label,
-                groups.size() + " API · " + branches + " nhánh"), BorderLayout.NORTH);
-        JRadioButton push = new JRadioButton("Đẩy sang Burp Repeater", !send);
-        JRadioButton sendRb = new JRadioButton("Gửi request (hàng đợi chống 429)", send);
+        head.add(Ui.dialogHeader(title(label, send), groups.size() + " API, " + branches + " nhánh"), BorderLayout.NORTH);
+        JRadioButton push = new JRadioButton("Mở trong Repeater", !send);
+        JRadioButton sendRb = new JRadioButton("Gửi tới trang web, lần lượt để không bị 429", send);
         ButtonGroup bg = new ButtonGroup();
         bg.add(push);
         bg.add(sendRb);
@@ -74,7 +77,7 @@ public final class PushDialog {
         List<Map.Entry<String, Integer>> names = Engine.roleNamesIn(groups);
         List<Object[]> boxes = new ArrayList<>();
         if (names.isEmpty()) {
-            listing.add(Ui.muted(" (Các API này chưa có vai trò nào: chỉ đẩy / gửi được tài khoản crawl)"));
+            listing.add(Ui.muted(" (Các API này chưa có vai trò nào, chỉ dùng được tài khoản crawl)"));
         }
         for (Map.Entry<String, Integer> n : names) {
             JCheckBox b = new JCheckBox(n.getKey() + " (có ở " + n.getValue() + "/" + groups.size() + " API)",
@@ -93,7 +96,7 @@ public final class PushDialog {
         naming.add(full);
         JLabel summary = Ui.bold(" ");
         Choice[] result = {null};
-        JButton ok = Ui.accent("Thực hiện", t -> Icons.check(t.accent.onSolid()), t -> t.accent, () -> {
+        Runnable done = () -> {
             Set<String> chosen = new HashSet<>();
             Set<String> un = new HashSet<>();
             for (Object[] b : boxes) {
@@ -101,7 +104,14 @@ public final class PushDialog {
             }
             result[0] = new Choice(sendRb.isSelected(), orig.isSelected(), chosen, un, flagged.isSelected(), compact.isSelected());
             d.dispose();
-        });
+        };
+        // V_16.17: "Thực hiện" under Enter sent all of them; now the button says what it does, and Enter only opens Repeater
+        JButton go = Ui.solidSend("Gửi", t -> Icons.send(t.send.onSolid()), done);
+        JButton tabs = Ui.solidPrimary("Mở", t -> Icons.check(t.accent.onSolid()), done);
+        JButton cancel = Ui.secondaryBtn("Hủy", null, d::dispose);
+        for (JButton b : List.of(go, tabs, cancel)) {
+            WindowHabits.follow(b, () -> sendRb.isSelected() ? cancel : tabs);
+        }
         Runnable update = () -> {
             Set<String> chosen = new HashSet<>();
             for (Object[] b : boxes) {
@@ -116,9 +126,14 @@ public final class PushDialog {
                 total += n;
                 apis += n > 0 ? 1 : 0;
             }
-            summary.setText((sendRb.isSelected() ? "Sẽ gửi " + total + " request" : "Sẽ tạo " + total + " tab Repeater")
-                    + " cho " + apis + " / " + groups.size() + " API");
-            ok.setEnabled(total > 0);
+            summary.setText("Cho " + apis + " / " + groups.size() + " API");
+            go.setText("Gửi " + total + " request");
+            tabs.setText("Mở " + total + " tab Repeater");
+            go.setVisible(sendRb.isSelected());
+            tabs.setVisible(push.isSelected());
+            go.setEnabled(total > 0);
+            tabs.setEnabled(total > 0);
+            d.getRootPane().setDefaultButton(sendRb.isSelected() ? cancel : tabs);
             compact.setEnabled(push.isSelected());
             full.setEnabled(push.isSelected());
         };
@@ -161,14 +176,13 @@ public final class PushDialog {
         JPanel bottom = new JPanel(new BorderLayout());
         bottom.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_1, Theme.SPACE_3, Theme.SPACE_2, Theme.SPACE_3));
         bottom.add(summary, BorderLayout.CENTER);
-        bottom.add(Ui.flow(FlowLayout.RIGHT, Ui.button("Hủy", d::dispose), ok), BorderLayout.EAST);
+        bottom.add(Ui.flow(FlowLayout.RIGHT, cancel, tabs, go), BorderLayout.EAST);
         d.add(bottom, BorderLayout.SOUTH);
-        d.getRootPane().setDefaultButton(ok);
         Theme.track(d);
         update.run();
         d.setSize(new Dimension(720, 560));
         d.setLocationRelativeTo(owner);
-        d.setVisible(true);
+        WindowHabits.show(d, "send-roles");
         return result[0];
     }
 }

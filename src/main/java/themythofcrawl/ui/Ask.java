@@ -169,6 +169,7 @@ public final class Ask {
                 JButton b = isMain ? Ui.solid(says, tone(says), run) : Ui.secondaryBtn(says, null, run);
                 Ui.key(b, "LEFT", () -> step(b, -1));
                 Ui.key(b, "RIGHT", () -> step(b, 1));
+                WindowHabits.follow(b, () -> first);
                 buttons.add(b);
                 south.add(b);
                 if (cancel == null && no(options[i])) {

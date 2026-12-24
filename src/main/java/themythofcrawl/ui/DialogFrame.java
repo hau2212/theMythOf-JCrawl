@@ -6,12 +6,10 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
-import java.awt.GraphicsConfiguration;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Rectangle;
-import java.awt.Toolkit;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -104,6 +102,7 @@ final class DialogFrame {
         for (JButton b : bs) {
             buttons.add(b);
             leftButtons.add(b);
+            WindowHabits.follow(b, () -> main);
         }
         return this;
     }
@@ -119,6 +118,7 @@ final class DialogFrame {
         for (JButton b : bs) {
             buttons.add(b);
             rightButtons.add(b);
+            WindowHabits.follow(b, () -> main);
         }
         main = bs[bs.length - 1];
         dialog.getRootPane().setDefaultButton(main);
@@ -143,6 +143,7 @@ final class DialogFrame {
 
     /** As high as its content, never larger than the screen. */
     void show() {
+        kept = WindowHabits.kept(name());
         fit();
         dialog.setLocationRelativeTo(ui.root());
         OPEN.add(this);
@@ -150,6 +151,7 @@ final class DialogFrame {
         dialog.addWindowListener(new WindowAdapter() {
             @Override
             public void windowOpened(WindowEvent e) {
+                given = dialog.getSize();                    // what the desktop made of it is not the user's wish
                 if (first != null) {
                     first.requestFocusInWindow();
                 } else {
@@ -183,9 +185,27 @@ final class DialogFrame {
         return null;
     }
 
+    /** The size the user gave it, this time or the last time; null = never touched. */
+    private Dimension kept;
+    /** The size it was given here. */
+    private Dimension given;
+
+    private String name() {
+        return WindowHabits.name(dialog.getTitle());
+    }
+
+    private void touched() {
+        if (given != null && dialog.isShowing() && !given.equals(dialog.getSize())) {
+            kept = dialog.getSize();
+            given = kept;
+            WindowHabits.keep(name(), kept);
+        }
+    }
+
     void fit() {
+        touched();
         JPanel root = (JPanel) dialog.getContentPane();
-        int w = root.getPreferredSize().width;
+        int w = kept == null ? root.getPreferredSize().width : kept.width;
         if (!dialog.isDisplayable()) {
             dialog.addNotify();                              // as pack() does: before that nothing is laid out
         }
@@ -197,8 +217,21 @@ final class DialogFrame {
         Insets in = dialog.getInsets();
         Rectangle screen = screen();
         int h = chrome + content.getPreferredSize().height + in.top + in.bottom + Theme.SPACE_2;
-        dialog.setSize(Math.min(w + in.left + in.right, screen.width), Math.min(Math.max(h, Theme.current().scaled(200)), screen.height));
+        dialog.setSize(Math.min(kept == null ? w + in.left + in.right : w, screen.width), Math.min(Math.max(Math.max(h, kept == null ? 0 : kept.height), Theme.current().scaled(200)), screen.height));
+        if (dialog.isShowing()) {
+            inside(screen);
+        }
+        given = dialog.getSize();
         dialog.validate();
+    }
+
+    /** A window that got larger while it is open must not hang out of the screen; {@link WindowHabits#screen} keeps 40 px free. */
+    private void inside(Rectangle screen) {
+        int x = Math.max(screen.x, Math.min(dialog.getX(), screen.x + screen.width + 40 - dialog.getWidth()));
+        int y = Math.max(screen.y, Math.min(dialog.getY(), screen.y + screen.height + 40 - dialog.getHeight()));
+        if (x != dialog.getX() || y != dialog.getY()) {
+            dialog.setLocation(x, y);
+        }
     }
 
     private int need;
@@ -216,9 +249,11 @@ final class DialogFrame {
         SwingUtilities.invokeLater(() -> {
             int missing = content.getPreferredSize().height - content.getParent().getHeight();
             if (missing > 0 && dialog.isShowing()) {
+                touched();
                 Rectangle r = screen();
                 int h = Math.min(dialog.getHeight() + missing, r.height), low = r.y + r.height + 40 - h;
                 dialog.setBounds(dialog.getX(), dialog.getY() > low && dialog.getY() + dialog.getHeight() <= low + h ? Math.max(r.y, low) : dialog.getY(), dialog.getWidth(), h);
+                given = dialog.getSize();
                 dialog.validate();
             }
         });
@@ -235,19 +270,14 @@ final class DialogFrame {
     }
 
     private Rectangle screen() {
-        GraphicsConfiguration g = ui.root().getGraphicsConfiguration();
-        if (g == null) {
-            return new Rectangle(0, 0, 1366, 728);
-        }
-        Insets i = Toolkit.getDefaultToolkit().getScreenInsets(g);
-        Rectangle r = g.getBounds();
-        return new Rectangle(r.x, r.y, r.width - i.left - i.right - 40, r.height - i.top - i.bottom - 40);
+        return WindowHabits.screen(ui.root());
     }
 
     void close() {
         if (busy) {
             return;                                          // the work would go on unseen
         }
+        touched();
         dialog.dispose();
         OPEN.remove(this);
         if (onClose != null) {

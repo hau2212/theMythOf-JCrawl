@@ -50,7 +50,7 @@ final class NodeTypeManagerDialog {
 
     static boolean show(Component parent, Engine engine) {
         Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
-        JDialog d = new JDialog(Ui.ownerWindow(owner), "Quản lý Loại Node & Biểu tượng (Icon Pack v2.1)", JDialog.ModalityType.APPLICATION_MODAL);
+        JDialog d = new JDialog(Ui.ownerWindow(owner), "Loại nhánh và biểu tượng", JDialog.ModalityType.APPLICATION_MODAL);
         final boolean[] modified = {false};
 
         DefaultListModel<NodeType> model = new DefaultListModel<>();
@@ -205,11 +205,11 @@ final class NodeTypeManagerDialog {
                 return;
             }
             if (NodeTypeCatalog.DEFAULT_ID.equals(nt.id())) {
-                Ask.showMessageDialog(Ui.ownerWindow(d), "Không thể xóa loại mặc định 'folder'.",
+                Ask.showMessageDialog(Ui.ownerWindow(d), "Loại Thư mục luôn cần có nên không xóa được.",
                         Text.EXT_NAME, JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            if (Ask.showConfirmDialog(Ui.ownerWindow(d), "Xóa loại node '" + nt.label() + "' (" + nt.id() + ")?",
+            if (Ask.showConfirmDialog(Ui.ownerWindow(d), "Xóa loại " + nt.label() + "?",
                     Text.EXT_NAME, JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
                 if (engine.nodeTypes().remove(nt.id())) {
                     engine.saveNodeTypes();
@@ -223,11 +223,11 @@ final class NodeTypeManagerDialog {
         JButton exportBtn = Ui.button("Xuất JSON...", Icons::download, () -> {
             JFileChooser fc = Ask.fileChooser();
             fc.setSelectedFile(new File("tmoc-node-types.json"));
-            fc.setFileFilter(new FileNameExtensionFilter("JSON Pack (*.json)", "json"));
+            fc.setFileFilter(new FileNameExtensionFilter("File JSON (*.json)", "json"));
             if (fc.showSaveDialog(d) == JFileChooser.APPROVE_OPTION && fc.getSelectedFile() != null) {
                 try {
                     Files.writeString(fc.getSelectedFile().toPath(), engine.nodeTypes().toJson(), StandardCharsets.UTF_8);
-                    Ask.showMessageDialog(Ui.ownerWindow(d), "Đã xuất bộ Loại Node & Icon thành công.", Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
+                    Ask.showMessageDialog(Ui.ownerWindow(d), "Đã xuất các loại nhánh và biểu tượng.", Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception ex) {
                     Ask.showMessageDialog(Ui.ownerWindow(d), "Không xuất được file: " + ex.getMessage(), Text.EXT_NAME, JOptionPane.ERROR_MESSAGE);
                 }
@@ -236,7 +236,7 @@ final class NodeTypeManagerDialog {
 
         JButton importBtn = Ui.button("Nhập JSON...", Icons::upload, () -> {
             JFileChooser fc = Ask.fileChooser();
-            fc.setFileFilter(new FileNameExtensionFilter("JSON Pack (*.json)", "json"));
+            fc.setFileFilter(new FileNameExtensionFilter("File JSON (*.json)", "json"));
             if (fc.showOpenDialog(d) == JFileChooser.APPROVE_OPTION && fc.getSelectedFile() != null) {
                 try {
                     String raw = Files.readString(fc.getSelectedFile().toPath(), StandardCharsets.UTF_8);
@@ -245,7 +245,7 @@ final class NodeTypeManagerDialog {
                     Icons.clearCache();
                     modified[0] = true;
                     reloadList.run();
-                    Ask.showMessageDialog(Ui.ownerWindow(d), "Đã nhập bộ Loại Node & Icon thành công.", Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
+                    Ask.showMessageDialog(Ui.ownerWindow(d), "Đã nhập các loại nhánh và biểu tượng.", Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception ex) {
                     Ask.showMessageDialog(Ui.ownerWindow(d), "File JSON không hợp lệ: " + ex.getMessage(), Text.EXT_NAME, JOptionPane.ERROR_MESSAGE);
                 }
@@ -253,7 +253,7 @@ final class NodeTypeManagerDialog {
         });
 
         JButton resetBtn = Ui.button("Mặc định", Icons::refresh, () -> {
-            if (Ask.showConfirmDialog(Ui.ownerWindow(d), "Khôi phục toàn bộ 7 loại node mặc định (xóa loại tùy chỉnh)?",
+            if (Ask.showConfirmDialog(Ui.ownerWindow(d), "Về 7 loại ban đầu?\nCác loại bạn tự thêm sẽ bị xóa.",
                     Text.EXT_NAME, JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
                 engine.nodeTypes().resetDefaults();
                 engine.saveNodeTypes();
@@ -306,7 +306,7 @@ final class NodeTypeManagerDialog {
             String rawId = idField.getText().trim();
             String rawLbl = labelField.getText().trim();
             if (rawId.isEmpty() || rawLbl.isEmpty()) {
-                Ask.showMessageDialog(Ui.ownerWindow(d), "Nhập đủ Mã (ID) và Tên hiển thị.", Text.EXT_NAME, JOptionPane.WARNING_MESSAGE);
+                Ask.showMessageDialog(Ui.ownerWindow(d), "Nhập cả mã và tên hiển thị rồi lưu lại.", Text.EXT_NAME, JOptionPane.WARNING_MESSAGE);
                 return;
             }
             NodeType saved = buildDraft.get();
@@ -327,8 +327,8 @@ final class NodeTypeManagerDialog {
         split.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, Theme.SPACE_2));
 
         d.setLayout(new BorderLayout(0, Theme.SPACE_1));
-        d.add(Ui.dialogHeader("Quản lý Loại Node & Biểu tượng (Icon Pack v2.1)",
-                "Thêm, nhân bản, sắp xếp, xuất/nhập JSON pack, hỗ trợ 42 vector sắc nét, màu Hex tùy ý, Monogram 3 kiểu và ảnh PNG/JPG nhúng"),
+        d.add(Ui.dialogHeader("Loại nhánh và biểu tượng",
+                "Mỗi nhánh thuộc một loại, loại quyết định biểu tượng và màu. Biểu tượng có thể là hình có sẵn, chữ viết tắt hoặc ảnh của bạn."),
                 BorderLayout.NORTH);
         d.add(split, BorderLayout.CENTER);
         JPanel bottom = Ui.flow(FlowLayout.RIGHT, Ui.button("Đóng", d::dispose));
@@ -339,7 +339,7 @@ final class NodeTypeManagerDialog {
         Theme.track(d);
         d.setSize(new Dimension(880, 620));
         d.setLocationRelativeTo(owner);
-        d.setVisible(true);
+        WindowHabits.show(d, "node-types");
         return modified[0];
     }
 

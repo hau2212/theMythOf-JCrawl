@@ -706,7 +706,7 @@ final class ListPage {
         boolean has = engine.targets() != null, on = facts != null;
         m.cluster(Theme.Cluster.ARRANGE);
         m.item("Cách ghép path...", (c, n) -> Icons.codeBraces(c, n), "{id}, {session}, kiểm thử khớp", this::paths);
-        m.item("Gợi ý gộp API...", (c, n) -> Icons.dup(c), "path chỉ khác một đoạn", on, () -> ProjectDialogs.suggestMerges(ui));
+        m.item("Gợi ý gộp API...", (c, n) -> Icons.dup(c), "path chỉ khác một đoạn", on, () -> MergeDialog.open(ui));
         m.item("Đánh lại STT...", (c, n) -> Icons.edit(c, n), null, on, () -> SttDialog.open(ui, SttDialog.ANEW));
         m.cluster(Theme.Cluster.SEND);
         int left = unsent().size();

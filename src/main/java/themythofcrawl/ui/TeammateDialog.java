@@ -78,13 +78,13 @@ final class TeammateDialog {
         ProjectService ps = ui.project;
         ProjectConfig cfg = ps.config();
         if (!cfg.shareDetails) {
-            ui.info("PIC chưa bật \"Chia sẻ chi tiết: request / response + Cây\" (Làm chung > PIC > D. Danh sách chuẩn).\n"
-                    + "Khi chưa bật, Excel > Dự án vẫn có đủ trạng thái, lỗi, nhãn, Q&A của mọi tài khoản.");
+            ui.info("Nhóm chưa bật chia sẻ chi tiết nên chưa xem được request và response của người khác.\nPIC bật ở Làm chung, bước D. "
+                    + "Trạng thái, lỗi, nhãn và hỏi đáp của mọi tài khoản vẫn có ở Dự án > Danh sách API.");
             return;
         }
         List<Api> all = apis(ps);
         if (all.isEmpty()) {
-            ui.info("Chưa nhận được workspace nào của người khác (đồng bộ mỗi ~12 giây; máy họ cần V_11.5 trở lên).");
+            ui.info("Chưa nhận được API nào của người khác.\nMáy của họ gửi lên sau vài phút kể từ khi bật chia sẻ.");
             return;
         }
         Map<String, List<Api>> byOwner = new LinkedHashMap<>();
@@ -95,7 +95,7 @@ final class TeammateDialog {
         List<String> keys = new ArrayList<>(byOwner.keySet());
         for (String k : keys) {
             String[] p = k.split("\\|", 2);
-            who.addItem(cfg.accountDisplay(p[0]) + " (" + p[1] + ", chỉ xem) · " + byOwner.get(k).size() + " API");
+            who.addItem(cfg.accountDisplay(p[0]) + " (" + p[1] + "), " + byOwner.get(k).size() + " API");
         }
         DefaultMutableTreeNode root = new DefaultMutableTreeNode("Workspace");
         DefaultTreeModel model = new DefaultTreeModel(root);
@@ -216,7 +216,7 @@ final class TeammateDialog {
         dlg.setContentPane(body);
         dlg.setSize(new Dimension(Theme.current().scaled(1150), Theme.current().scaled(720)));
         dlg.setLocationRelativeTo(ui.root());
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, "teammate");
     }
 
     private static JTextArea area() {

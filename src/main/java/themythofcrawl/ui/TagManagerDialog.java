@@ -289,7 +289,7 @@ final class TagManagerDialog {
         dlg.setContentPane(root);
         dlg.setSize(new Dimension(920, 540));
         dlg.setLocationRelativeTo(ui.root());
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, "tags");
     }
 
     private record TaggedRow(

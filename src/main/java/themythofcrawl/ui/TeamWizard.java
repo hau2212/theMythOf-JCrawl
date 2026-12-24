@@ -36,6 +36,9 @@ import themythofcrawl.project.ProjectStore;
 import themythofcrawl.project.SheetHub;
 import themythofcrawl.store.FileStorage;
 import themythofcrawl.store.Workspaces;
+import themythofcrawl.ui.kit.EdgeCard;
+import themythofcrawl.ui.kit.ThemedTable;
+import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -69,39 +72,41 @@ final class TeamWizard {
         if (ps.ready() && ps.config().syncOn && !ps.config().sheetUrl.isBlank()) {
             cards.show(deck, ps.canManage() ? "pic" : "member");
         }
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, "team");
     }
 
     private static JPanel chooser(MainPanel ui, CardLayout cards, JPanel deck) {
+        EdgeCard pic = new EdgeCard("Tôi là PIC, người quản lý", t -> t.accent), member = new EdgeCard("Tôi là thành viên", t -> t.dup);
+        pic.put(way(List.of("Tạo dự án, đặt tên các tài khoản web.", "Tạo Google Sheet chung, dán mã Apps Script một lần.", "Chọn danh sách API chuẩn.",
+                "Thêm thành viên, giao tài khoản, gửi mã mời.", "Chọn bản đúng khi hai người ghi khác nhau, gửi báo cáo cho khách."),
+                "Vừa là PIC vừa crawl thì chọn ô này, rồi tự giao tài khoản cho mình.", Ui.solidPrimary("Bắt đầu với vai PIC", null, () -> cards.show(deck, "pic"))));
+        member.put(way(List.of("Nhận mã mời từ PIC.", "Chọn thư mục OneDrive của bạn, bấm Tham gia.", "Đăng nhập trình duyệt bằng tài khoản được giao và crawl."),
+                "JCrawl tạo workspace cho tài khoản đó, lấy danh sách chuẩn và tự đồng bộ.", Ui.solidPrimary("Nhập mã mời", null, () -> cards.show(deck, "member"))));
         JPanel p = new JPanel(new GridLayout(1, 2, Theme.SPACE_3, 0));
-        JButton pic = Ui.accent("Tôi là PIC (người quản lý)", t -> Icons.target(t.accent.onSolid()), t -> t.accent, () -> cards.show(deck, "pic"));
-        JButton mem = Ui.accent("Tôi là Thành viên", t -> Icons.users(t.accent.onSolid(), 14), t -> t.accent, () -> cards.show(deck, "member"));
-        JPanel a = new JPanel(new BorderLayout(0, 6));
-        a.add(pic, BorderLayout.NORTH);
-        a.add(text("""
-                PIC: tạo dự án, tạo Google Sheet chung (dán Apps Script 1 lần), chọn danh sách chuẩn, thêm thành viên và
-                phân quyền (PIC phụ / Thành viên), giao tài khoản, tạo mã mời, xử lý xung đột, gửi báo cáo cho khách hàng.
-
-                Một người vừa là PIC vừa crawl: chọn PIC rồi tự giao tài khoản cho mình.
-                """), BorderLayout.CENTER);
-        JPanel b = new JPanel(new BorderLayout(0, 6));
-        b.add(mem, BorderLayout.NORTH);
-        b.add(text("""
-                Thành viên: nhận mã mời từ PIC, chọn thư mục OneDrive của bạn, bấm Tham gia. JCrawl tạo workspace cho tài khoản
-                được giao, nhận danh sách chuẩn và tự đồng bộ. Bạn chỉ việc đăng nhập trình duyệt bằng tài khoản đó và crawl.
-                """), BorderLayout.CENTER);
-        p.add(a);
-        p.add(b);
-        return p;
+        p.add(pic);
+        p.add(member);
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(p, BorderLayout.NORTH);
+        return top;
     }
 
-    static JTextArea text(String s) {
-        JTextArea t = new JTextArea(s);
-        t.setEditable(false);
-        t.setLineWrap(true);
-        t.setWrapStyleWord(true);
-        t.setOpaque(false);
-        return t;
+    /** The steps of one role in order, a word below them, the button. */
+    private static JPanel way(List<String> steps, String word, JButton go) {
+        SidePane.Stack s = new SidePane.Stack();
+        for (int i = 0; i < steps.size(); i++) {
+            s.add(SidePane.text((i + 1) + ". " + steps.get(i), t -> t.baseFont, null));
+            s.add(javax.swing.Box.createVerticalStrut(Theme.SPACE_1));
+        }
+        s.add(javax.swing.Box.createVerticalStrut(Theme.SPACE_1));
+        s.add(WrappedText.muted(word, 380));
+        s.add(javax.swing.Box.createVerticalStrut(Theme.SPACE_3));
+        s.add(Ui.flow(FlowLayout.LEFT, go));
+        return s;
+    }
+
+    /** What a step says; a line broken only for the source code flows on, a new point ("1.", "- ") or an empty line does not. */
+    static WrappedText text(String s) {
+        return WrappedText.body(s.strip().replaceAll("(?<!\\n)\\n(?!\\n|- |\\d+\\. )", " "), 640);
     }
 
     /** Left: clickable step list; right: the step. */
@@ -116,6 +121,16 @@ final class TeamWizard {
             lm.addElement(names.get(i));
         }
         JList<String> list = new JList<>(lm);
+        list.setFixedCellHeight(Theme.current().scaled(Theme.ROW_TABLE));
+        list.setCellRenderer(new javax.swing.DefaultListCellRenderer() {
+            @Override
+            public java.awt.Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean sel, boolean focus) {
+                super.getListCellRendererComponent(l, v, i, sel, false);
+                setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, Theme.SPACE_2));
+                setFont(sel ? Theme.current().boldFont : Theme.current().baseFont);
+                return this;
+            }
+        });
         list.setSelectedIndex(0);
         list.addListSelectionListener(e -> {
             if (list.getSelectedIndex() >= 0) {
@@ -124,7 +139,7 @@ final class TeamWizard {
         });
         JPanel nav = Ui.flow(FlowLayout.RIGHT,
                 Ui.secondaryBtn("Quay lại", null, () -> list.setSelectedIndex(Math.max(0, list.getSelectedIndex() - 1))),
-                Ui.button("Tiếp", Icons::plus, "", () -> list.setSelectedIndex(Math.min(lm.size() - 1, list.getSelectedIndex() + 1))));
+                Ui.secondaryBtn("Tiếp", null, () -> list.setSelectedIndex(Math.min(lm.size() - 1, list.getSelectedIndex() + 1))));
         JPanel main = new JPanel(new BorderLayout(Theme.SPACE_2, 0));
         JScrollPane ls = new JScrollPane(list);
         ls.setPreferredSize(new Dimension(Theme.current().scaled(190), 10));
@@ -155,7 +170,9 @@ final class TeamWizard {
                 acc.addRow(new Object[] {l, a == null ? "" : a.name()});
             }
         }
-        javax.swing.JTable accT = new javax.swing.JTable(acc);
+        javax.swing.JTable accT = new ThemedTable(acc);
+        Ui.style((ThemedTable) accT);
+        Ui.widths(accT, 80, 460);
         JButton addAcc = Ui.button("Thêm tài khoản web", Icons::plus, "", () -> {
             java.util.Set<String> used = new java.util.HashSet<>();
             for (int i = 0; i < acc.getRowCount(); i++) {
@@ -169,7 +186,7 @@ final class TeamWizard {
         });
         JPanel a = page("Đặt tên dự án và tên của bạn (người làm). Tài khoản web = tài khoản đăng nhập website (system, staff...), mỗi tài khoản"
                         + " web 1 cột, ký hiệu A = cao nhất. Nhiều người có thể crawl cùng 1 tài khoản web. Danh sách tài khoản web dùng chung:"
-                        + " ai thêm / sửa cũng đồng bộ cho cả nhóm (Excel > Dự án > Tài khoản web > Danh sách...).",
+                        + " ai thêm / sửa cũng đồng bộ cho cả nhóm (Dự án > Tổng quan > Tài khoản web).",
                 Ui.flow(FlowLayout.LEFT, Ui.bold("Tên dự án:"), pname, Ui.bold("Tên bạn:"), me, addAcc), new JScrollPane(accT),
                 Ui.flow(FlowLayout.RIGHT, Ui.accent("Lưu", t -> Icons.save(t.accent.onSolid()), t -> t.accent, () -> {
                     cfg.name = pname.getText().trim().isEmpty() ? cfg.name : pname.getText().trim();
@@ -203,7 +220,7 @@ final class TeamWizard {
         JLabel where = Ui.muted(ps.store().dir().toString());
         steps.add(page("""
                         Dữ liệu của bạn (workspace, Excel của tôi, báo cáo, ảnh, sao lưu) nên nằm trong OneDrive của chính bạn: mất máy vẫn còn,
-                        có lịch sử phiên bản. Mỗi người tự lưu trên OneDrive của mình, không share workspace cho ai.
+                        có lịch sử phiên bản. Mỗi người tự lưu trên OneDrive của mình, không chia sẻ workspace cho ai.
                         Nếu thư mục dưới đây chưa nằm trong OneDrive: bấm "Chuyển dự án sang OneDrive...".""",
                 Ui.flow(FlowLayout.LEFT, Ui.bold("Thư mục dự án:"), where),
                 Ui.flow(FlowLayout.LEFT, Ui.button("Chuyển dự án sang OneDrive...", Icons::move, "", () -> ProjectDialogs.moveProject(ui)),
@@ -280,7 +297,7 @@ final class TeamWizard {
         TargetList tl = ui.engine.targets();
         steps.add(page("""
                         Danh sách chuẩn = danh sách API mọi tài khoản đối chiếu. Có file Excel chuẩn thì dùng file đó; không có thì dựng từ API
-                        tài khoản A đã crawl. Tài khoản con thấy đủ mọi dòng (dòng chưa gọi = Missing). API tài khoản khác tìm thêm hiện
+                        tài khoản A đã crawl. Tài khoản con thấy đủ mọi dòng, dòng chưa gọi ghi Chưa gọi. API tài khoản khác tìm thêm hiện
                         "Chỉ B có" để PIC duyệt (chuột phải dòng > Thêm vào danh sách chuẩn).""",
                 fields(m1, m2, m3, Ui.muted(tl == null ? "Chưa nạp file Excel chuẩn trong workspace này." : "File chuẩn: " + tl.size() + " dòng."),
                         share, Ui.muted("Bật chia sẻ chi tiết: body vẫn có thể chứa dữ liệu thật của khách hàng (email, tên...). Chỉ bật khi được phép;"
@@ -316,7 +333,9 @@ final class TeamWizard {
         for (ProjectConfig.Member x : cfg.members) {
             mem.addRow(new Object[] {x.name(), x.role().label, String.join(", ", x.accounts()), x.note()});
         }
-        javax.swing.JTable memT = new javax.swing.JTable(mem);
+        javax.swing.JTable memT = new ThemedTable(mem);
+        Ui.style((ThemedTable) memT);
+        Ui.widths(memT, 130, 210, 220, 160);
         JComboBox<String> roleBox = new JComboBox<>(new String[] {"PIC", "PIC phụ", "Thành viên"});
         memT.getColumnModel().getColumn(1).setCellEditor(new javax.swing.DefaultCellEditor(roleBox));
         steps.add(page("Thêm từng người, vai trò và tài khoản được giao. PIC: toàn quyền. PIC phụ: như PIC trừ xóa dự án / đổi PIC / đổi PIC phụ"
@@ -388,7 +407,7 @@ final class TeamWizard {
         steps.add(page("""
                         Mã mời chứa link Google Sheet + mã dự án + tài khoản được giao + danh sách chuẩn. Gửi riêng cho từng người (chat / mail),
                         không đăng nơi công khai. Muốn thu hồi: tạo Google Sheet mới (bước C) rồi gửi mã mời mới.""",
-                Ui.flow(FlowLayout.LEFT, Ui.bold("Người nhận:"), who, Ui.button("Làm mới danh sách", Icons::refresh, "", reloadWho),
+                Ui.flow(FlowLayout.LEFT, Ui.bold("Người nhận:"), who, Ui.button("Tải lại danh sách", Icons::refresh, "", reloadWho),
                         Ui.accent("Tạo mã mời", t -> Icons.key(t.accent.onSolid(), 14), t -> t.accent, () -> {
                             String n = (String) who.getSelectedItem();
                             ProjectConfig.Member x = n == null ? null : cfg.member(n);
@@ -411,14 +430,17 @@ final class TeamWizard {
         // G
         JLabel st = Ui.muted(" ");
         steps.add(page("""
-                        Hằng ngày: Excel > Dự án cho thấy tiến độ từng tài khoản, ai đang làm gì (Doing), Q&A chờ trả lời, xung đột (Sao lưu... >
-                        Xung đột). Mỗi người có Excel của tôi trong OneDrive của mình (Báo cáo > Mở Excel của tôi). Gửi khách hàng: Báo cáo >
-                        Gửi khách hàng; khi họ trả lời: Báo cáo > Nhập phản hồi.""",
+                        Hằng ngày xem ở trang Dự án:
+                        - Tổng quan: tiến độ từng tài khoản, ai đang làm gì, chỗ hai người ghi khác nhau.
+                        - Hỏi đáp: câu chờ trả lời.
+                        - Khách hàng: tạo file gửi khách, nhận file khách trả lời.
+                        - Xuất file: báo cáo, và file tổng tự cập nhật trong OneDrive của mỗi người.""",
                 st, Ui.flow(FlowLayout.LEFT, Ui.button("Đồng bộ ngay", Icons::refresh, "", () -> {
                     ps.syncSoon();
-                    st.setText(ps.sync().status().state().label + " · " + ps.sync().status().text());
-                }), Ui.button("Mở Excel của tôi", t -> Icons.excel(t.fg, 13), "", () -> Ui.open(ui, ps.store().mirrorFile())),
-                        Ui.button("Sao lưu & xung đột...", Icons::save, "", () -> ProjectDialogs.backups(ui))), null));
+                    st.setText(ps.sync().status().state().label + ". " + ps.sync().status().text());
+                }), Ui.button("Mở file tổng", t -> Icons.excel(t.fg, 13), "", () -> Ui.open(ui, ps.store().mirrorFile())),
+                        Ui.button("Bản lưu...", Icons::save, "", () -> SavesDialog.open(ui)),
+                        Ui.button("Chỗ ghi khác nhau...", Icons::compare, "", () -> OddDialog.open(ui))), null));
         return stepper(names, steps);
     }
 
@@ -442,7 +464,7 @@ final class TeamWizard {
                 }))));
         JTextField folder = new JTextField(ProjectDialogs.suggestOneDrive().toPath().resolve("JCrawl").toString(), 46);
         steps.add(page("""
-                        Chọn thư mục trong OneDrive của bạn (không phải thư mục share của PIC). JCrawl tạo workspace riêng của bạn ở đó:
+                        Chọn thư mục trong OneDrive của bạn (không phải thư mục PIC chia sẻ). JCrawl tạo workspace riêng của bạn ở đó:
                         mất máy vẫn còn, và có Excel đầy đủ của cả nhóm tự cập nhật.""",
                 Ui.flow(FlowLayout.LEFT, Ui.bold("Thư mục:"), folder, Ui.button("Chọn...", Icons::folder, "", () -> {
                     JFileChooser fc = Ask.fileChooser(ProjectDialogs.suggestOneDrive());
@@ -467,12 +489,12 @@ final class TeamWizard {
                 }))));
         steps.add(page("""
                         Đăng nhập trình duyệt (qua Burp) bằng tài khoản được giao rồi crawl như bình thường.
-                        - Excel > Dự án: mọi API của dự án, dòng bạn chưa gọi = Missing; bật Cây > ... > "Hiện API tài khoản trên chưa gọi".
-                        - Q&A: chuột phải API > Hỏi đáp; ảnh và câu trả lời tự đồng bộ.
-                        - Đèn "Đồng bộ" ở Excel > Dự án: xanh = ổn, vàng = đang chờ / mất mạng (tự gửi lại), đỏ = lỗi (bấm để xem).
+                        - Dự án > Danh sách API: mọi API của dự án, dòng bạn chưa gọi ghi Chưa gọi.
+                        - Hỏi đáp: chuột phải API > Hỏi đáp; ảnh và câu trả lời tự đồng bộ.
+                        - Dự án > Tổng quan, dòng Đồng bộ: xanh là ổn, vàng là đang chờ hoặc mất mạng (tự gửi lại), đỏ là lỗi, bấm để xem.
                         - Trước khi tắt Burp: bấm Đồng bộ ngay để gửi nốt.""",
                 Ui.flow(FlowLayout.LEFT, Ui.button("Đồng bộ ngay", Icons::refresh, "", () -> ui.project.syncSoon()),
-                        Ui.button("Mở Excel của tôi", t -> Icons.excel(t.fg, 13), "", () -> Ui.open(ui, ui.project.store().mirrorFile()))),
+                        Ui.button("Mở file tổng", t -> Icons.excel(t.fg, 13), "", () -> Ui.open(ui, ui.project.store().mirrorFile()))),
                 null, null));
         return stepper(names, steps);
     }

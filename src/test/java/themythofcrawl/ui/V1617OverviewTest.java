@@ -175,7 +175,7 @@ class V1617OverviewTest {
             read(w);
             assertTrue(p.facts().saves().size() >= Math.max(1, before), "" + p.facts().saves());
             assertTrue(says(p.machines).contains("Hôm nay"), says(p.machines));
-            assertTrue(ListWorld.get(() -> button(p.machines, "Khôi phục...").isEnabled()));
+            assertTrue(ListWorld.get(() -> button(p.machines, "Bản lưu...").isEnabled()));
         }
     }
 

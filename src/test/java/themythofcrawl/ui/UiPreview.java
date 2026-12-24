@@ -1019,7 +1019,7 @@ public final class UiPreview {
                 case "prjwiz" -> TeamWizard.open(ui);
                 case "prjcol" -> ProjectDialogs.columns(ui, null);
                 case "prjsheets" -> ProjectDialogs.sheets(ui);
-                case "prjbackup" -> ProjectDialogs.backups(ui);
+                case "prjbackup" -> SavesDialog.open(ui);
                 case "prjexport" -> ProjectDialogs.export(ui);
                 case "prjacc" -> AccountDialogs.list(ui, null);
                 case "prjqa" -> ui.qaPage.of(e.groups().get(1));

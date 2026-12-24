@@ -1,7 +1,6 @@
 package themythofcrawl.ui;
 
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -9,7 +8,6 @@ import java.awt.Insets;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
-import javax.swing.JDialog;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JSpinner;
@@ -88,7 +86,7 @@ final class TrackingDialog {
         JTextField hName = new JTextField(c.headerName(), 14);
         JTextField hValue = new JTextField(c.headerValue(), 14);
         JPasswordField token = new JPasswordField(28);
-        JCheckBox sessionOnly = new JCheckBox("Chỉ giữ token trong phiên này (tắt Burp là mất)", svc.tokens.sessionOnly());
+        JCheckBox sessionOnly = new JCheckBox("Chỉ giữ token đến khi tắt Burp", svc.tokens.sessionOnly());
         JComboBox<String> round = new JComboBox<>();
         round.setEditable(true);
         for (String r : TrackingConfig.recentRounds(ui.workspaces == null ? null : ui.workspaces.prefs())) {
@@ -103,37 +101,36 @@ final class TrackingDialog {
         // V_11.7: one field per line (label left, field fills the width, hint under it), in sections, scrollable
         Form f = new Form();
         f.section("Kết nối server");
-        f.row("Địa chỉ server", base, "ví dụ https://tracking.example.com (chỉ HTTPS)");
-        f.row("Đường dẫn round", path, "{round} được thay bằng Round ID");
+        f.row("Địa chỉ server", base, "Ví dụ https://tracking.example.com, chỉ nhận https.");
+        f.row("Đường dẫn round", path, "Chỗ ghi {round} được thay bằng số round.");
         JPanel header = new JPanel(new BorderLayout(6, 0));
         hName.setColumns(12);
         header.add(hName, BorderLayout.WEST);
-        header.add(Ui.muted(":"), BorderLayout.CENTER);
-        JPanel hv = new JPanel(new BorderLayout());
-        hv.add(hValue, BorderLayout.CENTER);
-        header.add(hv, BorderLayout.EAST);
-        hValue.setColumns(16);
-        f.row("Header", header, "Tên header: giá trị. {token} được thay bằng token (ví dụ Authorization: Token {token})");
-        f.row("Token", token, "Đang có: " + TokenStore.mask(svc.tokens.get()) + ". Để trống = giữ token cũ. Chỉ lưu trên máy này.");
+        header.add(hValue, BorderLayout.CENTER);
+        hName.getAccessibleContext().setAccessibleName("Tên header");
+        hValue.getAccessibleContext().setAccessibleName("Giá trị header");
+        f.row("Header", header, "Tên header và giá trị, ví dụ Authorization và Token {token}. Chỗ ghi {token} được thay bằng token.");
+        f.row("Token", token, (svc.tokens.present() ? "Đang có " + TokenStore.mask(svc.tokens.get()) + ", để trống là giữ nguyên. " : "Chưa có. ")
+                + "Chỉ lưu trên máy này, không đồng bộ, không ghi vào file hay nhật ký.");
         f.row("", sessionOnly, null);
-        f.row("Proxy (tùy chọn)", proxy, "host:port nếu mạng công ty bắt buộc; để trống = đi thẳng. Không dùng cổng Burp");
-        f.row("", Ui.muted("Trình duyệt vào server theo dõi qua proxy thì điền cùng địa chỉ vào ô Proxy. Còn lỗi PKIX thì thêm "
-                + "-Djavax.net.ssl.trustStoreType=Windows-ROOT vào file .vmoptions của Burp."), null);
+        f.row("Proxy", proxy, "Chỉ điền khi mạng công ty bắt buộc, dạng host:port, giống proxy của trình duyệt. Để trống là đi thẳng. Không dùng cổng của Burp.");
+        f.row("", new JPanel(), "Gặp lỗi PKIX (chứng chỉ của công ty) thì thêm dòng -Djavax.net.ssl.trustStoreType=Windows-ROOT vào file .vmoptions của Burp rồi mở lại Burp.");
 
         f.section("Round");
-        f.row("Round ID", round, "Đúng số ở ô Index của Logger++ > Export > Elastic (lưu theo project Burp)");
-        f.row("Tên server của tôi", me, "Trường user trên server, ví dụ an01");
-        f.row("Tự lấy lại (phút)", refresh, "0 = tắt, chỉ lấy khi bấm \"Lấy round ngay\"");
-        f.row("Logger++ đẩy mỗi (giây)", delay, "Ô Delay của Logger++ Elastic; JCrawl chờ thêm 15 giây trước khi báo \"chưa lên server\"");
+        f.row("Số round", round, "Phải đúng số ở ô Index của Logger++ > Export > Elastic. Lưu theo project Burp.");
+        f.row("Tên của tôi trên server", me, "Ví dụ an01. Dùng để biết dòng nào là của bạn.");
+        f.row("Tự lấy lại sau (phút)", refresh, "0 là tắt, chỉ lấy khi bạn bấm Lấy lại.");
+        f.row("Logger++ đẩy sau (giây)", delay, "Giống ô Delay của Logger++. JCrawl chờ thêm 15 giây rồi mới báo chưa lên server.");
         f.end();
-        JDialog[] ref = new JDialog[1];
+        DialogFrame d = new DialogFrame(ui, "Server theo dõi", "JCrawl đọc round trên server này để đối chiếu với những gì đã crawl.", 780);
         Runnable save = () -> {
             String r = String.valueOf(round.getEditor().getItem()).replaceAll("[^0-9]", "");
             TrackingConfig n = new TrackingConfig(base.getText(), path.getText(), hName.getText(), hValue.getText(), r, me.getText(),
                     (Integer) refresh.getValue(), (Integer) delay.getValue(), proxy.getText());
             String p = proxy.getText().trim();
             if (p.startsWith("127.0.0.1:8080") || p.startsWith("localhost:8080")) {
-                ui.info("Không dùng cổng Burp làm proxy: Logger++ sẽ ghi lại (và đẩy lên server) cả token.");
+                d.wrong("Không dùng cổng của Burp làm proxy: Logger++ sẽ ghi lại cả token rồi đẩy lên server.");
+                proxy.requestFocusInWindow();
                 return;
             }
             char[] t = token.getPassword();
@@ -143,22 +140,15 @@ final class TrackingDialog {
             } else if (sessionOnly.isSelected() != svc.tokens.sessionOnly() && svc.tokens.present()) {
                 svc.tokens.set(svc.tokens.get(), sessionOnly.isSelected());
             }
-            if (!r.isEmpty() && !r.equals(c.round())) {
-                ui.info("Nhớ: ô Index của Logger++ > Export > Elastic phải đúng là " + r + " (cho project Burp này).");
-            }
             svc.setConfig(n);
-            ref[0].dispose();
+            d.close();
+            if (!r.isEmpty() && !r.equals(c.round())) {
+                ui.info("Đã đổi sang round " + r + ".\nNhớ sửa ô Index của Logger++ > Export > Elastic thành " + r + " cho project Burp này.");
+            }
             svc.refresh(true);
         };
-        JPanel body = new JPanel(new BorderLayout(0, 8));
-        javax.swing.JScrollPane sp = new javax.swing.JScrollPane(f.panel);
-        sp.setBorder(javax.swing.BorderFactory.createEmptyBorder());
-        sp.getVerticalScrollBar().setUnitIncrement(16);
-        body.add(sp, BorderLayout.CENTER);
-        body.add(Ui.flow(FlowLayout.RIGHT, Ui.muted("Token chỉ lưu trên máy này, không đồng bộ, không ghi vào file / log."),
-                Ui.secondaryBtn("Đóng", null, () -> ref[0].dispose()),
-                Ui.accent("Lưu & lấy round", t -> Icons.check(t.accent.onSolid()), t -> t.accent, save)), BorderLayout.SOUTH);
-        ref[0] = ProjectDialogs.dialog(ui, "Server theo dõi", "Đọc round trên server (nguồn sự thật) để đối chiếu với JCrawl", body, 860, 780);
-        ref[0].setVisible(true);
+        d.add(f.panel, 0);
+        d.right(d.closeButton("Hủy"), Ui.solidPrimary("Lưu và lấy round", t -> Icons.check(t.accent.onSolid()), save));
+        d.show();
     }
 }

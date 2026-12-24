@@ -971,6 +971,6 @@ final class ActionLedgerTabBuilder {
         dlg.setContentPane(p);
         dlg.setSize(760, 380);
         dlg.setLocationRelativeTo(parent);
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, "trash");
     }
 }

@@ -622,7 +622,8 @@ final class ServerTab {
         var result = svc.result();
         var changes = svc.changes();
         boolean inProject = ui.project.ready();
-        ProjectDialogs.background(ui, "Đang xuất Excel round " + cfg.round() + "...", () -> {
+        ui.flash("Đang xuất Excel round " + cfg.round() + "...");
+        ui.background("round-excel", () -> {
             byte[] x = RoundWorkbook.build(cfg, items, result, changes, ui.engine);
             String day = java.time.LocalDate.now().toString();
             Path dir = inProject ? ui.project.store().folder("bao-cao", "server") : ui.outDir();
@@ -634,7 +635,7 @@ final class ServerTab {
             } catch (Exception ignored) {
                 // headless / no Excel
             }
-            return "Đã xuất " + f;
-        });
+            return f;
+        }, f -> ui.flash("Đã xuất " + f));
     }
 }

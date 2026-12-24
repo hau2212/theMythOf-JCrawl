@@ -377,6 +377,7 @@ public final class Ui {
             }
         };
         b.addActionListener(e -> runSafe(e.getSource(), action));
+        b.putClientProperty(WindowHabits.FILLED, fn);
         if (iconFn != null) {
             bindDisplayMode(b, text, iconFn, false, description, shortcut, fn, null);
         } else if (description != null && !description.isBlank()) {
@@ -512,6 +513,9 @@ public final class Ui {
                         solid ? "bold" : "medium"));
             }
         };
+        if (solid) {
+            b.putClientProperty(WindowHabits.FILLED, fn);
+        }
         if (iconFn != null) {
             b.setIcon(Icons.themed(iconFn));
         }

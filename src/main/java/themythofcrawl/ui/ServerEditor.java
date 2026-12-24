@@ -2,9 +2,6 @@ package themythofcrawl.ui;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -407,7 +404,7 @@ final class ServerEditor {
             }
             cur[0] = new NameStyle("custom-" + Math.abs(label.getText().trim().hashCode()), label.getText(), sep.getText(),
                     rootFrom.getText(), rootTo.getText(), num(last), rs, prefix.getText(), suffix.getText(), num(max));
-            preview.setText("Ví dụ: " + cur[0].apply(sample, Map.of("method", "GET", "stt", "17", "account", "staff")));
+            preview.setText(cur[0].apply(sample, Map.of("method", "GET", "stt", "17", "account", "staff")));
         };
         javax.swing.event.DocumentListener dl = new javax.swing.event.DocumentListener() {
             public void insertUpdate(javax.swing.event.DocumentEvent e) {
@@ -426,43 +423,36 @@ final class ServerEditor {
             c.getDocument().addDocumentListener(dl);
         }
         build[0].run();
-        JPanel f = new JPanel(new GridBagLayout());
-        GridBagConstraints g = new GridBagConstraints();
-        g.insets = new Insets(3, 3, 3, 8);
-        g.anchor = GridBagConstraints.WEST;
-        Object[][] rows = {{"Tên kiểu", label}, {"Dấu nối giữa các cấp", sep}, {"Đổi cấp gốc từ", rootFrom},
-            {"... thành (trống = bỏ cấp gốc)", rootTo}, {"Chỉ giữ N cấp cuối (0 = tất cả)", last},
-            {"Đổi chữ (mỗi dòng ghi: từ => đến)", new JScrollPane(repl)}, {"Chữ phía trước ({method} {stt} {account} {leaf})", prefix},
-            {"Chữ phía sau", suffix}, {"Dài tối đa (0 = không giới hạn)", max}};
-        for (int k = 0; k < rows.length; k++) {
-            g.gridx = 0;
-            g.gridy = k;
-            f.add(Ui.muted((String) rows[k][0]), g);
-            g.gridx = 1;
-            f.add((java.awt.Component) rows[k][1], g);
-        }
-        g.gridx = 0;
-        g.gridy = rows.length;
-        g.gridwidth = 2;
-        f.add(preview, g);
-        StringBuilder list = new StringBuilder("Đang có: ");
-        for (NameStyle s : all) {
-            list.append(s.label()).append(" · ");
-        }
-        JPanel p = new JPanel(new BorderLayout(0, 8));
-        JTextArea have = new JTextArea(list.toString(), 2, 60);
-        have.setLineWrap(true);
-        have.setEditable(false);
-        p.add(have, BorderLayout.NORTH);
-        p.add(f, BorderLayout.CENTER);
-        int r = Ask.showConfirmDialog(Ui.ownerWindow(ui.root()), p, "Thêm kiểu tên", JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE);
-        if (r == JOptionPane.OK_OPTION && cur[0] != null && !Text.blank(label.getText())) {
-            all.removeIf(s -> s.id().equals(cur[0].id()));
+        TrackingDialog.Form f = new TrackingDialog.Form();
+        f.row("Tên kiểu", label, null);
+        f.row("Dấu nối giữa các cấp", sep, null);
+        f.row("Đổi cấp đầu từ", rootFrom, null);
+        f.row("Thành", rootTo, "Để trống là bỏ cấp đầu.");
+        f.row("Chỉ giữ mấy cấp cuối", last, "0 là giữ hết.");
+        f.row("Đổi chữ", new JScrollPane(repl), "Mỗi dòng một cách đổi, viết như dòng mẫu.");
+        f.row("Chữ phía trước", prefix, "Dùng được {method}, {stt}, {account}, {leaf}.");
+        f.row("Chữ phía sau", suffix, null);
+        f.row("Dài nhiều nhất", max, "0 là không giới hạn.");
+        f.section("Xem thử");
+        f.row("Nhánh", new JLabel(sample), null);
+        f.row("Tên trên server", preview, null);
+        f.end();
+        DialogFrame d = new DialogFrame(ui, "Thêm kiểu tên", "Kiểu tên quyết định tên của API trên server được ghép từ nhánh ra sao.", 620);
+        d.add(themythofcrawl.ui.kit.WrappedText.muted("Đang có: " + String.join(", ", all.stream().map(NameStyle::label).toList()) + ".", 540));
+        d.add(f.panel, 0);
+        d.right(d.closeButton("Hủy"), Ui.solidPrimary("Lưu kiểu này", t -> Icons.check(t.accent.onSolid()), () -> {
+            if (Text.blank(label.getText())) {
+                d.wrong("Kiểu này chưa có tên.");
+                label.requestFocusInWindow();
+                return;
+            }
+            all.removeIf(x -> x.id().equals(cur[0].id()));
             all.add(cur[0]);
             ui.tracking.saveNameStyles(all);
-            ui.flash("Đã thêm kiểu tên: " + cur[0].label());
-        }
+            d.close();
+            ui.flash("Đã thêm kiểu tên " + cur[0].label());
+        }));
+        d.show();
     }
 
     private static int num(JTextField f) {

@@ -168,7 +168,7 @@ final class RoleScopeDialog {
     }
 
     private Result run() {
-        dialog.setVisible(true);
+        WindowHabits.show(dialog, "role-scope");
         return result;
     }
 

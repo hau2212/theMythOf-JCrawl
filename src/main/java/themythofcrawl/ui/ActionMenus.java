@@ -240,6 +240,6 @@ public final class ActionMenus {
         dlg.pack();
         dlg.setMinimumSize(new Dimension(520, 210));
         dlg.setLocationRelativeTo(win);
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, "change-id");
     }
 }

@@ -164,6 +164,7 @@ final class SttDialog {
         }));
         later = new javax.swing.Timer(250, e -> fill());
         later.setRepeats(false);
+        WindowHabits.draft(pasted, "stt-paste");
         pasted.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { again(); }
             @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { again(); }
@@ -344,6 +345,7 @@ final class SttDialog {
                 return "";
             });
         }
+        WindowHabits.saved("stt-paste");
         ui.toastPane.showUndoToast("Đã đổi STT của " + l.size() + " API", "Hoàn tác", () -> {
             if (!ui.project.ready() || ui.project.store() != project) {
                 ui.flash("Đã mở dự án khác nên không hoàn tác ở đây");

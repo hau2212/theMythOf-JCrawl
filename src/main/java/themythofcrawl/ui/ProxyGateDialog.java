@@ -59,7 +59,7 @@ final class ProxyGateDialog {
         Ui.fastScroll(sp);
         dlg.setSize(new Dimension(Theme.current().scaled(860), Theme.current().scaled(720)));
         dlg.setLocationRelativeTo(ui.root());
-        dlg.setVisible(true);
+        WindowHabits.show(dlg, "gate");
     }
 
     static final class TrackWidthPanel extends JPanel implements javax.swing.Scrollable {
