@@ -596,7 +596,6 @@ public final class ProjectSync implements AutoCloseable {
         return conflicts;
     }
 
-    /** V_16.16 (D): numbers given to new APIs stay. In a team only once it is known what the others have, see {@link #cycle}. */
     /** V_16.16: the numbers there are now are on the disk when this returns, without asking the team sheet. Not on the EDT. */
     public synchronized void keepNumbers() {
         String me = me();
@@ -609,6 +608,7 @@ public final class ProjectSync implements AutoCloseable {
         store.saveRecords();
     }
 
+    /** V_16.16 (D): numbers given to new APIs stay. In a team only once it is known what the others have, see {@link #cycle}. */
     private void keepNumbers(ProjectData d, String me) {
         if (d.numbers().write().isEmpty()) {
             return;

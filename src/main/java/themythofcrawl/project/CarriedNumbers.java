@@ -112,7 +112,7 @@ public final class CarriedNumbers {
         m.put("from", from);
         m.put("theirs", new String(bytes(theirs), StandardCharsets.UTF_8));
         m.put("base", new String(bytes(base), StandardCharsets.UTF_8));
-        ProjectStore.write(project.resolve(ProjectStore.SYNC).resolve(IN).resolve(String.format("%016d.json", System.nanoTime() & Long.MAX_VALUE)),
+        ProjectStore.write(project.resolve(ProjectStore.SYNC).resolve(IN).resolve(String.format("%013d-%09d.json", System.currentTimeMillis(), Math.floorMod(System.nanoTime(), 1_000_000_000L))),
                 Json.write(m).getBytes(StandardCharsets.UTF_8));
     }
 

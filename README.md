@@ -1,4 +1,4 @@
-# theMythOf-JCrawl - V_16.15_beta
+# theMythOf-JCrawl - V_16.16_beta
 
 Extension cho Burp Suite (Java 21, Montoya API) để crawl một web app theo chức năng:
 
@@ -38,7 +38,7 @@ Thanh bên trái, `Ctrl+1..5`. Mỗi trang có phím `Alt+số` riêng. `Ctrl+K`
 | **Thu thập** | Thu thập (`Alt+1`) | Mọi API đã bắt, 3 cách xem: Theo nhánh / Theo thời gian / Bảng API |
 | **Phân quyền** | Ma trận (`Alt+2`), Vai trò (`Alt+3`) | Vai trò x API: ai gọi được gì; tài khoản test và token |
 | **Hộp việc** | Tổng hợp (`Alt+4`), Cần xử lý (`Alt+5`), Lỗi (`Alt+6`) | Việc cần quyết: vị trí API mới, API trùng, lỗi đã đánh dấu |
-| **Dự án** | Excel (`Alt+7`), Server (`Alt+8`), Đẩy lên server (`Alt+9`) | File Excel của khách, round trên server theo dõi, đưa request đã xảy ra lên server |
+| **Dự án** | Excel (`Alt+7`), Server (`Alt+8`), Đẩy lên server (`Alt+9`), Đối chiếu (`Alt+0`) | File Excel của khách, round trên server theo dõi, đưa request đã xảy ra lên server, API nào còn thiếu ở đâu |
 | **Cài đặt** | Cấu hình, Hoạt động | Tùy chọn (Cơ bản / Nâng cao), nhật ký, Tự kiểm tra |
 
 | Cài đặt (Cơ bản) | Tự kiểm tra |
@@ -67,10 +67,28 @@ bản đang dùng, bản trước nằm ở tab **Bản cũ**. Xem hay thay đ�
 
 ![Burp history của một API](docs/images/v16_14_history.png)
 
+## Đối chiếu Burp history, extension và server
+
+**Dự án > Đối chiếu** trả lời câu "còn thiếu API nào". Chọn host cần tính (gõ `*.example.test` hoặc theo scope của Burp), mỗi API nằm trong đúng một nhóm:
+
+- có trong Burp history, chưa có trong extension: **Thêm vào extension**, lấy đúng request và response đã có;
+- có trong extension, chưa lên server: **Đẩy lên server**, xem từng dòng trước khi đẩy;
+- có trên server, chưa có trong extension: thêm từ history, hoặc tạo dòng "Chưa gọi";
+- **Chưa chắc**: vài đường dẫn có thể là một API, bạn quyết định gộp hay tách.
+
+Để sau, bỏ qua (có lý do) và mọi thao tác thêm đều hoàn tác được. Trang này không gửi gì tới site đang test.
+
+![Đối chiếu](docs/images/v16_16_doi_chieu.png)
+
+## STT của API
+
+STT là thứ tự tìm thấy API và đi theo API: chuyển nhánh, đóng mở lại hay gộp hai máy đều giữ nguyên, trên cây và mọi file xuất là một số. API có trong file
+Excel của khách dùng số của file. Nút **Đánh STT...** ở Dự án > Excel để đánh lại, lấp chỗ trống, dán số của khách, hoặc khóa sau khi đã gửi file.
+
 ## Làm trên hai máy
 
 Hai máy không cần nối với nhau. Menu workspace > **Làm trên hai máy** > **Tạo bản con mang đi** ra một file `.jcrawl` có mật khẩu.
-Chép sang máy kia, thêm vào, làm tiếp, rồi **Trả về bản cha**. Máy cha cho xem trước phần gộp, chỗ nào hai bên khác nhau thì hỏi, và
+Chọn mang tất cả hay chỉ vài nhánh, có hay không kèm request, response. Chép sang máy kia, thêm vào, làm tiếp, rồi **Trả về bản cha**. Máy cha cho xem trước phần gộp, chỗ nào hai bên khác nhau thì hỏi, và
 hoàn tác được. Token, cookie và mật khẩu không nằm trong file: nhập lại ở mỗi máy.
 
 ## Logger++ không thấy request

@@ -1,6 +1,6 @@
 # Kế hoạch: Đối chiếu Burp history, extension và server
 
-**Trạng thái: bản nháp để duyệt, chưa sửa dòng code nào của extension.** Đi cùng [V16_13_PLAN.md](V16_13_PLAN.md),
+**Trạng thái: đã làm trong V_16.16.** Bảng này là bản thiết kế; chỗ code khác bản thiết kế thì ghi ở mục cuối. Đi cùng [V16_13_PLAN.md](V16_13_PLAN.md),
 [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md) và [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md). Mọi dữ liệu trong hình và bản chạy thử là dữ liệu giả.
 
 Bản chạy thử: mở `docs/mockups/giao_dien/doi_chieu/doi_chieu.html` bằng trình duyệt, bấm được hết.
@@ -113,7 +113,7 @@ So lần lượt, khớp ở bước nào thì dừng:
 2. Cùng mẫu đường dẫn bạn đã gộp trước đó.
 3. Cùng **method + host + cổng + đường dẫn**, trong đó số, UUID, chuỗi hex dài được coi là ID.
 
-- **Method luôn tính.** `GET`, `PUT`, `DELETE /orders/{id}` là ba API. Dòng thiếu có ghi "Cùng đường dẫn, khác method".
+- **Method luôn tính.** `GET`, `PUT`, `DELETE /orders/{id}` là ba API. Dòng thiếu có ghi "Cùng đường dẫn với GET".
 - Không tính phần sau dấu `?`, dấu `/` cuối, mã phiên kiểu `;jsessionid=`.
 - `/v1` và `/v2` là hai API, có ghi chú "Khác phiên bản".
 - `http` và `https` cùng host, cổng mặc định: coi là một, có ghi chú.
@@ -257,3 +257,12 @@ Nối tiếp câu 1 đến 25.
   https://docs.rs/crate/mitm2openapi/0.6.0/source/src/path_matching.rs, https://arxiv.org/abs/2603.23852
 - Thêm mới không trùng bằng mã tự đặt (`_create`, trả 409 khi đã có): https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-create
 - Các trang Wallarm, Cloudflare, Fastly, Elastic, arXiv chỉ đọc được qua bản tóm tắt của công cụ tìm kiếm, vì mạng ở đây không mở được trang gốc.
+
+## 14. Làm trong V_16.16: chỗ khác bản thiết kế
+
+- Thao tác GraphQL cùng một đường dẫn được tách sẵn từ V_16.14, nên không có câu hỏi "Tách GraphQL". Nhóm **Chưa chắc** chỉ còn câu hỏi "một hay nhiều API".
+- Một câu hỏi cho cả một chỗ trong đường dẫn, dù có nhiều method. Khung bên cạnh nêu cả những API đã khớp ở chỗ đó, để không hiểu nhầm là còn thiếu.
+- Để sau, bỏ qua và danh sách đã đẩy nằm trong workspace, nên đi theo bản con sang máy khác và gộp lại được.
+- Nút **Gửi lại các API chưa lên** cũ đã bỏ. Hộp việc, trang Server và menu trong Burp đều dẫn tới trang Đối chiếu.
+- Test: `V1616CompareGroupsTest`, `V1616CompareDecisionsTest`, `V1616AdoptTest`, `V1616CompareRealTest` (dữ liệu OpenAPI công khai), `V1616PushMemoryTest`,
+  `V1616ComparePageTest`, `V1616ComparePushTest`, `V1616CompareDialogTest` (cần màn hình).

@@ -4,6 +4,54 @@ Mỗi bản có tag và GitHub Release riêng, không sửa bản cũ (xem [`VER
 `docs/V<major>_<minor>_PLAN.md`. Từ V_16.12 README chỉ còn hướng dẫn ngắn; phần "Điểm mới" của các bản trước chép nguyên
 về đây.
 
+## Điểm mới V_16.16_beta
+
+Trang mới **Dự án > Đối chiếu**: biết ngay API nào còn thiếu ở Burp history, ở extension hay trên server, và xử lý tại chỗ
+([`DOI_CHIEU_PLAN.md`](DOI_CHIEU_PLAN.md)). STT của API không đổi nữa.
+
+Bản này gồm cả V_16.13 (giữ bản 200, không mất workspace, làm trên hai máy), V_16.14 (nhận diện API, history của từng API) và V_16.15 (thanh trên, cây,
+menu mới), xem các mục bên dưới.
+
+![Đối chiếu](images/v16_16_doi_chieu.png)
+
+**Trang Đối chiếu (`Alt+0`)**
+
+- Chọn host trước (gõ `*.example.test`, hoặc lấy theo scope của Burp), rồi mọi API của các host đó được xếp vào bốn nhóm việc: có trong history mà chưa có
+  trong extension, có trong extension mà chưa lên server, có trên server mà chưa có trong extension, và **Chưa chắc** (là một hay nhiều API).
+- Mỗi API nằm trong đúng một nhóm. `/api/orders/1041` và `/api/orders/1042` là một dòng, ghi số lần gọi; chỗ chưa có bằng chứng thì hỏi, không tự gộp.
+- Bấm một dòng là thấy bằng chứng: có ở đâu, bản nào sẽ được lấy, vì sao chọn nhánh đó. Bản 200 được chọn trước bản lỗi; đổi bản khác bằng một lần bấm.
+- **Thêm vào extension** lấy request và response đã có trong history, không gọi lại site. API chỉ có trên server thì tạo dòng "Chưa gọi".
+- **Đẩy lên server** cho xem từng dòng trước, đọc lại round ngay trước khi ghi và bỏ ra những gì người khác vừa đẩy. Bản bị từ chối (403) không tích sẵn.
+- **Để sau** và **Bỏ qua** (một API hoặc cả thư mục, có lý do) được nhớ trong workspace, mang theo sang máy khác. Thao tác nào cũng hoàn tác được, trừ đẩy
+  lên server.
+- Trang này không gửi gì tới site đang test.
+
+![Chọn host để đối chiếu](images/v16_16_chon_host.png)
+
+**STT cố định**
+
+- STT là thứ tự tìm thấy API, đi theo API: đóng mở lại, chuyển nhánh, gộp hai máy đều giữ nguyên. Trên cây, bảng, bản web và mọi file xuất cùng một số.
+- **Dự án > Đánh STT** để đánh lại, lấp chỗ trống hoặc dán danh sách số của khách, có xem trước. **Khóa STT** sau khi đã gửi file cho khách.
+- Số đang thấy ở bản trước có thể khác sau khi cập nhật, vì trước đây số tính theo chỗ đứng trên cây.
+
+**Mang một phần sang máy khác**
+
+- Tạo bản con chọn được nhánh, và có gói nhẹ không kèm request, response. Dòng nhẹ không bao giờ thay dòng đầy đủ.
+- Hai máy cùng sửa một API thì bản kia nằm ở "Bản cũ", không bị thay lặng lẽ.
+
+**Đẩy lên server**
+
+- Mất kết nối giữa chừng thì JCrawl đọc lại round trước khi thử lại, không ghi trùng dòng. Dừng được giữa chừng.
+- Nhớ những gì đã đẩy của từng round, nên số "chưa lên server" ở mọi nơi khớp nhau. Số này có thể nhỏ hơn bản trước vì hết đếm trùng.
+
+**Sửa**
+
+- Tách các giá trị vừa gộp rồi, đồng bộ với nhóm lại đưa giá trị cũ trở về.
+- Hoàn tác báo xong dù chỗ đó vừa được người khác đổi. Giờ nói rõ là chưa hoàn tác được.
+- Phím `Delete`, `Ctrl+Enter`, `Ctrl+R`, `Ctrl+Shift+C` ở trang khác tác động lên API đang chọn ngầm ở Thu thập. Giờ chỉ có tác dụng ở trang Thu thập.
+- Thông báo nhỏ che các nút ở cuối trang; hộp thoại thừa khoảng trống hoặc hiện thanh cuộn khi thêm một dòng.
+- Hộp việc: dòng "chưa lên server" mở trang Đối chiếu, không còn gửi lại request tới site.
+
 ## Điểm mới V_16.15_beta
 
 Giao diện chính làm lại: thanh trên, cây, menu và hộp chuyển nhánh. Danh sách đẩy chọn được từng dòng ([`GIAO_DIEN_PLAN.md`](GIAO_DIEN_PLAN.md)).

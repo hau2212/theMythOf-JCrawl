@@ -25,7 +25,7 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 11 | Proxy > HTTP history: chọn 3 request, chuột phải > Extensions > theMythOf-JCrawl > **Thêm vào Danh sách đẩy** | Menu có 6 dòng của JCrawl, nằm gọn trong một mục, có icon màu. Dự án > Đẩy lên server có 3 dòng đã chọn; xem được request / response; sửa ghi chú, bỏ chọn, xóa 1 dòng được | |
 | 12 | **Xuất file cho Logger++**, nạp file đó vào Logger++ | Logger++ hiện đúng các request trong danh sách. Web thử không nhận thêm request nào (không gửi lại) | |
 | 13 | Cài đặt: tích / bỏ "Hiện tùy chọn nâng cao"; gõ "Repeater" vào ô tìm | Bỏ tích thì chỉ còn tùy chọn cơ bản; gõ tìm thì hiện cả dòng nâng cao khớp. Áp dụng không đổi giá trị nào | |
-| 14 | `Ctrl+1..5`, `Alt+1..9`, `Ctrl+K` gõ "tự kiểm tra" | Đúng khu vực / trang như README; lệnh mở được Tự kiểm tra | |
+| 14 | `Ctrl+1..5`, `Alt+1..9`, `Alt+0`, `Ctrl+K` gõ "tự kiểm tra" | Đúng khu vực / trang như README; lệnh mở được Tự kiểm tra | |
 | 15 | Đóng Burp và mở lại cùng project | Workspace mở lại, API và vai trò còn nguyên | |
 | 16 | Gửi lại một API đang 200 với dữ liệu sai để site trả 400 | API vẫn hiện 200; mở "Bản cũ" thấy lần 400. Đẩy API đó lên server: đẩy bản 200, Logger++ không có thêm request nào tới site | |
 | 17 | Mở Burp thứ hai cùng workspace, bắt thêm API ở cả hai | Bên mở sau báo đang tạm dừng ghi và cho chọn cách làm tiếp; không API nào mất | |
@@ -43,7 +43,14 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 29 | Trong Danh sách đẩy bỏ chọn 1 dòng, bấm **Đẩy lên server ngay** (server thử, round thử) | Hộp hỏi ghi đúng số dòng được chọn. Đẩy xong các dòng đó tự bỏ chọn, cột "Trên server" có dấu; dòng kia không lên server; web thử không nhận thêm request nào | |
 | 30 | Proxy > HTTP history: chọn lần gọi 200 của một API đang lỗi trên cây, chuột phải > **Thay cho API đang lỗi** | Cho xem khác nhau rồi mới thay; API trên cây hiện 200; hoàn tác được; không có request nào tới site | |
 | 31 | Có 2 dòng trong Danh sách đẩy, mở workspace khác, thêm 1 request, rồi mở lại workspace đầu | Mỗi workspace giữ danh sách riêng: 2 dòng và 1 dòng. Khi mở có thông báo **Làm tiếp**, bấm vào về đúng nhánh | |
-| 32 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
+| 32 | Dự án > **Đối chiếu** (`Alt+0`), bấm **Chọn host**, chọn 2 host của web thử, **Đối chiếu** | Bốn nhóm có số. Lấy vài API trong nhóm "Có trong history": tìm trong cây đúng là chưa có. Burp vẫn thao tác bình thường trong lúc đọc | |
+| 33 | Chọn 3 API ở nhóm đó, **Thêm vào extension**, rồi **Hoàn tác** | API hiện ở Thu thập với đúng request và response của history, hoàn tác thì mất. Logger của Burp không có thêm request nào tới site | |
+| 34 | Nhóm "Có trong extension, chưa lên server": chọn 3 API, **Đẩy lên server** (server thử, round thử) | Hộp hỏi hiện từng dòng, bản 403 không tích sẵn. Đẩy xong đọc lại round, 3 API sang nhóm Khớp. Logger của Burp không có thêm request nào tới site | |
+| 35 | Đẩy nhiều API rồi bấm **Dừng** giữa chừng; tắt mạng rồi thử đẩy | Dừng sau API đang làm dở, phần còn lại vẫn ở nhóm. Mất mạng thì báo "Chưa đẩy gì". Trên server không có dòng trùng | |
+| 36 | Mở trang Đối chiếu, duyệt thêm vài trang web, rồi đổi Target > Scope | Có nút **Đọc phần mới** với số API mới, bảng không tự nhảy. Theo scope thì host mới vào scope được tính thêm | |
+| 37 | Mở project Burp có từ 50.000 dòng history, mở Đối chiếu | Burp không đứng. Ghi lại lần đọc đầu mất bao lâu; lần sau gần như ngay | |
+| 38 | Bắt 3 API, xem STT; chuyển 1 API sang nhánh khác, đóng và mở lại Burp | STT giữ nguyên trên cây, bảng, file Excel xuất ra | |
+| 39 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
 
 Ghi chú
 

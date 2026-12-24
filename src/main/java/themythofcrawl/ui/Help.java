@@ -57,7 +57,7 @@ public final class Help {
             + "• Chọn nhiều: Ctrl + click (từng mục) hoặc Shift + click (một khoảng) trong cây hoặc bảng.\n"
             + "• Kéo thả: kéo API trong cây sang nhánh khác để chuyển nhanh (hiện nút Hoàn tác trên thông báo nổi).\n"
             + "• Phím tắt: Ctrl+K tìm toàn cục · Ctrl+F lọc tab hiện tại · Ctrl+Shift+C chép STT · "
-            + "Ctrl+Enter gửi · Ctrl+R đẩy Repeater · Delete xóa · Alt+1..8 chuyển tab.";
+            + "Ctrl+Enter gửi · Ctrl+R mở trong Repeater · Delete xóa · Alt+1..9, Alt+0 chuyển trang.";
     public static final String WORKSPACE = "Workspace: toàn bộ API, kết quả vai trò, cây nhánh, giữ chỗ, file Excel, bộ đếm và cấu hình cột "
             + "bảng được lưu tự động vào thư mục theMythOfCrawl_workspace (mặc định cạnh file jar). Đóng Burp hay đổi project rồi "
             + "quay lại vẫn còn nguyên. Xem màu theme / cỡ chữ / thông tin chẩn đoán ở tab Cấu hình (mục 8).";
