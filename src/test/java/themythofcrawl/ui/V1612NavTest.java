@@ -34,7 +34,7 @@ class V1612NavTest {
     }
 
     @Test
-    void tenPagesFiveAreasOneLevelOfSwitches(@TempDir java.nio.file.Path dir) throws Exception {
+    void elevenPagesFiveAreasOneLevelOfSwitches(@TempDir java.nio.file.Path dir) throws Exception {
         Workspaces[] ws = new Workspaces[1];
         Engine e = engine(dir, ws);
         SwingUtilities.invokeAndWait(() -> {
@@ -42,13 +42,13 @@ class V1612NavTest {
             try {
                 ui.root().setSize(1500, 900);
                 ui.root().doLayout();
-                assertEquals(10, ui.tabs.getTabCount(), "12 pages before, 10 now");
+                assertEquals(11, ui.tabs.getTabCount(), "12 pages before, 10 in V_16.12, and Đối chiếu since V_16.16");
                 List<String> titles = new java.util.ArrayList<>();
                 for (int i = 0; i < ui.tabs.getTabCount(); i++) {
                     titles.add(ui.tabs.getTitleAt(i));
                 }
                 assertEquals(List.of("Thu thập", "Ma trận", "Vai trò", "Tổng hợp", "Cần xử lý", "Lỗi", "Excel", "Server",
-                        "Đẩy lên server", "Cài đặt"), titles);
+                        "Đẩy lên server", "Đối chiếu", "Cài đặt"), titles);
                 int placed = 0;
                 for (Shell.Area a : Shell.Area.values()) {
                     placed += ui.shell.pagesOf(a).size();
@@ -60,7 +60,7 @@ class V1612NavTest {
                                 "no page has the name of its area (old Phân quyền > Phân quyền)");
                     }
                 }
-                assertEquals(10, placed);
+                assertEquals(11, placed);
                 assertEquals(1, ui.shell.pagesOf(Shell.Area.COLLECT).size(), "Thu thập is one page (no page switch)");
                 assertEquals(Shell.Area.INBOX, ui.shell.areaOf(ui.bugs.panel), "Lỗi is work waiting for you");
                 assertEquals(Shell.Area.PROJECT, ui.shell.areaOf(ui.pushPage.panel));
@@ -89,20 +89,20 @@ class V1612NavTest {
                 ui.openPushList();
                 assertSame(ui.pushPage.panel, ui.tabs.getSelectedComponent());
 
-                // Alt+1..9 follow the rail order and the command list says so
+                // Alt+1..9 and Alt+0 follow the rail order and the command list says so
                 java.awt.Component[] byAlt = {ui.treeViews, ui.matrix.panel, ui.roles.panel, ui.inbox.panel, ui.audit.panel,
-                    ui.bugs.panel, ui.excel.panel, ui.server.panel, ui.pushPage.panel};
+                    ui.bugs.panel, ui.excel.panel, ui.server.panel, ui.pushPage.panel, ui.comparePage.panel};
                 for (int i = 0; i < byAlt.length; i++) {
-                    assertTrue(ui.dispatchShortcut("alt " + (i + 1)));
-                    assertSame(byAlt[i], ui.tabs.getSelectedComponent(), "Alt+" + (i + 1));
-                    assertTrue(ui.tabs.getToolTipTextAt(i).contains("Alt+" + (i + 1)));
+                    assertTrue(ui.dispatchShortcut("alt " + (i + 1) % 10));
+                    assertSame(byAlt[i], ui.tabs.getSelectedComponent(), "Alt+" + (i + 1) % 10);
+                    assertTrue(ui.tabs.getToolTipTextAt(i).contains("Alt+" + (i + 1) % 10));
                 }
                 for (Commands.Command c : Commands.all(ui)) {
                     if (c.keys() != null && c.keys().startsWith("Alt+")) {
                         int n = Integer.parseInt(c.keys().substring(4));
                         ui.selectTab(ui.excel.panel);
                         c.run().run();
-                        java.awt.Component want = byAlt[n - 1];
+                        java.awt.Component want = byAlt[(n + 9) % 10];
                         assertSame(want, ui.tabs.getSelectedComponent(), c.title() + " says " + c.keys());
                     }
                 }

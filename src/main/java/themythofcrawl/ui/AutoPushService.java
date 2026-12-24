@@ -163,6 +163,21 @@ final class AutoPushService {
         return elastic.ready() && secret.present() && !Text.blank(index());
     }
 
+    /** What has to be filled in before anything can be written; empty = nothing. */
+    List<String> missing() {
+        List<String> out = new ArrayList<>();
+        if (!elastic.ready()) {
+            out.add("địa chỉ Elastic");
+        }
+        if (!secret.present()) {
+            out.add("mật khẩu hoặc API key của Elastic");
+        }
+        if (Text.blank(index())) {
+            out.add("số round");
+        }
+        return out;
+    }
+
     String index() {
         return Text.nz(ui.tracking.config().round()).toLowerCase(Locale.ROOT);
     }
@@ -666,11 +681,16 @@ final class AutoPushService {
                 + (f.timeAsNumber() ? "dạng số" : "dạng chữ (" + f.timePattern() + ")") + ".";
     }
 
+    /** Nothing waits to be written. */
+    boolean idle() {
+        return exec.getQueue().isEmpty() && exec.getActiveCount() == 0;
+    }
+
     /** Tests: waits until the push thread has nothing left to do. */
     boolean awaitIdle(long ms) throws InterruptedException {
         long end = System.currentTimeMillis() + ms;
         while (System.currentTimeMillis() < end) {
-            if (exec.getQueue().isEmpty() && exec.getActiveCount() == 0) {
+            if (idle()) {
                 return true;
             }
             Thread.sleep(20);

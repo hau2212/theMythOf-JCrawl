@@ -45,7 +45,7 @@ final class Shell {
         COLLECT("Thu thập", "Mọi API (theo nhánh, theo thời gian, bảng API): bắt, xếp nhánh, gửi theo vai trò", (t, s) -> Icons.branch(t, s)),
         ACCESS("Phân quyền", "Ma trận vai trò x API, tài khoản test (vai trò)", (t, s) -> Icons.role(t, s)),
         INBOX("Hộp việc", "Mọi thứ đang chờ bạn: tổng hợp, xếp chỗ, lỗi", (t, s) -> Icons.hourglass(t, s)),
-        PROJECT("Dự án", "File Excel, server round, đẩy lên server", (t, s) -> Icons.document(t, s)),
+        PROJECT("Dự án", "File Excel, server round, đối chiếu ba nơi, đẩy lên server", (t, s) -> Icons.document(t, s)),
         SETTINGS("Cài đặt", "Cấu hình, nhật ký", (t, s) -> Icons.gear(t, s));
 
         final String title;
@@ -125,6 +125,7 @@ final class Shell {
     private final Map<Area, Component> lastPage = new EnumMap<>(Area.class);
     private final Map<Area, RailItem> items = new EnumMap<>(Area.class);
     private final Map<Area, Supplier<Integer>> badges = new EnumMap<>(Area.class);
+    private final Map<Component, List<Component>> tools = new java.util.LinkedHashMap<>();
     private Area current;
     private SegmentedToggle pageSwitch;
     private Area pageSwitchArea;
@@ -203,6 +204,15 @@ final class Shell {
         pages.computeIfAbsent(a, k -> new ArrayList<>()).add(page);
     }
 
+    /** Buttons in the page bar that are there only while {@code page} is shown. */
+    void tools(Component page, Component... cs) {
+        tools.put(page, List.of(cs));
+        pageBar.right(cs);
+        for (Component c : cs) {
+            pageBar.want(c, false);
+        }
+    }
+
     void badge(Area a, Supplier<Integer> count) {
         badges.put(a, count);
     }
@@ -244,6 +254,7 @@ final class Shell {
             Component sel = ui.tabs.getSelectedComponent();
             Area a = areaOf(sel);
             lastPage.put(a, sel);
+            tools.forEach((page, cs) -> cs.forEach(c -> pageBar.want(c, page == sel)));
             boolean areaChanged = a != current;
             current = a;
             for (Map.Entry<Area, RailItem> e : items.entrySet()) {
@@ -275,7 +286,7 @@ final class Shell {
         }
     }
 
-    private String titleOf(Component page) {
+    String titleOf(Component page) {
         int i = ui.tabs.indexOfComponent(page);
         String t = i < 0 ? "" : ui.tabs.getTitleAt(i);
         if (page == ui.inbox.panel) {
@@ -284,6 +295,10 @@ final class Shell {
         }
         if (ui.pushPage != null && page == ui.pushPage.panel) {
             int n = ui.pushPage.count();
+            return n > 0 ? t + " (" + n + ")" : t;
+        }
+        if (ui.comparePage != null && page == ui.comparePage.panel) {
+            int n = ui.comparePage.todo();
             return n > 0 ? t + " (" + n + ")" : t;
         }
         return t;

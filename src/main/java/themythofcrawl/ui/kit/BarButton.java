@@ -280,7 +280,7 @@ public class BarButton extends JButton implements OneRow.Slim {
     private void paintContent(Graphics2D g, Theme t, int w, int h, Color ink) {
         String text = slim || getText() == null ? "" : getText();
         String before = slim ? "" : this.before;
-        int x = t.scaled(PAD);
+        int x = t.scaled(PAD) + (chevron ? 0 : Math.max(0, w - fullWidth()) / 2);    // wider than it needs: in the middle; a list: at the left
         if (glyph != null) {
             Icon ic = glyph.apply(ink, glyphSize(t));
             if (text.isEmpty() && before.isEmpty() && !chevron) {

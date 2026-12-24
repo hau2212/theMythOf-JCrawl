@@ -32,7 +32,7 @@ import themythofcrawl.ui.kit.SearchField;
 
 /**
  * V_11.7 main tab "Server": the round on the tracking server is the result that counts. Tổng quan · Danh sách server ·
- * Theo nhánh · Đối chiếu · Cần xử lý · Thay đổi, a toolbar (fetch, settings, Excel of the round, Logger++ filter check).
+ * Theo nhánh · Từng API · Cần xử lý · Thay đổi, a toolbar (fetch, settings, Excel of the round, Logger++ filter check).
  */
 final class ServerTab {
     final JPanel panel = new JPanel(new BorderLayout(0, 4));
@@ -110,7 +110,7 @@ final class ServerTab {
                 pushMissing,
                 Ui.muted("Nhấp đúp: mở API / chép URL")), BorderLayout.NORTH);
         rp.add(MainPanel.scroll(recon.table), BorderLayout.CENTER);
-        sub.addTab("Đối chiếu", rp);
+        sub.addTab("Từng API", rp);
         sub.addTab("Cần xử lý", MainPanel.scroll(todo.table));
         JPanel cp = new JPanel(new BorderLayout(0, 4));
         cp.add(Ui.flow(FlowLayout.LEFT, seenBtn, seenToo, changesLbl), BorderLayout.NORTH);
@@ -517,7 +517,7 @@ final class ServerTab {
             }
             if (gs.state() == Reconcile.State.MISSING) {
                 todo.add(g, "Chưa lên server (chưa được tính)", g.method(), g.path(), Text.apiLabel(g.gid()) + " · " + g.branch(),
-                        "Đối chiếu > Đẩy API chưa có (đẩy bản đã lưu, không gửi lại)");
+                        "Trang Đối chiếu, nhóm chưa lên server (đẩy bản đã lưu, không gửi lại)");
             }
             if (gs.state() == Reconcile.State.MISMATCH) {
                 todo.add(g, "Status lệch", g.method(), g.path(), gs.note(), "Xem lại response trên server / JCrawl");

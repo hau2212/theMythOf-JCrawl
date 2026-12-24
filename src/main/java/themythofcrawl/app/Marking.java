@@ -162,7 +162,13 @@ public final class Marking {
         Set<String> more = new HashSet<>(now.yes());
         more.removeAll(then.yes());
         more.removeAll(same.index().grown(ApiIndex.id(now)));
-        return more.isEmpty() && now.equals(new Rule(then.host(), then.prefix(), then.name(), then.pieces(), now.yes(), then.keep(), then.next(), then.all()));
+        boolean apart = !then.all() && then.yes().isEmpty();     // it only keeps values apart: what stands behind them does not matter
+        return more.isEmpty() && now.equals(new Rule(then.host(), then.prefix(), then.name(), then.pieces(), now.yes(), then.keep(), apart ? now.next() : then.next(), then.all()));
+    }
+
+    /** {@link #undo} left something as it is because somebody else changed it meanwhile. */
+    public static boolean kept(SameApi.Edit d, SameApi.Edit undone) {
+        return !Set.copyOf(d.before()).equals(Set.copyOf(d.after())) && Set.copyOf(undone.before()).equals(Set.copyOf(undone.after()));
     }
 
     private static Map<String, Rule> byId(List<Rule> l) {

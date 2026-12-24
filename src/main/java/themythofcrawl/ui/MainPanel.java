@@ -196,6 +196,12 @@ public final class MainPanel {
         MarkDialog.open(this, themythofcrawl.app.Marking.Where.of(s, path));
     }
 
+    /** V_16.16 (Burp right-click): this request on Dự án > Đối chiếu, in the group its API is in. EDT. */
+    public void showInCompare(themythofcrawl.app.Engine.Message m) {
+        String[] rl = Text.requestLine(m.request());
+        comparePage.reveal(m.service(), rl == null ? "GET" : rl[0], rl == null ? "/" : rl[1], m.request());
+    }
+
     /** V_15.12: opens Dự án > Đẩy lên server. EDT. */
     public void openPushList() {
         selectTab(pushListPage.panel);
@@ -223,6 +229,9 @@ public final class MainPanel {
     /** V_16.13: working on two computers (parent, child, merging, settings of the project). */
     final Carry carry = new Carry(this);
     final themythofcrawl.app.Marking marking;
+    /** V_16.16 Dự án > Đối chiếu: Burp history, the extension and the tracking server side by side. */
+    final CompareService compare;
+    final ComparePage comparePage;
 
     /** V_15.11 "Mở bản web (beta)": WCrawl in the browser on 127.0.0.1. EDT; the server starts off the EDT. */
     public void openWeb() {
@@ -267,6 +276,7 @@ public final class MainPanel {
         engine.setScopeAsk(this::askScope);
         server = new ServerTab(this, tracking);
         shell = new Shell(this);
+        compare = new CompareService(this);
         autoPushQueue = new AutoPushQueue(this);
         pushListPage = new PushListPage(this, pushList);
         inbox = new Inbox(this);
@@ -275,9 +285,10 @@ public final class MainPanel {
         treeViews.add(history.panel, VIEW_CARDS[VIEW_TIME]);
         treeViews.add(api.panel, VIEW_CARDS[VIEW_API]);
         pushPage = new PushPage(this);
+        comparePage = new ComparePage(this);
         settingsTabs.addTab("Cấu hình", null, settings.panel, "Bộ lọc bắt, tốc độ gửi, Excel, cách chép, workspace");
         settingsTabs.addTab("Hoạt động", null, log.panel, "Hoạt động của app theo nhánh / API, xuất Excel");
-        // V_16.12: 10 pages in rail order (Alt+1..9 follow this order). Cây, Theo thời gian and the API table are one
+        // V_16.12: the pages in rail order (Alt+1..9 follow this order; V_16.16: Đối chiếu is Alt+0, the others keep theirs). Cây, Theo thời gian and the API table are one
         // page (Thu thập) with one view switch; Danh sách đẩy and Chờ đẩy lên server are one page (Đẩy lên server).
         Object[][] t = {
             {"Thu thập", treeViews, "Mọi API: theo nhánh, theo thời gian hoặc bảng API; kết quả từng vai trò (Alt+1)"},
@@ -290,6 +301,7 @@ public final class MainPanel {
             {"Server", server.panel, "Round trên server theo dõi (nguồn sự thật): đối chiếu, chưa lên server, Excel round (Alt+8)"},
             {"Đẩy lên server", pushPage.panel,
                 "Danh sách đẩy (gom từ Burp history, xuất file cho Logger++) và Tự đẩy đang hỏi (Alt+9)"},
+            {"Đối chiếu", comparePage.panel, "API nào chỉ có trong Burp history, chỉ có ở JCrawl hoặc chỉ có trên server, và xử lý từng nhóm (Alt+0)"},
             {"Cài đặt", settingsTabs, "Cấu hình và hoạt động của app"}};
         for (Object[] x : t) {
             tabs.addTab((String) x[0], null, (Component) x[1], (String) x[2]);
@@ -302,9 +314,12 @@ public final class MainPanel {
         shell.place(Shell.Area.INBOX, bugs.panel);
         shell.place(Shell.Area.PROJECT, excel.panel);
         shell.place(Shell.Area.PROJECT, server.panel);
+        shell.place(Shell.Area.PROJECT, comparePage.panel);
         shell.place(Shell.Area.PROJECT, pushPage.panel);
         shell.place(Shell.Area.SETTINGS, settingsTabs);
         shell.badge(Shell.Area.INBOX, inbox::total);
+        shell.tools(comparePage.panel, comparePage.readNew, comparePage.undo);
+        compare.onChange(shell::sync);
         tabs.addChangeListener(e -> shell.sync());
         tabs.addChangeListener(e -> {
             int i = tabs.getSelectedIndex();
@@ -698,6 +713,7 @@ public final class MainPanel {
         project.shutdown();
         autoPush.close();
         pushListPage.close();
+        compare.close();
         tracking.close();
         timer.stop();
         burpHistory.close();
@@ -1074,6 +1090,8 @@ public final class MainPanel {
         FamilyTab.applyReference(this);
         project.workspaceChanged();
         pushListPage.follow();
+        compare.follow();
+        comparePage.follow();
         api.reloadAll();
         tick(true);
         inbox.resume.say("Đang dùng workspace " + st.name() + " (" + engine.groups().size() + " API)"
@@ -1203,6 +1221,10 @@ public final class MainPanel {
         if (carry.state.child() && (b.structure() || !b.dirty().isEmpty())) {
             carry.refresh(false);
         }
+        if (b.structure() || !b.added().isEmpty() || !b.dirty().isEmpty()) {
+            compare.changed();
+        }
+        compare.tick();
         api.refreshVisible(force);
         treeTab.refreshIfVisible();
         history.refreshIfVisible();
@@ -1396,6 +1418,7 @@ public final class MainPanel {
         api.groupModel.timesChanged();
         api.callTabs.changed();
         treeTab.callTabs.changed();
+        compare.changed();
     }
 
     /** Another exchange took the place of the one in use: what is open for this API shows the new one. */
@@ -1911,9 +1934,9 @@ public final class MainPanel {
                 shell.select(a);
             });
         }
-        for (int i = 0; i < tabs.getTabCount() && i < 9; i++) {
+        for (int i = 0; i < tabs.getTabCount() && i < 10; i++) {
             int idx = i;
-            registerRootShortcut("alt " + (i + 1), "tmoc.tab." + (i + 1), () -> {
+            registerRootShortcut("alt " + (i + 1) % 10, "tmoc.tab." + (i + 1), () -> {
                 if (spotlight.isVisible()) {
                     spotlight.close();
                 }
@@ -1950,6 +1973,9 @@ public final class MainPanel {
         if (sel == audit.panel) {
             return audit.activeSearchField();
         }
+        if (sel == comparePage.panel) {
+            return comparePage.search;
+        }
         return null;
     }
 
@@ -1963,8 +1989,11 @@ public final class MainPanel {
         return false;
     }
 
-    private List<ApiGroup> shortcutTargetGroups() {
+    List<ApiGroup> shortcutTargetGroups() {
         Component sel = selectedTab();
+        if (tabs.getSelectedComponent() != treeViews) {
+            return List.of();                    // V_16.16: what is picked on another page is not on screen: no key deletes or sends it
+        }
         if (sel == api.panel) {
             List<ApiGroup> fromTable = api.selectedGroups();
             if (!fromTable.isEmpty()) {

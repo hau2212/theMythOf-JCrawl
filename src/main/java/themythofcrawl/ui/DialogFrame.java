@@ -31,6 +31,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
 import javax.swing.Scrollable;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 
 import themythofcrawl.ui.kit.WrappedText;
@@ -74,12 +75,16 @@ final class DialogFrame {
         JScrollPane sp = new JScrollPane(content, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         sp.setBorder(BorderFactory.createEmptyBorder());
         sp.getVerticalScrollBar().setUnitIncrement(16);
+        sp.getViewport().addChangeListener(e -> grown(sp.getViewport().getExtentSize().height));
         root.add(sp, BorderLayout.CENTER);
         south.setBorder(BorderFactory.createCompoundBorder(new TopLine(),
                 BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_3, Theme.SPACE_2, Theme.SPACE_3)));
         line.setVisible(false);
         south.add(line, BorderLayout.NORTH);
-        south.add(leftButtons, BorderLayout.WEST);
+        JPanel left = new JPanel(new GridBagLayout());       // a line of words stands level with the buttons
+        left.setOpaque(false);
+        left.add(leftButtons);
+        south.add(left, BorderLayout.WEST);
         south.add(rightButtons, BorderLayout.CENTER);
         root.add(south, BorderLayout.SOUTH);
         dialog.setContentPane(root);
@@ -100,6 +105,12 @@ final class DialogFrame {
             buttons.add(b);
             leftButtons.add(b);
         }
+        return this;
+    }
+
+    /** A line beside the buttons: how many are chosen, what the main button does to them. */
+    DialogFrame beside(JComponent c) {
+        leftButtons.add(c);
         return this;
     }
 
@@ -175,9 +186,12 @@ final class DialogFrame {
     void fit() {
         JPanel root = (JPanel) dialog.getContentPane();
         int w = root.getPreferredSize().width;
+        if (!dialog.isDisplayable()) {
+            dialog.addNotify();                              // as pack() does: before that nothing is laid out
+        }
         dialog.setSize(w, 400);
         dialog.validate();                                   // wrapped text knows its height once it has a width
-        content.revalidate();
+        stale(content);
         dialog.validate();
         int chrome = root.getComponent(0).getPreferredSize().height + south.getPreferredSize().height;
         Insets in = dialog.getInsets();
@@ -185,6 +199,39 @@ final class DialogFrame {
         int h = chrome + content.getPreferredSize().height + in.top + in.bottom + Theme.SPACE_2;
         dialog.setSize(Math.min(w + in.left + in.right, screen.width), Math.min(Math.max(h, Theme.current().scaled(200)), screen.height));
         dialog.validate();
+    }
+
+    private int need;
+    private int across;
+
+    /** V_16.16: one more row in the dialog makes it higher instead of putting a scroll bar beside it. What the user made smaller stays so. */
+    private void grown(int seen) {
+        int now = content.getPreferredSize().height;
+        boolean more = now > need && dialog.getWidth() == across && now > seen;     // not while the user makes it narrower
+        need = now;
+        across = dialog.getWidth();
+        if (!more || !dialog.isShowing()) {
+            return;
+        }
+        SwingUtilities.invokeLater(() -> {
+            int missing = content.getPreferredSize().height - content.getParent().getHeight();
+            if (missing > 0 && dialog.isShowing()) {
+                Rectangle r = screen();
+                int h = Math.min(dialog.getHeight() + missing, r.height), low = r.y + r.height + 40 - h;
+                dialog.setBounds(dialog.getX(), dialog.getY() > low && dialog.getY() + dialog.getHeight() <= low + h ? Math.max(r.y, low) : dialog.getY(), dialog.getWidth(), h);
+                dialog.validate();
+            }
+        });
+    }
+
+    /** Every part works out its size again: a panel keeps the one it had before its text knew its width. */
+    private static void stale(java.awt.Container in) {
+        for (Component c : in.getComponents()) {
+            if (c instanceof java.awt.Container k) {
+                stale(k);
+            }
+        }
+        in.invalidate();
     }
 
     private Rectangle screen() {

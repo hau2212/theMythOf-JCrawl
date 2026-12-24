@@ -1,6 +1,5 @@
 package themythofcrawl.ui.kit;
 
-import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.GridBagLayout;
 import java.util.function.Function;
@@ -61,6 +60,10 @@ public class EmptyState extends JPanel {
         }
         add(stack);
         applyThemeStyles();
+    }
+
+    public String title() {
+        return titleLabel.getText();
     }
 
     public EmptyState setMessage(String title, String guidance) {

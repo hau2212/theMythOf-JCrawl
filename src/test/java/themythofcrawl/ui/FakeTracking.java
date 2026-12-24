@@ -31,6 +31,7 @@ final class FakeTracking implements AutoCloseable {
     };
     MainPanel ui;
     Engine engine;
+    themythofcrawl.app.Bridge site = new V1613KeepOkTest.Site();
 
     static TrackingConfig cfg(String round) {
         return new TrackingConfig("https://tracking.example.test", "", "", "", round, "an", 0, 0, "");
@@ -87,7 +88,7 @@ final class FakeTracking implements AutoCloseable {
         Prefs prefs = Prefs.memory();
         Workspaces ws = new Workspaces(prefs, Prefs.memory(), dir.resolve("x.jar").toString());
         ws.setRoot(dir);
-        engine = new Engine(new V1613KeepOkTest.Site(), prefs, null);
+        engine = new Engine(site, prefs, null);
         engine.open(ws.start("p", "Project"));
         edt(() -> {
             ui = new MainPanel(engine, ws, new UiSmokeTest.HeadlessHost(), "p");

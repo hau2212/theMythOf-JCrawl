@@ -97,7 +97,7 @@ record TeamMark(String host, String prefix, String name, List<String> pieces, lo
         if (r == null) {
             return alive() ? new TeamMark(host, prefix, name, pieces, gen, yes, next, all, made.takeBack(), keep, ask) : this;
         }
-        boolean fresh = !alive();
+        boolean fresh = !alive() || values && remade(r);
         Set<String> had = kept();
         Map<String, Tags> k = new TreeMap<>(keep);
         had.stream().filter(v -> !r.keep().contains(v)).forEach(v -> k.put(v, k.get(v).takeBack()));
@@ -108,6 +108,17 @@ record TeamMark(String host, String prefix, String name, List<String> pieces, lo
         boolean changed = fresh || !had.equals(r.keep()) || !y.equals(yes) || !n.equals(next) || every != r.all();
         return !changed ? this : new TeamMark(host, prefix, name, pieces, fresh ? gen + 1 : gen, y, n, (!fresh && all) || r.all(), made.decide(), k,
                 r.all() ? ask.takeBack() : every ? ask.decide() : ask);
+    }
+
+    /**
+     * V_16.16: a value or an ending is gone and nobody keeps it apart: the mark was taken back and made again since the last time.
+     * What was approved then must not come back, it would merge APIs the user has just taken apart.
+     */
+    private boolean remade(Rule r) {
+        Set<String> y = new TreeSet<>(yes);
+        y.removeAll(r.keep());
+        y.removeAll(kept());
+        return !r.yes().containsAll(y) || !r.next().containsAll(next);
     }
 
     /** The mark for the engine; {@code mine} are values that joined it here by themselves. */

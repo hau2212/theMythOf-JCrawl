@@ -154,6 +154,39 @@ class V1614MarkSyncTest {
         assertTrue(hub.records.values().iterator().next().deleted());
     }
 
+    /** V_16.16: taken back and made again before the next exchange: what was approved the first time stays gone, for everybody. */
+    @Test
+    void madeAgainBeforeTheNextExchange(@TempDir Path dir) {
+        Hub hub = new Hub(System.currentTimeMillis());
+        Person a = new Person(dir, "a"), b = new Person(dir, "b");
+        a.set(mark("/api/products", "id", Set.of("ao", "quan", "giay"), Set.of()));
+        rounds(List.of(a, b), hub, 1);
+        assertEquals(Set.of("ao", "quan", "giay"), b.marks.get(0).yes());
+
+        // undone, then only two of them, and only in front of "reviews"
+        a.set(new Rule("*", "/api/products", "id", List.of("", ""), Set.of("ao", "quan"), Set.of(), Set.of("reviews"), false));
+        rounds(List.of(a, b), hub, 2);
+        assertEquals(Set.of("ao", "quan"), a.marks.get(0).yes());
+        assertEquals(Set.of("reviews"), a.marks.get(0).next());
+        assertEquals(byId(a), byId(b));
+
+        // undone, then all kept apart
+        a.set(new Rule("*", "/api/products", "id", List.of("", ""), Set.of(), Set.of("ao", "quan"), Set.of(), false));
+        rounds(List.of(a, b), hub, 2);
+        assertEquals(Set.of(), a.marks.get(0).yes());
+        assertEquals(Set.of(), a.marks.get(0).next());
+        assertEquals(byId(a), byId(b));
+
+        // one more value is no new start: what b approves at the same time counts
+        a.set(mark("/api/users", "user", Set.of("an"), Set.of()));
+        rounds(List.of(a, b), hub, 1);
+        a.set(mark("/api/users", "user", Set.of("an", "chi"), Set.of()));
+        b.set(mark("/api/users", "user", Set.of("an", "binh"), Set.of()));
+        rounds(List.of(a, b), hub, 2);
+        assertEquals(Set.of("an", "binh", "chi"), byId(a).get(ApiIndex.id(mark("/api/users", "user", Set.of(), Set.of()))).yes());
+        assertEquals(byId(a), byId(b));
+    }
+
     /** One approves, one keeps apart, at the same time: apart, on both sides. */
     @Test
     void apartWins(@TempDir Path dir) {

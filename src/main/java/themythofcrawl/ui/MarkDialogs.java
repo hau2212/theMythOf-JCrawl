@@ -33,6 +33,8 @@ import themythofcrawl.ui.theme.Theme;
 
 /** V_16.14: what stands around {@link MarkDialog}: the marks that are there, why two paths are one API, and the new way for an old workspace. */
 final class MarkDialogs {
+    static final String KEPT = "Không hoàn tác được: chỗ này vừa được đổi ở nơi khác. Sửa ở \"Các mẫu đã đánh dấu\"";
+
     private MarkDialogs() {
     }
 
@@ -53,7 +55,7 @@ final class MarkDialogs {
             ui.background("mark-undo", () -> ui.marking.undo(e), u -> {
                 ui.tick(true);
                 ui.project.syncSoon();
-                ui.flash("Đã hoàn tác: " + what);
+                ui.flash(Marking.kept(e, u) ? KEPT : "Đã hoàn tác: " + what);
             });
         });
     }

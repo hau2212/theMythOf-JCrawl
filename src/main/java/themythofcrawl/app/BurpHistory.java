@@ -110,6 +110,7 @@ public final class BurpHistory {
     private volatile State state = State.WAITING;
     private volatile String error = "";
     private volatile int total;
+    private volatile int looked;
     private volatile long readAt;
     private volatile long nextAt;
     private volatile boolean closed;
@@ -143,6 +144,11 @@ public final class BurpHistory {
     /** Requests in the history of this Burp project. */
     public int total() {
         return total;
+    }
+
+    /** Requests looked at since the reading that runs now began, or in the last one. */
+    public int looked() {
+        return looked;
     }
 
     /** When it was read last, 0 = never. */
@@ -264,6 +270,7 @@ public final class BurpHistory {
                 }
             }
             Set<Integer> there = new HashSet<>();
+            looked = 0;
             Map<Integer, Row> fresh = new TreeMap<>();
             Map<String, String> words = new HashMap<>();
             boolean has = e.bridge.readHistory(new Bridge.HistoryReader() {
@@ -273,6 +280,7 @@ public final class BurpHistory {
                         return false;
                     }
                     there.add(id);
+                    looked = there.size();
                     Row r = known.get(id);
                     return r == null || r.call.status == 0 && !r.call.held       // its reply may have come since
                             || wanted(r.call, r.address);

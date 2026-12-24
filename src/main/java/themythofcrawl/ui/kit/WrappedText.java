@@ -137,6 +137,17 @@ public final class WrappedText extends JTextArea {
                 } else {
                     lineWidth += ww;
                 }
+                if (ww > width) {                            // a path longer than the line is broken where it ends
+                    lineWidth = 0;
+                    for (int i = 0; i < word.length(); i++) {
+                        int cw = fm.charWidth(word.charAt(i));
+                        if (lineWidth + cw > width && lineWidth > 0) {
+                            paraLines++;
+                            lineWidth = 0;
+                        }
+                        lineWidth += cw;
+                    }
+                }
             }
             totalLines += paraLines;
         }

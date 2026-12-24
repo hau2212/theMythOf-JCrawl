@@ -108,6 +108,12 @@ final class Commands {
                 () -> ui.selectTab(ui.excel.panel)));
         l.add(new Command("Server round", "Dự án > Server (tab Server cũ)", "tracking server round", "Alt+8",
                 () -> ui.selectTab(ui.server.panel)));
+        l.add(new Command("Đối chiếu", "Dự án > Đối chiếu: Burp history, extension, server. API nào thiếu ở đâu",
+                "doi chieu compare so sanh history server thieu api chua len server sot", "Alt+0", () -> ui.selectTab(ui.comparePage.panel)));
+        l.add(new Command("Chọn host để đối chiếu...", "Dự án > Đối chiếu: host nào được tính, lọc ảnh, css, js", "host scope loc doi chieu compare", null, () -> {
+            ui.selectTab(ui.comparePage.panel);
+            ui.comparePage.chooseHosts();
+        }));
         l.add(new Command("Đẩy lên server", "Dự án > Đẩy lên server: Danh sách đẩy và Tự đẩy đang hỏi",
                 "day len server push list danh sach day logger", "Alt+9", () -> ui.selectTab(ui.pushPage.panel)));
         l.add(new Command("Cấu hình", "Cài đặt > Cấu hình", "settings cau hinh", null, () -> ui.selectTab(ui.settings.panel)));

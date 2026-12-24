@@ -3,6 +3,7 @@ package themythofcrawl.app;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -106,7 +107,7 @@ class V1616CompareGroupsTest extends CompareBase {
         assertEquals(3, v.groups().get(Group.SAME).get(0).times());
         assertEquals(2, v.groups().get(Group.HISTORY).get(0).times());
         assertEquals(2, v.groups().get(Group.SERVER).get(0).times());
-        assertEquals(List.of("Cùng đường dẫn, khác method (GET)"), v.groups().get(Group.SERVER).get(0).notes(), v.groups().toString());
+        assertEquals(List.of("Cùng đường dẫn với GET"), v.groups().get(Group.SERVER).get(0).notes(), v.groups().toString());
     }
 
     @Test
@@ -164,6 +165,52 @@ class V1616CompareGroupsTest extends CompareBase {
         assertEquals("/api/kho/{kho}/ton", n.groups().get(Group.SAME).get(0).template());
     }
 
+    /** One question for the place, not one per method, and what already matches is named with it: "chưa có" would be a lie. */
+    @Test
+    void oneQuestionForEveryMethodAndForm() {
+        open();
+        String one = "{\"id\":\"%s\",\"ten\":\"An\",\"mail\":\"a@x.test\",\"vai\":\"nv\"}";
+        browse(1, "GET", "/api/kho/HN01/ton", 200, one.formatted("x"));
+        onServer("GET", "/api/kho/HN01/ton");
+        for (String a : List.of("SG02", "DN03", "HP04", "CT05")) {
+            past(2, "GET", "/api/kho/" + a + "/ton", 200, one.formatted("x"));
+        }
+        past(2, "PUT", "/api/kho/SG02/ton", 200, "{\"ok\":true}");
+        past(2, "DELETE", "/api/kho/DN03/khoa", 200, "{\"ok\":true}");
+        View v = look();
+        assertEquals(1, v.count(Group.UNSURE), counts(v));
+        Entry q = v.groups().get(Group.UNSURE).get(0);
+        assertEquals(6, q.members().size(), "bốn GET, một PUT, một DELETE");
+        assertEquals(7, q.around().size(), "và dòng đã khớp ở cùng chỗ");
+        assertEquals(List.of("DELETE", "GET", "PUT"), q.methods().stream().sorted().toList());
+        assertEquals("", q.method(), "không nói một method khi hỏi cho ba");
+        assertEquals("/api/kho/{?}/...", q.template());
+        assertEquals(Set.of("GET /api/kho/{?}/ton", "PUT /api/kho/{?}/ton", "DELETE /api/kho/{?}/khoa"), Set.copyOf(q.forms()));
+        assertEquals("HISTORY 0, PUSH 0, SERVER 0, UNSURE 1, SAME 1, LATER 0, IGNORED 0", counts(v));
+        assertEquals(Set.of("HN01", "SG02", "DN03", "HP04", "CT05"), Set.copyOf(Compare.values(q).stream().map(Compare.Seen::value).toList()));
+
+        new Marking(e).accept(q.ask(), "kho");
+        View n = look();
+        assertEquals("HISTORY 2, PUSH 0, SERVER 0, UNSURE 0, SAME 1, LATER 0, IGNORED 0", counts(n), "PUT và DELETE là API còn thiếu");
+    }
+
+    /** An API of an earlier look is found again when a new line of the round or an answer gave its path other variables. */
+    @Test
+    void whereAnApiIsNow() {
+        open();
+        browse(1, "GET", "/api/kho/HN01", 200, "{\"id\":\"a\"}");
+        View v = look();
+        Entry x = v.groups().get(Group.PUSH).isEmpty() ? v.groups().values().stream().flatMap(List::stream).findFirst().orElseThrow() : v.groups().get(Group.PUSH).get(0);
+        String was = x.key();
+        onServer("GET", "/api/kho/HN01");
+        e.sameApi().edit(l -> List.of(new themythofcrawl.core.ApiMatch.Rule("*", "/api/kho", "kho", List.of("", ""), Set.of("HN01", "SG02"), Set.of(), Set.of("$"), false)), "thử");
+        View n = look();
+        assertNull(n.find(was), "tên khác rồi");
+        assertEquals("/api/kho/{kho}", n.now(x).template());
+        assertEquals(Group.SAME, n.now(x).group());
+        assertNull(look(List.of()).now(new Entry("không có", S, "/api/khac")));
+    }
+
     @Test
     void operationsBehindOneAddress() {
         open();
@@ -210,7 +257,7 @@ class V1616CompareGroupsTest extends CompareBase {
         Map<String, List<String>> notes = new HashMap<>();
         v.groups().get(Group.HISTORY).forEach(x -> notes.put(x.method() + " " + x.path(), x.notes()));
         assertEquals(Map.of("GET /api/v2/kho", List.of("Khác phiên bản"), "GET /api/v1/Kho", List.of("Chỉ khác chữ hoa, chữ thường"),
-                "POST /api/v1/kho", List.of("Cùng đường dẫn, khác method (GET)")), notes);
+                "POST /api/v1/kho", List.of("Cùng đường dẫn với GET")), notes);
     }
 
     // ------------------------------------------------------------------ hosts, scope, filters

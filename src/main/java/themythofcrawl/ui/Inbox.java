@@ -17,7 +17,6 @@ import javax.swing.JPanel;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.model.ApiGroup;
-import themythofcrawl.server.Reconcile;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -82,12 +81,8 @@ final class Inbox {
                 t -> Icons.upload(t.accent.text(), 16), () -> ui.pushListPage.count(), "Mở danh sách", ui::openPushList).onlyInfo().opensPage());
         kinds.add(new Kind("Vai trò hết hạn đăng nhập", "Token hết hạn hoặc lần gửi thử bị trả 401. Đăng nhập lại rồi dán token mới, nếu không mọi lần gửi đều lỗi",
                 t -> Icons.role(t.danger.text(), 16), () -> ui.roles.expiredEnabledRoles().size(), "Mở Vai trò", () -> ui.roles.openExpired()).opensPage());
-        kinds.add(new Kind("Server: chưa lên server", "API JCrawl có mà round trên server chưa có (chưa được tính)",
-                t -> Icons.globe(t.warning.text(), 16), () -> serverCount(Reconcile.State.MISSING), "Mở Server",
-                () -> {
-                    ui.selectTab(ui.server.panel);
-                    ui.server.showSub(4);
-                }).opensPage());
+        kinds.add(new Kind("Đối chiếu", "API chỉ có trong Burp history, chưa lên server, hoặc chỉ có trên server. Mở trang để quyết định",
+                t -> Icons.globe(t.warning.text(), 16), () -> ui.compare.todo(), "Mở Đối chiếu", () -> ui.selectTab(ui.comparePage.panel)).onlyInfo().opensPage());
         kinds.add(new Kind("Server: chưa đặt tên", "Item trên server có name trống",
                 t -> Icons.edit(t.info.text(), 16), this::unnamed, "Đặt tên",
                 () -> {
@@ -146,6 +141,8 @@ final class Inbox {
         list.add(new JLabel(" "), g);
         panel.add(MainPanel.scroll(list), BorderLayout.CENTER);
         recount(true);
+        ui.compare.shownBy(panel::isShowing);
+        ui.compare.onChange(() -> recount(true));
     }
 
     /** G4: never by itself, the user sees which APIs first. */
@@ -166,11 +163,6 @@ final class Inbox {
         if (ui.confirmDialog(sb.append("\nBản đang hiện chuyển vào Bản cũ, dùng lại được.").toString())) {
             ui.restoreOk(gs);
         }
-    }
-
-    private int serverCount(Reconcile.State s) {
-        Reconcile.Result r = ui.tracking.result();
-        return r == null ? 0 : r.count(s);
     }
 
     private int unnamed() {

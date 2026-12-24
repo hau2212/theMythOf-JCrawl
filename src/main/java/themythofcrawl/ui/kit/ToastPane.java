@@ -258,7 +258,8 @@ public class ToastPane extends JLayeredPane {
             int tw = Math.min(Math.max(180, pref.width), maxW);
             int th = Math.max(30, pref.height);
             int x = Math.max(8, w - tw - 16) + slideOffsetX;
-            int y = Math.max(8, h - th - 14);
+            // above the status bar and the row of buttons many pages end with: it never hides what is to be pressed
+            int y = Math.max(8, h - th - Theme.current().scaled(Theme.BAR_STATUS + Theme.BAR_PAGE) - Theme.SPACE_2);
             toastCard.setBounds(x, y, tw, th);
         }
     }

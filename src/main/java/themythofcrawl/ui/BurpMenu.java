@@ -59,6 +59,13 @@ public final class BurpMenu {
                     }
                 }));
 
+        m.cluster(Theme.Cluster.VIEW);
+        m.item("Xem trong Đối chiếu", Icons::compare, one ? null : "chọn 1 request", one, () -> ui.background("burp-compare", p.requests, ms -> {
+            if (!ms.isEmpty()) {
+                ui.showInCompare(ms.get(0));
+            }
+        })).setToolTipText("API này đã có trong extension và trên server chưa");
+
         m.cluster(Theme.Cluster.PUSH);
         m.note("Đẩy lên server: không gửi lại request tới site");
         int have = ui.pushListSize();

@@ -86,6 +86,8 @@ public final class Compare {
         int sent = -1;
         ApiMatch.Ask ask;
         List<Entry> members = List.of();
+        /** The members and what is matched already at the same place: what the question is really about. */
+        List<Entry> around = List.of();
 
         Entry(String key, Service service, String path) {
             this.key = key;
@@ -99,11 +101,32 @@ public final class Compare {
 
         /** What stays the same when it is worked out again. */
         public String key() { return ask == null ? key : "? " + ask.host() + " " + ask.prefix() + " " + ask.pieces() + new TreeSet<>(ask.values()); }
-        public String method() { return method; }
+        /** "" = a question about APIs of several methods. */
+        public String method() { return around.stream().allMatch(m -> m.method.equals(method)) ? method : ""; }
+        public List<String> methods() { return ask == null ? List.of(method) : around.stream().map(m -> m.method).distinct().sorted().toList(); }
         public String host() { return host; }
         public Service service() { return service; }
         /** With its variables. */
-        public String template() { return ask == null ? template : ask.prefix() + "/" + (ask.var().isEmpty() ? "{?}" : ask.var()); }
+        public String template() {
+            if (ask == null) {
+                return template;
+            }
+            List<String> behind = around.stream().map(this::tail).distinct().toList();
+            return ask.prefix() + "/" + (ask.var().isEmpty() ? "{?}" : ask.var()) + (behind.size() == 1 ? behind.get(0) : "/...");
+        }
+
+        /** What stands behind the place the question is about. */
+        private String tail(Entry m) {
+            List<String> t = pieces(m.template);
+            int at = depth(ask.prefix()) + 1;
+            return t.size() <= at ? "" : "/" + String.join("/", t.subList(at, t.size()));
+        }
+
+        /** "DELETE /api/orders/{?}/items": the APIs a question is about, were its values one. */
+        public List<String> forms() {
+            return ask == null ? List.of() : around.stream().map(m -> m.method + " " + ask.prefix() + "/{?}" + tail(m)).distinct().sorted().toList();
+        }
+
         /** What the address is asked to do, "" for most. */
         public String op() { return op; }
         /** One real address of it. */
@@ -122,7 +145,7 @@ public final class Compare {
         public List<Remote> remote() { return remote; }
         /** Its row of the Excel list, or null. */
         public TargetEntry listed() { return listed; }
-        /** "Cùng đường dẫn, khác method"... */
+        /** "Cùng đường dẫn với GET, DELETE"... */
         public List<String> notes() { return notes; }
         /** The branch it would go to, and the API that says so ("" = no API like it). */
         public String branch() { return branch; }
@@ -139,9 +162,10 @@ public final class Compare {
         /** Address a new decision about it is kept by. */
         public String address() { return address; }
         public Set<String> addresses() { return addresses; }
-        /** The question; its APIs are {@link #members}. */
+        /** The question; the APIs that wait for it are {@link #members}. */
         public ApiMatch.Ask ask() { return ask; }
         public List<Entry> members() { return members; }
+        public List<Entry> around() { return around; }
         /** The user has something to do. */
         public boolean todo() { return group.compareTo(Group.UNSURE) <= 0 && sent < 0; }
         public String url() { return service.protocol() + "://" + service.hostLabel() + path; }
@@ -175,6 +199,12 @@ public final class Compare {
                 n += (int) l.stream().filter(Entry::todo).count();
             }
             return n;
+        }
+
+        /** Where {@code x} of an earlier look is now: a new line of the round may have given its path other variables. Null = nowhere. */
+        public Entry now(Entry x) {
+            Entry same = find(x.key());
+            return same != null ? same : groups.values().stream().flatMap(List::stream).filter(e -> !Collections.disjoint(e.addresses, x.addresses)).findFirst().orElse(null);
         }
 
         public Entry find(String key) {
@@ -584,9 +614,8 @@ public final class Compare {
             x.why = m.why();
             return;
         }
-        String path = ApiIndex.common(x.template) + "/";
         for (Decisions.Form f : dirs) {
-            if (f.takes(x.host, path) || f.takes(x.host, x.path)) {
+            if (takes(f, x)) {
                 x.group = Group.IGNORED;
                 x.why = f.why();
                 x.dir = true;
@@ -605,6 +634,15 @@ public final class Compare {
         return dir.length() < 2 || ApiMatch.base(dir.substring(0, dir.length() - 1)) ? null : dir;
     }
 
+    /** Whether passing over {@code dir} of {@code host} would take this one along. */
+    public static boolean below(Entry x, String host, String dir) {
+        return x.ask == null && x.group != Group.SAME && x.group != Group.IGNORED && takes(new Decisions.Form(host, dir, "", 0), x);
+    }
+
+    private static boolean takes(Decisions.Form f, Entry x) {
+        return f.takes(x.host, ApiIndex.common(x.template) + "/") || f.takes(x.host, x.path);
+    }
+
     // ------------------------------------------------------------------ one API or several
     /** Good enough a question to hold back what it is about: the values look like codes, or there is evidence. */
     private static boolean strong(ApiMatch.Ask q) {
@@ -618,13 +656,16 @@ public final class Compare {
         if (asks.isEmpty()) {
             return List.of();
         }
+        Set<String> places = new HashSet<>();
+        asks.forEach(q -> places.add(q.host() + " " + q.prefix()));
         Map<String, List<Entry>> under = new HashMap<>();
         for (Entry x : in) {
-            if (x.group.compareTo(Group.SERVER) <= 0 && x.sent < 0) {
-                List<String> t = pieces(x.template);
-                String site = ApiMatch.host(site(x.service));
-                for (int i = 0; i < t.size(); i++) {
-                    under.computeIfAbsent(site + " " + join(t, i), k -> new ArrayList<>()).add(x);
+            List<String> t = pieces(x.template);
+            String site = ApiMatch.host(site(x.service));
+            for (int i = 0; i < t.size(); i++) {
+                String place = site + " " + join(t, i);
+                if (places.contains(place)) {
+                    under.computeIfAbsent(place, k -> new ArrayList<>()).add(x);
                 }
             }
         }
@@ -632,13 +673,16 @@ public final class Compare {
         Set<Entry> taken = new HashSet<>();
         for (ApiMatch.Ask q : asks) {
             int at = depth(q.prefix());
-            List<Entry> of = new ArrayList<>();
+            List<Entry> of = new ArrayList<>(), around = new ArrayList<>();
             for (Entry x : under.getOrDefault(q.host() + " " + q.prefix(), List.of())) {
-                if (!taken.contains(x) && x.addresses.stream().anyMatch(id -> {
+                if (x.addresses.stream().anyMatch(id -> {
                     List<String> v = ApiMatch.segments(ApiIndex.template(id));
                     return v.size() > at && q.values().contains(v.get(at));
                 })) {
-                    of.add(x);
+                    around.add(x);
+                    if (!taken.contains(x) && x.group.compareTo(Group.SERVER) <= 0 && x.sent < 0) {
+                        of.add(x);
+                    }
                 }
             }
             if (!strong(q) && of.size() > 2) {
@@ -651,6 +695,7 @@ public final class Compare {
             Entry one = of.get(0), x = new Entry(one.key, one.service, one.path);
             x.ask = q;
             x.members = List.copyOf(of);
+            x.around = List.copyOf(around);
             x.group = Group.UNSURE;
             for (Entry m : of) {
                 x.calls.addAll(m.calls);
@@ -681,7 +726,7 @@ public final class Compare {
                 String t = ApiIndex.common(x.template);
                 Set<String> m = methods.getOrDefault(x.host + t, Set.of());
                 if (!m.isEmpty() && !m.contains(x.method)) {
-                    x.notes.add("Cùng đường dẫn, khác method (" + String.join(", ", m) + ")");
+                    x.notes.add("Cùng đường dẫn với " + String.join(", ", m));
                 }
                 if (versions.getOrDefault(x.method + x.host + versionless(t), Set.of()).stream().anyMatch(o -> !o.equals(t))) {
                     x.notes.add("Khác phiên bản");
@@ -762,6 +807,37 @@ public final class Compare {
                 x.like = "Gần giống " + o.method + " " + o.template;
                 return;
             }
+        }
+    }
+
+    /** One value of a question and where it was seen. */
+    public record Seen(String value, boolean history, boolean here, boolean server) {
+    }
+
+    /** What the user looks at to answer {@code q}; empty when it is no question. */
+    public static List<Seen> values(Entry q) {
+        if (q.ask == null) {
+            return List.of();
+        }
+        int at = depth(q.ask.prefix());
+        Map<String, boolean[]> where = new TreeMap<>();
+        q.ask.values().forEach(v -> where.put(v, new boolean[3]));
+        for (Entry x : q.around) {
+            x.calls.forEach(c -> seen(where, at, c.path(), 0));
+            for (ApiGroup g : x.lines) {
+                seen(where, at, g.path(), 1);
+                g.calls().forEach(c -> seen(where, at, c.path(), 1));
+            }
+            x.remote.forEach(r -> seen(where, at, r.path, 2));
+        }
+        return where.entrySet().stream().map(v -> new Seen(v.getKey(), v.getValue()[0], v.getValue()[1], v.getValue()[2])).toList();
+    }
+
+    private static void seen(Map<String, boolean[]> where, int at, String path, int place) {
+        List<String> s = ApiMatch.segments(path);
+        boolean[] w = s.size() > at ? where.get(s.get(at)) : null;
+        if (w != null) {
+            w[place] = true;
         }
     }
 
