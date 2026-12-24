@@ -278,10 +278,11 @@ public final class ProjectSync implements AutoCloseable {
     /** One full cycle (also called directly by tests). */
     public synchronized void cycle() {
         String me = me();
-        CarriedNumbers.take(store, me).forEach(host::say);
         host.flush();
         Path ws = host.workspaceDir();
         List<ProjectData.LocalAccount> locals = ws == null ? List.of() : ProjectData.loadLocal(ws);
+        // after the APIs: a merge puts their numbers down first, so none that was just read is given another one
+        CarriedNumbers.take(store, me).forEach(host::say);
         ProjectConfig cfg = store.config();
         if (cfg.me.isEmpty()) {
             cfg.me = me;
@@ -622,11 +623,12 @@ public final class ProjectSync implements AutoCloseable {
     /** V_16.16: the numbers there are now are on the disk when this returns, without asking the team sheet. Not on the EDT. */
     public synchronized void keepNumbers() {
         String me = me();
-        CarriedNumbers.take(store, me).forEach(host::say);
         host.flush();
         Path ws = host.workspaceDir();
+        List<ProjectData.LocalAccount> locals = ws == null || hubOn() ? List.of() : ProjectData.loadLocal(ws);
+        CarriedNumbers.take(store, me).forEach(host::say);   // after the APIs, see cycle
         if (!hubOn() && ws != null) {
-            keepNumbers(ProjectData.build(store.config(), ProjectData.loadLocal(ws), store.records(), me), me);
+            keepNumbers(ProjectData.build(store.config(), locals, store.records(), me), me);
         }
         store.saveRecords();
     }

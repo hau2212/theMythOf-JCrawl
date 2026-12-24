@@ -621,7 +621,7 @@ final class ProjectDialogs {
                         ps.syncSoon();
                         roundDone(ui, s);
                         if (locked) {
-                            ui.flash("Đã khóa STT vì vừa gửi khách. Mở khóa ở Dự án > Đánh STT");
+                            ui.flash("Đã khóa STT vì vừa gửi khách. Mở khóa ở Danh sách API > Thao tác > Đánh lại STT");
                         }
                     });
                 })), BorderLayout.SOUTH);

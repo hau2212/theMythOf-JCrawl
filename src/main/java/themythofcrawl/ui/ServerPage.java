@@ -27,7 +27,6 @@ import java.util.function.Predicate;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
@@ -41,7 +40,6 @@ import themythofcrawl.model.ApiGroup;
 import themythofcrawl.server.NameStyle;
 import themythofcrawl.server.RoundStore;
 import themythofcrawl.server.ServerItem;
-import themythofcrawl.server.TrackingClient;
 import themythofcrawl.server.TrackingConfig;
 import themythofcrawl.server.WriteLog;
 import themythofcrawl.server.WriteLog.Want;

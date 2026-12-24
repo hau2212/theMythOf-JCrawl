@@ -166,7 +166,9 @@ final class ProjectService {
                 all.put(k, n);
             }
         });
-        if (ui.engine.numbers().book(book(all, d.hasList() ? d.numbers().nextPlus() : d.numbers().next(), d.hasList(), d.config().sttByHand))) {
+        boolean list = d.hasList();
+        int next = Math.max(list ? d.numbers().nextPlus() : d.numbers().next(), 1 + all.values().stream().mapToInt(n -> list ? n.plus() : n.n()).max().orElse(0));
+        if (ui.engine.numbers().book(book(all, next, list, d.config().sttByHand))) {
             SwingUtilities.invokeLater(ui::numbersChanged);
         }
     }
@@ -180,7 +182,7 @@ final class ProjectService {
         if (!c.canManage(me())) {
             return "Chỉ PIC và PIC phụ đổi được STT của dự án.";
         }
-        return c.sttLockedAt > 0 ? "STT đang khóa" + (c.sttLockedBy.isEmpty() ? "" : " (" + c.sttLockedBy + ")") + ". Mở khóa ở Dự án > Đánh STT rồi đổi." : null;
+        return c.sttLockedAt > 0 ? "STT đang khóa" + (c.sttLockedBy.isEmpty() ? "" : " (" + c.sttLockedBy + ")") + ". Mở khóa ở Danh sách API > Thao tác > Đánh lại STT rồi đổi." : null;
     }
 
     /** @return true when they were open until now */

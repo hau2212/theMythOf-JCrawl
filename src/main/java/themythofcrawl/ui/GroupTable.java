@@ -186,6 +186,10 @@ final class GroupTable {
         if (cs.equals(columns)) {
             return;
         }
+        if (!rows.isEmpty()) {
+            held = pickedIds();
+            heldLead = current();
+        }
         columns = cs;
         sorted = -1;
         filling = true;
@@ -209,6 +213,10 @@ final class GroupTable {
             col.setPreferredWidth(widths.containsKey(cs) ? widths.get(cs)[c] : t.scaled(of.width));
         }
     }
+
+    /** What was picked before the columns changed; the next lines get it back. */
+    private List<String> held = List.of();
+    private String heldLead;
 
     private final Map<List<Column>, int[]> widths = new HashMap<>();
 
@@ -308,7 +316,9 @@ final class GroupTable {
 
     private void fill(boolean toPicked) {
         Set<String> keep = new HashSet<>(pickedIds());
-        String was = current();
+        keep.addAll(held);
+        String was = held.isEmpty() ? current() : heldLead;
+        held = List.of();
         int at = table.getSelectedRow();
         // the line at the top of what is seen, and how much of it
         JViewport port = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, table);

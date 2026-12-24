@@ -159,6 +159,55 @@ class V1616CarryNumbersTest {
         assertEquals("13", stt(pc, "/api/home"), "a new one still gets its number");
     }
 
+    /** V_16.17: seen once in a hundred runs, when the project was read at the very moment a child came back. */
+    @Test
+    void aChildThatComesBackWhileTheProjectIsReadKeepsItsNumbers() throws Exception {
+        settle(pc);
+        home();
+        type(laptop, "/api/apple", 12);
+        laptop.get("/api/home");
+        settle(laptop);
+        SwingUtilities.invokeAndWait(() -> pc.ui.project.lockNumbers("đã gửi khách hàng"));
+        Path f = file();
+        assertNotNull(laptop.ui.carry.giveBack(f, PASS.clone(), false, true));
+        var store = pc.ui.project.store();
+        pc.ui.project.sync().close();
+        for (boolean whole : new boolean[] {true, false}) {
+            boolean[] merged = new boolean[1];
+            var sync = new themythofcrawl.project.ProjectSync(store, new themythofcrawl.project.ProjectSync.Host() {
+                @Override
+                public Path workspaceDir() {
+                    return Path.of(pc.engine.workspaceLocation());
+                }
+
+                @Override
+                public void flush() {                         // between "what came along" and "which APIs are there"
+                    if (!merged[0] && whole) {
+                        merged[0] = true;
+                        try (Pack.Opened p = pc.ui.carry.open(f, PASS.clone())) {
+                            pc.ui.carry.merge(p, pc.ui.carry.look(p).get(0));
+                        } catch (Exception e) {
+                            throw new IllegalStateException(e);
+                        }
+                    }
+                }
+
+                @Override
+                public boolean applyAnswer(String qaId, themythofcrawl.model.QaItem.Msg msg) {
+                    return false;
+                }
+            });
+            if (whole) {
+                sync.cycle();
+            } else {
+                sync.keepNumbers();
+            }
+            sync.close();
+            var all = themythofcrawl.project.Numbers.of(store.records().values());
+            assertEquals(13, all.entrySet().stream().filter(x -> x.getKey().contains("/api/home")).findFirst().orElseThrow().getValue().n(), all.toString());
+        }
+    }
+
     @Test
     void aColleagueGetsTheNumbersToo() throws Exception {
         pc.get("/api/third");

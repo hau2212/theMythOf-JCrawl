@@ -715,7 +715,7 @@ final class TrackingService implements Engine.TrackingGuard {
             ui.engine.log("Chưa thấy trên server sau " + (cfg.loggerDelaySec() + 15) + " giây: " + p.label()
                     + " (Logger++ có ghi tool Extensions không? Ô Index có đúng round " + cfg.round()
                     + "? Bộ lọc Elastic có loại request này không?)", null);
-            SwingUtilities.invokeLater(() -> ui.flash("Chưa thấy trên server: " + p.label() + " - xem tab Server"));
+            SwingUtilities.invokeLater(() -> ui.flash("Chưa thấy trên server: " + p.label() + ". Xem ở trang Server"));
         }
         if (!ch.arrived().isEmpty() && ch.missing().isEmpty()) {
             SwingUtilities.invokeLater(() -> ui.flash("Đã lên server: " + ch.arrived().size() + " request vừa gửi"));

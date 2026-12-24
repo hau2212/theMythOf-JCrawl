@@ -1,30 +1,20 @@
 package themythofcrawl.ui;
 
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import javax.swing.JComboBox;
-import javax.swing.JDialog;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.table.AbstractTableModel;
 
 import themythofcrawl.core.Text;
 import themythofcrawl.server.NameStyle;
 import themythofcrawl.server.ServerItem;
 import themythofcrawl.server.WriteLog;
 import themythofcrawl.server.WriteLog.Want;
-import themythofcrawl.ui.theme.Theme;
 
 /**
  * V_13.9: changes NAME / NOTE / OWNER of lines on the tracking server. Every write is confirmed first, looked at again on the server just

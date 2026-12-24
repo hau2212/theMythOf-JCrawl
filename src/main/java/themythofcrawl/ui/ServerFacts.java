@@ -41,7 +41,7 @@ final class ServerFacts {
         VULN("Server báo lỗ hổng", t -> t.danger, true, "Trên server đã đánh dấu có lỗ hổng, extension chưa đánh dấu lỗi nào"),
         NAME("Chờ ghi tên", t -> t.accent, true, "Dòng trên server chưa có tên, extension đã biết API này ở nhánh nào"),
         BRANCH("Tên khác nhánh", t -> t.warning, false, "Tên trên server không giống nhánh trong extension"),
-        ALONE("Chỉ có trên server", t -> t.slate, false, "Extension chưa có API này"),
+        ALONE("Chỉ có trên server", t -> t.dup, false, "Extension chưa có API này"),
         SAME("Khớp", t -> t.success, false, "Có ở cả hai nơi, không có gì khác nhau"),
         FREE("Chưa có người làm", t -> t.neutral, false, "Ô người làm trên server đang trống");
 

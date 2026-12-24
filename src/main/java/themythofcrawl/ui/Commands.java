@@ -115,7 +115,7 @@ final class Commands {
                 () -> ui.selectTab(ui.clientPage.panel)));
         l.add(new Command("Xuất file", "Dự án > Xuất file: mọi loại file, các file đã xuất", "xuat file bao cao excel export mo excel cua toi", null,
                 () -> ui.selectTab(ui.exportPage.panel)));
-        l.add(new Command("Server round", "Dự án > Server (tab Server cũ)", "tracking server round", "Alt+8",
+        l.add(new Command("Server round", "Dự án > Server: việc cần làm, danh sách, thay đổi, lịch sử ghi", "tracking server round", "Alt+8",
                 () -> ui.selectTab(ui.server.panel)));
         l.add(new Command("Đối chiếu", "Dự án > Đối chiếu: Burp history, extension, server. API nào thiếu ở đâu",
                 "doi chieu compare so sanh history server thieu api chua len server sot", "Alt+0", () -> ui.selectTab(ui.comparePage.panel)));

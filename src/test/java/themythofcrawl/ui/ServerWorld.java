@@ -78,8 +78,18 @@ final class ServerWorld implements AutoCloseable {
 
     void fetch() throws Exception {
         t.fetch();
+        compare();
         FakeTracking.edt(() -> page().reload());
         idle();
+    }
+
+    /** The three places compared, as they are when the window is on the screen. */
+    void compare() throws Exception {
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        FakeTracking.edt(() -> t.ui.compare.look(v -> done.countDown()));
+        if (!done.await(20, java.util.concurrent.TimeUnit.SECONDS)) {
+            throw new IllegalStateException("never compared");
+        }
     }
 
     ServerPage page() {
@@ -97,7 +107,13 @@ final class ServerWorld implements AutoCloseable {
         for (int quiet = 0; quiet < 3;) {
             t.settle();
             boolean[] busy = new boolean[1];
-            FakeTracking.edt(() -> busy[0] = !page().idle() || t.ui.tracking.writes.running() != null || t.ui.tracking.reading() != null);
+            FakeTracking.edt(() -> {
+                boolean writes = t.ui.tracking.writes.running() != null || t.ui.tracking.reading() != null;
+                if (page().idle() && page().isStale() && !page().panel.isShowing() && !writes) {
+                    page().reload();                                     // what a page on the screen does by itself
+                }
+                busy[0] = !page().idle() || writes;
+            });
             busy[0] |= Thread.getAllStackTraces().keySet().stream().anyMatch(x -> x.isAlive() && List.of("JCrawl-server", "JCrawl-compare", "JCrawl-dialog").stream().anyMatch(x.getName()::startsWith)
                     && x.getState() != Thread.State.WAITING && x.getState() != Thread.State.TIMED_WAITING);
             quiet = busy[0] ? 0 : quiet + 1;
