@@ -13,7 +13,7 @@ import javax.swing.SwingUtilities;
  * A FlowLayout whose preferred size wraps to the width it is given, so a toolbar grows a second line
  * in a narrow Burp window instead of hiding its last buttons.
  */
-public final class WrapLayout extends FlowLayout {
+public class WrapLayout extends FlowLayout {
     public WrapLayout(int align, int hgap, int vgap) {
         super(align, hgap, vgap);
     }
@@ -32,11 +32,7 @@ public final class WrapLayout extends FlowLayout {
 
     private Dimension size(Container target, boolean preferred) {
         synchronized (target.getTreeLock()) {
-            Container sized = target;
-            while (sized.getSize().width == 0 && sized.getParent() != null) {
-                sized = sized.getParent();
-            }
-            int targetWidth = sized.getSize().width;
+            int targetWidth = room(target);
             if (targetWidth == 0) {
                 targetWidth = Integer.MAX_VALUE;
             }
@@ -85,6 +81,15 @@ public final class WrapLayout extends FlowLayout {
                 parent.repaint();
             });
         }
+    }
+
+    /** The width its lines may take, 0 = not known yet. */
+    protected int room(Container target) {
+        Container sized = target;
+        while (sized.getSize().width == 0 && sized.getParent() != null) {
+            sized = sized.getParent();
+        }
+        return sized.getSize().width;
     }
 
     private void addRow(Dimension dim, int rowWidth, int rowHeight) {

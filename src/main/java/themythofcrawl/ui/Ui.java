@@ -484,6 +484,17 @@ public final class Ui {
         return b;
     }
 
+    /** As high as every other control in a bar. */
+    static JButton tall(JButton b) {
+        Theme t = Theme.current();
+        Insets m = b.getMargin();
+        int more = Math.round((t.scaled(Theme.CONTROL) - b.getPreferredSize().height) / (t.scaled(100) / 100f));
+        if (m != null && more > 0) {
+            b.setMargin(new Insets(m.top + more / 2, m.left, m.bottom + more - more / 2, m.right));
+        }
+        return b;
+    }
+
     private static JButton styledSemanticButton(
             String text,
             Function<Theme, Icon> iconFn,
@@ -518,6 +529,9 @@ public final class Ui {
         }
         if (iconFn != null) {
             b.setIcon(Icons.themed(iconFn));
+            if (solid) {
+                b.setDisabledIcon(Icons.off(iconFn));
+            }
         }
         b.setMargin(new Insets(3, 10, 3, 10));
         return b;

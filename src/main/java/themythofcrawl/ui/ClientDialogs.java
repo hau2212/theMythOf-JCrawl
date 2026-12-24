@@ -2,10 +2,6 @@ package themythofcrawl.ui;
 
 import java.awt.Dimension;
 import java.awt.image.BufferedImage;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 
 import javax.swing.ImageIcon;
@@ -13,70 +9,13 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 
 import themythofcrawl.project.ClientRound;
-import themythofcrawl.project.ProjectData;
-import themythofcrawl.project.ProjectStore;
 import themythofcrawl.project.ProjectWorkbook;
-import themythofcrawl.project.Questions;
 import themythofcrawl.project.RoundAnswers;
-import themythofcrawl.project.SheetDef;
 import themythofcrawl.ui.theme.Theme;
 
 /** V_16.17: the dialogs of the page Khách hàng. EDT. */
 final class ClientDialogs {
     private ClientDialogs() {
-    }
-
-    // ------------------------------------------------------------------ the file for the client
-    static void make(MainPanel ui, int number, List<Questions.Ask> asks, Consumer<ClientRound.Sent> done) {
-        ProjectService ps = ui.project;
-        DialogFrame f = new DialogFrame(ui, "Tạo file gửi khách, vòng " + number, asks.size() + " câu sẽ nằm trong file. Lời nội bộ và ghi chú của nhóm không có trong file. File chưa được gửi đi đâu cả.", 820);
-        ProjectData[] data = new ProjectData[1];
-        ProjectDialogs.ExportForm[] form = new ProjectDialogs.ExportForm[1];
-        JButton go = Ui.solidPrimary("Tạo file", t -> Icons.document(t.accent.onSolid(), 14), () -> {
-            List<SheetDef> sheets = form[0].chosenSheets();
-            if (sheets.stream().noneMatch(s -> s.type() == SheetDef.Type.QA || s.type() == SheetDef.Type.QA_DETAIL)) {
-                f.wrong("Chọn sheet Q&A hoặc Chi tiết Q&A để khách có chỗ trả lời.");
-                return;
-            }
-            List<String> letters = new ArrayList<>(new LinkedHashSet<>(form[0].chosenLetters(ps, data[0])));
-            asks.stream().map(Questions.Ask::letter).filter(l -> !letters.contains(l)).distinct().forEach(letters::add);
-            String profile = String.valueOf(form[0].profile().getSelectedItem());
-            String typed = form[0].file().getText().strip();
-            String name = ProjectStore.safe(typed.isEmpty() ? "HoiDap_vong" + number : typed.replaceAll("(?i)\\.xlsx$", "")) + ".xlsx";
-            boolean pictures = form[0].images().isSelected();
-            int px = form[0].px();
-            List<String> ids = asks.stream().map(a -> a.item().id()).toList();
-            f.work("Đang tạo file", () -> {
-                var sync = ps.sync();
-                ProjectWorkbook.Options o = new ProjectWorkbook.Options(letters, profile, pictures, px, true, List.of(), sync == null ? null : sync::remoteImage, ps.config().name).only(ids);
-                ClientRound.Sent s = ClientRound.send(ps.store(), ProjectWorkbook.xlsx(data[0], sheets, o), name, ps.me(), Map.of("letters", letters, "profile", profile, "qa", ids));
-                return new Object[] {s, ps.lockNumbers("đã gửi khách hàng")};
-            }, r -> {
-                f.close();
-                ClientRound.Sent s = (ClientRound.Sent) r[0];
-                done.accept(s);
-                ui.flash("Đã tạo " + s.shared().getFileName() + (Boolean.TRUE.equals(r[1]) ? ". STT đã khóa để số trong file không đổi" : ""));
-            });
-        });
-        go.setEnabled(false);
-        f.right(f.closeButton("Hủy"), go);
-        f.look("Đang đọc dự án", () -> {
-            ProjectData d = ps.buildNow();
-            if (d == null) {
-                throw new IllegalStateException("Workspace này chưa lưu trên đĩa.");
-            }
-            return d;
-        }, d -> {
-            data[0] = d;
-            form[0] = ProjectDialogs.exportForm(ui, d, true, "HoiDap_vong" + number + ".xlsx");
-            form[0].perAccount().setVisible(false);
-            form[0].panel().setOpaque(false);
-            f.fill(form[0].panel(), 0);
-            f.say("", null);
-            go.setEnabled(true);
-            f.fit();
-        });
-        f.show();
     }
 
     static void how(MainPanel ui, RoundAnswers r) {

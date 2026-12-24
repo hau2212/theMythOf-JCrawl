@@ -101,7 +101,7 @@ final class ListShots {
                 w.act(() -> ui.exportPage.open("project"));
                 shot(f[0], out, "xuat_file");
                 narrow(f[0], w, () -> shot(f[0], out, "xuat_file_hep"));
-                w.act(ui.exportPage::questions);
+                w.act(() -> ui.exportPage.openReview("project"));
                 dialog(w, out, "xuat_hoi_dap");
             }
             if (what.contains("qa")) {

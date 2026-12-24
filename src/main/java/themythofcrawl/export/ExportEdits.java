@@ -65,12 +65,29 @@ public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row
     // ------------------------------------------------------------------ changing
     /** The same words as in the project = no change. */
     public ExportEdits cell(String row, String col, String was, String now) {
+        return cells(List.of(new Change(row, col, was, now)));
+    }
+
+    public record Change(String row, String col, String was, String now) {
+    }
+
+    /** Many cells in one go. */
+    public ExportEdits cells(Collection<Change> l) {
         Map<String, Cell> m = new LinkedHashMap<>(cells);
-        if (Text.nz(was).equals(Text.nz(now))) {
-            m.remove(at(row, col));
-        } else {
-            m.put(at(row, col), new Cell(Text.nz(was), Text.nz(now)));
+        for (Change c : l) {
+            if (Text.nz(c.was()).equals(Text.nz(c.now()))) {
+                m.remove(at(c.row(), c.col()));
+            } else {
+                m.put(at(c.row(), c.col()), new Cell(Text.nz(c.was()), Text.nz(c.now())));
+            }
         }
+        return new ExportEdits(m, dropped, added, order, hidden, captions, allowed);
+    }
+
+    /** @param at see {@link #at} */
+    public ExportEdits without(Collection<String> at) {
+        Map<String, Cell> m = new LinkedHashMap<>(cells);
+        m.keySet().removeAll(new LinkedHashSet<>(at));
         return new ExportEdits(m, dropped, added, order, hidden, captions, allowed);
     }
 
@@ -100,6 +117,24 @@ public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row
         Set<String> d = new LinkedHashSet<>(dropped);
         d.removeAll(rows);
         return new ExportEdits(cells, d, added, order, hidden, captions, allowed);
+    }
+
+    /** What was said about the rows of one round is over with that round; the words that were changed are kept. */
+    public ExportEdits nextRound() {
+        Set<String> mine = addedIds();
+        Map<String, Cell> m = new LinkedHashMap<>(cells);
+        m.keySet().removeIf(k -> mine.contains(k.substring(0, k.indexOf('\t'))));
+        return new ExportEdits(m, Set.of(), List.of(), Map.of(), hidden, captions, allowed);
+    }
+
+    /** The code for one more row. */
+    public String nextRow() {
+        int n = 0;
+        for (Row r : added) {
+            String x = r.id().substring(Math.min(r.id().length(), ADDED.length()));
+            n = Math.max(n, x.matches("\\d{1,9}") ? Integer.parseInt(x) : 0);
+        }
+        return ADDED + (n + 1);
     }
 
     public ExportEdits add(Row r) {

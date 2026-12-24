@@ -390,6 +390,25 @@ final class ClientPage {
         return read.values().stream().sorted(java.util.Comparator.comparingInt((RoundAnswers r) -> r.number).thenComparing(RoundAnswers::name).reversed()).toList();
     }
 
+    /** The page "Xuất file" shows what can go out as well: it is read without this page being open. */
+    void wake() {
+        if ((first || stale) && !reading) {
+            read();
+        } else {
+            questions = ui.qaPage.latest();
+        }
+    }
+
+    /** The number the next file gets, as far as it is known here. */
+    int next() {
+        return read.values().stream().mapToInt(r -> r.number).max().orElse(0) + 1;
+    }
+
+    /** What has gone out before is known. */
+    boolean ready() {
+        return project != null && !first && !stale;
+    }
+
     /** Questions that may go out now: not in a round that is still open, unless they were asked again since. */
     List<Questions.Ask> candidates() {
         Set<String> out = new HashSet<>();
@@ -404,7 +423,7 @@ final class ClientPage {
     void fill() {
         questions = ui.qaPage.latest();
         List<RoundAnswers> l = rounds();
-        int next = l.stream().mapToInt(r -> r.number).max().orElse(0) + 1;
+        int next = next();
         List<Item> items = new ArrayList<>();
         if (project != null && !first && (draft || !candidates().isEmpty())) {
             items.add(new Item(null, next));
@@ -429,6 +448,9 @@ final class ClientPage {
         }
         filling = false;
         show(at < 0 ? null : items.get(at));
+        if (ui.exportPage != null) {
+            ui.exportPage.asks();
+        }
     }
 
     Item shown() {
@@ -903,17 +925,21 @@ final class ClientPage {
         return numbered(l.id(), l.no(), l.code()) + ": " + l.question();
     }
 
+    /** A file for the client was made: its round is shown, what comes next is to send it. */
+    void made(String round) {
+        ui.selectTab(panel);
+        draft = false;
+        open = round;
+        after();
+    }
+
     private void make() {
         List<Questions.Ask> l = new ArrayList<>();
         for (Object o : chosen()) {
             l.add((Questions.Ask) o);
         }
         if (!l.isEmpty()) {
-            ClientDialogs.make(ui, shown().number, l, sent -> {
-                draft = false;
-                open = sent.dir().getFileName().toString();
-                after();
-            });
+            ui.exportPage.ask(l);
         }
     }
 

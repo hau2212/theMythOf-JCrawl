@@ -1017,10 +1017,10 @@ public final class UiPreview {
         SwingUtilities.invokeLater(() -> {
             switch (only) {
                 case "prjwiz" -> TeamWizard.open(ui);
-                case "prjcol" -> ProjectDialogs.columns(ui, null);
-                case "prjsheets" -> ProjectDialogs.sheets(ui);
+                case "prjcol" -> ui.exportPage.openReview("project");
+                case "prjsheets" -> ui.exportPage.openReview("client");
                 case "prjbackup" -> SavesDialog.open(ui);
-                case "prjexport" -> ProjectDialogs.export(ui);
+                case "prjexport" -> ui.exportPage.openReview("qa");
                 case "prjacc" -> AccountDialogs.list(ui, null);
                 case "prjqa" -> ui.qaPage.of(e.groups().get(1));
                 default -> { }

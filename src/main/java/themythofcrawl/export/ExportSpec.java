@@ -260,6 +260,17 @@ public record ExportSpec(String id, String name, Reader reader, String lang, Pro
         return l;
     }
 
+    /** One more sheet, with the columns a sheet like it has in this file, or else the usual ones for this reader. */
+    public Sheet fresh(SheetDef.Type t, String account, String filter, String vi, String en) {
+        List<String> can = Columns.of(t);
+        List<Col> cols = sheets.stream().filter(s -> s.type() == t || Columns.of(s.type()) == can && !can.isEmpty() && t != SheetDef.Type.INFO).map(Sheet::cols).findFirst().orElse(null);
+        if (cols == null) {
+            cols = client() ? forClient(Set.of()).stream().filter(s -> Columns.of(s.type()) == can || s.type() == t).map(Sheet::cols).findFirst().orElse(List.of())
+                    : can == Columns.ALL ? of(Columns.presets().get(0)) : t == SheetDef.Type.QA || t == SheetDef.Type.INFO ? questions() : can.stream().map(id -> Col.of(id, true)).toList();
+        }
+        return new Sheet("sh-" + java.util.UUID.randomUUID().toString().substring(0, 8), t, vi, en, account, filter, true, cols.stream().filter(c -> !c.added()).toList());
+    }
+
     /** What the client reads and answers: the questions and nothing of the team. */
     public static ExportSpec ask() {
         ExportSpec s = new ExportSpec(ASK, "Hỏi đáp", Reader.CLIENT, "vi", ProjectWorkbook.Pictures.OWN_SHEET, 480, List.of(), forClient(Set.of(SheetDef.Type.QA)));

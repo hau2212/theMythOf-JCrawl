@@ -359,6 +359,12 @@ public record QaItem(String id, Kind kind, String question, List<QaImage> imgs, 
             return this;
         }
 
+        /** Other words for the same answer: who gave it and when stay as they are, also when that is unknown. */
+        public Edit answerText(String a) {
+            answer = a;
+            return this;
+        }
+
         public Edit say(Msg m) {
             thread = new ArrayList<>(thread);
             thread.add(m);

@@ -119,7 +119,7 @@ public final class ProjectSync implements AutoCloseable {
     // persisted sync state
     private long since;
     private final Map<String, String> pushedHash = new LinkedHashMap<>();
-    private final Map<String, String> images = new LinkedHashMap<>();
+    private final Map<String, String> images = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<String, Long> appliedAnswers = new LinkedHashMap<>();
     /** V_11.5 details: "letter/gid" -> "signature|fileId". */
     private final Map<String, String> details = new LinkedHashMap<>();
@@ -969,17 +969,7 @@ public final class ProjectSync implements AutoCloseable {
             return;
         }
         ProjectWorkbook.Options o = new ProjectWorkbook.Options(d.letters(), store.config().activeProfile, false, 320, false,
-                store.logTail(200), null, store.config().name, (q, name) -> {
-                    String fid = images.get(q.item().id() + "/" + name);
-                    if (fid == null) {
-                        SyncRecord rec = store.record(SyncRecord.QA + ":" + q.item().id());
-                        Object im = rec == null ? null : rec.data().get("images");
-                        if (im instanceof Map<?, ?> mm && mm.get(name) != null) {
-                            fid = String.valueOf(mm.get(name));
-                        }
-                    }
-                    return fid == null ? "" : SheetHub.driveLink(fid);
-                });
+                store.logTail(200), null, store.config().name, this::imageLink);
         List<Map<String, Object>> sheets = new ArrayList<>();
         for (ProjectWorkbook.Table t : ProjectWorkbook.tables(d, store.config().sheets, o)) {
             sheets.add(sheetPayload(t));
@@ -1119,6 +1109,19 @@ public final class ProjectSync implements AutoCloseable {
             status = new Status(status.state(), status.text(), status.lastOkMs(), status.pending(), status.conflicts(), status.renderer(),
                     "Chưa ghi được Excel (đang mở trong Excel?) · sẽ thử lại");
         }
+    }
+
+    /** Where a picture is in the shared folder of the team, "" = it is not there. */
+    public String imageLink(ProjectData.QaRef q, String name) {
+        String fid = images.get(q.item().id() + "/" + name);
+        if (fid == null) {
+            SyncRecord rec = store.record(SyncRecord.QA + ":" + q.item().id());
+            Object im = rec == null ? null : rec.data().get("images");
+            if (im instanceof Map<?, ?> mm && mm.get(name) != null) {
+                fid = String.valueOf(mm.get(name));
+            }
+        }
+        return fid == null ? "" : SheetHub.driveLink(fid);
     }
 
     /** A teammate's screenshot: from the local cache (anh-qa/), else downloaded once from the team Drive folder. */

@@ -351,7 +351,7 @@ public final class MainPanel {
         shell.tools(qaPage.panel, qaPage.tools());
         shell.tools(clientPage.panel, clientPage.tools());
         shell.tools(exportPage.panel, exportPage.tools());
-        shell.pageBar.fold("file", listPage.fileSays).squeeze("undo", listPage.undo, listPage.load).squeeze("folder", overviewPage.folder, exportPage.folder, exportPage.sheets);
+        shell.pageBar.fold("file", listPage.fileSays).squeeze("undo", listPage.undo, listPage.load).squeeze("folder", overviewPage.folder, exportPage.design, exportPage.quick);
         shell.foldPages();
         compare.onChange(shell::sync);
         tabs.addChangeListener(e -> shell.sync());

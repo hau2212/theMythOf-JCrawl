@@ -106,8 +106,11 @@ class V1613ServerCoverageTest {
             FakeTracking.edt(() -> s.ui.tracking.loadItems(items(50, new Random(1))));
             assertTrue(s.ui.server.isStale(), "nobody looks at it: nothing was counted");
             assertEquals(0, s.ui.server.rows());
-            FakeTracking.edt(s.ui.server::reload);
-            settled(s);
+            for (int i = 0; i < 50 && s.ui.server.isStale(); i++) {      // the project is still being read when the page counts for the first time
+                Thread.sleep(20);
+                FakeTracking.edt(s.ui.server::reload);
+                settled(s);
+            }
             assertFalse(s.ui.server.isStale());
             FakeTracking.edt(() -> s.ui.server.tab(ServerPage.Tab.LIST));
             assertEquals(50, s.ui.server.rows());

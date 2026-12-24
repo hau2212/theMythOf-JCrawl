@@ -86,6 +86,14 @@ public final class ExportDraft {
         }
     }
 
+    /** Another design is on the desk; the steps of the one before are none of this one. */
+    public void open(State s) {
+        undo.clear();
+        redo.clear();
+        start = now = s;
+        tell();
+    }
+
     /** Something here is not kept yet. */
     public boolean changed() {
         return !now.equals(start);
@@ -125,7 +133,7 @@ public final class ExportDraft {
     }
 
     public String addRow(String sheet) {
-        String id = ExportEdits.ADDED + next(now.edits.added().stream().map(r -> r.id().substring(ExportEdits.ADDED.length())).toList());
+        String id = now.edits.nextRow();
         edit(e -> e.add(new ExportEdits.Row(id, sheet)));
         return id;
     }

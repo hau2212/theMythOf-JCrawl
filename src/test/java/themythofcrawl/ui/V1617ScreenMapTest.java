@@ -19,7 +19,7 @@ class V1617ScreenMapTest {
     /** What it was called; what it is called now; the place the search names. */
     private static final String[][] MAP = {
         {"Sổ dự án", "Danh sách API", ""}, {"Cột của Sổ dự án", "Cột...", "Danh sách API"}, {"Làm mới", "Đọc lại dữ liệu nhóm", "Danh sách API > Thao tác"},
-        {"Sổ dự án, chọn sheet", "Chọn sheet của báo cáo...", "Xuất file > Sửa sheet và cột"}, {"Cột của báo cáo", "Chọn cột, đổi tên cột...", "Xuất file > Sửa sheet và cột"},
+        {"Sổ dự án, chọn sheet", "Chọn sheet và cột của báo cáo...", ""}, {"Cột của báo cáo", "Chọn sheet và cột của báo cáo...", ""},
         {"Làm chung", "Làm chung...", "Tổng quan"}, {"Tài khoản tiếp theo", "Thêm tài khoản...", "Tổng quan"}, {"Tên tài khoản web", "Danh sách tài khoản web...", "Tổng quan > Thao tác"},
         {"Xem của đồng đội", "Xem API của người khác...", "Tổng quan > Thao tác"}, {"Sao lưu, khôi phục", "Bản lưu...", "Tổng quan"},
         {"Chuyển dự án sang thư mục khác", "Chuyển dự án sang thư mục khác...", ""}, {"Mở thư mục dự án", "Mở thư mục dự án", ""},

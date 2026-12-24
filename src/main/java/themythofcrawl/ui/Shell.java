@@ -128,6 +128,7 @@ final class Shell {
     private final Map<Area, RailItem> items = new EnumMap<>(Area.class);
     private final Map<Area, Supplier<Integer>> badges = new EnumMap<>(Area.class);
     private final Map<Component, List<Component>> tools = new java.util.LinkedHashMap<>();
+    private final java.util.Set<Component> idle = new java.util.HashSet<>();
     private Area current;
     private SegmentedToggle pageSwitch;
     private final JPanel switchPlace = new JPanel(new BorderLayout());
@@ -221,6 +222,14 @@ final class Shell {
         }
     }
 
+    /** A tool that is of no use for what the page shows now goes, and comes back later. */
+    void tool(Component c, boolean of) {
+        if (of ? idle.remove(c) : idle.add(c)) {
+            Component sel = ui.tabs.getSelectedComponent();
+            pageBar.want(c, of && tools.entrySet().stream().anyMatch(e -> e.getKey() == sel && e.getValue().contains(c)));
+        }
+    }
+
     List<Component> toolsOf(Component page) {
         return tools.getOrDefault(page, List.of());
     }
@@ -280,7 +289,7 @@ final class Shell {
             Component sel = ui.tabs.getSelectedComponent();
             Area a = areaOf(sel);
             lastPage.put(a, sel);
-            tools.forEach((page, cs) -> cs.forEach(c -> pageBar.want(c, page == sel)));
+            tools.forEach((page, cs) -> cs.forEach(c -> pageBar.want(c, page == sel && !idle.contains(c))));
             boolean areaChanged = a != current;
             current = a;
             for (Map.Entry<Area, RailItem> e : items.entrySet()) {

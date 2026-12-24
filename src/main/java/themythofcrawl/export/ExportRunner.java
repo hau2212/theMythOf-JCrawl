@@ -84,6 +84,8 @@ public final class ExportRunner implements ProjectWorkbook.Design {
     private final Set<String> applied = new LinkedHashSet<>();
     /** The sheet a table was made for, by the name it has in the file. */
     private final Map<String, String> madeFor = new LinkedHashMap<>();
+    /** The codes of the rows of a table, by its name: a line of the log is known by what it said before it was changed. */
+    private final Map<String, List<String>> codes = new HashMap<>();
 
     private ExportRunner(ExportSpec spec, ExportEdits edits, boolean all) {
         this.spec = spec;
@@ -112,6 +114,11 @@ public final class ExportRunner implements ProjectWorkbook.Design {
 
     /** One sheet to look at and to change, null = there is no such sheet in the file. */
     public static Look look(ProjectData d, ExportSpec spec, ExportEdits edits, Extra x, String sheet) {
+        return look(d, spec, edits, x, sheet, 0);
+    }
+
+    /** @param nth a sheet for every account is several in the file: which of them, 0 = the first */
+    public static Look look(ProjectData d, ExportSpec spec, ExportEdits edits, Extra x, String sheet, int nth) {
         ExportSpec.Sheet s = spec.sheet(sheet);
         if (s == null) {
             return null;
@@ -130,15 +137,58 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         };
         ProjectData shown = r.data(d, gone);
         List<Table> t = ProjectWorkbook.tables(shown, r.defs(s), r.options(d, x, false));
-        Table one = t.stream().filter(k -> k.type() == s.type()).findFirst().orElse(null);
-        if (one == null) {
+        List<Table> of = t.stream().filter(k -> s.id().equals(r.madeFor.get(k.name()))).toList();
+        if (of.isEmpty()) {
             return null;
         }
+        Table one = of.get(Math.clamp(nth, 0, of.size() - 1));
         List<String> keys = new ArrayList<>();
         for (int i = 0; i < one.rows().size(); i++) {
-            keys.add(one.cols().isEmpty() ? "" : code(one, i));
+            keys.add(r.row(one, i));
         }
         return new Look(one, keys, r.before);
+    }
+
+    /**
+     * The same changes with these secrets covered wherever they stand in the file, in cells that can be changed. What stands in the project stays.
+     *
+     * @param marks {@link SecretScan.Hit#mark}
+     */
+    public static ExportEdits cover(ProjectData d, ExportSpec spec, ExportEdits edits, Extra x, Set<String> marks) {
+        ExportRunner r = new ExportRunner(spec, edits, false);
+        ProjectData shown = r.data(d);
+        ExportEdits[] e = {edits};
+        for (Table t : ProjectWorkbook.tables(shown, r.defs(null), r.options(d, x, false))) {
+            for (int i = 0; i < t.rows().size() && !t.cols().isEmpty(); i++) {
+                for (int c = 0; c < Math.min(t.cols().size(), t.rows().get(i).size()); c++) {
+                    if (!t.hidden().contains(c) && canChange(t.cols().get(c))) {
+                        r.cover(e, r.row(t, i), t.cols().get(c), text(t.rows().get(i).get(c)), marks);
+                    }
+                }
+            }
+        }
+        for (ProjectData.QaRef q : shown.allQa()) {          // a question that has no table of its own in this file
+            if ((spec.letters().isEmpty() || spec.letters().contains(q.letter())) && (x.only().isEmpty() || x.only().contains(q.item().id()))) {
+                boolean en = r.words == Labels.EN && !q.item().english().isEmpty();
+                r.cover(e, q.item().id(), Columns.Q_QUESTION, en ? q.item().english() : q.item().question(), marks);
+                r.cover(e, q.item().id(), Columns.Q_ANSWER, q.item().answer(), marks);
+            }
+        }
+        return e[0];
+    }
+
+    private void cover(ExportEdits[] e, String row, String col, String says, Set<String> marks) {
+        StringBuilder now = new StringBuilder(says);
+        List<SecretScan.Hit> hits = SecretScan.of(says);
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            if (marks.contains(hits.get(i).mark())) {
+                now.replace(hits.get(i).from(), hits.get(i).to(), words.t("cell.covered"));
+            }
+        }
+        if (!row.isEmpty() && !now.toString().equals(says)) {
+            String in = in(words, col);
+            e[0] = e[0].cell(row, in, row.startsWith(ExportEdits.ADDED) ? "" : before.getOrDefault(ExportEdits.at(row, in), before.getOrDefault(ExportEdits.at(row, col), says)), now.toString());
+        }
     }
 
     private ProjectWorkbook.Options options(ProjectData d, Extra x, boolean real) {
@@ -181,7 +231,7 @@ public final class ExportRunner implements ProjectWorkbook.Design {
                 e = (e == null ? it.edit() : e).english(english.now());
             }
             if (answer != null) {
-                e = (e == null ? it.edit() : e).answer(answer.now(), it.answeredBy(), it.answeredAtMs());
+                e = (e == null ? it.edit() : e).answerText(answer.now());
             }
             if (it.imgs().stream().anyMatch(i -> edits.hidden().contains(it.id() + "/" + i.name()) || edits.captions().containsKey(it.id() + "/" + i.name()))) {
                 e = (e == null ? it.edit() : e).images(it.imgs().stream().filter(i -> !edits.hidden().contains(it.id() + "/" + i.name())).map(i -> {
@@ -225,6 +275,11 @@ public final class ExportRunner implements ProjectWorkbook.Design {
 
     // ------------------------------------------------------------------ one table
     private static final String LINE = "dong-";
+
+    private String row(Table t, int i) {
+        List<String> l = codes.get(t.name());
+        return t.cols().isEmpty() ? "" : l != null && l.size() == t.rows().size() ? l.get(i) : code(t, i);
+    }
 
     /** The code of a row; a line of the log has none and is known by what it says. */
     private static String code(Table t, int row) {
@@ -280,6 +335,7 @@ public final class ExportRunner implements ProjectWorkbook.Design {
             }
         }
         List<Line> in = ExportEdits.arranged(lines, Line::key, edits.order().get(s.id()), edits.dropped());
+        codes.put(t.name(), in.stream().map(Line::key).toList());
         Map<Integer, Integer> rowAt = new HashMap<>();
         for (int i = 0; i < in.size(); i++) {
             rowAt.put(in.get(i).from, i);
@@ -535,6 +591,11 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         if (lost > 0) {
             l.add(new Problem(lost + " ảnh không còn trong dự án, trong file chỗ đó chỉ có chữ", false));
         }
+        long left = tables.stream().flatMap(t -> t.rows().stream()).flatMap(List::stream).filter(c -> c instanceof Xlsx.StyledCell x && x.tone() == Xlsx.CellTone.OTHER_LANGUAGE)
+                .map(ExportRunner::text).distinct().count();
+        if (left > 0) {
+            l.add(new Problem(left + " câu hỏi chưa có bản tiếng Anh, trong file giữ chữ tiếng Việt và tô màu nhắc", false));
+        }
         if (spec.client() && !stale.isEmpty()) {
             l.add(new Problem(stale.size() + " ô bạn đã sửa có chữ gốc vừa đổi, chọn bản nào thì mới xuất được", true));
         }
@@ -557,7 +618,7 @@ public final class ExportRunner implements ProjectWorkbook.Design {
                     for (SecretScan.Hit x : SecretScan.of(s)) {
                         if (!edits.allowed().contains(x.mark())) {
                             boolean table = !t.cols().isEmpty();
-                            l.putIfAbsent(x.mark(), new Found(t.name(), table ? code(t, r) : "", table ? t.cols().get(c) : "", table ? t.header().get(c) : "", x));
+                            l.putIfAbsent(x.mark(), new Found(t.name(), table ? row(t, r) : "", table ? t.cols().get(c) : "", table ? t.header().get(c) : "", x));
                         }
                     }
                 }

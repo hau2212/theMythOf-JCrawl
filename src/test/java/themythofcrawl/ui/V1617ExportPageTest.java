@@ -35,6 +35,7 @@ class V1617ExportPageTest {
     void everyKindOfFileSaysWhatIsInItAndWhoReadsIt() throws Exception {
         try (ListWorld w = new ListWorld().open(dir)) {
             ExportPage p = page(w);
+            w.act(p::reload);
             Set<String> ids = new HashSet<>(), names = new HashSet<>();
             for (ExportPage.Kind k : p.kinds) {
                 assertTrue(ids.add(k.id()) && names.add(k.name()), k.name() + " is there twice");
@@ -43,6 +44,12 @@ class V1617ExportPageTest {
                     p.pick(k.id());
                     p.show();
                 });
+                assertFalse(k.brief().isBlank(), k.name());
+                if (!k.design().isEmpty()) {                        // V_16.18: a file of the project shows itself instead, see V1618ExportPageTest
+                    assertEquals(k.design(), ListWorld.get(() -> p.form.id()));
+                    assertTrue(ListWorld.get(() -> p.form.panel.isVisible() && !p.card.getParent().getParent().getParent().isVisible()), k.name());
+                    continue;
+                }
                 String s = card(w);
                 assertTrue(s.contains(k.what()) && s.contains(k.button()), s);
                 String no = ListWorld.get(() -> k.no().get());
@@ -96,7 +103,7 @@ class V1617ExportPageTest {
             w.act(() -> w.t.ui.put(to, () -> "{}".getBytes(StandardCharsets.UTF_8), to.getName()));
             w.act(() -> page(w).reload());
             assertEquals("{}", Files.readString(to.toPath()));
-            assertEquals("ra ngoai.json", ListWorld.get(() -> page(w).table.getValueAt(0, 0)));
+            assertEquals("ra ngoai.json", ListWorld.get(() -> page(w).recent().get(0).file().getFileName().toString()));
             assertTrue(w.t.ui.uiPrefs.get("tmoc.export.files").contains(to.getAbsolutePath()));
             for (int i = 0; i < 40; i++) {                        // what is remembered does not grow for ever
                 File f = dir.resolve("f" + i + ".json").toFile();

@@ -484,7 +484,12 @@ public final class ProjectStore {
 
     /** Folder of the next client round: bao-cao/khach-hang/vong-N_yyyyMMdd. */
     public Path nextRoundDir() {
-        Path base = reportsDir("khach-hang");
+        return reportsDir("khach-hang").resolve("vong-" + nextRound() + "_" + DAY.format(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+    }
+
+    /** The number the next file for the client gets. */
+    public int nextRound() {
+        Path base = dir.resolve("bao-cao").resolve("khach-hang");
         int n = 1;
         try (DirectoryStream<Path> s = Files.newDirectoryStream(base, "vong-*")) {
             for (Path p : s) {
@@ -499,7 +504,7 @@ public final class ProjectStore {
         } catch (IOException ignored) {
             // first round
         }
-        return base.resolve("vong-" + n + "_" + DAY.format(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+        return n;
     }
 
     public List<Path> rounds() {

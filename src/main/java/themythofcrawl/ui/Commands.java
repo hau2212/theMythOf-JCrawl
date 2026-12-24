@@ -190,7 +190,7 @@ final class Commands {
 
     /** V_16.17: what the buttons of the old tab "Excel" were called, so that they are still found by the name one remembers. */
     static final Map<String, String> OLD = Map.ofEntries(Map.entry("Danh sách API", "Sổ dự án Excel chuẩn Độ phủ"), Map.entry("Đọc lại dữ liệu nhóm", "Làm mới Sổ dự án"),
-            Map.entry("Cột...", "Cột của Sổ dự án"), Map.entry("Chọn sheet của báo cáo...", "Sổ dự án chọn sheet"), Map.entry("Chọn cột, đổi tên cột...", "Cột của báo cáo mẫu cột"),
+            Map.entry("Cột...", "Cột của Sổ dự án"), Map.entry("Chọn sheet và cột của báo cáo...", "Sổ dự án chọn sheet, chọn cột, đổi tên cột, mẫu cột"),
             Map.entry("Thêm tài khoản...", "Tài khoản tiếp theo thêm tài khoản con"), Map.entry("Danh sách tài khoản web...", "Tên tài khoản web gộp tách tài khoản cha con"),
             Map.entry("Xem API của người khác...", "xem cua dong doi"), Map.entry("Bản lưu...", "Sao lưu khôi phục"), Map.entry("Nạp file chuẩn...", "Nạp Excel chỉ bắt API có trong file"),
             Map.entry("Cách ghép path...", "Placeholder kiểm thử khớp"), Map.entry("Gửi API trong file chưa gửi...", "Gửi các API đã bắt trong danh sách"),
@@ -214,9 +214,11 @@ final class Commands {
         l.add(new Command("Xuất danh sách lỗi ra Excel...", "Lỗi đã đánh dấu và thống kê", w + "bug vuln", null, ui.bugs::exportExcel));
         l.add(new Command("Xuất danh sách lỗi ra JSON...", "Lỗi đã đánh dấu, cho server quản lý", w + "bug vuln json", null, ui.bugs::exportJson));
         l.add(new Command("Xuất câu hỏi cho khách...", "Chọn câu, tạo file để khách trả lời", w + "khach hang gui customer hoi dap", null, ui.clientPage::prepare));
-        l.add(new Command("Xuất hỏi đáp nội bộ...", "Câu hỏi, câu trả lời, ghi chú cho nhóm đọc", w + "hoi dap q&a info excel q&a", null, ui.exportPage::questions));
+        l.add(new Command("Xuất báo cáo cho khách...", "Duyệt từng cột, từng dòng rồi tạo file", w + "khach hang gui customer bao cao report", null, () -> ui.exportPage.openReview("client")));
+        l.add(new Command("Chọn sheet và cột của báo cáo...", "Đổi tên, đổi thứ tự, thêm cột, chọn ngôn ngữ của file", w + "cot sheet ten cot tieng anh english so du an mau cot", null, () -> ui.exportPage.openReview("project")));
+        l.add(new Command("Xuất hỏi đáp nội bộ...", "Câu hỏi, câu trả lời, ghi chú cho nhóm đọc", w + "hoi dap q&a info excel q&a", null, () -> ui.exportPage.openReview("qa")));
         l.add(new Command("Xuất round trên server ra Excel...", "Các item của round đang theo dõi", w + "server theo doi tracking", null, ui.server::exportExcel));
-        l.add(new Command("Xuất báo cáo dự án (.xlsx)...", "Mọi tài khoản web, theo người, theo tài khoản", w + "bao cao du an nhom", null, () -> ProjectDialogs.export(ui)));
+        l.add(new Command("Xuất báo cáo dự án (.xlsx)...", "Mọi tài khoản web, theo người, theo tài khoản", w + "bao cao du an nhom", null, () -> ui.exportPage.openReview("project")));
         l.add(new Command("Xuất Danh sách đẩy cho Logger++...", "File để nhập vào Logger++, không gửi lại", w + "logger push list", null, () -> {
             ui.openPushList();
             ui.pushListPage.exportFile();

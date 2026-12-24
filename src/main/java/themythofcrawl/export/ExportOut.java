@@ -58,7 +58,8 @@ public final class ExportOut {
         return (asks ? "HoiDap_noi_bo" : "BaoCao") + "_" + project + "_" + day;
     }
 
-    static boolean asksOnly(ExportSpec s) {
+    /** The questions and nothing else. */
+    public static boolean asksOnly(ExportSpec s) {
         List<ExportSpec.Sheet> on = s.sheets().stream().filter(ExportSpec.Sheet::on).toList();
         return !on.isEmpty() && on.stream().allMatch(x -> x.type() == SheetDef.Type.QA || x.type() == SheetDef.Type.QA_DETAIL || x.type() == SheetDef.Type.INFO);
     }
@@ -74,18 +75,36 @@ public final class ExportOut {
         return ProjectStore.safe(n.isEmpty() ? or : n) + ".xlsx";
     }
 
+    private static String named(String fileName, ProjectData d, ExportSpec s, boolean one) {
+        return one ? fileName : fileName.replaceFirst("(?i)\\.xlsx$", "") + "_" + ProjectStore.safe(d.config().accountDisplay(s.letters().get(0))) + ".xlsx";
+    }
+
+    private static List<ExportSpec> parts(ProjectData d, ExportSpec s, boolean each) {
+        return each && !s.client() ? (s.letters().isEmpty() ? d.letters() : s.letters()).stream().map(l -> s.letters(List.of(l))).toList() : List.of(s);
+    }
+
+    /** The same name, with a number behind it while there is such a file: one the user may have written in is never replaced. */
+    public static String unused(ProjectStore store, ProjectData d, ExportSpec spec, String fileName, Path to, boolean each) {
+        Path dir = to != null ? to : spec.client() ? null : store.reportsDir(kind(spec, each));
+        List<ExportSpec> l = parts(d, spec, each);
+        String n = fileName;
+        for (int i = 2; dir != null && i < 1000; i++) {
+            String now = n;
+            if (l.stream().noneMatch(s -> Files.exists(dir.resolve(named(now, d, s, l.size() == 1))))) {
+                break;
+            }
+            n = fileName.replaceFirst("(?i)\\.xlsx$", "") + "_" + i + ".xlsx";
+        }
+        return n;
+    }
+
     // ------------------------------------------------------------------ writing
     /**
      * @param to   a folder the user picked, null = the usual one. A file for the client stays in its round, and a copy goes there
      * @param each one file for each web account
      */
     public static Out write(ProjectStore store, ProjectData d, ExportSpec spec, ExportEdits edits, ExportRunner.Extra x, String fileName, Path to, boolean each, String by) {
-        List<ExportSpec> specs = new ArrayList<>();
-        if (each && !spec.client()) {
-            (spec.letters().isEmpty() ? d.letters() : spec.letters()).forEach(l -> specs.add(spec.letters(List.of(l))));
-        } else {
-            specs.add(spec);
-        }
+        List<ExportSpec> specs = parts(d, spec, each);
         Path dir = to != null ? to : spec.client() ? null : store.reportsDir(kind(spec, each));
         List<Path> files = new ArrayList<>();
         ClientRound.Sent round = null;
@@ -107,7 +126,7 @@ public final class ExportOut {
                     files.add(f);
                 }
             } else {
-                Path f = dir.resolve(specs.size() == 1 ? fileName : fileName.replaceFirst("(?i)\\.xlsx$", "") + "_" + ProjectStore.safe(d.config().accountDisplay(s.letters().get(0))) + ".xlsx");
+                Path f = dir.resolve(named(fileName, d, s, specs.size() == 1));
                 put(f, b);
                 files.add(f);
             }

@@ -194,6 +194,37 @@ public final class Icons {
         };
     }
 
+    /** V_16.18: the icon of a filled button is white, and would be gone on the pale ground of the same button switched off. */
+    public static Icon off(Function<Theme, Icon> resolver) {
+        return new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g;
+                double sc = Math.max(1, Math.abs(g2.getTransform().getScaleX()));
+                int w = getIconWidth(), h = getIconHeight();
+                BufferedImage m = new BufferedImage((int) Math.ceil(w * sc), (int) Math.ceil(h * sc), BufferedImage.TYPE_INT_ARGB);
+                Graphics2D i = m.createGraphics();
+                i.scale(sc, sc);
+                resolver.apply(Theme.current()).paintIcon(c, i, 0, 0);
+                i.setComposite(java.awt.AlphaComposite.SrcIn);
+                i.setColor(Theme.current().off);
+                i.fillRect(0, 0, w + 1, h + 1);
+                i.dispose();
+                g2.drawImage(m, x, y, w, h, null);
+            }
+
+            @Override
+            public int getIconWidth() {
+                return resolver.apply(Theme.current()).getIconWidth();
+            }
+
+            @Override
+            public int getIconHeight() {
+                return resolver.apply(Theme.current()).getIconHeight();
+            }
+        };
+    }
+
     /** V_16.15: the same icon in greys, half faded into {@code under}: a row that is not part of the work right now. */
     public static Icon grayed(Icon icon, Color under) {
         return icon == null || icon instanceof Grayed ? icon : new Grayed(icon, under);

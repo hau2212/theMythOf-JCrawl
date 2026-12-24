@@ -112,7 +112,7 @@ class V1617OverviewTest {
             ui.overviewPage.read();
             assertTrue(ListWorld.texts(ui.overviewPage.panel).contains("Mở cài đặt lưu..."), "" + ListWorld.texts(ui.overviewPage.panel));
             assertTrue(ui.overviewPage.actions.lines().getComponentCount() > 0);
-            assertTrue(ui.exportPage.sheets.lines().getComponentCount() > 0);
+            assertTrue(ui.exportPage.design.lines().getComponentCount() > 0);
             assertFalse(ui.overviewPage.folder.isEnabled());
             for (ExportPage.Kind k : ui.exportPage.kinds) {
                 ui.exportPage.pick(k.id());

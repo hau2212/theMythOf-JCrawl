@@ -1,11 +1,11 @@
 package themythofcrawl.ui;
 
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
-import java.awt.event.KeyEvent;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
@@ -24,47 +24,53 @@ import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
-import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
-import javax.swing.KeyStroke;
 import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
 
 import themythofcrawl.app.Engine;
+import themythofcrawl.export.ExportDraft;
+import themythofcrawl.export.ExportEdits;
+import themythofcrawl.export.ExportOut;
+import themythofcrawl.export.ExportSpec;
+import themythofcrawl.export.ExportStore;
 import themythofcrawl.model.QaItem;
 import themythofcrawl.project.ClientRound;
 import themythofcrawl.project.CoverageStats;
 import themythofcrawl.project.ProjectData;
 import themythofcrawl.project.ProjectStore;
-import themythofcrawl.project.ProjectWorkbook;
-import themythofcrawl.project.SheetDef;
+import themythofcrawl.project.ProjectSync;
+import themythofcrawl.project.Questions;
 import themythofcrawl.ui.kit.BarButton;
+import themythofcrawl.ui.kit.Drawn;
 import themythofcrawl.ui.kit.EdgeCard;
-import themythofcrawl.ui.kit.ThemedTable;
+import themythofcrawl.ui.kit.LinkButton;
+import themythofcrawl.ui.kit.OneRow;
 import themythofcrawl.ui.theme.Theme;
 
 /**
- * V_16.17 "Xuất file": every file JCrawl makes, by who reads it. The user sees what is in a file before pressing the button, and finds the
- * files made lately below. EDT; the folder is read in the background.
+ * V_16.17 "Xuất file": every file JCrawl makes, by who reads it. V_16.18: what a file of the project holds is picked here, with the rows it will
+ * have below, and it is looked through before it is written. The files made lately stand at the bottom. EDT; the folder is read in the background.
  */
 final class ExportPage {
     private static final String KEY = "tmoc.export.";
-    private static final int KEPT = 30, SHOWN = 12;
+    private static final int KEPT = 30, SHOWN = 12, LINES = 3;
+    private static final String CLIENT = "Gửi khách", TEAM = "Nội bộ", TOOL = "Cho công cụ khác";
 
     /**
-     * @param id    kept as the last chosen one
-     * @param group who reads it
-     * @param holds what is in it, one line each
-     * @param now   how much there is now
-     * @param no    why it cannot be made now, "" = it can
+     * @param id     kept as the last chosen one
+     * @param design the design of a file of the project, "" = another kind of file
+     * @param group  who reads it
+     * @param brief  what stands below the name in the list
+     * @param holds  what is in it, one line each
+     * @param now    how much there is now
+     * @param no     why it cannot be made now, "" = it can
      */
-    record Kind(String id, String group, String name, String what, List<String> holds, Supplier<String> now, Supplier<String> no, String button, Runnable run,
-                String other, Runnable otherRun) {
+    record Kind(String id, String design, String group, String name, String brief, String what, List<String> holds, Supplier<String> now, Supplier<String> no, String button,
+                Runnable run, String other, Runnable otherRun) {
     }
 
     /** A file that was made. */
@@ -72,37 +78,36 @@ final class ExportPage {
     }
 
     final JPanel panel = new JPanel(new BorderLayout());
-    final BarButton folder = new BarButton("Mở thư mục báo cáo").glyph((c, s) -> Icons.folder(c, s));
-    final BarButton sheets = new BarButton("Sửa sheet và cột").glyph((c, s) -> Icons.sliders(c));
+    final BarButton design = new BarButton("Mẫu").glyph((c, s) -> Icons.sliders(c));
+    final BarButton quick = new BarButton("Xuất nhanh như lần trước").glyph((c, s) -> Icons.refresh(c, s));
+    final BarButton go = new BarButton("Duyệt và xuất file...").glyph((c, s) -> Icons.download(c, s)).look(BarButton.Look.SOLID, t -> t.accent);
+    final ExportFiles designs;
+    final ExportForm form;
+    /** Those of JCrawl itself; the user's own designs come behind them, see {@link #all}. */
     final List<Kind> kinds;
     final DefaultListModel<Object> model = new DefaultListModel<>();
     final JList<Object> list = new JList<>(model);
     final EdgeCard card = new EdgeCard("", t -> t.accent);
-    final EdgeCard files = new EdgeCard("Đã xuất gần đây", t -> t.slate);
+    private final CardLayout cards = new CardLayout();
+    private final JPanel right = new JPanel(cards);
     private final CardStack stack = new CardStack();
-    private final CarryDialogs.Rows rows = new CarryDialogs.Rows(List.of("File", "Lúc", "Cỡ", "Nằm ở"), List.of());
-    final ThemedTable table = new ThemedTable(rows);
-    private final JButton openFile = Ui.secondaryBtn("Mở file", null, () -> made(false));
-    private final JButton openDir = Ui.secondaryBtn("Mở thư mục có file", null, () -> made(true));
+    private final SidePane.Stack files = new SidePane.Stack(0);
+    private final JPanel band = new JPanel(new BorderLayout());
 
     private final MainPanel ui;
     private final Engine engine;
     private List<Made> lately = List.of();
-    private boolean reading, again, stale;
+    private boolean reading, again, stale, filling, writing;
+    /** Only one file is looked through at a time. */
+    ReviewDialog review;
 
     ExportPage(MainPanel ui) {
         this.ui = ui;
         engine = ui.engine;
+        designs = new ExportFiles(ui);
         kinds = kinds();
-        String group = "";
-        for (Kind k : kinds) {
-            if (!k.group().equals(group)) {
-                group = k.group();
-                model.addElement(group);
-            }
-            model.addElement(k);
-        }
-        list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        form = new ExportForm(ui, designs, this::buttons);
+        fillKinds();
         list.setCellRenderer(new KindLine());
         list.getAccessibleContext().setAccessibleName("Loại file");
         list.setSelectionModel(new javax.swing.DefaultListSelectionModel() {
@@ -120,104 +125,186 @@ final class ExportPage {
         });
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting() && picked() != null) {
+            if (!e.getValueIsAdjusting() && picked() != null && !filling) {
                 ui.uiPrefs.set(KEY + "kind", picked().id());
                 show();
             }
         });
-        list.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "none");
+        list.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                menu(e);
+            }
+
+            @Override
+            public void mouseReleased(java.awt.event.MouseEvent e) {
+                menu(e);
+            }
+
+            private void menu(java.awt.event.MouseEvent e) {
+                int i = e.isPopupTrigger() ? list.locationToIndex(e.getPoint()) : -1;
+                if (i >= 0 && model.get(i) instanceof Kind k && !k.design().isEmpty() && designs.here()) {
+                    list.setSelectedIndex(i);
+                    designMenu().show(list, e.getX(), e.getY());
+                }
+            }
+        });
+        Ui.key(list, "ENTER", () -> {
+            if (go.isVisible() && go.isEnabled()) {
+                go.doClick(0);
+            }
+        });
         JScrollPane left = MainPanel.scroll(list);
         left.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, Theme.current().border));
-        left.setPreferredSize(new Dimension(Theme.current().scaled(250), 100));
+        left.setPreferredSize(new Dimension(Theme.current().scaled(268), 100));
         left.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         stack.add(card, CardStack.WIDE);
-        stack.add(files, CardStack.WIDE);
-        JScrollPane right = MainPanel.scroll(stack);
-        right.setBorder(BorderFactory.createEmptyBorder());
-        right.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        JScrollPane other = MainPanel.scroll(stack);
+        other.setBorder(BorderFactory.createEmptyBorder());
+        other.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        right.add(form.panel, "form");
+        right.add(other, "other");
+        band.add(files);
+        JPanel main = new JPanel(new BorderLayout());
+        main.add(right, BorderLayout.CENTER);
+        main.add(band, BorderLayout.SOUTH);
         panel.add(left, BorderLayout.WEST);
-        panel.add(right, BorderLayout.CENTER);
-        folder.setToolTipText("Thư mục bao-cao của dự án");
-        folder.addActionListener(Ui.safe(e -> {
-            if (ui.project.ready()) {
-                Ui.open(ui, ui.project.store().folder("bao-cao"));
-            } else {
-                ui.info("Workspace này chưa nằm trên đĩa nên chưa có thư mục báo cáo.");
+        panel.add(main, BorderLayout.CENTER);
+        looks();
+        design.setToolTipText("Lưu thành mẫu mới, dùng cho cả dự án, về như có sẵn");
+        design.opens(this::designMenu);
+        design.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
+        quick.addActionListener(Ui.safe(e -> quick()));
+        go.addActionListener(Ui.safe(e -> review()));
+        designs.onChange(this::follows);
+        ui.project.addListener(() -> {
+            if (review != null) {
+                review.changed();
             }
-        }));
-        sheets.setToolTipText("Dùng cho báo cáo dự án, file tổng và Google Sheet");
-        sheets.opens(() -> {
-            ClusterMenu m = ClusterMenu.popup();
-            if (ui.project.ready()) {
-                m.item("Chọn sheet của báo cáo...", Icons::excel, () -> ProjectDialogs.sheets(ui));
-                m.item("Chọn cột, đổi tên cột...", Icons::sliders, () -> ProjectDialogs.columns(ui, this::reload));
-            } else {
-                m.off("Workspace này chưa nằm trên đĩa", Icons::info, "");
+            if (panel.isShowing()) {
+                form.read(false);
             }
-            return m.menu();
         });
-        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.getAccessibleContext().setAccessibleName("File đã xuất gần đây");
-        CarryDialogs.style(table, 330, 120, 80, 260);
-        table.getSelectionModel().addListSelectionListener(e -> buttons());
-        Ui.onDoubleClick(table, () -> made(false));
-        Ui.key(table, "ENTER", () -> made(false));
         panel.addHierarchyListener(e -> {
             if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && panel.isShowing()) {
                 reload();
             }
         });
         String last = ui.uiPrefs.get(KEY + "kind");
-        pick(kinds.stream().anyMatch(k -> k.id().equals(last)) ? last : kinds.get(0).id());
+        pick(last != null && all().stream().anyMatch(k -> k.id().equals(last)) ? last : kinds.get(0).id());
         show();
         files();
     }
 
+    private void looks() {
+        Theme t = Theme.current();
+        band.setBackground(t.surfaceAlt);
+        band.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, t.border), BorderFactory.createEmptyBorder(6, Theme.SPACE_4, 8, Theme.SPACE_4)));
+    }
+
     Component[] tools() {
-        return new Component[] {folder, sheets};
+        return new Component[] {design, quick, go};
+    }
+
+    // ------------------------------------------------------------------ the kinds in the list
+    /** Every kind in its place: the user's own designs stand behind those of the same reader. */
+    List<Kind> all() {
+        List<Kind> l = new ArrayList<>();
+        for (String g : List.of(CLIENT, TEAM, TOOL)) {
+            kinds.stream().filter(k -> k.group().equals(g)).forEach(l::add);
+            for (ExportStore.Kept k : designs.kept()) {
+                ExportSpec s = k.spec();
+                if (k.own() && g.equals(s.client() ? CLIENT : TEAM)) {
+                    l.add(own(s));
+                }
+            }
+        }
+        return l;
+    }
+
+    private Kind own(ExportSpec s) {
+        Kind from = kinds.stream().filter(k -> k.design().equals(ExportFiles.nearest(s))).findFirst().orElseThrow();
+        return new Kind(s.id(), s.id(), from.group(), s.name(), "Mẫu của bạn, " + from.name().toLowerCase(Locale.ROOT), from.what(), from.holds(), from.now(), from.no(), from.button(), from.run(), null, null);
+    }
+
+    private void fillKinds() {
+        List<Object> l = new ArrayList<>();
+        String group = "";
+        for (Kind k : all()) {
+            if (!k.group().equals(group)) {
+                group = k.group();
+                l.add(group);
+            }
+            l.add(k);
+        }
+        boolean same = l.size() == model.size();
+        for (int i = 0; same && i < l.size(); i++) {
+            same = l.get(i) instanceof Kind k ? model.get(i) instanceof Kind m && k.id().equals(m.id()) && k.name().equals(m.name()) : l.get(i).equals(model.get(i));
+        }
+        if (same) {
+            return;
+        }
+        Kind was = picked();
+        filling = true;
+        try {
+            model.clear();
+            l.forEach(model::addElement);
+            if (was != null) {
+                pick(was.id());
+            }
+        } finally {
+            filling = false;
+        }
+    }
+
+    /** The designs were read, or one of them was changed, made or deleted. */
+    private void follows() {
+        fillKinds();
+        String last = ui.uiPrefs.get(KEY + "kind");
+        if (picked() == null || last != null && !picked().id().equals(last) && all().stream().anyMatch(k -> k.id().equals(last))) {
+            pick(last != null && all().stream().anyMatch(k -> k.id().equals(last)) ? last : kinds.get(0).id());      // the one of before was a design that had to be read first
+        }
+        said = "";
+        show();
     }
 
     // ------------------------------------------------------------------ what there is
     private List<Kind> kinds() {
-        String client = "Gửi khách", team = "Nội bộ", tool = "Cho công cụ khác";
         Supplier<String> yes = () -> "", disk = () -> ui.project.ready() ? "" : "Workspace này chưa nằm trên đĩa.";
+        Runnable open = this::review;
+        String look = "Duyệt và xuất file...";
         List<Kind> l = new ArrayList<>();
-        l.add(new Kind("qa-client", client, "Câu hỏi cho khách", "Khách trả lời ngay trong file rồi gửi lại, JCrawl đọc câu trả lời vào đúng câu.",
-                List.of("Các câu bạn chọn, kèm ảnh", "Cột để khách ghi câu trả lời", "Không có lời nội bộ và ghi chú của nhóm"),
-                () -> number(q -> q.kind() == QaItem.Kind.QA && q.status() == QaItem.Status.OPEN) + " câu mới, chưa gửi", disk, "Chọn câu và tạo file...", () -> {
-                    ui.selectTab(ui.clientPage.panel);
-                    ui.clientPage.prepare();
-                }, null, null));
-        l.add(new Kind("client", client, "Báo cáo cho khách", "Báo cáo của dự án bản dành cho khách. File vào một vòng gửi khách để nhận lại phản hồi.",
-                List.of("Các tài khoản và sheet bạn chọn", "Câu hỏi và câu trả lời", "Không có nhật ký và ghi chú của nhóm"), this::project, disk,
-                "Chọn nội dung và tạo file...", () -> ProjectDialogs.sendClient(ui), null, null));
-        l.add(new Kind("project", team, "Báo cáo dự án", "Mọi tài khoản web, theo người, theo tài khoản. Gộp một file hoặc mỗi tài khoản một file.",
-                List.of("Tổng quan, danh sách API, từng tài khoản", "Câu hỏi có ảnh, lỗi, nhật ký", "Sheet và cột sửa ở nút Sửa sheet và cột"), this::project, disk,
-                "Chọn nội dung và xuất...", () -> ProjectDialogs.export(ui), null, null));
-        l.add(new Kind("total", team, "File tổng của nhóm", "Một file Excel JCrawl tự cập nhật mỗi khi dự án thay đổi, mở lúc nào cũng mới.",
-                List.of("Cùng sheet và cột với báo cáo dự án", "Nằm trong thư mục excel của dự án"), this::project, disk, "Mở file tổng", this::total, null, null));
-        l.add(new Kind("file", team, "API và file chuẩn", "Các API của tài khoản đang mở, từng dòng file chuẩn đã gặp ở đâu, mấy lần.",
+        l.add(new Kind("qa-client", ExportSpec.ASK, CLIENT, "Hỏi đáp", "Câu hỏi kèm ảnh, chỗ cho khách trả lời", "Khách trả lời ngay trong file rồi gửi lại, JCrawl đọc câu trả lời vào đúng câu.",
+                List.of("Các câu chưa gửi, kèm ảnh", "Cột để khách ghi câu trả lời", "Không có lời nội bộ và ghi chú của nhóm"),
+                () -> ui.clientPage.candidates().size() + " câu mới, chưa gửi", disk, look, open, null, null));
+        l.add(new Kind("client", ExportSpec.REPORT, CLIENT, "Báo cáo cho khách", "Tổng quan, API đã test, hỏi đáp", "Báo cáo của dự án bản dành cho khách. File vào một vòng gửi khách để nhận lại phản hồi.",
+                List.of("Các tài khoản và sheet bạn chọn", "Câu hỏi và câu trả lời", "Không có nhật ký và ghi chú của nhóm"), this::project, disk, look, open, null, null));
+        l.add(new Kind("project", ExportSpec.TEAM, TEAM, "Báo cáo dự án", "Mọi tài khoản, chênh lệch, hỏi đáp", "Mọi tài khoản web, theo người, theo tài khoản. Gộp một file hoặc mỗi tài khoản một file.",
+                List.of("Tổng quan, danh sách API, từng tài khoản", "Câu hỏi có ảnh, lỗi, nhật ký"), this::project, disk, look, open, null, null));
+        l.add(new Kind("qa", ExportSpec.TEAM_ASK, TEAM, "Hỏi đáp nội bộ", "Có cả lời nội bộ, đừng gửi khách", "Câu hỏi, câu trả lời và ghi chú cho nhóm đọc, có cả lời nội bộ.",
+                List.of("Mỗi câu một dòng, ảnh đính kèm", "Chi tiết từng câu, nếu chọn"), () -> number(q -> true) + " câu và ghi chú", disk, look, open, null, null));
+        l.add(new Kind("total", "", TEAM, "File tổng của nhóm", "Tự cập nhật khi dự án thay đổi", "Một file Excel JCrawl tự cập nhật mỗi khi dự án thay đổi, mở lúc nào cũng mới.",
+                List.of("Sheet và cột chung của dự án, đổi ở Báo cáo dự án, nút Mẫu", "Nằm trong thư mục excel của dự án"), this::project, disk, "Mở file tổng", this::total, null, null));
+        l.add(new Kind("file", "", TEAM, "API và file chuẩn", "Dòng nào đã gặp, dòng nào chưa", "Các API của tài khoản đang mở, từng dòng file chuẩn đã gặp ở đâu, mấy lần.",
                 List.of("Danh sách API kèm kết quả từng vai trò", "Từng dòng của file chuẩn, đã gặp hay chưa", "Các lần gặp, thống kê theo nhánh"),
                 () -> engine.groups().size() + " API, " + (engine.targets() == null ? "chưa có file chuẩn" : ui.project.metText() + " đã gặp"), yes, "Xuất file Excel...", ui::exportExcel, null, null));
-        l.add(new Kind("access", team, "Phân quyền", "Vai trò nào gọi được API nào, và các chỗ cần kiểm tra lại.",
+        l.add(new Kind("access", "", TEAM, "Phân quyền", "Vai trò nào gọi được API nào", "Vai trò nào gọi được API nào, và các chỗ cần kiểm tra lại.",
                 List.of("Các chỗ nghi sai quyền, mỗi chỗ một dòng", "Bảng vai trò với API"), () -> engine.groups().size() + " API, " + engine.roles().count() + " vai trò",
                 yes, "Xuất file Excel...", () -> ui.matrix.exportExcel(), "Xuất JSON...", () -> ui.matrix.exportJson()));
-        l.add(new Kind("bugs", team, "Lỗi đã đánh dấu", "Danh sách lỗi kèm mức độ, trạng thái, ai đánh dấu.", List.of("Mỗi lỗi một dòng: API, loại, mức độ, ghi chú"),
+        l.add(new Kind("bugs", "", TEAM, "Lỗi đã đánh dấu", "Theo mức độ, ai đánh dấu", "Danh sách lỗi kèm mức độ, trạng thái, ai đánh dấu.", List.of("Mỗi lỗi một dòng: API, loại, mức độ, ghi chú"),
                 () -> engine.bugRows().size() + " lỗi", () -> engine.bugRows().isEmpty() ? "Chưa đánh dấu lỗi nào." : "", "Xuất file Excel...", () -> ui.bugs.exportExcel(),
                 "Xuất JSON...", () -> ui.bugs.exportJson()));
-        l.add(new Kind("qa", team, "Hỏi đáp nội bộ", "Câu hỏi, câu trả lời và ghi chú cho nhóm đọc, có cả lời nội bộ.", List.of("Mỗi câu một dòng, ảnh đính kèm", "Chi tiết từng câu, nếu chọn"),
-                () -> number(q -> true) + " câu và ghi chú", disk, "Chọn nội dung và xuất...", this::questions, null, null));
-        l.add(new Kind("round", team, "Round trên server", "Những gì đang có trên server theo dõi của round đang mở, so với JCrawl.",
+        l.add(new Kind("round", "", TEAM, "Round trên server", "API đã lên, chưa lên", "Những gì đang có trên server theo dõi của round đang mở, so với JCrawl.",
                 List.of("Mỗi dòng của round: tên, người làm, ghi chú", "Chỗ khác với JCrawl, thay đổi gần đây"), () -> ui.tracking.items().size() + " dòng",
                 () -> ui.tracking.items().isEmpty() ? "Chưa lấy round nào từ server." : "", "Xuất file Excel...", () -> ui.server.exportExcel(), "Mở trang Server", () -> ui.selectTab(ui.server.panel)));
-        l.add(new Kind("text", team, "Báo cáo dạng chữ", "Nhánh và API theo thứ tự, mở bằng trình soạn thảo nào cũng được.", List.of("Từng nhánh, các API trong nhánh, kết quả"),
+        l.add(new Kind("text", "", TEAM, "Báo cáo dạng chữ", "Nhánh và API theo thứ tự", "Nhánh và API theo thứ tự, mở bằng trình soạn thảo nào cũng được.", List.of("Từng nhánh, các API trong nhánh, kết quả"),
                 () -> engine.groups().size() + " API", yes, "Xuất file chữ...", ui::exportHistory, null, null));
-        l.add(new Kind("logger", tool, "File cho Logger++", "Nạp vào Logger++ để có lại đúng các lần gọi đã lưu. Không gửi lại gì lên trang web.",
+        l.add(new Kind("logger", "", TOOL, "File cho Logger++", "Có lại đúng các lần gọi đã lưu", "Nạp vào Logger++ để có lại đúng các lần gọi đã lưu. Không gửi lại gì lên trang web.",
                 List.of("Request và response đã lưu của từng API", "Chọn được từng dòng trước khi xuất"), () -> engine.groups().size() + " API",
                 () -> engine.groups().isEmpty() ? "Chưa có API nào." : "", "Chọn API và xuất...", () -> LoggerExportDialog.openGroups(ui, new ArrayList<>(engine.groups())),
                 "Mở Danh sách đẩy", ui::openPushList));
-        l.add(new Kind("json", tool, "JSON kết quả vai trò", "Kết quả của từng vai trò với từng API, cho script hay công cụ khác đọc.", List.of("Mỗi API một mục: method, path, nhánh, mã trả về theo vai trò"),
-                () -> engine.groups().size() + " API", yes, "Xuất JSON...", ui::exportMatrix, null, null));
+        l.add(new Kind("json", "", TOOL, "JSON kết quả vai trò", "Mã trả về của từng vai trò", "Kết quả của từng vai trò với từng API, cho script hay công cụ khác đọc.",
+                List.of("Mỗi API một mục: method, path, nhánh, mã trả về theo vai trò"), () -> engine.groups().size() + " API", yes, "Xuất JSON...", ui::exportMatrix, null, null));
         return List.copyOf(l);
     }
 
@@ -271,6 +358,16 @@ final class ExportPage {
             return;
         }
         String no = k.no().get(), now = k.now().get(), all = k.id() + "|" + no + "|" + now + "|" + Theme.current().dark;
+        boolean mine = !k.design().isEmpty() && no.isEmpty() && designs.here();
+        cards.show(right, mine ? "form" : "other");
+        if (mine) {
+            about(k);
+            form.open(k.design());
+            if (panel.isShowing()) {
+                form.read(false);
+            }
+        }
+        buttons();
         if (all.equals(said)) {
             return;
         }
@@ -291,9 +388,11 @@ final class ExportPage {
         }
         JButton go = Ui.solidPrimary(k.button(), null, () -> {
             k.run().run();
-            reload();
+            if (k.design().isEmpty()) {
+                reload();
+            }
         });
-        go.setEnabled(no.isEmpty());
+        Ui.tall(go).setEnabled(no.isEmpty() && (k.design().isEmpty() || designs.here()));
         go.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);        // each kind has its own line in Ctrl+K
         JPanel does = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         does.setOpaque(false);
@@ -301,7 +400,7 @@ final class ExportPage {
         does.add(go);
         if (k.other() != null) {
             JButton other = Ui.secondaryBtn(k.other(), null, k.otherRun());
-            other.setEnabled(no.isEmpty() || k.id().equals("round"));
+            Ui.tall(other).setEnabled(no.isEmpty() || k.id().equals("round"));
             JPanel gap = new JPanel(new BorderLayout());
             gap.setOpaque(false);
             gap.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, 0));
@@ -315,13 +414,177 @@ final class ExportPage {
         stack.repaint();
     }
 
+    // ------------------------------------------------------------------ a file of the project
+    /** Whose questions it is about: what goes to the client are the ones that have not gone yet. */
+    private void about(Kind k) {
+        ExportSpec s = designs.state(k.design()).spec();
+        if (s != null && s.client() && ExportFiles.nearest(s).equals(ExportSpec.ASK)) {
+            if (!ui.clientPage.ready()) {
+                ui.clientPage.wake();
+            }
+            form.about(ui.clientPage.candidates().stream().map(a -> a.item().id()).toList());
+        } else {
+            form.about(null);
+        }
+    }
+
+    /** What went out before is known now, or a question was written. */
+    void asks() {
+        if (panel.isShowing()) {
+            show();
+        }
+    }
+
+    /** What the buttons of the page can do for the file that is picked. */
+    private void buttons() {
+        Kind k = picked();
+        if (k == null || form == null || ui.shell == null) {
+            return;
+        }
+        boolean mine = !k.design().isEmpty() && designs.here();
+        ExportStore.Kept d = mine ? designs.get(k.design()) : null;
+        boolean busy = review != null || writing, client = d == null || d.spec().client();
+        ui.shell.tool(design, mine);
+        ui.shell.tool(quick, mine && !client);
+        ui.shell.tool(go, mine);
+        form.enable(!busy);
+        design.setEnabled(!busy);
+        String none = form.desk.wrong().isEmpty() ? form.only().size() == 1 && form.only().get(0).equals("-") ? "Không còn câu nào chưa gửi" : "" : form.desk.wrong();
+        go.setEnabled(mine && !writing && none.isEmpty());
+        go.setToolTipText(none.isEmpty() ? review != null ? "Đang duyệt, bấm để tới cửa sổ đó" : "Xem và sửa từng ô, từng cột, rồi mới ra file" : none);
+        quick.setEnabled(mine && !busy && d != null && d.used() > 0 && none.isEmpty());
+        quick.setToolTipText(d == null || d.used() == 0 ? "Chưa xuất loại này lần nào" : "Lần trước: " + OverviewPage.when(d.used()).toLowerCase(Locale.ROOT) + ". Số liệu lấy lúc này, sheet và cột như lần đó.");
+        quick.setText(writing ? "Đang xuất" : "Xuất nhanh như lần trước");
+    }
+
+    private javax.swing.JPopupMenu designMenu() {
+        ClusterMenu m = ClusterMenu.popup();
+        if (picked() == null || picked().design().isEmpty() || !designs.here()) {
+            m.off("Workspace này chưa nằm trên đĩa", Icons::info, "");
+            return m.menu();
+        }
+        ExportDraft d = form.desk.draft;
+        designs.items(m, d, form);
+        ExportDraft.State usual = new ExportDraft.State(designs.usual(d.spec()), ExportEdits.NONE);
+        if (!usual.equals(d.state())) {
+            m.cluster(Theme.Cluster.REPLACE);
+            m.item("Về như có sẵn...", Icons::undo, () -> {
+                if (form.ask("Đưa mẫu " + d.spec().name() + " về như có sẵn?", "Sheet, cột, ngôn ngữ, dòng đã bỏ và ô đã sửa của mẫu này mất hết.", "Đưa về như có sẵn", "Hủy") == 0) {
+                    d.set(usual);
+                }
+            });
+        }
+        return m.menu();
+    }
+
+    /** The file is looked through before there is one. */
+    void review() {
+        Kind k = picked();
+        if (k == null || k.design().isEmpty() || !designs.here()) {
+            return;
+        }
+        ExportSpec s = designs.state(k.design()).spec();
+        review(k.design(), s.client() && ExportFiles.nearest(s).equals(ExportSpec.ASK) ? form.only() : List.of(), List.of());
+    }
+
+    /**
+     * @param only  the questions it is about, empty = all
+     * @param whose the accounts they are of, which the file has then in any case
+     */
+    private void review(String design, List<String> only, List<String> whose) {
+        if (review != null) {
+            review.f.dialog.toFront();
+            return;
+        }
+        if (!designs.here()) {
+            ui.info("Workspace này chưa nằm trên đĩa.");
+            return;
+        }
+        ExportDraft.State s = designs.state(design);
+        ExportSpec sp = s.spec();
+        if (!sp.letters().isEmpty() && !sp.letters().containsAll(whose)) {
+            sp = sp.letters(java.util.stream.Stream.concat(sp.letters().stream(), whose.stream()).distinct().toList());
+        }
+        review = new ReviewDialog(ui, designs, new ExportDraft.State(sp, s.edits()), only, form.kept(design), () -> {
+            review = null;
+            said = "";
+            show();
+        });
+        buttons();
+        review.show();
+    }
+
+    /** The questions the user picked on the page "Khách hàng", whoever's account they are of. */
+    void ask(List<Questions.Ask> l) {
+        List<String> ids = l.stream().map(a -> a.item().id()).toList(), whose = l.stream().map(Questions.Ask::letter).distinct().toList();
+        ready(() -> review(ExportSpec.ASK, ids, whose));
+    }
+
+    /** For the export buttons elsewhere: the page at this file, and its review on top. */
+    void openReview(String id) {
+        open(id);
+        ready(() -> {
+            pick(id);
+            review();
+        });
+    }
+
+    private void ready(Runnable then) {
+        if (designs.here() && !designs.kept().isEmpty()) {
+            then.run();
+        } else {
+            designs.read(then);
+        }
+    }
+
+    /** The same file again with the numbers of now. Never for the client: that one is always looked through. */
+    void quick() {
+        ExportDraft.State s = form.desk.draft.state();
+        if (!designs.here() || writing || s.spec().client()) {
+            return;
+        }
+        ProjectService ps = ui.project;
+        ProjectStore store = ps.store();
+        ProjectSync sync = ps.sync();
+        ExportFiles.Target to = form.target();
+        writing = true;
+        buttons();
+        ui.background("export-file", () -> {
+            try {
+                ProjectData d = ps.buildNow();
+                return ExportFiles.write(ps, store, s, d, ExportFiles.extra(store, sync, List.of()), to);
+            } catch (ExportOut.Refused e) {
+                return e.getMessage();
+            } catch (RuntimeException | OutOfMemoryError e) {
+                return "Không tạo được file: " + DialogFrame.message(e);
+            }
+        }, r -> {
+            writing = false;
+            if (r instanceof ExportFiles.Done ok) {
+                designs.made(s, ok);
+            } else {
+                ui.error(String.valueOf(r));
+            }
+            buttons();
+        });
+    }
+
     // ------------------------------------------------------------------ files made
     /** A file was written at a place the user chose. */
     void wrote(File f) {
-        Set<String> all = new LinkedHashSet<>();
-        all.add(f.getAbsolutePath());
-        all.addAll(chosen());
+        wrote(f, "");
+    }
+
+    /** @param design what it was made with, "" = something else */
+    void wrote(File f, String design) {
+        List<String> all = new ArrayList<>();
+        all.add(f.getAbsolutePath() + (design.isEmpty() ? "" : "\t" + design));
+        chosen().stream().filter(x -> !path(x).equals(f.getAbsolutePath())).forEach(all::add);
         ui.uiPrefs.set(KEY + "files", String.join("\n", all.stream().limit(KEPT).toList()));
+    }
+
+    private static String path(String line) {
+        return line.contains("\t") ? line.substring(0, line.indexOf('\t')) : line;
     }
 
     private List<String> chosen() {
@@ -329,11 +592,18 @@ final class ExportPage {
         return s == null || s.isBlank() ? List.of() : List.of(s.split("\n"));
     }
 
-    /** Another workspace: its folder of files, its numbers. */
+    /** Another workspace: its folder of files, its numbers. What was being looked through is kept for the project it is of. */
     void follow() {
+        if (review != null) {
+            review.leaveNow();
+        }
         lately = List.of();
         files();
+        form.forget();
         stale = true;
+        designs.read(() -> refreshIfVisible());
+        said = "";
+        show();
         refreshIfVisible();
     }
 
@@ -349,6 +619,9 @@ final class ExportPage {
 
     void reload() {
         stale = false;
+        if (!designs.here()) {
+            designs.read(this::show);
+        }
         show();
         if (reading) {
             again = true;
@@ -356,7 +629,7 @@ final class ExportPage {
         }
         reading = true;
         Path reports = ui.project.ready() ? ui.project.store().dir().resolve("bao-cao") : null;
-        List<String> own = chosen();
+        List<String> own = chosen().stream().map(ExportPage::path).toList();
         ui.background("export-files", () -> made(reports, own), l -> {
             reading = false;
             lately = l;
@@ -421,53 +694,71 @@ final class ExportPage {
         return out.stream().limit(SHOWN).toList();
     }
 
+    /** What stands at the bottom, newest first. */
+    List<Made> recent() {
+        return lately;
+    }
+
     private void files() {
-        Made was = one();
-        Path root = ui.project.ready() ? ui.project.store().dir().toAbsolutePath().normalize() : null;
-        rows.set(lately.stream().map(m -> List.<Object>of(m.file().getFileName().toString(), OverviewPage.when(m.at()), CarryDialogs.size(m.size()),
-                root != null && m.file().startsWith(root) ? root.relativize(m.file().getParent()).toString().replace('\\', '/') : String.valueOf(m.file().getParent()))).toList());
+        files.removeAll();
+        JLabel head = new JLabel("Đã xuất gần đây");
+        head.setFont(Theme.current().boldFont);
+        OneRow top = new OneRow(28).left(head).right(new LinkButton("Mở thư mục báo cáo", this::folder));
+        top.setBorder(BorderFactory.createEmptyBorder());
+        files.add(top);
         if (lately.isEmpty()) {
-            files.put(SidePane.text("Chưa có file nào. File xuất ra sẽ nằm ở đây để mở lại.", t -> t.baseFont, t -> t.neutral));
-        } else {
-            JPanel p = new JPanel(new BorderLayout(0, Theme.SPACE_2));
-            p.setOpaque(false);
-            JPanel t = new JPanel(new BorderLayout());
-            t.add(table.getTableHeader(), BorderLayout.NORTH);
-            t.add(table, BorderLayout.CENTER);
-            t.setBorder(BorderFactory.createLineBorder(Theme.current().border));
-            p.add(t, BorderLayout.CENTER);
-            JPanel does = Ui.flow(FlowLayout.LEFT, openFile, openDir);
-            does.setOpaque(false);
-            p.add(does, BorderLayout.SOUTH);
-            files.put(p);
-            for (int i = 0; i < lately.size(); i++) {
-                if (was != null && lately.get(i).file().equals(was.file())) {
-                    table.setRowSelectionInterval(i, i);
-                }
-            }
+            files.add(SidePane.text("Chưa có file nào. File xuất ra sẽ nằm ở đây để mở lại.", t -> t.baseFont, t -> t.neutral));
         }
-        buttons();
-        stack.revalidate();
-        stack.repaint();
+        java.util.Map<String, String> with = new java.util.HashMap<>();
+        chosen().stream().filter(x -> x.contains("\t")).forEach(x -> with.put(path(x), x.substring(x.indexOf('\t') + 1)));
+        for (Made m : lately.stream().limit(LINES).toList()) {
+            files.add(line(m, with.getOrDefault(m.file().toString(), "")));
+        }
+        if (lately.size() > LINES) {
+            BarButton more = new BarButton("Thêm " + (lately.size() - LINES) + " file");
+            more.opens(() -> {
+                ClusterMenu m = ClusterMenu.popup();
+                lately.stream().skip(LINES).forEach(x -> m.item(x.file().getFileName().toString(), Icons::excel, OverviewPage.when(x.at()), () -> Ui.open(ui, x.file())));
+                return m.menu();
+            });
+            more.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
+            top.left(more);
+        }
+        band.revalidate();
+        band.repaint();
         ui.shell.words(panel, lately.isEmpty() ? "" : lately.size() + " file gần đây");
     }
 
-    private Made one() {
-        int i = table.getSelectedRow();
-        return i < 0 || table.convertRowIndexToModel(i) >= lately.size() ? null : lately.get(table.convertRowIndexToModel(i));
+    private Component line(Made m, String design) {
+        ExportStore.Kept k = design.isEmpty() ? null : designs.get(design);
+        JLabel by = new JLabel((k == null ? from(m.file()) : k.spec().name() + ", ") + OverviewPage.when(m.at()).toLowerCase(Locale.ROOT) + ", " + CarryDialogs.size(m.size()));
+        by.setForeground(Theme.current().muted);
+        JLabel file = new JLabel(m.file().getFileName().toString(), Icons.themed(t -> Icons.excel(t.success.text(), 14)), JLabel.LEFT);
+        file.setToolTipText(m.file().toString());
+        OneRow r = new OneRow(26).left(file, by);
+        r.setBorder(BorderFactory.createEmptyBorder());
+        if (k != null && !k.spec().client()) {
+            LinkButton again = new LinkButton("Xuất lại", () -> {
+                pick(design);
+                quick();
+            });
+            again.setToolTipText("Cùng mẫu với số liệu lúc này, ra một file mới");
+            r.right(again);
+        }
+        r.right(new LinkButton("Mở file", () -> Ui.open(ui, m.file())), new LinkButton("Mở thư mục", () -> Ui.open(ui, m.file().getParent())));
+        return r.fold("by", by);
     }
 
-    private void buttons() {
-        openFile.setEnabled(one() != null);
-        openDir.setEnabled(one() != null);
+    private String from(Path f) {
+        Path in = ui.project.ready() ? ui.project.store().dir().toAbsolutePath().normalize().resolve("bao-cao").resolve("khach-hang") : null;
+        return in != null && f.startsWith(in) ? "Gửi khách, " : "";
     }
 
-    private void made(boolean dir) {
-        Made m = one();
-        if (m == null) {
-            Ui.hint(table, "Bôi một file trước");
+    private void folder() {
+        if (ui.project.ready()) {
+            Ui.open(ui, ui.project.store().folder("bao-cao"));
         } else {
-            Ui.open(ui, dir ? m.file().getParent() : m.file());
+            ui.info("Workspace này chưa nằm trên đĩa nên chưa có thư mục báo cáo.");
         }
     }
 
@@ -481,64 +772,6 @@ final class ExportPage {
         }
     }
 
-    // ------------------------------------------------------------------ questions for the team
-    void questions() {
-        if (!ui.project.ready()) {
-            ui.info("Workspace này chưa nằm trên đĩa.");
-            return;
-        }
-        ProjectService ps = ui.project;
-        DialogFrame f = new DialogFrame(ui, "Xuất hỏi đáp nội bộ", "File này có cả lời nội bộ, đừng gửi cho khách. Gửi khách thì dùng loại Câu hỏi cho khách.", 560);
-        JCheckBox qa = box("Câu hỏi", true), info = box("Ghi chú", true), detail = box("Chi tiết từng câu, mỗi câu một khối có ảnh", true), report = box("Thêm sheet Tổng quan và Tổng hợp", false);
-        JRadioButton every = new JRadioButton("Mọi tài khoản của dự án", true), mine = new JRadioButton("Chỉ tài khoản đang mở, " + ps.config().accountDisplay(ps.myLetter()));
-        javax.swing.ButtonGroup g = new javax.swing.ButtonGroup();
-        for (JRadioButton b : List.of(every, mine)) {
-            b.setOpaque(false);
-            g.add(b);
-        }
-        f.add(titled("Trong file có", qa, info, detail, report), Theme.SPACE_3);
-        f.add(titled("Lấy từ", every, mine), Theme.SPACE_2);
-        JButton go = Ui.solidPrimary("Chọn chỗ lưu và xuất...", null, () -> {
-            List<SheetDef> sheets = new ArrayList<>();
-            if (report.isSelected()) {
-                sheets.add(SheetDef.of(SheetDef.Type.OVERVIEW));
-                sheets.add(SheetDef.of(SheetDef.Type.SUMMARY));
-            }
-            if (qa.isSelected()) {
-                sheets.add(SheetDef.of(SheetDef.Type.QA));
-            }
-            if (info.isSelected()) {
-                sheets.add(SheetDef.of(SheetDef.Type.INFO));
-            }
-            if (detail.isSelected()) {
-                sheets.add(SheetDef.of(SheetDef.Type.QA_DETAIL));
-            }
-            if (sheets.isEmpty()) {
-                f.wrong("Chọn ít nhất một thứ để xuất.");
-                return;
-            }
-            File to = ui.save(ps.store().reportsDir("qa").resolve("HoiDap_" + ProjectStore.safe(ps.config().name) + ".xlsx").toString(), "Excel (.xlsx)", "xlsx");
-            if (to == null) {
-                return;
-            }
-            boolean one = mine.isSelected();
-            f.work("Đang xuất", () -> {
-                ProjectData d = ps.buildNow();
-                var sync = ps.sync();
-                ProjectWorkbook.Options o = new ProjectWorkbook.Options(one ? List.of(ps.myLetter()) : d.letters(), "Q&A", true, 320, false, List.of(),
-                        sync == null ? null : sync::remoteImage, ps.config().name);
-                Files.write(to.toPath(), ProjectWorkbook.xlsx(d, sheets, o));
-                return to;
-            }, x -> {
-                f.close();
-                wrote(x);
-                done(x, x.getName());
-            });
-        });
-        f.right(f.closeButton("Hủy"), go);
-        f.show();
-    }
-
     /** After a file was written: the file can be opened from the message. */
     void done(File f, String what) {
         engine.log("Đã xuất " + f.getAbsolutePath(), null);
@@ -546,51 +779,66 @@ final class ExportPage {
         reload();
     }
 
-    private static JCheckBox box(String s, boolean on) {
-        JCheckBox b = new JCheckBox(s, on);
-        b.setOpaque(false);
-        return b;
-    }
-
-    private static JComponent titled(String name, JComponent... cs) {
-        SidePane.Stack s = new SidePane.Stack();
-        s.add(Ui.bold(name));
-        for (JComponent c : cs) {
-            s.add(c);
-        }
-        return s;
-    }
-
     // ------------------------------------------------------------------ the list at the left
-    private static final class KindLine extends JLabel implements ListCellRenderer<Object> {
+    private static Theme.Token edge(Theme t, String group) {
+        return group.equals(CLIENT) ? t.accent : group.equals(TEAM) ? t.teal : t.indigo;
+    }
+
+    /** A heading, or a name with what it is about below; the colour at the edge says who reads it. */
+    private static final class KindLine extends Drawn implements ListCellRenderer<Object> {
         private static final long serialVersionUID = 1L;
-        private boolean on, head;
+        private static final int EDGE = 4;
+        private transient Object v;
+        private boolean on, focused;
+
+        KindLine() {
+            super(javax.accessibility.AccessibleRole.LABEL);
+        }
 
         @Override
         public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean sel, boolean focus) {
-            Theme t = Theme.current();
-            head = v instanceof String;
-            on = sel && !head;
-            setText(v instanceof Kind k ? k.name() : String.valueOf(v));
-            setFont(head ? t.smallFont : on ? t.boldFont : t.baseFont);
-            setForeground(head ? t.muted : on ? t.accent.text() : t.fg);
-            setBorder(BorderFactory.createEmptyBorder(head && i > 0 ? Theme.SPACE_3 : 0, Theme.SPACE_4, 0, Theme.SPACE_2));
-            setVerticalAlignment(head ? BOTTOM : CENTER);
-            setPreferredSize(new Dimension(100, t.scaled(head ? i > 0 ? 38 : 28 : 32)));
-            getAccessibleContext().setAccessibleName(getText());
+            this.v = v;
+            on = sel;
+            focused = focus && l.isFocusOwner();
+            setPreferredSize(new Dimension(100, Theme.current().scaled(v instanceof String ? 28 : 46)));
+            getAccessibleContext().setAccessibleName(v instanceof Kind k ? k.name() + ", " + k.brief() : String.valueOf(v));
             return this;
         }
 
         @Override
-        protected void paintComponent(Graphics g) {
+        protected void paintComponent(Graphics g0) {
+            java.awt.Graphics2D g = (java.awt.Graphics2D) g0.create();
+            CompareTable.quality(g);
             Theme t = Theme.current();
-            g.setColor(on ? t.rowPick : t.surface);
-            g.fillRect(0, 0, getWidth(), getHeight());
-            if (on) {
-                g.setColor(t.accent.base());
-                g.fillRect(0, 0, t.scaled(3), getHeight());
+            int w = getWidth(), h = getHeight(), x = t.scaled(EDGE) + Theme.SPACE_3;
+            if (v instanceof Kind k) {
+                g.setColor(on ? t.rowPick : t.surface);
+                g.fillRect(0, 0, w, h);
+                g.setColor(edge(t, k.group()).base());
+                g.fillRect(0, 0, t.scaled(EDGE), h - 1);
+                java.awt.FontMetrics a = g.getFontMetrics(t.boldFont), b = g.getFontMetrics(t.smallFont);
+                int y = (h - a.getHeight() - b.getHeight()) / 2;
+                g.setFont(t.boldFont);
+                g.setColor(t.fg);
+                g.drawString(BarButton.clip(k.name(), a, w - x - Theme.SPACE_2), x, y + a.getAscent());
+                g.setFont(t.smallFont);
+                g.setColor(t.muted);
+                g.drawString(BarButton.clip(k.brief(), b, w - x - Theme.SPACE_2), x, y + a.getHeight() + b.getAscent());
+            } else {
+                g.setColor(t.surfaceAlt);
+                g.fillRect(0, 0, w, h);
+                g.setFont(t.smallBoldFont);
+                g.setColor(t.muted);
+                java.awt.FontMetrics a = g.getFontMetrics();
+                g.drawString(String.valueOf(v), Theme.SPACE_3, (h - a.getHeight()) / 2 + a.getAscent());
             }
-            super.paintComponent(g);
+            g.setColor(t.grid);
+            g.drawLine(0, h - 1, w, h - 1);
+            if (focused && v instanceof Kind) {
+                g.setColor(t.rowPickEdge);
+                g.drawRect(t.scaled(EDGE), 0, w - t.scaled(EDGE) - 1, h - 2);
+            }
+            g.dispose();
         }
     }
 }

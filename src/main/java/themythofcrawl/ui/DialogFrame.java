@@ -45,6 +45,7 @@ final class DialogFrame {
     private final MainPanel ui;
     private final WrappedText line = new WrappedText("", t -> t.baseFont, t -> t.muted, 300);
     private final JPanel leftButtons = Ui.flow(FlowLayout.LEFT);
+    private boolean shrinks;
     private final JPanel rightButtons = Ui.flow(FlowLayout.RIGHT);
     private final List<JButton> buttons = new ArrayList<>();
     private final JPanel south = new JPanel(new BorderLayout(Theme.SPACE_3, Theme.SPACE_2));
@@ -55,6 +56,8 @@ final class DialogFrame {
     private boolean gone;
     private static final String CLOSES = "jcrawl.closes";
     private Runnable onClose;
+    private final DialogFrame over;
+    private java.util.function.BooleanSupplier leave = () -> true;
 
     /** The open ones, so that unloading the extension leaves no window behind. EDT. */
     private static final List<DialogFrame> OPEN = new ArrayList<>();
@@ -69,8 +72,14 @@ final class DialogFrame {
     }
 
     DialogFrame(MainPanel ui, String title, String subtitle, int width) {
+        this(ui, null, title, subtitle, width);
+    }
+
+    /** @param over the window it belongs to: it stands above that one and closes with it; null = the page */
+    DialogFrame(MainPanel ui, DialogFrame over, String title, String subtitle, int width) {
         this.ui = ui;
-        dialog = new JDialog(Ui.ownerWindow(ui.root()), title, java.awt.Dialog.ModalityType.MODELESS);
+        this.over = over;
+        dialog = new JDialog(over == null ? Ui.ownerWindow(ui.root()) : over.dialog, title, java.awt.Dialog.ModalityType.MODELESS);
         JPanel root = new JPanel(new BorderLayout());
         root.add(Ui.dialogHeader(title, subtitle), BorderLayout.NORTH);
         content.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_1, Theme.SPACE_4, Theme.SPACE_3, Theme.SPACE_4));
@@ -83,6 +92,16 @@ final class DialogFrame {
                 BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_3, Theme.SPACE_2, Theme.SPACE_3)));
         line.setVisible(false);
         south.add(line, BorderLayout.NORTH);
+        leftButtons.setLayout(new WrapLayout(FlowLayout.LEFT, 4, 2) {
+            @Override
+            protected int room(java.awt.Container target) {      // all that the buttons at the right leave, not what it had when a line beside them was shorter
+                int r = Theme.SPACE_3 * 3 + 12;
+                for (Component c : rightButtons.getComponents()) {
+                    r += c.isVisible() ? c.getPreferredSize().width + 4 : 0;
+                }
+                return south.getWidth() == 0 ? super.room(target) : Math.max(100, south.getWidth() - r);
+            }
+        });
         JPanel left = new JPanel(new GridBagLayout());       // a line of words stands level with the buttons
         left.setOpaque(false);
         left.add(leftButtons);
@@ -105,7 +124,7 @@ final class DialogFrame {
     DialogFrame left(JButton... bs) {
         for (JButton b : bs) {
             buttons.add(b);
-            leftButtons.add(b);
+            leftButtons.add(Ui.tall(b));
             WindowHabits.follow(b, () -> main);
         }
         return this;
@@ -121,7 +140,7 @@ final class DialogFrame {
     DialogFrame right(JButton... bs) {
         for (JButton b : bs) {
             buttons.add(b);
-            rightButtons.add(b);
+            rightButtons.add(Ui.tall(b));
             WindowHabits.follow(b, () -> main);
         }
         main = bs[bs.length - 1];
@@ -147,11 +166,23 @@ final class DialogFrame {
         return this;
     }
 
+    /** Asked before the window goes: false = it stays. */
+    DialogFrame beforeClose(java.util.function.BooleanSupplier may) {
+        leave = may;
+        return this;
+    }
+
+    /** The part that fills the window gets lower, down to its least height, before the window scrolls: it scrolls by itself. */
+    DialogFrame shrinks() {
+        shrinks = true;
+        return this;
+    }
+
     /** As high as its content, never larger than the screen. */
     void show() {
         kept = WindowHabits.kept(name());
         fit();
-        dialog.setLocationRelativeTo(ui.root());
+        dialog.setLocationRelativeTo(over == null ? ui.root() : over.dialog);
         OPEN.add(this);
         Component first = firstField(content);
         dialog.addWindowListener(new WindowAdapter() {
@@ -254,7 +285,7 @@ final class DialogFrame {
         }
         SwingUtilities.invokeLater(() -> {
             int missing = content.getPreferredSize().height - content.getParent().getHeight();
-            if (missing > 0 && dialog.isShowing()) {
+            if (missing > 0 && !shrinks && dialog.isShowing()) {
                 touched();
                 Rectangle r = screen();
                 int h = Math.min(dialog.getHeight() + missing, r.height), low = r.y + r.height + 40 - h;
@@ -283,7 +314,15 @@ final class DialogFrame {
         if (busy && !reading) {
             return;                                          // the work would go on unseen
         }
+        if (gone || !leave.getAsBoolean()) {
+            return;
+        }
         gone = true;
+        for (DialogFrame f : List.copyOf(OPEN)) {
+            if (f.over == this) {
+                f.close();
+            }
+        }
         touched();
         dialog.dispose();
         OPEN.remove(this);
@@ -475,7 +514,7 @@ final class DialogFrame {
     }
 
     /** As wide as the dialog, so text wraps instead of being cut. */
-    private static final class Column extends JPanel implements Scrollable {
+    private final class Column extends JPanel implements Scrollable {
         private static final long serialVersionUID = 1L;
 
         Column() {
@@ -504,7 +543,7 @@ final class DialogFrame {
 
         @Override
         public boolean getScrollableTracksViewportHeight() {
-            return getParent() != null && getParent().getHeight() > getPreferredSize().height;
+            return getParent() != null && getParent().getHeight() > (shrinks ? getMinimumSize() : getPreferredSize()).height;
         }
     }
 }

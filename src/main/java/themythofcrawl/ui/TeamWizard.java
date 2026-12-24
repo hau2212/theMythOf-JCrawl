@@ -303,8 +303,7 @@ final class TeamWizard {
                         share, Ui.muted("Bật chia sẻ chi tiết: body vẫn có thể chứa dữ liệu thật của khách hàng (email, tên...). Chỉ bật khi được phép;"
                                 + " không bao giờ có trong file gửi khách hàng.")),
                 Ui.flow(FlowLayout.LEFT, Ui.button("Nạp file chuẩn...", t -> Icons.excel(t.fg, 13), "", () -> ui.listPage.loadFile()),
-                        Ui.button("Cột...", Icons::sliders, "", () -> ProjectDialogs.columns(ui, null)),
-                        Ui.button("Sổ dự án...", t -> Icons.excel(t.fg, 13), "", () -> ProjectDialogs.sheets(ui))),
+                        Ui.button("Sheet và cột của báo cáo...", Icons::sliders, "", () -> ui.exportPage.openReview("project"))),
                 Ui.flow(FlowLayout.RIGHT, Ui.accent("Lưu", t -> Icons.save(t.accent.onSolid()), t -> t.accent, () -> {
                     if (share.isSelected() != cfg.shareDetails) {
                         if (!ps.canManage()) {

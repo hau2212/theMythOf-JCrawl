@@ -129,10 +129,8 @@ class V1617DialogTest {
         Map<String, Runnable> m = new LinkedHashMap<>();
         m.put("lam-chung", () -> TeamWizard.open(ui));
         m.put("cua-nguoi-khac", () -> TeammateDialog.open(ui, null));
-        m.put("cot", () -> ProjectDialogs.columns(ui, null));
-        m.put("sheet", () -> ProjectDialogs.sheets(ui));
-        m.put("bao-cao", () -> ProjectDialogs.export(ui));
-        m.put("bao-cao-khach", () -> ProjectDialogs.sendClient(ui));
+        m.put("bao-cao", () -> ui.exportPage.openReview("project"));
+        m.put("bao-cao-khach", () -> ui.exportPage.openReview("client"));
         m.put("goi-y-gop", () -> new MergeDialog(ui, themythofcrawl.excel.PatternSuggest.suggest(java.util.stream.Stream.of("lan", "minh", "tuan", "hoa")
                 .map(x -> new String[] {"GET", "/api/v1/khach/" + x + "/diem"}).toList(), 2, java.util.Set.of())).frame.show());
         m.put("sao-luu", () -> SavesDialog.open(ui));

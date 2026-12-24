@@ -139,6 +139,9 @@ public final class ExportStore {
     }
 
     private void write() {
+        if (!Files.isDirectory(file.getParent())) {
+            return;                                               // the workspace was deleted meanwhile: it must not come back as a folder with one file
+        }
         List<Object> l = new ArrayList<>();
         for (Kept k : kept.values()) {
             Map<String, Object> x = new LinkedHashMap<>();
