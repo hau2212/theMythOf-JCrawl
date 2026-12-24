@@ -1080,8 +1080,10 @@ public final class UiPreview {
         BufferedImage[] img = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
             Component c = w instanceof javax.swing.RootPaneContainer rp ? rp.getContentPane() : w;
-            BufferedImage b = new BufferedImage(Math.max(1, c.getWidth()), Math.max(1, c.getHeight()), BufferedImage.TYPE_INT_RGB);
+            int k = Integer.parseInt(System.getProperty("sun.java2d.uiScale", "1"));       // 2 = as sharp as on a good screen
+            BufferedImage b = new BufferedImage(Math.max(1, c.getWidth() * k), Math.max(1, c.getHeight() * k), BufferedImage.TYPE_INT_RGB);
             Graphics2D g = b.createGraphics();
+            g.scale(k, k);
             c.printAll(g);
             g.dispose();
             img[0] = b;

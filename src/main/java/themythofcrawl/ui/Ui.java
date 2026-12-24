@@ -485,6 +485,25 @@ public final class Ui {
     }
 
     /** As high as every other control in a bar. */
+    /**
+     * V_16.18: a size of its own that starts from what the words need. Letters are not equally wide on every screen (Windows at 150% or 200%), so it is
+     * worked out again when the component comes to a screen: a width kept from before cuts "vào" to "v...".
+     */
+    static <C extends javax.swing.JComponent> C sized(C c, java.util.function.UnaryOperator<java.awt.Dimension> of) {
+        Runnable set = () -> {
+            c.setPreferredSize(null);
+            c.setPreferredSize(of.apply(c.getPreferredSize()));
+        };
+        set.run();
+        c.addPropertyChangeListener("graphicsConfiguration", e -> set.run());
+        return c;
+    }
+
+    /** As high as the other controls of a row. */
+    static <C extends javax.swing.JComponent> C high(C c) {
+        return sized(c, d -> new java.awt.Dimension(d.width, Theme.current().scaled(Theme.CONTROL)));
+    }
+
     static JButton tall(JButton b) {
         Theme t = Theme.current();
         Insets m = b.getMargin();

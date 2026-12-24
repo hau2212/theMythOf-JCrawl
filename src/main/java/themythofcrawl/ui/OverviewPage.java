@@ -732,7 +732,7 @@ final class OverviewPage {
             g.insets = new Insets(5, 0, 5, Theme.SPACE_3);
             JLabel l = new JLabel(name);
             l.setForeground(Theme.current().muted);
-            l.setPreferredSize(new java.awt.Dimension(Math.max(l.getPreferredSize().width, Theme.current().scaled(120)), l.getPreferredSize().height));
+            Ui.sized(l, d -> new java.awt.Dimension(Math.max(d.width, Theme.current().scaled(120)), d.height));
             add(l, g);
             g.weightx = 1;
             g.fill = GridBagConstraints.HORIZONTAL;
@@ -794,8 +794,12 @@ final class OverviewPage {
                 mid.add(cs[i], in);
                 cell.add(mid);
                 int h = t.scaled(n == 0 && cs[i] instanceof JLabel l && l.getFont().equals(t.smallFont) ? 26 : 36);
-                cell.setPreferredSize(new java.awt.Dimension(i == col ? 60 : cell.getPreferredSize().width, h));
-                cell.setMinimumSize(new java.awt.Dimension(i == col ? 60 : cell.getPreferredSize().width, h));
+                boolean open = i == col;
+                Ui.sized(cell, d -> {
+                    java.awt.Dimension now = new java.awt.Dimension(open ? 60 : d.width, h);
+                    cell.setMinimumSize(now);
+                    return now;
+                });
                 GridBagConstraints g = new GridBagConstraints();
                 g.gridy = n;
                 g.gridx = i;

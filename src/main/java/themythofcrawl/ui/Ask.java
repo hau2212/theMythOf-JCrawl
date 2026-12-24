@@ -368,7 +368,7 @@ public final class Ask {
         JPanel in = new JPanel(new BorderLayout());
         in.add(field, BorderLayout.NORTH);
         p.add(in, BorderLayout.CENTER);
-        field.setPreferredSize(new java.awt.Dimension(field.getPreferredSize().width, Theme.current().scaled(Theme.CONTROL)));
+        Ui.high(field);
         String verb = question("", head).button();
         Sheet s = named(new Sheet(head, p, null, new Object[] {verb.isEmpty() || risky(verb) ? OK : verb, CANCEL}, 0, false), head);
         s.field = field;

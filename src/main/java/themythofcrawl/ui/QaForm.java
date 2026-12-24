@@ -247,8 +247,7 @@ final class QaForm {
     private static <T> JComboBox<T> combo(String name, T[] of) {
         JComboBox<T> c = new JComboBox<>(of);
         c.getAccessibleContext().setAccessibleName(name);
-        c.setPreferredSize(new Dimension(c.getPreferredSize().width, Theme.current().scaled(Theme.CONTROL)));
-        return c;
+        return Ui.high(c);
     }
 
     private static JPanel named(String name, Component... cs) {

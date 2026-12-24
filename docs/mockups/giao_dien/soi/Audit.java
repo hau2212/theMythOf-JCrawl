@@ -37,7 +37,8 @@ public class Audit {
 
     static void save(Component c, String name) throws Exception {
         BufferedImage[] img = new BufferedImage[1];
-        edt(() -> { BufferedImage b = new BufferedImage(Math.max(1, c.getWidth()), Math.max(1, c.getHeight()), BufferedImage.TYPE_INT_RGB); Graphics2D g = b.createGraphics(); g.setColor(Color.WHITE); g.fillRect(0, 0, b.getWidth(), b.getHeight()); c.paint(g); g.dispose(); img[0] = b; });
+        double z = Double.parseDouble(System.getProperty("sun.java2d.uiScale", "1"));
+        edt(() -> { BufferedImage b = new BufferedImage((int) Math.max(1, c.getWidth() * z), (int) Math.max(1, c.getHeight() * z), BufferedImage.TYPE_INT_RGB); Graphics2D g = b.createGraphics(); g.scale(z, z); g.setColor(Color.WHITE); g.fillRect(0, 0, b.getWidth(), b.getHeight()); c.paint(g); g.dispose(); img[0] = b; });
         ImageIO.write(img[0], "png", out.resolve(name + ".png").toFile());
     }
     static void page(String name, Runnable r) throws Exception { if (skip(name)) return; cur = name; edt(r); Thread.sleep(900); edt(() -> { fr.validate(); lint(fr.getContentPane()); }); save(fr.getRootPane(), name); closeAll(); }
@@ -86,8 +87,8 @@ public class Audit {
         else if (tip != null) texts.println(cur + "\t" + c.getClass().getSimpleName() + "\t(không chữ)\ttip=" + tip.replace("\n", "\\n"));
         if (t != null && !t.isBlank() && !t.startsWith("<html")) {
             Insets in = ((JComponent) c).getInsets(); FontMetrics fm = c.getFontMetrics(c.getFont()); Icon ic = c instanceof JLabel l ? l.getIcon() : ((AbstractButton) c).getIcon();
-            int need = fm.stringWidth(t) + (ic == null ? 0 : ic.getIconWidth() + 4) + in.left + in.right;
-            if (need > c.getWidth() + 2 && !(c instanceof JRadioButton) && !(c instanceof JCheckBox)) issues.println(cur + "\tCHU-BI-CAT\t" + t + "\tcần " + need + " có " + c.getWidth() + "\t" + at(c));
+            int gap = c instanceof JLabel l ? l.getIconTextGap() : ((AbstractButton) c).getIconTextGap(), need = fm.stringWidth(t) + (ic == null ? 0 : ic.getIconWidth() + gap) + in.left + in.right;
+            if (need > c.getWidth() && !(c instanceof JRadioButton) && !(c instanceof JCheckBox)) issues.println(cur + "\tCHU-BI-CAT\t" + t + "\tcần " + need + " có " + c.getWidth() + "\t" + at(c));
             if (c.getFont().getSize() < 11) issues.println(cur + "\tCHU-NHO\t" + t + "\t" + c.getFont().getSize() + "px\t" + at(c));
             if (c instanceof JLabel && c.isEnabled()) { double a = lum(c.getForeground()), b = lum(bg(c)); double k = (Math.max(a, b) + .05) / (Math.min(a, b) + .05); if (k < 4.5) issues.println(cur + "\tTUONG-PHAN\t" + t + "\t" + String.format("%.1f", k) + "\t" + at(c)); }
         }

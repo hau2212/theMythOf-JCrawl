@@ -165,7 +165,7 @@ final class SidePane {
             g.anchor = GridBagConstraints.NORTHWEST;
             g.insets = new Insets(2, 0, 2, Theme.SPACE_3);
             JLabel l = Ui.muted(name);
-            l.setPreferredSize(new Dimension(Math.max(l.getPreferredSize().width, Theme.current().scaled(66)), l.getPreferredSize().height));
+            Ui.sized(l, d -> new Dimension(Math.max(d.width, Theme.current().scaled(66)), d.height));
             add(l, g);
             g.weightx = 1;
             g.fill = GridBagConstraints.HORIZONTAL;

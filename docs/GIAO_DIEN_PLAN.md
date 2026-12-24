@@ -1,6 +1,6 @@
 # Kế hoạch thiết kế lại toàn bộ giao diện
 
-**Trạng thái: đang làm.** V_16.13 đến V_16.17 đã xong (thanh trên, cây, menu, Đối chiếu, khu vực Dự án, khung hộp thoại); phần còn lại theo bảng "Thứ tự làm". Đi cùng [V16_13_PLAN.md](V16_13_PLAN.md) (mục N trỏ về đây)
+**Trạng thái: đang làm.** V_16.13 đến V_16.18 đã xong (thanh trên, cây, menu, Đối chiếu, khu vực Dự án, khung hộp thoại, xuất file); phần còn lại theo bảng "Thứ tự làm". Đi cùng [V16_13_PLAN.md](V16_13_PLAN.md) (mục N trỏ về đây)
 và [WEB_SERVER_PLAN.md](WEB_SERVER_PLAN.md) (bản web, phần Server).
 Danh mục từng file, hộp thoại, menu và từng chỗ sai chữ: [GIAO_DIEN_DANH_MUC.md](GIAO_DIEN_DANH_MUC.md).
 Hình mẫu: `docs/mockups/giao_dien/`, mọi dữ liệu trong hình đều là dữ liệu giả.

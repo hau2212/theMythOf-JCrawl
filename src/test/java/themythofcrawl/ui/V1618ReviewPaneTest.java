@@ -106,6 +106,28 @@ class V1618ReviewPaneTest {
     }
 
     @Test
+    void everyHeadingIsReadableUntilTheUserChoosesAWidth() throws Exception {
+        for (String design : List.of(ExportSpec.REPORT, ExportSpec.TEAM, ExportSpec.ASK, ExportSpec.TEAM_ASK)) {
+            try (ExportDeskWorld x = new ExportDeskWorld(java.nio.file.Files.createDirectories(dir.resolve(design.replaceAll("\\W", "")))).review(design)) {
+                ReviewTable t = x.pane.table;
+                for (boolean english : new boolean[] {false, true}) {
+                    x.act(() -> x.desk.draft.look(s -> s.lang(english ? "en" : "vi")));
+                    x.settle();
+                    List<String> heads = ListWorld.get(t::headings);
+                    int from = t.table.getColumnCount() - heads.size();
+                    for (int c = 0; c < heads.size(); c++) {
+                        int col = c + from;
+                        String head = heads.get(c);
+                        int need = ListWorld.get(() -> t.table.getFontMetrics(themythofcrawl.ui.theme.Theme.current().boldFont).stringWidth(head));
+                        int has = ListWorld.get(() -> t.table.getColumnModel().getColumn(col).getPreferredWidth());
+                        assertTrue(has > need, design + ": " + head + " needs " + need + ", has " + has);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void whatWasPickedStaysPickedByNameWhenRowsComeAndGo() throws Exception {
         try (ExportDeskWorld x = new ExportDeskWorld(dir).review(ExportSpec.TEAM_ASK)) {
             ReviewTable t = x.pane.table;

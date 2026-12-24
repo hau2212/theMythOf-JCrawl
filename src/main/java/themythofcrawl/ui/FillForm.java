@@ -126,10 +126,8 @@ final class FillForm {
             what.setPrototypeDisplayValue(new Pick<>("", "Kết luận phân quyền (nội bộ)  "));
             to.setPrototypeDisplayValue(new Pick<>(0, "cột mới, bên phải bảng  "));
             away.setToolTipText("Không điền cột này");
-            for (Component c : new Component[] {new JLabel("Điền"), what, new JLabel("vào"), to, name, Ui.tall(away)}) {
-                Dimension d = c.getPreferredSize();
-                c.setPreferredSize(new Dimension(d.width, Theme.current().scaled(Theme.CONTROL)));
-                add(c);
+            for (javax.swing.JComponent c : new javax.swing.JComponent[] {new JLabel("Điền"), what, new JLabel("vào"), to, name, Ui.tall(away)}) {
+                add(Ui.high(c));
                 add(javax.swing.Box.createHorizontalStrut(Theme.SPACE_2));
             }
             looks();

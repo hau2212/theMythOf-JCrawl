@@ -4,6 +4,63 @@ Mỗi bản có tag và GitHub Release riêng, không sửa bản cũ (xem [`VER
 `docs/V<major>_<minor>_PLAN.md`. Từ V_16.12 README chỉ còn hướng dẫn ngắn; phần "Điểm mới" của các bản trước chép nguyên
 về đây.
 
+## Điểm mới V_16.18_beta
+
+Mọi file Excel xuất ra đều được chọn cột, sửa nhanh và xem đúng như trong file **trước khi xuất** ([`V16_13_PLAN.md`](V16_13_PLAN.md) mục A, B, Q).
+
+Bản này gồm cả V_16.13 (giữ bản 200, không mất workspace, làm trên hai máy), V_16.14 (nhận diện API, history của từng API), V_16.15 (thanh trên, cây,
+menu mới), V_16.16 (Đối chiếu, STT cố định) và V_16.17 (trang Dự án, trang Server), xem các mục bên dưới.
+
+![Duyệt trước khi xuất](images/v16_18_duyet.png)
+
+**Trang Xuất file**
+
+- Mọi loại file ở một trang: Hỏi đáp và báo cáo cho khách, báo cáo dự án, file tổng, phân quyền, lỗi, round trên server, file cho Logger++.
+- Chọn tài khoản, sheet, **tiếng Việt hay tiếng Anh**, cách đặt ảnh, chỗ lưu. Bảng xem trước ngay bên dưới. Mỗi loại file nhớ lựa chọn của nó.
+- Không ghi đè file cũ: trùng tên thì thêm số phía sau. File vừa xuất nằm ở "Đã xuất gần đây".
+
+**Duyệt trước khi xuất**
+
+- Bật tắt, đổi tên, đổi thứ tự cột và sheet; thêm cột của bạn; mỗi tài khoản một file nếu cần. Lưu thành **mẫu** để lần sau dùng lại.
+- Sửa ô, bỏ dòng, thêm dòng, dán từ Excel. Những chỗ sửa ở đây chỉ nằm trong file, không đổi dữ liệu dự án, và hoàn tác được (`Ctrl+Z`).
+- Cột nội bộ không bao giờ tự lọt vào file gửi khách: cột mới của bản sau luôn tắt cho tới khi bạn bật.
+- JCrawl **dò token, cookie, mật khẩu, email, địa chỉ nội bộ** trong file. File gửi khách còn chỗ như vậy thì chưa xuất được: che lại, hoặc xem rồi để nguyên.
+
+**File Hỏi đáp gửi khách**
+
+- Khách chỉ sửa được ô trả lời và chọn trạng thái từ danh sách có sẵn. Ảnh nằm đúng dòng của câu hỏi.
+- Nhận lại được dù khách đổi tên file, đổi thứ tự cột, sắp xếp lại dòng, dùng LibreOffice, hay file đang ở tiếng Anh.
+- Khách ghi "trao đổi thêm" thì câu đó vào nhóm cần trao đổi, không bị tính là đã trả lời.
+
+**Điền kết quả vào file của khách**
+
+![Điền vào file của khách](images/v16_18_dien_file_khach.png)
+
+- Khách đưa file Excel riêng: chọn cột nào nhận kết quả, ghi chú, câu trả lời, ngày test. JCrawl ghi ra **một bản sao**, giữ nguyên màu, công thức, sheet khác và macro.
+- Ô đã có chữ của khách thì giữ, trừ khi bạn chọn ghi đè. Dòng không chắc là API nào thì để trống và nói rõ lý do.
+
+**File tổng nhận sửa tay**
+
+- Gõ thẳng vào file tổng (`excel/BangLamViec.xlsx`) thì lần sau JCrawl **hỏi trước khi ghi đè**. Trước đây những gì bạn gõ bị mất.
+- Hộp **Chỗ bạn sửa tay** liệt kê từng ô: trước đó là gì, bạn gõ gì, dự án có đổi từ lúc đó không. Trạng thái, ghi chú, tên, người làm, câu trả lời lấy được
+  vào dự án và hoàn tác được. Sắp xếp, đổi tên, chuyển cột đều không làm nhầm dòng.
+- Bản bạn sửa luôn được giữ trong `excel/ban-sua-tay`. Chữ trong sheet trống bạn tự thêm vẫn còn sau mỗi lần ghi; màu và độ rộng cột tự chỉnh thì không giữ.
+
+**Chạy nền**
+
+- Xuất và nạp Excel không còn làm Burp đứng. Đo với 3.000 API: cửa sổ chậm nhất 0,1 giây trong lúc xuất.
+- Đang ghi mà hỏng giữa chừng (hết chỗ, file đang mở) thì file cũ còn nguyên, không có file cụt.
+
+**Sửa**
+
+- File gửi khách không còn tên người test.
+- Tổng quan khi xuất vài tài khoản: hai số từng tính trên mọi tài khoản, giờ tính đúng những tài khoản có trong file.
+- Hai câu hỏi trùng mã ngắn có thể nhận nhầm câu trả lời của nhau.
+- Câu trả lời gõ tay không còn bị ghi một ngày trả lời tự nghĩ ra.
+- Báo cáo gửi khách giờ được đánh dấu đã gửi ở trang Khách hàng, giống file Hỏi đáp.
+- Đọc được file Excel có tên phần khác thường hoặc nhiều ô trống. Nạp lại file chuẩn không còn trộn các dòng dạng `/#...`.
+- Gộp Excel nhóm kiểu cũ không cho thấy kết quả gộp. Giờ hiện đủ số dòng và số chỗ khác nhau.
+
 ## Điểm mới V_16.17_beta
 
 Khu vực **Dự án** làm lại: tab Excel cũ thành các trang riêng, trang Server mới, và mọi hộp thoại dùng chung một khung

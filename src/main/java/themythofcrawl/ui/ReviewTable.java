@@ -256,13 +256,33 @@ final class ReviewTable {
             } else {
                 int w = at[c - first()] < seen.table().widths().length ? seen.table().widths()[at[c - first()]] : 12;
                 col.setMinWidth(t.scaled(30));
-                col.setPreferredWidth(px(w));
+                col.setPreferredWidth(Math.max(px(w), needs(c)));
             }
         }
         stretch();
         if (!anew) {
             table.scrollRectToVisible(seenPart);
         }
+    }
+
+    /** Until the user has chosen a width, a column is wide enough for its heading, and for the longest method it shows. */
+    private int needs(int c) {
+        String id = col(c);
+        ExportSpec.Sheet s = desk.spec().sheet(seen.tab().sheet());
+        if (id.isEmpty() || s == null || s.col(group(id)) != null && s.col(group(id)).width() > 0) {
+            return 0;
+        }
+        Theme t = Theme.current();
+        int most = table.getFontMetrics(t.boldFont).stringWidth(table.model.getColumnName(c)) + 2 * PAD + 6;
+        if (id.equals(Columns.METHOD)) {
+            FontMetrics fm = table.getFontMetrics(t.smallBoldFont);
+            Set<String> met = new LinkedHashSet<>();
+            seen.table().rows().forEach(l -> met.add(at[c - first()] < l.size() ? ExportRunner.text(l.get(at[c - first()])) : ""));
+            for (String m : met) {
+                most = Math.max(most, Math.min(fm.stringWidth(m), t.scaled(120)) + 12 + 2 * PAD);
+            }
+        }
+        return most;
     }
 
     /** A width in Excel is so many digits of the usual font. */

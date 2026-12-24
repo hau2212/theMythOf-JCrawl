@@ -55,7 +55,13 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 41 | Dự án > **Server** (round thử): đổi tên 3 dòng, **Ghi lên server**, bấm Dừng sau dòng đầu, **Ghi tiếp**, đóng và mở lại Burp, Lịch sử ghi > **Hoàn tác** | Hộp hỏi hiện từng dòng trước khi ghi. Trên server đúng 3 dòng đổi rồi trở lại như cũ | |
 | 42 | Sửa một dòng ở JCrawl nhưng chưa ghi; đổi tên chính dòng đó trên web của server; rồi mới ghi | Dòng đó bị bỏ qua, có nút "1 dòng người khác vừa sửa...", chọn giữ bản nào thì đúng bản đó | |
 | 43 | Tắt mạng rồi bấm **Lấy lại** ở trang Server | Báo không lấy được và lý do; danh sách cũ còn nguyên; bật mạng, bấm Thử lại thì được | |
-| 44 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
+| 44 | Dự án > **Xuất file** > Báo cáo cho khách > **Duyệt và xuất file**: tắt một cột, đổi tên một cột, sửa một ô, bỏ một dòng, chọn English, xuất. Mở bằng Excel | File giống hệt bảng đã xem. Dữ liệu trong JCrawl không đổi. Xuất lần nữa ra file mới có số phía sau, không ghi đè | |
+| 45 | Xuất **Hỏi đáp** cho khách, mở bằng Excel, trả lời một câu, sắp xếp lại dòng, đổi tên file, rồi nhận lại ở trang Khách hàng | Chỉ sửa được ô trả lời và ô chọn. Ảnh đúng dòng. Câu trả lời vào đúng câu | |
+| 46 | Gõ một token giả vào một câu hỏi rồi xuất file cho khách | Không xuất được, chỉ đúng chỗ có token. Bấm che thì xuất được và file không còn token | |
+| 47 | Lấy một file Excel có màu, công thức, macro; Dự án > Xuất file > **Điền vào file của khách** | Bản sao mở bằng Excel không báo sửa lỗi. Màu, công thức, macro còn nguyên, chỉ cột đã chọn có thêm kết quả | |
+| 48 | **Mở file tổng**, sửa một ghi chú và một trạng thái, thêm một sheet, lưu và đóng Excel trong lúc Burp đang chạy, đợi 1 phút | JCrawl báo có chỗ sửa tay. Lấy vào dự án thì hai chỗ đó đúng, sheet bạn thêm vẫn còn, bản sửa tay nằm trong `excel/ban-sua-tay` | |
+| 49 | Đang mở file tổng trong Excel, đổi trạng thái vài API ở JCrawl | Excel không bị báo lỗi, trang Xuất file ghi "File đang mở trong Excel". Đóng Excel thì file được ghi lại | |
+| 50 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
 
 Ghi chú
 

@@ -1,4 +1,4 @@
-# theMythOf-JCrawl - V_16.17_beta
+# theMythOf-JCrawl - V_16.18_beta
 
 Extension cho Burp Suite (Java 21, Montoya API) để crawl một web app theo chức năng:
 
@@ -45,11 +45,9 @@ Thanh bên trái, `Ctrl+1..5`. Mỗi trang có phím `Alt+số` riêng. `Ctrl+K`
 |---|---|
 | ![Cài đặt](docs/images/v16_12_cai_dat.png) | ![Tự kiểm tra](docs/images/v16_12_tu_kiem_tra.png) |
 
-Menu trái thu gọn thành icon bằng `Ctrl+Alt+M` hoặc nút "Thu gọn" ở cuối menu.
-
 ![Thu thập](docs/images/v16_15_thu_thap.png)
 
-Trên cây, mỗi nhánh cấp 1 có một màu; vạch dọc bên trái cho biết đang ở trong nhánh nào. Làm việc ở nhánh nào thì phần còn lại của
+Menu trái thu gọn thành icon bằng `Ctrl+Alt+M` hoặc nút "Thu gọn" ở cuối menu. Trên cây, mỗi nhánh cấp 1 có một màu; vạch dọc bên trái cho biết đang ở trong nhánh nào. Làm việc ở nhánh nào thì phần còn lại của
 cây xám đi (tắt được ở menu của cây). Nhánh đích ở thanh trên hiện đủ đường dẫn, bấm vào từng phần để đổi, bấm `+` để thêm nhánh con.
 
 ## Hai đường dẫn, một API
@@ -79,6 +77,13 @@ bản đang dùng, bản trước nằm ở tab **Bản cũ**. Xem hay thay đ�
 Để sau, bỏ qua (có lý do) và mọi thao tác thêm đều hoàn tác được. Trang này không gửi gì tới site đang test.
 
 ![Đối chiếu](docs/images/v16_16_doi_chieu.png)
+
+## Xuất file Excel
+
+**Dự án > Xuất file**: chọn loại file, tài khoản, sheet, tiếng Việt hay tiếng Anh, rồi **Duyệt và xuất file**: bật tắt cột, sửa ô, bỏ dòng, thấy đúng những gì sẽ nằm trong file.
+Khách đưa file riêng thì JCrawl điền kết quả vào một bản sao. Gõ thẳng vào **file tổng** cũng được: JCrawl hỏi rồi mới lấy vào dự án. File gửi khách luôn được dò token, mật khẩu trước.
+
+![Duyệt trước khi xuất](docs/images/v16_18_duyet.png)
 
 ## Trang Server
 
