@@ -8,8 +8,10 @@ import java.util.List;
 
 import javax.swing.JDialog;
 import javax.swing.JFrame;
+import javax.swing.SwingUtilities;
 
 import themythofcrawl.project.ApiList;
+import themythofcrawl.ui.kit.ToastPane;
 import themythofcrawl.ui.theme.Theme;
 
 /** Pictures of the pages of Dự án on made-up data: {@code java -Dlaf=... [-Dwhat=list,...] -cp ... themythofcrawl.ui.ListShots <folder>}. */
@@ -153,6 +155,12 @@ final class ListShots {
 
     static void shot(JFrame f, Path out, String name) throws Exception {
         Thread.sleep(300);
+        SwingUtilities.invokeAndWait(() -> {
+            ToastPane t = UiPreview.find(f.getRootPane(), ToastPane.class);
+            if (t != null && !name.contains("toast")) {
+                t.hideToast();   // it stands on a part of the page the picture is about
+            }
+        });
         UiPreview.shot(f, out.resolve(name + ".png").toFile());
     }
 

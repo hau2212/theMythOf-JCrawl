@@ -192,7 +192,7 @@ final class ListPage {
     }
 
     // ------------------------------------------------------------------ parts
-    static JPanel framed(OneRow row, Function<Theme, java.awt.Color> ground) {
+    static JPanel framed(JComponent row, Function<Theme, java.awt.Color> ground) {
         JPanel p = new JPanel(new BorderLayout()) {
             private static final long serialVersionUID = 1L;
 
@@ -253,7 +253,8 @@ final class ListPage {
             }
             return m.menu();
         });
-        bar.squeeze("tools", more, columns).squeeze("chips", chips.values().toArray(new FilterChip[0])).foldInto("views", view, views).squeeze("group", group);
+        // the words of the filters go last: a dot with a number is the hardest to read
+        bar.squeeze("tools", more, columns).foldInto("views", view, views).squeeze("group", group).squeeze("chips", chips.values().toArray(new FilterChip[0]));
         takeList.setToolTipText("Cây và chế độ chỉ bắt API có trong file sẽ theo cùng file với bảng này");
         takeList.addActionListener(Ui.safe(e -> use(facts.data.list(), "Đã dùng file chuẩn " + facts.data.list().source(), null)));
         strip.left(stripSays).right(asList, loadFirst, takeList);

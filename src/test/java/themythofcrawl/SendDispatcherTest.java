@@ -59,6 +59,32 @@ class SendDispatcherTest {
         tasks.forEach(Runnable::run);
     }
 
+    /** V_16.17: a thread that was still working when the extension was unloaded ended in an error. */
+    @Test
+    void onceStoppedNothingGoesOutAndAPoolThatIsGoneIsNoError() {
+        List<Job<String>> j = jobs(3, "a");
+        d.submit(j);
+        d.stop();
+        assertEquals(0, d.snapshot().queued());
+        d.submit(jobs(2, "b"));
+        d.done(j.get(0), 429, 1.0);
+        fireScheduled();
+        assertEquals(1, executed.size(), "only what was handed over before");
+        assertEquals(0, d.snapshot().queued() - 1, "the one to try again waits, nobody sends it");
+
+        boolean[] gone = {false};
+        SendDispatcher<String>[] me = new SendDispatcher[1];
+        me[0] = new SendDispatcher<>(ran::add, r -> {
+            if (gone[0]) {
+                me[0].stop();
+            }
+            throw new java.util.concurrent.RejectedExecutionException("shut down");
+        }, (task, delay) -> { }, () -> pacing, null, () -> now, () -> 0.5);
+        org.junit.jupiter.api.Assertions.assertThrows(java.util.concurrent.RejectedExecutionException.class, () -> me[0].submit(jobs(1, "a")), "while it runs that is a real fault");
+        gone[0] = true;
+        me[0].submit(jobs(1, "c"));
+    }
+
     @Test
     void oneAtATimeWithAHumanGapMeasuredFromTheAnswer() {
         List<Job<String>> j = jobs(3, "a");

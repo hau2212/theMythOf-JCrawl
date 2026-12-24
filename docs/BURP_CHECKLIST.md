@@ -50,7 +50,12 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 36 | Mở trang Đối chiếu, duyệt thêm vài trang web, rồi đổi Target > Scope | Có nút **Đọc phần mới** với số API mới, bảng không tự nhảy. Theo scope thì host mới vào scope được tính thêm | |
 | 37 | Mở project Burp có từ 50.000 dòng history, mở Đối chiếu | Burp không đứng. Ghi lại lần đọc đầu mất bao lâu; lần sau gần như ngay | |
 | 38 | Bắt 3 API, xem STT; chuyển 1 API sang nhánh khác, đóng và mở lại Burp | STT giữ nguyên trên cây, bảng, file Excel xuất ra | |
-| 39 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
+| 39 | Dự án > **Danh sách API** (`Alt+7`), nạp một file Excel thử, đổi 3 góc nhìn, bôi 3 dòng rồi đặt trạng thái, **Hoàn tác** | Xem trước ghi đúng số dòng của file. Số ở Tổng quan, Danh sách API và bản web giống nhau. Hoàn tác trả về như cũ | |
+| 40 | Hỏi đáp: thêm một câu hỏi, một ghi chú nội bộ, rồi Khách hàng > tạo file gửi khách | File có câu hỏi, không có ghi chú nội bộ | |
+| 41 | Dự án > **Server** (round thử): đổi tên 3 dòng, **Ghi lên server**, bấm Dừng sau dòng đầu, **Ghi tiếp**, đóng và mở lại Burp, Lịch sử ghi > **Hoàn tác** | Hộp hỏi hiện từng dòng trước khi ghi. Trên server đúng 3 dòng đổi rồi trở lại như cũ | |
+| 42 | Sửa một dòng ở JCrawl nhưng chưa ghi; đổi tên chính dòng đó trên web của server; rồi mới ghi | Dòng đó bị bỏ qua, có nút "1 dòng người khác vừa sửa...", chọn giữ bản nào thì đúng bản đó | |
+| 43 | Tắt mạng rồi bấm **Lấy lại** ở trang Server | Báo không lấy được và lý do; danh sách cũ còn nguyên; bật mạng, bấm Thử lại thì được | |
+| 44 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
 
 Ghi chú
 

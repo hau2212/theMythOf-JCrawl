@@ -228,7 +228,7 @@ final class ServerSide {
         all.add(n);
         all.add(SidePane.titled("Ghi chú", note.box()));
         all.add(SidePane.titled("Người làm", owner));
-        write = new BarButton("Ghi lên server").look(BarButton.Look.SOLID, t -> t.accent).glyph((c, s) -> Icons.arrowUp(c, s));
+        write = new BarButton("Ghi lên server").look(BarButton.Look.SOLID, t -> t.send).glyph((c, s) -> Icons.arrowUp(c, s));
         write.setToolTipText("Hỏi lại trước khi ghi (Ctrl+Enter)");
         write.addActionListener(Ui.safe(e -> does.write(r, wanted())));
         drop = new BarButton("Bỏ thay đổi");

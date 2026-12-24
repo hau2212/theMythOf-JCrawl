@@ -65,6 +65,9 @@ class ThemeContrastTest {
                 Theme th = Theme.of(bg, fg, bg, accent, null, null);
                 assertEquals(dark, th.dark, "dark detection mismatch for " + bg);
                 assertTrue(Theme.contrast(th.fg, th.bg) >= 4.5, "fg contrast on bg");
+                for (Color g : List.of(th.surface, th.surfaceAlt, th.hover)) {
+                    assertTrue(Theme.contrast(th.fg, g) >= 4.5, "fg contrast on a ground of a page");
+                }
                 assertTrue(Theme.contrast(th.muted, th.bg) >= 3.0, "muted contrast on bg");
                 assertTrue(Theme.contrast(th.muted, th.surface) >= 3.0, "muted contrast on surface");
                 assertTrue(Theme.contrast(th.muted, th.surfaceAlt) >= 3.0, "muted contrast on surfaceAlt");

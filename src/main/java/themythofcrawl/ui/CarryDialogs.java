@@ -427,7 +427,7 @@ final class CarryDialogs {
             });
         });
         f.right(f.closeButton("Hủy"), go);
-        Runnable count = () -> f.work("Đang đếm phần đã làm...", () -> ui.carry.waiting(all.isSelected()), w -> {
+        Runnable count = () -> f.look("Đang đếm phần đã làm...", () -> ui.carry.waiting(all.isSelected()), w -> {
             counts.removeAll();
             counts.add(DialogFrame.count(t -> Icons.plus(t.success.text()), "API mới", "" + w.added()));
             counts.add(DialogFrame.count(t -> Icons.refresh(t.info.text()), "API đã đổi", "" + w.changed()));
@@ -479,7 +479,7 @@ final class CarryDialogs {
         JButton keep = f.closeButton("Giữ lại");
         f.right(keep, del).enter(keep);
         f.show();
-        f.work("Đang kiểm phần chưa trả...", () -> c.waiting(false), w -> {
+        f.look("Đang kiểm phần chưa trả...", () -> c.waiting(false), w -> {
             l.setVisible(false);
             del.setEnabled(true);
             f.add(w.nothing() ? DialogFrame.note("Mọi thứ đã nằm trong file trả về. Chỉ xóa khi đã gộp xong ở bản cha: xóa rồi thì không lấy lại được.", t -> t.warning)
@@ -821,7 +821,7 @@ final class CarryDialogs {
         f.right(f.closeButton("Hủy"), go);
         f.show();
         Path here = ui.carry.here();
-        f.work("Đang tìm workspace trên máy...", () -> ui.carry.workspaces().stream().filter(p -> !Carry.same(p, here)).map(Workspaces::info)
+        f.look("Đang tìm workspace trên máy...", () -> ui.carry.workspaces().stream().filter(p -> !Carry.same(p, here)).map(Workspaces::info)
                 .filter(java.util.Objects::nonNull).toList(), found -> {
             if (found.isEmpty()) {
                 f.say("Máy này không có workspace nào khác. Có file " + Pack.EXT + " thì dùng \"Thêm workspace từ file...\".", null);
@@ -863,7 +863,7 @@ final class CarryDialogs {
         go.setEnabled(false);
         f.right(f.closeButton("Hủy"), go);
         f.show();
-        f.work("Đang so hai workspace...", () -> ui.carry.preview(from), o -> {
+        f.look("Đang so hai workspace...", () -> ui.carry.preview(from), o -> {
             Merge.Result r = o.result();
             JPanel top = new JPanel();
             top.setLayout(new javax.swing.BoxLayout(top, javax.swing.BoxLayout.Y_AXIS));

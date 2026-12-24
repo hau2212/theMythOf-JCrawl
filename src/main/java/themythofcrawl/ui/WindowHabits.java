@@ -154,9 +154,12 @@ final class WindowHabits {
         }
     }
 
-    /** The label names something that can not be taken back, wherever in it: "Lưu và gửi" as well. */
+    /** The label names something that can not be taken back, wherever in it: "Lưu và gửi" as well. "Chưa ghi" does nothing. */
     static boolean sends(String label) {
         String s = " " + Commands.fold(label).replace("...", "") + " ";
+        if (s.startsWith(" chua ") || s.startsWith(" khong ")) {
+            return false;
+        }
         for (String w : new String[] {"gui", "day", "xoa", "ghi", "khoi phuc", "quen"}) {
             if (s.contains(" " + w + " ")) {
                 return true;

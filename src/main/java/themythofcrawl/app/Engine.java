@@ -275,7 +275,11 @@ public final class Engine {
         teamSync.addListener(changes::status);
         captureExec = Executors.newSingleThreadExecutor(daemon("JCrawl-capture"));
         sendExec = new ThreadPoolExecutor(config.threads, config.threads, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
-                daemon("JCrawl-send"));
+                daemon("JCrawl-send"), (r, pool) -> {
+                    if (!closed) {            // nothing more is sent once the extension goes away
+                        throw new java.util.concurrent.RejectedExecutionException("JCrawl-send: " + pool);
+                    }
+                });
         scheduler = Executors.newSingleThreadScheduledExecutor(daemon("JCrawl-timer"));
         dispatcher = new SendDispatcher<>(this::runJob, sendExec,
                 (task, delayMs) -> scheduler.schedule(task, delayMs, TimeUnit.MILLISECONDS),
@@ -5134,7 +5138,7 @@ public final class Engine {
         teamSync.close();
         googleSheets.close();
         proxyQueue.releaseAll(ProxyInterceptQueue.ResolutionKind.DROP);
-        dispatcher.cancelAll();
+        dispatcher.stop();
         // V_12.8: stop AND wait for the background threads first (a periodic flush or a capture still running used to
         // write into the workspace after close returned), then the last flush, then close the storage
         captureExec.shutdownNow();

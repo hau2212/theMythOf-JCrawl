@@ -234,7 +234,7 @@ final class MarkDialogs {
         }));
         f.right(f.closeButton("Để sau"), go);
         f.show();
-        f.work("Đang xem trước, chưa đổi gì...", () -> ui.engine.sameApi().preview(), p -> {
+        f.look("Đang xem trước, chưa đổi gì...", () -> ui.engine.sameApi().preview(), p -> {
             JPanel l = new JPanel(new java.awt.GridLayout(0, 1));
             l.setOpaque(false);
             l.add(DialogFrame.count(t -> Icons.api(t.info.text()), "Số dòng API", p.before() + " thành " + p.after()));

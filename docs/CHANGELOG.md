@@ -4,6 +4,59 @@ Mỗi bản có tag và GitHub Release riêng, không sửa bản cũ (xem [`VER
 `docs/V<major>_<minor>_PLAN.md`. Từ V_16.12 README chỉ còn hướng dẫn ngắn; phần "Điểm mới" của các bản trước chép nguyên
 về đây.
 
+## Điểm mới V_16.17_beta
+
+Khu vực **Dự án** làm lại: tab Excel cũ thành các trang riêng, trang Server mới, và mọi hộp thoại dùng chung một khung
+([`GIAO_DIEN_PLAN.md`](GIAO_DIEN_PLAN.md), [`WEB_SERVER_PLAN.md`](WEB_SERVER_PLAN.md)).
+
+Bản này gồm cả V_16.13 (giữ bản 200, không mất workspace, làm trên hai máy), V_16.14 (nhận diện API, history của từng API), V_16.15 (thanh trên, cây,
+menu mới) và V_16.16 (Đối chiếu, STT cố định), xem các mục bên dưới.
+
+![Danh sách API](images/v16_17_danh_sach_api.png)
+
+**Dự án là một hàng trang**
+
+- Tổng quan, Danh sách API, Hỏi đáp, Khách hàng, Xuất file, Server, Đối chiếu, Đẩy lên server. Cửa sổ hẹp thì hàng trang tự gọn lại.
+- Số ở các trang, Hộp việc, thanh trên, bản web và file xuất cùng lấy từ một nơi nên luôn khớp nhau.
+
+**Danh sách API (`Alt+7`)**
+
+- Ba góc nhìn trên cùng một bảng: **Tiến độ** từng tài khoản web, **So với file** chuẩn, và **Phân quyền** (ai gọi được, ai bị chặn, chỗ hai bên khác nhau).
+- Lọc, gom nhóm, tìm không dấu. Bôi nhiều dòng để đặt trạng thái, giao người, ghi chú một lần; sai thì hoàn tác. Chi tiết của dòng nằm ngay bên cạnh bảng.
+- Nạp file chuẩn có xem trước: cột nào là gì, dòng nào mới, dòng nào mất so với lần nạp trước. Dòng có trong file chuẩn không còn bị đề nghị gộp với nhau.
+
+**Hỏi đáp và Khách hàng**
+
+- Tin nhắn và ghi chú nội bộ của nhóm **không còn đi vào file gửi khách**. Khung bên cạnh cho thấy khách sẽ đọc được những gì.
+- Mỗi câu hỏi có số, có cột **Câu** trong file để nhận lại đúng câu trả lời.
+
+**Trang Server (`Alt+8`)**
+
+![Trang Server](images/v16_17_server.png)
+
+- Bốn mục: **Cần làm** (chưa đẩy, chưa có tên, khác mã trả về, server báo lỗ hổng, người khác vừa sửa), **Danh sách**, **Thay đổi**, **Lịch sử ghi**.
+- Sửa tên, ghi chú, người làm ngay bên cạnh bảng, hoặc đặt tên theo nhánh cho nhiều dòng một lần. Chữ chưa ghi vẫn còn khi đổi trang hay lấy lại round.
+- Trước khi ghi luôn hiện từng dòng để chọn. Trước mỗi dòng JCrawl đọc lại dòng đó; người khác vừa sửa thì bỏ qua và gom lại để bạn chọn giữ bản nào.
+- Ghi nhiều dòng dừng được, làm tiếp được và **hoàn tác được cả lần**, kể cả sau khi mở lại Burp. Lịch sử ghi không chứa token hay địa chỉ server.
+- Đọc round mất kết nối thì tự thử lại tối đa 3 lần. Lệnh ghi thì không bao giờ tự gửi lại: JCrawl đọc lại dòng đó để biết đã tới server chưa.
+- Đổi của người khác xảy ra đúng lúc bạn đang ghi giờ có trong mục Thay đổi (trước đây bị sót). Không rõ ai đổi thì để trống, không ghi nhầm tên người đẩy.
+
+**Hộp thoại**
+
+- `Esc` đóng, `Enter` bấm nút chính. Nút gửi thật, đẩy lên server hoặc xóa hẳn không bao giờ nằm ở phím `Enter`.
+- Hộp vừa màn hình 1366 x 768, nhớ kích thước, giữ chữ đang gõ dở. Chọn file nhớ thư mục cuối và hỏi trước khi ghi đè.
+- **Bản lưu** của dự án cho thấy từng chỗ khác với bây giờ, lấy lại đúng chỗ đã chọn và hoàn tác được. Cài đặt dự án lấy lại từ bản lưu giờ được áp dụng thật.
+
+**Sửa**
+
+- Lấy round lúc server vừa bớt dòng thì có thể thiếu một dòng mà không báo. Giờ JCrawl nhận ra và đọc lại.
+- Bảng đổi cột thì mất các dòng đang bôi.
+- Bản con trả về đúng lúc dự án đang được đọc thì API mới của nó có thể nhận STT khác với máy kia.
+- Hộp thoại đang đọc file lớn thì không đóng được. Giờ lúc chỉ đọc thì đóng lúc nào cũng được, lúc đang ghi mới phải chờ.
+- Giao diện tối của Burp: chữ trên các thanh của trang hơi mờ (4,3:1). Giờ mọi chữ đạt ít nhất 4,5:1 trên mọi nền.
+- Danh sách câu hỏi hẹp thì chip lọc chỉ còn chấm màu và số. Giờ chip xuống dòng và giữ đủ chữ.
+- Gỡ extension đúng lúc đang gửi request thì Burp có thể ghi một lỗi. Giờ phần còn chờ được bỏ đi yên lặng, không gửi thêm gì.
+
 ## Điểm mới V_16.16_beta
 
 Trang mới **Dự án > Đối chiếu**: biết ngay API nào còn thiếu ở Burp history, ở extension hay trên server, và xử lý tại chỗ

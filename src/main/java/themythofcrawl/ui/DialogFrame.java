@@ -50,6 +50,10 @@ final class DialogFrame {
     private final JPanel south = new JPanel(new BorderLayout(Theme.SPACE_3, Theme.SPACE_2));
     private JButton main;
     private boolean busy;
+    /** What runs only reads. */
+    private boolean reading;
+    private boolean gone;
+    private static final String CLOSES = "jcrawl.closes";
     private Runnable onClose;
 
     /** The open ones, so that unloading the extension leaves no window behind. EDT. */
@@ -133,7 +137,9 @@ final class DialogFrame {
     }
 
     JButton closeButton(String text) {
-        return Ui.secondaryBtn(text, null, this::close);
+        JButton b = Ui.secondaryBtn(text, null, this::close);
+        b.putClientProperty(CLOSES, Boolean.TRUE);
+        return b;
     }
 
     DialogFrame onClose(Runnable r) {
@@ -274,9 +280,10 @@ final class DialogFrame {
     }
 
     void close() {
-        if (busy) {
+        if (busy && !reading) {
             return;                                          // the work would go on unseen
         }
+        gone = true;
         touched();
         dialog.dispose();
         OPEN.remove(this);
@@ -305,11 +312,21 @@ final class DialogFrame {
 
     /** Runs {@code work} off the EDT; the buttons wait. {@code done} on the EDT. A failure is said here and the dialog stays. */
     <T> void work(String doing, Callable<T> work, Consumer<T> done) {
-        if (busy) {
+        run(doing, work, done, false);
+    }
+
+    /** V_16.17: as {@link #work} for what only reads: the window can be left meanwhile, nobody waits for a large file; what was read is dropped then. */
+    <T> void look(String doing, Callable<T> work, Consumer<T> done) {
+        run(doing, work, done, true);
+    }
+
+    private <T> void run(String doing, Callable<T> work, Consumer<T> done, boolean reads) {
+        if (busy || gone) {
             return;
         }
         busy = true;
-        List<JButton> off = buttons.stream().filter(JButton::isEnabled).toList();
+        reading = reads;
+        List<JButton> off = buttons.stream().filter(b -> b.isEnabled() && !(reads && b.getClientProperty(CLOSES) != null)).toList();
         off.forEach(b -> b.setEnabled(false));
         dialog.getRootPane().setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         say(doing, null);
@@ -322,6 +339,10 @@ final class DialogFrame {
             @Override
             protected void done() {
                 busy = false;
+                reading = false;
+                if (gone) {
+                    return;
+                }
                 off.forEach(b -> b.setEnabled(true));
                 dialog.getRootPane().setCursor(Cursor.getDefaultCursor());
                 T v;

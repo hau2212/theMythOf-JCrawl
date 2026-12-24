@@ -4,6 +4,7 @@ import java.util.*;
 import java.util.List;
 import javax.swing.*;
 import themythofcrawl.model.*;
+import themythofcrawl.project.*;
 
 class AuditList extends Audit {
     static JTabbedPane sub(JComponent c, int depth) { List<JTabbedPane> l = new ArrayList<>(); all(c, JTabbedPane.class, l); return l.get(Math.min(depth, l.size() - 1)); }
@@ -20,39 +21,46 @@ class AuditList extends Audit {
         page("03a_tonghop", () -> tab("Tổng hợp"));
         for (int i = 0; i < 4; i++) { int k = i; page("03b_canxuly_" + i, () -> { tab("Cần xử lý"); ui.audit.show(k, null); }); }
         page("03c_loi", () -> tab("Lỗi"));
-        page("04a_excel_tongquan", () -> { tab("Excel"); ui.excel.showOverview(); });
-        page("04b_excel_danhsach_duan", () -> { tab("Excel"); ui.excel.showProject(); ui.excel.projectTab.reload(); }); 
-        page("04b2_excel_danhsach_duan", () -> { tab("Excel"); ui.excel.showProject(); ui.excel.projectTab.reload(); });
-        page("04c_excel_danhsach_chuan", () -> { tab("Excel"); ui.excel.showStandard(); });
-        page("04d_excel_hoidap", () -> { tab("Excel"); ui.excel.showQa(); });
-        page("04e_excel_khachhang", () -> { tab("Excel"); ui.excel.showClient(); });
-        page("04f_excel_baocao", () -> { tab("Excel"); sub(ui.excel.panel, 0).setSelectedIndex(3); });
-        for (int i = 0; i < 6; i++) { int k = i; page("05_server_" + i, () -> { tab("Server"); ui.server.showSub(k); }); }
-        page("06a_daylen", () -> tab("Đẩy lên server"));
+        page("04a_tongquan", () -> ui.selectTab(ui.overviewPage.panel));
+        page("04b_danhsach_tiendo", () -> { ui.selectTab(ui.listPage.panel); ui.listPage.view(ApiList.View.PROGRESS); });
+        page("04b_danhsach_chitiet", () -> { ui.selectTab(ui.listPage.panel); if (ui.listPage.facts() != null && !ui.listPage.facts().data.rows().isEmpty()) ui.listPage.table.pick(ui.listPage.facts().data.rows().get(0).id); });
+        page("04c_danhsach_file", () -> { ui.selectTab(ui.listPage.panel); ui.listPage.view(ApiList.View.FILE); });
+        page("04c_danhsach_quyen", () -> { ui.selectTab(ui.listPage.panel); ui.listPage.view(ApiList.View.ACCESS); });
+        page("04d_hoidap", () -> ui.selectTab(ui.qaPage.panel));
+        page("04e_khachhang", () -> ui.selectTab(ui.clientPage.panel));
+        page("04f_xuatfile", () -> ui.selectTab(ui.exportPage.panel));
+        for (ServerPage.Tab t : ServerPage.Tab.values()) page("05_server_" + t.name().toLowerCase(Locale.ROOT), () -> { ui.selectTab(ui.server.panel); ui.server.tab(t); });
+        page("05_server_chitiet", () -> { ui.selectTab(ui.server.panel); ui.server.tab(ServerPage.Tab.LIST); if (!ui.tracking.items().isEmpty()) ui.server.table.pick("s:" + ui.tracking.items().get(0).id()); });
+        page("06_doichieu", () -> ui.selectTab(ui.comparePage.panel));
+        page("06a_daylen", () -> ui.selectTab(ui.pushPage.panel));
         if (!g.isEmpty()) page("06b_danhsachday", () -> { ui.addToPushList(LoggerExportDialog.fromGroups(g.subList(0, 6))); ui.openPushList(); });
         page("07a_caidat", () -> { tab("Cài đặt"); });
         page("07b_caidat_nangcao", () -> { tab("Cài đặt"); ui.settings.setAdvancedShown(true); });
         page("07c_hoatdong", () -> { tab("Cài đặt"); sub((JComponent) ui.tabs.getSelectedComponent(), 0).setSelectedIndex(1); });
         page("08a_timnhanh", () -> { tab("Thu thập"); ui.showView(0); ui.spotlight.open(); ui.spotlight.searchField().setText("xuất"); });
         // menus
-        for (String m : List.of("destinationMenu", "todoMenu", "optionsMenu", "statusMenu", "workspaceMenu", "compactControlsMenu")) menu("M1_" + m, () -> { tab("Thu thập"); return call(ui, m); });
+        for (String m : List.of("destination", "todo", "status", "project")) menu("M1_" + m, () -> { tab("Thu thập"); return call(ui.top.menus, m); }); menu("M1_thugon", () -> call(ui.top, "menu"));
         if (first != null) { edt(() -> { tab("Thu thập"); ui.showView(2); ui.api.select(first, null); });
-            for (String m : List.of("layoutMenu", "buildCompactToolbarMenu", "buildCompactInspectorMenu", "filterPopupMenu", "groupMenu", "resultMenu", "sendMenu", "repeaterMenu", "toolsMenu", "branchMenu")) menu("M2_" + m, () -> call(ui.api, m));
+            for (String m : List.of("send", "gate", "repeater", "branch", "tools", "folded", "layout", "filter")) menu("M2_" + m, () -> call(ui.api.menus, m));
             edt(() -> { ui.showView(0); ui.treeTab.tree.selectGroup(first); }); menu("M3_tree_api", () -> call(ui.treeTab, "menu"));
             edt(() -> { JTree t = UiPreview.find(ui.treeTab.panel, JTree.class); if (t != null) t.setSelectionRow(1); }); menu("M3_tree_nhanh", () -> call(ui.treeTab, "menu"));
-            menu("M4_accountMenu", () -> call(ui.excel.projectTab, "accountMenu")); menu("M4_reportMenu", () -> call(ui.excel.projectTab, "reportMenu")); menu("M4_excelMenu", () -> call(ui.excel, "excelMenu")); menu("M5_listMenu", () -> call(ui.server, "listMenu")); menu("M6_ruleEditorMenu", () -> call(ui.roles, "ruleEditorMenu")); menu("M6_roleMenu", () -> call(ui.roles, "roleMenu", true)); menu("M7_logMenu", () -> call(ui.log, "logMenu")); }
+            edt(() -> ui.selectTab(ui.listPage.panel)); for (int i = 0; i < 60 && ui.listPage.facts() == null; i++) Thread.sleep(50);
+            edt(() -> ui.listPage.table.pick(ui.listPage.facts().data.rows().get(0).id));
+            for (String m : List.of("moreMenu", "actionsMenu", "groupMenu")) menu("M4_" + m, () -> call(ui.listPage, m)); menu("M4_dong", () -> ui.listPage.menu(null)); menu("M4_tongquan", () -> ui.overviewPage.menu()); menu("M4_khach", () -> ui.clientPage.menu());
+            edt(() -> { ui.selectTab(ui.server.panel); ui.server.tab(ServerPage.Tab.LIST); ui.server.table.pick("s:" + ui.tracking.items().get(0).id()); });
+            for (String m : List.of("groupMenu", "actionsMenu", "rowMenu")) menu("M5_" + m, () -> call(ui.server, m)); menu("M6_ruleEditorMenu", () -> call(ui.roles, "ruleEditorMenu")); menu("M6_roleMenu", () -> call(ui.roles, "roleMenu", true)); menu("M7_logMenu", () -> call(ui.log, "logMenu")); }
         if (first == null) return;
         List<ApiGroup> sel = g.subList(0, 3);
-        dlg("D01_ex_cot", () -> ProjectDialogs.columns(ui, null)); dlg("D02_ex_sheet", () -> ProjectDialogs.sheets(ui)); dlg("D03_ex_xuat", () -> ProjectDialogs.export(ui)); dlg("D04_ex_guikhach", () -> ProjectDialogs.sendClient(ui)); dlg("D05_ex_saoluu", () -> ProjectDialogs.backups(ui)); dlg("D06_ex_taikhoan", () -> ProjectDialogs.accounts(ui));
-        dlg("D07_ex_hoidap_sua", () -> QaDialog.open(ui, first, first.qa().get(0))); dlg("D07_ex_hoidap_moi", () -> QaDialog.open(ui, pay, null)); dlg("D08_ex_lamchung", () -> TeamWizard.open(ui)); dlg("D09_ex_placeholder", () -> themythofcrawl.ui.ExcelPlaceholderDialog.show(ui.root(), e, null, () -> { })); dlg("D10_ex_taikhoan_moi", () -> ui.excel.familyTab.createChild()); dlg("D11_ex_dongdoi", () -> TeammateDialog.open(ui, null));
+        dlg("D01_ex_cot", () -> ProjectDialogs.columns(ui, null)); dlg("D02_ex_sheet", () -> ProjectDialogs.sheets(ui)); dlg("D03_ex_xuat", () -> ProjectDialogs.export(ui)); dlg("D04_ex_guikhach", () -> ProjectDialogs.sendClient(ui)); dlg("D05_banluu", () -> SavesDialog.open(ui)); dlg("D05_sheet_hong", () -> SavesDialog.SheetRepair.open(ui)); dlg("D06_ex_taikhoan", () -> AccountDialogs.list(ui, null)); dlg("D06_nap_file", () -> BaselineDialog.open(ui)); dlg("D06_cot_bang", () -> ListColumnsDialog.open(ui.listPage));
+        dlg("D07_stt", () -> SttDialog.open(ui, SttDialog.ANEW)); dlg("D08_ex_lamchung", () -> TeamWizard.open(ui)); dlg("D09_ex_placeholder", () -> themythofcrawl.ui.ExcelPlaceholderDialog.show(ui.root(), e, null, () -> { })); dlg("D10_ex_taikhoan_moi", () -> AccountDialogs.next(ui)); dlg("D11_ex_dongdoi", () -> TeammateDialog.open(ui, null));
         dlg("D12_ex_nhom_cu", () -> TeamCollabDialog.show(ui.root(), e, 0, () -> { }));
-        dlg("D20_doiten", () -> RenameBranchDialog.ask(ui, "Cửa hàng > icon \"Giỏ hàng\"")); dlg("D21_themnhanh", () -> NodeEditorDialog.showAdd(ui.root(), e, "Cửa hàng > icon \"Giỏ hàng\"", false, true)); dlg("D22_doiloai", () -> NodeEditorDialog.showEditType(ui.root(), e, "Cửa hàng > icon \"Giỏ hàng\"")); dlg("D23_loainode", () -> NodeTypeManagerDialog.show(ui.root(), e)); dlg("D24_tag", () -> TagManagerDialog.show(ui)); dlg("D25_chonnhanh", () -> PathPicker.pick(ui.root(), "Chuyển 1 API sang đường dẫn khác", e.branches().stream().map(b -> b.name()).toList(), "Cửa hàng", "Chọn nhánh đích")); dlg("D26_cap", () -> LevelsDialog.show(ui.root(), e));
-        dlg("D30_guivaitro", () -> PushDialog.show(ui.root(), sel, "3 API", null, true)); dlg("D31_phamvivaitro", () -> ui.roleScopeDialog(false, RoleScopes.Scope.BRANCH, List.of("Cửa hàng > icon \"Giỏ hàng\""), null, null)); dlg("D32_soanrequest", () -> RequestComposerDialog.open(ui.root(), e, first, null, ui)); dlg("D33_nguongoc", () -> LineageDialog.show(ui, first)); dlg("D34_cungapi", () -> PathPatternDialog.open(ui, sel)); dlg("D35_doiid", () -> ActionMenus.showManualIdReplaceDialog(ui.root(), e, first, List.of("15"), List.of("16", "17"), first.results(), () -> { }));
+        dlg("D20_doiten", () -> RenameBranchDialog.ask(ui, "Cửa hàng > icon \"Giỏ hàng\"")); dlg("D21_themnhanh", () -> NodeEditorDialog.showAdd(ui.root(), e, "Cửa hàng > icon \"Giỏ hàng\"", false, true)); dlg("D22_doiloai", () -> NodeEditorDialog.showEditType(ui.root(), e, "Cửa hàng > icon \"Giỏ hàng\"")); dlg("D23_loainode", () -> NodeTypeManagerDialog.show(ui.root(), e)); dlg("D24_tag", () -> TagManagerDialog.show(ui)); dlg("D25_chonnhanh", () -> BranchPicker.open(ui, BranchPicker.move(ui, List.of(first)), x -> { })); dlg("D26_cap", () -> LevelsDialog.show(ui.root(), e));
+        dlg("D30_guivaitro", () -> PushDialog.show(ui.root(), sel, "3 API", null, true)); dlg("D31_phamvivaitro", () -> ui.roleScopeDialog(false, RoleScopes.Scope.BRANCH, List.of("Cửa hàng > icon \"Giỏ hàng\""), null, null)); dlg("D32_soanrequest", () -> RequestComposerDialog.open(ui.root(), e, first, null, ui)); dlg("D33_nguongoc", () -> LineageDialog.show(ui, first)); dlg("D34_cungapi", () -> MarkDialogs.list(ui)); dlg("D35_doiid", () -> ActionMenus.showManualIdReplaceDialog(ui.root(), e, first, List.of("15"), List.of("16", "17"), first.results(), () -> { }));
         dlg("D40_baoveduleu", () -> ActionWorkbenchDialog.show(ui.root(), e, first, first.results(), 0, () -> { })); dlg("D41_thietlapchan", () -> ProxyGateDialog.show(ui));
         edt(() -> { for (String p : List.of("DELETE /api/v1/cart/items/12", "POST /api/v1/orders/77/cancel")) { String[] x = p.split(" "); e.proxyQueue().enqueue(SVC, x[0], x[1], "https://shop.example.test" + x[1], "Cửa hàng > icon \"Giỏ hàng\"", "Method ghi / xóa", "", (p + " HTTP/1.1\r\nHost: shop.example.test\r\n\r\n").getBytes()); } }); Thread.sleep(600);
         page("09a_dangchan", () -> { tab("Thu thập"); ui.showView(0); ui.tick(true); }); dlg("D42_hangcho", () -> ProxyInterceptDialog.showFloating(ui));
         dlg("D50_token", () -> call(ui.roles, "extractTokenDialog")); dlg("D51_ping", () -> call(ui.roles, "pingRolesDialog")); dlg("D52_sosanh", () -> call(ui.roles, "compareRolesDialog")); dlg("D53_jwt", () -> call(ui.roles, "setJwt"));
-        dlg("D60_server_noi", () -> TrackingDialog.open(ui, ui.tracking)); dlg("D61_kieuten", () -> ServerEditor.manageStyles(ui)); dlg("D62_server_sua", () -> ServerEditor.editField(ui, ui.tracking.items().get(0), "name")); dlg("D63_tuday", () -> AutoPushDialog.open(ui)); dlg("D64_logger_xuat", () -> LoggerExportDialog.open(ui, LoggerExportDialog.fromGroups(g))); dlg("D65_logger_day", () -> LoggerPushDialog.show(ui, sel));
+        dlg("D60_server_noi", () -> TrackingDialog.open(ui, ui.tracking)); dlg("D61_kieuten", () -> ServerEditor.manageStyles(ui)); dlg("D62_server_ten", () -> ServerEditor.nameMany(ui, ui.tracking.items())); dlg("D62_server_ghi", () -> ServerEditor.ask(ui, "Ghi lên server", "Sửa tên", ui.tracking.place(), ui.tracking.items().stream().map(i -> themythofcrawl.server.WriteLog.Want.of(i, Map.of("name", "Home > Giỏ hàng"))).toList(), "")); dlg("D62_server_thongke", () -> new ServerDialogs.Stats(ui, ui.tracking.items(), null, (a, b) -> { }).frame.show()); dlg("D63_tuday", () -> AutoPushDialog.open(ui)); dlg("D64_logger_xuat", () -> LoggerExportDialog.open(ui, LoggerExportDialog.fromGroups(g))); dlg("D66_bancon", () -> CarryDialogs.makeChild(ui)); dlg("D66_xuat_ws", () -> CarryDialogs.export(ui)); dlg("D66_cac_bancon", () -> CarryDialogs.children(ui)); dlg("D66_gop", () -> CarryDialogs.mergeOther(ui));
         dlg("D70_tukiemtra", () -> SelfCheckDialog.open(ui)); dlg("D71_baoloi", () -> ReportIssueDialog.open(ui.root(), "Thu thập")); dlg("D72_nhatky", () -> ClaudeLogDialog.show(ui.root(), e)); dlg("D73_duanmoi", () -> call(ui, "newProject"));
         menu("M8_trung", () -> { tab("Thu thập"); ui.showView(2); return DupPopup.show(ui, first, ui.api.table, 200, 60); });
     }

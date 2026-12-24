@@ -111,6 +111,7 @@ class V71ButtonAuditTest {
     }
 
     @Test
+    @themythofcrawl.NoHiddenErrors.Expected
     void clickErrorsAreReportedInsteadOfSwallowed() {
         List<String> sink = new ArrayList<>();
         java.util.function.Consumer<String> prev = Ui.errorSink;

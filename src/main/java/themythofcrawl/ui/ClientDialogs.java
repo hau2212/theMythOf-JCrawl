@@ -60,7 +60,7 @@ final class ClientDialogs {
         });
         go.setEnabled(false);
         f.right(f.closeButton("Hủy"), go);
-        f.work("Đang đọc dự án", () -> {
+        f.look("Đang đọc dự án", () -> {
             ProjectData d = ps.buildNow();
             if (d == null) {
                 throw new IllegalStateException("Workspace này chưa lưu trên đĩa.");
@@ -173,7 +173,7 @@ final class ClientDialogs {
         DialogFrame f = new DialogFrame(ui, "Ảnh khách dán vào file", "", 860);
         f.right(f.closeButton("Đóng"));
         Theme t = Theme.current();
-        f.work("Đang đọc ảnh", () -> java.util.Optional.ofNullable(QaPictures.shrink(QaPictures.decode(image), t.scaled(810), t.scaled(480))), i -> {
+        f.look("Đang đọc ảnh", () -> java.util.Optional.ofNullable(QaPictures.shrink(QaPictures.decode(image), t.scaled(810), t.scaled(480))), i -> {
             BufferedImage b = i.orElse(null);
             JLabel l = b == null ? new JLabel("Không đọc được ảnh này") : new JLabel(new ImageIcon(b));
             l.setMinimumSize(new Dimension(10, 10));

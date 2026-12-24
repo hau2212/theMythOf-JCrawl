@@ -349,7 +349,7 @@ final class CompareDialogs {
 
         private void export() {
             List<Entry> l = chosen();
-            frame.work("Đang đọc bản đã lưu...", () -> List.copyOf(stored(l).values()), rows -> {
+            frame.look("Đang đọc bản đã lưu...", () -> List.copyOf(stored(l).values()), rows -> {
                 frame.close();
                 LoggerExportDialog.write(ui, rows);
             });
@@ -359,7 +359,7 @@ final class CompareDialogs {
         void check(Consumer<Push> go) {
             List<Entry> l = chosen();
             CompareService s = ui.compare;
-            frame.work("Đang đọc lại round " + ui.autoPush.index() + "...", () -> {
+            frame.look("Đang đọc lại round " + ui.autoPush.index() + "...", () -> {
                 String why = ui.tracking.readNow();
                 if (why != null) {
                     throw new IllegalStateException("Chưa đẩy gì: không đọc lại được round để biết người khác đã đẩy gì (" + why + "). Thử lại sau.");

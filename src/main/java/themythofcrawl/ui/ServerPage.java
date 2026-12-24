@@ -289,7 +289,7 @@ final class ServerPage {
         bar.left(extra).right(seen, group, search, side);
         List<Component> slim = new ArrayList<>(chips.values());
         slim.addAll(more.values());
-        bar.squeeze("tools", seen).squeeze("group", group).squeeze("chips", slim.toArray(new Component[0])).foldInto("tabs", view, tabs);
+        bar.squeeze("tools", seen).squeeze("group", group).foldInto("tabs", view, tabs).squeeze("chips", slim.toArray(new Component[0]));
 
         stopWrite.setToolTipText("Dừng sau dòng đang ghi. Phần còn lại ghi tiếp được sau");
         stopWrite.addActionListener(Ui.safe(e -> svc.writes.stop()));

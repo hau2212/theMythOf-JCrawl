@@ -254,7 +254,7 @@ final class BaselineDialog {
     }
 
     private void read(Callable<ListFile> how) {
-        frame.work("Đang đọc file", how, f -> {
+        frame.look("Đang đọc file", how, f -> {
             file = f;
             map = f.guess;
             name.setText(f.path.getFileName().toString());

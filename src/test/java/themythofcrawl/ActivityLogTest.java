@@ -27,6 +27,7 @@ class ActivityLogTest {
     }
 
     @Test
+    @NoHiddenErrors.Expected
     void eventsAreKeptAndWrittenToWorkspace(@TempDir Path dir) throws Exception {
         ActivityLog.clear();
         ActivityLog.ui("Bấm: Gửi lại [tab Cây]");

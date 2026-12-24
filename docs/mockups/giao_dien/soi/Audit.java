@@ -60,7 +60,7 @@ public class Audit {
     static void menu(String name, java.util.function.Supplier<Object> s) throws Exception {
         if (skip(name)) return; cur = name; Object[] m = new Object[1]; edt(() -> m[0] = s.get()); Thread.sleep(300);
         JPopupMenu[] pm = new JPopupMenu[1];
-        edt(() -> { if (m[0] instanceof JPopupMenu p) pm[0] = p; else for (MenuElement x : MenuSelectionManager.defaultManager().getSelectedPath()) if (x instanceof JPopupMenu p) { pm[0] = p; break; }
+        edt(() -> { if (m[0] instanceof ClusterMenu c) m[0] = c.menu(); if (m[0] instanceof JPopupMenu p) pm[0] = p; else for (MenuElement x : MenuSelectionManager.defaultManager().getSelectedPath()) if (x instanceof JPopupMenu p) { pm[0] = p; break; }
             if (pm[0] == null) for (Window w : Window.getWindows()) if (w.isShowing()) { List<JPopupMenu> l = new ArrayList<>(); all(w, JPopupMenu.class, l); if (!l.isEmpty()) pm[0] = l.get(0); }
             if (pm[0] != null && !pm[0].isShowing()) pm[0].show(fr.getContentPane(), 300, 60); });
         if (pm[0] == null) { System.out.println("NO MENU " + name); issues.println(name + "\tNO-MENU\t"); return; }

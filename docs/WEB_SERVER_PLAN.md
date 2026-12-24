@@ -1,6 +1,6 @@
 # Kế hoạch: bản web mở rộng và chỉnh phần Server
 
-**Trạng thái: bản nháp để duyệt, chưa sửa dòng code nào của extension.** Đi cùng [V16_13_PLAN.md](V16_13_PLAN.md) và
+**Trạng thái: đang làm.** Phần Server (mục 5) đã xong trong V_16.17; bản web mở rộng (mục 3, 4) làm ở V_16.19 và V_16.21. Đi cùng [V16_13_PLAN.md](V16_13_PLAN.md) và
 [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md). Mọi dữ liệu trong hình và bản chạy thử đều là dữ liệu giả.
 
 Bản chạy thử bảng Excel trên web: mở `docs/mockups/giao_dien/web/excel.html` bằng trình duyệt, bấm kéo sửa được ngay.

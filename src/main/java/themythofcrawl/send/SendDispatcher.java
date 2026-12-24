@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
 import java.util.function.LongSupplier;
@@ -73,6 +74,7 @@ public final class SendDispatcher<J> {
     private final DoubleSupplier random;
     private final Map<String, Host<J>> hosts = new LinkedHashMap<>();
     private Double wakeAt;
+    private volatile boolean stopped;
 
     public SendDispatcher(Consumer<Job<J>> runner, Executor executor, Scheduler scheduler, Supplier<Pacing> pacing,
                           Consumer<String> log, LongSupplier clockMs, DoubleSupplier random) {
@@ -103,6 +105,9 @@ public final class SendDispatcher<J> {
 
     public void submit(List<Job<J>> jobs) {
         synchronized (this) {
+            if (stopped) {
+                return;
+            }
             for (Job<J> j : jobs) {
                 host(j.hostKey).queue.addLast(j);
             }
@@ -118,6 +123,26 @@ public final class SendDispatcher<J> {
             h.queue.clear();
         }
         return out;
+    }
+
+    /** V_16.17: the extension goes away: what waits is dropped, and what still comes in from a thread that is ending is not sent. */
+    public synchronized void stop() {
+        stopped = true;
+        cancelAll();
+    }
+
+    /** The executors may be gone between the look at {@link #stopped} and the hand-over. */
+    private void handOver(Runnable r) {
+        if (stopped) {
+            return;
+        }
+        try {
+            r.run();
+        } catch (RejectedExecutionException e) {
+            if (!stopped) {
+                throw e;
+            }
+        }
     }
 
     public synchronized Snapshot snapshot() {
@@ -169,10 +194,11 @@ public final class SendDispatcher<J> {
             }
         }
         if (wakeDelay != null) {
-            scheduler.schedule(this::wake, wakeDelay);
+            long delay = wakeDelay;
+            handOver(() -> scheduler.schedule(this::wake, delay));
         }
         for (Job<J> j : run) {
-            executor.execute(() -> runner.accept(j));
+            handOver(() -> executor.execute(() -> runner.accept(j)));
         }
     }
 

@@ -59,7 +59,7 @@ final class QaClientView {
         s.setPreferredSize(new Dimension(10, Theme.current().scaled(440)));
         f.fill(s, 0);
         f.right(f.closeButton("Đóng"));
-        f.work("Đang dựng đúng như trong file", () -> {
+        f.look("Đang dựng đúng như trong file", () -> {
             ProjectData d = ui.project.buildNow();
             if (d == null) {
                 throw new IllegalStateException("Workspace này chưa lưu trên đĩa nên chưa tạo file gửi khách được.");

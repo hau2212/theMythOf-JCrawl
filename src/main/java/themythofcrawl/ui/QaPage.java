@@ -74,7 +74,7 @@ final class QaPage {
     final JButton emptyMain = Ui.secondaryBtn("Câu mới", null, this::emptyAction);
     final EmptyState nothing = new EmptyState(t -> Icons.chat(t.muted, 28), "Chọn một câu ở danh sách bên trái", "Mũi tên lên xuống để sang câu khác. Mỗi ô tự lưu khi rời ô.");
     private Runnable emptyRun = () -> { };
-    private final OneRow chipRow = new OneRow(Theme.BAR_PAGE);
+    private final ChipLines chipRow = new ChipLines();
     private final CardLayout listCards = new CardLayout(), formCards = new CardLayout();
     private final JPanel listBox = new JPanel(listCards), formBox = new JPanel(formCards);
     private final JSplitPane split;
@@ -104,17 +104,14 @@ final class QaPage {
         typing.setRepeats(false);
         everything.addActionListener(Ui.safe(e -> group(null)));
         everything.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
-        chipRow.left(everything);
-        List<FilterChip> small = new ArrayList<>(List.of(everything));
+        chipRow.add(everything);
         for (Questions.Group g : Questions.Group.values()) {
             FilterChip c = new FilterChip(g.label, tone(g));
             c.addActionListener(Ui.safe(e -> group(g)));
             c.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
             chips.put(g, c);
-            small.add(c);
-            chipRow.left(c);
+            chipRow.add(c);
         }
-        chipRow.squeeze("chips", small.toArray(new FilterChip[0]));
         search.setToolTipText("Tìm trong câu hỏi, câu trả lời, path, nhánh, STT (Ctrl+F)");
         search.onChange(q -> typing.restart());
         Ui.key(search, "DOWN", () -> list.requestFocusInWindow());
@@ -376,7 +373,7 @@ final class QaPage {
         chips.forEach((g, c) -> {
             int n = all.count(g);
             c.set(g.label, String.valueOf(n), g == group);
-            chipRow.want(c, n > 0 || g == group || g != Questions.Group.NOTE && g != Questions.Group.CLOSED);
+            c.setVisible(n > 0 || g == group || g != Questions.Group.NOTE && g != Questions.Group.CLOSED);
         });
         List<Questions.Ask> l = all.shown(group, search.getText());
         filling = true;
@@ -818,6 +815,51 @@ final class QaPage {
 
     // ------------------------------------------------------------------ the lines
     /** "Câu 3 [Mức cao]            hạn 30/12", the question below; a bar in the colour of its state. */
+    /** The chips in as many lines as the list is wide: a dot with a number and no word says nothing here. */
+    private static final class ChipLines extends JPanel {
+        private static final long serialVersionUID = 1L;
+
+        ChipLines() {
+            super(null);
+        }
+
+        /** Places them for this width when {@code place}, and says how high that is. */
+        private int lines(int width, boolean place) {
+            Theme t = Theme.current();
+            int gap = t.scaled(Theme.SPACE_2), side = t.scaled(Theme.SPACE_3), x = side, y = gap, high = 0;
+            for (Component c : getComponents()) {
+                if (!c.isVisible()) {
+                    continue;
+                }
+                Dimension d = c.getPreferredSize();
+                if (x > side && x + d.width > width - side) {
+                    x = side;
+                    y += high + gap;
+                    high = 0;
+                }
+                if (place) {
+                    c.setBounds(x, y, d.width, d.height);
+                }
+                x += d.width + gap;
+                high = Math.max(high, d.height);
+            }
+            return y + high + gap;
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            int w = getWidth() > 0 ? getWidth() : getParent() != null && getParent().getWidth() > 0 ? getParent().getWidth() : Integer.MAX_VALUE;
+            return new Dimension(0, Math.max(Theme.current().scaled(Theme.BAR_PAGE), lines(w, false)));
+        }
+
+        @Override
+        public void doLayout() {
+            if (lines(getWidth(), true) != getHeight() && getPreferredSize().height != getHeight()) {
+                javax.swing.SwingUtilities.invokeLater(this::revalidate);
+            }
+        }
+    }
+
     private static final class Line extends JComponent implements ListCellRenderer<Questions.Ask> {
         private static final long serialVersionUID = 1L;
         private transient Questions.Ask a;

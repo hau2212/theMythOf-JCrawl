@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
+import javax.accessibility.AccessibleRole;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -45,6 +46,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import themythofcrawl.model.QaItem.QaImage;
 import themythofcrawl.model.QaItem.QaImage.Role;
 import themythofcrawl.ui.kit.BarButton;
+import themythofcrawl.ui.kit.Drawn;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -561,13 +563,14 @@ final class QaPictures {
     }
 
     /** The picture itself. */
-    private final class Look extends JComponent {
+    private final class Look extends Drawn {
         private static final long serialVersionUID = 1L;
         private final String name;
         private String say = "";
         private boolean read;
 
         Look(String name) {
+            super(AccessibleRole.PUSH_BUTTON);
             this.name = name;
             Theme t = Theme.current();
             setPreferredSize(new Dimension(t.scaled(WIDE), t.scaled(HIGH)));
@@ -690,7 +693,7 @@ final class QaPictures {
         private boolean reading;
         private final JButton before = Ui.secondaryBtn("Ảnh trước", t -> Icons.chevronLeft(t.fg, 14), () -> step(-1));
         private final JButton after = Ui.secondaryBtn("Ảnh sau", t -> Icons.chevronRight(t.fg, 14), () -> step(1));
-        private final JComponent look = new JComponent() {
+        private final JComponent look = new Drawn(AccessibleRole.ICON) {
             private static final long serialVersionUID = 1L;
 
             @Override

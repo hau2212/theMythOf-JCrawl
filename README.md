@@ -1,4 +1,4 @@
-# theMythOf-JCrawl - V_16.16_beta
+# theMythOf-JCrawl - V_16.17_beta
 
 Extension cho Burp Suite (Java 21, Montoya API) để crawl một web app theo chức năng:
 
@@ -38,7 +38,7 @@ Thanh bên trái, `Ctrl+1..5`. Mỗi trang có phím `Alt+số` riêng. `Ctrl+K`
 | **Thu thập** | Thu thập (`Alt+1`) | Mọi API đã bắt, 3 cách xem: Theo nhánh / Theo thời gian / Bảng API |
 | **Phân quyền** | Ma trận (`Alt+2`), Vai trò (`Alt+3`) | Vai trò x API: ai gọi được gì; tài khoản test và token |
 | **Hộp việc** | Tổng hợp (`Alt+4`), Cần xử lý (`Alt+5`), Lỗi (`Alt+6`) | Việc cần quyết: vị trí API mới, API trùng, lỗi đã đánh dấu |
-| **Dự án** | Excel (`Alt+7`), Server (`Alt+8`), Đẩy lên server (`Alt+9`), Đối chiếu (`Alt+0`) | File Excel của khách, round trên server theo dõi, đưa request đã xảy ra lên server, API nào còn thiếu ở đâu |
+| **Dự án** | Tổng quan, Danh sách API (`Alt+7`), Hỏi đáp, Khách hàng, Xuất file, Server (`Alt+8`), Đẩy lên server (`Alt+9`), Đối chiếu (`Alt+0`) | Tiến độ so với file của khách, câu hỏi, file xuất, round trên server theo dõi, API nào còn thiếu ở đâu |
 | **Cài đặt** | Cấu hình, Hoạt động | Tùy chọn (Cơ bản / Nâng cao), nhật ký, Tự kiểm tra |
 
 | Cài đặt (Cơ bản) | Tự kiểm tra |
@@ -80,10 +80,17 @@ bản đang dùng, bản trước nằm ở tab **Bản cũ**. Xem hay thay đ�
 
 ![Đối chiếu](docs/images/v16_16_doi_chieu.png)
 
+## Trang Server
+
+**Dự án > Server** đọc round trên server theo dõi: việc cần làm, danh sách, ai vừa đổi gì, và lịch sử những lần bạn ghi. JCrawl chỉ sửa tên, ghi chú, người làm và luôn
+hỏi trước; dòng người khác vừa sửa thì bỏ qua để bạn chọn. Mỗi lần ghi dừng được và hoàn tác được, kể cả sau khi mở lại Burp.
+
+![Trang Server](docs/images/v16_17_server.png)
+
 ## STT của API
 
 STT là thứ tự tìm thấy API và đi theo API: chuyển nhánh, đóng mở lại hay gộp hai máy đều giữ nguyên, trên cây và mọi file xuất là một số. API có trong file
-Excel của khách dùng số của file. Nút **Đánh STT...** ở Dự án > Excel để đánh lại, lấp chỗ trống, dán số của khách, hoặc khóa sau khi đã gửi file.
+Excel của khách dùng số của file. **Danh sách API > Thao tác > Đánh lại STT** để đánh lại, lấp chỗ trống, dán số của khách, hoặc khóa sau khi đã gửi file.
 
 ## Làm trên hai máy
 

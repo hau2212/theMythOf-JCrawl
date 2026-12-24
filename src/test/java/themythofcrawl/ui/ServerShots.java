@@ -151,8 +151,7 @@ final class ServerShots {
     }
 
     private static void shot(JFrame f, Path out, String name) throws Exception {
-        Thread.sleep(250);
-        UiPreview.shot(f, out.resolve(name + ".png").toFile());
+        ListShots.shot(f, out, name);
     }
 
     private static void dialogs(Path out, String name) throws Exception {

@@ -321,10 +321,12 @@ public final class Theme {
                   Color disabledFg, Font labelFont) {
         this.bg = panelBg;
         this.dark = isDark(panelBg);
-        this.fg = ensureContrast(labelFg, panelBg, 4.6, !dark);
+        Color ink = ensureContrast(labelFg, panelBg, 4.6, !dark);
         this.surface = tableBg;
-        this.surfaceAlt = mix(surface, fg, dark ? 0.05 : 0.03);
-        this.hover = mix(surface, fg, dark ? 0.09 : 0.05);
+        this.surfaceAlt = mix(surface, ink, dark ? 0.05 : 0.03);
+        this.hover = mix(surface, ink, dark ? 0.09 : 0.05);
+        // V_16.17: on every ground it stands on, not only the one of a panel: 4.3:1 on the bars of a page in Burp's dark theme
+        this.fg = ensureContrastAll(ink, !dark, 4.6, panelBg, surface, surfaceAlt, hover);
         this.zebra = new Color[] {surface, mix(surface, fg, dark ? 0.055 : 0.04)};
         this.grid = mix(surface, fg, 0.14);
         this.border = sepFg != null && contrast(sepFg, surface) >= 1.15 ? sepFg : mix(surface, fg, dark ? 0.20 : 0.15);

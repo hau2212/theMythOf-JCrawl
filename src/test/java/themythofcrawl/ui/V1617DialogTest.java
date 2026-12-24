@@ -31,7 +31,6 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextArea;
-import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 
@@ -235,6 +234,9 @@ class V1617DialogTest {
                         continue;
                     }
                     Thread.sleep(pics == null ? 60 : 500);
+                    for (int i = 0; i < 150 && !ListWorld.get(() -> ready(d)); i++) {       // the desktop hands the focus over when it gets to it
+                        Thread.sleep(20);
+                    }
                     FakeTracking.edt(() -> look(x.getKey(), d, bad));
                     if (pics != null) {
                         FakeTracking.edt(() -> shot(d, new File(pics, x.getKey() + ".png")));
@@ -259,6 +261,63 @@ class V1617DialogTest {
         assertTrue(bad.isEmpty(), String.join("\n", bad));
     }
 
+    /** A large Excel file takes seconds to read: nobody has to sit that out. What writes is not left unseen. */
+    @Test
+    void aWindowThatOnlyReadsCanBeLeftMeanwhile(@TempDir Path dir) throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        try (ListWorld w = new ListWorld().open(dir)) {
+            for (boolean reads : new boolean[] {true, false}) {
+                java.util.concurrent.CountDownLatch slow = new java.util.concurrent.CountDownLatch(1), ran = new java.util.concurrent.CountDownLatch(1);
+                java.util.concurrent.atomic.AtomicInteger done = new java.util.concurrent.atomic.AtomicInteger();
+                DialogFrame f = ListWorld.get(() -> {
+                    DialogFrame x = new DialogFrame(w.t.ui, "Thử", "", 400);
+                    JButton close = x.closeButton("Đóng"), go = Ui.solidPrimary("Lưu", null, () -> { });
+                    x.right(close, go);
+                    x.show();
+                    java.util.concurrent.Callable<String> long1 = () -> {
+                        slow.await();
+                        ran.countDown();
+                        return "";
+                    };
+                    if (reads) {
+                        x.look("Đang đọc", long1, r -> done.incrementAndGet());
+                    } else {
+                        x.work("Đang ghi", long1, r -> done.incrementAndGet());
+                    }
+                    assertEquals(reads, close.isEnabled());
+                    assertFalse(go.isEnabled());
+                    x.close();
+                    assertEquals(!reads, x.dialog.isShowing());
+                    return x;
+                });
+                slow.countDown();
+                assertTrue(ran.await(5, java.util.concurrent.TimeUnit.SECONDS));
+                for (int i = 0; i < 100 && ListWorld.get(f::busy); i++) {
+                    Thread.sleep(20);
+                }
+                assertEquals(reads ? 0 : 1, done.get(), "what was read for a window that is gone is dropped");
+                FakeTracking.edt(f::close);
+                assertFalse(ListWorld.get(() -> f.dialog.isShowing()));
+            }
+        }
+    }
+
+    @Test
+    void whatEnterMayPress() {
+        for (String x : List.of("Ghi 3 dòng lên server", "Gửi tới site", "Đẩy 2 API chưa đẩy", "Xóa hẳn", "Lưu và gửi", "Khôi phục...")) {
+            assertTrue(WindowHabits.sends(x), x);
+        }
+        for (String x : List.of("Chưa ghi", "Chưa đẩy", "Không gửi", "Để sau", "Lưu", "Đóng")) {
+            assertTrue(!WindowHabits.sends(x), x);
+        }
+    }
+
+    /** The user can type at once, when there is something to type in. */
+    private static boolean ready(JDialog d) {
+        Component field = DialogFrame.firstField(d.getContentPane());
+        return field == null || !field.isShowing() || d.getMostRecentFocusOwner() instanceof JTextComponent;
+    }
+
     private static void look(String name, JDialog d, List<String> bad) {
         Rectangle screen = d.getGraphicsConfiguration().getBounds(), b = d.getBounds();
         if (!screen.contains(b)) {
@@ -268,9 +327,8 @@ class V1617DialogTest {
         if (enter != null && (WindowHabits.sends(enter.getText()) || enter.getBackground().equals(Theme.current().danger.solidFill()))) {
             bad.add(name + ": Enter presses \"" + enter.getText() + "\"");
         }
-        Component field = DialogFrame.firstField(d.getContentPane());
         Component focus = d.getMostRecentFocusOwner();
-        if (field != null && field.isShowing() && !(focus instanceof JTextComponent || focus instanceof JTextField)) {
+        if (!ready(d)) {
             bad.add(name + ": not ready to type, the focus is on " + (focus == null ? null : focus.getClass().getSimpleName()));
         }
         if (d.getTitle().isBlank() || d.getTitle().matches(".*(V_\\d|v\\d+\\.\\d).*")) {
