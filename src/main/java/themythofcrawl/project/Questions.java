@@ -130,7 +130,7 @@ public final class Questions {
 
     /** The numbers of every question of the project. */
     public static Map<String, Integer> numbers(ProjectData d) {
-        return numbers(d.allQa().stream().map(ProjectData.QaRef::item).toList(), d.config().qaTop);
+        return d.numbersKept != null ? d.numbersKept : numbers(d.allQa().stream().map(ProjectData.QaRef::item).toList(), d.config().qaTop);
     }
 
     // ------------------------------------------------------------------ numbers

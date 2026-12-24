@@ -17,6 +17,8 @@ import java.util.Set;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
 import themythofcrawl.excel.Xlsx;
+import themythofcrawl.export.ExportEdits;
+import themythofcrawl.export.Labels;
 
 /**
  * V_11.4 client rounds: "Gửi khách hàng" writes the report twice into bao-cao/khach-hang/vong-N_date/ - goc/ (kept,
@@ -162,7 +164,7 @@ public final class ClientRound {
     }
 
     public static String key(Change c) {
-        return c.kind() + "|" + c.sheet() + "|" + c.target() + "|" + c.column() + "|" + c.letter() + "|"
+        return c.kind() + "|" + c.sheet() + "|" + c.target() + "|" + c.column() + "|" + (c.kind() == Kind.ANSWER ? "" : c.letter()) + "|"
                 + (c.image() != null ? sha(c.image()).substring(0, 16) : Text.nz(c.after()));
     }
 
@@ -257,10 +259,11 @@ public final class ClientRound {
                 return new Status(round, name, number, sentAt, by, 0, 0, 0, 0, false, "", "thiếu file goc/ hoặc chia-se/");
             }
             int questions = 0;
+            Heads heads = Heads.of(round);
             for (Xlsx.Sheet sh : Xlsx.readAll(goc)) {
-                if (!sh.rows().isEmpty() && "Mã".equals(str(sh.rows().get(0), 0))) {
+                if (!sh.rows().isEmpty() && heads.is(Columns.KEY, sh.name(), str(sh.rows().get(0), 0))) {
                     for (List<Object> r : sh.rows().subList(1, sh.rows().size())) {
-                        if (str(r, 0).toUpperCase(java.util.Locale.ROOT).startsWith("Q")) {
+                        if (str(r, 0).toUpperCase(java.util.Locale.ROOT).startsWith("Q") || str(r, 0).startsWith(ExportEdits.ADDED)) {
                             questions++;
                         }
                     }
@@ -301,7 +304,7 @@ public final class ClientRound {
 
     /**
      * @param target Q&A id / row code ("Mã")
-     * @param letter account of a MARK change
+     * @param letter account of a MARK change; of an ANSWER the name the client put next to it
      */
     public record Change(Kind kind, String sheet, String target, String column, String letter, String before, String after,
                          byte[] image, String imageExt) {
@@ -318,6 +321,7 @@ public final class ClientRound {
     /** Every difference between goc/ and chia-se/ of a round (or another file the client sent back). */
     public static List<Change> diff(Path original, Path returned, ProjectConfig cfg) throws IOException {
         List<Change> out = new ArrayList<>();
+        Heads heads = Heads.near(original);
         Map<String, Xlsx.Sheet> a = byName(Xlsx.readAll(original));
         Map<String, Xlsx.Sheet> b = byName(Xlsx.readAll(returned));
         for (Map.Entry<String, Xlsx.Sheet> e : b.entrySet()) {
@@ -326,9 +330,9 @@ public final class ClientRound {
             if (os == null || ns.rows().isEmpty()) {
                 continue;
             }
-            boolean table = !ns.rows().isEmpty() && "Mã".equals(str(ns.rows().get(0), 0));
+            boolean table = heads.is(Columns.KEY, e.getKey(), str(ns.rows().get(0), 0));
             if (table) {
-                diffTable(e.getKey(), os, ns, cfg, out);
+                diffTable(e.getKey(), os, ns, cfg, heads, out);
             } else {
                 diffBlocks(e.getKey(), os, ns, out);
             }
@@ -347,7 +351,7 @@ public final class ClientRound {
             if (s != null) {
                 for (int r = Math.min(p.row(), s.rows().size() - 1); r >= 0 && target.isEmpty(); r--) {
                     target = str(s.rows().get(r), 0);
-                    if (r == 0 && "Mã".equals(target)) {
+                    if (r == 0 && heads.is(Columns.KEY, p.sheet(), target)) {
                         target = "";
                     }
                 }
@@ -357,7 +361,7 @@ public final class ClientRound {
         return out;
     }
 
-    private static void diffTable(String sheet, Xlsx.Sheet os, Xlsx.Sheet ns, ProjectConfig cfg, List<Change> out) {
+    private static void diffTable(String sheet, Xlsx.Sheet os, Xlsx.Sheet ns, ProjectConfig cfg, Heads heads, List<Change> out) {
         List<Object> oh = os.rows().get(0);
         List<Object> nh = ns.rows().get(0);
         Map<String, List<Object>> oldRows = new LinkedHashMap<>();
@@ -370,7 +374,7 @@ public final class ClientRound {
         Set<String> seen = new LinkedHashSet<>();
         int answers = -1;
         for (int c = 0; c < nh.size() && answers < 0; c++) {
-            answers = str(nh, c).equals(ProjectWorkbook.ANSWER_HEADER) ? c : -1;
+            answers = heads.is(Columns.Q_ANSWER, sheet, str(nh, c)) ? c : -1;
         }
         for (List<Object> r : ns.rows().subList(1, ns.rows().size())) {
             String id = str(r, 0);
@@ -399,20 +403,12 @@ public final class ClientRound {
                 if (before.equals(after)) {
                     continue;
                 }
-                Kind k = Kind.OTHER;
-                String letter = "";
-                if (col.equals(ProjectWorkbook.ANSWER_HEADER)) {
-                    k = Kind.ANSWER;
-                } else if (col.equals(Columns.defaultHeader(Columns.NOTE))) {
-                    k = Kind.NOTE;
-                } else {
-                    for (ProjectConfig.Account acc : cfg.accounts) {
-                        if (col.equals(acc.display()) || col.equals(acc.letter())) {
-                            k = Kind.MARK;
-                            letter = acc.letter();
-                        }
-                    }
+                if (answers >= 0 && !str(r, answers).isEmpty() && (heads.is(Columns.Q_ANSWERED_BY, sheet, col) || heads.is(Columns.Q_ANSWERED_AT, sheet, col)
+                        || heads.is(Columns.Q_STATE, sheet, col))) {
+                    continue;                   // goes with the answer, see RoundAnswers.Line
                 }
+                String letter = heads.account(sheet, col, cfg);
+                Kind k = c == answers ? Kind.ANSWER : answers < 0 && heads.is(Columns.NOTE, sheet, col) ? Kind.NOTE : !letter.isEmpty() ? Kind.MARK : Kind.OTHER;
                 out.add(new Change(k, sheet, id, col, letter, before, after, null, null));
             }
         }
@@ -427,12 +423,12 @@ public final class ClientRound {
     private static void diffBlocks(String sheet, Xlsx.Sheet os, Xlsx.Sheet ns, List<Change> out) {
         Map<String, String> before = new LinkedHashMap<>();
         for (List<Object> r : os.rows()) {
-            if (str(r, 1).equals(ProjectWorkbook.ANSWER_HEADER) && !str(r, 0).isEmpty()) {
+            if (Labels.says("col.Q_ANSWER", str(r, 1)) && !str(r, 0).isEmpty()) {
                 before.put(str(r, 0), str(r, 2));
             }
         }
         for (List<Object> r : ns.rows()) {
-            if (str(r, 1).equals(ProjectWorkbook.ANSWER_HEADER) && !str(r, 0).isEmpty()) {
+            if (Labels.says("col.Q_ANSWER", str(r, 1)) && !str(r, 0).isEmpty()) {
                 String old = before.getOrDefault(str(r, 0), "");
                 if (!old.equals(str(r, 2))) {
                     out.add(new Change(Kind.ANSWER, sheet, str(r, 0), ProjectWorkbook.ANSWER_HEADER, "", old, str(r, 2), null, null));
@@ -453,7 +449,15 @@ public final class ClientRound {
         for (Change c : chosen) {
             switch (c.kind()) {
                 case ANSWER -> {
-                    store.putLocal(SyncRecord.of(SyncRecord.QANS + ":" + c.target(), by, "", Map.of("answer", c.after(), "via", via), via));
+                    if (c.target().startsWith(ExportEdits.ADDED)) {      // V_16.18: asked in this file only, no question of the project waits for it
+                        store.log(by, "round", c.target(), "Khách trả lời câu thêm riêng trong file: " + c.after());
+                    } else {
+                        Map<String, Object> d = new LinkedHashMap<>(Map.of("answer", c.after(), "via", via));
+                        if (!c.letter().isEmpty()) {
+                            d.put("who", c.letter());
+                        }
+                        store.putLocal(SyncRecord.of(SyncRecord.QANS + ":" + c.target(), by, "", d, via));
+                    }
                     n++;
                 }
                 case MARK -> {

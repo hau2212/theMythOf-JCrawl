@@ -43,6 +43,7 @@ public final class ProjectWorkbook {
      * and goes through {@link #shape} before anything that counts on it is made.
      */
     public interface Design {
+        /** Also told of the sheets that are no table. */
         Table shape(SheetDef def, Table t);
 
         /** The name of the sheet, "" = as the project calls it. */
@@ -53,10 +54,18 @@ public final class ProjectWorkbook {
 
         /** Only what the client is to know: results without the names of the testers and the state of the work. */
         boolean plain();
+
+        /** Only to look at: the pictures themselves stay out, everything else is as it will be. */
+        default boolean quick() {
+            return false;
+        }
     }
 
     public enum Pictures {
-        OWN_SHEET, IN_ROW, NONE
+        OWN_SHEET, IN_ROW,
+        /** Only a link to the picture in the shared folder of the team ({@link Options#imageLink}). */
+        LINK,
+        NONE
     }
 
     /**
@@ -187,7 +196,7 @@ public final class ProjectWorkbook {
             String called = name(def, o);
             List<Table> ts = new ArrayList<>();
             switch (def.type()) {
-                case OVERVIEW -> ts.add(overview(d, letters, summary, unique(names, called), o));
+                case OVERVIEW -> ts.add(shaped(o, def, overview(d, letters, summary, unique(names, called), o)));
                 case ACCOUNT -> {
                     for (String l : letters) {
                         if (def.account().isEmpty() || def.account().equals("*") || def.account().equalsIgnoreCase(l)) {
@@ -205,19 +214,22 @@ public final class ProjectWorkbook {
                     QaItem.Kind kind = def.type() == SheetDef.Type.QA ? QaItem.Kind.QA : QaItem.Kind.INFO;
                     String nm = unique(names, called);
                     if (album == null && o.design() != null && o.design().pictures() == Pictures.OWN_SHEET) {
-                        album = album(d, letters, unique(names, o.labels().t("sheet.images")), o, nm, kind);
+                        album = album(d, letters, unique(names, o.labels().t("sheet.images")), o, kind);
                     }
                     Table t = shaped(o, def, qa(d, letters, nm, o, kind, album));
+                    if (album != null && album.first == kind) {
+                        album = album.back(t, o.labels());
+                    }
                     asked = asked == null && kind == QaItem.Kind.QA ? t : asked;
                     ts.add(t);
                     if (album != null && album.first == kind && !album.at.isEmpty()) {
                         ts.add(album.table);
                     }
                 }
-                case QA_DETAIL -> ts.add(qaDetail(d, letters, unique(names, called), o));
+                case QA_DETAIL -> ts.add(shaped(o, def, qaDetail(d, letters, unique(names, called), o)));
                 case LOG -> ts.add(shaped(o, def, log(unique(names, called), o)));
-                case BLANK -> ts.add(new Table(unique(names, called), def.type(), List.of(), List.of(), new int[] {20}, Set.of(),
-                        List.of(), null, false, Map.of(), Map.of(), List.of()));
+                case BLANK -> ts.add(shaped(o, def, new Table(unique(names, called), def.type(), List.of(), List.of(), new int[] {20}, Set.of(),
+                        List.of(), null, false, Map.of(), Map.of(), List.of())));
                 default -> {
                 }
             }
@@ -875,6 +887,9 @@ public final class ProjectWorkbook {
     }
 
     static byte[] imageBytes(ProjectData.QaRef q, String name, Options o) {
+        if (o.design() != null && o.design().quick()) {
+            return null;
+        }
         byte[] b = q.images() != null ? q.images().image(name) : null;
         if (b == null && o.remoteImage() != null) {
             b = o.remoteImage().apply(q, name);
@@ -966,31 +981,46 @@ public final class ProjectWorkbook {
 
     /** The pictures of the questions on a sheet of their own; {@code at}: question -> its line there (as Excel counts). */
     record Album(Table table, Map<String, Integer> at, QaItem.Kind first) {
+        /** The way back to each question, wherever its row has ended up. */
+        Album back(Table asked, Labels lb) {
+            Map<Integer, Object> links = new java.util.HashMap<>();
+            for (int r = 0; r < asked.rows().size(); r++) {
+                Integer line = at.get(asked.key(r));
+                if (line != null) {
+                    links.put(line - 1, new Xlsx.Link(lb.t("image.back"), q(asked.name()) + "!B" + (r + 2)));
+                }
+            }
+            List<List<Object>> rows = new ArrayList<>(table.rows());
+            links.forEach((r, link) -> rows.set(r, List.of(rows.get(r).get(0), rows.get(r).get(1), link)));
+            return new Album(new Table(table.name(), table.type(), table.header(), rows, table.widths(), table.hidden(), table.pictures(), null, false, table.heights(), table.editable(),
+                    table.cols()), at, first);
+        }
     }
 
     /** A picture that floats over the table stays behind when the client sorts it, so by default it has its own sheet and the question a link to it. */
-    static Album album(ProjectData d, List<String> letters, String name, Options o, String asked, QaItem.Kind first) {
+    static Album album(ProjectData d, List<String> letters, String name, Options o, QaItem.Kind first) {
         Labels lb = o.labels();
         List<List<Object>> rows = new ArrayList<>();
         List<Xlsx.Picture> pics = new ArrayList<>();
         Map<Integer, Integer> heights = new LinkedHashMap<>();
         Map<String, Integer> at = new LinkedHashMap<>();
         Map<String, Integer> no = Questions.numbers(d);
-        int line = 1, max = Math.max(480, o.maxImagePx() * 2);
+        int max = Math.max(480, o.maxImagePx() * 2);
         for (ProjectData.QaRef q : qaOf(d, letters, first, o)) {
-            line++;
             QaItem it = q.item();
             if (it.imgs().isEmpty()) {
                 continue;
             }
             at.put(it.id(), rows.size() + 1);
             String said = String.valueOf(question(it, o).value()).replaceAll("\\s+", " ");
-            rows.add(List.of(it.id(), StyledCell.of(title(it, no, lb) + ": " + (said.length() > 160 ? said.substring(0, 160) + "..." : said), CellTone.BOLD),
-                    new Xlsx.Link(lb.t("image.back"), q(asked) + "!B" + line)));
+            rows.add(List.of(it.id(), StyledCell.of(title(it, no, lb) + ": " + (said.length() > 160 ? said.substring(0, 160) + "..." : said), CellTone.BOLD)));
             for (QaItem.QaImage im : it.orderedImages()) {
-                rows.add(List.of("", StyledCell.of(caption(im, lb) + (im.desc().isEmpty() ? "" : "\n" + im.desc()), CellTone.WRAP)));
+                String words = caption(im, lb) + (im.desc().isEmpty() ? "" : "\n" + im.desc());
+                rows.add(List.of("", StyledCell.of(words, CellTone.WRAP)));
+                // said here: a program that works it out itself has already put the picture below in its place
+                heights.put(rows.size() - 1, 6 + 20 * words.lines().mapToInt(x -> 1 + x.length() * 7 / max).sum());
                 Xlsx.Picture p = o.images() ? picture(imageBytes(q, im.name(), o), rows.size(), 1, max, max, 4) : null;
-                if (p == null && o.images()) {
+                if (p == null && o.images() && !(o.design() != null && o.design().quick())) {
                     rows.add(List.of("", StyledCell.of(lb.t("image.lost"), CellTone.HINT)));
                 } else {
                     rows.add(List.of("", ""));
@@ -1032,7 +1062,7 @@ public final class ProjectWorkbook {
         boolean client = o.design() != null && o.forClient();
         List<ProjectData.QaRef> items = qaOf(d, letters, kind, o);
         Map<String, Integer> no = Questions.numbers(d);
-        int maxImg = how == Pictures.IN_ROW ? items.stream().mapToInt(q -> q.item().imgs().size()).max().orElse(0) : 0;
+        int maxImg = how == Pictures.IN_ROW || how == Pictures.LINK ? items.stream().mapToInt(q -> q.item().imgs().size()).max().orElse(0) : 0;
         List<String> ids = new ArrayList<>(List.of(Columns.KEY));
         for (String id : Columns.of(SheetDef.Type.QA)) {
             if (id.equals(Columns.Q_IMAGES)) {
@@ -1074,7 +1104,7 @@ public final class ProjectWorkbook {
                     case Columns.Q_QUESTION -> question(it, o);
                     case Columns.Q_SEVERITY -> lb.of(it.severity());
                     case Columns.Q_ASKTO -> lb.of(it.askTo());
-                    case Columns.Q_DUE -> it.due();
+                    case Columns.Q_DUE -> client ? day(it.due(), lb) : it.due();
                     case Columns.Q_STATUS -> StyledCell.of(lb.of(it.status()), it.status().waiting() ? CellTone.QA_PURPLE
                             : it.status() == QaItem.Status.ANSWERED ? CellTone.DONE_GREEN : CellTone.OOS_GRAY);
                     case Columns.Q_IMAGES -> album == null || !album.at.containsKey(it.id()) ? ""
@@ -1082,10 +1112,10 @@ public final class ProjectWorkbook {
                     case Columns.Q_ANSWER -> StyledCell.of(it.answer(), client ? CellTone.ANSWER : CellTone.WRAP);
                     case Columns.Q_STATE -> client ? StyledCell.of("", CellTone.ANSWER) : "";
                     case Columns.Q_ANSWERED_BY -> client ? StyledCell.of(it.answeredBy(), CellTone.ANSWER) : it.answeredBy();
-                    case Columns.Q_ANSWERED_AT -> client ? StyledCell.of(ProjectStore.time(it.answeredAtMs()), CellTone.ANSWER) : ProjectStore.time(it.answeredAtMs());
+                    case Columns.Q_ANSWERED_AT -> client ? StyledCell.of(day(it.answeredAtMs(), lb), CellTone.ANSWER) : ProjectStore.time(it.answeredAtMs());
                     case Columns.Q_THREAD -> StyledCell.of(thread(it, o), CellTone.WRAP);
                     case Columns.Q_BY -> it.by();
-                    case Columns.Q_AT -> ProjectStore.time(it.atMs());
+                    case Columns.Q_AT -> client ? day(it.atMs(), lb) : ProjectStore.time(it.atMs());
                     case Columns.Q_OTHERS -> others(d, q);
                     default -> image(q, ims, Integer.parseInt(id.substring(Columns.Q_IMG.length())) - 1, rows.size(), firstImg, o, pics);
                 };
@@ -1098,6 +1128,19 @@ public final class ProjectWorkbook {
         List<Xlsx.Choice> choices = client ? List.of(new Xlsx.Choice(ids.indexOf(Columns.Q_STATE), List.of(lb.t("state.done"), lb.t("state.ask")))) : List.of();
         return new Table(name, kind == QaItem.Kind.INFO ? SheetDef.Type.INFO : SheetDef.Type.QA, header, rows, ids.stream().mapToInt(i -> widthOf(i, o.maxImagePx())).toArray(),
                 Set.of(0), pics, null, true, Map.of(), Map.of(answer, "answer"), ids, client, choices);
+    }
+
+    /** For the client, who reads dates the way of the language of the file. */
+    static String day(long ms, Labels l) {
+        return ms <= 0 ? "" : java.time.format.DateTimeFormatter.ofPattern(l.t("date")).withZone(java.time.ZoneId.systemDefault()).format(Instant.ofEpochMilli(ms));
+    }
+
+    static String day(String typed, Labels l) {
+        try {
+            return java.time.LocalDate.parse(typed).format(java.time.format.DateTimeFormatter.ofPattern(l.t("date")));
+        } catch (java.time.format.DateTimeParseException e) {
+            return typed;
+        }
     }
 
     /** What stands in the cell of the k-th picture; the picture itself goes to {@code pics}. */
@@ -1113,7 +1156,7 @@ public final class ProjectWorkbook {
         }
         Xlsx.Picture p = o.images() ? picture(imageBytes(q, im.name(), o), row, firstImg + k, o.maxImagePx(), o.maxImagePx() * 2 / 3, 34) : null;
         if (p != null) {
-            pics.add(o.design() == null ? p : new Xlsx.Picture(p.row(), p.col(), p.data(), p.ext(), p.widthPx(), p.heightPx(), p.offsetYPx(), true));
+            pics.add(o.design() == null || !o.forClient() ? p : new Xlsx.Picture(p.row(), p.col(), p.data(), p.ext(), p.widthPx(), p.heightPx(), p.offsetYPx(), true));
         }
         return StyledCell.of(cap, CellTone.WRAP);
     }
@@ -1130,13 +1173,19 @@ public final class ProjectWorkbook {
             QaItem it = q.item();
             ProjectData.Row r = d.row(q.rowId());
             String where = r == null ? "" : r.method + " " + r.path + (r.branch.isEmpty() ? "" : " · " + r.branch);
-            rows.add(List.of("", StyledCell.of(title(it, no, lb) + " · " + it.code() + " · " + d.config().accountDisplay(q.letter())
-                    + " · " + where, CellTone.TITLE)));
+            String head = o.plain() ? r == null || r.branch.isEmpty() ? "" : " · " + r.branch : " · " + d.config().accountDisplay(q.letter()) + " · " + where;
+            rows.add(List.of("", StyledCell.of(title(it, no, lb) + " · " + it.code() + head, CellTone.TITLE)));
             heights.put(rows.size() - 1, 26);
             rows.add(List.of("", StyledCell.of(lb.t(it.kind() == QaItem.Kind.INFO ? "detail.note" : "detail.ask"), CellTone.BOLD), question(it, o)));
-            rows.add(List.of("", StyledCell.of(lb.t("detail.more"), CellTone.BOLD), lb.t("detail.severity", lb.of(it.severity())) + " · "
+            if (o.plain()) {
+                if (!it.due().isEmpty()) {
+                    rows.add(List.of("", StyledCell.of(lb.t("detail.more"), CellTone.BOLD), lb.t("detail.due", day(it.due(), lb))));
+                }
+            } else {
+                rows.add(List.of("", StyledCell.of(lb.t("detail.more"), CellTone.BOLD), lb.t("detail.severity", lb.of(it.severity())) + " · "
                     + lb.t("detail.askto", lb.of(it.askTo())) + (it.due().isEmpty() ? "" : " · " + lb.t("detail.due", it.due())) + " · "
                     + lb.t("detail.status", lb.of(it.status())) + " · " + lb.t("detail.by", it.by(), ProjectStore.time(it.atMs()))));
+            }
             if (!o.images() && o.imageLink() != null) {
                 for (QaItem.QaImage im : it.orderedImages()) {
                     String link = o.imageLink().apply(q, im.name());

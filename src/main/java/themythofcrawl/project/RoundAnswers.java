@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
 import themythofcrawl.excel.Xlsx;
+import themythofcrawl.export.Labels;
 
 /**
  * V_16.17: one round with the client, read from the file that was sent and the one that came back: every question with what the client wrote
@@ -47,14 +48,17 @@ public final class RoundAnswers {
         ERASED
     }
 
-    /** @param no 0 = the file does not say it */
-    public record Line(String id, int no, String code, String question, String before, String answer, Say say, boolean taken, String sheet) {
+    /**
+     * @param no  0 = the file does not say it
+     * @param who the name the client put next to the answer, "" = none
+     */
+    public record Line(String id, int no, String code, String question, String before, String answer, Say say, boolean taken, String sheet, String who) {
         public boolean waits() {
             return !taken && (say == Say.ANSWER || say == Say.ASKS_BACK);
         }
 
         ClientRound.Change change() {
-            return new ClientRound.Change(ClientRound.Kind.ANSWER, sheet, id, ProjectWorkbook.ANSWER_HEADER, "", before, answer, null, null);
+            return new ClientRound.Change(ClientRound.Kind.ANSWER, sheet, id, ProjectWorkbook.ANSWER_HEADER, who, before, answer, null, null);
         }
     }
 
@@ -166,9 +170,10 @@ public final class RoundAnswers {
             if (sent == null) {
                 return new RoundAnswers(round, i, List.of(), List.of(), List.of(), back, 0, false, "Không còn file gốc của vòng này");
             }
-            Known k = new Known(Xlsx.readAll(sent));
+            Heads heads = Heads.of(round);
+            Known k = new Known(Xlsx.readAll(sent), heads);
             if (back == null) {
-                return new RoundAnswers(round, i, k.lines(Map.of(), Map.of(), Set.of()), List.of(), List.of(), null, 0, false, "Không còn file đã gửi khách");
+                return new RoundAnswers(round, i, k.lines(null, Set.of()), List.of(), List.of(), null, 0, false, "Không còn file đã gửi khách");
             }
             long at = Files.getLastModifiedTime(back).toMillis();
             boolean came = !back.startsWith(round.resolve(ClientRound.SHARED)) || at > i.made + 5000;
@@ -178,7 +183,7 @@ public final class RoundAnswers {
             try {
                 sheets = Xlsx.readAll(back);
             } catch (IOException | RuntimeException e) {
-                return new RoundAnswers(round, i, k.lines(Map.of(), Map.of(), taken), List.of(), List.of(), back, at, came,
+                return new RoundAnswers(round, i, k.lines(null, taken), List.of(), List.of(), back, at, came,
                         "Không đọc được " + back.getFileName() + ". Đóng file trong Excel rồi đọc lại, hoặc nhờ khách lưu lại dạng .xlsx.");
             }
             sheets.forEach(f::sheet);
@@ -188,15 +193,14 @@ public final class RoundAnswers {
                     extras.add(new Extra(c, taken.contains(ClientRound.key(c))));
                 }
             }
-            String odd = f.places == 0 ? "File này không có cột \"" + ProjectWorkbook.ANSWER_HEADER + "\" nên chưa đọc được câu trả lời nào." : "";
-            return new RoundAnswers(round, i, k.lines(f.answers, f.sheets, taken), f.lost(taken), extras, back, at, came, odd);
+            String odd = f.places == 0 ? "File này không có cột \"" + k.answerHead + "\" nên chưa đọc được câu trả lời nào." : "";
+            return new RoundAnswers(round, i, k.lines(f, taken), f.lost(taken), extras, back, at, came, odd);
         } catch (IOException | RuntimeException e) {
             return new RoundAnswers(round, i, List.of(), List.of(), List.of(), back, 0, false, "Không đọc được: " + Text.nz(e.getMessage()));
         }
     }
 
     private static final Pattern CODE = Pattern.compile("(?i)\\b(QA|IN)-[A-Z0-9]{1,6}\\b");
-    private static final String ANSWER = head(ProjectWorkbook.ANSWER_HEADER), ID = head("Mã"), CODES = head("Mã Q&A"), NO = head("Câu"), QUESTION = head("Câu hỏi");
 
     private static String head(String s) {
         return Text.fold(s).replaceAll("[^a-z0-9]+", " ").strip();
@@ -212,18 +216,29 @@ public final class RoundAnswers {
     }
 
     /** Where the columns are; {@code answer} -1 = this sheet is no table of questions. */
-    private record Columns(int row, int id, int code, int no, int question, int answer, List<String> heads) {
-        static Columns of(Xlsx.Sheet s) {
+    private record Places(int row, int id, int code, int no, int question, int answer, int who, int state, List<String> heads) {
+        static Places of(Xlsx.Sheet s, Heads means) {
             for (int r = 0; r < Math.min(15, s.rows().size()); r++) {
                 List<String> h = new ArrayList<>();
                 for (int c = 0; c < s.rows().get(r).size(); c++) {
                     h.add(head(cell(s.rows().get(r), c)));
                 }
-                if (h.contains(ANSWER) && (h.contains(QUESTION) || h.contains(ID) || h.contains(CODES))) {
-                    return new Columns(r, h.indexOf(ID), h.indexOf(CODES), h.indexOf(NO), h.indexOf(QUESTION), h.indexOf(ANSWER), h);
+                Places p = new Places(r, at(s, means, h, Columns.KEY), at(s, means, h, Columns.Q_CODE), at(s, means, h, Columns.Q_NO), at(s, means, h, Columns.Q_QUESTION),
+                        at(s, means, h, Columns.Q_ANSWER), at(s, means, h, Columns.Q_ANSWERED_BY), at(s, means, h, Columns.Q_STATE), h);
+                if (p.answer >= 0 && (p.question >= 0 || p.id >= 0 || p.code >= 0)) {
+                    return p;
                 }
             }
             return null;
+        }
+
+        private static int at(Xlsx.Sheet s, Heads means, List<String> h, String col) {
+            for (int i = 0; i < h.size(); i++) {
+                if (means.is(col, s.name(), h.get(i))) {
+                    return i;
+                }
+            }
+            return -1;
         }
     }
 
@@ -240,13 +255,19 @@ public final class RoundAnswers {
         final Map<Integer, String> byNo = new HashMap<>();
         /** Null value = more than one question has these words. */
         final Map<String, String> byText = new HashMap<>();
-        Columns table;
+        final Heads heads;
+        Places table;
+        String answerHead = ProjectWorkbook.ANSWER_HEADER;
 
-        Known(List<Xlsx.Sheet> sheets) {
+        Known(List<Xlsx.Sheet> sheets, Heads heads) {
+            this.heads = heads;
             for (Xlsx.Sheet s : sheets) {
-                Columns c = Columns.of(s);
+                Places c = Places.of(s, heads);
                 if (c != null) {
-                    table = table == null ? c : table;
+                    if (table == null) {
+                        table = c;
+                        answerHead = cell(s.rows().get(c.row), c.answer);
+                    }
                     for (int r = c.row + 1; r < s.rows().size(); r++) {
                         List<Object> row = s.rows().get(r);
                         String id = cell(row, c.id);
@@ -264,10 +285,10 @@ public final class RoundAnswers {
             }
             all.forEach((id, o) -> {
                 if (!o.code.isEmpty()) {
-                    byCode.put(o.code, id);
+                    byCode.merge(o.code, id, (a, b) -> "");          // the code is short: two questions may share it, then it says nothing
                 }
                 if (o.no > 0) {
-                    byNo.put(o.no, id);
+                    byNo.merge(o.no, id, (a, b) -> "");
                 }
                 if (!o.question.isEmpty()) {
                     byText.merge(plain(o.question), id, (a, b) -> "");
@@ -291,9 +312,9 @@ public final class RoundAnswers {
                 if (m.find()) {
                     code = m.group().toUpperCase(java.util.Locale.ROOT);
                     question = "";
-                } else if (head(cell(r, 1)).equals(QUESTION)) {
+                } else if (Labels.says("col.Q_QUESTION", cell(r, 1))) {
                     question = cell(r, 2);
-                } else if (head(cell(r, 1)).equals(ANSWER) && !cell(r, 0).isEmpty()) {
+                } else if (Labels.says("col.Q_ANSWER", cell(r, 1)) && !cell(r, 0).isEmpty()) {
                     boolean had = all.containsKey(cell(r, 0));
                     One o = one(cell(r, 0));
                     if (!had) {
@@ -305,13 +326,16 @@ public final class RoundAnswers {
             }
         }
 
-        List<Line> lines(Map<String, List<String>> answers, Map<String, String> sheets, Set<String> taken) {
+        /** @param f null = nothing has come back */
+        List<Line> lines(Found f, Set<String> taken) {
+            Map<String, List<String>> answers = f == null ? Map.of() : f.answers;
+            Map<String, String> sheets = f == null ? Map.of() : f.sheets, who = f == null ? Map.of() : f.who;
             List<Line> out = new ArrayList<>();
             all.forEach((id, o) -> {
                 String a = String.join("\n", answers.getOrDefault(id, List.of()));
                 boolean read = !answers.isEmpty() || !sheets.isEmpty();
-                Say say = !a.isEmpty() && !a.equals(o.before) ? asksBack(a) ? Say.ASKS_BACK : Say.ANSWER : !o.before.isEmpty() ? a.isEmpty() && read ? Say.ERASED : Say.SAME : Say.NONE;
-                out.add(new Line(id, o.no, o.code, o.question, o.before, a, say, took(taken, id, a), sheets.getOrDefault(id, "")));
+                Say say = !a.isEmpty() && !a.equals(o.before) ? asksBack(a) || f != null && f.back.contains(id) ? Say.ASKS_BACK : Say.ANSWER : !o.before.isEmpty() ? a.isEmpty() && read ? Say.ERASED : Say.SAME : Say.NONE;
+                out.add(new Line(id, o.no, o.code, o.question, o.before, a, say, took(taken, id, a), sheets.getOrDefault(id, ""), who.getOrDefault(id, "")));
             });
             return out;
         }
@@ -330,7 +354,9 @@ public final class RoundAnswers {
     private static final class Found {
         final Known known;
         final Map<String, List<String>> answers = new LinkedHashMap<>();
-        final Map<String, String> sheets = new HashMap<>();
+        final Map<String, String> sheets = new HashMap<>(), who = new HashMap<>();
+        /** The client has picked "Cần hỏi lại". */
+        final Set<String> back = new HashSet<>();
         final List<Lost> lost = new ArrayList<>();
         /** Tables and blocks where an answer could stand. */
         int places;
@@ -340,7 +366,7 @@ public final class RoundAnswers {
         }
 
         void sheet(Xlsx.Sheet s) {
-            Columns c = Columns.of(s);
+            Places c = Places.of(s, known.heads);
             if (c == null) {
                 c = renamed(s);
             }
@@ -355,18 +381,18 @@ public final class RoundAnswers {
         }
 
         /** The heading over the answers was changed: the column that stands where it stood, when nothing else does. */
-        private Columns renamed(Xlsx.Sheet s) {
-            Columns t = known.table;
+        private Places renamed(Xlsx.Sheet s) {
+            Places t = known.table;
             if (t == null || s.rows().isEmpty()) {
                 return null;
             }
             List<Object> h = s.rows().get(0);
             boolean ours = t.id >= 0 && s.rows().stream().skip(1).anyMatch(r -> known.all.containsKey(cell(r, t.id)));
             String now = head(cell(h, t.answer));
-            return ours && !t.heads.contains(now) && !now.isEmpty() ? new Columns(0, t.id, t.code, t.no, t.question, t.answer, List.of()) : null;
+            return ours && !t.heads.contains(now) && !now.isEmpty() ? new Places(0, t.id, t.code, t.no, t.question, t.answer, t.who, t.state, List.of()) : null;
         }
 
-        private void row(Xlsx.Sheet s, int r, Columns c) {
+        private void row(Xlsx.Sheet s, int r, Places c) {
             List<Object> row = s.rows().get(r);
             String answer = cell(row, c.answer), question = cell(row, c.question);
             String id = known.all.containsKey(cell(row, c.id)) ? cell(row, c.id) : "";
@@ -383,6 +409,12 @@ public final class RoundAnswers {
             }
             if (!is.isEmpty()) {
                 put(is, answer, s.name());
+                if (!cell(row, c.who).isEmpty()) {
+                    who.put(is, cell(row, c.who));
+                }
+                if (Labels.says("state.ask", cell(row, c.state))) {
+                    back.add(is);
+                }
             } else if (!answer.isEmpty()) {
                 lose(s.name(), r, question, answer);
             }
@@ -411,12 +443,12 @@ public final class RoundAnswers {
                 List<Object> row = s.rows().get(r);
                 int at = -1;
                 for (int c = 0; c < row.size(); c++) {
-                    at = at < 0 && head(cell(row, c)).equals(ANSWER) ? c : at;
+                    at = at < 0 && Labels.says("col.Q_ANSWER", cell(row, c)) ? c : at;
                     Matcher m = CODE.matcher(cell(row, c));
                     if (at < 0 && c < 4 && m.find()) {
                         now = known.byCode.getOrDefault(m.group().toUpperCase(java.util.Locale.ROOT), "");
                         question = "";
-                    } else if (at < 0 && head(cell(row, c)).equals(QUESTION)) {
+                    } else if (at < 0 && Labels.says("col.Q_QUESTION", cell(row, c))) {
                         question = cell(row, c + 1);
                     }
                 }

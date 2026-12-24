@@ -928,7 +928,7 @@ public final class ProjectSync implements AutoCloseable {
                     continue;
                 }
                 String text = r.str("answer");
-                QaItem.Msg msg = new QaItem.Msg(r.by().isEmpty() ? "Khách hàng" : r.by(), r.at(), text, true);
+                QaItem.Msg msg = new QaItem.Msg(!r.str("who").isEmpty() ? r.str("who") : r.by().isEmpty() ? "Khách hàng" : r.by(), r.at(), text, true);
                 if (host.applyAnswer(qaId, msg)) {
                     appliedAnswers.put(qaId, r.at());
                     store.log(r.by(), "qans", qaId, text);

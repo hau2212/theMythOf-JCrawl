@@ -443,6 +443,8 @@ public final class ProjectData {
     /** V_16.18: the questions as the file has them, by row; null = as they are. */
     private Map<String, List<QaRef>> told;
     private List<QaRef> toldAll;
+    /** A question keeps its number when another one is left out. */
+    Map<String, Integer> numbersKept;
 
     /** The questions of a row, see {@link #shown}. */
     public List<QaRef> qaOf(Row r) {
@@ -461,6 +463,7 @@ public final class ProjectData {
         d.hasList = hasList;
         d.list = list;
         d.inList = inList;
+        d.numbersKept = Questions.numbers(this);
         d.told = new LinkedHashMap<>();
         d.toldAll = new ArrayList<>();
         for (QaRef q : allQa()) {
@@ -1172,7 +1175,7 @@ public final class ProjectData {
             QaItem it = q.item();
             SyncRecord ans = answers.get(it.id());
             if (ans != null && ans.at() > it.updatedAtMs() && !ans.str("answer").equals(it.answer())) {
-                it = it.withMessage(new QaItem.Msg(ans.by().isEmpty() ? "Khách hàng" : ans.by(), ans.at(), ans.str("answer"), true));
+                it = it.withMessage(new QaItem.Msg(!ans.str("who").isEmpty() ? ans.str("who") : ans.by().isEmpty() ? "Khách hàng" : ans.by(), ans.at(), ans.str("answer"), true));
             }
             QaRef ref = new QaRef(r.id, q.letter(), q.member(), it, q.images(), q.local(), q.gid(), q.raw());
             r.qa.add(ref);

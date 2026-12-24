@@ -112,7 +112,7 @@ public final class RoundTake {
         for (ClientRound.Change c : changes) {
             QaItem q = c.kind() == ClientRound.Kind.ANSWER ? local.get(c.target()) : null;
             if (q != null && !q.answer().equals(c.after())) {
-                local.put(q.withMessage(new QaItem.Msg("Khách hàng", now, c.after(), true)));
+                local.put(q.withMessage(new QaItem.Msg(c.letter().isEmpty() ? "Khách hàng" : c.letter(), now, c.after(), true)));
             }
         }
         before.forEach((id, q) -> {
