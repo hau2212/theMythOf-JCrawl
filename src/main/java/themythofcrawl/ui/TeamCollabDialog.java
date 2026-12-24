@@ -109,6 +109,20 @@ final class TeamCollabDialog {
 
     // ------------------------------------------------------------------ Tab 1: Team Real-time Hub
 
+    /** Reads or writes a file away from the EDT and says on it how it ended. */
+    private static void away(java.util.concurrent.Callable<String> work, java.util.function.Consumer<String> done, java.util.function.Consumer<String> wrong) {
+        Thread t = new Thread(() -> {
+            try {
+                String s = work.call();
+                SwingUtilities.invokeLater(() -> Ui.runSafe("Excel nhóm", () -> done.accept(s)));
+            } catch (Exception e) {
+                SwingUtilities.invokeLater(() -> Ui.runSafe("Excel nhóm", () -> wrong.accept(DialogFrame.message(e))));
+            }
+        }, "JCrawl-export-team");
+        t.setDaemon(true);
+        t.start();
+    }
+
     private static JPanel buildTeamTab(Component parent, Engine engine, InventoryCatalog catalog,
                                        TeamSyncService sync, Runnable onChanged) {
         Theme th = Theme.current();
@@ -327,12 +341,15 @@ final class TeamCollabDialog {
             if (fc.showSaveDialog(parent) != javax.swing.JFileChooser.APPROVE_OPTION) {
                 return;
             }
-            try {
-                java.nio.file.Files.write(fc.getSelectedFile().toPath(), themythofcrawl.collab.TeamWorkbook.export(engine));
-                statusLbl.setText("Đã xuất Excel nhóm: " + fc.getSelectedFile().getName());
-            } catch (Exception ex) {
-                Ask.showMessageDialog(Ui.ownerWindow(parent), "Xuất lỗi: " + ex.getMessage(), "Excel nhóm", JOptionPane.ERROR_MESSAGE);
-            }
+            java.nio.file.Path to = fc.getSelectedFile().toPath().toAbsolutePath();
+            statusLbl.setText("Đang xuất " + to.getFileName() + "...");
+            away(() -> {
+                themythofcrawl.project.ProjectStore.write(to, themythofcrawl.collab.TeamWorkbook.export(engine));
+                return "Đã xuất Excel nhóm: " + to.getFileName();
+            }, statusLbl::setText, wrong -> {
+                statusLbl.setText("Chưa xuất được Excel nhóm");
+                Ask.showMessageDialog(Ui.ownerWindow(parent), "Xuất lỗi: " + wrong, "Excel nhóm", JOptionPane.ERROR_MESSAGE);
+            });
         });
         JButton mergeWb = Ui.secondaryBtn("Gộp Excel của người khác...", t -> Icons.dup(t.fg, 13), () -> {
             javax.swing.JFileChooser fc = Ask.fileChooser();
@@ -341,17 +358,19 @@ final class TeamCollabDialog {
             if (fc.showOpenDialog(parent) != javax.swing.JFileChooser.APPROVE_OPTION) {
                 return;
             }
-            try {
-                java.util.List<java.nio.file.Path> files = new java.util.ArrayList<>();
-                for (java.io.File f : fc.getSelectedFiles()) {
-                    files.add(f.toPath());
-                }
-                var rep = themythofcrawl.collab.TeamWorkbook.merge(engine, files);
-                statusLbl.setText(rep.summary());
-                refreshTeam.run();
-            } catch (Exception ex) {
-                Ask.showMessageDialog(Ui.ownerWindow(parent), "Gộp lỗi: " + ex.getMessage(), "Excel nhóm", JOptionPane.ERROR_MESSAGE);
+            java.util.List<java.nio.file.Path> files = new java.util.ArrayList<>();
+            for (java.io.File f : fc.getSelectedFiles()) {
+                files.add(f.toPath());
             }
+            statusLbl.setText("Đang gộp " + files.size() + " file...");
+            away(() -> themythofcrawl.collab.TeamWorkbook.merge(engine, files).summary(), s -> {
+                refreshTeam.run();
+                statusLbl.setText(s);                                 // after it: it writes the state of the connection there
+            }, wrong -> {
+                refreshTeam.run();
+                statusLbl.setText("Chưa gộp được");
+                Ask.showMessageDialog(Ui.ownerWindow(parent), "Gộp lỗi: " + wrong, "Excel nhóm", JOptionPane.ERROR_MESSAGE);
+            });
         });
         JPanel wbRow = Ui.flow(FlowLayout.LEFT, Ui.bold("Cách B: Excel nhóm (không cần mạng):"), exportWb, mergeWb,
                 Ui.muted("Mỗi người xuất 1 file, một người gộp lại: trạng thái, người tìm, nhãn, ghi chú, xung đột."));

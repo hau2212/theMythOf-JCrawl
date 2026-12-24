@@ -8,7 +8,6 @@ import java.awt.FlowLayout;
 import java.awt.GridBagLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.Collator;
 import java.util.ArrayList;
@@ -1266,20 +1265,11 @@ final class ServerPage {
         var result = svc.result();
         var log = svc.changes();
         boolean inProject = ui.project.ready();
-        ui.flash("Đang xuất Excel round " + cfg.round() + "...");
-        ui.background("round-excel", () -> {
+        String name = "Round_" + cfg.round() + "_" + java.time.LocalDate.now();
+        ui.put(new java.io.File(name + ".xlsx"), () -> {
             byte[] x = RoundWorkbook.build(cfg, items, result, log, ui.engine);
-            String day = java.time.LocalDate.now().toString();
-            Path dir = inProject ? ui.project.store().folder("bao-cao", "server") : ui.outDir();
-            Files.createDirectories(dir);
-            Path f = dir.resolve("Round_" + cfg.round() + "_" + day + ".xlsx");
-            Files.write(f, x);
-            try {
-                java.awt.Desktop.getDesktop().open(f.toFile());
-            } catch (Exception ignored) {
-                // headless / no Excel
-            }
-            return f;
-        }, f -> ui.flash("Đã xuất " + f));
+            Path f = themythofcrawl.export.ExportOut.free(inProject ? ui.project.store().folder("bao-cao", "server") : ui.outDir(), name, ".xlsx");
+            return new MainPanel.Made(x, f.getFileName().toString(), f.toFile());
+        });
     }
 }

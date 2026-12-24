@@ -231,19 +231,24 @@ final class BugsTab {
 
     void exportExcel() {
         File f = ui.save("JCrawl_loi.xlsx", "Excel", "xlsx");
-        if (f == null) {
-            return;
+        if (f != null) {
+            exportExcel(f);
         }
-        List<List<Object>> rows = new ArrayList<>();
-        for (Engine.BugRow r : engine.bugRows()) {
-            BugMark b = r.bug();
-            rows.add(List.of(r.group().gid(), r.group().method(), r.group().service().hostLabel(), r.group().path(),
-                    r.group().branch(), b.type().label, b.type().code, b.severity().label, b.status().label, b.role(),
-                    b.note(), b.by(), time(b.atMs())));
-        }
-        ui.put(f, () -> Xlsx.write(List.of(new Xlsx.OutSheet("Lỗi", List.of("API #", "Method", "Host", "Path",
+    }
+
+    void exportExcel(File f) {
+        ui.put(f, () -> {
+            List<List<Object>> rows = new ArrayList<>();
+            for (Engine.BugRow r : engine.bugRows()) {
+                BugMark b = r.bug();
+                rows.add(List.of(r.group().gid(), r.group().method(), r.group().service().hostLabel(), r.group().path(),
+                        r.group().branch(), b.type().label, b.type().code, b.severity().label, b.status().label, b.role(),
+                        b.note(), b.by(), time(b.atMs())));
+            }
+            return new MainPanel.Made(Xlsx.write(List.of(new Xlsx.OutSheet("Lỗi", List.of("API #", "Method", "Host", "Path",
                     "Nhánh", "Loại", "OWASP", "Mức độ", "Trạng thái", "Vai trò", "Ghi chú", "Người", "Lúc"), rows,
                     new int[] {8, 8, 22, 44, 30, 20, 26, 14, 14, 16, 50, 10, 18}))), rows.size() + " lỗi ra " + f.getName());
+        });
     }
 
     void exportJson() {
@@ -251,8 +256,7 @@ final class BugsTab {
         if (f == null) {
             return;
         }
-        String s = engine.bugsJson();
-        ui.put(f, () -> s.getBytes(StandardCharsets.UTF_8), "danh sách lỗi ra " + f.getName());
+        ui.put(f, () -> engine.bugsJson().getBytes(StandardCharsets.UTF_8), "danh sách lỗi ra " + f.getName());
     }
 
     static String time(long ms) {

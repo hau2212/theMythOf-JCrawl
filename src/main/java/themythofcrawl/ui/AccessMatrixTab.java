@@ -251,15 +251,18 @@ final class AccessMatrixTab {
             rebuild();
         }
         File f = ui.save("JCrawl_BAC_testcases.xlsx", "Excel", "xlsx");
-        if (f == null) {
-            return;
+        if (f != null) {
+            exportExcel(f);
         }
-        List<Xlsx.OutSheet> sheets = List.of(
-                new Xlsx.OutSheet("Test case BAC", AccessMatrix.findingHeader(), matrix.findingRows(),
+    }
+
+    void exportExcel(File f) {
+        AccessMatrix m = matrix;
+        ui.put(f, () -> Xlsx.write(List.of(
+                new Xlsx.OutSheet("Test case BAC", AccessMatrix.findingHeader(), m.findingRows(),
                         new int[] {22, 18, 8, 8, 22, 44, 30, 18, 24, 8, 10, 60, 12, 14}),
-                new Xlsx.OutSheet("Ma trận vai trò", matrix.matrixHeader(), matrix.matrixRows(),
-                        matrixWidths(matrix.matrixHeader().size())));
-        ui.put(f, () -> Xlsx.write(sheets), matrix.findings().size() + " test case ra " + f.getName());
+                new Xlsx.OutSheet("Ma trận vai trò", m.matrixHeader(), m.matrixRows(),
+                        matrixWidths(m.matrixHeader().size())))), m.findings().size() + " test case ra " + f.getName());
     }
 
     static int[] matrixWidths(int n) {
@@ -285,8 +288,8 @@ final class AccessMatrixTab {
         if (f == null) {
             return;
         }
-        String s = matrix.findingsJson();
-        ui.put(f, () -> s.getBytes(StandardCharsets.UTF_8), matrix.findings().size() + " test case ra " + f.getName());
+        AccessMatrix m = matrix;
+        ui.put(f, () -> m.findingsJson().getBytes(StandardCharsets.UTF_8), m.findings().size() + " test case ra " + f.getName());
     }
 
     // ------------------------------------------------------------------ table

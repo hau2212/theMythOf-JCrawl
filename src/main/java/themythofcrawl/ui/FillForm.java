@@ -123,7 +123,7 @@ final class FillForm {
             name.getAccessibleContext().setAccessibleName("Tên cột mới");
             what.getAccessibleContext().setAccessibleName("Điền gì");
             to.getAccessibleContext().setAccessibleName("Vào cột");
-            what.setPrototypeDisplayValue(new Pick<>("", "Kết quả của mọi tài khoản  "));
+            what.setPrototypeDisplayValue(new Pick<>("", "Kết luận phân quyền (nội bộ)  "));
             to.setPrototypeDisplayValue(new Pick<>(0, "cột mới, bên phải bảng  "));
             away.setToolTipText("Không điền cột này");
             for (Component c : new Component[] {new JLabel("Điền"), what, new JLabel("vào"), to, name, Ui.tall(away)}) {
@@ -301,7 +301,7 @@ final class FillForm {
 
     /** What can go into a column, in the words of the screen. */
     private String says(String what) {
-        return what.equals(ClientFill.EVERY) ? "Kết quả của mọi tài khoản" : ClientFill.heading(data, what, Labels.VI);
+        return what.equals(ClientFill.EVERY) ? "Kết quả của mọi tài khoản" : ClientFill.heading(data, what, Labels.VI) + (themythofcrawl.project.Columns.internal(what) ? " (nội bộ)" : "");
     }
 
     private Labels labels() {

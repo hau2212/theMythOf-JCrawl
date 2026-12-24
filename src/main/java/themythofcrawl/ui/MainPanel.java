@@ -2138,49 +2138,80 @@ public final class MainPanel {
     void exportExcel() {
         File f = save(Text.EXT_NAME + "_API_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmm")) + ".xlsx",
                 "Excel (.xlsx)", "xlsx");
-        if (f == null) {
-            return;
+        if (f != null) {
+            exportExcel(f);
         }
+    }
+
+    /** Which APIs, which standard file and which settings: as they are now, however long the writing takes. */
+    void exportExcel(File f) {
         List<ApiGroup> all = new ArrayList<>(engine.groups());
         all.addAll(engine.hiddenGroups());
         Config c = engine.config();
-        List<themythofcrawl.excel.Xlsx.OutSheet> sheets = Reports.sheets(all, engine.targets(), c.copyFormat, c.excelPositionCopyFormat,
-                g -> engine.copyLabel(g, false), engine.hits(), engine.book(), engine.numbers()::of);
-        put(f, () -> themythofcrawl.excel.Xlsx.write(sheets), f.getName());
+        themythofcrawl.excel.TargetList list = engine.targets();
+        put(f, () -> themythofcrawl.excel.Xlsx.write(Reports.sheets(all, list, c.copyFormat, c.excelPositionCopyFormat,
+                g -> engine.copyLabel(g, false), engine.hits(), engine.book(), engine.numbers()::of)), f.getName());
     }
 
     void exportMatrix() {
         File f = save(Text.EXT_NAME + "_matrix.json", "JSON", "json");
         if (f != null) {
-            String s = Reports.matrixJson(engine.groups(), engine.branches());
-            put(f, () -> s.getBytes(StandardCharsets.UTF_8), f.getName());
+            exportMatrix(f);
         }
+    }
+
+    void exportMatrix(File f) {
+        List<ApiGroup> all = engine.groups();
+        List<Branch> bs = engine.branches();
+        put(f, () -> Reports.matrixJson(all, bs).getBytes(StandardCharsets.UTF_8), f.getName());
     }
 
     void exportHistory() {
         File f = save(Text.EXT_NAME + "_history.md", "Text / Markdown", "md", "txt");
         if (f != null) {
-            String s = Reports.history(engine.branches(), engine.groups());
-            put(f, () -> s.getBytes(StandardCharsets.UTF_8), f.getName());
+            exportHistory(f);
         }
     }
 
-    /** Writes one file the user asked for, away from the EDT; it is then in the list of the page Xuất file and opens from the message. */
+    void exportHistory(File f) {
+        List<ApiGroup> all = engine.groups();
+        List<Branch> bs = engine.branches();
+        put(f, () -> Reports.history(bs, all).getBytes(StandardCharsets.UTF_8), f.getName());
+    }
+
+    /** What goes into a file, and how the message calls it ("12 lỗi ra x.xlsx"); {@code to} = the place, when it is found out while the file is made. */
+    record Made(byte[] bytes, String what, File to) {
+        Made(byte[] bytes, String what) {
+            this(bytes, what, null);
+        }
+    }
+
     void put(File f, java.util.concurrent.Callable<byte[]> make, String what) {
+        put(f, () -> new Made(make.call(), what));
+    }
+
+    /**
+     * Makes and writes one file the user asked for, away from the EDT; it is then in the list of the page Xuất file and opens from the message.
+     * The file is whole or as it was before, never half.
+     */
+    void put(File f, java.util.concurrent.Callable<Made> make) {
+        flash("Đang xuất " + f.getName() + "...");
         background("export-file", () -> {
             try {
-                Files.write(f.toPath(), make.call());
-                return "";
-            } catch (Exception e) {
+                Made m = make.call();
+                File to = m.to() == null ? f.getAbsoluteFile() : m.to();
+                themythofcrawl.export.ExportOut.put(to.toPath(), m.bytes());
+                return new Made(null, m.what(), to);
+            } catch (Exception | OutOfMemoryError e) {
                 engine.log("Xuất " + f.getAbsolutePath() + " lỗi: " + e, null);
-                return DialogFrame.message(e);
+                return new Made(null, DialogFrame.message(e));
             }
-        }, wrong -> {
-            if (wrong.isEmpty()) {
-                exportPage.wrote(f);
-                exportPage.done(f, what);
+        }, m -> {
+            if (m.to() != null) {
+                exportPage.wrote(m.to());
+                exportPage.done(m.to(), m.what());
             } else {
-                error("Không ghi được " + f.getName() + ": " + wrong);
+                error("Không xuất được " + f.getName() + ": " + m.what());
             }
         });
     }

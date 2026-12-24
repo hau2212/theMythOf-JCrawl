@@ -176,11 +176,11 @@ class V1618HandFormTest {
                 edt[0] = (System.nanoTime() - a) / 1_000_000;
             });
             assertEquals(n, f.taken().size());
-            System.out.println("cycle " + (t1 - t0) / 1_000_000 + " ms, shown " + edt[0] + " ms");
+            V1618BackgroundTest.say("cycle " + (t1 - t0) / 1_000_000 + " ms, shown " + edt[0] + " ms");
             assertTrue(edt[0] < 1500, edt[0] + " ms");
             long a = System.nanoTime();
             ListWorld.get(() -> HandDialog.apply(w.t.ui, f.taken()));
-            System.out.println("taken " + (System.nanoTime() - a) / 1_000_000 + " ms");
+            V1618BackgroundTest.say("taken " + (System.nanoTime() - a) / 1_000_000 + " ms");
             w.idle();
             w.t.ui.project.sync().cycle();
             assertEquals(0, ListWorld.get(() -> w.t.ui.project.hand()).size(), "the project says all of it");

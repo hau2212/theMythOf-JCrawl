@@ -79,6 +79,15 @@ public final class ExportOut {
         return one ? fileName : fileName.replaceFirst("(?i)\\.xlsx$", "") + "_" + ProjectStore.safe(d.config().accountDisplay(s.letters().get(0))) + ".xlsx";
     }
 
+    /** That name in that folder, with a number behind it while there is such a file. */
+    public static Path free(Path dir, String base, String end) {
+        Path f = dir.resolve(base + end);
+        for (int i = 2; Files.exists(f); i++) {
+            f = dir.resolve(base + "_" + i + end);
+        }
+        return f;
+    }
+
     private static List<ExportSpec> parts(ProjectData d, ExportSpec s, boolean each) {
         return each && !s.client() ? (s.letters().isEmpty() ? d.letters() : s.letters()).stream().map(l -> s.letters(List.of(l))).toList() : List.of(s);
     }
@@ -165,7 +174,8 @@ public final class ExportOut {
         return i;
     }
 
-    private static void put(Path f, byte[] b) {
+    /** Whole or not at all; says it when the file cannot be replaced because it is open. */
+    public static void put(Path f, byte[] b) {
         try {
             ProjectStore.write(f, b);
         } catch (UncheckedIOException e) {

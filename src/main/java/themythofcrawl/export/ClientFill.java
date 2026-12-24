@@ -445,11 +445,7 @@ public final class ClientFill {
         String n = from.getFileName().toString();
         int dot = n.lastIndexOf('.');
         String base = ProjectStore.safe((dot < 0 ? n : n.substring(0, dot)) + "_" + lb.t("fill.file")), end = dot < 0 ? ".xlsx" : n.substring(dot).toLowerCase(java.util.Locale.ROOT);
-        Path dir = store.reportsDir("khach-hang"), f = dir.resolve(base + end);
-        for (int i = 2; Files.exists(f); i++) {
-            f = dir.resolve(base + "_" + i + end);
-        }
-        return f;
+        return ExportOut.free(store.reportsDir("khach-hang"), base, end);
     }
 
     public static void write(Plan p, Path to) throws IOException {

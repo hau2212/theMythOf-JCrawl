@@ -5,7 +5,6 @@ import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.event.HierarchyEvent;
 import java.io.File;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -402,17 +401,7 @@ final class InventoryBoardPanel extends JPanel {
         if (!f.getName().toLowerCase().endsWith(".xlsx")) {
             f = new File(f.getParentFile(), f.getName() + ".xlsx");
         }
-        try {
-            byte[] xlsx = catalog.exportFinalColoredXlsx(engine);
-            Files.write(f.toPath(), xlsx);
-            ui.flash("Đã xuất file Excel Final 4 sheet có màu: " + f.getName());
-            Ask.showMessageDialog(Ui.ownerWindow(this),
-                    "Đã xuất thành công file Excel Final (4 Sheet có tô màu sẵn cho Microsoft Excel Online):\n" + f.getAbsolutePath(),
-                    Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
-        } catch (Exception ex) {
-            Ask.showMessageDialog(Ui.ownerWindow(this), "Không xuất được file Excel: " + ex.getMessage(),
-                    Text.EXT_NAME, JOptionPane.ERROR_MESSAGE);
-        }
+        ui.put(f, () -> catalog.exportFinalColoredXlsx(engine), f.getName());
     }
 
     /** Theme-token-backed semantic status cell renderer (zero raw Color literals). */
