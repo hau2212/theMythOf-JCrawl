@@ -71,6 +71,9 @@ public final class WrappedText extends JTextArea {
     @Override
     public void updateUI() {
         super.updateUI();
+        if (getCaret() instanceof javax.swing.text.DefaultCaret c) {   // V_16.15: a new text does not scroll the dialog it is in
+            c.setUpdatePolicy(javax.swing.text.DefaultCaret.NEVER_UPDATE);
+        }
         setLineWrap(true);
         setWrapStyleWord(true);
         setEditable(false);

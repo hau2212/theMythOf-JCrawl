@@ -62,6 +62,6 @@ class V1612ReleaseTest {
                 "every old version section moved, none lost");
         assertFalse(c.contains("](docs/"), "links are relative to docs/");
         String k = read("docs/BURP_CHECKLIST.md");
-        assertTrue(k.contains("Logger++") && k.contains("Extender") && k.contains("Hủy (Drop)") && k.contains("JCrawl-"));
+        assertTrue(k.contains("Logger++") && k.contains("Extender") && k.contains("Hủy request") && k.contains("JCrawl-"));
     }
 }

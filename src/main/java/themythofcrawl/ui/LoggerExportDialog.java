@@ -268,7 +268,7 @@ public final class LoggerExportDialog {
                     ui.info("Không ghi được file: " + c.getMessage());
                     return;
                 }
-                ui.engine.log("Đưa bản gốc sang Logger++: " + chosen.size() + " request -> " + f
+                ui.engine.log("Đưa bản gốc sang Logger++: " + chosen.size() + " request, file " + f
                         + " (Logger++ > Options > Import Json, rồi Re Push). Không gửi gì tới web.", null);
                 showSteps(ui, f, chosen.size());
             }
@@ -310,7 +310,7 @@ public final class LoggerExportDialog {
                         ui.tracking.refresh(false);
                         ui.flash("Đang lấy lại round...");
                     } else {
-                        ui.flash("Chưa cấu hình server tracking.");
+                        ui.flash("Chưa cấu hình server theo dõi.");
                     }
                 }),
                 Ui.accent("Xong", t2 -> Icons.check(t2.accent.onSolid()), t2 -> t2.accent, () -> ref[0].dispose())),

@@ -246,7 +246,7 @@ final class BugsTab {
             Files.write(f.toPath(), Xlsx.write(List.of(new Xlsx.OutSheet("Loi", List.of("API #", "Method", "Host", "Path",
                     "Nhánh", "Loại", "OWASP", "Mức độ", "Trạng thái", "Vai trò", "Ghi chú", "Người", "Lúc"), rows,
                     new int[] {8, 8, 22, 44, 30, 20, 26, 14, 14, 16, 50, 10, 18}))));
-            ui.flash("Đã xuất " + rows.size() + " lỗi -> " + f.getName());
+            ui.flash("Đã xuất " + rows.size() + " lỗi, file: " + f.getName());
         } catch (Exception ex) {
             ui.error("Xuất Excel lỗi: " + ex.getMessage());
         }
@@ -259,7 +259,7 @@ final class BugsTab {
         }
         try {
             Files.writeString(f.toPath(), engine.bugsJson(), StandardCharsets.UTF_8);
-            ui.flash("Đã xuất danh sách lỗi -> " + f.getName());
+            ui.flash("Đã xuất danh sách lỗi ra " + f.getName());
         } catch (Exception ex) {
             ui.error("Ghi file lỗi: " + ex.getMessage());
         }
@@ -330,14 +330,14 @@ final class BugsTab {
                     setBackground(tok.fill());
                     setForeground(tok.text());
                 } else if (v instanceof BugMark.Type ty) {
-                    setToolTipText(ty.code + " — " + ty.explain);
+                    setToolTipText(ty.code + ": " + ty.explain);
                 } else if (v instanceof BugMark.Status s && !s.open()) {
                     setForeground(th.muted);
                 } else if (col == 1) {
                     setForeground(th.method(String.valueOf(v)).text());
                 }
             } else if (v instanceof BugMark.Type ty) {
-                setToolTipText(ty.code + " — " + ty.explain);
+                setToolTipText(ty.code + ": " + ty.explain);
             }
             return this;
         }
@@ -367,7 +367,7 @@ final class BugsTab {
             JLabel typeHelp = Ui.muted(" ");
             Runnable help = () -> {
                 BugMark.Type t = (BugMark.Type) typeBox.getSelectedItem();
-                typeHelp.setText(t.code + " — " + t.explain);
+                typeHelp.setText(t.code + ": " + t.explain);
             };
             typeBox.addActionListener(Ui.safe(e -> help.run()));
             help.run();

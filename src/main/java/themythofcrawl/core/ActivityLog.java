@@ -203,7 +203,7 @@ public final class ActivityLog {
                         close = false;
                         break;
                     }
-                    sb.append(k == 0 ? "" : "  ->  ").append(e.text().split(" \\[")[0]);
+                    sb.append(k == 0 ? "" : ", rồi ").append(e.text().split(" \\[")[0]);
                 }
                 if (close) {
                     counts.merge(sb.toString(), 1, Integer::sum);

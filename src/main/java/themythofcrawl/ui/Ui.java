@@ -702,7 +702,7 @@ public final class Ui {
     /** Drawn info glyph: hover = short help, click = the full explanation. */
     public static JLabel info(String text, String title) {
         JLabel l = new JLabel(Icons.themed(t -> Icons.info(t.info.text())));
-        l.setToolTipText(text.split("\n")[0] + "  (bấm để xem đầy đủ)");
+        l.setToolTipText(text.split("\n")[0] + " (bấm để xem đầy đủ)");
         l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         l.setBorder(BorderFactory.createEmptyBorder(0, 1, 0, 3));
         l.addMouseListener(new MouseAdapter() {

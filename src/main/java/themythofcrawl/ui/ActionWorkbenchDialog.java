@@ -106,9 +106,9 @@ public final class ActionWorkbenchDialog {
                                      int initialTab, Runnable onAfterAction) {
         Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
         String title = focusGroup != null
-                ? "Chặn & gửi lại — " + Text.apiLabel(focusGroup.gid()) + " " + focusGroup.method() + " " + Text.shortPath(focusGroup.path(), 44)
+                ? "Chặn & gửi lại: " + Text.apiLabel(focusGroup.gid()) + " " + focusGroup.method() + " " + Text.shortPath(focusGroup.path(), 44)
                 : (prefillBranch != null && !prefillBranch.isBlank()
-                        ? "Chặn & gửi lại — Luật & Phạm vi cho " + prefillBranch
+                        ? "Chặn & gửi lại: Luật & Phạm vi cho " + prefillBranch
                         : "Chặn & gửi lại");
         JDialog dlg = new JDialog(Ui.ownerWindow(owner), title, JDialog.ModalityType.APPLICATION_MODAL);
 
@@ -163,8 +163,8 @@ public final class ActionWorkbenchDialog {
 
         JPanel pillsLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 2));
         pillsLeft.setOpaque(false);
-        Pill idPill = new Pill("ID: —", t -> t.neutral, t -> Icons.idPool(t.muted, 12));
-        Pill snapPill = new Pill("2xx: —", t -> t.neutral, t -> Icons.strategySnapshot(t.muted, 12));
+        Pill idPill = new Pill("ID: chưa có", t -> t.neutral, t -> Icons.idPool(t.muted, 12));
+        Pill snapPill = new Pill("2xx: chưa có", t -> t.neutral, t -> Icons.strategySnapshot(t.muted, 12));
         Pill rulesPill = new Pill("Luật: 0 bật", t -> t.success, t -> Icons.strategyShield(t.success.text(), 12));
         Pill modePill = new Pill("Chế độ: Tắt", t -> t.accent, t -> Icons.workbench(t.accent.text(), 12));
         Pill poolCountPill = new Pill("Kho ID: 0", t -> t.info, t -> Icons.idPool(t.info.text(), 12));
@@ -739,7 +739,7 @@ public final class ActionWorkbenchDialog {
         JTextField bulkRes = new JTextField(defaultRes, 10);
         JTextField bulkIds = new JTextField(24);
         bulkIds.putClientProperty("JTextField.placeholderText", "VD: 101, 102, 103, uuid-...");
-        JButton addBulkBtn = Ui.solidPrimary("+ Thêm & Lưu vào Kho", t -> Icons.plus(t.accent.onSolid()), () -> {
+        JButton addBulkBtn = Ui.solidPrimary("Thêm & Lưu vào Kho", t -> Icons.plus(t.accent.onSolid()), () -> {
             String r = bulkRes.getText().trim().isEmpty() ? defaultRes : bulkRes.getText().trim();
             int n = engine.actionEngine().addBulkLiveIds(r, bulkIds.getText());
             if (n > 0) {
@@ -836,7 +836,7 @@ public final class ActionWorkbenchDialog {
             }
 
             if (focusGroup == null) {
-                diffPreview.setText("Hãy mở Chặn & gửi lại từ một API cụ thể (VD: DELETE /api/v1/orders/78) để xem bản xem trước Diff Request.");
+                diffPreview.setText("Hãy mở Chặn & gửi lại từ một API cụ thể (ví dụ DELETE /api/v1/orders/78) để xem bản xem trước Diff Request.");
                 return;
             }
             byte[] reqBytes = Blob.bytesOf(focusGroup.origRequest());
@@ -847,16 +847,16 @@ public final class ActionWorkbenchDialog {
                     swapPathChk.isSelected(), swapQueryChk.isSelected(), swapBodyChk.isSelected(), swapHeaderChk.isSelected());
 
             StringBuilder sb = new StringBuilder();
-            sb.append("ID cũ phát hiện : ").append(oldId.isEmpty() ? "(không thấy)" : oldId)
-                    .append("   ->   ID mới dự kiến : ").append(sampleNew).append('\n');
-            sb.append("Vị trí sẽ thay  : ").append(pv.locations().isEmpty() ? "(không khớp vị trí nào)" : String.join(", ", pv.locations()))
+            sb.append("ID cũ phát hiện: ").append(oldId.isEmpty() ? "(không thấy)" : oldId)
+                    .append(" · ID mới dự kiến: ").append(sampleNew).append('\n');
+            sb.append("Vị trí sẽ thay: ").append(pv.locations().isEmpty() ? "(không khớp vị trí nào)" : String.join(", ", pv.locations()))
                     .append(" (").append(pv.replacements()).append(" chỗ)\n");
             sb.append("-------------------------------------------------------------\n");
-            sb.append("TRƯỚC : ").append(pv.beforeRequestLine()).append('\n');
-            sb.append("SAU   : ").append(pv.afterRequestLine()).append('\n');
+            sb.append("Trước: ").append(pv.beforeRequestLine()).append('\n');
+            sb.append("Sau: ").append(pv.afterRequestLine()).append('\n');
             if (!"(Không có body)".equals(pv.beforeBodySnippet())) {
-                sb.append("BODY TRƯỚC : ").append(pv.beforeBodySnippet()).append('\n');
-                sb.append("BODY SAU   : ").append(pv.afterBodySnippet()).append('\n');
+                sb.append("Body trước: ").append(pv.beforeBodySnippet()).append('\n');
+                sb.append("Body sau: ").append(pv.afterBodySnippet()).append('\n');
             }
             diffPreview.setText(sb.toString());
             diffPreview.setCaretPosition(0);
@@ -901,7 +901,7 @@ public final class ActionWorkbenchDialog {
 
         JPanel step1 = stepBox("Bước 1: chọn API tạo (POST cùng họ)",
                 Ui.flow(FlowLayout.LEFT, Ui.bold("API Tạo Mới:"), producerBox,
-                        Ui.button("Làm mới trường Unique & Gửi API này", Icons::refresh, () -> {
+                        Ui.button("Đổi trường không được trùng & Gửi API này", Icons::refresh, () -> {
                             if (focusGroup != null) {
                                 engine.sendWithUniqueRefresh(focusGroup, targets);
                                 refreshBanner.run();
@@ -913,13 +913,13 @@ public final class ActionWorkbenchDialog {
         step2Body.setOpaque(false);
         step2Body.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Gợi ý tự động từ Response:"), suggestBox), BorderLayout.NORTH);
         step2Body.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Biểu thức (JSONPath / regex: / header:):"), exprField, liveExtractedPill), BorderLayout.SOUTH);
-        JPanel step2 = stepBox("Bước 2 — Trích xuất ID vừa tạo từ Response", step2Body);
+        JPanel step2 = stepBox("Bước 2: lấy ID vừa tạo từ response", step2Body);
 
         JPanel step3Body = new JPanel(new BorderLayout(0, 6));
         step3Body.setOpaque(false);
         step3Body.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Vị trí thay ID:"), swapPathChk, swapQueryChk, swapBodyChk, swapHeaderChk), BorderLayout.NORTH);
         step3Body.add(new JScrollPane(diffPreview), BorderLayout.CENTER);
-        JPanel step3 = stepBox("Bước 3 — Xem trước Request sau khi thay ID (Dry-Run)", step3Body);
+        JPanel step3 = stepBox("Bước 3: xem trước request sau khi thay ID (chưa gửi)", step3Body);
 
         steps.add(step1);
         steps.add(Box.createVerticalStrut(8));
@@ -943,7 +943,7 @@ public final class ActionWorkbenchDialog {
         });
         saveLinkBtn.setEnabled(focusGroup != null && !producers.isEmpty());
 
-        JButton runOnceBtn = Ui.solidSend("Chạy thử 1 lượt (Tạo mới -> Đổi ID -> Gửi)",
+        JButton runOnceBtn = Ui.solidSend("Chạy thử 1 lượt (tạo mới, đổi ID, gửi)",
                 t -> Icons.playTest(t.send.onSolid(), 14), () -> {
                     ApiGroup prod = selectedProducer.get();
                     if (focusGroup == null) {
@@ -1145,7 +1145,7 @@ public final class ActionWorkbenchDialog {
             titleLbl.addMouseListener(clicker);
             descLbl.addMouseListener(clicker);
             tipLbl.addMouseListener(clicker);
-            setToolTipText(title + ": " + desc + "  Bấm thẻ để bật / bấm lại để tắt.");
+            setToolTipText(title + ": " + desc + (desc.endsWith(".") ? "" : ".") + " Bấm thẻ để bật / bấm lại để tắt.");
         }
 
         void setSelected(boolean directSelected, boolean autoMode) {

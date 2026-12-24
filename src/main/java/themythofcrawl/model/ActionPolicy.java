@@ -106,10 +106,10 @@ public final class ActionPolicy {
 
     public enum ProxyEffect {
         PASS_NONE("Đi thẳng", "Cho request đi thẳng tới site bình thường, không chặn hay giả lập"),
-        ALLOW_EXPLICIT("Cho qua luôn (ALLOW)", "Cho phép đi thẳng tới site ngay lập tức, cắt ngang mọi luật chặn bên dưới"),
+        ALLOW_EXPLICIT("Cho qua luôn", "Cho phép đi thẳng tới site ngay lập tức, cắt ngang mọi luật chặn bên dưới"),
         INTERCEPT_WAIT("Chặn chờ duyệt (Đợi tôi bấm Gửi)", "Dừng request tại Proxy và đưa vào Hàng chờ Chặn để bạn xem/sửa rồi bấm Gửi hoặc Hủy"),
         HOLD_SPOOF("Giữ ở Proxy (Trả 200 ảo)", "Chặn trước khi tới Server, lưu vào Extension và trả 200 ảo về trình duyệt"),
-        BLOCK_DROP("Chặn & Drop kết nối", "Chặn và ngắt kết nối ngay tại Proxy, vẫn ghi nhận request vào Extension");
+        BLOCK_DROP("Chặn, ngắt kết nối", "Chặn và ngắt kết nối ngay tại Proxy, vẫn ghi nhận request vào Extension");
 
         public final String label;
         public final String description;
@@ -363,7 +363,7 @@ public final class ActionPolicy {
         return new ActionPolicy(
                 null,
                 "Cho qua luôn " + (ms.isEmpty() ? "ALL" : String.join("/", ms)) + " " + tpl,
-                "Ngoại lệ ALLOW tạo nhanh",
+                "Ngoại lệ Cho qua tạo nhanh",
                 true,
                 5,
                 ScopeType.PATH_PATTERN,
@@ -534,7 +534,7 @@ public final class ActionPolicy {
             actionTxt = switch (proxyEffect) {
                 case INTERCEPT_WAIT -> "Chặn chờ duyệt";
                 case HOLD_SPOOF -> "Giữ Proxy 200 ảo";
-                case BLOCK_DROP -> "Chặn Drop";
+                case BLOCK_DROP -> "Chặn, ngắt";
                 case ALLOW_EXPLICIT -> "Cho qua (ALLOW)";
                 case PASS_NONE -> "Đi thẳng";
             };

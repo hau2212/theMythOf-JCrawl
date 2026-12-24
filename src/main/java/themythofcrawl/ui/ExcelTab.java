@@ -191,12 +191,12 @@ final class ExcelTab {
                     () -> ui.jumpToGroup(gs.get(0))));
             m.add(Ui.item("Gửi " + gs.size() + " API của dòng này", t -> Icons.send(t.fg), !gs.isEmpty(),
                     () -> ui.send(gs)));
-            m.add(Ui.item("Đẩy -> Burp Repeater", t -> Icons.repeater(t.fg), !gs.isEmpty(), () -> ui.push(gs)));
-            m.add(Ui.item("Copy STT + Path", t -> Icons.copy(t.fg), !gs.isEmpty(), () -> ui.copy(gs)));
+            m.add(Ui.item("Mở trong Burp Repeater", t -> Icons.repeater(t.fg), !gs.isEmpty(), () -> ui.push(gs)));
+            m.add(Ui.item("Chép STT + Path", t -> Icons.copy(t.fg), !gs.isEmpty(), () -> ui.copy(gs)));
             m.addSeparator();
             m.add(Ui.item("Gắn {placeholder} / Sửa mẫu đường dẫn dòng #" + te.sttText() + "...",
                     t -> Icons.codeBraces(t.accent.text()), () -> openPlaceholderDialog(te)));
-            m.add(Ui.item("Copy dòng: " + te.sttText() + ". " + te.methodLabel() + " " + te.path(),
+            m.add(Ui.item("Chép dòng: " + te.sttText() + ". " + te.methodLabel() + " " + te.path(),
                     t -> Icons.copy(t.muted), () -> Ui.copyToClipboard(
                             te.sttText() + "\t" + te.methodLabel() + "\t" + te.path() + "\t" + Text.nz(te.position()))));
             m.show(e.getComponent(), e.getX(), e.getY());
@@ -352,7 +352,7 @@ final class ExcelTab {
             p.add(row);
         }
         p.add(javax.swing.Box.createVerticalStrut(12));
-        JButton adv = Ui.secondaryBtn("Nâng cao: Đồng đội (cũ) / Phòng LAN...", t -> Icons.users(t.fg, 13), this::openOldTeam);
+        JButton adv = Ui.secondaryBtn("Nâng cao: làm chung kiểu cũ / Phòng LAN...", t -> Icons.users(t.fg, 13), this::openOldTeam);
         JPanel row = Ui.flow(java.awt.FlowLayout.LEFT, adv,
                 Ui.muted("Cách làm chung kiểu cũ (thư mục chung / LAN). Dự án mới dùng nút Làm chung ở Tổng quan."));
         row.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
@@ -372,7 +372,7 @@ final class ExcelTab {
 
     /** The old "Đồng đội" board (shared folder / LAN room), kept for teams that still use it. */
     void openOldTeam() {
-        javax.swing.JDialog dlg = new javax.swing.JDialog(Ui.ownerWindow(ui.root()), "Đồng đội (cũ) / Phòng LAN",
+        javax.swing.JDialog dlg = new javax.swing.JDialog(Ui.ownerWindow(ui.root()), "Làm chung kiểu cũ / Phòng LAN",
                 java.awt.Dialog.ModalityType.MODELESS);
         if (inventoryBoard.getParent() != null) {
             inventoryBoard.getParent().remove(inventoryBoard);
@@ -640,10 +640,10 @@ final class ExcelTab {
         HitLog h = engine.hits();
         int[] st = h.stats(e);
         hitModel.set(h.events(e));
-        hitsLabel.setText(" Dòng #" + e.sttText() + " · " + e.methodLabel() + " " + e.path() + "   ·   gặp " + h.count(e) + " lần"
+        hitsLabel.setText(" Dòng #" + e.sttText() + " · " + e.methodLabel() + " " + e.path() + " · gặp " + h.count(e) + " lần"
                 + " (bắt mới " + st[0] + " · gặp lại " + st[1] + " · bị lọc " + st[2] + ")"
-                + (h.count(e) > HitLog.MAX_EVENTS ? "   ·   chỉ giữ " + HitLog.MAX_EVENTS + " lần gần nhất" : "")
-                + "   ·   click đúp 1 dòng để mở API");
+                + (h.count(e) > HitLog.MAX_EVENTS ? " · chỉ giữ " + HitLog.MAX_EVENTS + " lần gần nhất" : "")
+                + " · nhấp đúp 1 dòng để mở API");
     }
 
     private void controls(List<ApiGroup> groups) {
@@ -678,9 +678,9 @@ final class ExcelTab {
         cardOutside.setMetric(String.valueOf(outside), "API ngoài danh sách Excel", -1);
         cardDups.setMetric(String.valueOf(dups),
                 dups > 0 ? "Dòng trùng trong Excel" : "Không có dòng trùng", -1);
-        sourceSummary.setText(t.source() + " (sheet " + t.sheet() + ")  ·  " + total + " API"
-                + (copied > 0 ? "  ·  Đã copy " + copied : "")
-                + "  ·  Chế độ: " + (engine.config().targetOnly ? "chỉ bắt API trong danh sách"
+        sourceSummary.setText(t.source() + " (sheet " + t.sheet() + ") · " + total + " API"
+                + (copied > 0 ? " · Đã chép " + copied : "")
+                + " · Chế độ: " + (engine.config().targetOnly ? "chỉ bắt API trong danh sách"
                         : "bắt mọi API (danh sách để đối chiếu)"));
     }
 
@@ -713,7 +713,7 @@ final class ExcelTab {
     /** One row per line of the imported list, with what was captured for it. */
     static final class CoverageModel extends AbstractTableModel implements AuditRows {
         static final String[] COLS = {"STT", "Method", "Path (trong file)", "POSITION", "Trạng thái", "API #", "Path thực tế",
-            "Vị trí tìm thấy", "Đánh giá", "Đã copy", "Gợi ý gần đúng (dòng chưa bắt)", "Lượt gặp",
+            "Vị trí tìm thấy", "Đánh giá", "Đã chép", "Gợi ý gần đúng (dòng chưa bắt)", "Lượt gặp",
             "Các vị trí đã gặp (mới nhất trước)"};
         static final int HITS_COL = 11;
         static final int PLACES_COL = 12;
@@ -773,7 +773,7 @@ final class ExcelTab {
                     NearMissIndex.Suggestion s = near.suggest(e);
                     if (s != null) {
                         hint = Text.apiLabel(s.group().gid()) + " " + s.group().method() + " " + Text.stripQuery(s.group().path())
-                                + "  (" + s.note() + ")";
+                                + " (" + s.note() + ")";
                     }
                 }
                 List<String> where = hits.positions(e);

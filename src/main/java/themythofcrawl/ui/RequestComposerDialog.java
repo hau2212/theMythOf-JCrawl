@@ -125,7 +125,7 @@ public final class RequestComposerDialog {
         Prefs prefs = UiPrefs.resolve(null, engine);
         String roleSuffix = (initialRole != null && !initialRole.original())
                 ? " [" + initialRole.roleName() + "]" : "";
-        String title = "Sửa & Gửi lại Request — " + Text.apiLabel(api.gid()) + " "
+        String title = "Sửa & Gửi lại Request: " + Text.apiLabel(api.gid()) + " "
                 + api.method() + " " + Text.shortPath(api.path(), 44) + roleSuffix;
         JDialog dlg = new JDialog(Ui.ownerWindow(owner), title, JDialog.ModalityType.MODELESS);
         dlg.setResizable(true);
@@ -227,10 +227,10 @@ public final class RequestComposerDialog {
         JPanel titleCol = new JPanel();
         titleCol.setLayout(new BoxLayout(titleCol, BoxLayout.Y_AXIS));
         titleCol.setOpaque(false);
-        JLabel titleLbl = Ui.h2("Trình Sửa & Gửi lại Request — " + Text.apiLabel(api.gid())
+        JLabel titleLbl = Ui.h2("Trình Sửa & Gửi lại Request: " + Text.apiLabel(api.gid())
                 + " [" + api.method() + " " + Text.shortPath(api.path(), 56) + "]");
         JLabel subLbl = Ui.muted("Nhánh: " + api.branch()
-                + "  |  Chỉnh sửa tự do, chọn vai trò & chế độ Action cho riêng lần gửi này, xem Response tức thì hoặc Lưu đè / Tạo API mới.");
+                + ". Sửa tự do, chọn vai trò & chế độ Action cho riêng lần gửi này, xem response ngay, rồi lưu đè hoặc tạo API mới.");
         titleCol.add(titleLbl);
         titleCol.add(Box.createVerticalStrut(2));
         titleCol.add(subLbl);
@@ -294,7 +294,7 @@ public final class RequestComposerDialog {
 
         List<Role> allRoles = engine.roles().all();
         List<String> roleChoices = new ArrayList<>();
-        roleChoices.add("Raw (Vừa sửa — không áp luật vai trò)");
+        roleChoices.add("Raw (Vừa sửa, không áp luật vai trò)");
         roleChoices.add("Profile tài khoản crawl (" + (engine.originalProfile().enabled() ? "Đang bật" : "Đang tắt") + ")");
         roleChoices.add("Tất cả vai trò đang bật (" + engine.roles().enabled().size() + " Vai trò)");
         for (Role r : allRoles) {
@@ -369,7 +369,7 @@ public final class RequestComposerDialog {
             responseArea.setText(new String(initialRespBytes, StandardCharsets.UTF_8));
             responseArea.setCaretPosition(0);
         } else {
-            responseArea.setText("(Chưa có Response — bấm 'Gửi ngay' hoặc Ctrl+Enter để xem kết quả)");
+            responseArea.setText("(Chưa có response. Bấm 'Gửi ngay' hoặc Ctrl+Enter để xem kết quả)");
         }
 
         JPanel respHead = new JPanel(new BorderLayout());
@@ -454,7 +454,7 @@ public final class RequestComposerDialog {
                         "#" + h.index(),
                         HMS_FMT.format(Instant.ofEpochMilli(h.sentAtMs())),
                         h.roleLabel(),
-                        h.status() != null ? String.valueOf(h.status()) : "LỖI",
+                        h.status() != null ? String.valueOf(h.status()) : "Lỗi",
                         h.elapsedMs() + " ms",
                         h.bodyLength() + " B"
                 });
@@ -699,7 +699,7 @@ public final class RequestComposerDialog {
         if (st == null) {
             statusPill.setText("Lỗi gửi");
             statusPill.setToken(t -> t.danger);
-            respMetaLbl.setText("Response [" + roleLabel + "] — " + (err != null ? err : "Không phản hồi"));
+            respMetaLbl.setText("Response [" + roleLabel + "]: " + (err != null ? err : "Không phản hồi"));
             return;
         }
         statusPill.setText("HTTP " + st + " · " + ms + " ms · " + bodyLen + " B");
@@ -712,7 +712,7 @@ public final class RequestComposerDialog {
         } else {
             statusPill.setToken(t -> t.info);
         }
-        respMetaLbl.setText("Response [" + roleLabel + "] — HTTP " + st + " (" + ms + " ms, " + bodyLen + " bytes)");
+        respMetaLbl.setText("Response [" + roleLabel + "]: HTTP " + st + " (" + ms + " ms, " + bodyLen + " bytes)");
     }
 
     /** Formats the JSON body portion of a raw HTTP message while leaving headers untouched. */

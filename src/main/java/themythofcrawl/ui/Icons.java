@@ -1901,9 +1901,9 @@ public final class Icons {
             return s;
         }
         String out = s.replace("[\u29C9", "[#")
-                .replace("\u21AA ", "-> ")
-                .replace("\u21AA", "-> ")
-                .replace("\u2192", "->");
+                .replace("\u21AA ", "> ")
+                .replace("\u21AA", "> ")
+                .replace("\u2192", ">");
         for (String tok : INLINE_REMOVE) {
             if (out.contains(tok)) {
                 out = out.replace(tok, "");

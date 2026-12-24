@@ -38,7 +38,7 @@ public final class TreeColumns {
         /** V_15.12: the Excel row (STT) of the API, on its own aligned column; click opens the row. */
         EXCEL("Excel", 66, 44),
         ROLES("Kết quả vai trò", 150, 60),
-        VERDICT("Đánh giá · Tag", 260, 80);
+        VERDICT("Đánh giá · Nhãn", 260, 80);
 
         public final String title;
         final int defaultWidth;

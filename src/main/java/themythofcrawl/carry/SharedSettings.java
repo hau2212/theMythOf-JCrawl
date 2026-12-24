@@ -46,7 +46,7 @@ public final class SharedSettings {
         NODE_TYPES("node_types", "Loại nhánh"),
         TAGS("tags", "Tag"),
         PLACEHOLDERS("placeholders", "Placeholder trong đường dẫn"),
-        NAMES("names", "Kiểu tên và kiểu copy");
+        NAMES("names", "Kiểu tên và kiểu chép");
 
         public final String key;
         public final String title;
@@ -88,7 +88,7 @@ public final class SharedSettings {
             "target_use_position", "Xếp nhánh theo Excel",
             "target_allow_prefix", "Khớp Excel theo phần đầu đường dẫn",
             "target_ids_as_params", "Khớp ID với tham số trong Excel",
-            "target_query_mode", "Khớp phần sau dấu ?");
+            "target_query_mode", "Khớp phần sau dấu hỏi");
     private static final Map<String, String> SENDING_KEYS = names(
             "send_profile", "Tốc độ gửi",
             "send_delay_ms", "Nghỉ giữa hai lần gửi (ms)",
@@ -110,9 +110,9 @@ public final class SharedSettings {
             "gate_paths", "Chỉ chặn các đường dẫn",
             "gate_excel_only", "Chỉ chặn API có trong Excel");
     private static final Map<String, String> NAME_KEYS = names(
-            "copy_format", "Kiểu copy",
+            "copy_format", "Kiểu chép",
             "copy_stt_fallback", "STT khi không có trong Excel",
-            "excel_position_copy_format", "Copy theo vị trí trong Excel",
+            "excel_position_copy_format", "Chép theo vị trí trong Excel",
             "number_roles_in_tab", "Đánh số vai trò trong tên tab Repeater",
             "include_feature_in_tab", "Thêm nhánh vào tên tab Repeater");
 

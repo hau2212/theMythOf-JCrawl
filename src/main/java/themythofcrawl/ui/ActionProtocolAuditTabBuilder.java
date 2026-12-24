@@ -150,8 +150,8 @@ final class ActionProtocolAuditTabBuilder {
         liveCalibrateBar.setOpaque(true);
         liveCalibrateBar.setBackground(th.surfaceAlt);
         liveCalibrateBar.setBorder(BorderFactory.createLineBorder(th.border));
-        JButton calWaitBtn = Ui.solidPrimary("+ Chờ duyệt", t -> Icons.strategyShield(t.accent.onSolid(), 13), null);
-        JButton calHoldBtn = Ui.secondaryBtn("+ Giữ lại", t -> Icons.strategyShield(t.warning.text(), 13));
+        JButton calWaitBtn = Ui.solidPrimary("Chờ duyệt", t -> Icons.strategyShield(t.accent.onSolid(), 13), null);
+        JButton calHoldBtn = Ui.secondaryBtn("Giữ lại", t -> Icons.strategyShield(t.warning.text(), 13));
         JButton calAllowBtn = Ui.secondaryBtn("+ Cho qua", t -> Icons.check(t.success.text()));
         JButton openQueueBtn = Ui.secondaryBtn("Hàng chặn", t -> Icons.strategyShield(t.danger.text(), 13));
         liveCalibrateBar.add(Ui.bold("Tạo luật cho dòng chọn:"));

@@ -152,7 +152,7 @@ final class LogTab {
 
         JButton[] moreRef = new JButton[1];
         JButton more = Ui.dropdown("Thao tác", t -> Icons.withChevron(Icons.gear(t.fg), t.fg),
-                "Mở/Thu gọn nhánh, Copy dòng chọn, Xuất Excel, Xóa nhật ký hệ thống",
+                "Mở / thu gọn nhánh, chép dòng chọn, xuất Excel, xóa nhật ký hệ thống",
                 () -> logMenu().show(moreRef[0], 0, moreRef[0].getHeight()));
         moreRef[0] = more;
 
@@ -173,7 +173,7 @@ final class LogTab {
         Node sel = selected();
         ApiGroup g = sel != null && sel.payload instanceof ApiGroup x ? x : null;
         m.cluster(Theme.Cluster.VIEW);
-        m.item("Mở API này ở Bảng API", Icons::api, "bấm đúp", g != null, this::jump);
+        m.item("Mở API này ở Bảng API", Icons::api, "nhấp đúp", g != null, this::jump);
         m.item("Mở hết", Icons::chevronsDown, this::expandBranches);
         m.item("Thu hết", Icons::chevronsUp, this::collapseAll);
         if (g != null) {
@@ -352,7 +352,7 @@ final class LogTab {
                 return;
             }
             Audit.Verdict v = Audit.branch(vis);
-            Node n = new Node(Node.Kind.LOGBRANCH, vis, path + "   ·   " + vis.size() + " API   ·   " + v.summary(), v.level(),
+            Node n = new Node(Node.Kind.LOGBRANCH, vis, path + " · " + vis.size() + " API · " + v.summary(), v.level(),
                     "LB" + Hierarchy.key(path), Hierarchy.depth(path));
             n.lazy();
             nodes.put(n.key, n);
@@ -367,7 +367,7 @@ final class LogTab {
             }
         }
         if (!filtering() || sysVisible > 0) {
-            Node sys = new Node(Node.Kind.LOGSYS, null, "Hệ thống & thao tác   ·   " + sysVisible + " dòng",
+            Node sys = new Node(Node.Kind.LOGSYS, null, "Hệ thống & thao tác · " + sysVisible + " dòng",
                     AuditLevel.NONE, "LS", 0);
             sys.lazy();
             nodes.put(sys.key, sys);
@@ -419,9 +419,9 @@ final class LogTab {
                     String s = Audit.summary(g);
                     List<Logbook.Line> lines = engine.logbook().of(g.gid());
                     long visCount = filtering() ? lines.stream().filter(l -> matchesLine(l, g, q)).count() : lines.size();
-                    Node c = new Node(Node.Kind.LOGAPI, g, Text.apiLabel(g.gid()) + "   ·   " + g.method() + " "
-                            + Text.shortPath(g.path(), 60) + "   ·   " + g.created() + "   ·   " + (s == null ? "" : s)
-                            + "   ·   " + visCount + " dòng log", Audit.display(g), "LA" + g.gid(), 0);
+                    Node c = new Node(Node.Kind.LOGAPI, g, Text.apiLabel(g.gid()) + " · " + g.method() + " "
+                            + Text.shortPath(g.path(), 60) + " · " + g.created() + " · " + (s == null ? "" : s)
+                            + " · " + visCount + " dòng log", Audit.display(g), "LA" + g.gid(), 0);
                     c.lazy();
                     n.add(c);
                 }

@@ -39,9 +39,9 @@ public final class PlacementBook {
         DUP_KEEP("⧉ Giữ API trùng ở chỗ mới"),
         HIDE("🙈 Ẩn khỏi màn hình crawl"),
         SHOW("👁 Hiện lại"),
-        PROMOTE_ORIGIN("★ Đặt làm API GỐC định hình"),
-        TAG_REFRESH("🏷 Gắn/gỡ tag REFRESH"),
-        REFRESH_SKIP("↻ Tự bỏ qua bản lặp REFRESH");
+        PROMOTE_ORIGIN("★ Đặt làm API gốc định hình"),
+        TAG_REFRESH("🏷 Gắn/gỡ nhãn Tải lại"),
+        REFRESH_SKIP("↻ Tự bỏ qua lần tải lại");
 
         public final String label;
 

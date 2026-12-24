@@ -94,13 +94,13 @@ final class DataProtectionDialog {
         q1.add(Ui.flow(FlowLayout.LEFT, openGate,
                 Ui.muted("Luật riêng bên dưới (theo nhánh / API) luôn thắng cổng chặn chung.")), BorderLayout.SOUTH);
         // ---------------------------------------------------------------- rules
-        JPanel rulesSec = section("Danh sách luật (đọc từ trên xuống — luật đầu tiên khớp sẽ được áp dụng):");
+        JPanel rulesSec = section("Danh sách luật (đọc từ trên xuống, luật đầu tiên khớp sẽ được áp dụng):");
         DefaultListModel<ActionPolicy> rulesModel = new DefaultListModel<>();
         JList<ActionPolicy> rulesList = new JList<>(rulesModel);
         rulesList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         rulesList.setCellRenderer((list, value, index, sel, focusCell) -> {
             JLabel l = new JLabel((index + 1) + ". " + (value.enabled() ? "" : "[Tắt] ") + DataProtection.sentence(value)
-                    + (value.hitCount() > 0 ? "   (đã khớp " + value.hitCount() + " lần)" : ""));
+                    + (value.hitCount() > 0 ? " (đã khớp " + value.hitCount() + " lần)" : ""));
             l.setOpaque(true);
             l.setBorder(BorderFactory.createEmptyBorder(3, 6, 3, 6));
             l.setFont(th.baseFont);
@@ -193,7 +193,7 @@ final class DataProtectionDialog {
             int legacy = DataProtection.legacyCount(engine.actionEngine(), engine.config());
             banner.setVisible(legacy > 0);
             bannerText.setText("Còn " + legacy + " cấu hình chặn kiểu cũ nằm ngoài danh sách luật (công tắc giữ ở Proxy, chặn chờ"
-                    + " theo nhánh/API, luật Proxy cũ). Gộp vào để chỉ còn MỘT nơi cần xem.");
+                    + " theo nhánh/API, luật Proxy cũ). Gộp vào để chỉ còn một nơi cần xem.");
             gateLine.setText(engine.proxyGate().sentence());
             ActionPolicy keep = rulesList.getSelectedValue();
             rulesModel.clear();

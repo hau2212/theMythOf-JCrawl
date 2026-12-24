@@ -129,9 +129,9 @@ final class Commands {
                 () -> ProxyInterceptDialog.showFloating(ui)));
         exports(ui, l);
         // server tracking
-        l.add(new Command("Lấy round ngay", "Đọc lại round từ server tracking (chỉ đọc)", "fetch refresh server", null,
+        l.add(new Command("Lấy round ngay", "Đọc lại round từ server theo dõi (chỉ đọc)", "fetch refresh server", null,
                 () -> ui.tracking.refresh(true)));
-        l.add(new Command("Cài đặt server tracking...", "Địa chỉ, round, token, proxy", "server tracking token proxy", null,
+        l.add(new Command("Cài đặt server theo dõi...", "Địa chỉ, round, token, proxy", "server tracking token proxy", null,
                 () -> TrackingDialog.open(ui, ui.tracking)));
         l.add(new Command("Đặt tên trên server theo nhánh JCrawl...", "Đổi name các item server theo nhánh (hỏi trước)",
                 "name ten server nhanh", null, () -> ServerEditor.nameMany(ui, ui.tracking.items())));

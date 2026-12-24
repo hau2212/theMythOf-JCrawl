@@ -58,8 +58,8 @@ public final class TeamLog {
                         String from = r.str("from");
                         String to = r.str("to");
                         boolean self = r.by().equalsIgnoreCase(from);
-                        out.add(new Entry(r.at(), by, Kind.RENAME, self ? "đổi tên mình: " + from + " -> " + to
-                                : "đổi tên " + from + " -> " + to, r.id()));
+                        out.add(new Entry(r.at(), by, Kind.RENAME, self ? "đổi tên mình: " + from + " thành " + to
+                                : "đổi tên " + from + " thành " + to, r.id()));
                     }
                 }
                 case SyncRecord.PATTERN -> out.add(new Entry(r.at(), by, Kind.PATTERN,

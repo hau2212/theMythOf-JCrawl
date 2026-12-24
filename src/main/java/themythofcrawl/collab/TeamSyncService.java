@@ -642,7 +642,7 @@ public final class TeamSyncService implements AutoCloseable {
                 }
             }
         }
-        lastStatus = "Thư mục chung: " + dir + " · " + activePeers().size() + " đồng đội"
+        lastStatus = "Thư mục chung: " + dir + " · " + activePeers().size() + " người khác"
                 + (applied > 0 ? " · vừa nhận " + applied + " cập nhật" : "");
         fireChanged();
     }
@@ -710,7 +710,7 @@ public final class TeamSyncService implements AutoCloseable {
             }
         }
         lastSeenSeq = Math.max(lastSeenSeq, newSeq);
-        lastStatus = "Đang đồng bộ (" + activePeers().size() + " đồng đội online)";
+        lastStatus = "Đang đồng bộ (" + activePeers().size() + " người online)";
         fireChanged();
     }
 

@@ -149,7 +149,7 @@ public final class SelfCheck {
         if (f.gatePending() > 0) {
             return new Item(GATE, Level.WARN, f.gatePending() + " request đang chờ duyệt; trình duyệt đợi tối đa "
                     + f.heldWaitMinutes() + " phút rồi JCrawl giữ request lại, không gửi.",
-                    "Mở Hàng chờ duyệt (Ctrl+K) và bấm Gửi tới site hoặc Hủy (Drop).");
+                    "Mở Hàng chờ duyệt (Ctrl+K) và bấm Gửi tới site hoặc Hủy.");
         }
         if (f.gateOn()) {
             return new Item(GATE, Level.OK, f.gateSentence(), "Chờ duyệt tối đa " + f.heldWaitMinutes() + " phút.");
@@ -219,7 +219,7 @@ public final class SelfCheck {
         for (Item i : items) {
             sb.append("- [").append(i.level().label).append("] ").append(i.area()).append(": ").append(i.message());
             if (!i.fix().isEmpty()) {
-                sb.append(" -> ").append(i.fix());
+                sb.append(". Cách sửa: ").append(i.fix());
             }
             sb.append('\n');
         }

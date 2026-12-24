@@ -62,7 +62,7 @@ final class RequestComposer {
                 e.actionEngine.harvest(rl[0], rl[1], built, resp, st, sourceApi != null ? sourceApi.gid() : -1);
             }
             e.log("Composer gửi [" + roleLabel + "] " + (rl != null ? rl[0] + " " + rl[1] : svc.hostLabel())
-                    + " -> HTTP " + (st != null ? st : "?") + " (" + elapsed + " ms, " + len + " B)",
+                    + ": HTTP " + (st != null ? st : "?") + " (" + elapsed + " ms, " + len + " B)",
                     sourceApi != null ? sourceApi.gid() : null);
             return new Engine.AdHocSendResult(roleLabel, svc, built, resp, st, len, elapsed, "");
         } catch (RuntimeException ex) {

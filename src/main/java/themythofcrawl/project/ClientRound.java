@@ -290,7 +290,7 @@ public final class ClientRound {
                 case IMAGE -> "Ảnh mới ở " + sheet + " (" + target + ")";
                 case NEW_ROW -> "Dòng mới ở " + sheet + ": " + after;
                 case DELETED_ROW -> "Khách hàng xóa dòng " + target + " ở " + sheet + " (bản gốc vẫn giữ)";
-                default -> sheet + " · " + column + ": \"" + before + "\" -> \"" + after + "\"";
+                default -> sheet + " · " + column + ": \"" + before + "\" thành \"" + after + "\"";
             };
         }
     }

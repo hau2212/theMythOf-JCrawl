@@ -25,7 +25,7 @@ public record BugMark(String id, Type type, Severity severity, Status status, St
         SSRF("SSRF", "API7 · SSRF", "Server gọi tới URL do người dùng đưa vào"),
         CONFIG("Cấu hình", "API8 · Misconfiguration", "CORS, header bảo mật, lỗi lộ stack trace, debug bật"),
         LEAK("Lộ thông tin", "Information disclosure", "Lộ email, số điện thoại, token, phiên bản... không cần thiết"),
-        OTHER("Khác", "—", "Lỗi khác");
+        OTHER("Khác", "-", "Lỗi khác");
 
         public final String label;
         public final String code;

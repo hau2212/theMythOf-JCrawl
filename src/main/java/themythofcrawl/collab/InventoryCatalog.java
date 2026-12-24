@@ -972,7 +972,7 @@ public final class InventoryCatalog {
         int[] w4 = {26, 14, 14, 14, 14, 16, 14};
         List<List<Object>> r4 = new ArrayList<>();
         r4.add(List.of(
-                "TỔNG TOÀN DỰ ÁN",
+                "Tổng toàn dự án",
                 Xlsx.StyledCell.of(totalDone, Xlsx.CellTone.DONE_GREEN),
                 Xlsx.StyledCell.of(totalInfo, Xlsx.CellTone.INFO_YELLOW),
                 Xlsx.StyledCell.of(totalOos, Xlsx.CellTone.OOS_GRAY),

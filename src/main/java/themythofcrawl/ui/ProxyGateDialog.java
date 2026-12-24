@@ -97,7 +97,7 @@ final class ProxyGateDialog {
         final JLabel getWarn = new JLabel(" ");
         JPanel extraPanel;
         // V_11.6: extra scope (GateScope)
-        final JCheckBox gsBurp = new JCheckBox("Trong Scope của Burp (Target -> Scope)");
+        final JCheckBox gsBurp = new JCheckBox("Trong Scope của Burp (Target > Scope)");
         final javax.swing.JTextArea gsHosts = new javax.swing.JTextArea(3, 26);
         final javax.swing.JTextArea gsExclude = new javax.swing.JTextArea(2, 26);
         final JTextField gsPaths = new JTextField(26);
@@ -166,7 +166,7 @@ final class ProxyGateDialog {
                 @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { changed(); }
                 @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { changed(); }
             });
-            add(step("Bước 1 — Chặn request nào?", scope));
+            add(step("Bước 1: Chặn request nào?", scope));
 
             // ---- step 1b (V_11.6): extra scope, all optional
             gsHosts.setToolTipText("Mỗi dòng 1 host: api.shop.vn · *.shop.vn (mọi subdomain + shop.vn) · shop.vn:8443 (đúng cổng)");
@@ -236,7 +236,7 @@ final class ProxyGateDialog {
             gsHosts.getDocument().addDocumentListener(dl);
             gsExclude.getDocument().addDocumentListener(dl);
             gsPaths.getDocument().addDocumentListener(dl);
-            add(step("Bước 1b — Phạm vi thêm (tùy chọn, để trống = như Bước 1)", extraScope));
+            add(step("Bước 1b: Phạm vi thêm (tùy chọn, để trống = như Bước 1)", extraScope));
 
             // ---- step 2: methods
             JPanel methods = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
@@ -252,7 +252,7 @@ final class ProxyGateDialog {
             step2.add(methods, BorderLayout.CENTER);
             step2.add(getWarn, BorderLayout.SOUTH);
             getWarn.setForeground(th.warning.text());
-            add(step("Bước 2 — Method nào?", step2));
+            add(step("Bước 2: Method nào?", step2));
 
             // ---- step 3: what to do
             ButtonGroup eg = new ButtonGroup();
@@ -272,7 +272,7 @@ final class ProxyGateDialog {
             JPanel effects = new JPanel(new BorderLayout(0, 4));
             effects.add(effectRadios, BorderLayout.NORTH);
             effects.add(effectCard, BorderLayout.CENTER);
-            add(step("Bước 3 — Làm gì với request bị chặn?", effects));
+            add(step("Bước 3: Làm gì với request bị chặn?", effects));
 
             // ---- apply row
             problem.setForeground(th.danger.text());
@@ -305,7 +305,7 @@ final class ProxyGateDialog {
             test.add(testResult, BorderLayout.CENTER);
             JPanel extra = new JPanel();
             extra.setLayout(new BoxLayout(extra, BoxLayout.Y_AXIS));
-            JPanel t1 = step("Thử với 1 request (không gửi gì, theo cấu hình đã ÁP DỤNG)", test);
+            JPanel t1 = step("Thử với 1 request (không gửi gì, theo cấu hình đã áp dụng)", test);
             JPanel t2 = step("Luật riêng khác đang bật (luật cụ thể thắng cổng chặn chung)", others);
             t1.setAlignmentX(Component.LEFT_ALIGNMENT);
             t2.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -448,7 +448,7 @@ final class ProxyGateDialog {
                     case HOST -> {
                         scopeDetail.add(Ui.muted("Host:"));
                         scopeDetail.add(hostBox);
-                        scopeDetail.add(Ui.muted("(cũng khớp subdomain, vd api.<host>)"));
+                        scopeDetail.add(Ui.muted("(cũng khớp subdomain, ví dụ api.<host>)"));
                     }
                     case HOST_PATH -> {
                         scopeDetail.add(Ui.muted("Host:"));
@@ -471,13 +471,13 @@ final class ProxyGateDialog {
             effectWhen.setText("Dùng khi: " + s.effect().when);
             getWarn.setText(s.methods().contains("GET")
                     ? "Đang chặn cả GET: trình duyệt sẽ đứng ở mọi lần tải trang / đọc dữ liệu khớp phạm vi."
-                    : "Không chặn GET (tải trang / đọc dữ liệu) — nên giữ như vậy.");
+                    : "Không chặn GET (tải trang / đọc dữ liệu). Nên giữ như vậy.");
             StringBuilder sb = new StringBuilder();
             int n = 0;
             for (ActionPolicy pol : engine.actionEngine().policyLedger().all()) {
                 if (pol.enabled() && !ProxyGate.ID.equals(pol.id()) && pol.stage().appliesToProxy()) {
                     if (n < 4) {
-                        sb.append(n == 0 ? "" : "   |   ").append(themythofcrawl.core.DataProtection.sentence(pol));
+                        sb.append(n == 0 ? "" : " | ").append(themythofcrawl.core.DataProtection.sentence(pol));
                     }
                     n++;
                 }

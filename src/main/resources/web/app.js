@@ -473,7 +473,7 @@
     }
     return [el('div', { class: 'page' },
       el('div', { class: 'head' }, el('div', { class: 't' }, el('h1', { text: 'Server' }),
-        el('div', { class: 'lead' }, d && d.ready ? ['Round ', el('b', { text: d.round }), ', ', d.address, '. ', d.status] : 'Chưa cấu hình server tracking. Cài trong Burp: Dự án > Server.'))),
+        el('div', { class: 'lead' }, d && d.ready ? ['Round ', el('b', { text: d.round }), ', ', d.address, '. ', d.status] : 'Chưa cấu hình server theo dõi. Cài trong Burp: Dự án > Server.'))),
       el('div', { class: 'kpis' },
         kpi(fmt(c.synced), 'Đã có', null), kpi(fmt(c.mismatch), 'Khác', 'Có trên server nhưng khác thông tin'),
         kpi(fmt(c.missing), 'Thiếu trên server', 'Chưa được tính', null, c.missing > 0), kpi(fmt(c.serverOnly), 'Chỉ trên server', 'Ở đây không có')),

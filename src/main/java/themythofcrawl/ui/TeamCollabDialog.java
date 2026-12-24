@@ -61,7 +61,7 @@ final class TeamCollabDialog {
 
     static void show(Component parent, Engine engine, int initialTab, Runnable onChanged) {
         Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
-        JDialog dlg = new JDialog(Ui.ownerWindow(owner), "Đồng bộ Nhóm · Google Sheets · Tag & Xung đột (V_5.0_beta)",
+        JDialog dlg = new JDialog(Ui.ownerWindow(owner), "Đồng bộ nhóm, Google Sheets, nhãn và xung đột",
                 JDialog.ModalityType.MODELESS);
         dlg.setLayout(new BorderLayout());
         dlg.add(buildPanel(dlg, engine, initialTab, onChanged, dlg::dispose), BorderLayout.CENTER);
@@ -81,15 +81,15 @@ final class TeamCollabDialog {
         JPanel root = new JPanel(new BorderLayout(0, Theme.SPACE_2));
         root.setBorder(BorderFactory.createEmptyBorder(0, 0, Theme.SPACE_2, 0));
         root.add(Ui.dialogHeader(
-                "Đồng đội, Google Sheets & xung đột",
-                "Cộng tác real-time giữa nhiều Extension (Host/Client) · Đồng bộ 2 chiều Google Sheets tô màu · Quản lý Tag & Git-style Conflict."),
+                "Nhóm, Google Sheets & xung đột",
+                "Nhiều máy cùng làm một lúc, đồng bộ 2 chiều với Google Sheets có tô màu, quản lý nhãn và xung đột."),
                 BorderLayout.NORTH);
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, Theme.SPACE_2));
-        tabs.addTab("Đồng đội", buildTeamTab(parent, engine, catalog, sync, onChanged));
+        tabs.addTab("Nhóm", buildTeamTab(parent, engine, catalog, sync, onChanged));
         tabs.addTab("2. Google Sheets Online", buildSheetsTab(parent, engine, gsheets, onChanged));
-        tabs.addTab("3. Tag tùy chỉnh", buildTagsTab(parent, engine, catalog, sync, onChanged));
+        tabs.addTab("3. Nhãn tùy chỉnh", buildTagsTab(parent, engine, catalog, sync, onChanged));
         tabs.addTab("4. Xung đột (" + catalog.conflictCount() + ")", buildConflictsTab(parent, engine, catalog, sync, onChanged));
 
         if (initialTab >= 0 && initialTab < tabs.getTabCount()) {
@@ -99,7 +99,7 @@ final class TeamCollabDialog {
 
         JPanel footer = new JPanel(new BorderLayout());
         footer.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_1, Theme.SPACE_3, 0, Theme.SPACE_3));
-        footer.add(Ui.muted("Mọi thay đổi trạng thái, Tag và kết quả chốt Conflict tự động đồng bộ sang đồng đội & Google Sheets."), BorderLayout.WEST);
+        footer.add(Ui.muted("Mọi thay đổi trạng thái, nhãn và kết quả chọn khi xung đột tự đồng bộ cho cả nhóm & Google Sheets."), BorderLayout.WEST);
         if (onClose != null) {
             footer.add(Ui.secondaryBtn("Đóng", null, onClose), BorderLayout.EAST);
         }
@@ -170,10 +170,10 @@ final class TeamCollabDialog {
         lanBox.setToolTipText("Mặc định phòng chỉ nghe 127.0.0.1. Mở cổng cho LAN có thể bị SOC/EDR coi là dịch vụ lạ. "
                 + "Cách an toàn hơn: dùng 'Đồng bộ qua thư mục chung' hoặc Google Sheets / Excel nhóm.");
         JButton startHostBtn = Ui.solidPrimary("Mở Phòng nhóm (Host)", t -> Icons.playTest(t.accent.onSolid(), 13), null);
-        JButton copyRoomBtn = Ui.secondaryBtn("Copy URL", Icons::copy, () -> Ui.copyToClipboard(shareUrlField.getText()));
+        JButton copyRoomBtn = Ui.secondaryBtn("Chép URL", Icons::copy, () -> Ui.copyToClipboard(shareUrlField.getText()));
         JButton stopBtn = Ui.dangerBtn("Dừng / Ngắt kết nối", t -> Icons.stop(t.danger.text()), null);
 
-        gc.gridy = 0; gc.gridx = 0; gc.gridwidth = 2; hostCard.add(Ui.bold("Cách 1 — Bạn làm Host (Mở phòng cho đồng đội vào)"), gc);
+        gc.gridy = 0; gc.gridx = 0; gc.gridwidth = 2; hostCard.add(Ui.bold("Cách 1: bạn làm Host (mở phòng cho nhóm vào)"), gc);
         gc.gridwidth = 1;
         gc.gridy = 1; gc.gridx = 0; hostCard.add(Ui.muted("Cổng (Port):"), gc);
         gc.gridx = 1; gc.weightx = 1; hostCard.add(portField, gc);
@@ -202,7 +202,7 @@ final class TeamCollabDialog {
         JTextField joinPassField = new JTextField(sync.passcode(), 14);
         JButton joinBtn = Ui.solidPrimary("Tham gia Phòng", t -> Icons.arrowRight(t.accent.onSolid()), null);
 
-        jc.gridy = 0; jc.gridx = 0; jc.gridwidth = 2; joinCard.add(Ui.bold("Cách 2 — Tham gia Phòng của đồng đội (Client)"), jc);
+        jc.gridy = 0; jc.gridx = 0; jc.gridwidth = 2; joinCard.add(Ui.bold("Cách 2: tham gia phòng của người khác (Client)"), jc);
         jc.gridwidth = 1;
         jc.gridy = 1; jc.gridx = 0; joinCard.add(Ui.muted("Room URL (LAN / Tunnel):"), jc);
         jc.gridx = 1; jc.weightx = 1; joinCard.add(joinUrlField, jc);
@@ -223,7 +223,7 @@ final class TeamCollabDialog {
         JTable peerTable = new ThemedTable(peerModel);
         Ui.style(peerTable);
         JScrollPane peerScroll = new JScrollPane(peerTable);
-        peerScroll.setBorder(BorderFactory.createTitledBorder("Đồng đội đang Online (Live Presence)"));
+        peerScroll.setBorder(BorderFactory.createTitledBorder("Người trong nhóm đang online"));
         peerScroll.setPreferredSize(new Dimension(400, 150));
 
         Runnable refreshTeam = () -> {
@@ -245,7 +245,7 @@ final class TeamCollabDialog {
                 int port = Integer.parseInt(portField.getText().trim());
                 if (lanBox.isSelected() && Ask.showConfirmDialog(Ui.ownerWindow(parent),
                         "Mở cổng " + port + " cho toàn mạng LAN?\n\n"
-                                + "Một dịch vụ lạ nghe kết nối từ trong Burp + đồng đội hỏi dữ liệu liên tục\n"
+                                + "Một dịch vụ lạ nghe kết nối từ trong Burp + máy khác hỏi dữ liệu liên tục\n"
                                 + "có thể bị SOC / EDR đánh giá là bất thường (giống beaconing).\n"
                                 + "Chỉ làm khi đã được bộ phận an ninh cho phép.",
                         "Cảnh báo mở cổng LAN", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE)
@@ -292,7 +292,7 @@ final class TeamCollabDialog {
         });
         JButton startFolder = Ui.solidPrimary("Đồng bộ qua thư mục này", t -> Icons.playTest(t.accent.onSolid(), 13), null);
         JButton readNow = Ui.secondaryBtn("Đọc ngay", t -> Icons.refresh(t.fg, 13), null);
-        folderCard.add(Ui.bold("Cách 0 (khuyến nghị, an toàn với SOC) — Thư mục chung OneDrive / SharePoint / Google Drive / ổ mạng"),
+        folderCard.add(Ui.bold("Cách 0 (nên dùng, an toàn với SOC): thư mục chung OneDrive / SharePoint / Google Drive / ổ mạng"),
                 BorderLayout.NORTH);
         folderCard.add(Ui.flow(FlowLayout.LEFT, Ui.muted("Thư mục:"), folderField, pickFolder, startFolder, readNow),
                 BorderLayout.CENTER);
@@ -334,7 +334,7 @@ final class TeamCollabDialog {
                 Ask.showMessageDialog(Ui.ownerWindow(parent), "Xuất lỗi: " + ex.getMessage(), "Excel nhóm", JOptionPane.ERROR_MESSAGE);
             }
         });
-        JButton mergeWb = Ui.secondaryBtn("Gộp Excel của đồng đội...", t -> Icons.dup(t.fg, 13), () -> {
+        JButton mergeWb = Ui.secondaryBtn("Gộp Excel của người khác...", t -> Icons.dup(t.fg, 13), () -> {
             javax.swing.JFileChooser fc = Ask.fileChooser();
             fc.setMultiSelectionEnabled(true);
             fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Excel nhóm (.xlsx)", "xlsx"));
@@ -353,8 +353,8 @@ final class TeamCollabDialog {
                 Ask.showMessageDialog(Ui.ownerWindow(parent), "Gộp lỗi: " + ex.getMessage(), "Excel nhóm", JOptionPane.ERROR_MESSAGE);
             }
         });
-        JPanel wbRow = Ui.flow(FlowLayout.LEFT, Ui.bold("Cách B — Excel nhóm (không cần mạng):"), exportWb, mergeWb,
-                Ui.muted("Mỗi người xuất 1 file, một người gộp lại: trạng thái, người tìm, tag, ghi chú, xung đột."));
+        JPanel wbRow = Ui.flow(FlowLayout.LEFT, Ui.bold("Cách B: Excel nhóm (không cần mạng):"), exportWb, mergeWb,
+                Ui.muted("Mỗi người xuất 1 file, một người gộp lại: trạng thái, người tìm, nhãn, ghi chú, xung đột."));
         JPanel folderAndWb = new JPanel(new BorderLayout(0, 4));
         folderAndWb.setOpaque(false);
         folderAndWb.add(folderCard, BorderLayout.NORTH);
@@ -400,9 +400,9 @@ final class TeamCollabDialog {
         JButton saveBtn = Ui.solidPrimary("Lưu cấu hình", t -> Icons.save(t.accent.onSolid()), null);
         JButton pushBtn = Ui.tonalBtn("Đẩy lên Sheet ngay (Kèm tô màu)", t -> Icons.upload(t.success.text()), t -> t.success);
         JButton pullBtn = Ui.secondaryBtn("Kéo từ Sheet về", Icons::download, null);
-        JButton copyScriptBtn = Ui.secondaryBtn("Copy mã Google Apps Script", Icons::copy, () -> {
+        JButton copyScriptBtn = Ui.secondaryBtn("Chép mã Google Apps Script", Icons::copy, () -> {
             Ui.copyToClipboard(GoogleSheetsBridge.APPS_SCRIPT_TEMPLATE);
-            stLbl.setText("Đã copy mã Apps Script! Dán vào Google Sheet -> Tiện ích mở rộng -> Apps Script -> Deploy Web App.");
+            stLbl.setText("Đã chép mã Apps Script. Dán vào Google Sheet > Tiện ích mở rộng > Apps Script > Deploy Web App.");
         });
 
         saveBtn.addActionListener(Ui.safe(e -> {
@@ -459,7 +459,7 @@ final class TeamCollabDialog {
         scriptPreview.setFont(th.monoSmallFont);
         scriptPreview.setCaretPosition(0);
         JScrollPane sc = new JScrollPane(scriptPreview);
-        sc.setBorder(BorderFactory.createTitledBorder("Mã Google Apps Script mẫu (Cài đặt 1 lần trong 60 giây — tự tô màu Xanh/Vàng/Đỏ/Xám)"));
+        sc.setBorder(BorderFactory.createTitledBorder("Mã Google Apps Script mẫu (cài 1 lần trong 60 giây, tự tô màu xanh / vàng / đỏ / xám)"));
         p.add(sc, BorderLayout.CENTER);
         return p;
     }
@@ -482,7 +482,7 @@ final class TeamCollabDialog {
 
         JTextField newTagField = new JTextField(22);
         newTagField.putClientProperty("JTextField.placeholderText", "VD: IDOR-Confirmed, Payment, NeedDevCheck...");
-        JButton addBtn = Ui.solidPrimary("+ Tạo Tag mới", t -> Icons.plus(t.accent.onSolid()), () -> {
+        JButton addBtn = Ui.solidPrimary("Tạo nhãn mới", t -> Icons.plus(t.accent.onSolid()), () -> {
             String t = newTagField.getText().trim();
             if (!t.isEmpty() && catalog.addCustomTag(t)) {
                 engine.saveCollabPrefs();
@@ -494,10 +494,10 @@ final class TeamCollabDialog {
         });
         JList<String> tagList = new JList<>(listModel);
         tagList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        JButton delBtn = Ui.dangerBtn("Xóa Tag chọn", t -> Icons.trash(t.danger.text()), () -> {
+        JButton delBtn = Ui.dangerBtn("Xóa nhãn đang chọn", t -> Icons.trash(t.danger.text()), () -> {
             String sel = tagList.getSelectedValue();
             if (sel == null) {
-                Ui.hint(tagList, "Chọn 1 tag trong danh sách trước");
+                Ui.hint(tagList, "Chọn 1 nhãn trong danh sách trước");
             } else if (catalog.removeCustomTag(sel)) {
                 engine.saveCollabPrefs();
                 reload.run();
@@ -505,9 +505,9 @@ final class TeamCollabDialog {
             }
         });
 
-        p.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Tên Tag mới:"), newTagField, addBtn, delBtn), BorderLayout.NORTH);
+        p.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Tên nhãn mới:"), newTagField, addBtn, delBtn), BorderLayout.NORTH);
         JScrollPane sc = new JScrollPane(tagList);
-        sc.setBorder(BorderFactory.createTitledBorder("Danh sách Tag hiện có (Tự đồng bộ giữa các thành viên & xuất vào cột Tags của Excel)"));
+        sc.setBorder(BorderFactory.createTitledBorder("Danh sách nhãn hiện có (tự đồng bộ giữa các thành viên & xuất vào cột Tags của Excel)"));
         p.add(sc, BorderLayout.CENTER);
         return p;
     }
@@ -521,7 +521,7 @@ final class TeamCollabDialog {
         p.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2));
 
         DefaultTableModel tm = new DefaultTableModel(
-                new String[] {"Method", "Host", "Path Template", "Bản của tôi", "Bản đồng đội"}, 0) {
+                new String[] {"Method", "Host", "Path Template", "Bản của tôi", "Bản người kia"}, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         JTable tbl = new ThemedTable(tm);
@@ -565,16 +565,16 @@ final class TeamCollabDialog {
                 return;
             }
             ConflictRecord cr = displayed.get(r);
-            localArea.setText("Thành viên : " + cr.localSide().member() + "\n"
-                    + "Trạng thái : " + cr.localSide().status().shortLabel + " (HTTP " + cr.localSide().httpStatus() + ")\n"
-                    + "Nhánh UI   : " + cr.localSide().branch() + "\n"
-                    + "Tags       : " + String.join(", ", cr.localSide().tags()) + "\n"
-                    + "Ghi chú    : " + cr.localSide().note());
-            remoteArea.setText("Thành viên : " + cr.remoteSide().member() + "\n"
-                    + "Trạng thái : " + cr.remoteSide().status().shortLabel + " (HTTP " + cr.remoteSide().httpStatus() + ")\n"
-                    + "Nhánh UI   : " + cr.remoteSide().branch() + "\n"
-                    + "Tags       : " + String.join(", ", cr.remoteSide().tags()) + "\n"
-                    + "Ghi chú    : " + cr.remoteSide().note());
+            localArea.setText("Thành viên: " + cr.localSide().member() + "\n"
+                    + "Trạng thái: " + cr.localSide().status().shortLabel + " (HTTP " + cr.localSide().httpStatus() + ")\n"
+                    + "Nhánh UI: " + cr.localSide().branch() + "\n"
+                    + "Nhãn: " + String.join(", ", cr.localSide().tags()) + "\n"
+                    + "Ghi chú: " + cr.localSide().note());
+            remoteArea.setText("Thành viên: " + cr.remoteSide().member() + "\n"
+                    + "Trạng thái: " + cr.remoteSide().status().shortLabel + " (HTTP " + cr.remoteSide().httpStatus() + ")\n"
+                    + "Nhánh UI: " + cr.remoteSide().branch() + "\n"
+                    + "Nhãn: " + String.join(", ", cr.remoteSide().tags()) + "\n"
+                    + "Ghi chú: " + cr.remoteSide().note());
             suggestLbl.setText(cr.autoSuggestion());
         });
 
@@ -595,7 +595,7 @@ final class TeamCollabDialog {
         JScrollPane ls = new JScrollPane(localArea);
         ls.setBorder(BorderFactory.createTitledBorder("Bản của tôi (Local)"));
         JScrollPane rs = new JScrollPane(remoteArea);
-        rs.setBorder(BorderFactory.createTitledBorder("Bản của đồng đội (Remote)"));
+        rs.setBorder(BorderFactory.createTitledBorder("Bản của người kia"));
         diffGrid.add(ls);
         diffGrid.add(rs);
 
@@ -604,7 +604,7 @@ final class TeamCollabDialog {
         actionBar.add(suggestLbl, BorderLayout.NORTH);
         actionBar.add(Ui.flow(FlowLayout.RIGHT,
                 Ui.secondaryBtn("Giữ bản tôi", null, () -> resolve.accept(ConflictRecord.Resolution.KEEP_LOCAL)),
-                Ui.secondaryBtn("Giữ bản đồng đội", null, () -> resolve.accept(ConflictRecord.Resolution.KEEP_REMOTE)),
+                Ui.secondaryBtn("Giữ bản người kia", null, () -> resolve.accept(ConflictRecord.Resolution.KEEP_REMOTE)),
                 Ui.solidPrimary("Gộp cả hai (Done A, B)", t -> Icons.check(t.accent.onSolid()),
                         () -> resolve.accept(ConflictRecord.Resolution.MERGE_BOTH)),
                 Ui.secondaryBtn("Giữ cả 2 biến thể", null, () -> resolve.accept(ConflictRecord.Resolution.KEEP_BOTH_VARIANTS))),

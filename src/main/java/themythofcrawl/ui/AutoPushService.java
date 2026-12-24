@@ -105,7 +105,7 @@ final class AutoPushService {
             return;
         }
         if (!ready()) {
-            ui.engine.log("Đẩy luôn bản vừa gửi tới site theo dõi: CHƯA cấu hình Elastic / round, bỏ qua.", null);
+            ui.engine.log("Đẩy luôn bản vừa gửi: chưa cấu hình Elastic / round nên bỏ qua.", null);
             return;
         }
         pushNow(List.of(new LoggerExportDialog.Row(m.service(), m.request(), m.response(), atMs, atMs, "EXTENSIONS",
@@ -135,9 +135,9 @@ final class AutoPushService {
         if (was && !s.enabled()) {
             int dropped = exec.getQueue().size();
             exec.getQueue().clear();
-            ui.engine.log("Tự đẩy lên server: TẮT" + (dropped > 0 ? " (bỏ " + dropped + " request đang chờ trong hàng đợi)" : ""), null);
+            ui.engine.log("Tự đẩy lên server: tắt" + (dropped > 0 ? " (bỏ " + dropped + " request đang chờ trong hàng đợi)" : ""), null);
         } else if (!was && s.enabled()) {
-            ui.engine.log("Tự đẩy lên server: BẬT (round " + ui.tracking.config().round() + ")", null);
+            ui.engine.log("Tự đẩy lên server: bật (round " + ui.tracking.config().round() + ")", null);
         }
         fire();
     }
@@ -190,7 +190,7 @@ final class AutoPushService {
             return "Tự đẩy: tắt";
         }
         return "Tự đẩy: bật · đã đẩy " + pushed.get() + " · chờ quyết định " + pending.size() + (failed.get() > 0 ? " · lỗi " + failed.get() : "")
-                + (ready() ? "" : " · CHƯA cấu hình Elastic");
+                + (ready() ? "" : " · chưa cấu hình Elastic");
     }
 
     // ------------------------------------------------------------------ the tap (Proxy thread: just queue)
@@ -338,7 +338,7 @@ final class AutoPushService {
                 now.rows.add(rowKey(t));
             }
             pushed.incrementAndGet();
-            String line = "Đã đẩy lên server (round " + idx + ", không gửi lại): " + method + " " + pq + " -> "
+            String line = "Đã đẩy lên server (round " + idx + ", không gửi lại): " + method + " " + pq + ": "
                     + (HttpBytes.statusCode(resp) == null ? "?" : HttpBytes.statusCode(resp)) + " · " + why;
             ui.engine.log(line, null);
             ActivityLog.add(ActivityLog.Kind.ENGINE, line, "");
@@ -347,7 +347,7 @@ final class AutoPushService {
         }
         last = r;
         failed.incrementAndGet();
-        ui.engine.log("Tự đẩy: KHÔNG đẩy được " + method + " " + pq + ": " + (r == null ? "?" : r.error()), null);
+        ui.engine.log("Tự đẩy: không đẩy được " + method + " " + pq + ": " + (r == null ? "?" : r.error()), null);
         fire();
         return false;
     }
@@ -372,7 +372,7 @@ final class AutoPushService {
                 if (neverThisApi) {
                     remember(PREF_NEVER, p.apiKey());
                 }
-                ui.engine.log("Tự đẩy: bạn chọn KHÔNG đẩy " + p.method() + " " + p.path(), null);
+                ui.engine.log("Tự đẩy: bạn chọn không đẩy " + p.method() + " " + p.path(), null);
             }
         }
         fire();

@@ -248,7 +248,7 @@ final class NodeEditorDialog {
 
         d.setLayout(new BorderLayout());
         d.add(Ui.dialogHeader("Thêm phần tử vào nhánh: " + base,
-                "Chọn nhanh loại có sẵn hoặc tự tùy chỉnh Icon (42 vector / Chữ viết tắt / Ảnh PNG) & Màu Hex — hỗ trợ nhập nhiều cấp ngăn bởi '>'"),
+                "Chọn nhanh loại có sẵn hoặc tự tùy chỉnh Icon (42 vector / Chữ viết tắt / Ảnh PNG) & Màu Hex, hỗ trợ nhập nhiều cấp ngăn bởi '>'"),
                 BorderLayout.NORTH);
         d.add(body, BorderLayout.CENTER);
         d.add(footer, BorderLayout.SOUTH);
@@ -519,7 +519,7 @@ final class NodeEditorDialog {
             applyTheme();
             Theme.Token tok = Icons.tokenForNodeType(t, nt);
             treeRowLbl.setIcon(Icons.nodeIcon(nt, t, 15));
-            treeRowLbl.setText(" " + leafName + "   (0 API)");
+            treeRowLbl.setText(" " + leafName + " (0 API)");
 
             crumbLbl.setIcon(Icons.nodeIcon(nt, t, 14));
             crumbLbl.setText(" " + leafName);

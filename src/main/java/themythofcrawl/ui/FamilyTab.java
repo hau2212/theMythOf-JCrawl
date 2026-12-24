@@ -56,7 +56,7 @@ final class FamilyTab {
         bar.add(Ui.flow(FlowLayout.LEFT,
                 Ui.accent("Tài khoản tiếp theo...", t -> Icons.plus(t.accent.onSolid()), t -> t.accent, this::createChild),
                 switchBtn, onlyDiff), BorderLayout.WEST);
-        bar.add(Ui.flow(FlowLayout.RIGHT, Ui.button("Làm mới", Icons::refresh, "Đọc lại mọi workspace của họ", this::reload),
+        bar.add(Ui.flow(FlowLayout.RIGHT, Ui.button("Tải lại", Icons::refresh, "Đọc lại mọi workspace của họ", this::reload),
                 Ui.button("Xuất báo cáo tổng hợp...", t -> Icons.excel(t.fg, 13),
                         "Tổng quan, ma trận tài khoản, API từng tài khoản, Q&A có ảnh (.xlsx)", this::export)), BorderLayout.EAST);
         JPanel north = new JPanel(new BorderLayout(0, 2));
@@ -64,7 +64,7 @@ final class FamilyTab {
         north.add(info, BorderLayout.SOUTH);
         panel.add(north, BorderLayout.NORTH);
         panel.add(MainPanel.scroll(table), BorderLayout.CENTER);
-        panel.add(Ui.muted("Cách dùng: crawl tài khoản cao nhất trước -> Tài khoản tiếp theo... -> workspace mới cùng cây nhánh và"
+        panel.add(Ui.muted("Cách dùng: crawl tài khoản cao nhất trước, bấm Tài khoản tiếp theo..., JCrawl mở workspace mới cùng cây nhánh và"
                 + " file Excel, Cây chỉ chứa API của tài khoản đó; chip 'Có ở <tài khoản trên>' / 'Mới' cho biết so với tài khoản trên."),
                 BorderLayout.SOUTH);
     }
@@ -131,7 +131,7 @@ final class FamilyTab {
         if (cfg != null) {
             for (themythofcrawl.project.ProjectConfig.Account a : cfg.activeAccounts()) {
                 if (!local.contains(a.letter())) {
-                    pick.addItem(a.display() + (a.aliases().isEmpty() ? "" : "  (còn gọi: " + String.join(", ", a.aliases()) + ")"));
+                    pick.addItem(a.display() + (a.aliases().isEmpty() ? "" : " (còn gọi: " + String.join(", ", a.aliases()) + ")"));
                     letters.add(a.letter());
                 }
             }
@@ -155,7 +155,7 @@ final class FamilyTab {
         } else {
             String n = name.getText().trim();
             if (n.isEmpty()) {
-                n = ui.ask("Tên tài khoản web mới (vd user, staff, guest):", "user");
+                n = ui.ask("Tên tài khoản web mới (ví dụ user, staff, guest):", "user");
                 if (n == null || n.isBlank()) {
                     return;
                 }
@@ -211,7 +211,7 @@ final class FamilyTab {
         JPopupMenu m = new JPopupMenu();
         for (Workspaces.Info i : Workspaces.family(current())) {
             boolean me = i.dir().toAbsolutePath().normalize().equals(current().toAbsolutePath().normalize());
-            m.add(Ui.item(FamilyReport.accountOf(i) + (me ? "  (đang mở)" : "") + "  ·  " + i.apis() + " API", Icons::folder, !me,
+            m.add(Ui.item(FamilyReport.accountOf(i) + (me ? " (đang mở)" : "") + " · " + i.apis() + " API", Icons::folder, !me,
                     () -> ui.openWorkspaceFromFamily(ui.workspaces.open(i.dir()))));
         }
         return m;

@@ -45,7 +45,7 @@ final class TrackingService implements Engine.TrackingGuard {
     private volatile List<ServerItem> items = List.of();
     private volatile Reconcile.Result result;
     private volatile List<RoundStore.Change> changes = List.of();
-    private volatile String status = "Chưa cấu hình server tracking";
+    private volatile String status = "Chưa cấu hình server theo dõi";
     private volatile boolean error;
     private volatile long fetchedAt;
     /** V_16.13 (V6): whether {@link #items} know their note and owner. */
@@ -137,7 +137,7 @@ final class TrackingService implements Engine.TrackingGuard {
                 notesKnown = true;
                 confirmations.clear();
                 guard.forget();
-                status = c.ready() ? "Round " + c.round() + ": chưa lấy" : "Chưa cấu hình server tracking";
+                status = c.ready() ? "Round " + c.round() + ": chưa lấy" : "Chưa cấu hình server theo dõi";
             }
         }
         c.save(prefs(), projectPrefs());
@@ -288,7 +288,7 @@ final class TrackingService implements Engine.TrackingGuard {
                 if (!r.ok()) {
                     status = r.error();
                     error = true;
-                    ui.engine.log("Server tracking: " + r.error() + " (token " + TokenStore.mask(tokens.get()) + ")", null);
+                    ui.engine.log("Server theo dõi: " + r.error() + " (token " + TokenStore.mask(tokens.get()) + ")", null);
                     fire();
                     return;
                 }
@@ -313,7 +313,7 @@ final class TrackingService implements Engine.TrackingGuard {
                     status = "Round " + c.round() + ": " + r.items().size() + " API · lấy lúc " + themythofcrawl.project.ProjectStore.time(fetchedAt)
                             + (r.rejectedOtherRound() > 0 ? " · đã loại " + r.rejectedOtherRound() + " dòng của round khác" : "");
                 }
-                ActivityLog.add(ActivityLog.Kind.ENGINE, "Server tracking: " + status, "");
+                ActivityLog.add(ActivityLog.Kind.ENGINE, "Server theo dõi: " + status, "");
                 fire();
             } catch (RuntimeException e) {
                 status = "Lỗi: " + e.getMessage();
@@ -352,7 +352,7 @@ final class TrackingService implements Engine.TrackingGuard {
         List<String> on = new java.util.ArrayList<>();
         List<String> zero = new java.util.ArrayList<>();
         m.forEach((k, v) -> (v > 0 ? on : zero).add(k + " " + v));
-        return String.join(" · ", on) + (zero.isEmpty() ? "" : "  (0: " + String.join(", ", zero.stream()
+        return String.join(" · ", on) + (zero.isEmpty() ? "" : " (0: " + String.join(", ", zero.stream()
                 .map(z -> z.substring(0, z.lastIndexOf(' '))).toList()) + ")");
     }
 
@@ -420,7 +420,7 @@ final class TrackingService implements Engine.TrackingGuard {
             }
             for (String k : fields.keySet()) {
                 if (!field(now, k).equals(field(shown, k))) {
-                    return "Dòng này vừa bị đổi trên server (" + k + ": \"" + field(shown, k) + "\" -> \"" + field(now, k)
+                    return "Dòng này vừa bị đổi trên server (" + k + ": \"" + field(shown, k) + "\" thành \"" + field(now, k)
                             + "\"). Lấy lại round rồi thử lại.";
                 }
             }
@@ -433,7 +433,7 @@ final class TrackingService implements Engine.TrackingGuard {
             }
             TrackingClient.Update u = client.update(c, tokens.get(), shown.id(), fields);
             if (!u.ok()) {
-                ui.engine.log("Server tracking: không sửa được " + shown.method() + " " + shown.pathWithQuery() + ": " + u.error(), null);
+                ui.engine.log("Server theo dõi: không sửa được " + shown.method() + " " + shown.pathWithQuery() + ": " + u.error(), null);
                 return u.error();
             }
             if (undoing != null) {
@@ -445,8 +445,8 @@ final class TrackingService implements Engine.TrackingGuard {
                 }
             }
             StringBuilder sb = new StringBuilder();
-            fields.forEach((k, v) -> sb.append(k).append(": \"").append(before.get(k)).append("\" -> \"").append(v).append("\"  "));
-            String line = "Server tracking " + (undoing != null ? "(hoàn tác) " : "") + "round " + c.round() + ": " + shown.method() + " "
+            fields.forEach((k, v) -> sb.append(k).append(": \"").append(before.get(k)).append("\" thành \"").append(v).append("\"  "));
+            String line = "Server theo dõi " + (undoing != null ? "(hoàn tác) " : "") + "round " + c.round() + ": " + shown.method() + " "
                     + shown.pathWithQuery() + " · " + sb.toString().trim();
             ui.engine.log(line, null);
             ActivityLog.add(ActivityLog.Kind.ENGINE, line, "");
@@ -496,11 +496,11 @@ final class TrackingService implements Engine.TrackingGuard {
         }
         String warn = "";
         if (!overlap) {
-            warn += "\n\nCẢNH BÁO: không host nào của round trùng với host JCrawl đã bắt. Có thể là round của dự án khác.";
+            warn += "\n\nCảnh báo: không host nào của round trùng với host JCrawl đã bắt. Có thể là round của dự án khác.";
         }
         if (!Text.blank(c.myServerUser()) && r.items().size() > 20
                 && r.items().stream().noneMatch(i -> i.user().equalsIgnoreCase(c.myServerUser()))) {
-            warn += "\n\nCẢNH BÁO: round có " + r.items().size() + " API nhưng không có API nào của bạn (" + c.myServerUser() + ").";
+            warn += "\n\nCảnh báo: round có " + r.items().size() + " API nhưng không có API nào của bạn (" + c.myServerUser() + ").";
         }
         if (r.rejectedOtherRound() > 0) {
             warn += "\n\nĐã loại " + r.rejectedOtherRound() + " dòng ghi round khác.";
@@ -562,7 +562,7 @@ final class TrackingService implements Engine.TrackingGuard {
         }
         for (RoundGuard.Pending p : ch.missing()) {
             confirmations.put(p.urlKey(), "chưa thấy trên server");
-            ui.engine.log("CHƯA thấy trên server sau " + (cfg.loggerDelaySec() + 15) + " giây: " + p.label()
+            ui.engine.log("Chưa thấy trên server sau " + (cfg.loggerDelaySec() + 15) + " giây: " + p.label()
                     + " (Logger++ có ghi tool Extensions không? Ô Index có đúng round " + cfg.round()
                     + "? Bộ lọc Elastic có loại request này không?)", null);
             SwingUtilities.invokeLater(() -> ui.flash("Chưa thấy trên server: " + p.label() + " - xem tab Server"));

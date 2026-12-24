@@ -492,15 +492,15 @@ public final class BranchTree {
         String badge = excelBadge(g);
         String dup = dupBadge(g);
         String summary = Audit.summary(g);
-        String text = Text.apiLabel(g.gid()) + (dup.isEmpty() ? "" : " " + dup) + "   ·   " + g.method() + " "
-                + (badge.isEmpty() ? "" : badge + " ") + Text.shortPath(g.shownPath(), 48) + "   ·   " + rolesLabel(g);
+        String text = Text.apiLabel(g.gid()) + (dup.isEmpty() ? "" : " " + dup) + " · " + g.method() + " "
+                + (badge.isEmpty() ? "" : badge + " ") + Text.shortPath(g.shownPath(), 48) + " · " + rolesLabel(g);
         if (g.pending()) {
-            text = text + "   ·   " + Icons.stripLeadingSymbol(Decisions.pendingLabel(g));
+            text = text + " · " + Icons.stripLeadingSymbol(Decisions.pendingLabel(g));
         }
         if (summary != null && !summary.startsWith("Tài khoản crawl")) {
-            text += "   ·   " + summary;
+            text += " · " + summary;
         } else if (summary != null && g.results().isEmpty() && summary.contains("(")) {
-            text += "   ·   " + summary.substring(summary.indexOf('('));
+            text += " · " + summary.substring(summary.indexOf('('));
         }
         return text;
     }
@@ -508,7 +508,7 @@ public final class BranchTree {
     public static String resultLabel(ApiGroup g, RoleResult r) {
         Object st = r.status() != null ? r.status() : r.state();
         String len = r.length() != null ? r.length() + " B" : "-";
-        return r.roleName() + "   ·   " + st + "   ·   " + len + "   ·   " + Audit.badge(g, r);
+        return r.roleName() + " · " + st + " · " + len + " · " + Audit.badge(g, r);
     }
 
     private boolean matchesFocus(String branchPath) {
@@ -1080,8 +1080,8 @@ public final class BranchTree {
     private void fillMissing(Node n, Map<Object, Node> nodes) {
         n.removeAllChildren();
         for (themythofcrawl.project.ProjectData.Row r : (List<themythofcrawl.project.ProjectData.Row>) n.payload) {
-            String label = r.fromServer() ? r.method + " " + Text.shortPath(r.path, 70) + "   ·   " + r.note
-                    : (r.stt.isEmpty() ? "" : r.stt + ". ") + r.method + " " + Text.shortPath(r.path, 60) + "   ·   chưa gọi";
+            String label = r.fromServer() ? r.method + " " + Text.shortPath(r.path, 70) + " · " + r.note
+                    : (r.stt.isEmpty() ? "" : r.stt + ". ") + r.method + " " + Text.shortPath(r.path, 60) + " · chưa gọi";
             Node c = new Node(Node.Kind.MISSING, r, label, AuditLevel.NONE, "MI" + r.id, 0);
             n.add(c);
             if (nodes != null) {
@@ -1097,9 +1097,9 @@ public final class BranchTree {
         List<PlacementBook.Record> recs = new ArrayList<>((List<PlacementBook.Record>) n.payload);
         recs.sort(Comparator.comparing((PlacementBook.Record r) -> Text.nz(r.path)).thenComparing(r -> Text.nz(r.method)));
         for (PlacementBook.Record r : recs) {
-            String label = r.method + " " + Text.shortPath(Text.nz(r.path), 60) + "   ·   xóa " + r.deleted
-                    + " lần (lần cuối " + (r.deletedAt == null ? "-" : r.deletedAt) + ")   ·   gặp " + r.seen + " lần"
-                    + (r.lastFoundAt != null ? "   ·   lần cuối gặp tại " + r.lastFoundAt : "");
+            String label = r.method + " " + Text.shortPath(Text.nz(r.path), 60) + " · xóa " + r.deleted
+                    + " lần (lần cuối " + (r.deletedAt == null ? "-" : r.deletedAt) + ") · gặp " + r.seen + " lần"
+                    + (r.lastFoundAt != null ? " · lần cuối gặp tại " + r.lastFoundAt : "");
             Node c = new Node(Node.Kind.GHOST, r, label, AuditLevel.NONE, "GHO" + r.key, 0);
             n.add(c);
             if (nodes != null) {
@@ -1116,10 +1116,10 @@ public final class BranchTree {
         List<Node> kids = new ArrayList<>();
         if (h != null) {
             kids.add(new Node(Node.Kind.PLACE, new Object[] {g, h.old(), "old"}, "Vị trí cũ (giữ chỗ): " + h.old()
-                    + "   ·   đang đặt ở đây" + (h.oldMissing() ? " · nhánh cũ đã bị xóa nên được tạo lại" : ""),
+                    + " · đang đặt ở đây" + (h.oldMissing() ? " · nhánh cũ đã bị xóa nên được tạo lại" : ""),
                     AuditLevel.NONE, "P" + g.gid() + "old", 0));
             kids.add(new Node(Node.Kind.PLACE, new Object[] {g, h.found(), "found"}, "Vừa gặp tại: " + h.found()
-                    + "   ·   chuột phải để chuyển sang đây", AuditLevel.NONE, "P" + g.gid() + "found", 0));
+                    + " · chuột phải để chuyển sang đây", AuditLevel.NONE, "P" + g.gid() + "found", 0));
         }
         kids.add(new Node(Node.Kind.ORIG, new Object[] {g, g.origResult()}, resultLabel(g, g.origResult()),
                 Audit.level(g, g.origResult()), "O" + g.gid(), 0));

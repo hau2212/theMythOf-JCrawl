@@ -295,7 +295,7 @@ public final class TrackingClient {
             return new Result(List.of(), 0, 0, "Chưa cấu hình địa chỉ server hoặc round", 0);
         }
         if (!cfg.baseUrl().toLowerCase(java.util.Locale.ROOT).startsWith("https://")) {
-            return new Result(List.of(), 0, 0, "Chỉ dùng HTTPS cho server tracking", 0);
+            return new Result(List.of(), 0, 0, "Chỉ dùng HTTPS cho server theo dõi", 0);
         }
         String host = cfg.host();
         String headerValue = Text.blank(token) ? "" : cfg.headerValue().replace("{token}", token.trim());
@@ -321,7 +321,7 @@ public final class TrackingClient {
                 return new Result(out, rejected, total, "Không kết nối được server: " + Text.nz(e.getMessage()), 0);
             }
             if (p.status() >= 300 && p.status() < 400) {
-                return new Result(out, rejected, total, "Server chuyển hướng (" + p.status() + " -> " + p.location()
+                return new Result(out, rejected, total, "Server chuyển hướng (" + p.status() + " tới " + p.location()
                         + "): không đi theo để giữ an toàn token. Kiểm tra lại địa chỉ server", p.status());
             }
             if (p.status() == 401 || p.status() == 403) {
@@ -402,7 +402,7 @@ public final class TrackingClient {
         sb.append("\nHost: ");
         hosts.forEach((k, v) -> sb.append(k).append(" (").append(v).append(")  "));
         if (!first.isEmpty()) {
-            sb.append("\nThời gian: ").append(first).append(" -> ").append(last);
+            sb.append("\nThời gian: ").append(first).append(" tới ").append(last);
         }
         if (!Text.blank(me)) {
             sb.append("\nAPI của bạn (").append(me).append("): ").append(users.getOrDefault(me, 0));

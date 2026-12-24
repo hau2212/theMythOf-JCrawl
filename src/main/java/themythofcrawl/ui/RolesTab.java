@@ -188,7 +188,7 @@ final class RolesTab {
 
         JButton[] moreRef = new JButton[1];
         JButton more = Ui.dropdown("Thao tác", t -> Icons.withChevron(Icons.gear(t.fg), t.fg),
-                "Quản lý vai trò, Ping Session, So sánh 2 vai trò, Bật/Tắt phạm vi, Import/Export",
+                "Quản lý vai trò, kiểm tra phiên đăng nhập, so sánh 2 vai trò, bật / tắt phạm vi, nhập / xuất",
                 () -> roleMenu(false).show(moreRef[0], 0, moreRef[0].getHeight()));
         moreRef[0] = more;
         JButton pingBtn = Ui.secondaryBtn("Kiểm tra phiên", t -> Icons.bolt(t.info.text()), this::pingRolesDialog);
@@ -241,7 +241,7 @@ final class RolesTab {
                                                           boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value instanceof RuleMode m) {
-                    setText(m.label() + "  ·  " + m.hint);
+                    setText(m.label() + " · " + m.hint);
                 }
                 return this;
             }
@@ -850,7 +850,7 @@ final class RolesTab {
             engine.saveRoles();
             reload();
             MainPanel.selectRow(table, editing + 1);
-            ui.flash("Đã lưu vai trò " + n + " [" + chosenTier.badge + "] (" + clean.size() + " rule)");
+            ui.flash("Đã lưu vai trò " + n + " [" + chosenTier.badge + "] (" + clean.size() + " luật)");
         }
         dirty.setIcon(Icons.themed(t -> Icons.check(t.success.text(), 12)));
         dirty.setText("đã lưu");
@@ -944,7 +944,7 @@ final class RolesTab {
                 }
             }
             dlg.dispose();
-            ui.flash("Đã nạp " + added + " rule credential vào editor (bấm 'Lưu Profile' để áp dụng)");
+            ui.flash("Đã nạp " + added + " luật đăng nhập vào ô sửa (bấm 'Lưu Profile' để áp dụng)");
         });
         JButton closeBtn = Ui.button("Đóng", (String) null, dlg::dispose);
         body.add(Ui.flow(FlowLayout.RIGHT, closeBtn, applyBtn), BorderLayout.SOUTH);
@@ -1050,7 +1050,7 @@ final class RolesTab {
     private void pingRolesDialog() {
         List<ApiGroup> all = engine.groups();
         if (all.isEmpty()) {
-            ui.info("Cần bắt ít nhất 1 API (khuyên dùng API GET kiểu /me hoặc /profile) để Ping kiểm tra Session.");
+            ui.info("Cần bắt ít nhất 1 API (nên là API GET kiểu /me hoặc /profile) để kiểm tra phiên đăng nhập.");
             return;
         }
         List<ApiGroup> ordered = new ArrayList<>();
@@ -1070,7 +1070,7 @@ final class RolesTab {
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean sel, boolean focus) {
                 super.getListCellRendererComponent(list, value, index, sel, focus);
                 if (value instanceof ApiGroup g) {
-                    setText(Text.groupId(g.gid()) + "  " + g.method() + " " + Text.shortPath(g.path(), 56) + "  [" + g.branch() + "]");
+                    setText(Text.groupId(g.gid()) + "  " + g.method() + " " + Text.shortPath(g.path(), 56) + " [" + g.branch() + "]");
                 }
                 return this;
             }
@@ -1094,7 +1094,7 @@ final class RolesTab {
             });
         }
         AbstractTableModel tm = new AbstractTableModel() {
-            private final String[] cols = {"Vai trò", "Cấp", "Trạng thái Session", "Thời gian", "Ghi chú / Lỗi"};
+            private final String[] cols = {"Vai trò", "Cấp", "Phiên đăng nhập", "Thời gian", "Ghi chú / Lỗi"};
             @Override public int getRowCount() { return rows.size(); }
             @Override public int getColumnCount() { return cols.length; }
             @Override public String getColumnName(int c) { return cols[c]; }
@@ -1130,8 +1130,8 @@ final class RolesTab {
             }
         });
 
-        JLabel statusLbl = Ui.muted("Chọn API GET mẫu (VD: /profile, /me) và bấm 'Chạy Ping' để kiểm tra toàn bộ " + enabledRoles.size() + " Vai trò đang bật.");
-        JDialog dlg = new JDialog(Ui.ownerWindow(SwingUtilities.getWindowAncestor(panel)), "Ping / Kiểm tra Session của các vai trò",
+        JLabel statusLbl = Ui.muted("Chọn API GET mẫu (ví dụ /profile, /me) và bấm 'Chạy Ping' để kiểm tra toàn bộ " + enabledRoles.size() + " Vai trò đang bật.");
+        JDialog dlg = new JDialog(Ui.ownerWindow(SwingUtilities.getWindowAncestor(panel)), "Kiểm tra phiên đăng nhập của các vai trò",
                 JDialog.ModalityType.APPLICATION_MODAL);
         JButton runBtn = Ui.solidSend("Chạy Ping (" + enabledRoles.size() + " Vai trò)",
                 t -> Icons.bolt(t.send.onSolid()), null);
@@ -1152,7 +1152,7 @@ final class RolesTab {
                     probeResults.put(role.name(), pr);
                     rows.get(idx)[2] = pr.badge();
                     rows.get(idx)[3] = pr.elapsedMs() + " ms";
-                    rows.get(idx)[4] = pr.error() != null ? pr.error() : (pr.alive() ? "Session còn sống" : "Kiểm tra lại token/cookie");
+                    rows.get(idx)[4] = pr.error() != null ? pr.error() : (pr.alive() ? "Phiên còn hạn" : "Kiểm tra lại token/cookie");
                     tm.fireTableRowsUpdated(idx, idx);
                     refreshCounts();
                     if (done.incrementAndGet() == enabledRoles.size()) {
@@ -1161,7 +1161,7 @@ final class RolesTab {
                             Engine.ProbeResult p = probeResults.get(r.name());
                             return p != null && p.alive();
                         }).count();
-                        statusLbl.setText("Hoàn tất Ping: " + alive + "/" + enabledRoles.size() + " Vai trò LIVE (2xx/3xx).");
+                        statusLbl.setText("Hoàn tất Ping: " + alive + "/" + enabledRoles.size() + " vai trò còn hạn (2xx/3xx).");
                     }
                 }));
             }
@@ -1201,7 +1201,7 @@ final class RolesTab {
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean sel, boolean focus) {
                 super.getListCellRendererComponent(list, value, index, sel, focus);
                 if (value instanceof Role r) {
-                    setText("[" + r.tier().badge + "] " + r.name() + " (" + r.rules().size() + " rule)");
+                    setText("[" + r.tier().badge + "] " + r.name() + " (" + r.rules().size() + " luật)");
                 }
                 return this;
             }
@@ -1235,8 +1235,8 @@ final class RolesTab {
             for (String k : keys) {
                 HeaderRule ra = mapA.get(k);
                 HeaderRule rb = mapB.get(k);
-                String sa = ra == null ? "—" : ra.mode().name() + ": " + ra.value();
-                String sb = rb == null ? "—" : rb.mode().name() + ": " + rb.value();
+                String sa = ra == null ? "-" : ra.mode().name() + ": " + ra.value();
+                String sb = rb == null ? "-" : rb.mode().name() + ": " + rb.value();
                 String st;
                 if (ra != null && rb != null) {
                     st = (ra.mode() == rb.mode() && ra.value().equals(rb.value())) ? "Khớp" : "Khác giá trị";
@@ -1309,11 +1309,11 @@ final class RolesTab {
 
     private JPopupMenu ruleEditorMenu() {
         JPopupMenu m = new JPopupMenu();
-        m.add(Ui.item("+ Header mới (REPLACE)", Icons::plus,
+        m.add(Ui.item("Thêm header mới", Icons::plus,
                 () -> rules.add(new HeaderRule("X-Header", "value", RuleMode.REPLACE))));
         m.add(Ui.item("+ Set JWT / Bearer...", Icons::codeBraces, this::setJwt));
-        m.add(Ui.item("+ Set Cookie / Session Key...", Icons::plus, this::setCookie));
-        m.add(Ui.item("+ Trích xuất Token / Cookie từ API đã bắt...", t -> Icons.key(t.accent.text(), 13), this::extractTokenDialog));
+        m.add(Ui.item("Đặt cookie phiên đăng nhập...", Icons::plus, this::setCookie));
+        m.add(Ui.item("Trích xuất Token / Cookie từ API đã bắt...", t -> Icons.key(t.accent.text(), 13), this::extractTokenDialog));
         m.addSeparator();
         m.add(Ui.item("+ Strip Header ([REMOVE])...", Icons::minus, () -> {
             String n = ui.ask("Header cần xóa khỏi request của vai trò:", "Authorization");
@@ -1323,7 +1323,7 @@ final class RolesTab {
             }
         }));
         m.add(Ui.item("+ Strip Cookie Key...", Icons::minus, () -> {
-            String k = ui.ask("Cookie / Session key cần xóa:", "JSESSIONID");
+            String k = ui.ask("Tên cookie cần xóa:", "JSESSIONID");
             HeaderRule r = k == null ? null : HeaderRule.of(k, RuleMode.REMOVE_TOKEN, "COOKIE_REMOVE");
             if (r != null) {
                 rules.add(r);
@@ -1333,9 +1333,9 @@ final class RolesTab {
         m.add(Ui.item("Paste Headers (dán nhiều dòng)...", Icons::copy, () -> paste(false)));
         m.add(Ui.item("Paste Cookies...", Icons::copy, () -> paste(true)));
         m.addSeparator();
-        m.add(Ui.item("Di chuyển Rule lên (Rule Up)", Icons::arrowUp, () -> moveRule(-1)));
-        m.add(Ui.item("Di chuyển Rule xuống (Rule Down)", Icons::arrowDown, () -> moveRule(1)));
-        m.add(Ui.item("Xóa Rule đang chọn", t -> Icons.trash(t.danger.text()), this::removeRules));
+        m.add(Ui.item("Chuyển luật lên", Icons::arrowUp, () -> moveRule(-1)));
+        m.add(Ui.item("Chuyển luật xuống", Icons::arrowDown, () -> moveRule(1)));
+        m.add(Ui.item("Xóa luật đang chọn", t -> Icons.trash(t.danger.text()), this::removeRules));
         m.addSeparator();
         m.add(Ui.item("Chú giải các chế độ (cột Mode)...", Icons::info, this::showModeLegend));
         return m;
@@ -1343,7 +1343,7 @@ final class RolesTab {
 
     private JPopupMenu roleMenu(boolean onTable) {
         JPopupMenu m = new JPopupMenu();
-        m.add(Ui.item("Ping / Kiểm tra Session của các vai trò...", t -> Icons.bolt(t.info.text()), this::pingRolesDialog));
+        m.add(Ui.item("Kiểm tra phiên đăng nhập của các vai trò...", t -> Icons.bolt(t.info.text()), this::pingRolesDialog));
         m.add(Ui.item("So sánh 2 vai trò...", Icons::compare, this::compareRolesDialog));
         m.add(Ui.item("Trích xuất Token / Cookie từ API đã bắt...", t -> Icons.key(t.accent.text(), 13), this::extractTokenDialog));
         m.addSeparator();
@@ -1409,14 +1409,14 @@ final class RolesTab {
 
     private void importRoles() {
         JFileChooser fc = Ask.fileChooser();
-        fc.setFileFilter(new FileNameExtensionFilter("JSON files", "json"));
+        fc.setFileFilter(new FileNameExtensionFilter("File JSON", "json"));
         if (fc.showOpenDialog(panel) != JFileChooser.APPROVE_OPTION) {
             return;
         }
         try {
             List<Role> list = Roles.fromJson(Files.readString(fc.getSelectedFile().toPath(), StandardCharsets.UTF_8));
             Object[] opts = {"Thay toàn bộ", "Thêm vào cuối", "Hủy"};
-            int c = Ask.showOptionDialog(Ui.ownerWindow(panel), "Nạp " + list.size() + " Vai trò:", "Import", JOptionPane.DEFAULT_OPTION,
+            int c = Ask.showOptionDialog(Ui.ownerWindow(panel), "Nạp " + list.size() + " vai trò vào danh sách đang có:", "Nhập vai trò", JOptionPane.DEFAULT_OPTION,
                     JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
             if (c == 0) {
                 engine.roles().setAll(list);
@@ -1430,7 +1430,7 @@ final class RolesTab {
             engine.saveRoles();
             reload();
         } catch (Exception e) {
-            ui.error("Import failed: " + e.getMessage());
+            ui.error("Không nhập được: " + e.getMessage());
         }
     }
 
@@ -1441,7 +1441,7 @@ final class RolesTab {
                 Files.writeString(f.toPath(), Roles.toJson(engine.roles().all()), StandardCharsets.UTF_8);
                 ui.flash("Đã xuất " + f.getName());
             } catch (Exception e) {
-                ui.error("Export failed: " + e.getMessage());
+                ui.error("Không xuất được: " + e.getMessage());
             }
         }
     }
@@ -1460,7 +1460,7 @@ final class RolesTab {
         f.add(new JLabel("Prefix (để trống nếu dùng token thô):"));
         f.add(prefix);
         p.add(f, BorderLayout.NORTH);
-        p.add(new JLabel("JWT / Token value (hoặc [REMOVE]):"), BorderLayout.CENTER);
+        p.add(new JLabel("JWT / token (hoặc [REMOVE] để bỏ):"), BorderLayout.CENTER);
         p.add(new JScrollPane(token), BorderLayout.SOUTH);
         if (Ask.showConfirmDialog(Ui.ownerWindow(panel), p, "Set JWT / Bearer", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
             return;
@@ -1483,11 +1483,11 @@ final class RolesTab {
         JTextField v = new JTextField("", 35);
         v.putClientProperty("JTextField.placeholderText", "Cookie value");
         JPanel p = new JPanel(new GridLayout(4, 1, 4, 4));
-        p.add(new JLabel("Cookie / Session Key (vd: JSESSIONID, session, token):"));
+        p.add(new JLabel("Tên cookie (ví dụ JSESSIONID, session, token):"));
         p.add(k);
         p.add(new JLabel("Cookie Value:"));
         p.add(v);
-        if (Ask.showConfirmDialog(Ui.ownerWindow(panel), p, "Set Cookie / Session Key", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+        if (Ask.showConfirmDialog(Ui.ownerWindow(panel), p, "Đặt cookie phiên đăng nhập", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
             HeaderRule r = HeaderRule.of(k.getText(), v.getText(), "COOKIE_SET");
             if (r != null) {
                 rules.add(r);
@@ -1512,7 +1512,7 @@ final class RolesTab {
     private void moveRule(int delta) {
         int r = rulesTable.getSelectedRow();
         if (r < 0) {
-            Ui.hint(rulesTable, "Chọn 1 rule trong bảng trước rồi bấm Lên / Xuống");
+            Ui.hint(rulesTable, "Chọn 1 luật trong bảng trước rồi bấm Lên / Xuống");
             return;
         }
         int j = r + delta;
@@ -1528,7 +1528,7 @@ final class RolesTab {
     private void removeRules() {
         int[] rows = rulesTable.getSelectedRows();
         if (rows.length == 0) {
-            Ui.hint(rulesTable, "Chọn rule cần xóa trong bảng trước");
+            Ui.hint(rulesTable, "Chọn luật cần xóa trong bảng trước");
             return;
         }
         for (int i = rows.length - 1; i >= 0; i--) {
@@ -1728,7 +1728,7 @@ final class RolesTab {
             this.on = on;
             this.selected = selected;
             this.row = row;
-            setToolTipText(on ? "Vai trò đang bật — bấm để tắt" : "Vai trò đang tắt — bấm để bật");
+            setToolTipText(on ? "Vai trò đang bật. Bấm để tắt" : "Vai trò đang tắt. Bấm để bật");
         }
 
         @Override
@@ -1832,7 +1832,7 @@ final class RolesTab {
             this.roleEnabled = r == null || r.enabled();
             this.roleName = modelRow == 0 ? Role.ORIGINAL_LABEL : r != null ? r.name() : (v == null ? "" : v.toString());
             this.tier = r != null ? r.tier() : Role.Tier.CUSTOM;
-            setToolTipText("[" + tier.badge + "] " + roleName + " — " + tier.label);
+            setToolTipText("[" + tier.badge + "] " + roleName + ": " + tier.label);
             return this;
         }
 

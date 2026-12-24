@@ -136,7 +136,7 @@ public final class ProxyInterceptDialog {
 
         Prefs prefs = UiPrefs.resolve(null, ui.engine);
         Window owner = SwingUtilities.getWindowAncestor(ui.root());
-        JDialog dlg = new JDialog(Ui.ownerWindow(owner), "Hàng chờ Chặn Proxy chi tiết — " + Text.EXT_NAME,
+        JDialog dlg = new JDialog(Ui.ownerWindow(owner), "Hàng chờ Chặn Proxy chi tiết: " + Text.EXT_NAME,
                 JDialog.ModalityType.MODELESS);
         dlg.setResizable(true);
         dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
@@ -269,7 +269,7 @@ public final class ProxyInterceptDialog {
 
         ModernToggleSwitch masterSwitch = new ModernToggleSwitch(ae.isInterceptWaitEnabled(), true)
                 .labels("Đang chặn", "Đang tắt");
-        masterSwitch.setToolTipText("Bật hoặc tắt Chặn chờ duyệt (Mode #5 — giữ request lại đợi thao tác)");
+        masterSwitch.setToolTipText("Bật hoặc tắt Chặn chờ duyệt (giữ request lại đợi thao tác)");
 
         JCheckBox allScopeChk = new JCheckBox("Toàn bộ nhánh", ae.isInterceptWaitAllScope());
         allScopeChk.setOpaque(false);
@@ -280,7 +280,7 @@ public final class ProxyInterceptDialog {
         JCheckBox autoOpenChk = new JCheckBox("Tự mở cửa sổ khi có chặn", queue.isAutoOpenWindow());
         autoOpenChk.setOpaque(false);
         autoOpenChk.setFont(t0.smallFont);
-        autoOpenChk.setToolTipText("Mặc định tắt — mọi request chờ duyệt đã hiện ngay trên Cây. Tích chọn nếu muốn tự bật cửa sổ chi tiết khi có chặn mới.");
+        autoOpenChk.setToolTipText("Mặc định tắt: mọi request chờ duyệt đã hiện ngay trên Cây. Tích chọn nếu muốn tự bật cửa sổ chi tiết khi có chặn mới.");
         autoOpenChk.addActionListener(Ui.safe(e -> queue.setAutoOpenWindow(autoOpenChk.isSelected())));
 
         JPanel row1 = new JPanel(new BorderLayout(8, 0));
@@ -292,8 +292,8 @@ public final class ProxyInterceptDialog {
         JPanel pinnedChipsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
         pinnedChipsRow.setOpaque(false);
 
-        JButton pinBranchBtn = Ui.secondaryBtn("+ Chặn nhánh hiện tại", t -> Icons.branch(t.accent.text()), null);
-        JButton pinApiBtn = Ui.secondaryBtn("+ Chặn API đang chọn", t -> Icons.api(t.warning.text()), null);
+        JButton pinBranchBtn = Ui.secondaryBtn("Chặn nhánh hiện tại", t -> Icons.branch(t.accent.text()), null);
+        JButton pinApiBtn = Ui.secondaryBtn("Chặn API đang chọn", t -> Icons.api(t.warning.text()), null);
         JButton rulesBtn = Ui.secondaryBtn("Chặn & gửi lại...", t -> Icons.sliders(t.fg), null);
 
         JPanel row2 = new JPanel(new BorderLayout(8, 0));
@@ -360,7 +360,7 @@ public final class ProxyInterceptDialog {
                 BorderFactory.createMatteBorder(1, 0, 0, 0, t0.info.border()),
                 BorderFactory.createEmptyBorder(6, 10, 6, 10)));
         WrappedText emptyHintText = WrappedText.body(
-                "Chưa có request nào đang đợi. Bật công tắc đang chặn ở trên (hoặc ghim nhánh/API cần chặn), sau đó thao tác trên trình duyệt (VD: bấm Save) — request sẽ dừng ngay trên Cây và tại bảng này đợi bạn bấm Gửi tới site.",
+                "Chưa có request nào đang đợi. Bật công tắc đang chặn ở trên (hoặc ghim nhánh/API cần chặn), sau đó thao tác trên trình duyệt (ví dụ bấm Save), request sẽ dừng ngay trên Cây và tại bảng này đợi bạn bấm Gửi tới site.",
                 460);
         emptyHintBar.add(emptyHintText, BorderLayout.CENTER);
 
@@ -434,7 +434,7 @@ public final class ProxyInterceptDialog {
         quietBtn.setToolTipText("JCrawl tự gửi thẳng tới site (không qua Burp): Logger++ không ghi lần gửi này; trình duyệt nhận response thật");
         JButton holdSaveBtn = Ui.tonalBtn("Lưu nháp vào Cây & Giữ",
                 t -> Icons.strategyShield(t.warning.text(), 14), t -> t.warning, null);
-        JButton dropBtn = Ui.dangerBtn("Hủy bỏ (Drop)",
+        JButton dropBtn = Ui.dangerBtn("Hủy request",
                 t -> Icons.stop(t.danger.text()), null);
 
         JButton forwardAllBtn = Ui.secondaryBtn("Gửi tất cả", t -> Icons.sendAll(t.success.text()), null);
@@ -502,8 +502,8 @@ public final class ProxyInterceptDialog {
             String hostLbl = pr.service() != null ? pr.service().protocol() + "://" + pr.service().hostLabel() : "";
             reqMetaLbl.setText("#" + pr.id() + "  " + pr.method() + " " + pr.path());
             reqSubLbl.setText("Nhánh đích: " + pr.branchName()
-                    + (hostLbl.isEmpty() ? "" : "  ·  " + hostLbl)
-                    + "  ·  " + pr.reason());
+                    + (hostLbl.isEmpty() ? "" : " · " + hostLbl)
+                    + " · " + pr.reason());
             fmtJsonBtn.setEnabled(true);
             resetRawBtn.setEnabled(true);
             forwardBtn.setEnabled(true);
@@ -555,7 +555,7 @@ public final class ProxyInterceptDialog {
                 if (ae.getInterceptWaitBranches().isEmpty() && ae.getInterceptWaitEndpoints().isEmpty()) {
                     pinnedChipsRow.add(Ui.muted(ae.isInterceptWaitAllScope()
                             ? "Đang áp dụng: Toàn bộ nhánh theo các Method đã chọn"
-                            : "Chưa ghim nhánh/API nào — bấm '+ Chặn nhánh hiện tại' hoặc tick 'Toàn bộ nhánh'"));
+                            : "Chưa ghim nhánh / API nào. Bấm 'Chặn nhánh hiện tại' hoặc chọn 'Toàn bộ nhánh'"));
                 }
                 pinnedChipsRow.revalidate();
                 pinnedChipsRow.repaint();

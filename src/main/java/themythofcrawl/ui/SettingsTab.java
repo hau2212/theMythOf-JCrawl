@@ -73,7 +73,7 @@ final class SettingsTab {
     private boolean shownOnce;
     private boolean twoCol = true;
 
-    private final SearchField search = new SearchField("Tìm kiếm cài đặt (regex, 429, Excel, copy, chẩn đoán...)", 28);
+    private final SearchField search = new SearchField("Tìm kiếm cài đặt (regex, 429, Excel, chép, chẩn đoán...)", 28);
     private final Holder content = new Holder();
     private final JScrollPane scroll;
     private final EmptyState emptyFilter = new EmptyState(t -> Icons.search(t.muted),
@@ -113,7 +113,7 @@ final class SettingsTab {
     private final JCheckBox treeChainsChk = new JCheckBox("Viết chung một dòng các nhánh chỉ có đúng một nhánh con (A > B > C)");
     private final JCheckBox treeApiRowChk = new JCheckBox("Gom API của nhánh vào một dòng riêng khi nhánh còn có nhánh con");
     private final JCheckBox treeAccordionChk = new JCheckBox("Chỉ mở nhánh đang xem (mở 1 nhánh thì đóng các nhánh bên cạnh)");
-    private final JCheckBox autoDetectRefreshChk = new JCheckBox("Tự phát hiện API GET xuất hiện ngay sau hành động (<= 2.5s) & gợi ý tag Tải lại?");
+    private final JCheckBox autoDetectRefreshChk = new JCheckBox("Tự phát hiện API GET xuất hiện ngay sau hành động (<= 2.5s) & gợi ý nhãn Tải lại?");
     private final JComboBox<String> profile = new JComboBox<>();
     private final JTextField delay = new JTextField(6);
     private final JTextField jitter = new JTextField(6);
@@ -123,7 +123,7 @@ final class SettingsTab {
     private final JLabel pacing = Ui.muted(" ");
     private final JCheckBox sendOriginal = new JCheckBox("Khi tự gửi: gửi cả tài khoản crawl cùng các vai trò");
     private final JCheckBox heldPushDirect = new JCheckBox("Gửi tới site (request đang chặn) xong thì đẩy luôn bản đó lên server theo dõi (không phụ thuộc Logger++)");
-    private final JCheckBox heldViaProxy = new JCheckBox("Chặn chờ duyệt -> Gửi tới site: trả về Proxy Burp tự gửi (cũ). Tắt = JCrawl tự gửi qua Burp, luôn tới site và Logger++");
+    private final JCheckBox heldViaProxy = new JCheckBox("Bấm Gửi tới site ở Chặn chờ duyệt: trả về Proxy để Burp tự gửi (cách cũ). Tắt = JCrawl tự gửi qua Burp, luôn tới site và Logger++");
     private final JCheckBox quietSend = new JCheckBox("Gửi riêng: mọi lần gửi của JCrawl đi thẳng tới site, Logger / Logger++ không thấy");
     private final JComboBox<String> actionModeBox = new JComboBox<>();
     private final JComboBox<String> lock2xxStrategyBox = new JComboBox<>();
@@ -135,14 +135,14 @@ final class SettingsTab {
     private final JTextField heldWait = new JTextField(6);
     private final JCheckBox targetOnly = new JCheckBox("Chỉ bắt API có trong danh sách Excel (thay cho bộ lọc Regex)");
     private final JCheckBox targetPosition = new JCheckBox("Tự xếp API vào nhánh theo cột POSITION của file (nếu ô đó có giá trị)");
-    private final JCheckBox targetPrefix = new JCheckBox("Cho phép path thực tế có thêm tiền tố phía trước (vd /api/v1 + /apt/test)");
+    private final JCheckBox targetPrefix = new JCheckBox("Cho phép path thực tế có thêm tiền tố phía trước (ví dụ /api/v1 + /apt/test)");
     private final JCheckBox targetIds = new JCheckBox("Coi số / UUID / chuỗi hex trong file là tham số (file ghi /users/123 vẫn khớp /users/456)");
     private final JComboBox<String> queryMode = new JComboBox<>();
     private final JLabel targetInfo = Ui.muted(" ");
     private final JTextField copyFormat = new JTextField(26);
     private final JComboBox<String> copyFallback = new JComboBox<>();
     private final JLabel copyCounter = Ui.muted(" ");
-    private final JCheckBox positionCopy = new JCheckBox("Khi xuất Excel: cột POSITION trống ghi theo định dạng copy (vd 200. / > contact > send)");
+    private final JCheckBox positionCopy = new JCheckBox("Khi xuất Excel: cột POSITION trống ghi theo định dạng chép (ví dụ 200. / > contact > send)");
     private final JLabel workspaceInfo = Ui.muted(" ");
     private final JLabel diagVersion = new JLabel(" ");
     private final JLabel diagLaf = new JLabel(" ");
@@ -253,8 +253,8 @@ final class SettingsTab {
                 adv(row(autoDetectRefreshChk)),
                 adv(pair(Ui.button("Các mẫu đã đánh dấu...", Icons::dup, () -> MarkDialogs.list(ui)),
                         Ui.muted("Phần nào của đường dẫn là session, tên, mã: /api/users/binh và /api/users/an là một API"))),
-                adv(pair(Ui.button("Quản lý tag...", Icons::tag, ui::openTagManager),
-                        Ui.muted("Tag và cách xử lý API tải lại")))));
+                adv(pair(Ui.button("Quản lý nhãn...", Icons::tag, ui::openTagManager),
+                        Ui.muted("Nhãn và cách xử lý API tải lại")))));
         sections.add(section("Gửi request", t -> t.success,
                 "Hàng đợi theo host chống 429 / 503; chế độ cho API thao tác (POST / PUT / PATCH / DELETE).",
                 field("Chế độ gửi:", profile, null), adv(field("Khoảng nghỉ (ms):", delay, pacing)),
@@ -266,7 +266,7 @@ final class SettingsTab {
                 adv(row(heldViaProxy)),
                 row(heldPushDirect),
                 field("Chờ duyệt tối đa (phút):", heldWait,
-                        Ui.muted("hết giờ: KHÔNG gửi, giữ request trên cây để gửi sau")),
+                        Ui.muted("hết giờ: không gửi, giữ request trên cây để gửi sau")),
                 pair(Ui.button("Logger++ có thấy không?", Icons::search, this::checkLogger),
                         Ui.muted("cách tìm request vừa gửi trong Logger++")),
                 adv(field("Chế độ thao tác:", actionModeBox, Ui.muted("rê chuột để xem"))),
@@ -286,12 +286,12 @@ final class SettingsTab {
                 adv(row(targetPrefix)), adv(row(targetIds)), adv(field("Query trong Excel:", queryMode, null))));
         sections.add(section("Repeater", t -> t.critical, "Cách đặt tên tab khi đẩy sang Burp Repeater.",
                 row(number), row(branchInTab), field("Độ dài tối đa path:", pathLen, null)).asAdvanced());
-        sections.add(section("Copy STT + path", t -> t.teal,
+        sections.add(section("Chép STT + path", t -> t.teal,
                 "Mẫu dùng được {stt} {path} {method} {endpoint} {url} {api}.",
-                field("Mẫu copy:", copyFormat, Ui.muted("mặc định: {stt}. {path}")),
+                field("Mẫu chép:", copyFormat, Ui.muted("mặc định: {stt}. {path}")),
                 adv(field("Khi không có STT Excel:", copyFallback, copyCounter)),
                 adv(pair(Ui.button("Đặt lại bộ đếm về 1", () -> {
-                    if (ui.confirmDialog("Đặt lại bộ đếm STT tăng dần về 1?\nCác API sẽ được đánh số lại ở lần copy tiếp theo.")) {
+                    if (ui.confirmDialog("Đặt lại bộ đếm STT tăng dần về 1?\nCác API sẽ được đánh số lại ở lần chép tiếp theo.")) {
                         engine.resetCopyCounter();
                         load();
                     }
@@ -302,7 +302,7 @@ final class SettingsTab {
                         java.awt.Desktop.getDesktop().open(new java.io.File(engine.workspaceLocation()));
                     } catch (Exception e) {
                         Ui.copyToClipboard(engine.workspaceLocation());
-                        ui.flash("Đã copy đường dẫn workspace");
+                        ui.flash("Đã chép đường dẫn workspace");
                     }
                 }), workspaceInfo)));
         uiFontBox.setToolTipText("Chọn phông chữ giao diện hỗ trợ dấu tiếng Việt rõ nét (nhúng sẵn offline trong JAR)");
@@ -331,10 +331,10 @@ final class SettingsTab {
                 adv(field("Cỡ hiển thị:", diagScale, null)),
                 pair(Ui.accent("Nhật ký...", t -> Icons.copy(t.accent.onSolid()), t -> t.accent, ui::openClaudeLog),
                         Ui.muted("mọi thao tác, lần gửi, lỗi; token / cookie đã che")),
-                pair(Ui.button("Copy chẩn đoán (gửi khi báo lỗi)", () -> {
+                pair(Ui.button("Chép chẩn đoán (gửi khi báo lỗi)", () -> {
                     Ui.copyToClipboard(Diagnostics.fullReport(engine.workspaceName(), engine.workspaceLocation()));
-                    diagCopyNote.setText("Đã copy thông tin chẩn đoán");
-                    ui.flash("Đã copy thông tin chẩn đoán");
+                    diagCopyNote.setText("Đã chép thông tin chẩn đoán");
+                    ui.flash("Đã chép thông tin chẩn đoán");
                 }), diagCopyNote)));
 
         JPanel topBar = new JPanel(new BorderLayout(Theme.SPACE_2, 0));
@@ -676,7 +676,7 @@ final class SettingsTab {
         diagVersion.setText(Diagnostics.VERSION);
         diagVersion.setToolTipText(Text.EXT_NAME + " " + Diagnostics.VERSION);
         diagLaf.setText((Diagnostics.isDark() ? "Tối" : "Sáng") + " · theo Burp (" + Diagnostics.lafName() + ")");
-        diagLaf.setToolTipText("Đổi sáng / tối ở Burp: Settings > User interface > Appearance.  Kỹ thuật: "
+        diagLaf.setToolTipText("Đổi sáng / tối ở Burp: Settings > User interface > Appearance. Kỹ thuật: "
                 + Diagnostics.lafClass() + " · Panel.background=" + Diagnostics.colorHex("Panel.background")
                 + " · Table.background=" + Diagnostics.colorHex("Table.background")
                 + " · Component.accentColor=" + Diagnostics.colorHex("Component.accentColor"));
@@ -685,7 +685,7 @@ final class SettingsTab {
         int scalePct = ui != null ? UiPrefs.fontScalePercent(ui.uiPrefs) : 100;
         diagScale.setText("Màn hình " + Diagnostics.screenZoom() + " · chữ JCrawl " + scalePct + "% · " + Diagnostics.fontSummary());
         diagScale.setToolTipText("Đổi cỡ chữ JCrawl ở ô \"Cỡ chữ\" phía trên. Độ phóng màn hình do hệ điều hành / Burp quyết định."
-                + "  Kỹ thuật: sun.java2d.uiScale=" + Diagnostics.uiScale());
+                + " Kỹ thuật: sun.java2d.uiScale=" + Diagnostics.uiScale());
     }
 
     private int num(JTextField f, int def) {
@@ -833,7 +833,7 @@ final class SettingsTab {
         }
         ui.info("Xem Logger++ có ghi request JCrawl gửi hay không:\n\n"
                 + "1. Chọn một API GET rồi bấm Gửi (request thật của bạn, JCrawl không gửi gì thêm).\n"
-                + "2. Mở Logger++, dán vào ô lọc: " + (filter.isEmpty() ? "Request.Path CONTAINS \"đường dẫn của API đó\"" : filter + "  (đã chép)")
+                + "2. Mở Logger++, dán vào ô lọc: " + (filter.isEmpty() ? "Request.Path CONTAINS \"đường dẫn của API đó\"" : filter + " (đã chép)")
                 + "\n3. Có dòng mới, cột Tool là Extensions: đường gửi thông.\n\n"
                 + "Không có: vào Logger++ > Options, bật ghi tool Extensions."
                 + (engine.config().quietSend ? "\nBạn đang bật Gửi riêng, nên Logger++ chắc chắn không thấy. Tắt nó rồi thử lại." : ""));

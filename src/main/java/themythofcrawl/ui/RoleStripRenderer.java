@@ -58,7 +58,7 @@ public final class RoleStripRenderer extends JComponent implements TableCellRend
         StringBuilder sb = new StringBuilder();
         for (RoleResult r : results) {
             if (sb.length() > 0) {
-                sb.append("  |  ");
+                sb.append(" | ");
             }
             sb.append(Text.nz(r.roleName())).append(": ")
                     .append(r.status() != null ? String.valueOf(r.status()) : Text.nz(r.state()));

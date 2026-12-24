@@ -199,7 +199,7 @@ public final class SendDispatcher<J> {
                 double wait = retryAfterSeconds != null ? retryAfterSeconds
                         : Math.min(60.0, Math.max(2.0, p.delayMs() / 1000.0 * h.penalty * 2.0));
                 if (t + wait > h.pausedUntil + 0.5) {
-                    notice = String.format(Locale.ROOT, "Host %s trả HTTP %d -> tạm dừng %.1fs, giảm tốc x%d, "
+                    notice = String.format(Locale.ROOT, "Host %s trả HTTP %d: tạm dừng %.1fs, giảm tốc x%d, "
                             + "gửi từng request một.", job.hostKey, status, wait, (int) h.penalty);
                 }
                 h.pausedUntil = Math.max(h.pausedUntil, t + wait);

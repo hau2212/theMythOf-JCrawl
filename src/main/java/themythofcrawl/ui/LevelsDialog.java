@@ -49,7 +49,7 @@ final class LevelsDialog {
                 String segPath = Hierarchy.join(segs);
                 var nt = engine.nodeTypeOf(segPath);
                 lbl.setIcon(Icons.nodeIcon(nt, Theme.current(), 14));
-                lbl.setText("Cấp " + (idx + 1) + ": " + val + "   [" + nt.label() + "]");
+                lbl.setText("Cấp " + (idx + 1) + ": " + val + " [" + nt.label() + "]");
                 return lbl;
             }
         });
@@ -114,7 +114,7 @@ final class LevelsDialog {
         d.setLayout(new BorderLayout(6, 6));
         JPanel north = new JPanel(new BorderLayout(0, Theme.SPACE_1));
         north.add(Ui.dialogHeader("Các cấp của đích: " + b.name(),
-                "Cấp 1 ở trên cùng — thêm, sửa, đổi loại/icon, xóa hoặc đổi thứ tự"), BorderLayout.NORTH);
+                "Cấp 1 ở trên cùng. Bạn thêm, sửa, đổi loại hoặc icon, xóa, đổi thứ tự ở đây."), BorderLayout.NORTH);
         JPanel tools = Ui.flow(FlowLayout.LEFT,
                 Ui.button("Thêm", t -> Icons.plus(t.success.text()), add),
                 Ui.button("Sửa tên", t -> Icons.edit(t.info.text()), edit),

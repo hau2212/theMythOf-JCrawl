@@ -56,7 +56,7 @@ final class HeldGate {
             return "đang Gửi riêng (ngoài Burp): Logger++ không bao giờ thấy";
         }
         if (url != null && !e.inBurpScope(url)) {
-            return "URL ngoài Target Scope của Burp: Logger++ bật \"In scope items only\" sẽ KHÔNG ghi";
+            return "URL ngoài Target Scope của Burp: Logger++ bật \"In scope items only\" sẽ không ghi";
         }
         return null;
     }
@@ -104,7 +104,7 @@ final class HeldGate {
         String via = quietAll ? Engine.ROUTE_QUIET : Engine.ROUTE_BURP;
         String label = "[" + method + " " + path + "]";
         String why = Text.blank(trigger) ? "" : " (" + trigger + ")";
-        e.log("ĐANG GỬI " + label + why + " " + via + " ...", null);
+        e.log("Đang gửi " + label + why + " " + via + " ...", null);
         Bridge.Sent sent;
         try {
             sent = quietAll ? e.bridge.sendQuiet(s, bytes) : e.bridge.send(s, bytes);
@@ -127,12 +127,12 @@ final class HeldGate {
         }
         String blind = quietAll ? null : loggerBlindReason(url, false);
         if (blind != null) {
-            e.log("CẢNH BÁO Logger++ " + label + ": " + blind + ". Thêm host vào Scope (Hàng chờ Chặn hỏi trước khi gửi)"
+            e.log("Cảnh báo Logger++ " + label + ": " + blind + ". Thêm host vào Scope (Hàng chờ Chặn hỏi trước khi gửi)"
                     + " hoặc bật \"Gửi tới site xong thì đẩy luôn lên server theo dõi\".", null);
         }
-        String result = resp != null ? "HTTP " + st : "KHÔNG có phản hồi";
-        e.recordGateAuditOutcome(auditSeq, (quietAll ? "Gửi riêng" : "Đã gửi tới site") + why + " " + via + " -> " + result);
-        e.log((quietAll ? "ĐÃ GỬI RIÊNG " : "ĐÃ GỬI TỚI SITE ") + label + why + " " + via + " -> " + result
+        String result = resp != null ? "HTTP " + st : "Không có phản hồi";
+        e.recordGateAuditOutcome(auditSeq, (quietAll ? "Gửi riêng" : "Đã gửi tới site") + why + " " + via + ": " + result);
+        e.log((quietAll ? "Đã gửi riêng " : "Đã gửi tới site ") + label + why + " " + via + ": " + result
                 + (sent.error() != null ? " (" + sent.error() + ")" : "")
                 + (sent.elapsedMs() > 0 ? " · " + sent.elapsedMs() + " ms" : "") + ".", null);
         if (resp != null) {
@@ -215,7 +215,7 @@ final class HeldGate {
         String what = "#" + pr.id() + " " + pr.method() + " " + Text.shortPath(pr.path(), 42);
         return switch (r) {
             case RELEASED -> kind.label + ": " + what;
-            case SENT_LATE -> "Request " + what + " đã hết giờ chờ (trình duyệt đã bỏ kết nối) -> JCrawl gửi muộn"
+            case SENT_LATE -> "Request " + what + " đã hết giờ chờ (trình duyệt đã bỏ kết nối), JCrawl gửi muộn"
                     + (kind == ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET ? " (gửi riêng)." : " qua Burp (Logger++ thấy).")
                     + " Xem kết quả trong Nhật ký.";
             case KEPT_ON_TREE -> "Request " + what + " đã hết giờ chờ trước đó: nó đang được giữ trên cây (chưa gửi), không cần làm gì thêm.";
@@ -238,7 +238,7 @@ final class HeldGate {
             return false;
         }
         byte[] bytes = payload != null && payload.length > 0 ? payload : pr.originalRequest();
-        e.log("Request #" + pr.id() + " [" + pr.method() + " " + pr.path() + "] đã hết giờ chờ trước khi bấm Gửi -> JCrawl gửi muộn.",
+        e.log("Request #" + pr.id() + " [" + pr.method() + " " + pr.path() + "] đã hết giờ chờ trước khi bấm Gửi, JCrawl gửi muộn.",
                 null);
         try {
             e.sendExec.execute(() -> e.safely(() -> sendReleased(pr.service(), bytes, pr.method(), pr.path(), pr.url(), 0L,

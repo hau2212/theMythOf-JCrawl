@@ -47,10 +47,10 @@ public final class ActionPolicyLedger {
                 "Cho qua Auth / Login / Telemetry (luôn ưu tiên)",
                 "Chèn ngoại lệ Cho qua ở độ ưu tiên cao nhất cho login, refresh, logout, analytics, health"),
         HOLD_ALL_DELETES(
-                "Giữ ở Proxy mọi lệnh Xóa (DELETE -> 200 ảo)",
+                "Giữ ở Proxy mọi lệnh xóa (DELETE nhận 200 giả)",
                 "Giữ toàn bộ DELETE tại Proxy để không xóa dữ liệu thật trên site khi crawl"),
         ALLOW_ALL_GET(
-                "Cho qua toàn bộ GET / HEAD / OPTIONS (ALLOW)",
+                "Cho qua toàn bộ GET / HEAD / OPTIONS",
                 "Đảm bảo các request đọc (GET/HEAD/OPTIONS) luôn đi thẳng không bao giờ bị chặn");
 
         public final String label;
@@ -357,7 +357,7 @@ public final class ActionPolicyLedger {
                     Stage.PROXY_GATE, ProxyEffect.HOLD_SPOOF, ActionEngine.ActionMode.NONE,
                     200, null, null, "", now, now, "Preset", 0L, "", 0));
             case ALLOW_ALL_GET -> createAtTop(new ActionPolicy(
-                    null, "Cho qua toàn bộ GET / HEAD / OPTIONS (ALLOW)",
+                    null, "Cho qua toàn bộ GET / HEAD / OPTIONS",
                     preset.description, true, 0,
                     ScopeType.METHOD_MATRIX, List.of(), true, "",
                     PathMatchType.WILDCARD, "", null,
@@ -799,12 +799,12 @@ public final class ActionPolicyLedger {
         if (matched.isEmpty()) {
             return new EvaluationResult(
                     null, List.of(), ProxyEffect.PASS_NONE, ActionEngine.ActionMode.NONE,
-                    "Không có chính sách nào khớp -> Cho qua nguyên bản");
+                    "Không luật nào khớp, cho qua nguyên bản");
         }
         ActionPolicy winner = matched.get(0);
         int rank = Math.max(1, indexOf(winner.id()) + 1);
         String reason = "[" + winner.scopeType().label + " #" + rank + "] "
-                + winner.name() + " -> " + winner.proxyEffect().label;
+                + winner.name() + ": " + winner.proxyEffect().label;
         return new EvaluationResult(winner, matched, winner.proxyEffect(), winner.replayMode(), reason);
     }
 
@@ -828,7 +828,7 @@ public final class ActionPolicyLedger {
             ActionPolicy winner = matched.get(0);
             int rank = Math.max(1, indexOf(winner.id()) + 1);
             String reason = "[" + winner.scopeType().label + " #" + rank + "] "
-                    + winner.name() + " -> " + winner.replayMode().shortTitle();
+                    + winner.name() + ": " + winner.replayMode().shortTitle();
             return new EvaluationResult(winner, matched, winner.proxyEffect(), winner.replayMode(), reason);
         }
         ActionEngine.ActionMode fb = fallbackGlobalMode == null ? ActionEngine.ActionMode.NONE : fallbackGlobalMode;

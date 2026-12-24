@@ -147,7 +147,7 @@ final class TeamWizard {
         // A
         JTextField pname = new JTextField(cfg.name, 26);
         JTextField me = new JTextField(ps.me(), 18);
-        DefaultTableModel acc = new DefaultTableModel(new Object[] {"Ký hiệu", "Tài khoản web (tài khoản đăng nhập website, vd system, staff)"}, 0);
+        DefaultTableModel acc = new DefaultTableModel(new Object[] {"Ký hiệu", "Tài khoản web (tài khoản đăng nhập website, ví dụ system, staff)"}, 0);
         ProjectData d0 = ps.data();
         if (d0 != null) {
             for (String l : d0.letters()) {
@@ -216,16 +216,16 @@ final class TeamWizard {
         JCheckBox on = new JCheckBox("Bật đồng bộ (khoảng " + cfg.syncSeconds + " giây / lần)", cfg.syncOn || cfg.sheetUrl.isEmpty());
         JLabel check = Ui.muted(" ");
         steps.add(page("""
-                        1. Bấm "Mở Google Sheets" -> tạo bảng tính trống (đặt tên dự án).
-                        2. Trong Sheet: Tiện ích mở rộng (Extensions) -> Apps Script -> xóa mã mẫu -> bấm "Copy mã Apps Script" ở đây -> dán -> Lưu.
-                        3. Triển khai (Deploy) -> Triển khai mới -> Loại: Ứng dụng web. Thực thi với tư cách: Tôi. Ai có quyền: Bất kỳ ai.
-                        4. Cho phép quyền khi Google hỏi -> copy URL ứng dụng web -> dán vào ô dưới -> "Kiểm tra kết nối".
+                        1. Bấm "Mở Google Sheets" > tạo bảng tính trống (đặt tên dự án).
+                        2. Trong Sheet: Tiện ích mở rộng (Extensions) > Apps Script > xóa mã mẫu > bấm "Chép mã Apps Script" ở đây > dán > Lưu.
+                        3. Triển khai (Deploy) > Triển khai mới > Loại: Ứng dụng web. Thực thi với tư cách: Tôi. Ai có quyền: Bất kỳ ai.
+                        4. Cho phép quyền khi Google hỏi > chép URL ứng dụng web > dán vào ô dưới > "Kiểm tra kết nối".
                         5. Chia sẻ Sheet cho nhóm (Người chỉnh sửa). Khách hàng: chỉ chia sẻ nếu muốn họ trả lời trên Sheet.
                         Mã dự án là mật khẩu của Sheet (lần kết nối đầu tiên sẽ khóa Sheet bằng mã này).""",
                 Ui.flow(FlowLayout.LEFT, Ui.button("Mở Google Sheets", t -> Icons.globe(t.fg), "", () -> browse("https://sheets.new")),
-                        Ui.button("Copy mã Apps Script", t -> Icons.copy(t.fg), "", () -> {
+                        Ui.button("Chép mã Apps Script", t -> Icons.copy(t.fg), "", () -> {
                             Ui.copyToClipboard(SheetHub.script());
-                            ui.flash("Đã copy mã Apps Script (" + SheetHub.script().length() + " ký tự)");
+                            ui.flash("Đã chép mã Apps Script (" + SheetHub.script().length() + " ký tự)");
                         })),
                 fields(Ui.flow(FlowLayout.LEFT, Ui.bold("URL ứng dụng web:"), url), Ui.flow(FlowLayout.LEFT, Ui.bold("Mã dự án:"), pass, on), check),
                 Ui.flow(FlowLayout.RIGHT, Ui.button("Kiểm tra kết nối", Icons::refresh, "", () -> {
@@ -276,7 +276,7 @@ final class TeamWizard {
         bg.add(m3);
         JCheckBox share = new JCheckBox("Chia sẻ chi tiết cho nhóm: request / response (đã che token, cookie, mật khẩu) + Cây của từng người",
                 cfg.shareDetails);
-        share.setToolTipText("Tắt: chỉ đồng bộ trạng thái, lỗi, tag, kết quả vai trò, Q&A. Bật: mọi người mở được workspace của nhau ở chế độ chỉ xem.");
+        share.setToolTipText("Tắt: chỉ đồng bộ trạng thái, lỗi, nhãn, kết quả vai trò, Q&A. Bật: mọi người mở được workspace của nhau ở chế độ chỉ xem.");
         TargetList tl = ui.engine.targets();
         steps.add(page("""
                         Danh sách chuẩn = danh sách API mọi tài khoản đối chiếu. Có file Excel chuẩn thì dùng file đó; không có thì dựng từ API
@@ -312,7 +312,7 @@ final class TeamWizard {
 
         // E
         DefaultTableModel mem = new DefaultTableModel(new Object[] {"Người làm", "Vai trò (PIC / PIC phụ / Thành viên)",
-            "Tài khoản web được giao (vd A, hoặc A, C)", "Ghi chú"}, 0);
+            "Tài khoản web được giao (ví dụ A, hoặc A, C)", "Ghi chú"}, 0);
         for (ProjectConfig.Member x : cfg.members) {
             mem.addRow(new Object[] {x.name(), x.role().label, String.join(", ", x.accounts()), x.note()});
         }
@@ -386,7 +386,7 @@ final class TeamWizard {
         JTextArea code = new JTextArea(6, 60);
         code.setLineWrap(true);
         steps.add(page("""
-                        Mã mời chứa link Google Sheet + mã dự án + tài khoản được giao + danh sách chuẩn. Gửi RIÊNG cho từng người (chat / mail),
+                        Mã mời chứa link Google Sheet + mã dự án + tài khoản được giao + danh sách chuẩn. Gửi riêng cho từng người (chat / mail),
                         không đăng nơi công khai. Muốn thu hồi: tạo Google Sheet mới (bước C) rồi gửi mã mời mới.""",
                 Ui.flow(FlowLayout.LEFT, Ui.bold("Người nhận:"), who, Ui.button("Làm mới danh sách", Icons::refresh, "", reloadWho),
                         Ui.accent("Tạo mã mời", t -> Icons.key(t.accent.onSolid(), 14), t -> t.accent, () -> {
@@ -402,9 +402,9 @@ final class TeamWizard {
                                     System.currentTimeMillis()).encode());
                             code.selectAll();
                         }),
-                        Ui.button("Copy", t -> Icons.copy(t.fg), "", () -> {
+                        Ui.button("Chép", t -> Icons.copy(t.fg), "", () -> {
                             Ui.copyToClipboard(code.getText());
-                            ui.flash("Đã copy mã mời");
+                            ui.flash("Đã chép mã mời");
                         })),
                 new JScrollPane(code), null));
 
@@ -442,7 +442,7 @@ final class TeamWizard {
                 }))));
         JTextField folder = new JTextField(ProjectDialogs.suggestOneDrive().toPath().resolve("JCrawl").toString(), 46);
         steps.add(page("""
-                        Chọn thư mục trong OneDrive CỦA BẠN (không phải thư mục share của PIC). JCrawl tạo workspace riêng của bạn ở đó:
+                        Chọn thư mục trong OneDrive của bạn (không phải thư mục share của PIC). JCrawl tạo workspace riêng của bạn ở đó:
                         mất máy vẫn còn, và có Excel đầy đủ của cả nhóm tự cập nhật.""",
                 Ui.flow(FlowLayout.LEFT, Ui.bold("Thư mục:"), folder, Ui.button("Chọn...", Icons::folder, "", () -> {
                     JFileChooser fc = Ask.fileChooser(ProjectDialogs.suggestOneDrive());

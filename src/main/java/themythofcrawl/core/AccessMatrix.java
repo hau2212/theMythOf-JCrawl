@@ -36,7 +36,7 @@ public final class AccessMatrix {
         SEEN_OK("Đúng", "Thấy & gọi được", "Vai trò thấy chức năng khi crawl và gọi được: đúng mong đợi.", AuditLevel.OK, false),
         DENIED_OK("Bị chặn", "Không thấy & bị chặn", "Vai trò không thấy chức năng và server chặn: đúng mong đợi.", AuditLevel.OK, false),
         BAC("Nghi BAC", "Nghi lỗi phân quyền",
-                "Vai trò KHÔNG thấy chức năng khi crawl nhưng vẫn gọi được, nội dung giống tài khoản crawl.", AuditLevel.WARN, true),
+                "Vai trò không thấy chức năng khi crawl nhưng vẫn gọi được, nội dung giống tài khoản crawl.", AuditLevel.WARN, true),
         VIOLATION("Vi phạm", "Vi phạm quyền mong đợi",
                 "Theo Quyền mong đợi, vai trò này không được dùng nhánh này nhưng vẫn gọi được.", AuditLevel.WARN, true),
         DIFF("Khác nội dung", "Gọi được · nội dung khác",
@@ -99,7 +99,7 @@ public final class AccessMatrix {
         }
 
         public String evidence() {
-            return "Vai trò " + role + " gọi " + method + " " + path + " -> HTTP " + status + ", giống bản gốc "
+            return "Vai trò " + role + " gọi " + method + " " + path + " được HTTP " + status + ", giống bản gốc "
                     + Math.round(similarity * 100) + "%; " + (seenBy.isEmpty() ? "chưa vai trò nào thấy trong UI"
                     : "chỉ " + String.join(", ", seenBy) + " thấy trong UI") + ".";
         }

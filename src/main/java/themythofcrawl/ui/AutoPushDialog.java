@@ -36,7 +36,7 @@ final class AutoPushDialog {
         AutoPush.Settings s = svc.settings();
         ElasticPush.Config e = svc.elastic();
 
-        JCheckBox enabled = new JCheckBox("BẬT tự đẩy lên server (request vừa xảy ra trên Proxy, không gửi lại)", s.enabled());
+        JCheckBox enabled = new JCheckBox("Bật tự đẩy lên server (request vừa xảy ra trên Proxy, không gửi lại)", s.enabled());
         JCheckBox scope = new JCheckBox("Chỉ host trong Burp Scope", s.burpScopeOnly());
         JTextArea hosts = area(s.hosts());
         JTextArea excludes = area(s.excludes());
@@ -67,7 +67,7 @@ final class AutoPushDialog {
 
         TrackingDialog.Form f = new TrackingDialog.Form();
         f.section("Công tắc");
-        f.row("", enabled, "Mặc định TẮT. Bật: request bạn bấm trên trình duyệt (đi qua Proxy) khớp điều kiện dưới đây được JCrawl ghi "
+        f.row("", enabled, "Mặc định tắt. Bật: request bạn bấm trên trình duyệt (đi qua Proxy) khớp điều kiện dưới đây được JCrawl ghi "
                 + "thẳng lên server (Elastic của round " + ui.tracking.config().round() + "), đúng response gốc. Không gửi lại, không đổi request.");
         f.section("Điều kiện");
         f.row("", scope, null);
@@ -77,9 +77,9 @@ final class AutoPushDialog {
         f.row("", excel, null);
         f.row("API không có trong Excel", notInExcel, "Khi bật \"Chỉ API có trong file Excel\"");
         f.row("Status được đẩy", status, null);
-        f.row("Method", methods, "Vd: POST, PUT, DELETE. Trống = mọi method");
+        f.row("Method", methods, "Ví dụ: POST, PUT, DELETE. Trống = mọi method");
         f.row("", skipStatic, null);
-        f.row("API đúp", dup, "Đúp = server đã có API này / JCrawl đã đẩy / cùng dòng Excel. Hỏi tôi: request vẫn đi bình thường, "
+        f.row("API trùng", dup, "Trùng = server đã có API này / JCrawl đã đẩy / cùng dòng Excel. Hỏi tôi: request vẫn đi bình thường, "
                 + "dòng vào danh sách \"Chờ đẩy\" ở tab Server để bạn bấm Đẩy / Bỏ. Bản y hệt đã đẩy thì không bao giờ đẩy lại.");
         f.row("", capturing, null);
         f.section("Kết nối Elastic (giống ô Elastic Exporter của Logger++)");
@@ -91,8 +91,8 @@ final class AutoPushDialog {
         f.row("API key ID", keyId, "Chỉ khi dùng API key");
         f.row("Mật khẩu / API key", pass, svc.secret.present() ? "Đang có (để trống = giữ nguyên)" : "Chưa có");
         f.row("", sessionOnly, null);
-        f.row("Proxy", proxy, "Vd 10.0.0.10:8080 (proxy công ty). Trống = đi thẳng");
-        f.row("Index", new javax.swing.JLabel(svc.index().isEmpty() ? "(chưa có round)" : svc.index() + "  (= round, đổi ở Cài đặt server)"), null);
+        f.row("Proxy", proxy, "Ví dụ 10.0.0.10:8080 (proxy công ty). Trống = đi thẳng");
+        f.row("Index", new javax.swing.JLabel(svc.index().isEmpty() ? "(chưa có round)" : svc.index() + " (= round, đổi ở Cài đặt server)"), null);
         JTextArea result = new JTextArea(2, 60);
         result.setEditable(false);
         result.setLineWrap(true);
@@ -145,7 +145,7 @@ final class AutoPushDialog {
                     ui.flash(svc.statusLine());
                     ref[0].dispose();
                 })), BorderLayout.SOUTH);
-        ref[0] = ProjectDialogs.dialog(ui, "Tự đẩy lên server", "Request vừa xảy ra -> server tracking, không gửi lại, không đổi request",
+        ref[0] = ProjectDialogs.dialog(ui, "Tự đẩy lên server", "Ghi request vừa xảy ra lên server theo dõi, không gửi lại, không đổi request",
                 body, 860, 800);
         ref[0].setVisible(true);
     }

@@ -97,15 +97,15 @@ final class ActionGuideTabBuilder {
         String border = "+" + "-".repeat(boxW) + "+";
         JTextArea diagram = new JTextArea(
                 "[Trình duyệt]  bạn bấm Lưu / Xóa / Duyệt trên web\n"
-                + "         |\n"
+                + " |\n"
                 + "         v\n"
                 + border + "\n"
-                + boxLine(" Lúc 1 - Khi CRAWL (request đi qua Burp, trước khi tới site)", boxW) + "\n"
+                + boxLine(" Lúc 1 - Khi crawl (request đi qua Burp, trước khi tới site)", boxW) + "\n"
                 + boxLine("  - Chờ duyệt: dừng ở Burp, hiện trong Hàng chặn, bạn bấm Gửi mới đi.", boxW) + "\n"
                 + boxLine("  - Giữ lại: trình duyệt nhận 200 giả, site không đổi gì.", boxW) + "\n"
                 + boxLine("  - Cho qua: luật ưu tiên, đi thẳng tới site (login, telemetry...).", boxW) + "\n"
                 + border + "\n"
-                + "         |\n"
+                + " |\n"
                 + "         v   (API đã lưu vào Cây)\n"
                 + border + "\n"
                 + boxLine(" Lúc 2 - Khi gửi lại (bấm Gửi / test N vai trò)", boxW) + "\n"
@@ -142,7 +142,7 @@ final class ActionGuideTabBuilder {
 
         modesGrid.add(modeCard("Chờ duyệt", "Lúc crawl - khuyên dùng", t -> t.danger,
                 "Request từ trình duyệt dừng ngay trên Cây [Chờ duyệt · Chưa gửi]. Bạn sửa xong mới bấm Gửi tới site.",
-                "Ví dụ: Bấm nút 'Lưu cấu hình' trên web -> Request hiện trong nhánh Cây -> bạn đổi roleId=1 -> bấm Gửi."));
+                "Ví dụ: bấm nút 'Lưu cấu hình' trên web, request hiện trong nhánh ở Cây, bạn đổi roleId=1 rồi bấm Gửi."));
 
         modesGrid.add(modeCard("Giữ lại", "Lúc crawl - an toàn", t -> t.warning,
                 "Khi bấm Xóa trên UI, trình duyệt nhận 200 OK ảo để không báo lỗi, còn bản ghi trên site vẫn còn nguyên.",
@@ -154,11 +154,11 @@ final class ActionGuideTabBuilder {
 
         modesGrid.add(modeCard("Đổi ID", "Lúc gửi lại - nhiều vai trò", t -> t.success,
                 "Lấy ID từ response 2xx cùng họ API (POST tạo, GET danh sách / chi tiết) rồi thay vào request Xóa / Sửa.",
-                "Ví dụ: Test DELETE /orders/{id} với 3 vai trò (Admin, Staff, User) -> mỗi vai trò tự nhận 1 ID tươi khác nhau."));
+                "Ví dụ: test DELETE /orders/{id} với 3 vai trò (Admin, Staff, User), mỗi vai trò tự nhận 1 ID mới khác nhau."));
 
         modesGrid.add(modeCard("Tạo trước", "Lúc gửi lại - gửi nhiều lần", t -> t.accent,
                 "Trước DELETE / PUT, tự gọi POST cùng họ API để tạo bản ghi mới, lấy ID trả về rồi mới gửi.",
-                "Ví dụ: Mỗi lần bấm Gửi DELETE /items/{id}, Extension tự gọi POST /items -> lấy $.data.id -> xóa đúng ID vừa tạo."));
+                "Ví dụ: mỗi lần bấm Gửi DELETE /items/{id}, JCrawl tự gọi POST /items, lấy $.data.id, rồi xóa đúng ID vừa tạo."));
 
         content.add(modesGrid);
         content.add(Box.createVerticalStrut(12));
@@ -172,20 +172,20 @@ final class ActionGuideTabBuilder {
         String curBranch = engine.activeBranch().name();
 
         content.add(playbookCard(
-                "Kịch bản A — Bấm nút trên Web -> Dừng ngay trên Cây đợi tôi chỉnh sửa & gửi",
+                "Kịch bản A: bấm nút trên web, request dừng ngay trên Cây đợi tôi sửa & gửi",
                 "Bước 1: Bật Chặn chờ duyệt (POST/PUT/PATCH/DELETE). Bước 2: Bấm nút Save/Xóa trên Web. Bước 3: Bấm dòng [Chờ duyệt] ngay dưới nhánh trên Cây, sửa Raw HTTP bên dưới rồi bấm 'Gửi tới site'.",
                 "Áp dụng mẫu A ngay",
                 t -> t.danger,
                 () -> {
                     engine.actionEngine().setInterceptWaitAllScope(true);
                     engine.setInterceptWaitEnabled(true);
-                    flashGuide.accept("Đã bật Chặn chờ duyệt (POST/PUT/PATCH/DELETE) trên mọi nhánh — hãy bấm nút trên trình duyệt và xem ngay trên Cây!");
+                    flashGuide.accept("Đã bật Chặn chờ duyệt (POST/PUT/PATCH/DELETE) trên mọi nhánh, hãy bấm nút trên trình duyệt và xem ngay trên Cây.");
                 }));
         content.add(Box.createVerticalStrut(6));
 
         content.add(playbookCard(
-                "Kịch bản B — Chỉ chặn riêng Nhánh đang chọn (\"" + Hierarchy.leaf(curBranch) + "\"), nhánh khác đi bình thường",
-                "Tạo 1 luật Phạm vi = Nhánh cây cho \"" + curBranch + "\" (Method: POST/PUT/PATCH/DELETE -> Chặn chờ duyệt). Mọi nhánh khác không bị ảnh hưởng.",
+                "Kịch bản B: chỉ chặn riêng nhánh đang chọn (\"" + Hierarchy.leaf(curBranch) + "\"), nhánh khác đi bình thường",
+                "Tạo 1 luật Phạm vi = Nhánh cây cho \"" + curBranch + "\" (chặn chờ duyệt POST/PUT/PATCH/DELETE). Mọi nhánh khác không bị ảnh hưởng.",
                 "Tạo luật cho nhánh \"" + Text.shortPath(Hierarchy.leaf(curBranch), 20) + "\"",
                 t -> t.accent,
                 () -> {
@@ -211,10 +211,10 @@ final class ActionGuideTabBuilder {
                 ? focusGroup.method() + " " + engine.sameApi().template(focusGroup)
                 : "POST /api/auth/refresh";
         content.add(playbookCard(
-                "Kịch bản C — Đang chặn cả nhánh nhưng muốn 'Cho qua luôn (ALLOW)' 1 API ngoại lệ",
+                "Kịch bản C: đang chặn cả nhánh nhưng muốn cho qua luôn 1 API ngoại lệ",
                 "Tạo luật ưu tiên cao nhất: Cho qua cho " + allowTargetDesc
                         + ". Request khớp API này sẽ đi thẳng tới site dù luật chặn phía dưới đang bật.",
-                "Tạo luật Cho qua (ALLOW) cho " + Text.shortPath(allowTargetDesc, 26),
+                "Tạo luật Cho qua cho " + Text.shortPath(allowTargetDesc, 26),
                 t -> t.success,
                 () -> {
                     long now = System.currentTimeMillis();
@@ -234,7 +234,7 @@ final class ActionGuideTabBuilder {
                             200, null, null, "", now, now, "Hướng dẫn mẫu", 0L, "", 0);
                     engine.actionPolicyLedger().createAtTop(pol);
                     engine.saveActionPolicies();
-                    flashGuide.accept("Đã thêm luật ưu tiên #1 Cho qua (ALLOW) cho " + method + " " + path + "!");
+                    flashGuide.accept("Đã thêm luật ưu tiên #1 Cho qua cho " + method + " " + path + ".");
                     if (switchTab != null) switchTab.accept(ActionWorkbenchDialog.TAB_LEDGER);
                 }));
         content.add(Box.createVerticalStrut(6));
@@ -252,7 +252,7 @@ final class ActionGuideTabBuilder {
         content.add(Box.createVerticalStrut(6));
 
         content.add(playbookCard(
-                "Kịch bản E — Lỡ bật nhầm hoặc muốn dừng sạch mọi can thiệp Action",
+                "Kịch bản E: lỡ bật nhầm hoặc muốn dừng sạch mọi can thiệp Action",
                 "Đưa mọi luật vào Thùng rác (khôi phục được), tắt chặn, về chế độ Tắt.",
                 "Đặt lại",
                 t -> t.warning,

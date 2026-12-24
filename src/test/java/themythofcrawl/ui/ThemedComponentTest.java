@@ -618,7 +618,7 @@ class ThemedComponentTest {
             }
 
             rv.setViewMode(HistoryReportView.MODE_TEXT);
-            assertTrue(rv.summaryTextArea().getText().contains("BÁO CÁO LỊCH SỬ"));
+            assertTrue(rv.summaryTextArea().getText().contains("Báo cáo lịch sử"));
 
             // 5. Collapse / Expand all & scrollToBranchPath
             rv.setViewMode(HistoryReportView.MODE_CARDS);
@@ -1015,7 +1015,7 @@ class ThemedComponentTest {
                     ui.api.select(gAlpha, null);
                     assertTrue(ui.dispatchShortcut("ctrl shift C"));
                     assertTrue(ui.toastPane.isToastVisible());
-                    assertTrue(ui.toastPane.lastMessage().contains("Đã copy"));
+                    assertTrue(ui.toastPane.lastMessage().contains("Đã chép"));
 
                     assertTrue(ui.dispatchShortcut("ctrl R"));
                     e.awaitCaptures();

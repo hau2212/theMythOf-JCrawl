@@ -164,7 +164,7 @@ public final class ActionMenus {
                                                  List<String> detectedIds, List<String> liveIds,
                                                  Collection<RoleResult> targets, Runnable onAfterAction) {
         Window win = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
-        JDialog dlg = new JDialog(Ui.ownerWindow(win), "Đổi ID & Gửi ngay — " + Text.apiLabel(g.gid()) + " " + g.method() + " " + g.path(),
+        JDialog dlg = new JDialog(Ui.ownerWindow(win), "Đổi ID & Gửi ngay: " + Text.apiLabel(g.gid()) + " " + g.method() + " " + g.path(),
                 JDialog.ModalityType.APPLICATION_MODAL);
         Theme th = Theme.current();
 

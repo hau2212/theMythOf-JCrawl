@@ -56,7 +56,7 @@ final class TreeTab {
     private final JPanel topHeaderStack;
     final WorkBar work;
 
-    private final JLabel reqLabel = Ui.bold(" Request — chọn 1 API / vai trò hoặc mục [Chờ duyệt] trong cây");
+    private final JLabel reqLabel = Ui.bold(" Request: chọn 1 API / vai trò hoặc mục [Chờ duyệt] trong cây");
     private final JLabel respLabel = Ui.bold(" Response");
     private final UiHost.Viewer req;
     private final UiHost.Viewer resp;
@@ -232,8 +232,8 @@ final class TreeTab {
         heldSaveDraftBtn.setToolTipText("Lưu request vào Cây để xem/gửi sau, không gửi tới site ngay");
         heldSaveDraftBtn.addActionListener(Ui.safe(e -> resolveShownHeld(ResolutionKind.HOLD_AND_SPOOF)));
 
-        JButton heldDropBtn = Ui.dangerBtn("Hủy (Drop)", t -> Icons.stop(t.danger.text(), 12));
-        heldDropBtn.setToolTipText("Hủy bỏ request tại Proxy — không gửi tới site và không lưu");
+        JButton heldDropBtn = Ui.dangerBtn("Hủy request", t -> Icons.stop(t.danger.text(), 12));
+        heldDropBtn.setToolTipText("Hủy request tại Proxy: không gửi tới site và không lưu");
         heldDropBtn.addActionListener(Ui.safe(e -> resolveShownHeld(ResolutionKind.DROP)));
 
         JButton heldFmtBtn = Ui.secondaryBtn("JSON", null);
@@ -402,7 +402,7 @@ final class TreeTab {
                 if (activeShown != null && activeShown.id() == pr.id()) {
                     shownHeld = null;
                     inlineCardLayout.show(inlineActionBar, CARD_API);
-                    respLabel.setText(sent ? " Response — đang gửi tới site..." : " Response");
+                    respLabel.setText(sent ? " Response: đang gửi tới site..." : " Response");
                 }
             }
         }
@@ -430,7 +430,7 @@ final class TreeTab {
         shownHeld = null;
         inlineCardLayout.show(inlineActionBar, CARD_API);
         if (r == Engine.HeldRelease.RELEASED && kind == ResolutionKind.FORWARD || r == Engine.HeldRelease.SENT_LATE) {
-            respLabel.setText(" Response — đang gửi tới site...");
+            respLabel.setText(" Response: đang gửi tới site...");
         }
         ui.syncHeader();
         tree.rebuild(engine.config().showGhosts);
@@ -462,7 +462,7 @@ final class TreeTab {
 
     private void sendAdHocAsync(ApiGroup g, RoleResult r, byte[] payload) {
         quickSendBtn.setEnabled(false);
-        respLabel.setText(" Response — đang gửi tới site...");
+        respLabel.setText(" Response: đang gửi tới site...");
         Thread t = new Thread(() -> {
             Engine.AdHocSendResult res = engine.sendAdHocRequest(g.service(), payload, null, g, ActionEngine.ActionMode.NONE);
             SwingUtilities.invokeLater(() -> {
@@ -478,7 +478,7 @@ final class TreeTab {
                     resp.show(g.service(), res.response());
                 }
                 ui.flash("Đã gửi nhanh " + g.method() + " " + Text.shortPath(g.path(), 36)
-                        + " -> HTTP " + res.status());
+                        + ": HTTP " + res.status());
             });
         }, "JCrawl-tree-quick-send");
         t.setDaemon(true);
@@ -615,8 +615,8 @@ final class TreeTab {
         heldMeta.setText(meta);
         heldMeta.setToolTipText(meta);
         inlineCardLayout.show(inlineActionBar, CARD_HELD);
-        reqLabel.setText(" Request [Chờ duyệt #" + pr.id() + " — Chỉnh sửa trực tiếp rồi bấm Gửi tới site]  " + pr.url());
-        respLabel.setText(" Response [Chưa gửi tới site — đang giữ tại Proxy]");
+        reqLabel.setText(" Request [Chờ duyệt #" + pr.id() + ", sửa trực tiếp rồi bấm Gửi tới site] " + pr.url());
+        respLabel.setText(" Response [Chưa gửi tới site, đang giữ tại Proxy]");
         req.show(pr.service(), pr.originalRequest());
         resp.show(pr.service(), heldPreviewBytes(pr));
         syncQuickButtons();
@@ -645,7 +645,7 @@ final class TreeTab {
                 + "  1. Sua truc tiep Raw HTTP ben trai (neu can)\n"
                 + "  2. Bam 'Gui toi site' de gui that\n"
                 + "  3. Bam 'Luu nhap' de giu lai tren Cay (khong gui)\n"
-                + "  4. Bam 'Huy (Drop)' de huy bo hoan toan\n";
+                + "  4. Bam 'Huy request' de huy han\n";
         return preview.getBytes(StandardCharsets.ISO_8859_1);
     }
 
@@ -716,7 +716,7 @@ final class TreeTab {
         callTabs.show(g);
         inlineCardLayout.show(inlineActionBar, CARD_API);
         Object st = r.status() != null ? r.status() : r.state();
-        reqLabel.setText(" Request [" + Text.groupId(g.gid()) + " | " + r.roleName() + " — sửa trực tiếp tại đây]  " + g.endpoint());
+        reqLabel.setText(" Request [" + Text.groupId(g.gid()) + " | " + r.roleName() + ", sửa trực tiếp tại đây] " + g.endpoint());
         respLabel.setText(" Response [" + r.roleName() + " | Status: " + st + " | Length: " + (r.length() != null ? r.length() : "-") + "]");
         req.show(g.service(), engine.shownRequestOf(g, r));
         resp.show(g.service(), engine.responseOf(g, r));
@@ -755,7 +755,7 @@ final class TreeTab {
                 if (shownGroup != null && shown != null) {
                     showEntry(shownGroup, shown);
                 } else {
-                    reqLabel.setText(" Request — chọn 1 API / vai trò hoặc mục [Chờ duyệt] trong cây");
+                    reqLabel.setText(" Request: chọn 1 API / vai trò hoặc mục [Chờ duyệt] trong cây");
                     respLabel.setText(" Response");
                     syncQuickButtons();
                 }

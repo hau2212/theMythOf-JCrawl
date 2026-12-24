@@ -65,7 +65,7 @@ public final class IconPickerPanel extends JPanel {
     private final CardLayout modeCards = new CardLayout();
     private final JPanel modePanel = new JPanel(modeCards);
 
-    private final SearchField vectorSearch = new SearchField("Tìm biểu tượng (VD: button, giỏ hàng, bảo mật, api)...", 18);
+    private final SearchField vectorSearch = new SearchField("Tìm biểu tượng (ví dụ button, giỏ hàng, bảo mật, api)...", 18);
     private final JPanel categoryBar = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
     private final JPanel vectorGrid = new JPanel(new GridLayout(0, 7, 4, 4));
     private final JLabel vectorCountLbl = new JLabel();
@@ -77,7 +77,7 @@ public final class IconPickerPanel extends JPanel {
     private final SegmentedToggle monoStyleToggle;
 
     private final JLabel imgThumb = new JLabel("", JLabel.CENTER);
-    private final JLabel imgStatus = new JLabel("Chưa chọn ảnh (hỗ trợ PNG, JPG, GIF — tự thu gọn 48x48 nhúng trực tiếp)");
+    private final JLabel imgStatus = new JLabel("Chưa chọn ảnh (PNG, JPG hoặc GIF, tự thu gọn còn 48x48)");
     private final JButton clearImgBtn;
 
     private final JPanel swatchStrip = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
@@ -329,7 +329,7 @@ public final class IconPickerPanel extends JPanel {
         JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
         row1.setOpaque(false);
         row1.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JLabel lbl = new JLabel("Ký tự viết tắt (1–3 ký tự, tự in hoa):");
+        JLabel lbl = new JLabel("Ký tự viết tắt (1-3 ký tự, tự in hoa):");
         lbl.setFont(th.smallBoldFont);
         monoField.setFont(th.monoBoldFont);
         monoField.setPreferredSize(new Dimension(92, th.scaled(26)));
@@ -353,7 +353,7 @@ public final class IconPickerPanel extends JPanel {
         p.add(row2);
         p.add(Box.createVerticalStrut(6));
 
-        JLabel hint = Ui.muted("Ví dụ hay dùng: API, BTN, LNK, PAY, ADM, V2 — hiển thị rõ nét ngay cả ở kích thước 14px.");
+        JLabel hint = Ui.muted("Ví dụ hay dùng: API, BTN, LNK, PAY, ADM, V2. Vẫn rõ ở cỡ 14 px.");
         hint.setAlignmentX(Component.LEFT_ALIGNMENT);
         p.add(hint);
         return p;
@@ -506,7 +506,7 @@ public final class IconPickerPanel extends JPanel {
         if (Text.blank(imageDataUri)) {
             imgThumb.setIcon(Icons.vectorIcon("upload", t.muted, 20));
             imgThumb.setText("");
-            imgStatus.setText("Chưa có ảnh — bấm 'Chọn ảnh' để nhúng PNG/JPG (tự tối ưu 48x48, không bao giờ mất link)");
+            imgStatus.setText("Chưa có ảnh. Bấm 'Chọn ảnh' để nhúng PNG / JPG (tự thu gọn còn 48x48)");
             clearImgBtn.setEnabled(false);
         } else {
             Icon ic = Icons.imageIcon(imageDataUri, 32);
@@ -633,19 +633,19 @@ public final class IconPickerPanel extends JPanel {
 
     private static String colorLabel(String key) {
         return switch (key) {
-            case "info" -> "Xanh dương (Info)";
-            case "indigo" -> "Chàm (Indigo)";
-            case "purple" -> "Tím (Purple)";
-            case "pink" -> "Hồng (Pink)";
-            case "bad" -> "Đỏ (Danger)";
+            case "info" -> "Xanh dương";
+            case "indigo" -> "Chàm";
+            case "purple" -> "Tím";
+            case "pink" -> "Hồng";
+            case "bad" -> "Đỏ";
             case "accent" -> "Cam";
-            case "warn" -> "Vàng đậm (Warn)";
-            case "amber" -> "Hổ phách (Amber)";
-            case "ok" -> "Xanh lá (Success)";
-            case "emerald" -> "Ngọc lục bảo (Emerald)";
-            case "teal" -> "Xanh mòng két (Teal)";
-            case "cyan" -> "Xanh lơ (Cyan)";
-            default -> "Xám trung tính (Muted)";
+            case "warn" -> "Vàng đậm";
+            case "amber" -> "Hổ phách";
+            case "ok" -> "Xanh lá";
+            case "emerald" -> "Ngọc lục bảo";
+            case "teal" -> "Xanh mòng két";
+            case "cyan" -> "Xanh lơ";
+            default -> "Xám trung tính";
         };
     }
 }

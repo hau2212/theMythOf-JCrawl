@@ -75,14 +75,14 @@ final class InventoryBoardPanel extends JPanel {
         // ---- Row 1: Action & Collaboration Strip
         JButton exportFinalBtn = Ui.solidPrimary("Xuất Excel Final (Có màu)...",
                 t -> Icons.excel(t.accent.onSolid()), this::exportFinalXlsx);
-        exportFinalBtn.setToolTipText("Xuất file .xlsx 4 sheet (Master + CRUD Matrix + Theo Nhánh + Tổng hợp đồng đội) có tô màu sẵn cho Microsoft Excel Online");
+        exportFinalBtn.setToolTipText("Xuất file .xlsx 4 sheet (Master + CRUD Matrix + Theo Nhánh + Tổng hợp cả nhóm) có tô màu sẵn cho Microsoft Excel Online");
 
         JButton gsheetsBtn = Ui.tonalBtn("Google Sheets...",
                 t -> Icons.upload(t.success.text()), t -> t.success,
                 () -> TeamCollabDialog.show(this, engine, TeamCollabDialog.TAB_GSHEETS, this::reload));
         gsheetsBtn.setToolTipText("Kết nối đồng bộ 2 chiều Google Sheets Online (tự tô màu Xanh/Vàng/Đỏ/Xám)");
 
-        teamBtn = Ui.secondaryBtn("Đồng đội: " + catalog.memberName(),
+        teamBtn = Ui.secondaryBtn("Người khác trong nhóm: " + catalog.memberName(),
                 t -> Icons.target(t.info.text()),
                 () -> TeamCollabDialog.show(this, engine, TeamCollabDialog.TAB_TEAM, this::reload));
         teamBtn.setToolTipText("Mở phòng / Tham gia đồng bộ Real-time giữa nhiều Extension & đặt tên thành viên");
@@ -90,7 +90,7 @@ final class InventoryBoardPanel extends JPanel {
         JButton tagsBtn = Ui.secondaryBtn("Tag...",
                 t -> Icons.plus(t.accent.text()),
                 () -> TeamCollabDialog.show(this, engine, TeamCollabDialog.TAB_TAGS, this::reload));
-        tagsBtn.setToolTipText("Tạo / xóa các Tag tùy chỉnh (tự đồng bộ sang đồng đội & xuất cột Tags)");
+        tagsBtn.setToolTipText("Tạo / xóa các nhãn tùy chỉnh (tự đồng bộ cho cả nhóm & xuất cột Tags)");
 
         conflictBtn = Ui.secondaryBtn("Xung đột: 0",
                 t -> Icons.warn(t.warning.text()),
@@ -127,7 +127,7 @@ final class InventoryBoardPanel extends JPanel {
         }
 
         // ---- Row 3: Search + Status Filter + Tag Filter + Stats
-        searchField.putClientProperty("JTextField.placeholderText", "Tìm theo Path, Method, Nhánh, Tag, Người tìm (Enter để đi tới Cây)...");
+        searchField.putClientProperty("JTextField.placeholderText", "Tìm theo Path, Method, nhánh, nhãn, người tìm (Enter để đi tới Cây)...");
         searchField.addActionListener(Ui.safe(e -> jumpFirstOrSelected()));
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { reload(); }
@@ -276,7 +276,7 @@ final class InventoryBoardPanel extends JPanel {
         int openConf = catalog.conflictCount();
         conflictBtn.setText("Xung đột: " + openConf);
         int peers = engine.teamSync().activePeers().size();
-        teamBtn.setText("Đồng đội: " + catalog.memberName() + (peers > 0 ? " (+" + peers + ")" : ""));
+        teamBtn.setText("Người khác trong nhóm: " + catalog.memberName() + (peers > 0 ? " (+" + peers + ")" : ""));
     }
 
     private void refreshTagCombo() {
@@ -284,7 +284,7 @@ final class InventoryBoardPanel extends JPanel {
         try {
             Object prev = tagCombo.getSelectedItem();
             tagCombo.removeAllItems();
-            tagCombo.addItem("Mọi Tag");
+            tagCombo.addItem("Mọi nhãn");
             for (String t : catalog.allTags()) {
                 tagCombo.addItem(t);
             }
@@ -340,7 +340,7 @@ final class InventoryBoardPanel extends JPanel {
                 () -> updateStatus(row, ItemStatus.DONE)));
         m.add(Ui.item("Đánh dấu Info (" + me + ") [Vàng]", t -> Icons.warn(t.warning.text()),
                 () -> updateStatus(row, ItemStatus.INFO)));
-        m.add(Ui.item("Đánh dấu OOS (" + me + ") — Out of Scope [Xám]", t -> Icons.stop(t.muted),
+        m.add(Ui.item("Đánh dấu OOS (" + me + "), ngoài phạm vi [Xám]", t -> Icons.stop(t.muted),
                 () -> updateStatus(row, ItemStatus.OOS)));
         m.add(Ui.item("Đánh dấu Doing (" + me + ") [Xanh dương]", t -> Icons.sliders(t.info.text()),
                 () -> updateStatus(row, ItemStatus.DOING)));
@@ -348,7 +348,7 @@ final class InventoryBoardPanel extends JPanel {
                 () -> updateStatus(row, null)));
         m.addSeparator();
 
-        JMenu tagMenu = new JMenu("Gắn / Bỏ Tag");
+        JMenu tagMenu = new JMenu("Gắn / Bỏ nhãn");
         for (String tag : catalog.allTags()) {
             boolean has = row.tags().contains(tag);
             tagMenu.add(Ui.item((has ? "[x] " : "[ ] ") + tag, null, () -> {
@@ -359,8 +359,8 @@ final class InventoryBoardPanel extends JPanel {
             }));
         }
         tagMenu.addSeparator();
-        tagMenu.add(Ui.item("+ Tạo Tag mới...", Icons::plus, () -> {
-            String nt = Ask.showInputDialog(Ui.ownerWindow(this), "Nhập tên Tag mới:", "Tạo Tag mới", JOptionPane.PLAIN_MESSAGE);
+        tagMenu.add(Ui.item("Tạo nhãn mới...", Icons::plus, () -> {
+            String nt = Ask.showInputDialog(Ui.ownerWindow(this), "Nhập tên nhãn mới:", "Tạo nhãn mới", JOptionPane.PLAIN_MESSAGE);
             if (nt != null && !nt.isBlank()) {
                 catalog.addCustomTag(nt.trim());
                 catalog.toggleTagOnEndpoint(row.key(), row.method(), row.host(), row.pathTemplate(), nt.trim());

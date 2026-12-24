@@ -247,10 +247,10 @@ final class LineageDialog {
                 "Đổi dòng đang chọn trở thành Bản Gốc (#1) chuẩn cho endpoint này.", () -> { });
         JButton keepCopyBtn = Ui.button("Giữ bản này", t -> Icons.check(t.success.text(), 14),
                 "Xác nhận giữ bản trùng này hiển thị song song tại vị trí mới.", () -> { });
-        JButton toggleRefreshBtn = Ui.button("Gắn tag Tải lại", Icons::refresh,
-                "Đánh dấu endpoint này là API tự tải lại dữ liệu (REFRESH) sau thao tác.", () -> { });
+        JButton toggleRefreshBtn = Ui.button("Gắn nhãn Tải lại", Icons::refresh,
+                "Đánh dấu endpoint này là API tự tải lại dữ liệu sau thao tác.", () -> { });
         JButton openBtn = Ui.button("Mở API", Icons::search, "Nhảy tới đúng dòng API này trong Bảng API.", () -> { });
-        JButton editSttBtn = Ui.button("Sửa STT...", Icons::edit, "Đặt lại số thứ tự (STT) hiển thị khi copy báo cáo.", () -> { });
+        JButton editSttBtn = Ui.button("Sửa STT...", Icons::edit, "Đặt lại số thứ tự (STT) hiển thị khi chép báo cáo.", () -> { });
         JButton moveBtn = Ui.button("Chuyển nhánh...", Icons::folder, "Di chuyển bản này sang một nhánh khác trong cây.", () -> { });
         JButton moveOrigBtn = Ui.button("Về chỗ Bản Gốc", Icons::move, "Đưa bản trùng này về cùng nhánh với Bản Gốc (#1).", () -> { });
         JButton toggleVisBtn = Ui.button("Ẩn / Hiện", Icons::hide, "Ẩn hoặc hiện lại bản trùng này trên danh sách chính.", () -> { });
@@ -270,9 +270,9 @@ final class LineageDialog {
             String ep = foc != null ? foc.endpoint()
                     : (rec != null ? Text.nz(rec.method) + " " + Text.nz(rec.path) : bk);
             if (onTitleChanged != null) {
-                onTitleChanged.accept("Quản lý bản trùng & Bản Gốc — " + ep);
+                onTitleChanged.accept("Quản lý bản trùng & Bản Gốc: " + ep);
             }
-            header.setSubtitle("Endpoint: " + ep + "  ·  Kéo thả hoặc mở rộng cửa sổ tùy ý · Chọn dòng để xử lý");
+            header.setSubtitle("Endpoint: " + ep + " · Kéo thả hoặc mở rộng cửa sổ tùy ý · Chọn dòng để xử lý");
         };
 
         Runnable updateDetails = () -> {
@@ -316,7 +316,7 @@ final class LineageDialog {
                 String state = Decisions.copyStateShort(c);
                 String tag = Decisions.copyTagLabel(c);
                 String stt = c.target() != null ? "Excel #" + c.target().sttText()
-                        : (c.copyStt() != null ? "STT " + c.copyStt() : "—");
+                        : (c.copyStt() != null ? "STT " + c.copyStt() : "-");
                 AuditLevel lvl = isOrig ? AuditLevel.OK : Decisions.copyStateLevel(c);
                 rows.add(new Decisions.Row<>(c, lvl, List.of(
                         "#" + c.dupNo(), role, Text.apiLabel(c.gid()), c.branch(), state, tag, stt, c.created())));
@@ -376,7 +376,7 @@ final class LineageDialog {
         toggleRefreshBtn.addActionListener(Ui.safe(e -> {
             boolean next = !ui.engine.book().hasTag(keyRef[0], ApiTagCatalog.TAG_REFRESH);
             ui.engine.toggleEndpointTag(keyRef[0], ApiTagCatalog.TAG_REFRESH, next);
-            ui.flash(next ? "Đã gắn nhãn Tự tải lại (REFRESH)" : "Đã gỡ nhãn Tự tải lại");
+            ui.flash(next ? "Đã gắn nhãn Tự tải lại" : "Đã gỡ nhãn Tự tải lại");
             ui.tick(true);
             reloadRef[0].run();
         }));

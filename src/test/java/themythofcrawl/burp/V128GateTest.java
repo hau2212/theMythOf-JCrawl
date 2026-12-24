@@ -239,8 +239,8 @@ class V128GateTest {
             assertNotNull(spoof);
             assertTrue(spoof.contains("X-JCrawl-Sent: 1") && spoof.startsWith("HTTP/1.1 201"), spoof);
             assertNull(gate.takeSpoof(SVC, post), "a ready answer is used once");
-            assertTrue(b.logged("ĐANG GỬI [POST /api/orders]"), b.log.toString());
-            assertTrue(b.logged("ĐÃ GỬI TỚI SITE [POST /api/orders]") && b.logged("HTTP 201"), b.log.toString());
+            assertTrue(b.logged("Đang gửi [POST /api/orders]"), b.log.toString());
+            assertTrue(b.logged("Đã gửi tới site [POST /api/orders]") && b.logged("HTTP 201"), b.log.toString());
         } finally {
             e.close();
         }
@@ -267,7 +267,7 @@ class V128GateTest {
             t2.join(5000);
             assertEquals(1, b.quiet.get(), "Gửi riêng goes outside Burp");
             assertEquals(1, b.sends.get());
-            assertTrue(b.logged("ĐÃ GỬI RIÊNG [POST /api/b]"), b.log.toString());
+            assertTrue(b.logged("Đã gửi riêng [POST /api/b]"), b.log.toString());
         } finally {
             e.close();
         }
@@ -312,7 +312,7 @@ class V128GateTest {
             assertEquals(0, e.proxyQueue().pendingCount());
             assertTrue(pr.timedOut());
             assertEquals(ResolutionKind.DROP_AND_SAVE, pr.resolution().kind());
-            assertTrue(b.logged("HẾT GIỜ CHỜ [DELETE /api/orders/9]"), b.log.toString());
+            assertTrue(b.logged("Hết giờ chờ [DELETE /api/orders/9]"), b.log.toString());
             e.awaitCaptures();
             assertTrue(e.groups().stream().anyMatch(g -> "/api/orders/9".equals(g.path())),
                     "kept on the tree (unsent) instead of disappearing");
@@ -374,11 +374,11 @@ class V128GateTest {
             assertEquals("drop", chosen.get());
             assertTrue(b.sentLatch.await(5, TimeUnit.SECONDS));
             long deadline = System.currentTimeMillis() + 3000;
-            while (!b.logged("ĐÃ GỬI TỚI SITE [POST /api/slow]") && System.currentTimeMillis() < deadline) {
+            while (!b.logged("Đã gửi tới site [POST /api/slow]") && System.currentTimeMillis() < deadline) {
                 Thread.sleep(20);
             }
             assertTrue(b.logged("Server chưa trả lời [POST /api/slow]"), b.log.toString());
-            assertTrue(b.logged("ĐÃ GỬI TỚI SITE [POST /api/slow]"), "the late answer is still recorded: " + b.log);
+            assertTrue(b.logged("Đã gửi tới site [POST /api/slow]"), "the late answer is still recorded: " + b.log);
         } finally {
             e.close();
         }

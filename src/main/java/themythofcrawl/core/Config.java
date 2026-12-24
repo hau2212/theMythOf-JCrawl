@@ -30,8 +30,8 @@ public final class Config {
     }
 
     public enum CopyFallback {
-        NONE("Không đánh số (chỉ copy path)"),
-        COUNTER("Số tăng dần theo lần copy (1, 2, 3...) - dễ đếm"),
+        NONE("Không đánh số (chỉ chép path)"),
+        COUNTER("Số tăng dần theo lần chép (1, 2, 3...) - dễ đếm"),
         API("Dùng số API # (thứ tự bắt)");
 
         public final String label;
@@ -55,7 +55,7 @@ public final class Config {
 
     /** Chính sách xử lý các API gắn tag REFRESH (GET tự tải lại sau hành động POST/PUT/DELETE). */
     public enum RefreshPolicy {
-        TAG_ONLY("Chỉ gắn tag Tải lại (không đổi gì khác)"),
+        TAG_ONLY("Chỉ gắn nhãn Tải lại (không đổi gì khác)"),
         AUTO_SKIP_DUP("Chỉ giữ bản gốc, bỏ qua lần bắt lại ở nhánh khác (khuyên dùng)"),
         AUTO_CLUSTER("Gom API tải lại vào 1 cụm trong nhánh"),
         AUTO_HIDE("Ẩn lần bắt lại của API tải lại (vẫn lưu ở Cần xử lý)");

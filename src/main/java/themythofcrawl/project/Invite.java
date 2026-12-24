@@ -83,7 +83,7 @@ public record Invite(String projectId, String projectName, String sheetUrl, Stri
             return new Invite(Json.str(m, "id", ""), Json.str(m, "name", ""), Json.str(m, "url", ""), Json.str(m, "pass", ""),
                     Json.str(m, "member", ""), r, acc, tj instanceof String s ? s : null, Json.num(m, "at", 0));
         } catch (RuntimeException | java.util.zip.DataFormatException e) {
-            throw new IllegalArgumentException("Mã mời bị lỗi hoặc thiếu ký tự: copy lại toàn bộ mã", e);
+            throw new IllegalArgumentException("Mã mời bị lỗi hoặc thiếu ký tự: chép lại toàn bộ mã", e);
         }
     }
 }

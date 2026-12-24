@@ -158,17 +158,17 @@ public final class ProjectWorkbook {
     static Table clientGuide(String name) {
         List<List<Object>> rows = new ArrayList<>();
         for (String line : List.of(
-                "CÁCH TRẢ LỜI",
+                "Cách trả lời",
                 "",
                 "1. Mở các sheet có cột \"" + ANSWER_HEADER + "\" (sheet Hỏi đáp và các sheet tài khoản).",
                 "2. Ghi câu trả lời vào cột \"" + ANSWER_HEADER + "\" trên đúng dòng câu hỏi. Có thể ghi nhiều dòng trong 1 ô (Alt+Enter).",
                 "3. Muốn gửi ảnh: dán ảnh (Ctrl+V) vào ngay dòng của câu hỏi đó.",
                 "4. Có thể sửa cột trạng thái / ghi chú nếu thấy chưa đúng.",
-                "5. KHÔNG xóa và KHÔNG sửa cột \"Mã\" (dùng để ghép câu trả lời với câu hỏi). Không cần xóa dòng.",
+                "5. Không xóa và không sửa cột \"Mã\" (dùng để ghép câu trả lời với câu hỏi). Không cần xóa dòng.",
                 "6. Lưu file. Nếu mở bằng link OneDrive / Excel trên web: file tự lưu, chúng tôi nhận ngay, không cần gửi lại.",
                 "   Nếu nhận file qua mail: lưu rồi gửi lại file này (đổi tên file cũng được).",
                 "",
-                "Cảm ơn quý khách!")) {
+                "Cảm ơn quý khách.")) {
             rows.add(List.of(line));
         }
         return new Table(name, SheetDef.Type.BLANK, List.of(), rows, new int[] {120}, Set.of(), List.of(), null, false, Map.of(),
@@ -831,7 +831,7 @@ public final class ProjectWorkbook {
         for (ProjectData.QaRef q : qaOf(d, letters, null)) {
             QaItem it = q.item();
             ProjectData.Row r = d.row(q.rowId());
-            String where = r == null ? "" : r.method + " " + r.path + (r.branch.isEmpty() ? "" : "  ·  " + r.branch);
+            String where = r == null ? "" : r.method + " " + r.path + (r.branch.isEmpty() ? "" : " · " + r.branch);
             rows.add(List.of("", StyledCell.of(it.code() + " · " + it.kind().label + " · " + d.config().accountDisplay(q.letter())
                     + " · " + where, CellTone.TITLE)));
             heights.put(rows.size() - 1, 26);

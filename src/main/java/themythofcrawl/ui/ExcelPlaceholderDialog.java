@@ -96,7 +96,7 @@ public final class ExcelPlaceholderDialog {
         title.setFont(t.headingFont);
         JLabel subtitle = Ui.muted(focusEntry != null
                 ? "Đang chỉnh dòng Excel #" + focusEntry.sttText() + " (" + focusEntry.methodLabel()
-                        + ") — Bấm vào bất kỳ đoạn đường dẫn nào để gắn thành {placeholder} và kiểm tra khớp ngay."
+                        + "). Bấm vào bất kỳ đoạn đường dẫn nào để gắn thành {placeholder} và kiểm tra khớp ngay."
                 : "Định nghĩa các thẻ {session}, {id}, {token} hoặc Regex tùy chỉnh rồi bấm từng đoạn đường dẫn để kiểm tra khớp trực tiếp.");
         banner.add(title, BorderLayout.NORTH);
         banner.add(subtitle, BorderLayout.CENTER);
@@ -119,7 +119,7 @@ public final class ExcelPlaceholderDialog {
         JCheckBox idsAsParamsChk = new JCheckBox("Tự nhận diện số/UUID trong mẫu", engine.config().targetIdsAsParams);
         idsAsParamsChk.setOpaque(false);
 
-        Pill verdictPill = new Pill("Chưa KIỂM TRA", th -> th.neutral);
+        Pill verdictPill = new Pill("Chưa kiểm tra", th -> th.neutral);
         verdictPill.setSolidWhenActive(false);
         verdictPill.setActive(true);
         JLabel verdictNote = Ui.muted("Nhập mẫu và đường dẫn thực tế để xác minh.");
@@ -146,7 +146,7 @@ public final class ExcelPlaceholderDialog {
             String tpl = templateField.getText().trim();
             String smp = sampleField.getText().trim();
             if (tpl.isEmpty() || smp.isEmpty()) {
-                verdictPill.setText("THIẾU DỮ LIỆU");
+                verdictPill.setText("Thiếu dữ liệu");
                 verdictPill.setToken(th -> th.neutral);
                 verdictNote.setText("Cần có cả đường dẫn mẫu và đường dẫn thực tế để kiểm tra.");
                 captureModel.set(Map.of());
@@ -155,11 +155,11 @@ public final class ExcelPlaceholderDialog {
             PathMatch.MatchVerification res = PathMatch.verifyMatch(
                     tpl, smp, prefixChk.isSelected(), idsAsParamsChk.isSelected(), engine.placeholders());
             if (res.matched()) {
-                verdictPill.setText(res.exact() ? "Khớp CHÍNH XÁC" : "Khớp TIỀN TỐ");
+                verdictPill.setText(res.exact() ? "Khớp chính xác" : "Khớp tiền tố");
                 verdictPill.setToken(th -> res.exact() ? th.success : th.info);
                 int nCap = res.capturedValues().size();
                 verdictNote.setText(nCap > 0
-                        ? "Đường dẫn thực tế khớp mẫu — đã trích xuất " + nCap + " giá trị động bên dưới."
+                        ? "Đường dẫn thực tế khớp mẫu, đã trích xuất " + nCap + " giá trị động bên dưới."
                         : "Đường dẫn thực tế khớp mẫu cố định (không chứa placeholder).");
                 captureModel.set(res.capturedValues());
             } else {
@@ -176,7 +176,7 @@ public final class ExcelPlaceholderDialog {
             String raw = templateField.getText().trim();
             List<String> segs = PathMatch.segments(raw);
             if (segs.isEmpty()) {
-                segmentsBar.add(Ui.muted("Nhập đường dẫn bắt đầu bằng '/' (VD: /api/a/9f8e7d6c/c) để tách đoạn."));
+                segmentsBar.add(Ui.muted("Nhập đường dẫn bắt đầu bằng '/' (ví dụ /api/a/9f8e7d6c/c) để tách đoạn."));
             } else {
                 for (int i = 0; i < segs.size(); i++) {
                     int segIndex = i;
@@ -205,8 +205,8 @@ public final class ExcelPlaceholderDialog {
                     segBtn.setFocusPainted(false);
                     segBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                     segBtn.setToolTipText(isPlaceholder
-                            ? "Đoạn động " + segText + " — bấm để đổi sang placeholder khác hoặc giữ chữ cố định"
-                            : "Đoạn cố định \"" + segText + "\" — bấm để chuyển thành {placeholder}");
+                            ? "Đoạn động " + segText + ", bấm để đổi sang placeholder khác hoặc giữ chữ cố định"
+                            : "Đoạn cố định \"" + segText + "\", bấm để chuyển thành {placeholder}");
                     segBtn.addActionListener(Ui.safe(e -> showSegmentPopup(
                             segBtn, dialogParent, engine, templateField, segs, segIndex, catalogModel,
                             () -> {
@@ -235,7 +235,7 @@ public final class ExcelPlaceholderDialog {
                 "Chèn nhanh thẻ {placeholder} vào vị trí con trỏ", () -> {
                     JPopupMenu pm = new JPopupMenu();
                     for (PlaceholderDef def : engine.placeholders().all()) {
-                        pm.add(Ui.item(def.token() + "  —  " + def.kind().label,
+                        pm.add(Ui.item(def.token() + ": " + def.kind().label,
                                 th -> Icons.codeBraces(th.accent.text(), 13), () -> {
                                     insertTokenAtCaret(templateField, def.token());
                                 }));
@@ -318,7 +318,7 @@ public final class ExcelPlaceholderDialog {
         JTextField nameField = new JTextField();
         nameField.setFont(t.monoFont);
         nameField.setPreferredSize(new Dimension(120, 26));
-        nameField.setToolTipText("Tên placeholder (VD: session, tenantId, orderCode)");
+        nameField.setToolTipText("Tên placeholder (ví dụ session, tenantId, orderCode)");
 
         JComboBox<MatchKind> kindBox = new JComboBox<>(MatchKind.values());
         kindBox.setPreferredSize(new Dimension(210, 26));
@@ -570,7 +570,7 @@ public final class ExcelPlaceholderDialog {
         JPopupMenu pm = new JPopupMenu();
         String current = segs.get(segIndex);
         for (PlaceholderDef def : engine.placeholders().all()) {
-            String label = "Gắn thành " + def.token() + "  (" + def.kind().label + ")";
+            String label = "Gắn thành " + def.token() + " (" + def.kind().label + ")";
             pm.add(Ui.item(label, th -> Icons.codeBraces(th.accent.text(), 13), () -> {
                 replaceSegment(templateField, segs, segIndex, def.token());
                 afterChange.run();

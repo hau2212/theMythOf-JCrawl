@@ -80,18 +80,18 @@ public final class ActionGateAuditLog {
         long seq = seqGen.getAndIncrement();
         ActionPolicy.ProxyEffect eff = effect == null ? ActionPolicy.ProxyEffect.PASS_NONE : effect;
         String verdict = switch (eff) {
-            case INTERCEPT_WAIT -> "CHẶN CHỜ DUYỆT";
-            case HOLD_SPOOF -> "GIỮ PROXY (200 ẢO)";
-            case BLOCK_DROP -> "CHẶN & DROP";
-            case ALLOW_EXPLICIT -> "CHO QUA (ALLOW)";
-            case PASS_NONE -> "CHO QUA (NGUYÊN BẢN)";
+            case INTERCEPT_WAIT -> "Chặn chờ duyệt";
+            case HOLD_SPOOF -> "Giữ ở Proxy (200 giả)";
+            case BLOCK_DROP -> "Chặn và hủy";
+            case ALLOW_EXPLICIT -> "Cho qua (có luật)";
+            case PASS_NONE -> "Cho qua (không luật nào khớp)";
         };
         String outcome = (initialOutcome == null || initialOutcome.isBlank())
                 ? switch (eff) {
                     case INTERCEPT_WAIT -> "Đang đợi duyệt";
-                    case HOLD_SPOOF -> "Đã giữ & trả 200 ảo";
+                    case HOLD_SPOOF -> "Đã giữ & trả 200 giả";
                     case BLOCK_DROP -> "Đã ngắt kết nối";
-                    case ALLOW_EXPLICIT -> "Đã đi thẳng (ALLOW)";
+                    case ALLOW_EXPLICIT -> "Đã đi thẳng";
                     case PASS_NONE -> "Đi thẳng";
                 }
                 : initialOutcome;

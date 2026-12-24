@@ -25,7 +25,7 @@ import themythofcrawl.place.Decisions;
 /** The API list: one row per captured API, filtered by branch / audit chips. Rows are added incrementally. */
 public final class GroupTableModel extends AbstractTableModel implements AuditRows {
     public static final String[] COLS = {"API #", "Mã Repeater", "Nhánh", "Kết quả",
-        "Method", "Host", "Path", "Status", "Length", "Gửi bằng", "Đã gửi", "Nguồn", "Lúc", "Đã copy", "Copy",
+        "Method", "Host", "Path", "Status", "Length", "Gửi bằng", "Đã gửi", "Nguồn", "Lúc", "Đã chép", "Chép",
         "Excel", "Trùng", "Kết quả vai trò", "Cách gửi lại", "Số lần"};
     public static final int PATH_COL = 2;
     public static final int COPY_COL = 14;

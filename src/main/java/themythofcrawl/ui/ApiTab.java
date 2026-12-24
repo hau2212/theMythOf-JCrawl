@@ -272,7 +272,7 @@ final class ApiTab {
         cm.getColumn(GroupTableModel.COPY_COL).setMinWidth(52);
         cm.getColumn(GroupTableModel.COPY_COL).setMaxWidth(60);
         cm.getColumn(GroupTableModel.COPY_COL).setCellRenderer(new AuditRenderer(groupModel, null, null, null, AuditRenderer.Mode.COPY)
-                .tooltip(r -> "Bấm để copy: " + engine.copyLabel(groupModel.at(r), false)));
+                .tooltip(r -> "Bấm để chép: " + engine.copyLabel(groupModel.at(r), false)));
         cm.getColumn(GroupTableModel.EXCEL_COL).setMinWidth(84);
         cm.getColumn(GroupTableModel.EXCEL_COL).setCellRenderer(new AuditRenderer(groupModel, null, null, null, AuditRenderer.Mode.LINK)
                 .tooltip(r -> excelTip(groupModel.at(r))));
@@ -687,7 +687,7 @@ final class ApiTab {
         JPanel strip = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         JButton[] ref = new JButton[1];
         JButton layout = Ui.dropdown("Bố cục", t -> Icons.withChevron(Icons.window(t.fg, 12), t.fg),
-                "Đang ẩn thanh công cụ — bấm để hiện lại hoặc đổi bố cục (Ctrl+Alt+0 để thoát chế độ Tối đa)",
+                "Đang ẩn thanh công cụ, bấm để hiện lại hoặc đổi bố cục (Ctrl+Alt+0 để thoát chế độ Tối đa)",
                 () -> layoutMenu().show(ref[0], 0, ref[0].getHeight()));
         ref[0] = layout;
         layout.setMargin(new Insets(0, 4, 0, 4));
@@ -724,7 +724,7 @@ final class ApiTab {
                 () -> resolveShownHeld(ProxyInterceptQueue.ResolutionKind.FORWARD));
         JButton draftBtn = Ui.tonalBtn("Lưu nháp", t -> Icons.strategyShield(t.warning.text(), 13), t -> t.warning,
                 () -> resolveShownHeld(ProxyInterceptQueue.ResolutionKind.HOLD_AND_SPOOF));
-        JButton dropBtn = Ui.dangerBtn("Hủy (Drop)", t -> Icons.stop(t.danger.text()),
+        JButton dropBtn = Ui.dangerBtn("Hủy request", t -> Icons.stop(t.danger.text()),
                 () -> resolveShownHeld(ProxyInterceptQueue.ResolutionKind.DROP));
         JButton fmtBtn = Ui.secondaryBtn("Format JSON", Icons::codeBraces, this::formatInlineRequestJson);
         JButton queueBtn = Ui.secondaryBtn("Hàng chờ chi tiết...", Icons::sliders, () -> ProxyInterceptDialog.showFloating(ui));
@@ -777,11 +777,11 @@ final class ApiTab {
         String host = pr.service() != null ? pr.service().hostLabel() : "";
         heldStripLabel.setText("[Chờ duyệt · Chưa gửi] #" + pr.id() + "  " + pr.method() + " "
                 + Text.shortPath(pr.path(), 42)
-                + (host.isEmpty() ? "" : "  (" + host + ")")
-                + "  ·  Nhánh: " + pr.branchName());
+                + (host.isEmpty() ? "" : " (" + host + ")")
+                + " · Nhánh: " + pr.branchName());
         heldStripLabel.setToolTipText(pr.reason());
         heldStrip.setVisible(true);
-        reqHeader.setText(" Request [Chờ duyệt #" + pr.id() + "] — Sửa trực tiếp rồi bấm Gửi tới site");
+        reqHeader.setText(" Request [Chờ duyệt #" + pr.id() + "], sửa trực tiếp rồi bấm Gửi tới site");
         respHeader.setText(" Response · Chưa gửi tới site");
         reqViewer.show(pr.service(), pr.originalRequest());
         respViewer.show(pr.service(), TreeTab.heldPreviewBytes(pr));
@@ -808,7 +808,7 @@ final class ApiTab {
         String msg = r != Engine.HeldRelease.RELEASED ? Engine.releaseNote(r, kind, pr) : switch (kind) {
             case FORWARD -> "Đã gửi request #" + pr.id() + " (" + pr.method() + " " + pr.path() + ") lên Server.";
             case HOLD_AND_SPOOF -> "Đã lưu nháp request #" + pr.id() + " vào cây (không gửi đi).";
-            case DROP -> "Đã hủy (Drop) request #" + pr.id() + ".";
+            case DROP -> "Đã hủy request #" + pr.id() + ".";
             default -> "Đã xử lý request #" + pr.id() + ".";
         };
         ui.flash(msg);
@@ -816,7 +816,7 @@ final class ApiTab {
 
     private void saveInlineRequestEdit() {
         if (shownHeld != null) {
-            ui.flash("Request đang ở trạng thái chờ duyệt — hãy bấm 'Gửi tới site' hoặc 'Lưu nháp'.");
+            ui.flash("Request đang ở trạng thái chờ duyệt, hãy bấm 'Gửi tới site' hoặc 'Lưu nháp'.");
             return;
         }
         ApiGroup g = currentGroup();
@@ -1391,7 +1391,7 @@ final class ApiTab {
             }
             String tf = groupModel.tagFilter();
             if (tf != null) {
-                parts.add(GroupTableModel.TAG_FILTER_SUSPECTED.equals(tf) ? "Tag: ?Refresh" : "Tag: " + tf);
+                parts.add(GroupTableModel.TAG_FILTER_SUSPECTED.equals(tf) ? "Nhãn: có thể là Tải lại" : "Nhãn: " + tf);
             }
             if (groupModel.machineFilter() != null) {
                 parts.add("Làm ở " + engine.machineName(groupModel.machineFilter()));
@@ -1713,7 +1713,7 @@ final class ApiTab {
         if (g == null) {
             pill.setText("Chưa chọn API");
             if (compactSummaryBtn != null) {
-                compactSummaryBtn.setText("Chưa chọn API — Bấm biểu tượng mũi tên để mở rộng");
+                compactSummaryBtn.setText("Chưa chọn API. Bấm biểu tượng mũi tên để mở rộng");
             }
             if (compactMiniStats != null) {
                 compactMiniStats.setText("");

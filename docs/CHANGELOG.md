@@ -4,6 +4,64 @@ Mỗi bản có tag và GitHub Release riêng, không sửa bản cũ (xem [`VER
 `docs/V<major>_<minor>_PLAN.md`. Từ V_16.12 README chỉ còn hướng dẫn ngắn; phần "Điểm mới" của các bản trước chép nguyên
 về đây.
 
+## Điểm mới V_16.15_beta
+
+Giao diện chính làm lại: thanh trên, cây, menu và hộp chuyển nhánh. Danh sách đẩy chọn được từng dòng ([`GIAO_DIEN_PLAN.md`](GIAO_DIEN_PLAN.md)).
+
+Bản này gồm cả V_16.13 (giữ bản 200, không mất workspace, làm trên hai máy) và V_16.14 (nhận diện API, history của từng API), xem hai mục bên dưới.
+
+![Thu thập](images/v16_15_thu_thap.png)
+
+**Cây API**
+
+- Mỗi nhánh cấp 1 một màu. Vạch dọc theo từng cấp cha con, viền trên và trái bao quanh nhánh, khoảng cách rộng hơn giữa hai nhánh, hẹp hơn giữa các API
+  cùng nhánh.
+- Đang làm ở nhánh nào thì phần còn lại của cây xám đi. Chuyển sang nhánh khác thì màu chuyển theo. Tắt được ở menu của cây.
+
+**Thanh trên**
+
+- Bốn cụm có màu riêng: Bắt, Gửi vai trò, Chặn, Nhánh đích. Nhánh đích hiện đủ đường dẫn, không còn bị cắt; bấm từng phần để đổi, bấm dấu cộng để thêm
+  nhánh con.
+- Cửa sổ hẹp thì chữ rút gọn trước, nút không biến mất; phần không đủ chỗ nằm trong menu cuối thanh.
+- Menu bên trái thu gọn thành icon (`Ctrl+Alt+M`).
+
+**Menu chuột phải**
+
+- Chia theo cụm: xem, gửi, sắp xếp, đẩy, vai trò, thay thế, nguy hiểm. Cùng một việc nằm cùng một chỗ ở cây, bảng API, thanh công cụ và trong Burp.
+- Trong Burp: 6 dòng ngắn, gồm **Thêm vào Danh sách đẩy**, **Thay cho API đang lỗi** (xem trước khác nhau rồi mới thay).
+
+**Chuyển API sang nhánh khác**
+
+- Hộp mới: gõ là lọc, không cần dấu; có nhánh gần đây và nhánh gợi ý; tạo nhánh mới ngay tại đó; có hoàn tác.
+
+![Chuyển nhánh](images/v16_15_chuyen_nhanh.png)
+
+**Danh sách đẩy**
+
+- Mỗi dòng một ô chọn, chỉ dòng được chọn mới đẩy hoặc xuất. Bôi dòng không còn quyết định đẩy gì. Đẩy xong thì dòng tự bỏ chọn và ghi "Trên server".
+- Đẩy lại dòng đã đẩy thì hỏi trước. Server lỗi 3 lần liền hoặc sai token thì dừng, báo còn bao nhiêu chưa lên.
+- Không gửi gì tới site đang test.
+
+![Danh sách đẩy](images/v16_15_danh_sach_day.png)
+
+**Làm tiếp chỗ dở**
+
+- Mở workspace là thấy lần trước đang ở nhánh nào, API cuối cùng, vai trò nào hết hạn đăng nhập, còn bao nhiêu request chưa đẩy. Bấm **Làm tiếp** để về đúng nhánh.
+
+**Chữ trên giao diện**
+
+- Rà lại mọi câu: một thứ một tên (chép, nhãn, luật, trùng, tải lại), hết viết hoa để nhấn, hết mũi tên gõ tay. "Site" là web đang test, "server" chỉ là server theo dõi.
+
+**Sửa**
+
+- Danh sách đẩy của workspace cũ ở lại màn hình và ghi đè lên danh sách của workspace vừa mở.
+- Đổi round rồi đẩy thì những gì round cũ đã có không bao giờ lên round mới; đang đẩy mà đổi round thì nửa trước nửa sau vào hai round.
+- Workspace chưa lưu ra đĩa làm Burp sinh ra thư mục "(không lưu ra đĩa)".
+- Ghi chú đang gõ ở Danh sách đẩy có thể rơi sang dòng khác khi xóa dòng.
+- Kéo thả rồi hoàn tác có lúc trả API về một chỗ cũ hơn. API thêm tay từ Burp bị bắt lại thành bản trùng.
+- Nhánh tô màu "Cam" lại hiện xanh. Bảng tổng hợp đang ẩn vẫn đếm lại toàn bộ và làm chậm giao diện.
+- Câu hỏi xóa nhánh ghi "nhánh nhánh".
+
 ## Điểm mới V_16.14_beta
 
 Nhận diện đúng API khi phần thay đổi là số hay chữ, và xem lại mọi lần gọi của từng API trong Burp history ([`NHAN_DIEN_API_PLAN.md`](NHAN_DIEN_API_PLAN.md)).

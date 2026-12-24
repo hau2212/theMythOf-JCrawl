@@ -1088,7 +1088,7 @@ public final class SameApi {
                 .append(" ").append(key.substring(key.lastIndexOf('|') + 1)).append("\n");
         if (t != null) {
             sb.append("Khớp dòng Excel ").append(t.rowNo()).append(" (STT ").append(t.sttText()).append("): ")
-                    .append(t.path()).append(" -> mọi request khớp dòng này trên host ").append(g.host())
+                    .append(t.path()).append(", mọi request khớp dòng này trên host ").append(g.host())
                     .append(" là cùng 1 API.\n");
         } else if (list == null) {
             sb.append("Chưa tải file Excel chuẩn: ").append(old ? "gộp theo path, số / UUID tự thành {id}; ID dạng chữ cần mẫu \"Cùng 1 API\".\n"

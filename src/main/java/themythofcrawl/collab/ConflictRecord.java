@@ -11,7 +11,7 @@ public final class ConflictRecord {
 
     public enum Resolution {
         KEEP_LOCAL("Giữ bản của tôi"),
-        KEEP_REMOTE("Giữ bản của đồng đội"),
+        KEEP_REMOTE("Giữ bản của người kia"),
         MERGE_BOTH("Gộp cả hai (Done A, B)"),
         KEEP_BOTH_VARIANTS("Giữ cả 2 biến thể");
 

@@ -876,7 +876,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             }
             ApiTagCatalog.TagDef def = engine != null ? engine.tagCatalog().byId(tagId) : null;
             Theme.Token ttok = Icons.tokenForKey(th, def != null ? def.colorKey() : "warn");
-            x = addChip(th, nl, tagId, th.smallBoldFont, ttok.fill(), ttok.border(), ttok.text(),
+            x = addChip(th, nl, def != null ? def.label() : tagId, th.smallBoldFont, ttok.fill(), ttok.border(), ttok.text(),
                     Icons.tag(ttok.text(), 10), true, x, th.scaled(4));
             shownTags++;
         }
@@ -1115,7 +1115,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             ApiTagCatalog.TagDef def = engine != null ? engine.tagCatalog().byId(tagId) : null;
             Theme.Token ttok = Icons.tokenForKey(th, def != null ? def.colorKey() : "warn");
             Icon tic = ApiTagCatalog.TAG_REFRESH.equals(tagId) ? Icons.refresh(ttok.text(), 10) : Icons.tag(ttok.text(), 10);
-            x = addChip(th, nl, tagId, th.smallBoldFont, ttok.fill(), ttok.border(), ttok.text(), tic, true, x, th.scaled(4));
+            x = addChip(th, nl, def != null ? def.label() : tagId, th.smallBoldFont, ttok.fill(), ttok.border(), ttok.text(), tic, true, x, th.scaled(4));
             shownTags++;
         }
         if (shownTags < 2 && g.suspectedRefresh() && !g.hasTag(ApiTagCatalog.TAG_REFRESH)) {

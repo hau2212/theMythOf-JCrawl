@@ -33,7 +33,7 @@ final class RoundWorkbook {
         List<List<Object>> ov = new ArrayList<>();
         ov.add(List.of("Round", c.round()));
         ov.add(List.of("Lấy lúc", java.time.LocalDateTime.now().toString().replace('T', ' ').substring(0, 16)));
-        ov.add(List.of("TỔNG API TRÊN SERVER (số được tính)", Xlsx.Formula.of("COUNTA(" + L + "A" + rng.replace(":", ":A") + ")", n)));
+        ov.add(List.of("Tổng API trên server (số được tính)", Xlsx.Formula.of("COUNTA(" + L + "A" + rng.replace(":", ":A") + ")", n)));
         int vuln = (int) items.stream().filter(ServerItem::vulnerable).count();
         int noName = (int) items.stream().filter(ServerItem::nameEmpty).count();
         ov.add(List.of("Vulnerable", Xlsx.Formula.of("COUNTIF(" + L + "I2:I" + (n + 1) + ",\"có\")", vuln)));
@@ -116,7 +116,7 @@ final class RoundWorkbook {
                         who.add(i.user());
                     }
                 }
-                xs.add(List.of(te.sttText(), String.join(",", te.methods()), te.path(), where.isEmpty() ? "CHƯA CÓ" : "Có (" + where.size() + ")",
+                xs.add(List.of(te.sttText(), String.join(",", te.methods()), te.path(), where.isEmpty() ? "Chưa có" : "Có (" + where.size() + ")",
                         String.join(", ", who), Text.shortPath(String.join(" | ", where), 300), Text.nz(te.position())));
             }
             out.add(new Xlsx.OutSheet("Excel chuẩn x Server", List.of("STT", "Method", "Path (Excel)", "Trên server", "Người đẩy",

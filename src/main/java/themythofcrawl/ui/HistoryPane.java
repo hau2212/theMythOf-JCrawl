@@ -402,9 +402,9 @@ final class HistoryPane extends CallPane<Line> {
         if (picked != null && picked.response() != null) {
             m.add(Ui.item("Thêm vào Danh sách đẩy", t -> Icons.plus(t.fg), () -> ui.addToPushList(List.of(row(picked, "Burp history")))));
         }
-        m.add(Ui.item("Copy đường dẫn", t -> Icons.copy(t.fg), () -> {
+        m.add(Ui.item("Chép đường dẫn", t -> Icons.copy(t.fg), () -> {
             Ui.copyToClipboard(l.call().path());
-            ui.flash("Đã copy " + Text.shortPath(l.call().path(), 80));
+            ui.flash("Đã chép " + Text.shortPath(l.call().path(), 80));
         }));
         m.show(on, x, y);
     }

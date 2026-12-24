@@ -55,7 +55,7 @@ public final class NearMissIndex {
                 }
             }
             if (diffs == 1 && (best == null || it.g().gid() < best.group().gid())) {
-                best = new Suggestion(it.g(), "khác 1 đoạn: " + diff[0] + " → " + diff[1]);
+                best = new Suggestion(it.g(), "khác 1 đoạn: " + diff[0] + " và " + diff[1]);
             }
         }
         if (best != null || want.isEmpty()) {

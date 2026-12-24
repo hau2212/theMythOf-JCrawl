@@ -58,7 +58,7 @@ final class TeammateDialog {
         @Override
         public String toString() {
             long http = rec.num("http");
-            return "API " + gid() + "  " + rec.str("method") + " " + Text.shortPath(rec.str("path"), 70) + (http > 0 ? "   ·   " + http : "   ·   chưa gửi");
+            return "API " + gid() + "  " + rec.str("method") + " " + Text.shortPath(rec.str("path"), 70) + (http > 0 ? " · " + http : " · chưa gửi");
         }
     }
 
@@ -79,12 +79,12 @@ final class TeammateDialog {
         ProjectConfig cfg = ps.config();
         if (!cfg.shareDetails) {
             ui.info("PIC chưa bật \"Chia sẻ chi tiết: request / response + Cây\" (Làm chung > PIC > D. Danh sách chuẩn).\n"
-                    + "Khi chưa bật, Excel > Dự án vẫn có đủ trạng thái, lỗi, tag, Q&A của mọi tài khoản.");
+                    + "Khi chưa bật, Excel > Dự án vẫn có đủ trạng thái, lỗi, nhãn, Q&A của mọi tài khoản.");
             return;
         }
         List<Api> all = apis(ps);
         if (all.isEmpty()) {
-            ui.info("Chưa nhận được workspace nào của đồng đội (đồng bộ mỗi ~12 giây; đồng đội cần dùng V_11.5 trở lên).");
+            ui.info("Chưa nhận được workspace nào của người khác (đồng bộ mỗi ~12 giây; máy họ cần V_11.5 trở lên).");
             return;
         }
         Map<String, List<Api>> byOwner = new LinkedHashMap<>();
@@ -203,10 +203,10 @@ final class TeammateDialog {
         fill.run();
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(tree), tabs);
         split.setResizeWeight(0.4);
-        JDialog dlg = new JDialog(Ui.ownerWindow(ui.root()), "Workspace đồng đội", java.awt.Dialog.ModalityType.MODELESS);
+        JDialog dlg = new JDialog(Ui.ownerWindow(ui.root()), "Workspace của người khác", java.awt.Dialog.ModalityType.MODELESS);
         JPanel body = new JPanel(new BorderLayout(0, Theme.SPACE_2));
         body.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2));
-        body.add(Ui.dialogHeader("Workspace đồng đội (chỉ xem)", "Cây và API của tài khoản người khác crawl; request / response đã che"
+        body.add(Ui.dialogHeader("Workspace của người khác (chỉ xem)", "Cây và API của tài khoản người khác crawl; request / response đã che"
                 + " token, cookie, mật khẩu. Không gửi lại / sửa được ở đây."), BorderLayout.NORTH);
         JPanel center = new JPanel(new BorderLayout(0, 4));
         center.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Tài khoản:"), who), BorderLayout.NORTH);
@@ -257,7 +257,7 @@ final class TeammateDialog {
         }
         Object tags = r.data().get("tags");
         if (tags instanceof List<?> l && !l.isEmpty()) {
-            sb.append("Tag: ").append(l).append("\n\n");
+            sb.append("Nhãn: ").append(l).append("\n\n");
         }
         ProjectData d = ps.data();
         ProjectData.Row row = d == null ? null : d.row(r.str("row"));

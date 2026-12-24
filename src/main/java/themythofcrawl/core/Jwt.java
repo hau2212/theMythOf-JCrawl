@@ -56,12 +56,12 @@ public final class Jwt {
                         summary.add(k + "=" + payObj.get(k));
                     }
                 }
-                String head = "JWT #" + idx + (summary.isEmpty() ? "" : "  [" + String.join(", ", summary) + "]");
+                String head = "JWT #" + idx + (summary.isEmpty() ? "" : " [" + String.join(", ", summary) + "]");
                 blocks.add(head + "\nHeader:\n" + hdrPretty + "\nPayload:\n" + payPretty);
             } catch (RuntimeException e) {
-                blocks.add("JWT #" + idx + ": decode error (" + e.getMessage() + ")");
+                blocks.add("JWT #" + idx + ": không đọc được (" + e.getMessage() + ")");
             }
         }
-        return blocks.isEmpty() ? "No JWT (eyJ...) found in this role's rules." : String.join("\n\n", blocks);
+        return blocks.isEmpty() ? "Luật của vai trò này không có JWT (eyJ...)." : String.join("\n\n", blocks);
     }
 }

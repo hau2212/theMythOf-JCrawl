@@ -65,7 +65,7 @@ final class QaDialog {
             desc.setText(i.desc());
             desc.setLineWrap(true);
             desc.setWrapStyleWord(true);
-            title.putClientProperty("JTextField.placeholderText", "Tiêu đề, vd Đăng nhập bằng tài khoản B");
+            title.putClientProperty("JTextField.placeholderText", "Tiêu đề, ví dụ Đăng nhập bằng tài khoản B");
             desc.putClientProperty("JTextField.placeholderText", "Mô tả ngắn");
             step.setEnabled(i.role() == QaItem.QaImage.Role.STEP);
             role.addActionListener(e -> step.setEnabled(role.getSelectedItem() == QaItem.QaImage.Role.STEP));

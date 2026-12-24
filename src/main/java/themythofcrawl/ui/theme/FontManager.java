@@ -22,7 +22,7 @@ public final class FontManager {
     public enum UiFontChoice {
         BE_VIETNAM_PRO("be_vietnam_pro", "Be Vietnam Pro (Mặc định - Tiếng Việt hiện đại)"),
         IBM_PLEX_SANS("ibm_plex_sans", "IBM Plex Sans (Gọn kỹ thuật, tối giản)"),
-        SYSTEM("system", "Font hệ thống Burp (Mặc định OS)");
+        SYSTEM("system", "Font hệ thống Burp (mặc định của máy)");
 
         public final String id;
         public final String label;

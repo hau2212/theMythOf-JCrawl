@@ -54,7 +54,7 @@ final class TagManagerDialog {
         }
         Engine engine = ui.engine;
         JDialog dlg = new JDialog(Ui.ownerWindow(SwingUtilities.getWindowAncestor(ui.root())),
-                "Quản lý API Tag & Chính sách REFRESH (GET sau Action)", JDialog.ModalityType.APPLICATION_MODAL);
+                "Quản lý nhãn và cách xử lý API tải lại", JDialog.ModalityType.APPLICATION_MODAL);
 
         // --- North: Refresh Policy (M1-M4) + Auto-Detect toggle
         JComboBox<Config.RefreshPolicy> policyBox = new JComboBox<>(Config.RefreshPolicy.values());
@@ -70,7 +70,7 @@ final class TagManagerDialog {
             }
         });
         JCheckBox autoDetectChk = new JCheckBox(
-                "Tự động phát hiện API GET xuất hiện ngay sau hành động (POST/PUT/PATCH/DELETE trong <= 2.5s) và gợi ý tag Tải lại?",
+                "Tự động phát hiện API GET xuất hiện ngay sau hành động (POST/PUT/PATCH/DELETE trong <= 2.5s) và gợi ý nhãn Tải lại?",
                 engine.config().autoDetectRefresh);
         autoDetectChk.setOpaque(false);
 
@@ -82,7 +82,7 @@ final class TagManagerDialog {
             c.autoDetectRefresh = autoDetectChk.isSelected();
             engine.applyConfig(c.normalized());
             ui.settings.load();
-            ui.flash("Đã lưu chính sách REFRESH: " + c.refreshPolicy.name());
+            ui.flash("Đã lưu cách xử lý API tải lại: " + c.refreshPolicy.name());
         };
         policyBox.addActionListener(Ui.safe(e -> savePolicy.run()));
         autoDetectChk.addActionListener(Ui.safe(e -> savePolicy.run()));
@@ -101,7 +101,7 @@ final class TagManagerDialog {
         policyPanel.setOpaque(true);
         JPanel polRow = new JPanel(new BorderLayout(8, 0));
         polRow.setOpaque(false);
-        polRow.add(Ui.bold("Chính sách khi bắt gặp API gắn [REFRESH]:"), BorderLayout.WEST);
+        polRow.add(Ui.bold("Khi bắt gặp API có nhãn Tải lại:"), BorderLayout.WEST);
         polRow.add(policyBox, BorderLayout.CENTER);
         policyPanel.add(polRow, BorderLayout.NORTH);
         policyPanel.add(autoDetectChk, BorderLayout.SOUTH);
@@ -117,10 +117,10 @@ final class TagManagerDialog {
         Runnable reloadFilterAndTagged = () -> {
             Object prev = filterBox.getSelectedItem();
             filterBox.removeAllItems();
-            filterBox.addItem("Tất cả có Tag / Gợi ý REFRESH");
-            filterBox.addItem("Chỉ gợi ý ? REFRESH");
+            filterBox.addItem("Mọi API có nhãn hoặc được gợi ý");
+            filterBox.addItem("Chỉ API được gợi ý là tải lại");
             for (ApiTagCatalog.TagDef td : engine.tagCatalog().all()) {
-                filterBox.addItem("Tag: " + td.id());
+                filterBox.addItem("Nhãn: " + td.id());
             }
             if (prev != null) {
                 filterBox.setSelectedItem(prev);
@@ -140,7 +140,7 @@ final class TagManagerDialog {
                 taggedModel.reload(String.valueOf(filterBox.getSelectedItem()));
             }
         });
-        JButton toggleRefreshBtn = Ui.button("Bật / Tắt [REFRESH]", Icons::tag, () -> {
+        JButton toggleRefreshBtn = Ui.button("Gắn / gỡ nhãn Tải lại", Icons::tag, () -> {
             TaggedRow tr = taggedModel.rowAt(taggedTable.getSelectedRow());
             if (tr != null && tr.bookKey != null) {
                 boolean has = tr.tags.contains(ApiTagCatalog.TAG_REFRESH);
@@ -158,7 +158,7 @@ final class TagManagerDialog {
                 ui.tick(true);
             }
         });
-        JButton removeAllTagsBtn = Ui.button("Gỡ tất cả Tag", t -> Icons.trash(t.danger.text()), () -> {
+        JButton removeAllTagsBtn = Ui.button("Gỡ tất cả nhãn", t -> Icons.trash(t.danger.text()), () -> {
             TaggedRow tr = taggedModel.rowAt(taggedTable.getSelectedRow());
             if (tr != null && tr.bookKey != null) {
                 for (String tid : new ArrayList<>(tr.tags)) {
@@ -199,10 +199,10 @@ final class TagManagerDialog {
             }
         });
 
-        JButton saveTagBtn = Ui.accent("Thêm / Cập nhật Tag", t -> Icons.save(t.accent.onSolid()), t -> t.accent, () -> {
+        JButton saveTagBtn = Ui.accent("Thêm / Cập nhật nhãn", t -> Icons.save(t.accent.onSolid()), t -> t.accent, () -> {
             String rawId = idField.getText().trim();
             if (rawId.isEmpty()) {
-                ui.info("Nhập mã Tag (VD: REFRESH, AUTH, NOISE...).");
+                ui.info("Nhập mã nhãn (ví dụ AUTH, NOISE...).");
                 return;
             }
             String normId = ApiTagCatalog.normalizeId(rawId);
@@ -215,18 +215,18 @@ final class TagManagerDialog {
             catModel.reload();
             reloadFilterAndTagged.run();
             ui.tick(true);
-            ui.flash("Đã lưu Tag [" + normId + "]");
+            ui.flash("Đã lưu nhãn [" + normId + "]");
         });
-        JButton delTagBtn = Ui.button("Xóa Tag", t -> Icons.trash(t.danger.text()), () -> {
+        JButton delTagBtn = Ui.button("Xóa nhãn", t -> Icons.trash(t.danger.text()), () -> {
             ApiTagCatalog.TagDef td = catModel.at(catTable.getSelectedRow());
             if (td == null) {
                 return;
             }
             if (ApiTagCatalog.TAG_REFRESH.equals(td.id())) {
-                ui.info("Không thể xóa Tag hệ thống [REFRESH].");
+                ui.info("Không xóa được nhãn Tải lại, JCrawl cần nhãn này.");
                 return;
             }
-            if (Ask.showConfirmDialog(Ui.ownerWindow(dlg), "Xóa Tag [" + td.id() + "]?", "Xóa Tag", JOptionPane.YES_NO_OPTION)
+            if (Ask.showConfirmDialog(Ui.ownerWindow(dlg), "Xóa nhãn [" + td.id() + "]?", "Xóa nhãn", JOptionPane.YES_NO_OPTION)
                     == JOptionPane.YES_OPTION) {
                 engine.tagCatalog().remove(td.id());
                 engine.saveTagCatalog();
@@ -236,7 +236,7 @@ final class TagManagerDialog {
             }
         });
         JButton resetTagBtn = Ui.button("Khôi phục mặc định", Icons::undo, () -> {
-            if (Ask.showConfirmDialog(Ui.ownerWindow(dlg), "Khôi phục danh mục Tag về 4 tag mặc định (REFRESH, INIT, POLLING, ACTION-CORE)?",
+            if (Ask.showConfirmDialog(Ui.ownerWindow(dlg), "Khôi phục danh mục nhãn về 4 nhãn mặc định (Tải lại, INIT, POLLING, ACTION-CORE)?",
                     "Khôi phục", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
                 engine.tagCatalog().resetDefaults();
                 engine.saveTagCatalog();
@@ -253,7 +253,7 @@ final class TagManagerDialog {
         GridBagConstraints gc = new GridBagConstraints();
         gc.insets = new Insets(3, 4, 3, 4);
         gc.anchor = GridBagConstraints.WEST;
-        gc.gridx = 0; gc.gridy = 0; form.add(Ui.bold("Mã Tag:"), gc);
+        gc.gridx = 0; gc.gridy = 0; form.add(Ui.bold("Mã nhãn:"), gc);
         gc.gridx = 1; form.add(idField, gc);
         gc.gridx = 2; form.add(Ui.bold("Tên hiển thị:"), gc);
         gc.gridx = 3; form.add(labelField, gc);
@@ -271,8 +271,8 @@ final class TagManagerDialog {
         tab2.add(form, BorderLayout.SOUTH);
 
         JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Endpoint đã gắn Tag & REFRESH", tab1);
-        tabs.addTab("Danh mục Tag (Thêm / Sửa / Xóa)", tab2);
+        tabs.addTab("Endpoint đã gắn nhãn", tab1);
+        tabs.addTab("Danh mục nhãn (Thêm / Sửa / Xóa)", tab2);
 
         JPanel root = new JPanel(new BorderLayout(6, 6));
         root.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
@@ -316,8 +316,8 @@ final class TagManagerDialog {
 
         void reload(String filter) {
             rows.clear();
-            String wantedTag = filter != null && filter.startsWith("Tag: ") ? filter.substring(5).trim() : null;
-            boolean suspectedOnly = "Chỉ gợi ý ? REFRESH".equals(filter);
+            String wantedTag = filter != null && filter.startsWith("Nhãn: ") ? filter.substring(5).trim() : null;
+            boolean suspectedOnly = "Chỉ API được gợi ý là tải lại".equals(filter);
 
             for (PlacementBook.Record rec : engine.book().records()) {
                 List<ApiGroup> copies = engine.copiesOf(rec.key);
@@ -393,7 +393,7 @@ final class TagManagerDialog {
     }
 
     private static final class CatalogModel extends AbstractTableModel {
-        private static final String[] COLS = {"Mã Tag", "Tên hiển thị", "Màu", "Mô tả", "Hệ thống"};
+        private static final String[] COLS = {"Mã nhãn", "Tên hiển thị", "Màu", "Mô tả", "Hệ thống"};
         private final Engine engine;
         private List<ApiTagCatalog.TagDef> list = List.of();
 

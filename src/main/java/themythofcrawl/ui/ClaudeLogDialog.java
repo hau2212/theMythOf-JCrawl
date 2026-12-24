@@ -40,7 +40,7 @@ final class ClaudeLogDialog {
         sb.append("# theMythOf-JCrawl - nhật ký\n\n");
         sb.append("> Cách đọc: extension Burp crawl API qua Proxy, gửi lại API với N vai trò để tìm lỗi phân quyền (BOLA / BFLA),\n"
                 + "> đẩy API 2xx sang Logger++ / server quản lý test case. Đọc 'Báo lỗi của người dùng', 'Lỗi gần đây', 'Chậm & đứng',\n"
-                + "> 'Thói quen' rồi 'Dòng thời gian' (cũ -> mới) để biết người dùng đã làm gì, app phản hồi ra sao, tính năng nào\n"
+                + "> 'Thói quen' rồi 'Dòng thời gian' (cũ đến mới) để biết người dùng đã làm gì, app phản hồi ra sao, tính năng nào\n"
                 + "> chậm / khó / hay lặp nhiều bước. Token / cookie / mật khẩu đã được che.\n\n");
         sb.append("## Môi trường\n\n");
         sb.append("- Phiên bản: ").append(Diagnostics.VERSION).append('\n');
@@ -134,12 +134,12 @@ final class ClaudeLogDialog {
         }
 
         List<ActivityLog.Event> ev = ActivityLog.recent(maxEvents);
-        sb.append("## Dòng thời gian (").append(ev.size()).append(" sự kiện gần nhất, cũ -> mới)\n\n");
+        sb.append("## Dòng thời gian (").append(ev.size()).append(" sự kiện gần nhất, cũ đến mới)\n\n");
         sb.append("Loại: UI = bấm nút / menu · TAB = đổi tab · SEND = kết quả gửi 1 dòng · CAPTURE = bắt API · CONFIG = đổi cài đặt"
                 + " · ENGINE = thông báo của app · ERROR = lỗi\n\n```\n");
         for (ActivityLog.Event e : ev) {
             sb.append(e.time()).append("  ").append(String.format("%-7s", e.kind())).append(' ').append(e.text())
-                    .append(e.ms() > 0 ? "  [" + e.ms() + " ms]" : "").append('\n');
+                    .append(e.ms() > 0 ? " [" + e.ms() + " ms]" : "").append('\n');
         }
         sb.append("```\n");
         return ActivityLog.redact(sb.toString());
@@ -179,7 +179,7 @@ final class ClaudeLogDialog {
                 BorderLayout.NORTH);
         root.add(MainPanel.scroll(area), BorderLayout.CENTER);
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        btns.add(Ui.button("Làm mới", Icons::refresh, () -> {
+        btns.add(Ui.button("Tải lại", Icons::refresh, () -> {
             area.setText(build(engine, 1500));
             area.setCaretPosition(0);
         }));
@@ -209,9 +209,9 @@ final class ClaudeLogDialog {
                 }
             }
         }));
-        btns.add(Ui.accent("Copy", t -> Icons.copy(t.accent.onSolid()), t -> t.accent, () -> {
+        btns.add(Ui.accent("Chép", t -> Icons.copy(t.accent.onSolid()), t -> t.accent, () -> {
             Ui.copyToClipboard(area.getText());
-            Ui.hint(area, "Đã copy " + area.getText().length() + " ký tự");
+            Ui.hint(area, "Đã chép " + area.getText().length() + " ký tự");
         }));
         root.add(btns, BorderLayout.SOUTH);
         dlg.setContentPane(root);

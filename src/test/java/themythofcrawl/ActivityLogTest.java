@@ -54,7 +54,7 @@ class ActivityLogTest {
             ActivityLog.timed("Bấm: Chỉ vai trò", 420);
             Thread.sleep(450);
         }
-        assertTrue(ActivityLog.habits(5).stream().anyMatch(h -> h.getKey().equals("Menu: Gửi lại  ->  Bấm: Chỉ vai trò") && h.getValue() >= 3),
+        assertTrue(ActivityLog.habits(5).stream().anyMatch(h -> h.getKey().equals("Menu: Gửi lại, rồi Bấm: Chỉ vai trò") && h.getValue() >= 3),
                 ActivityLog.habits(5).toString());
         long[] u = ActivityLog.usage().get("Bấm: Chỉ vai trò");
         assertEquals(3, u[0]);

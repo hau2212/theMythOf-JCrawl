@@ -102,7 +102,7 @@ public final class HistoryReportView extends JPanel {
                     t -> Icons.branch(t.fg, 12)),
             new SegmentedToggle.Option("Ma trận", "Bảng ma trận vai trò x API", t -> t.accent,
                     t -> Icons.excel(t.fg, 12)),
-            new SegmentedToggle.Option("Văn bản", "Bản văn bản thuần để đọc / copy", t -> t.accent,
+            new SegmentedToggle.Option("Văn bản", "Bản văn bản thuần để đọc / chép", t -> t.accent,
                     t -> Icons.document(t.fg, 12)));
 
     private final JButton expandAllBtn;
@@ -160,7 +160,7 @@ public final class HistoryReportView extends JPanel {
                 () -> expandAll(true)));
         collapseAllBtn = Ui.compact(Ui.button("Thu gọn hết", t -> Icons.minus(t.fg, 12), "Thu gọn tất cả thẻ nhánh",
                 () -> expandAll(false)));
-        copyTextBtn = Ui.compact(Ui.button("Copy văn bản", t -> Icons.copy(t.fg), "Copy toàn bộ báo cáo Lịch sử dạng văn bản",
+        copyTextBtn = Ui.compact(Ui.button("Chép văn bản", t -> Icons.copy(t.fg), "Chép toàn bộ báo cáo Lịch sử dạng văn bản",
                 this::copyTextReport));
         toggleKpiBtn = Ui.compact(Ui.button("Ẩn/Hiện KPI", t -> Icons.chevronDown(t.fg, 11), "Thu gọn hoặc mở rộng dải 8 thẻ KPI tổng quan", () -> {
             kpiPanel.setVisible(!kpiPanel.isVisible());
@@ -272,7 +272,7 @@ public final class HistoryReportView extends JPanel {
     private void copyTextReport() {
         String txt = Reports.history(lastBranches, lastGroups);
         Ui.copyToClipboard(txt);
-        onFlash.accept("Đã copy báo cáo Lịch sử dạng văn bản");
+        onFlash.accept("Đã chép báo cáo Lịch sử dạng văn bản");
     }
 
     public int viewMode() {
@@ -1235,8 +1235,8 @@ public final class HistoryReportView extends JPanel {
             if (role >= 0 && role < g.results().size()) {
                 return roleTooltip(g, g.results().get(role));
             }
-            return Text.apiLabel(g.gid()) + " " + g.method() + " " + g.url() + "  |  " + Audit.summary(g)
-                    + "  (Bấm để xem ở Bảng API)";
+            return Text.apiLabel(g.gid()) + " " + g.method() + " " + g.url() + " | " + Audit.summary(g)
+                    + " (Bấm để xem ở Bảng API)";
         }
 
         @Override

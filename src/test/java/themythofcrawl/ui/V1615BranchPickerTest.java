@@ -67,6 +67,16 @@ class V1615BranchPickerTest {
     }
 
     /** The name of a branch is the part that must be read: at any width all its letters are there. */
+    /** On a small screen the preview below the list scrolled the search field away with every key. */
+    @Test
+    void aNewPreviewDoesNotScrollTheDialog() {
+        themythofcrawl.ui.kit.WrappedText t = themythofcrawl.ui.kit.WrappedText.body("a", 300);
+        for (int i = 0; i < 2; i++) {      // the second time: after the look was changed
+            assertEquals(javax.swing.text.DefaultCaret.NEVER_UPDATE, ((javax.swing.text.DefaultCaret) t.getCaret()).getUpdatePolicy());
+            t.updateUI();
+        }
+    }
+
     @Test
     void aNameIsNeverCutAtAnyWidth() {
         FontMetrics fm = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB).createGraphics().getFontMetrics(new Font(Font.SANS_SERIF, Font.BOLD, 13));

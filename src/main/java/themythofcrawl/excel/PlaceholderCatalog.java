@@ -40,7 +40,7 @@ public final class PlaceholderCatalog {
         ID_LIKE("Trông giống ID (có chữ số, UUID, hex, chuỗi ngẫu nhiên dài)", ID_LIKE_REGEX),
         NUMERIC("Chỉ chữ số (0-9)", "\\d+"),
         UUID("UUID chuẩn (8-4-4-4-12)", "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"),
-        RANDOM_TOKEN("Chuỗi ngẫu nhiên / Session (>= 6 ký tự)", "[A-Za-z0-9._~\\-]{6,}"),
+        RANDOM_TOKEN("Chuỗi ngẫu nhiên / phiên đăng nhập (>= 6 ký tự)", "[A-Za-z0-9._~\\-]{6,}"),
         ALPHANUMERIC("Chữ & số (A-Z, 0-9, _, -)", "[A-Za-z0-9_\\-]+"),
         CUSTOM_REGEX("Regex tùy chỉnh", "[^/]+");
 
@@ -121,8 +121,8 @@ public final class PlaceholderCatalog {
 
     private void seedDefaults() {
         defs.clear();
-        putBuiltIn("id", MatchKind.ANY_SEGMENT, "ID bản ghi: số hoặc chữ (15, new, old...). Path cùng mẫu là CÙNG 1 API (bản trùng); dòng Excel ghi path cụ thể luôn được ưu tiên");
-        putBuiltIn("session", MatchKind.ANY_SEGMENT, "Mã phiên ngẫu nhiên (VD: /api/a/{session}/c)");
+        putBuiltIn("id", MatchKind.ANY_SEGMENT, "ID bản ghi: số hoặc chữ (15, new, old...). Path cùng mẫu là cùng 1 API (bản trùng); dòng Excel ghi path cụ thể luôn được ưu tiên");
+        putBuiltIn("session", MatchKind.ANY_SEGMENT, "Mã phiên ngẫu nhiên (ví dụ /api/a/{session}/c)");
         putBuiltIn("token", MatchKind.ANY_SEGMENT, "Token động trong đường dẫn URL");
         putBuiltIn("uuid", MatchKind.UUID, "Định dạng UUID 36 ký tự");
         putBuiltIn("num", MatchKind.NUMERIC, "Chỉ khớp chữ số nguyên (0-9)");

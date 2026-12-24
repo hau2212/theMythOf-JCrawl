@@ -130,7 +130,7 @@ final class Saver {
             saveHold = h;
         }
         st.hold(true);
-        e.log("NGỪNG LƯU workspace: " + h.reason() + " Những gì mới vẫn ở trong bộ nhớ, chưa mất.", null);
+        e.log("Ngừng lưu workspace: " + h.reason() + " Những gì mới vẫn ở trong bộ nhớ, chưa mất.", null);
         e.changes.status();
     }
 
@@ -175,7 +175,7 @@ final class Saver {
             to.close();
             line = "Phần chưa lưu được của workspace " + e.workspaceName() + " đã ghi thành bản riêng: " + to.location();
         } catch (RuntimeException x) {
-            line = "KHÔNG ghi được phần chưa lưu của workspace " + e.workspaceName() + ": " + x;
+            line = "Không ghi được phần chưa lưu của workspace " + e.workspaceName() + ": " + x;
         }
         e.bridge.err(Text.EXT_NAME + ": " + line);
         e.log(line, null);
@@ -294,7 +294,7 @@ final class Saver {
             String why = c.getClass().getSimpleName() + (c.getMessage() == null ? "" : ": " + c.getMessage());
             if (saveError == null) {
                 e.bridge.err(Text.EXT_NAME + ": không lưu được workspace: " + x);
-                e.log("CHƯA LƯU được workspace (" + why + "). Dữ liệu vẫn ở trong bộ nhớ, JCrawl thử lại mỗi 2 giây.", null);
+                e.log("Chưa lưu được workspace (" + why + "). Dữ liệu vẫn ở trong bộ nhớ, JCrawl thử lại mỗi 2 giây.", null);
                 e.changes.status();
             }
             saveError = why;

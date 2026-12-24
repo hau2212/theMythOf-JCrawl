@@ -198,9 +198,9 @@ final class AuditTab {
                     ui.tick(true);
                 }
             }));
-            m.add(Ui.item("Gắn Tag [REFRESH]", Icons::tag, !gs.isEmpty(), () -> {
+            m.add(Ui.item("Gắn nhãn Tải lại", Icons::tag, !gs.isEmpty(), () -> {
                 engine.setApiTag(gs, themythofcrawl.model.ApiTagCatalog.TAG_REFRESH, true);
-                ui.flash("Đã gắn tag [REFRESH] cho " + gs.size() + " API");
+                ui.flash("Đã gắn nhãn Tải lại cho " + gs.size() + " API");
                 stale = true;
                 ui.tick(true);
             }));
@@ -213,7 +213,7 @@ final class AuditTab {
             m.addSeparator();
             m.add(Ui.item("Mở ở Bảng API", Icons::search, gs.size() == 1, () -> ui.jumpToGroup(gs.get(0))));
             m.add(Ui.item("Lịch sử vị trí", Icons::compass, gs.size() == 1, () -> show(1, gs.get(0).bookKey())));
-            m.add(Ui.item("Copy STT + Path", t -> Icons.copy(t.muted), !gs.isEmpty(), () -> ui.copy(gs)));
+            m.add(Ui.item("Chép STT + Path", t -> Icons.copy(t.muted), !gs.isEmpty(), () -> ui.copy(gs)));
             m.show(e.getComponent(), e.getX(), e.getY());
         });
 
@@ -230,7 +230,7 @@ final class AuditTab {
                 LineageDialog.show(ui, gs.get(0));
             }
         });
-        JButton cardTagRefresh = Ui.button("Gắn tag Tải lại", Icons::refresh, () -> {
+        JButton cardTagRefresh = Ui.button("Gắn nhãn Tải lại", Icons::refresh, () -> {
             List<ApiGroup> gs = selected(decideTable, decideModel);
             if (gs.isEmpty()) {
                 Ui.hint(decideTable, "Chọn ít nhất 1 dòng trong bảng Cần xử lý trước");
@@ -296,7 +296,7 @@ final class AuditTab {
             decideKindPill.setToken(t -> t.neutral).setIcon(null).setText("Chưa chọn");
             decideCard.setAccentToken(t -> t.neutral, false);
             decideAdvice.setAdvice(decideModel.getRowCount() == 0
-                    ? new Decisions.SmartAdvice("SẠCH sẽ", "Không có mục nào đang chờ xử lý",
+                    ? new Decisions.SmartAdvice("Sạch sẽ", "Không có mục nào đang chờ xử lý",
                             "Mọi API đã có vị trí rõ ràng trên cây thư mục.", List.of(), List.of(), "", false)
                     : null);
         } else if (gs.size() == 1) {
@@ -322,7 +322,7 @@ final class AuditTab {
         } else {
             decideKindPill.setToken(t -> t.accent).setIcon(null).setText("Đang chọn " + gs.size() + " API");
             decideCard.setAccentToken(t -> t.accent, true);
-            decideAdvice.setAdvice(new Decisions.SmartAdvice("CHỌN NHIỀU (" + gs.size() + ")",
+            decideAdvice.setAdvice(new Decisions.SmartAdvice("Chọn nhiều (" + gs.size() + ")",
                     "Đang chọn cùng lúc " + gs.size() + " API chờ xử lý",
                     "Bấm một nút hành động bên dưới để áp dụng đồng loạt cho toàn bộ " + gs.size() + " API đang chọn.",
                     List.of(),
@@ -376,12 +376,12 @@ final class AuditTab {
         onText(placeFilter, this::reload);
         placeView.addActionListener(Ui.safe(e -> reload()));
         JButton[] moreRef = new JButton[1];
-        JButton more = Ui.dropdown("Thao tác", null, "Thao tác giữ chỗ, các lần bắt & Tag REFRESH", () -> {
+        JButton more = Ui.dropdown("Thao tác", null, "Thao tác giữ chỗ, các lần bắt và nhãn Tải lại", () -> {
             PlacementBook.Record r = selectedPlace();
             JPopupMenu m = new JPopupMenu();
             m.add(Ui.item("Các lần bắt...", Icons::dup, r != null,
                     () -> LineageDialog.showByKey(ui, r.key, null)));
-            m.add(Ui.item("Quản lý API Tag & Chính sách REFRESH...", Icons::tag, ui::openTagManager));
+            m.add(Ui.item("Quản lý nhãn và cách xử lý API tải lại...", Icons::tag, ui::openTagManager));
             m.addSeparator();
             m.add(Ui.item("Thêm vị trí giữ chỗ thủ công...", Icons::plus, this::addPlace));
             m.add(Ui.item("Sửa vị trí giữ chỗ đang chọn...", Icons::edit, () -> editPlace(selectedPlace())));
@@ -402,7 +402,7 @@ final class AuditTab {
             JPopupMenu m = new JPopupMenu();
             m.add(Ui.item("Các lần bắt...", Icons::dup, r != null,
                     () -> LineageDialog.showByKey(ui, r.key, null)));
-            m.add(Ui.item("Bật / Tắt Tag [REFRESH]", Icons::tag, r != null, () -> {
+            m.add(Ui.item("Gắn / gỡ nhãn Tải lại", Icons::tag, r != null, () -> {
                 boolean has = r.tags.contains(themythofcrawl.model.ApiTagCatalog.TAG_REFRESH);
                 engine.toggleEndpointTag(r.key, themythofcrawl.model.ApiTagCatalog.TAG_REFRESH, !has);
                 stale = true;
@@ -414,7 +414,7 @@ final class AuditTab {
             m.add(Ui.item("Cho phép bắt lại ngay", Icons::refresh, r != null, this::recapture));
             m.add(Ui.item("Mở API đang có", Icons::search, r != null && r.gid != null, this::openPlaceApi));
             m.add(Ui.item("Xem nhật ký của endpoint này", Icons::clock, r != null, this::logOfSelected));
-            m.add(Ui.item("Copy endpoint", t -> Icons.copy(t.muted), r != null,
+            m.add(Ui.item("Chép endpoint", t -> Icons.copy(t.muted), r != null,
                     () -> Ui.copyToClipboard(r.method + " " + r.host + " " + r.path)));
             m.show(e.getComponent(), e.getX(), e.getY());
         });
@@ -425,7 +425,7 @@ final class AuditTab {
             }
         });
         placeAdvice.setEmpty("Chọn một endpoint để xem chi tiết giữ chỗ",
-                "Bảng trên hiển thị vị trí ghi nhớ của từng endpoint. Bấm đúp vào 1 dòng để đổi vị trí giữ chỗ hoặc mở chuỗi các lần bắt.");
+                "Bảng trên hiển thị vị trí ghi nhớ của từng endpoint. Nhấp đúp vào 1 dòng để đổi vị trí giữ chỗ hoặc mở chuỗi các lần bắt.");
         JPanel top = Ui.flow(FlowLayout.LEFT, placeFilter, placeView,
                 Ui.button("Sửa chỗ...", Icons::edit, () -> editPlace(selectedPlace())),
                 Ui.button("Các lần bắt...", Icons::lineageGraph, () -> {
@@ -450,7 +450,7 @@ final class AuditTab {
         PlacementBook.Record r = selectedPlace();
         if (r == null) {
             placeAdvice.setEmpty("Chọn một endpoint để xem chi tiết giữ chỗ",
-                    "Bảng trên hiển thị vị trí ghi nhớ của từng endpoint. Bấm đúp vào 1 dòng để đổi vị trí giữ chỗ hoặc mở chuỗi các lần bắt.");
+                    "Bảng trên hiển thị vị trí ghi nhớ của từng endpoint. Nhấp đúp vào 1 dòng để đổi vị trí giữ chỗ hoặc mở chuỗi các lần bắt.");
             return;
         }
         placeAdvice.setAdvice(Decisions.adviseEndpoint(engine, r.key));
@@ -504,7 +504,7 @@ final class AuditTab {
     private void addPlace() {
         List<ApiGroup> all = engine.groups();
         Object raw = Ask.showInputDialog(Ui.ownerWindow(ui.root()),
-                "Endpoint cần giữ chỗ, dạng 'METHOD host /path'\nVD: POST api.example.com /contact/send",
+                "Endpoint cần giữ chỗ, dạng 'METHOD host /path'\nVí dụ: POST api.example.com /contact/send",
                 "GET " + (all.isEmpty() ? "host" : all.get(0).host()) + " /");
         if (raw == null) {
             return;
@@ -595,14 +595,14 @@ final class AuditTab {
             m.add(Ui.item("Hiện", Icons::show, !gs.isEmpty(), () -> dupAction("show")));
             m.add(Ui.item("Ẩn", Icons::hide, !gs.isEmpty(), () -> dupAction("hide")));
             m.addSeparator();
-            m.add(Ui.item(hasRefresh ? "Gỡ Tag [REFRESH]" : "Gắn Tag [REFRESH]", Icons::tag, one, () -> dupAction("toggle_refresh")));
-            m.add(Ui.item("Quản lý Tag & REFRESH...", Icons::tag, ui::openTagManager));
+            m.add(Ui.item(hasRefresh ? "Gỡ nhãn Tải lại" : "Gắn nhãn Tải lại", Icons::tag, one, () -> dupAction("toggle_refresh")));
+            m.add(Ui.item("Quản lý nhãn...", Icons::tag, ui::openTagManager));
             m.add(Ui.item("Lịch sử vị trí", Icons::compass, one, () -> show(1, first.bookKey())));
             m.add(Ui.item("Xóa", t -> Icons.trash(t.danger.text()), !gs.isEmpty(), () -> dupAction("delete")));
             m.show(e.getComponent(), e.getX(), e.getY());
         });
         JButton[] moreDupsRef = new JButton[1];
-        JButton moreDups = Ui.dropdown("Thao tác", null, "các lần bắt, Gốc #1, REFRESH Tag, xóa hoặc xem hướng dẫn", () -> {
+        JButton moreDups = Ui.dropdown("Thao tác", null, "Các lần bắt, Gốc #1, nhãn Tải lại, xóa hoặc xem hướng dẫn", () -> {
             List<ApiGroup> gs = selected(dupTable, dupModel);
             ApiGroup first = gs.isEmpty() ? null : gs.get(0);
             boolean one = gs.size() == 1 && first != null;
@@ -617,8 +617,8 @@ final class AuditTab {
             m.add(Ui.item("Ẩn bản đang chọn", Icons::hide, !gs.isEmpty(), () -> dupAction("hide")));
             m.add(Ui.item("Giữ (bản chờ)", t -> Icons.check(t.success.text()), !gs.isEmpty(), () -> dupAction("keep")));
             m.addSeparator();
-            m.add(Ui.item(hasRefresh ? "Gỡ Tag [REFRESH]" : "Gắn Tag [REFRESH]", Icons::tag, one, () -> dupAction("toggle_refresh")));
-            m.add(Ui.item("Quản lý Tag & REFRESH...", Icons::tag, ui::openTagManager));
+            m.add(Ui.item(hasRefresh ? "Gỡ nhãn Tải lại" : "Gắn nhãn Tải lại", Icons::tag, one, () -> dupAction("toggle_refresh")));
+            m.add(Ui.item("Quản lý nhãn...", Icons::tag, ui::openTagManager));
             m.add(Ui.item("Lịch sử vị trí", Icons::compass, one, () -> show(1, first.bookKey())));
             m.add(Ui.item("Xóa bản đang chọn", t -> Icons.trash(t.danger.text()), !gs.isEmpty(), () -> dupAction("delete")));
             m.addSeparator();
@@ -633,7 +633,7 @@ final class AuditTab {
             }
         });
         dupAdvice.setEmpty("Chọn một dòng để xem nguồn gốc & gợi ý xử lý",
-                "Bảng trên tách riêng cột Trạng thái và cột Nhãn để không bị đè chữ. Bấm đúp vào 1 dòng để mở toàn bộ chuỗi Gốc & Trùng.");
+                "Bảng trên tách riêng cột Trạng thái và cột Nhãn để không bị đè chữ. Nhấp đúp vào 1 dòng để mở toàn bộ chuỗi Gốc & Trùng.");
         JSplitPane sp = new JSplitPane(JSplitPane.VERTICAL_SPLIT, MainPanel.scroll(dupTable), MainPanel.scroll(dupAdvice));
         sp.setResizeWeight(0.66);
         sp.setBorder(null);
@@ -653,7 +653,7 @@ final class AuditTab {
         List<ApiGroup> gs = selected(dupTable, dupModel);
         if (gs.isEmpty()) {
             dupAdvice.setEmpty("Chọn một dòng để xem nguồn gốc & gợi ý xử lý",
-                    "Bảng trên tách riêng cột Trạng thái và cột Nhãn để không bị đè chữ. Bấm đúp vào 1 dòng để mở toàn bộ chuỗi Gốc & Trùng.");
+                    "Bảng trên tách riêng cột Trạng thái và cột Nhãn để không bị đè chữ. Nhấp đúp vào 1 dòng để mở toàn bộ chuỗi Gốc & Trùng.");
             return;
         }
         dupAdvice.setAdvice(Decisions.advise(engine, gs.get(0)));
@@ -679,7 +679,7 @@ final class AuditTab {
                 String key = gs.get(0).bookKey();
                 boolean has = engine.book().hasTag(key, themythofcrawl.model.ApiTagCatalog.TAG_REFRESH);
                 engine.toggleEndpointTag(key, themythofcrawl.model.ApiTagCatalog.TAG_REFRESH, !has);
-                ui.flash(!has ? "Đã gắn Tag [REFRESH]" : "Đã gỡ Tag [REFRESH]");
+                ui.flash(!has ? "Đã gắn nhãn Tải lại" : "Đã gỡ nhãn Tải lại");
             }
             case "show" -> engine.show(gs);
             case "hide" -> engine.hide(gs, "");
@@ -831,7 +831,7 @@ final class AuditTab {
                 }
             }
             placesLabel.setText(recs.size() + " endpoint · " + live + " đang có API · " + deleted
-                    + " đã xóa (giữ chỗ) · bấm đúp để sửa chỗ");
+                    + " đã xóa (giữ chỗ) · nhấp đúp để sửa chỗ");
             int dupCount = (int) engine.copies().values().stream().filter(l -> l.size() > 1).count();
             String[] titles = {"Chờ xác nhận (" + pending.size() + ")", "Giữ chỗ (" + recs.size() + ")",
                 "Lần bắt trùng (" + dupCount + " · " + engine.hiddenGroups().size() + " ẩn)",

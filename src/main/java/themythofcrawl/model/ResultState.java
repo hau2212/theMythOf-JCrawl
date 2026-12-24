@@ -2,7 +2,7 @@ package themythofcrawl.model;
 
 /** State of one row (the original or a role) of an API. */
 public final class ResultState {
-    public static final String ORIGIN = "GỐC (Proxy)";
+    public static final String ORIGIN = "Gốc (Proxy)";
     public static final String NOT_SENT = "Not sent";
     public static final String QUEUED = "Queued";
     public static final String RETRY = "Chờ thử lại";

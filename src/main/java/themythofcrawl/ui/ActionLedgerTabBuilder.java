@@ -478,7 +478,7 @@ final class ActionLedgerTabBuilder {
 
         if (focusGroup != null) {
             JButton releaseApiBtn = Ui.secondaryBtn("Cho API này đi thẳng", t -> Icons.undo(t.fg));
-            JButton allowApiBtn = Ui.secondaryBtn("+ Cho qua luôn (ALLOW)", t -> Icons.check(t.success.text()));
+            JButton allowApiBtn = Ui.secondaryBtn("Cho qua luôn", t -> Icons.check(t.success.text()));
             JButton composerBtn = Ui.secondaryBtn("Sửa & Gửi lại Request", t -> Icons.edit(t.accent.text()));
             explainerBtns.add(releaseApiBtn);
             explainerBtns.add(allowApiBtn);
@@ -562,12 +562,12 @@ final class ActionLedgerTabBuilder {
                         focusGroup.branch(), focusGroup.host(), focusGroup.method(), focusGroup.path(), focusGroup.gid());
                 ActionMode effReplay = engine.effectiveActionMode(focusGroup);
                 String chain = pEv.allMatched().isEmpty()
-                        ? "Không có luật Proxy nào chạm vào " + Text.apiLabel(focusGroup.gid()) + " -> đi thẳng."
-                        : "Hiệu lực cho " + Text.apiLabel(focusGroup.gid()) + ": THẮNG = [" + pEv.winningPolicy().name()
+                        ? "Không có luật Proxy nào chạm vào " + Text.apiLabel(focusGroup.gid()) + ", đi thẳng."
+                        : "Hiệu lực cho " + Text.apiLabel(focusGroup.gid()) + ": thắng = [" + pEv.winningPolicy().name()
                                 + " (" + pEv.effectiveProxyEffect().label + ")]"
                                 + (pEv.allMatched().size() > 1
                                         ? " · Ghi đè " + (pEv.allMatched().size() - 1) + " luật ưu tiên thấp hơn." : ".");
-                explainerText.setText(chain + "  |  Khi gửi lại: " + effReplay.shortTitle());
+                explainerText.setText(chain + " | Khi gửi lại: " + effReplay.shortTitle());
             }
             if (refreshBanner != null) refreshBanner.run();
         };
@@ -666,7 +666,7 @@ final class ActionLedgerTabBuilder {
             engine.saveActionPolicies();
             pendingSelectId[0] = saved.id();
             saveFeedbackLbl.setIcon(Icons.check(Theme.current().success.text(), 13));
-            saveFeedbackLbl.setText("Đã lưu chính sách mới: \"" + saved.name() + "\" — áp dụng tức thì!");
+            saveFeedbackLbl.setText("Đã lưu chính sách mới: \"" + saved.name() + "\", áp dụng tức thì.");
             refreshAll.run();
             if (onAfterAction != null) onAfterAction.run();
         };
@@ -681,7 +681,7 @@ final class ActionLedgerTabBuilder {
             engine.saveActionPolicies();
             pendingSelectId[0] = saved.id();
             saveFeedbackLbl.setIcon(Icons.check(Theme.current().success.text(), 13));
-            saveFeedbackLbl.setText("Đã cập nhật chính sách: \"" + saved.name() + "\"!");
+            saveFeedbackLbl.setText("Đã cập nhật chính sách: \"" + saved.name() + "\".");
             refreshAll.run();
             if (onAfterAction != null) onAfterAction.run();
         };

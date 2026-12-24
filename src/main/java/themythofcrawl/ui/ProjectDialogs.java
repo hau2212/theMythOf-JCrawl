@@ -84,9 +84,9 @@ final class ProjectDialogs {
 
         @Override
         public String toString() {
-            String h = header.isBlank() ? Columns.defaultHeader(id) : header + "  (" + Columns.defaultHeader(id) + ")";
+            String h = header.isBlank() ? Columns.defaultHeader(id) : header + " (" + Columns.defaultHeader(id) + ")";
             String ex = Columns.explain(id);
-            return (visible ? "[x] " : "[  ] ") + h + (ex.isEmpty() ? "" : "   ·   " + ex);
+            return (visible ? "[x] " : "[  ] ") + h + (ex.isEmpty() ? "" : " · " + ex);
         }
     }
 
@@ -185,7 +185,7 @@ final class ProjectDialogs {
                         after.run();
                     }
                 })), BorderLayout.SOUTH);
-        ref[0] = dialog(ui, "Cột", "Chọn cột, sắp xếp thứ tự (vd STT, Path, Method...), đổi tên hiển thị. Dùng cho bảng Dự án, "
+        ref[0] = dialog(ui, "Cột", "Chọn cột, sắp xếp thứ tự (ví dụ STT, Path, Method...), đổi tên hiển thị. Dùng cho bảng Dự án, "
                 + "báo cáo Excel và Google Sheet.", body, 760, 560);
         ref[0].setVisible(true);
     }
@@ -604,11 +604,11 @@ final class ProjectDialogs {
 
                 Chia sẻ cho khách hàng (OneDrive):
                   1. Mở thư mục chia-se (nút bên dưới).
-                  2. Chuột phải file -> Chia sẻ (Share) -> nhập email khách hàng -> "Có thể chỉnh sửa" (Can edit).
-                  3. Nên đặt ngày hết hạn cho link. CHỈ share file / thư mục chia-se, không share cả thư mục dự án.
+                  2. Chuột phải file > Chia sẻ (Share) > nhập email khách hàng > "Có thể chỉnh sửa" (Can edit).
+                  3. Nên đặt ngày hết hạn cho link. Chỉ share file / thư mục chia-se, không share cả thư mục dự án.
                   4. Khách hàng mở link bằng Excel trên web, xem ảnh, ghi vào cột "Khách hàng trả lời", có thể dán ảnh.
 
-                Khách gửi lại qua mail thay vì sửa trên OneDrive? Excel -> Hỏi đáp & Khách hàng -> Vòng gửi khách -> "Nhập file khách gửi lại..."
+                Khách gửi lại qua mail thay vì sửa trên OneDrive? Excel > Hỏi đáp & Khách hàng > Vòng gửi khách > "Nhập file khách gửi lại..."
                 (JCrawl tự nhận ra vòng nhờ mã ẩn trong file, kể cả khi khách đổi tên file).
 
                 JCrawl tự kiểm file mỗi phút: khi khách trả lời sẽ có thông báo "Khách hàng đã sửa vòng ..." và bảng
@@ -669,7 +669,7 @@ final class ProjectDialogs {
         String[] roundName = new String[1];
         Runnable compare = () -> {
             if (pick.getSelectedIndex() < 0) {
-                Ui.hint(pick, "Chưa có vòng nào (Báo cáo -> Gửi khách hàng)");
+                Ui.hint(pick, "Chưa có vòng nào (Báo cáo > Gửi khách hàng)");
                 return;
             }
             Path dir = rounds.get(rounds.size() - 1 - pick.getSelectedIndex());
@@ -754,7 +754,7 @@ final class ProjectDialogs {
             }
         };
         for (themythofcrawl.excel.PatternSuggest.Suggestion x : sug) {
-            m.addRow(new Object[] {false, x.line(), x.paths().size(), Text.shortPath(String.join("  ·  ", x.paths()), 140)});
+            m.addRow(new Object[] {false, x.line(), x.paths().size(), Text.shortPath(String.join(" · ", x.paths()), 140)});
         }
         javax.swing.JTable t = new javax.swing.JTable(m);
         Ui.widths(t, 46, 300, 70, 520);
@@ -871,7 +871,7 @@ final class ProjectDialogs {
             public java.awt.Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
                 super.getListCellRendererComponent(l, v, i, s, f);
                 if (v instanceof ProjectStore.Snapshot sn) {
-                    setText(sn.label() + "   ·   " + sn.file().getFileName());
+                    setText(sn.label() + " · " + sn.file().getFileName());
                 }
                 return this;
             }
@@ -939,7 +939,7 @@ final class ProjectDialogs {
         JPanel body = new JPanel(new BorderLayout(0, Theme.SPACE_2));
         body.add(tabs, BorderLayout.CENTER);
         body.add(Ui.flow(FlowLayout.RIGHT, Ui.secondaryBtn("Đóng", null, () -> ref[0].dispose())), BorderLayout.SOUTH);
-        ref[0] = dialog(ui, "Sao lưu & khôi phục", "Mất một bên thì lấy bên còn lại làm tiếp: Google Sheet <-> Excel / bản lưu trên OneDrive"
+        ref[0] = dialog(ui, "Sao lưu & khôi phục", "Mất một bên thì lấy bên còn lại làm tiếp: Google Sheet và Excel / bản lưu trên OneDrive"
                 + " của từng người.", body, 880, 560);
         ref[0].setVisible(true);
     }
@@ -1090,7 +1090,7 @@ final class ProjectDialogs {
         p.add(MainPanel.scroll(t), BorderLayout.CENTER);
         p.add(Ui.flow(FlowLayout.LEFT, Ui.button("Giữ giá trị người A", Icons::check, "", () -> pick.accept(true)),
                 Ui.button("Giữ giá trị người B", Icons::check, "", () -> pick.accept(false)),
-                Ui.button("Làm mới", Icons::refresh, "", fill)), BorderLayout.SOUTH);
+                Ui.button("Tải lại", Icons::refresh, "", fill)), BorderLayout.SOUTH);
         return p;
     }
 
@@ -1155,7 +1155,7 @@ final class ProjectDialogs {
         };
         JDialog[] ref = new JDialog[1];
         JPanel bar = Ui.flow(FlowLayout.LEFT,
-                Ui.button("Thêm...", Icons::plus, "Thêm tài khoản web (vd system, staff, guest)", () -> {
+                Ui.button("Thêm...", Icons::plus, "Thêm tài khoản web (ví dụ system, staff, guest)", () -> {
                     String n = ui.ask("Tên tài khoản web mới (tên đăng nhập / vai trò trên website):", "");
                     if (n == null || n.isBlank()) {
                         return;
@@ -1198,7 +1198,7 @@ final class ProjectDialogs {
                 Ui.button("Gộp vào...", Icons::move, "Cùng 1 tài khoản web: dữ liệu hiện chung 1 cột", () -> {
                     ProjectConfig.Account a = selected.get();
                     if (a == null) {
-                        Ui.hint(t, "Chọn tài khoản web cần gộp (vd B · sys)");
+                        Ui.hint(t, "Chọn tài khoản web cần gộp (ví dụ B · sys)");
                         return;
                     }
                     List<String> opts = new ArrayList<>();

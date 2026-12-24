@@ -95,7 +95,7 @@ final class SaveHoldDialog {
                     e.open(ui.workspaces.open(dir));
                     return e.saveHold() == null ? "Đã đọc lại được workspace" : "Vẫn chưa đọc được state.json";
                 }));
-                out.add(new Choice("Dựng lại từ " + e.groups().size() + " API", "Có lại nhánh, vị trí và tag. Mất màu nhánh, nhóm, danh sách Excel chuẩn "
+                out.add(new Choice("Dựng lại từ " + e.groups().size() + " API", "Có lại nhánh, vị trí và nhãn. Mất màu nhánh, nhóm, danh sách Excel chuẩn "
                         + "và lượt gặp. File hỏng vẫn được giữ bên cạnh.", () -> e.resumeSaving() ? "Đã dựng lại và lưu bình thường" : "Chưa lưu được"));
             }
             case CHANGED -> {
@@ -177,7 +177,7 @@ final class SaveHoldDialog {
         south.add(Ui.flow(FlowLayout.RIGHT, Ui.secondaryBtn("Để sau", null, () -> dlg[0].dispose())), BorderLayout.EAST);
         body.add(south, BorderLayout.SOUTH);
         body.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_1, Theme.SPACE_1, 0, Theme.SPACE_1));
-        dlg[0] = ProjectDialogs.dialog(ui, title(e), "Workspace " + e.workspaceName() + (e.savedOnDisk() ? "   ·   " + e.workspaceLocation() : ""),
+        dlg[0] = ProjectDialogs.dialog(ui, title(e), "Workspace " + e.workspaceName() + (e.savedOnDisk() ? " · " + e.workspaceLocation() : ""),
                 body, 680, 330);
         open = dlg[0];
         dlg[0].getRootPane().setDefaultButton(buttons.get(0));

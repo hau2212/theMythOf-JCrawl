@@ -273,7 +273,7 @@ final class ServerTab {
                 () -> ServerEditor.editField(ui, (ServerItem) list.selected(), "owner")));
         m.add(Ui.item("Đặt tên các dòng đang chọn theo nhánh JCrawl...", Icons::edit, () -> ServerEditor.nameMany(ui, selectedItems())));
         m.addSeparator();
-        m.add(Ui.item("Copy tên trên server", t -> Icons.copy(t.muted), () -> {
+        m.add(Ui.item("Chép tên trên server", t -> Icons.copy(t.muted), () -> {
             ServerItem i = (ServerItem) list.selected();
             if (i != null) {
                 Ui.copyToClipboard(i.name());
@@ -291,7 +291,7 @@ final class ServerTab {
         pushMissing.setToolTipText("Đẩy bản đã lưu của các API round chưa có. Không gửi gì tới site đang test");
         pushMissing.setEnabled(lacking > 0);
         String sc = svc.statusLine();
-        statusCountsLbl.setText(sc.isEmpty() ? " " : "   ·   " + sc);
+        statusCountsLbl.setText(sc.isEmpty() ? " " : " · " + sc);
         statusLbl.setText(svc.status());
         statusLbl.setForeground(svc.error() ? themythofcrawl.ui.theme.Theme.current().danger.text()
                 : themythofcrawl.ui.theme.Theme.current().muted);
@@ -339,7 +339,7 @@ final class ServerTab {
     String overviewText(TrackingConfig c) {
         if (!c.ready()) {
             return """
-                    Chưa cấu hình server tracking.
+                    Chưa cấu hình server theo dõi.
 
                     Bấm "Cài đặt server..." rồi nhập: địa chỉ server, token, round (đúng số bạn nhập ở ô Index của Logger++ > Export > Elastic).
 
@@ -350,8 +350,8 @@ final class ServerTab {
         List<ServerItem> it = svc.items();
         Reconcile.Result r = svc.result();
         StringBuilder sb = new StringBuilder();
-        sb.append("ROUND ").append(c.round()).append("   ·   ").append(svc.status()).append("\n\n");
-        sb.append("TỔNG API TRÊN SERVER: ").append(it.size()).append("   (con số được tính)\n");
+        sb.append("ROUND ").append(c.round()).append(" · ").append(svc.status()).append("\n\n");
+        sb.append("Tổng API trên server: ").append(it.size()).append(" (con số được tính)\n");
         Map<String, int[]> users = new TreeMap<>();
         Map<String, Integer> hosts = new TreeMap<>();
         Map<String, Integer> codes = new TreeMap<>();
@@ -372,23 +372,23 @@ final class ServerTab {
             vuln += i.vulnerable() ? 1 : 0;
             noName += i.nameEmpty() ? 1 : 0;
         }
-        sb.append("Vulnerable: ").append(vuln).append("   ·   Chưa đặt tên (name trống): ").append(noName).append("\n\n");
-        sb.append("THEO NGƯỜI ĐẨY (API · 2xx · 4xx/5xx · chưa đặt tên)\n");
+        sb.append("Vulnerable: ").append(vuln).append(" · Chưa đặt tên (name trống): ").append(noName).append("\n\n");
+        sb.append("Theo người đẩy (API · 2xx · 4xx/5xx · chưa đặt tên)\n");
         users.forEach((k, v) -> sb.append("  ").append(k).append(k.equalsIgnoreCase(c.myServerUser()) ? " (bạn)" : "").append(": ")
                 .append(v[0]).append(" · ").append(v[1]).append(" · ").append(v[2]).append(" · ").append(v[3]).append("\n"));
         sb.append("\nTHEO HOST\n");
         hosts.forEach((k, v) -> sb.append("  ").append(k).append(": ").append(v).append("\n"));
         sb.append("\nSTATUS CODE: ");
         codes.forEach((k, v) -> sb.append(k).append(" ").append(v).append("   "));
-        sb.append("\nTRẠNG THÁI: ");
+        sb.append("\nTrạng thái: ");
         states.forEach((k, v) -> sb.append(k).append(" ").append(v).append("   "));
-        sb.append("\n\nTHEO NGÀY\n");
+        sb.append("\n\nTheo ngày\n");
         days.forEach((k, v) -> sb.append("  ").append(k).append(": ").append(v).append("\n"));
         if (r != null) {
-            sb.append("\nĐỐI CHIẾU VỚI JCRAWL (workspace đang mở)\n");
+            sb.append("\nĐối chiếu với JCrawl (workspace đang mở)\n");
             sb.append("  API JCrawl đã lên server: ").append(r.count(Reconcile.State.SYNCED) + r.count(Reconcile.State.MISMATCH))
                     .append(" / ").append(r.groups().size()).append("\n");
-            sb.append("  Chưa lên server (CHƯA ĐƯỢC TÍNH): ").append(r.count(Reconcile.State.MISSING)).append("\n");
+            sb.append("  Chưa lên server (chưa được tính): ").append(r.count(Reconcile.State.MISSING)).append("\n");
             sb.append("  Lệch (status khác): ").append(r.count(Reconcile.State.MISMATCH)).append("\n");
             sb.append("  Chỉ có trên server (JCrawl chưa có): ").append(r.serverOnly().size()).append("\n");
             themythofcrawl.excel.TargetList tl = ui.engine.targets();
@@ -397,7 +397,7 @@ final class ServerTab {
                 for (themythofcrawl.excel.TargetEntry e : tl.entries()) {
                     covered += onServer(e) ? 1 : 0;
                 }
-                sb.append("\nEXCEL CHUẨN: ").append(covered).append(" / ").append(tl.size()).append(" dòng đã có trên server\n");
+                sb.append("\nExcel chuẩn: ").append(covered).append(" / ").append(tl.size()).append(" dòng đã có trên server\n");
             }
         }
         sb.append("\nMọi request JCrawl gửi qua Burp đều có thể được Logger++ tính lên round, kể cả gửi thử theo vai trò."
@@ -460,8 +460,8 @@ final class ServerTab {
                     return nn;
                 });
             }
-            parent.add(new DefaultMutableTreeNode(i.method() + " " + Text.shortPath(i.pathWithQuery(), 90) + "  ·  " + i.statusCode()
-                    + "  ·  " + i.user()));
+            parent.add(new DefaultMutableTreeNode(i.method() + " " + Text.shortPath(i.pathWithQuery(), 90) + " · " + i.statusCode()
+                    + " · " + i.user()));
         }
         ((DefaultTreeModel) branchTree.getModel()).reload();
         for (int row = 0; row < branchTree.getRowCount() && row < 40; row++) {
@@ -525,7 +525,7 @@ final class ServerTab {
             for (Reconcile.Link l : gs.links()) {
                 if (l.item().nameEmpty()) {
                     todo.add(l.item(), "Chưa đặt tên (name trống)", l.item().method(), l.item().pathWithQuery(), "người đẩy: " + l.item().user(),
-                            "Gợi ý name: " + Text.nz(g.branch()) + "   (nhấp đúp để chép)");
+                            "Gợi ý name: " + Text.nz(g.branch()) + " (nhấp đúp để chép)");
                 }
             }
             if (gs.vulnerable() && g.openBugCount() == 0) {
@@ -566,10 +566,10 @@ final class ServerTab {
                 return;
             }
             StringBuilder sb = new StringBuilder();
-            sb.append(i.method()).append(" ").append(i.url()).append("\nStatus: ").append(i.statusCode()).append("   Người đẩy: ")
-                    .append(i.user()).append("   Lần gửi: ").append(i.esCount()).append("\nVị trí (name): ").append(i.name())
-                    .append("\nTrạng thái: ").append(i.status()).append(i.vulnerable() ? "   VULNERABLE" : "").append("\nThời gian: ")
-                    .append(i.time()).append("   Sửa cuối: ").append(i.updatedAt()).append(" (").append(i.updatedBy()).append(")\n\nLịch sử:\n");
+            sb.append(i.method()).append(" ").append(i.url()).append("\nStatus: ").append(i.statusCode()).append(" · Người đẩy: ")
+                    .append(i.user()).append(" · Lần gửi: ").append(i.esCount()).append("\nVị trí (name): ").append(i.name())
+                    .append("\nTrạng thái: ").append(i.status()).append(i.vulnerable() ? " · VULNERABLE" : "").append("\nThời gian: ")
+                    .append(i.time()).append(" · Sửa cuối: ").append(i.updatedAt()).append(" (").append(i.updatedBy()).append(")\n\nLịch sử:\n");
             for (Map<String, Object> h : i.history()) {
                 sb.append("  ").append(h).append("\n");
             }

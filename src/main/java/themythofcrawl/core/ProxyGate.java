@@ -46,7 +46,7 @@ public final class ProxyGate {
 
     public enum Effect {
         ASK("Hỏi tôi trước", ProxyEffect.INTERCEPT_WAIT,
-                "Request DỪNG ở Burp. Bạn xem / sửa rồi bấm Gửi (mới tới Server) hoặc Hủy. Trình duyệt đứng chờ (tối đa 10 phút).",
+                "Request dừng ở Burp. Bạn xem / sửa rồi bấm Gửi (lúc đó mới tới site) hoặc Hủy. Trình duyệt đứng chờ (tối đa 10 phút).",
                 "Muốn tự quyết từng request."),
         FAKE_200("Giữ lại, trả 200 giả cho trình duyệt", ProxyEffect.HOLD_SPOOF,
                 "Server không nhận gì. Trình duyệt nhận 200 giả nên tưởng thành công và chạy tiếp. Request được lưu vào JCrawl"
@@ -124,7 +124,7 @@ public final class ProxyGate {
                 case HOST_PATH -> "tới " + (host.isEmpty() ? "(chưa chọn host)" : host) + (path.isEmpty() ? "/*" : path);
                 case BRANCH -> "khi đang crawl ở nhánh " + (branch.isEmpty() ? "(chưa chọn)" : branch);
             };
-            return "Chặn " + ms + " " + where + " -> " + effect.label + ". Request khác đi thẳng tới site.";
+            return "Chặn " + ms + " " + where + ": " + effect.label + ". Request khác đi thẳng tới site.";
         }
 
         /** Missing input that makes the settings unusable, or null. */

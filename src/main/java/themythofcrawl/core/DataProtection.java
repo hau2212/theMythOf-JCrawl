@@ -87,14 +87,14 @@ public final class DataProtection {
                 "Request y nguyên như lúc crawl",
                 "Gửi y nguyên tới site; ID đã bị xóa thì nhận 404 / 400 (dòng đó hiện 'Chưa kết luận: ID đã dùng')"),
         LIVE_ID("Đổi ID", ActionEngine.ActionMode.LIVE_ID_POOL,
-                "Kho ID cùng họ API: ID từ response 2xx (vd POST /orders tạo 77, GET /orders trả 78)",
-                "DELETE /orders/15 cho 2 vai trò -> vai trò A xóa 77, vai trò B xóa 78 (mỗi vai trò 1 ID khác nhau)"),
+                "Kho ID cùng họ API: ID từ response 2xx (ví dụ POST /orders tạo 77, GET /orders trả 78)",
+                "DELETE /orders/15 cho 2 vai trò: vai trò A xóa 77, vai trò B xóa 78 (mỗi vai trò 1 ID khác nhau)"),
         RECREATE("Tạo trước", ActionEngine.ActionMode.PRODUCER_RECREATE,
-                "API tạo của cùng họ API (vd POST /orders, tự nhận ra khi crawl), gửi bằng tài khoản crawl",
-                "Gọi POST /orders -> nhận id 91 -> gửi DELETE /orders/91 (mỗi role xóa bản ghi của riêng nó)"),
+                "API tạo của cùng họ API (ví dụ POST /orders, tự nhận ra khi crawl), gửi bằng tài khoản crawl",
+                "Gọi POST /orders, nhận id 91, rồi gửi DELETE /orders/91 (mỗi vai trò xóa bản ghi của riêng nó)"),
         REUSE_200("Bằng chứng 200", ActionEngine.ActionMode.LOCK_2XX,
                 "Response 2xx đầu tiên đã được lưu lại",
-                "KHÔNG gửi lại; hiển thị lại 200 cũ (tránh xóa / thanh toán 2 lần)");
+                "Không gửi lại; hiển thị lại 200 cũ (tránh xóa / thanh toán 2 lần)");
 
         public final String label;
         public final ActionEngine.ActionMode mode;
@@ -194,7 +194,7 @@ public final class DataProtection {
             case API_EXACT -> " tới API " + (p.targetApiGid() != null ? "#" + p.targetApiGid() + " " : "") + p.pathPattern();
         };
         String head = Character.toUpperCase(methods.charAt(0)) + methods.substring(1);
-        return head + where + " -> " + Choice.of(p.proxyEffect()).label;
+        return head + where + ": " + Choice.of(p.proxyEffect()).label;
     }
 
     /** Legacy switches still active outside the rule list (shown as a banner with a one-click merge). */

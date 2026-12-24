@@ -211,7 +211,7 @@ public final class AutoPush {
     }
 
     private static Decision duplicate(Settings s, Facts f) {
-        String why = "API đúp: " + String.join("; ", f.duplicateReasons());
+        String why = "API trùng: " + String.join("; ", f.duplicateReasons());
         return switch (s.duplicate()) {
             case ASK -> new Decision(Kind.ASK, why);
             case PUSH -> new Decision(Kind.PUSH, why + " (bạn cho luôn đẩy)");

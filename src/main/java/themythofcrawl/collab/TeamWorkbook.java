@@ -104,7 +104,7 @@ public final class TeamWorkbook {
                 new Xlsx.OutSheet("Test_case_Bug", testHeader, tests, widths(testHeader.size(), 18)),
                 new Xlsx.OutSheet("Phan_cong", List.of("Thành viên", "Nhánh đã đi", "Giao thêm", "Ghi chú"), assign,
                         new int[] {16, 50, 30, 30}),
-                new Xlsx.OutSheet("Xung_dot", List.of("Key", "Method", "Host", "Path", "Bản của tôi", "Bản đồng đội", "Gợi ý"),
+                new Xlsx.OutSheet("Xung_dot", List.of("Key", "Method", "Host", "Path", "Bản của tôi", "Bản người kia", "Gợi ý"),
                         conflicts, new int[] {36, 8, 20, 40, 36, 36, 30}),
                 new Xlsx.OutSheet("Theo_thanh_vien", perHeader, perMember, widths(perHeader.size(), 12)));
         return Xlsx.write(sheets);

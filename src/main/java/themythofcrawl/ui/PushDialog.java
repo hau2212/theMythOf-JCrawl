@@ -52,7 +52,7 @@ public final class PushDialog {
         JPanel head = new JPanel(new BorderLayout(0, Theme.SPACE_1));
         long branches = groups.stream().map(ApiGroup::branch).distinct().count();
         head.add(Ui.dialogHeader("Đẩy / Gửi có chọn vai trò - " + label,
-                groups.size() + " API  ·  " + branches + " nhánh"), BorderLayout.NORTH);
+                groups.size() + " API · " + branches + " nhánh"), BorderLayout.NORTH);
         JRadioButton push = new JRadioButton("Đẩy sang Burp Repeater", !send);
         JRadioButton sendRb = new JRadioButton("Gửi request (hàng đợi chống 429)", send);
         ButtonGroup bg = new ButtonGroup();
@@ -74,10 +74,10 @@ public final class PushDialog {
         List<Map.Entry<String, Integer>> names = Engine.roleNamesIn(groups);
         List<Object[]> boxes = new ArrayList<>();
         if (names.isEmpty()) {
-            listing.add(Ui.muted("   (Các API này chưa có vai trò nào: chỉ đẩy / gửi được tài khoản crawl)"));
+            listing.add(Ui.muted(" (Các API này chưa có vai trò nào: chỉ đẩy / gửi được tài khoản crawl)"));
         }
         for (Map.Entry<String, Integer> n : names) {
-            JCheckBox b = new JCheckBox(n.getKey() + "      (có ở " + n.getValue() + "/" + groups.size() + " API)",
+            JCheckBox b = new JCheckBox(n.getKey() + " (có ở " + n.getValue() + "/" + groups.size() + " API)",
                     !mem.unchecked().contains(n.getKey()));
             boxes.add(new Object[] {n.getKey(), b});
             listing.add(b);
@@ -86,7 +86,7 @@ public final class PushDialog {
         scroll.setBorder(themythofcrawl.ui.kit.SectionBorder.of("Gửi bằng: tài khoản crawl và / hoặc vai trò"));
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         JCheckBox flagged = new JCheckBox("Chỉ lấy vai trò đang Lỗi / Lệch / Nghi bypass (Vàng / Cam / Đỏ) ở từng API", mem.onlyFlagged());
-        JRadioButton compact = new JRadioButton("Tên tab gọn: G01•01_Admin (copy tên nhóm tab)", mem.compact());
+        JRadioButton compact = new JRadioButton("Tên tab gọn: G01•01_Admin (chép tên nhóm tab)", mem.compact());
         JRadioButton full = new JRadioButton("Tên tab đầy đủ: [G01:METHOD /path] 01_Admin", !mem.compact());
         ButtonGroup naming = new ButtonGroup();
         naming.add(compact);

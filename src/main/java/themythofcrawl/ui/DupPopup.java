@@ -46,7 +46,7 @@ final class DupPopup {
             String state = Decisions.copyStateShort(c);
             String tag = Decisions.copyTagLabel(c);
             String stt = c.target() != null ? "Excel #" + c.target().sttText()
-                    : (c.copyStt() != null ? "STT " + c.copyStt() : "—");
+                    : (c.copyStt() != null ? "STT " + c.copyStt() : "-");
             AuditLevel lvl = isOrig ? AuditLevel.OK : Decisions.copyStateLevel(c);
             rows.add(new Decisions.Row<>(c, lvl, List.of("#" + c.dupNo(), role,
                     Text.apiLabel(c.gid()), c.branch(), state, tag, stt)));
@@ -132,7 +132,7 @@ final class DupPopup {
                 () -> act.accept("keepOriginOnly")));
         btns.add(Ui.button("Mở bảng đầy đủ...", Icons::lineageGraph, () -> act.accept("lineage")));
         btns.add(Ui.button("Đặt làm Bản Gốc", Icons::star, () -> act.accept("promote")));
-        btns.add(Ui.button("Gắn tag Tải lại", Icons::refresh, () -> act.accept("refresh")));
+        btns.add(Ui.button("Gắn nhãn Tải lại", Icons::refresh, () -> act.accept("refresh")));
         btns.add(Ui.button("Mở API", theme -> Icons.search(theme.info.text()), () -> act.accept("open")));
         btns.add(Ui.button("Ẩn", theme -> Icons.hide(theme.muted), () -> act.accept("hide")));
         btns.add(Ui.button("Xóa", theme -> Icons.trash(theme.danger.text()), () -> act.accept("delete")));

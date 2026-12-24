@@ -18,11 +18,11 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 4 | Tắt Bắt request, tải lại trang | Không thêm API mới | |
 | 5 | Phân quyền > Vai trò: thêm 1 vai trò với cookie / token của tài khoản test, bật nó. Chọn 1 API GET, `Ctrl+Enter` | Có kết quả theo vai trò (mã HTTP), Ma trận cập nhật. Logger++ thấy các request này (tool Extensions) | |
 | 6 | Bật **Chặn** (Hỏi trước, POST). Trên trình duyệt bấm 1 nút gửi POST | Trình duyệt đợi. Request hiện trong hàng chờ. Tự kiểm tra (mở lại) ghi "1 request đang chờ duyệt" | |
-| 7 | Bấm **Gửi tới site** cho request đó | Trình duyệt nhận phản hồi. Nhật ký ghi "ĐÃ GỬI TỚI SITE ... qua Burp". **Logger++ thấy đúng request đó** | |
+| 7 | Bấm **Gửi tới site** cho request đó | Trình duyệt nhận phản hồi. Nhật ký ghi "Đã gửi tới site ... qua Burp". **Logger++ thấy đúng request đó** | |
 | 8 | Bỏ host khỏi Target > Scope. Bật Logger++ "In scope items only". Lặp lại bước 6-7 | Trước khi gửi, JCrawl hỏi: Thêm vào Scope rồi gửi / Gửi luôn / Thôi. Chọn "Thêm vào Scope rồi gửi": host trở lại Scope và Logger++ thấy request | |
-| 9 | Lặp lại bước 6, lần này bấm **Hủy (Drop)** | Request không tới site (Logger++ không có, web không đổi) | |
-| 10 | Đặt "Chờ duyệt tối đa" = 1 phút. Lặp lại bước 6 và không bấm gì | Sau 1 phút trình duyệt được trả lời; request được giữ trên cây, KHÔNG gửi tới site | |
-| 11 | Proxy > HTTP history: chọn 3 request, chuột phải > **theMythOf-JCrawl: Thêm vào Danh sách đẩy** | Dự án > Đẩy lên server có 3 dòng; xem được request / response; sửa ghi chú, xóa 1 dòng được | |
+| 9 | Lặp lại bước 6, lần này bấm **Hủy request** | Request không tới site (Logger++ không có, web không đổi) | |
+| 10 | Đặt "Chờ duyệt tối đa" = 1 phút. Lặp lại bước 6 và không bấm gì | Sau 1 phút trình duyệt được trả lời; request được giữ trên cây, không gửi tới site | |
+| 11 | Proxy > HTTP history: chọn 3 request, chuột phải > Extensions > theMythOf-JCrawl > **Thêm vào Danh sách đẩy** | Menu có 6 dòng của JCrawl, nằm gọn trong một mục, có icon màu. Dự án > Đẩy lên server có 3 dòng đã chọn; xem được request / response; sửa ghi chú, bỏ chọn, xóa 1 dòng được | |
 | 12 | **Xuất file cho Logger++**, nạp file đó vào Logger++ | Logger++ hiện đúng các request trong danh sách. Web thử không nhận thêm request nào (không gửi lại) | |
 | 13 | Cài đặt: tích / bỏ "Hiện tùy chọn nâng cao"; gõ "Repeater" vào ô tìm | Bỏ tích thì chỉ còn tùy chọn cơ bản; gõ tìm thì hiện cả dòng nâng cao khớp. Áp dụng không đổi giá trị nào | |
 | 14 | `Ctrl+1..5`, `Alt+1..9`, `Ctrl+K` gõ "tự kiểm tra" | Đúng khu vực / trang như README; lệnh mở được Tự kiểm tra | |
@@ -39,7 +39,11 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 25 | Chọn một lần gọi khác, bấm **Dùng bản này**, rồi mở **Bản cũ**, bấm **Dùng lại** | Bản đang dùng đổi rồi trở về. Logger của Burp không có thêm request nào tới site | |
 | 26 | Mở một project Burp thật lớn (từ 50.000 dòng history), mở tab **Trong Burp history** | Burp vẫn thao tác bình thường trong lúc đọc. Ghi lại lần đọc đầu mất bao lâu | |
 | 27 | Mở một workspace tạo bằng V_16.12 hoặc cũ hơn | Số API giữ nguyên. Hộp việc mời xem trước cách đếm mới; bấm xem trước chưa đổi gì; đồng ý rồi thì hoàn tác được | |
-| 28 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
+| 28 | Thu nhỏ rồi phóng to cửa sổ Burp, đổi sáng và tối (Settings > User interface) | Thanh trên không mất nút nào, chữ đọc được ở cả hai giao diện; nhánh đích hiện đủ đường dẫn khi đủ chỗ | |
+| 29 | Trong Danh sách đẩy bỏ chọn 1 dòng, bấm **Đẩy lên server ngay** (server thử, round thử) | Hộp hỏi ghi đúng số dòng được chọn. Đẩy xong các dòng đó tự bỏ chọn, cột "Trên server" có dấu; dòng kia không lên server; web thử không nhận thêm request nào | |
+| 30 | Proxy > HTTP history: chọn lần gọi 200 của một API đang lỗi trên cây, chuột phải > **Thay cho API đang lỗi** | Cho xem khác nhau rồi mới thay; API trên cây hiện 200; hoàn tác được; không có request nào tới site | |
+| 31 | Có 2 dòng trong Danh sách đẩy, mở workspace khác, thêm 1 request, rồi mở lại workspace đầu | Mỗi workspace giữ danh sách riêng: 2 dòng và 1 dòng. Khi mở có thông báo **Làm tiếp**, bấm vào về đúng nhánh | |
+| 32 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
 
 Ghi chú
 

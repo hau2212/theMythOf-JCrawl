@@ -28,7 +28,7 @@ public record SheetDef(String id, String name, Type type, String account, String
         INFO("Info", "Ghi chú Info"),
         BAC("Phân quyền", "Nghi BAC: tài khoản thấp gọi được thứ tài khoản cao bị chặn"),
         LOG("Nhật ký thay đổi", "Ai sửa gì, lúc nào"),
-        FILTER("Lọc", "Dòng của Tổng hợp theo bộ lọc (vd còn thiếu của B)"),
+        FILTER("Lọc", "Dòng của Tổng hợp theo bộ lọc (ví dụ còn thiếu của B)"),
         BLANK("Trống", "Sheet trống để ghi tay");
 
         public final String label;

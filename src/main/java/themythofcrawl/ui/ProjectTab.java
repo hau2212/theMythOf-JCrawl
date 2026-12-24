@@ -104,7 +104,7 @@ final class ProjectTab {
         left.add(Ui.flow(FlowLayout.LEFT, me), BorderLayout.NORTH);
         left.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Lọc:"), filter, person, search), BorderLayout.SOUTH);
         row1.add(left, BorderLayout.WEST);
-        row1.add(Ui.flow(FlowLayout.RIGHT, syncPill, Ui.button("Làm mới", Icons::refresh, "Đọc lại workspace và dữ liệu nhóm", this::refreshNow)),
+        row1.add(Ui.flow(FlowLayout.RIGHT, syncPill, Ui.button("Tải lại", Icons::refresh, "Đọc lại workspace và dữ liệu nhóm", this::refreshNow)),
                 BorderLayout.EAST);
         JPanel row2 = Ui.flow(FlowLayout.LEFT,
                 Ui.accent("Làm chung...", t -> Icons.target(t.accent.onSolid()), t -> t.accent, () -> TeamWizard.open(ui)),
@@ -299,7 +299,7 @@ final class ProjectTab {
             StringBuilder sb = new StringBuilder();
             for (String l : data.letters()) {
                 ProjectData.Stats x = data.stats(l);
-                sb.append(sb.length() == 0 ? "" : "   |   ").append(cfg.accountDisplay(l)).append(": Done ").append(x.done()).append('/')
+                sb.append(sb.length() == 0 ? "" : " | ").append(cfg.accountDisplay(l)).append(": Done ").append(x.done()).append('/')
                         .append(x.list()).append(" (").append(themythofcrawl.core.Text.percent(x.coverage())).append("%) · Missing ").append(x.missing())
                         .append(x.qaOpen() > 0 ? " · Q&A chờ " + x.qaOpen() : "");
             }
@@ -317,7 +317,7 @@ final class ProjectTab {
             if (!n.isEmpty()) {
                 notes.add(n);
             }
-            conflicts.setText(notes.isEmpty() ? " " : String.join("   |   ", notes));
+            conflicts.setText(notes.isEmpty() ? " " : String.join(" | ", notes));
         }
     }
 
@@ -372,7 +372,7 @@ final class ProjectTab {
         }));
         ApiGroup g = localGroup(r);
         m.add(Ui.item("Hỏi đáp (Q&A / Info)...", t -> Icons.info(t.info.text()), g != null, () -> QaDialog.open(ui, g, null)));
-        m.add(Ui.item("Xem ở workspace đồng đội (chỉ xem)", t -> Icons.users(t.fg, 13), ps.config().shareDetails,
+        m.add(Ui.item("Xem ở workspace của người khác (chỉ xem)", t -> Icons.users(t.fg, 13), ps.config().shareDetails,
                 () -> TeammateDialog.open(ui, r.id)));
         m.add(Ui.item("Mở API trên Cây", Icons::api, g != null, () -> {
             ui.selectTab(ui.treeTab.panel);
@@ -419,7 +419,7 @@ final class ProjectTab {
         if (!manage) {
             m.add(Ui.item("(Thêm / loại khỏi danh sách: chỉ PIC / PIC phụ)", false, () -> { }));
         }
-        m.add(Ui.item("Copy path", t -> Icons.copy(t.muted), () -> Ui.copyToClipboard(r.path)));
+        m.add(Ui.item("Chép path", t -> Icons.copy(t.muted), () -> Ui.copyToClipboard(r.path)));
         return m;
     }
 
@@ -472,7 +472,7 @@ final class ProjectTab {
                 () -> ProjectDialogs.accounts(ui)));
         m.add(Ui.item("Tài khoản web tiếp theo (workspace mới: giữ cây nhánh + Excel)...", Icons::plus, () -> ui.excel.familyTab.createChild()));
         m.add(ui.excel.familyTab.switchMenuAsMenu());
-        m.add(Ui.item("Xem workspace đồng đội (chỉ xem)...", t -> Icons.users(t.fg, 13), () -> TeammateDialog.open(ui, null)));
+        m.add(Ui.item("Xem workspace của người khác (chỉ xem)...", t -> Icons.users(t.fg, 13), () -> TeammateDialog.open(ui, null)));
         m.addSeparator();
         m.add(Ui.item("Chuyển dự án sang OneDrive / thư mục khác...", Icons::move, () -> ProjectDialogs.moveProject(ui)));
         m.add(Ui.item("Mở thư mục dự án", Icons::folder, () -> open(ui.project.store().dir())));

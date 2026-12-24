@@ -1,4 +1,4 @@
-# theMythOf-JCrawl - V_16.14_beta
+# theMythOf-JCrawl - V_16.15_beta
 
 Extension cho Burp Suite (Java 21, Montoya API) để crawl một web app theo chức năng:
 
@@ -27,7 +27,7 @@ Cập nhật: thay file jar mới, trong Burp Ctrl + click ô *Loaded* của ext
 2. Thanh trên cùng: chọn **Nhánh** (request mới sẽ vào đây, ví dụ `Toppage > Orders > Chi tiết`), rồi bật **Bắt request**.
 3. Duyệt web qua Proxy của Burp. API hiện ở trang **Thu thập**.
 4. Chọn API hoặc cả nhánh, bấm `Ctrl+Enter` để gửi lại bằng từng vai trò. Kết quả: màu trên cây và **Phân quyền > Ma trận**.
-5. Nếu bật **Chặn** (thanh trên), request thao tác bị giữ lại, trình duyệt đợi. Bạn chọn **Gửi tới site** hoặc **Hủy (Drop)**.
+5. Nếu bật **Chặn** (thanh trên), request thao tác bị giữ lại, trình duyệt đợi. Bạn chọn **Gửi tới site** hoặc **Hủy request**.
 
 ## Năm khu vực
 
@@ -46,6 +46,11 @@ Thanh bên trái, `Ctrl+1..5`. Mỗi trang có phím `Alt+số` riêng. `Ctrl+K`
 | ![Cài đặt](docs/images/v16_12_cai_dat.png) | ![Tự kiểm tra](docs/images/v16_12_tu_kiem_tra.png) |
 
 Menu trái thu gọn thành icon bằng `Ctrl+Alt+M` hoặc nút "Thu gọn" ở cuối menu.
+
+![Thu thập](docs/images/v16_15_thu_thap.png)
+
+Trên cây, mỗi nhánh cấp 1 có một màu; vạch dọc bên trái cho biết đang ở trong nhánh nào. Làm việc ở nhánh nào thì phần còn lại của
+cây xám đi (tắt được ở menu của cây). Nhánh đích ở thanh trên hiện đủ đường dẫn, bấm vào từng phần để đổi, bấm `+` để thêm nhánh con.
 
 ## Hai đường dẫn, một API
 
@@ -81,8 +86,8 @@ Logger++ chỉ ghi request do extension gửi khi đủ các điều sau:
 
 Thử nhanh: gửi lại một API bất kỳ từ JCrawl rồi tìm path của nó trong Logger++ (cột Tool là Extensions).
 
-Không muốn phụ thuộc Logger++: chuột phải request trong Burp > **theMythOf-JCrawl: Thêm vào Danh sách đẩy**, rồi ở **Dự án > Đẩy lên
-server** chọn **Xuất file cho Logger++** hoặc **Đẩy lên server ngay**. Cả hai dùng đúng request đã xảy ra, không gửi lại tới web.
+Không muốn phụ thuộc Logger++: chuột phải request trong Burp > Extensions > theMythOf-JCrawl > **Thêm vào Danh sách đẩy**, rồi ở **Dự án >
+Đẩy lên server** tích các dòng cần đẩy, chọn **Xuất file cho Logger++** hoặc **Đẩy lên server ngay**. Cả hai dùng đúng request đã xảy ra, không gửi lại tới web.
 
 ## Những điều JCrawl không làm
 

@@ -65,7 +65,7 @@ class V1512HeldLoggerTest {
             Engine.ReleasedSend done = e.sendReleased(SVC, REQ, "POST", "/api/orders/7", URL, 0L, false, "test");
             assertEquals(200, done.status());
             assertArrayEquals(REQ, b.lastReq, "JCrawl never adds anything to the request");
-            assertTrue(b.out.stream().anyMatch(l -> l.contains("CẢNH BÁO Logger++") && l.contains("Target Scope")), b.out.toString());
+            assertTrue(b.out.stream().anyMatch(l -> l.contains("Cảnh báo Logger++") && l.contains("Target Scope")), b.out.toString());
             assertNotNull(tapped.get(), "the released tap sees the exchange");
             assertArrayEquals(REQ, tapped.get().request());
             assertNotNull(tapped.get().response());
@@ -73,7 +73,7 @@ class V1512HeldLoggerTest {
             b.out.clear();
             b.scope = true;
             e.sendReleased(SVC, REQ, "POST", "/api/orders/7", URL, 0L, false, "test");
-            assertTrue(b.out.stream().noneMatch(l -> l.contains("CẢNH BÁO Logger++")), "in scope: no warning");
+            assertTrue(b.out.stream().noneMatch(l -> l.contains("Cảnh báo Logger++")), "in scope: no warning");
             assertNull(e.loggerBlindReason(URL, false));
             assertNotNull(e.loggerBlindReason(URL, true), "Gửi riêng is never seen by Logger++");
         } finally {

@@ -103,7 +103,7 @@ final class TrackingDialog {
         // V_11.7: one field per line (label left, field fills the width, hint under it), in sections, scrollable
         Form f = new Form();
         f.section("Kết nối server");
-        f.row("Địa chỉ server", base, "vd https://tracking.example.com (chỉ HTTPS)");
+        f.row("Địa chỉ server", base, "ví dụ https://tracking.example.com (chỉ HTTPS)");
         f.row("Đường dẫn round", path, "{round} được thay bằng Round ID");
         JPanel header = new JPanel(new BorderLayout(6, 0));
         hName.setColumns(12);
@@ -113,16 +113,16 @@ final class TrackingDialog {
         hv.add(hValue, BorderLayout.CENTER);
         header.add(hv, BorderLayout.EAST);
         hValue.setColumns(16);
-        f.row("Header", header, "Tên header : giá trị. {token} được thay bằng token (vd Authorization : Token {token})");
+        f.row("Header", header, "Tên header: giá trị. {token} được thay bằng token (ví dụ Authorization: Token {token})");
         f.row("Token", token, "Đang có: " + TokenStore.mask(svc.tokens.get()) + ". Để trống = giữ token cũ. Chỉ lưu trên máy này.");
         f.row("", sessionOnly, null);
-        f.row("Proxy (tùy chọn)", proxy, "host:port nếu mạng công ty bắt buộc; để trống = đi thẳng. KHÔNG dùng cổng Burp");
+        f.row("Proxy (tùy chọn)", proxy, "host:port nếu mạng công ty bắt buộc; để trống = đi thẳng. Không dùng cổng Burp");
         f.row("", Ui.muted("Trình duyệt vào server theo dõi qua proxy thì điền cùng địa chỉ vào ô Proxy. Còn lỗi PKIX thì thêm "
                 + "-Djavax.net.ssl.trustStoreType=Windows-ROOT vào file .vmoptions của Burp."), null);
 
         f.section("Round");
         f.row("Round ID", round, "Đúng số ở ô Index của Logger++ > Export > Elastic (lưu theo project Burp)");
-        f.row("Tên server của tôi", me, "Trường user trên server, vd an01");
+        f.row("Tên server của tôi", me, "Trường user trên server, ví dụ an01");
         f.row("Tự lấy lại (phút)", refresh, "0 = tắt, chỉ lấy khi bấm \"Lấy round ngay\"");
         f.row("Logger++ đẩy mỗi (giây)", delay, "Ô Delay của Logger++ Elastic; JCrawl chờ thêm 15 giây trước khi báo \"chưa lên server\"");
         f.end();
@@ -158,7 +158,7 @@ final class TrackingDialog {
         body.add(Ui.flow(FlowLayout.RIGHT, Ui.muted("Token chỉ lưu trên máy này, không đồng bộ, không ghi vào file / log."),
                 Ui.secondaryBtn("Đóng", null, () -> ref[0].dispose()),
                 Ui.accent("Lưu & lấy round", t -> Icons.check(t.accent.onSolid()), t -> t.accent, save)), BorderLayout.SOUTH);
-        ref[0] = ProjectDialogs.dialog(ui, "Server tracking", "Đọc round trên server (nguồn sự thật) để đối chiếu với JCrawl", body, 860, 780);
+        ref[0] = ProjectDialogs.dialog(ui, "Server theo dõi", "Đọc round trên server (nguồn sự thật) để đối chiếu với JCrawl", body, 860, 780);
         ref[0].setVisible(true);
     }
 }

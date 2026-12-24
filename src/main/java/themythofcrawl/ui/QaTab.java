@@ -61,7 +61,7 @@ final class QaTab {
                 Ui.accent("Xuất Excel Q&A...", t -> Icons.excel(t.accent.onSolid(), 13), t -> t.accent, this::export)), BorderLayout.EAST);
         panel.add(bar, BorderLayout.NORTH);
         panel.add(MainPanel.scroll(table), BorderLayout.CENTER);
-        panel.add(Ui.muted("Thêm hỏi đáp: chuột phải 1 API ở Cây / API -> Hỏi đáp (Q&A / Info)... · Ảnh: thêm từ file hoặc dán Ctrl+V."),
+        panel.add(Ui.muted("Thêm hỏi đáp: chuột phải 1 API ở Cây hoặc tab API > Hỏi đáp (Q&A / Info)... · Ảnh: thêm từ file hoặc dán Ctrl+V."),
                 BorderLayout.SOUTH);
     }
 
@@ -129,7 +129,7 @@ final class QaTab {
         JCheckBox info = new JCheckBox("Info", true);
         JCheckBox detail = new JCheckBox("Kèm sheet Chi tiết Q&A (mỗi Q&A 1 khối: bước + ảnh + ô trả lời)", true);
         JComboBox<String> scope = new JComboBox<>(new String[] {"Chỉ tài khoản này (" + ui.engine.workspaceName() + ")",
-            "Mọi tài khoản của dự án (cả của đồng đội)"});
+            "Mọi tài khoản của dự án (cả của người khác)"});
         JCheckBox withReport = new JCheckBox("Kèm Tổng quan + Tổng hợp", false);
         JPanel form = new JPanel(new java.awt.GridLayout(0, 1, 0, 4));
         form.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Xuất:"), qa, info));

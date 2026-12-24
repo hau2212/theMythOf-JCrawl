@@ -18,6 +18,7 @@ import themythofcrawl.model.Exchange;
 import themythofcrawl.model.HeaderRule;
 import themythofcrawl.model.PlaceHint;
 import themythofcrawl.model.Role;
+import themythofcrawl.model.ResultState;
 import themythofcrawl.model.RoleResult;
 import themythofcrawl.model.Service;
 
@@ -369,7 +370,7 @@ public final class GroupCodec {
         String state = Json.str(m, "state", r.state());
         // a send that was running when Burp closed did not finish
         r.setState(state.equals("Queued") || state.equals("Sending") || state.equals("Chờ thử lại")
-                ? (r.status() != null ? "Done" : "Not sent") : state);
+                ? (r.status() != null ? "Done" : "Not sent") : state.equalsIgnoreCase(ResultState.ORIGIN) ? ResultState.ORIGIN : state);
         r.setError(Json.str(m, "error", ""));
         r.setSentCount((int) Json.num(m, "sent", 0));
         r.setTabName(Json.str(m, "tab", ""));

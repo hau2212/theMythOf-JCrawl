@@ -275,7 +275,7 @@ public final class MainPanel {
         treeViews.add(history.panel, VIEW_CARDS[VIEW_TIME]);
         treeViews.add(api.panel, VIEW_CARDS[VIEW_API]);
         pushPage = new PushPage(this);
-        settingsTabs.addTab("Cấu hình", null, settings.panel, "Bộ lọc bắt, tốc độ gửi, Excel, copy, workspace");
+        settingsTabs.addTab("Cấu hình", null, settings.panel, "Bộ lọc bắt, tốc độ gửi, Excel, cách chép, workspace");
         settingsTabs.addTab("Hoạt động", null, log.panel, "Hoạt động của app theo nhánh / API, xuất Excel");
         // V_16.12: 10 pages in rail order (Alt+1..9 follow this order). Cây, Theo thời gian and the API table are one
         // page (Thu thập) with one view switch; Danh sách đẩy and Chờ đẩy lên server are one page (Đẩy lên server).
@@ -287,7 +287,7 @@ public final class MainPanel {
             {"Cần xử lý", audit.panel, "API mới chờ xác nhận chỗ, giữ chỗ, lần bắt trùng, hoạt động (Alt+5)"},
             {"Lỗi", bugs.panel, "API đã đánh dấu lỗi: thống kê theo loại, mức độ, trạng thái; xuất báo cáo (Alt+6)"},
             {"Excel", excel.panel, "Xuất Excel, làm việc nhóm, đối chiếu danh sách API từ file Excel (Alt+7)"},
-            {"Server", server.panel, "Round trên server tracking (nguồn sự thật): đối chiếu, chưa lên server, Excel round (Alt+8)"},
+            {"Server", server.panel, "Round trên server theo dõi (nguồn sự thật): đối chiếu, chưa lên server, Excel round (Alt+8)"},
             {"Đẩy lên server", pushPage.panel,
                 "Danh sách đẩy (gom từ Burp history, xuất file cho Logger++) và Tự đẩy đang hỏi (Alt+9)"},
             {"Cài đặt", settingsTabs, "Cấu hình và hoạt động của app"}};
@@ -929,7 +929,7 @@ public final class MainPanel {
         if (name == null || name.isBlank()) {
             return;
         }
-        String acc = ask("Tài khoản web đầu tiên bạn crawl (vd system, admin):", "system");
+        String acc = ask("Tài khoản web đầu tiên bạn crawl (ví dụ system, admin):", "system");
         if (acc == null || acc.isBlank()) {
             return;
         }
@@ -1042,7 +1042,7 @@ public final class MainPanel {
                 String[] labels = new String[found.size()];
                 for (int i = 0; i < found.size(); i++) {
                     Workspaces.Info w = found.get(i);
-                    labels[i] = w.project() + " / " + w.name() + "  (" + w.apis() + " API)  -  " + w.dir();
+                    labels[i] = w.project() + " / " + w.name() + " (" + w.apis() + " API) - " + w.dir();
                 }
                 Object pick = Ask.showInputDialog(Ui.ownerWindow(root),
                         "Tìm thấy " + found.size() + " workspace (nhiều API nhất ở trên). Chọn để mở:", Text.EXT_NAME,
@@ -1287,7 +1287,7 @@ public final class MainPanel {
         if (!gs.isEmpty()) {
             flash("Xếp hàng gửi " + gs.size() + " API");
         } else {
-            flash("Không có API nào để gửi — chọn API (bảng / cây) hoặc 1 nhánh trước.");
+            flash("Không có API nào để gửi. Chọn API (bảng / cây) hoặc 1 nhánh trước.");
         }
     }
 
@@ -1301,8 +1301,8 @@ public final class MainPanel {
         }
         Object[] opts = {"Thêm vào Scope rồi gửi", "Gửi luôn", "Thôi"};
         int c = Ask.showOptionDialog(Ui.ownerWindow(root),
-                "Host " + origin + " KHÔNG nằm trong Target Scope của Burp.\n\n"
-                        + "Logger++ đang tích \"In scope items only\" sẽ KHÔNG ghi request này, nên nó cũng không lên server"
+                "Host " + origin + " không nằm trong Target Scope của Burp.\n\n"
+                        + "Logger++ đang tích \"In scope items only\" sẽ không ghi request này, nên nó cũng không lên server"
                         + " theo dõi qua Logger++.\n\n"
                         + "Thêm vào Scope rồi gửi: JCrawl thêm " + origin + " vào Target Scope, Logger++ sẽ ghi.\n"
                         + "Gửi luôn: gửi như cũ, không hỏi lại host này tới khi mở lại Burp.",
@@ -1319,7 +1319,7 @@ public final class MainPanel {
         String what = pr.method() + " " + Text.shortPath(pr.path(), 40);
         Config c = engine.config();
         if (c.quietSend) {
-            return "Đã gửi " + what + " RIÊNG (ngoài Burp): Logger++ không thấy. Tắt Gửi riêng ở Cài đặt nếu cần Logger++.";
+            return "Đã gửi " + what + " riêng (ngoài Burp): Logger++ không thấy. Tắt Gửi riêng ở Cài đặt nếu cần Logger++.";
         }
         String via = c.heldForwardViaProxy ? "qua Proxy (Logger++ chỉ thấy nếu tích Proxy)"
                 : "qua Burp, tool Extensions (Logger++ thấy nếu tích Extender)";
@@ -1425,7 +1425,7 @@ public final class MainPanel {
         } else if (repeaterMode == 0) {
             title = engine.toRepeater(g, engine.defaultTargets(g, false), true);
             Ui.copyToClipboard(title);
-            flash("Đã đẩy sang Repeater (đã copy tên nhóm tab '" + title + "')");
+            flash("Đã mở trong Repeater (đã chép tên nhóm tab '" + title + "')");
         } else {
             engine.toRepeater(g, engine.defaultTargets(g, false), false);
         }
@@ -1433,7 +1433,7 @@ public final class MainPanel {
 
     void push(Collection<ApiGroup> gs) {
         if (gs == null || gs.isEmpty()) {
-            flash("Không có API nào để đẩy sang Repeater — chọn API (bảng / cây) hoặc 1 nhánh trước.");
+            flash("Không có API nào để mở trong Repeater. Chọn API (bảng / cây) hoặc 1 nhánh trước.");
             return;
         }
         for (ApiGroup g : gs) {
@@ -1498,14 +1498,14 @@ public final class MainPanel {
         }
         String text = engine.copy(gs);
         Ui.copyToClipboard(text);
-        flash("Đã copy " + gs.size() + " dòng: " + text.split("\n")[0]);
+        flash("Đã chép " + gs.size() + " dòng: " + text.split("\n")[0]);
     }
 
     void copyBranchPath() {
         String b = selectedBranch();
         if (b != null) {
             Ui.copyToClipboard(b);
-            flash("Đã copy path nhánh: " + b);
+            flash("Đã chép path nhánh: " + b);
         }
     }
 
@@ -1648,7 +1648,7 @@ public final class MainPanel {
         }
         String branch = gs.get(0).branch();
         String name = ask("Tên Nhóm mới trong nhánh '" + branch + "'\n"
-                + "(Nhóm chỉ gom gọn để dễ nhìn, không đổi đường dẫn nhánh / Copy STT / Excel):",
+                + "(Nhóm chỉ gom gọn để dễ nhìn, không đổi đường dẫn nhánh, STT khi chép hay Excel):",
                 "Nhóm " + (engine.clustersInBranch(branch).size() + 1));
         if (name == null || name.isBlank()) {
             return;
@@ -1693,7 +1693,7 @@ public final class MainPanel {
         }
         int n = engine.groupsUnder(prefix).size();
         Object[] opts = {"Chỉ xóa Nhánh (Chuyển API lên cấp cha)", "Xóa cả Nhánh lẫn " + n + " API", "Hủy"};
-        int c = Ask.showOptionDialog(Ui.ownerWindow(root), "Bạn muốn xóa nhánh nhánh '" + prefix + "' (" + n + " API bên trong) như thế nào?",
+        int c = Ask.showOptionDialog(Ui.ownerWindow(root), "Bạn muốn xóa nhánh '" + prefix + "' (" + n + " API bên trong) như thế nào?",
                 Text.EXT_NAME, JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
         if (c == 0 || c == 1) {
             engine.deletePrefix(prefix, c == 1);

@@ -173,10 +173,10 @@ final class AccessMatrixTab {
             ApiGroup g = model.groupAt(r);
             explain.setText(g == null ? " " : "API #" + g.gid() + " · Thấy bởi: "
                     + (g.seenBy().isEmpty() ? "(chưa ghi nhận)" : String.join(", ", g.seenBy()))
-                    + " — nhấp đúp để mở API");
+                    + ", nhấp đúp để mở API");
             return;
         }
-        explain.setText(cell.role() + ": " + cell.verdict().label + " — " + cell.verdict().explain
+        explain.setText(cell.role() + ": " + cell.verdict().label + ": " + cell.verdict().explain
                 + (cell.similarity() >= 0 ? " (giống bản gốc " + Math.round(cell.similarity() * 100) + "%)" : ""));
     }
 
@@ -190,7 +190,7 @@ final class AccessMatrixTab {
         AccessMatrix.Cell cell = model.cellAt(r, table.getSelectedColumn());
         themythofcrawl.model.BugMark.Type type = cell != null && cell.verdict() == AccessMatrix.Verdict.VIOLATION
                 ? themythofcrawl.model.BugMark.Type.PRIVILEGE : themythofcrawl.model.BugMark.Type.IDOR;
-        String note = cell == null ? "" : "Vai trò " + cell.role() + " gọi " + g.method() + " " + g.path() + " -> HTTP "
+        String note = cell == null ? "" : "Vai trò " + cell.role() + " gọi " + g.method() + " " + g.path() + " được HTTP "
                 + cell.status() + (cell.similarity() >= 0 ? ", giống bản gốc " + Math.round(cell.similarity() * 100) + "%" : "")
                 + "; thấy trong UI bởi: " + (g.seenBy().isEmpty() ? "(chưa ai)" : String.join(", ", g.seenBy()));
         BugsTab.BugMarkDialog.mark(ui, g, type, cell == null ? "" : cell.role(), note);
@@ -262,7 +262,7 @@ final class AccessMatrixTab {
                     new Xlsx.OutSheet("Ma trận vai trò", matrix.matrixHeader(), matrix.matrixRows(),
                             matrixWidths(matrix.matrixHeader().size())));
             Files.write(f.toPath(), Xlsx.write(sheets));
-            ui.flash("Đã xuất " + matrix.findings().size() + " test case -> " + f.getName());
+            ui.flash("Đã xuất " + matrix.findings().size() + " test case ra " + f.getName());
         } catch (Exception ex) {
             ui.error("Xuất Excel lỗi: " + ex.getMessage());
         }
@@ -293,7 +293,7 @@ final class AccessMatrixTab {
         }
         try {
             Files.writeString(f.toPath(), matrix.findingsJson(), StandardCharsets.UTF_8);
-            ui.flash("Đã xuất " + matrix.findings().size() + " test case -> " + f.getName());
+            ui.flash("Đã xuất " + matrix.findings().size() + " test case ra " + f.getName());
         } catch (Exception ex) {
             ui.error("Ghi file lỗi: " + ex.getMessage());
         }
@@ -370,7 +370,7 @@ final class AccessMatrixTab {
                     setBackground(tok.fill());
                     setForeground(tok.text());
                 }
-                setToolTipText(c.verdict().label + " — " + c.verdict().explain);
+                setToolTipText(c.verdict().label + ": " + c.verdict().explain);
             } else {
                 if (!sel) {
                     setBackground(t.getBackground());

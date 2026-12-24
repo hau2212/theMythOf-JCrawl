@@ -115,7 +115,7 @@ final class ProjectOverview {
         JLabel title = Ui.bold("Dự án: " + c.name);
         title.setFont(th.boldFont.deriveFont(th.boldFont.getSize2D() + 2f));
         add(title);
-        add(Ui.muted("Thư mục dự án: " + st.dir() + "   ·   " + (ps.sync() != null && ps.sync().hubOn() ? "Làm chung: bật" : "Làm chung: chưa bật")));
+        add(Ui.muted("Thư mục dự án: " + st.dir() + " · " + (ps.sync() != null && ps.sync().hubOn() ? "Làm chung: bật" : "Làm chung: chưa bật")));
 
         // ---- you
         String me = ps.me();
@@ -167,8 +167,8 @@ final class ProjectOverview {
                 break;
             }
             boolean isNew = fresh.contains(e);
-            JLabel l = new JLabel((isNew ? "MỚI  " : "") + ProjectStore.time(e.at()) + "  ·  " + e.by() + " " + e.text()
-                    + "   [" + e.kind().label + "]");
+            JLabel l = new JLabel((isNew ? "Mới " : "") + ProjectStore.time(e.at()) + " · " + e.by() + " " + e.text()
+                    + " [" + e.kind().label + "]");
             if (isNew) {
                 l.setForeground(th.warning.text());
                 l.setFont(th.boldFont);
@@ -235,8 +235,8 @@ final class ProjectOverview {
     void showAll(List<TeamLog.Entry> log) {
         StringBuilder sb = new StringBuilder();
         for (TeamLog.Entry e : log) {
-            sb.append(ProjectStore.time(e.at())).append("  ·  ").append(e.by()).append(" ").append(e.text())
-                    .append("   [").append(e.kind().label).append("]\n");
+            sb.append(ProjectStore.time(e.at())).append(" · ").append(e.by()).append(" ").append(e.text())
+                    .append(" [").append(e.kind().label).append("]\n");
         }
         javax.swing.JTextArea ta = new javax.swing.JTextArea(sb.length() == 0 ? "(trống)" : sb.toString(), 22, 90);
         ta.setEditable(false);
@@ -258,7 +258,7 @@ final class ProjectOverview {
         if (err != null) {
             ui.flash(err);
         } else {
-            ui.flash("Đã đổi tên " + who + " -> " + v.toString().trim() + " (nhóm nhận ở lần đồng bộ tới)");
+            ui.flash("Đã đổi tên " + who + " thành " + v.toString().trim() + " (nhóm nhận ở lần đồng bộ tới)");
         }
         reload();
     }

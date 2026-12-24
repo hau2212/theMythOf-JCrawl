@@ -127,10 +127,10 @@ public final class Decisions {
             String origWhere = origin != null
                     ? Text.apiLabel(origin.gid()) + " tại " + origin.branch()
                     : (rec != null && rec.originBranch != null ? rec.originBranch + " (đã xóa)" : "Chưa xác định");
-            String badge = refreshTagged ? "TỰ TẢI LẠI" : "NGHI TỰ TẢI LẠI";
+            String badge = refreshTagged ? "Tự tải lại" : "Nghi tự tải lại";
             String head = refreshTagged
-                    ? "API tự tải lại dữ liệu — đã xuất hiện " + copies.size() + " lần"
-                    : "Có thể là API tự tải lại màn hình — đã xuất hiện " + copies.size() + " lần";
+                    ? "API tự tải lại dữ liệu, đã xuất hiện " + copies.size() + " lần"
+                    : "Có thể là API tự tải lại màn hình, đã xuất hiện " + copies.size() + " lần";
             facts.add(new FactRow("Endpoint", g.endpoint(), g.method(), AuditLevel.INFO, true));
             facts.add(new FactRow("Bản Gốc (#1)", origWhere, "Vị trí chuẩn", AuditLevel.OK));
             facts.add(new FactRow("Bản đang chọn (#" + g.dupNo() + ")", apiLbl + " tại " + g.branch(),
@@ -143,7 +143,7 @@ public final class Decisions {
                     + "Bản Gốc (#1) đang ở " + origWhere + ". Bản #" + g.dupNo() + " vừa gặp tại " + g.branch() + ".";
             recs.add("Nên làm: Bấm 'Chỉ giữ Bản Gốc (#1) & Ẩn bản lặp' và gắn nhãn Tự tải lại để danh sách sạch gọn.");
             recs.add("Nếu màn hình mới (" + g.branch() + ") mới là vị trí chính của API này, hãy bấm 'Đặt làm Bản Gốc (#1)'.");
-            recs.add("Bạn có thể bật tự động bỏ qua các lần tải lại sau trong 'Quản lý Tag & Tự tải lại'.");
+            recs.add("Bạn có thể bật tự động bỏ qua các lần tải lại sau trong 'Quản lý nhãn'.");
             return new SmartAdvice(badge, head, exp, facts, recs, "KEEP_ORIGIN_AND_TAG_REFRESH", true);
         }
 
@@ -154,7 +154,7 @@ public final class Decisions {
                     : (rec != null && rec.originBranch != null ? rec.originBranch + " (đã xóa)" : "Chưa xác định");
             String badge = isOrig ? "Bản gốc" : "Lần " + g.dupNo() + " / " + copies.size();
             String head = isOrig
-                    ? "Đây là Bản Gốc (#1) — có thêm " + Math.max(0, copies.size() - 1) + " lần xuất hiện lại ở nơi khác"
+                    ? "Đây là Bản Gốc (#1), có thêm " + Math.max(0, copies.size() - 1) + " lần xuất hiện lại ở nơi khác"
                     : "API này đã có Bản Gốc (#1), vừa xuất hiện lại lần #" + g.dupNo() + " ở vị trí mới";
             facts.add(new FactRow("Endpoint", g.endpoint(), copies.size() + " lần gặp", AuditLevel.INFO, true));
             facts.add(new FactRow("Bản Gốc (#1)", origWhere, origin != null ? copyStateShort(origin) : "Đã xóa",
@@ -193,33 +193,33 @@ public final class Decisions {
             recs.add("Bấm 'Đặt về chỗ cũ' để giữ nguyên sơ đồ cũ tại " + h.old() + ".");
             recs.add("Bấm 'Giữ ở chỗ mới' nếu API này giờ thuộc màn hình " + h.found() + ".");
             recs.add("Bấm 'Chọn nhánh khác...' để chuyển sang bất kỳ thư mục nào khác.");
-            return new SmartAdvice("QUAY VỀ CHỖ CŨ", head, exp, facts, recs, "RETURN_DECIDE", suspected);
+            return new SmartAdvice("Quay về chỗ cũ", head, exp, facts, recs, "RETURN_DECIDE", suspected);
         }
 
         if (k == Kind.RETURN && h != null) {
             facts.add(new FactRow("Endpoint", g.endpoint(), g.method(), AuditLevel.INFO, true));
             facts.add(new FactRow("Chỗ cũ đã nhớ", h.old(), "Tự trả về", AuditLevel.OK));
             facts.add(new FactRow("Đích lúc mới bắt", h.found(), "Vị trí mới", AuditLevel.INFO));
-            String head = "API từng bị xóa — hệ thống đã tự đưa về đúng chỗ cũ";
+            String head = "API từng bị xóa, hệ thống đã tự đưa về đúng chỗ cũ";
             String exp = apiLbl + " trước đây nằm ở " + h.old() + " rồi bị xóa, nên vừa được đưa về lại " + h.old()
                     + " (lần này bắt khi đích đang ở " + h.found() + ").";
             recs.add("Nên làm: Bấm 'Xác nhận chỗ cũ' nếu API vẫn thuộc chức năng " + h.old() + ".");
             recs.add("Bấm 'Chuyển sang chỗ mới' nếu API đã đổi sang chức năng " + h.found() + ".");
-            return new SmartAdvice("QUAY VỀ CHỖ CŨ", head, exp, facts, recs, "KEEP", suspected);
+            return new SmartAdvice("Quay về chỗ cũ", head, exp, facts, recs, "KEEP", suspected);
         }
 
         facts.add(new FactRow("Endpoint", g.endpoint(), g.method(), AuditLevel.INFO, true));
         facts.add(new FactRow("Vị trí đang đặt", g.branch(), "Bản đầu tiên #1", AuditLevel.OK));
-        String head = "API mới bắt lần đầu — sẽ là Bản Gốc (#1) cho endpoint này";
+        String head = "API mới bắt lần đầu, sẽ là Bản Gốc (#1) cho endpoint này";
         String exp = apiLbl + " lần đầu được ghi nhận tại " + g.branch()
                 + ". Vị trí này sẽ được nhớ làm Bản Gốc (#1) nếu API xuất hiện lại ở các màn hình sau.";
         recs.add("Bấm 'Xác nhận vị trí này' nếu nhánh " + g.branch() + " đã khớp với nút/màn hình bạn vừa bấm.");
         recs.add("Bấm 'Chọn nhánh khác...' nếu bạn quên đổi Đích trước khi thao tác trên trình duyệt.");
         if (suspected) {
             recs.add("Phát hiện API GET xuất hiện ngay sau hành động" + (trigger.isEmpty() ? "" : " (" + trigger + ")")
-                    + " — cân nhắc gắn nhãn Tự tải lại.");
+                    + ", cân nhắc gắn nhãn Tự tải lại.");
         }
-        return new SmartAdvice("API MỚI", head, exp, facts, recs, "KEEP", suspected);
+        return new SmartAdvice("API mới", head, exp, facts, recs, "KEEP", suspected);
     }
 
     public static SmartAdvice adviseEndpoint(Engine engine, String bookKey) {
@@ -250,7 +250,7 @@ public final class Decisions {
                 "Bấm 'Sửa vị trí...' để đổi sẵn nhánh đích cho lần gặp lại tiếp theo.",
                 "Bấm 'Quên vị trí này' nếu bạn muốn coi như API hoàn toàn mới ở lần crawl sau."
         );
-        return new SmartAdvice("ĐANG GIỮ CHỖ", head, exp, facts, recs, "GHOST", rec.refreshCount > 0);
+        return new SmartAdvice("Đang giữ chỗ", head, exp, facts, recs, "GHOST", rec.refreshCount > 0);
     }
 
     public static String copyStateShort(ApiGroup c) {
@@ -314,7 +314,7 @@ public final class Decisions {
                                 + " · " + Text.apiLabel(c.gid()) + " · " + c.branch()
                                 + (c.hidden() ? " (đang ẩn)" : "")));
                 return api + " là bản trùng #" + g.dupNo() + ": endpoint này đã xuất hiện ở\n"
-                        + (where.isEmpty() ? "   (bản trước đã bị xóa)" : String.join("\n", where))
+                        + (where.isEmpty() ? " (bản trước đã bị xóa)" : String.join("\n", where))
                         + "\nLần này gặp lại ở vị trí mới '" + g.branch() + "'.\n\n"
                         + "- Giữ ở chỗ mới: hiển thị thêm bản #" + g.dupNo() + " tại '" + g.branch() + "'.\n"
                         + "- Không giữ (Ẩn): chỉ giữ Bản Gốc, ẩn bản trùng này (vẫn xem lại được trong Bảng API trùng & ẩn).";
@@ -442,7 +442,7 @@ public final class Decisions {
                     Text.nz(r.method),
                     Text.nz(r.path),
                     place.isEmpty() ? "(chưa gán)" : place,
-                    r.gid != null ? Text.apiLabel(r.gid) : "—",
+                    r.gid != null ? Text.apiLabel(r.gid) : "-",
                     shortPlaceState(st),
                     stats,
                     Text.nz(r.lastSeen)

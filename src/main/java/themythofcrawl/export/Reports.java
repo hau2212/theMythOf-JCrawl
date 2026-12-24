@@ -31,13 +31,13 @@ import themythofcrawl.place.PlacementBook;
 /** Excel workbook, history report and JSON matrix exports. */
 public final class Reports {
     public static final List<String> API_HEADER = List.of("STT", "Method", "Path", "Vị trí tìm thấy", "Host", "URL đầy đủ",
-            "Status gốc", "Đánh giá", "Đã gửi", "Nguồn", "Thời gian", "STT trong file Excel", "Path để copy", "Đã copy");
+            "Status gốc", "Đánh giá", "Đã gửi", "Nguồn", "Thời gian", "STT trong file Excel", "Path để chép", "Đã chép");
     static final int[] API_WIDTHS = {6, 9, 48, 44, 26, 70, 11, 40, 9, 9, 10, 12, 50, 9};
     public static final List<String> ROLE_HEADER = List.of("STT", "API #", "Method", "Path", "Vị trí tìm thấy", "Role",
             "Trạng thái", "Status", "Body Len", "Lệch so với gốc", "Thời gian (ms)", "Đánh giá");
     static final int[] ROLE_WIDTHS = {6, 7, 9, 44, 40, 22, 12, 8, 10, 14, 14, 40};
     public static final List<String> COVERAGE_EXTRA = List.of("Trạng thái", "Số lần bắt", "API #", "Path thực tế",
-            "Vị trí tìm thấy", "Đánh giá", "Path để copy", "Đã copy", "Gợi ý gần đúng (dòng chưa bắt)", "Lượt gặp",
+            "Vị trí tìm thấy", "Đánh giá", "Path để chép", "Đã chép", "Gợi ý gần đúng (dòng chưa bắt)", "Lượt gặp",
             "Các vị trí đã gặp");
     static final int[] COVERAGE_WIDTHS = {6, 12, 48, 44, 12, 11, 10, 48, 44, 40, 50, 9, 60, 26, 60};
     public static final List<String> HITS_HEADER = List.of("STT (file)", "Method (file)", "Path (trong file)", "Lần",
@@ -45,7 +45,7 @@ public final class Reports {
             "Nguồn", "Ghi chú");
     static final int[] HITS_WIDTHS = {8, 10, 44, 6, 17, 16, 8, 9, 48, 24, 44, 44, 9, 30};
     public static final List<String> OUTSIDE_HEADER = List.of("STT", "API #", "Method", "Path", "Vị trí tìm thấy", "Host",
-            "Status gốc", "Path để copy");
+            "Status gốc", "Path để chép");
     static final int[] OUTSIDE_WIDTHS = {6, 8, 9, 48, 44, 26, 11, 50};
 
     private Reports() {
@@ -208,8 +208,8 @@ public final class Reports {
         List<String> lines = new ArrayList<>();
         String bar = "======================================================================";
         lines.add(bar);
-        lines.add(Text.EXT_NAME + " - BÁO CÁO LỊCH SỬ CHỨC NĂNG & API (AUDIT HISTORY)");
-        lines.add("Tổng số chức năng (Features): " + branches.size() + "   |   Tổng số API đã đi qua: " + gs.size());
+        lines.add(Text.EXT_NAME + " - Báo cáo lịch sử chức năng & API");
+        lines.add("Tổng số chức năng (Features): " + branches.size() + " | Tổng số API đã đi qua: " + gs.size());
         lines.add(bar);
         if (branches.isEmpty() && gs.isEmpty()) {
             lines.add("\nChưa có API nào được ghi nhận.");
@@ -226,19 +226,19 @@ public final class Reports {
             String range = bg.isEmpty() ? "chưa có API"
                     : Text.apiLabel(bg.get(0).gid()) + " .. " + Text.apiLabel(bg.get(bg.size() - 1).gid());
             lines.add("");
-            lines.add("[*] " + b.label() + "  (Số lượng API: " + bg.size() + " | " + range + " | Đánh giá: "
+            lines.add("[*] " + b.label() + " (Số lượng API: " + bg.size() + " | " + range + " | Đánh giá: "
                     + Audit.branch(bg).summary() + " | Lúc: " + b.created() + ")");
             lines.add("-".repeat(70));
             if (bg.isEmpty()) {
-                lines.add("   (Chưa có API nào trong chức năng này)");
+                lines.add(" (Chưa có API nào trong chức năng này)");
                 continue;
             }
             int idx = 1;
             for (ApiGroup g : bg) {
                 lines.add("   " + idx++ + ". " + Text.apiLabel(g.gid()) + " [" + Text.groupId(g.gid()) + "]  " + g.method()
-                        + " " + g.protocol() + "://" + g.host() + ":" + g.port() + g.path() + "  (Orig Status="
+                        + " " + g.protocol() + "://" + g.host() + ":" + g.port() + g.path() + " (Orig Status="
                         + (g.origStatus() == null ? "-" : g.origStatus()) + ", Orig Len="
-                        + (g.origLength() == null ? "-" : g.origLength()) + " | " + g.results().size() + " roles)  --> ["
+                        + (g.origLength() == null ? "-" : g.origLength()) + " | " + g.results().size() + " vai trò): ["
                         + Audit.summary(g) + "]");
                 List<String> replayed = new ArrayList<>();
                 for (RoleResult r : g.results()) {
@@ -247,7 +247,7 @@ public final class Reports {
                     }
                 }
                 if (!replayed.isEmpty()) {
-                    lines.add("      -> Kết quả Replay: " + String.join(", ", replayed));
+                    lines.add("      Kết quả gửi lại: " + String.join(", ", replayed));
                 }
             }
         }
@@ -256,7 +256,7 @@ public final class Reports {
                 continue;
             }
             lines.add("");
-            lines.add("[*] " + Text.featureLabel(e.getKey(), "") + "  (Số lượng API: " + e.getValue().size() + ")");
+            lines.add("[*] " + Text.featureLabel(e.getKey(), "") + " (Số lượng API: " + e.getValue().size() + ")");
             int idx = 1;
             for (ApiGroup g : e.getValue()) {
                 lines.add("   " + idx++ + ". " + Text.apiLabel(g.gid()) + " [" + Text.groupId(g.gid()) + "]  " + g.method()

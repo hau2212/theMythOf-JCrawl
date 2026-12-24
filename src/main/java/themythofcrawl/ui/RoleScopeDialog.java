@@ -127,19 +127,19 @@ final class RoleScopeDialog {
         List<CheckList.Item<String>> branchItems = new ArrayList<>();
         Set<String> known = new HashSet<>();
         for (Map.Entry<String, Integer> e : RoleScopes.branchCounts(groups)) {
-            branchItems.add(new CheckList.Item<>(e.getKey(), e.getKey() + "   (" + e.getValue() + " API)"));
+            branchItems.add(new CheckList.Item<>(e.getKey(), e.getKey() + " (" + e.getValue() + " API)"));
             known.add(e.getKey().toLowerCase(java.util.Locale.ROOT));
         }
         for (BranchRule r : engine.branchRules()) {
             if (!known.contains(r.prefix().toLowerCase(java.util.Locale.ROOT))) {
-                branchItems.add(new CheckList.Item<>(r.prefix(), r.prefix() + "   (chưa có API)"));
+                branchItems.add(new CheckList.Item<>(r.prefix(), r.prefix() + " (chưa có API)"));
             }
         }
-        branchList = new CheckList<>(branchItems, branches == null ? List.of() : branches, this::update, "Lọc nhánh, vd: contact");
+        branchList = new CheckList<>(branchItems, branches == null ? List.of() : branches, this::update, "Lọc nhánh, ví dụ: contact");
         List<CheckList.Item<Integer>> apiItems = new ArrayList<>();
         for (ApiGroup g : groups) {
             apiItems.add(new CheckList.Item<>(g.gid(), "#" + g.gid() + "  " + g.method() + " " + Text.stripQuery(g.path())
-                    + "   ·   " + g.branch()));
+                    + " · " + g.branch()));
         }
         apiList = new CheckList<>(apiItems, apis == null ? List.of() : apis.stream().map(ApiGroup::gid).toList(), this::update,
                 "Lọc API theo #, method, path, nhánh");
@@ -176,7 +176,7 @@ final class RoleScopeDialog {
         JPanel p = new JPanel(new BorderLayout(4, 4));
         rulesBox.setLayout(new BoxLayout(rulesBox, BoxLayout.Y_AXIS));
         p.add(MainPanel.scroll(rulesBox), BorderLayout.CENTER);
-        JLabel hint = Ui.muted(" Thứ tự ưu tiên: cờ Enabled toàn bộ  >  nhánh (nhánh sâu hơn thắng)  >  từng API.");
+        JLabel hint = Ui.muted(" Thứ tự ưu tiên: cờ Enabled toàn bộ > nhánh (nhánh sâu hơn thắng) > từng API.");
         p.add(hint, BorderLayout.SOUTH);
         fillRules();
         return p;
@@ -281,9 +281,9 @@ final class RoleScopeDialog {
             if (c.applyExisting()) {
                 RoleScopes.Preview p = RoleScopes.preview(engine.roles().all(), groups, engine.branchRules(), c.roles(), c.enable(),
                         c.scope(), (Collection<?>) c.targets());
-                msg += "  ·  " + p.changed() + " API đã bắt thay đổi (+" + p.added() + " / -" + p.removed() + " dòng vai trò)";
+                msg += " · " + p.changed() + " API đã bắt thay đổi (+" + p.added() + " / -" + p.removed() + " dòng vai trò)";
             } else {
-                msg += "  ·  chỉ áp dụng cho API bắt sau này";
+                msg += " · chỉ áp dụng cho API bắt sau này";
             }
         }
         summary.setText(msg);

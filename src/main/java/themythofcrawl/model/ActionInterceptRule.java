@@ -31,7 +31,7 @@ public final class ActionInterceptRule {
     public enum Effect {
         INTERCEPT_WAIT("Chặn chờ duyệt (Đợi tôi bấm Gửi)", "Chặn đứng request tại Proxy và hiện ngay trong Hàng chờ Chặn để bạn xem/sửa rồi bấm Gửi tới site hoặc Hủy"),
         BLOCK_SPOOF("Chặn & Trả giả lập", "Chặn trước khi gửi tới site, ghi nhận request vào Extension và trả JSON giả cho trình duyệt"),
-        BLOCK_DROP("Chặn & Drop kết nối", "Chặn và ngắt kết nối ngay tại Proxy (không gửi tới site), vẫn ghi nhận request vào Extension"),
+        BLOCK_DROP("Chặn, ngắt kết nối", "Chặn và ngắt kết nối ngay tại Proxy (không gửi tới site), vẫn ghi nhận request vào Extension"),
         ALLOW("Cho qua (Ngoại lệ)", "Cho phép Request đi thẳng tới site bình thường, ưu tiên vượt qua các luật chặn bên dưới");
 
         public final String label;

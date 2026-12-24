@@ -45,7 +45,7 @@ public record NameStyle(String id, String label, String separator, String rootFr
     public static List<NameStyle> builtIns() {
         return List.of(
                 new NameStyle(JCRAWL, "Chuẩn JCrawl (đúng đường dẫn nhánh)", Hierarchy.SEP, "", "", 0, List.of(), "", "", 0),
-                new NameStyle("server-like", "Giống server: Toppage -> Home Page", Hierarchy.SEP, Hierarchy.ROOT, "Home Page", 0,
+                new NameStyle("server-like", "Giống server: Toppage > Home Page", Hierarchy.SEP, Hierarchy.ROOT, "Home Page", 0,
                         List.of(), "", "", 0),
                 new NameStyle("no-root", "Bỏ cấp gốc (Toppage)", Hierarchy.SEP, Hierarchy.ROOT, "", 0, List.of(), "", "", 0),
                 new NameStyle("leaf", "Chỉ cấp cuối", Hierarchy.SEP, "", "", 1, List.of(), "", "", 0),

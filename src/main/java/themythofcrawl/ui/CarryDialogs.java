@@ -1024,7 +1024,7 @@ final class CarryDialogs {
         String other = all.get(0).there().machine();
         DialogFrame f = new DialogFrame(ui, "Cài đặt của dự án khác máy này", "Dự án dùng cài đặt lưu từ " + other + ", " + when(all.get(0).there().at()), 860);
         f.onClose(after);
-        f.add(WrappedText.body("Chọn cho từng mục. Cài đặt riêng của máy này không bị xóa: vai trò chỉ có ở đây được giữ nhưng tắt gửi, tag, loại nhánh và luật chặn vẫn còn.", 800));
+        f.add(WrappedText.body("Chọn cho từng mục. Cài đặt riêng của máy này không bị xóa: vai trò chỉ có ở đây được giữ nhưng tắt gửi, nhãn, loại nhánh và luật chặn vẫn còn.", 800));
         Map<SharedSettings.Part, JRadioButton> take = new EnumMap<>(SharedSettings.Part.class);
         List<JRadioButton> mine = new ArrayList<>();
         for (SharedSettings.Difference d : all) {

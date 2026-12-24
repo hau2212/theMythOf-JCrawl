@@ -73,7 +73,7 @@ final class ProxyFlowDiagram extends JComponent {
 
             box(g2, th, bx1, top, bw, bh, "Trình duyệt", "bạn bấm nút trên web", th.neutral);
             box(g2, th, bx2, top, bw, bh, "Burp + JCrawl", !on ? "cho qua" : switch (effect) {
-                case ASK -> "DỪNG · chờ bạn";
+                case ASK -> "Dừng, chờ bạn";
                 case FAKE_200 -> "lưu request · trả 200 giả";
                 case DROP -> "lưu request · cắt";
             }, mid);

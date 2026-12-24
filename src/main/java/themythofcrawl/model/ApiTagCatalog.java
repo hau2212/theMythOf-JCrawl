@@ -75,8 +75,8 @@ public final class ApiTagCatalog {
 
     public static List<TagDef> defaults() {
         return List.of(
-                new TagDef(TAG_REFRESH, "REFRESH", "warn",
-                        "API GET tự động tải lại dữ liệu sau mỗi hành động (POST/PUT/DELETE) — tránh làm nhiễu danh sách API mới", true),
+                new TagDef(TAG_REFRESH, "Tải lại", "warn",
+                        "API GET tự động tải lại dữ liệu sau mỗi hành động (POST/PUT/DELETE), tránh làm nhiễu danh sách API mới", true),
                 new TagDef(TAG_INIT, "INIT", "info",
                         "API khởi tạo / lấy cấu hình chung khi mở trang hoặc tải session", true),
                 new TagDef(TAG_POLLING, "POLLING", "purple",
@@ -152,6 +152,9 @@ public final class ApiTagCatalog {
             for (Object o : list) {
                 if (o instanceof Map<?, ?> m) {
                     TagDef t = TagDef.fromMap((Map<String, Object>) m);
+                    if (TAG_REFRESH.equals(t.id()) && TAG_REFRESH.equals(t.label())) {   // the name until V_16.14
+                        t = new TagDef(t.id(), "Tải lại", t.colorKey(), t.description(), true);
+                    }
                     tags.put(t.id(), t);
                 }
             }

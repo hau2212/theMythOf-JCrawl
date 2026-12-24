@@ -32,7 +32,7 @@ public final class ProxyInterceptQueue {
         FORWARD_QUIET("Gửi riêng (không qua Logger++)"),
         HOLD_AND_SPOOF("Lưu vào bảng & Giữ (200 ảo)"),
         DROP_AND_SAVE("Hủy & Lưu vào bảng"),
-        DROP("Hủy bỏ (Drop)");
+        DROP("Hủy request");
 
         public final String label;
 

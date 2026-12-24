@@ -64,7 +64,7 @@ final class NodeTypeManagerDialog {
                 Theme t = Theme.current();
                 if (val instanceof NodeType nt) {
                     lbl.setIcon(Icons.nodeIcon(nt, t, 15));
-                    lbl.setText(" " + nt.label() + "  [" + nt.id() + "]" + (nt.builtIn() ? "" : " *"));
+                    lbl.setText(" " + nt.label() + " [" + nt.id() + "]" + (nt.builtIn() ? "" : " *"));
                     lbl.setFont(t.smallFont);
                     lbl.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
                 }
@@ -328,7 +328,7 @@ final class NodeTypeManagerDialog {
 
         d.setLayout(new BorderLayout(0, Theme.SPACE_1));
         d.add(Ui.dialogHeader("Quản lý Loại Node & Biểu tượng (Icon Pack v2.1)",
-                "Thêm, nhân bản, sắp xếp, xuất/nhập JSON pack — hỗ trợ 42 vector sắc nét, màu Hex tùy ý, Monogram 3 kiểu và ảnh PNG/JPG nhúng"),
+                "Thêm, nhân bản, sắp xếp, xuất/nhập JSON pack, hỗ trợ 42 vector sắc nét, màu Hex tùy ý, Monogram 3 kiểu và ảnh PNG/JPG nhúng"),
                 BorderLayout.NORTH);
         d.add(split, BorderLayout.CENTER);
         JPanel bottom = Ui.flow(FlowLayout.RIGHT, Ui.button("Đóng", d::dispose));

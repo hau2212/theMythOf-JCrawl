@@ -34,7 +34,7 @@ import themythofcrawl.ui.theme.Theme;
  * and can be undone. Only these three fields; never anything else (see TrackingClient.WRITABLE).
  */
 final class ServerEditor {
-    static final Map<String, String> FIELD_LABEL = Map.of("name", "Tên (NAME)", "note", "Ghi chú (NOTE)", "owner", "Người phụ trách (OWNER)");
+    static final Map<String, String> FIELD_LABEL = Map.of("name", "Tên", "note", "Ghi chú", "owner", "Người phụ trách");
 
     private ServerEditor() {
     }
@@ -85,7 +85,7 @@ final class ServerEditor {
         String cur = TrackingService.field(i, field);
         JTextField value = new JTextField(cur, 50);
         JPanel p = new JPanel(new BorderLayout(0, 6));
-        p.add(Ui.muted(i.method() + " " + i.pathWithQuery() + "   (" + who(i) + ")"), BorderLayout.NORTH);
+        p.add(Ui.muted(i.method() + " " + i.pathWithQuery() + " (" + who(i) + ")"), BorderLayout.NORTH);
         p.add(value, BorderLayout.CENTER);
         if ("name".equals(field)) {
             List<NameStyle> styles = ui.tracking.nameStyles();
@@ -139,8 +139,8 @@ final class ServerEditor {
             ServerItem i = items.get(k);
             boolean o = othersItem(ui, i);
             others += o ? 1 : 0;
-            sb.append(o ? "[CỦA NGƯỜI KHÁC] " : "").append(i.method()).append(' ').append(Text.shortPath(i.pathWithQuery(), 60))
-                    .append("\n    \"").append(olds.get(k)).append("\"\n -> \"").append(news.get(k)).append("\"\n");
+            sb.append(o ? "[của người khác] " : "").append(i.method()).append(' ').append(Text.shortPath(i.pathWithQuery(), 60))
+                    .append("\n    \"").append(olds.get(k)).append("\"\n thành \"").append(news.get(k)).append("\"\n");
         }
         for (int k = 12; k < items.size(); k++) {
             others += othersItem(ui, items.get(k)) ? 1 : 0;
@@ -149,7 +149,7 @@ final class ServerEditor {
             sb.append("... và ").append(items.size() - 12).append(" item khác\n");
         }
         String head = "Ghi " + FIELD_LABEL.get(field) + " lên server round " + ui.tracking.config().round() + " cho " + items.size()
-                + " item?\n" + (others > 0 ? "CẢNH BÁO: " + others + " item là của người khác.\n" : "") + "\n";
+                + " item?\n" + (others > 0 ? "Cảnh báo: " + others + " item là của người khác.\n" : "") + "\n";
         JTextArea t = new JTextArea(head + sb, Math.min(24, 4 + items.size() * 3), 70);
         t.setEditable(false);
         t.setLineWrap(true);
@@ -432,7 +432,7 @@ final class ServerEditor {
         g.anchor = GridBagConstraints.WEST;
         Object[][] rows = {{"Tên kiểu", label}, {"Dấu nối giữa các cấp", sep}, {"Đổi cấp gốc từ", rootFrom},
             {"... thành (trống = bỏ cấp gốc)", rootTo}, {"Chỉ giữ N cấp cuối (0 = tất cả)", last},
-            {"Đổi chữ (mỗi dòng: từ => đến)", new JScrollPane(repl)}, {"Chữ phía trước ({method} {stt} {account} {leaf})", prefix},
+            {"Đổi chữ (mỗi dòng ghi: từ => đến)", new JScrollPane(repl)}, {"Chữ phía trước ({method} {stt} {account} {leaf})", prefix},
             {"Chữ phía sau", suffix}, {"Dài tối đa (0 = không giới hạn)", max}};
         for (int k = 0; k < rows.length; k++) {
             g.gridx = 0;

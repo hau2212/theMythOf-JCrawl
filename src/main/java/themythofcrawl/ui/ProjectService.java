@@ -242,7 +242,7 @@ final class ProjectService {
         c.applyRenameRecords(s.records());
         s.save();
         s.saveRecords();
-        s.log(me(), "rename", from, "Đổi tên " + from + " -> " + to);
+        s.log(me(), "rename", from, "Đổi tên " + from + " thành " + to);
         if (c.canManage(me())) {
             c.touch(me());
             s.save();

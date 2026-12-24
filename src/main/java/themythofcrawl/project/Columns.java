@@ -65,12 +65,12 @@ public final class Columns {
     public static String explain(String id) {
         return switch (id) {
             case ACCOUNTS -> "Mỗi tài khoản 1 cột: Done (A), Denied (B), Missing (C)...";
-            case REACHED -> "Bao nhiêu tài khoản gọi được (2xx), vd 2/3";
+            case REACHED -> "Bao nhiêu tài khoản gọi được (2xx), ví dụ 2/3";
             case BAC -> "Tài khoản thấp gọi được thứ tài khoản cao bị chặn: cần xem";
             case SOURCE -> "File chuẩn / Từ crawl A / Ngoài danh sách / Chỉ B có";
             case TESTER -> "Người cập nhật trạng thái gần nhất";
             case BUGS -> "Lỗi đã đánh dấu ở tab Lỗi (đang mở), theo tài khoản";
-            case ROLES -> "Gửi lại theo vai trò: status của từng vai trò, vd 01_Admin 200 · 02_User 403";
+            case ROLES -> "Gửi lại theo vai trò: status của từng vai trò, ví dụ 01_Admin 200 · 02_User 403";
             default -> "";
         };
     }

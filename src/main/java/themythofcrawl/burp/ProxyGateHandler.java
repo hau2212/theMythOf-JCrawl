@@ -143,7 +143,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
                 if (stage[0] == Stage.GATED && service != null && raw != null) {
                     keepOnTree(service, raw, url, null, "Lỗi cổng chặn");
                 }
-                safeLog("Lỗi cổng chặn (" + e + "): request KHÔNG được gửi tới site"
+                safeLog("Lỗi cổng chặn (" + e + "): request không được gửi tới site"
                         + (stage[0] == Stage.GATED ? ", đã giữ lại trên cây." : "."));
                 return actions.drop();
             }
@@ -163,8 +163,8 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
         String path = rl != null ? rl[1] : req.path();
         String branchName = engine.activeBranch().name();
         long waitMs = holdWaitMs();
-        engine.log("CHẶN CHỜ DUYỆT [" + method + " " + path + "] (" + outcome.reason()
-                + ") — mở Hàng chờ Chặn để bấm Gửi tới site hoặc Hủy (chờ tối đa " + minutes(waitMs) + ").", null);
+        engine.log("Chặn chờ duyệt [" + method + " " + path + "] (" + outcome.reason()
+                + "), mở Hàng chờ Chặn để bấm Gửi tới site hoặc Hủy (chờ tối đa " + minutes(waitMs) + ").", null);
         ProxyInterceptQueue.Resolution res = engine.proxyQueue().enqueueAndAwait(
                 service, method, path, url, branchName, outcome.reason(),
                 outcome.spoofResponse(), raw, waitMs, ProxyInterceptQueue.ResolutionKind.DROP_AND_SAVE);
@@ -194,20 +194,20 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
             case DROP_AND_SAVE -> {
                 if (res.timedOut()) {
                     engine.recordGateAuditOutcome(outcome.auditSeq(), "Hết giờ chờ " + minutes(waitMs)
-                            + " -> giữ lại trên cây (chưa gửi)");
-                    engine.log("HẾT GIỜ CHỜ " + label + " sau " + minutes(waitMs) + ": KHÔNG gửi tới site, JCrawl giữ"
+                            + ", giữ lại trên cây (chưa gửi)");
+                    engine.log("Hết giờ chờ " + label + " sau " + minutes(waitMs) + ": không gửi tới site, JCrawl giữ"
                             + " request trên cây. Chọn nó trên cây rồi bấm Gửi để gửi (Logger++ sẽ thấy).", null);
                     keepOnTree(service, finalBytes, url, outcome.matchedRule(), "Hết giờ chờ[" + outcome.reason() + "]");
                 } else {
-                    engine.recordGateAuditOutcome(outcome.auditSeq(), "Đã Drop & Lưu Extension");
+                    engine.recordGateAuditOutcome(outcome.auditSeq(), "Đã hủy, giữ bản lưu");
                     keepOnTree(service, finalBytes, url, outcome.matchedRule(), "Proxy-Wait[" + outcome.reason() + "]");
                 }
                 stage[0] = Stage.RELEASED;
                 return actions.drop();
             }
             case DROP -> {
-                engine.recordGateAuditOutcome(outcome.auditSeq(), "Đã Hủy (Drop)");
-                engine.log("ĐÃ HỦY (DROP) " + label + " từ Hàng chờ Chặn.", null);
+                engine.recordGateAuditOutcome(outcome.auditSeq(), "Đã hủy");
+                engine.log("Đã hủy " + label + " từ Hàng chờ Chặn.", null);
                 stage[0] = Stage.RELEASED;
                 return actions.drop();
             }
@@ -239,7 +239,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
         try {
             done = job.get(sendWaitMs, TimeUnit.MILLISECONDS);
         } catch (TimeoutException slow) {
-            engine.log("Server chưa trả lời [" + method + " " + path + "] sau " + (sendWaitMs / 1000) + " giây: request ĐÃ"
+            engine.log("Server chưa trả lời [" + method + " " + path + "] sau " + (sendWaitMs / 1000) + " giây: request đã"
                     + " gửi, JCrawl vẫn chờ ở nền và lưu kết quả khi có; trình duyệt nhận lỗi kết nối.", null);
             return actions.drop();
         } catch (InterruptedException ie) {
@@ -272,7 +272,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
             heldFallbacks.remove(msgId);
             try {
                 engine.sendReleased(service, fallbackBytes, method, path, url, seq, false,
-                        "Proxy không đưa tới server, trình duyệt đã đóng kết nối -> JCrawl gửi bù");
+                        "Proxy không đưa tới site, trình duyệt đã đóng kết nối, JCrawl gửi bù");
             } catch (Throwable ex) {
                 errorLog.accept(Text.EXT_NAME + " forward-fallback: " + ex);
                 safeLog("Lỗi gửi bù [" + method + " " + path + "]: " + ex.getMessage());
@@ -280,7 +280,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
         };
         heldFallbacks.put(msgId, fallback);
         forwardGuard.arm(msgId, fallback);
-        engine.log("ĐÃ TRẢ VỀ PROXY [" + method + " " + path + "] " + Engine.ROUTE_PROXY
+        engine.log("Đã trả về Proxy [" + method + " " + path + "] " + Engine.ROUTE_PROXY
                 + " (JCrawl gửi bù nếu Proxy không đưa tới server).", null);
         return actions.doNotIntercept(finalReq);
     }

@@ -50,7 +50,7 @@ final class ClientRoundsPanel {
                 Ui.secondaryBtn("Nhận phản hồi của vòng đang chọn...", t -> Icons.check(t.success.text(), 12), this::openSelected),
                 Ui.secondaryBtn("Hỏi lại (vòng mới)...", Icons::send, this::askAgain),
                 Ui.secondaryBtn("Mở thư mục vòng", Icons::folder, this::openFolder),
-                Ui.secondaryBtn("Làm mới", Icons::refresh, this::reload));
+                Ui.secondaryBtn("Tải lại", Icons::refresh, this::reload));
         panel.add(bar, BorderLayout.NORTH);
         panel.add(MainPanel.scroll(table), BorderLayout.CENTER);
         info.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 6, 2, 6));
@@ -176,7 +176,7 @@ final class ClientRoundsPanel {
                         seenWaiting.put(s.name(), s.waiting());
                         if (s.waiting() > before) {
                             ui.flash("Khách hàng đã sửa vòng " + s.number() + ": " + (s.waiting() - before)
-                                    + " mục mới chờ nhận (Excel -> Hỏi đáp & Khách hàng -> Vòng gửi khách hàng)");
+                                    + " mục mới chờ nhận (Excel > Hỏi đáp & Khách hàng > Vòng gửi khách hàng)");
                             ui.engine.log("Khách hàng đã sửa " + s.name() + " (" + s.latestFile() + "): " + s.waiting() + " mục chờ nhận", null);
                         }
                     }

@@ -414,7 +414,7 @@ class CoreTest {
     void jwtPreview() {
         String tok = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbGljZSIsInJvbGUiOiJhZG1pbiJ9.sig";
         String p = Jwt.preview("Bearer " + tok);
-        assertTrue(p.startsWith("JWT #1  [sub=alice, role=admin]"), p);
+        assertTrue(p.startsWith("JWT #1 [sub=alice, role=admin]"), p);
         assertNotNull(Jwt.preview("none"));
     }
 }
