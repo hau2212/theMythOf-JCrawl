@@ -23,6 +23,7 @@ import themythofcrawl.excel.Xlsx;
 import themythofcrawl.excel.Xlsx.CellTone;
 import themythofcrawl.excel.Xlsx.Formula;
 import themythofcrawl.excel.Xlsx.StyledCell;
+import themythofcrawl.export.Labels;
 import themythofcrawl.model.QaItem;
 
 /**
@@ -35,17 +36,52 @@ public final class ProjectWorkbook {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
     /** Hidden helper columns of Tổng hợp (after Mã): 1 = in the project list, number of accounts that reached it. */
-    static final String IN_LIST = "Trong danh sách";
-    static final String REACHED_N = "Số TK gọi được (số)";
+    public static final String IN_LIST = "IN_LIST", REACHED_N = "REACHED_N";
+
+    /**
+     * V_16.18: how the file is to look, thought out by the user (see export.ExportSpec). Every table is made with all the columns it can have
+     * and goes through {@link #shape} before anything that counts on it is made.
+     */
+    public interface Design {
+        Table shape(SheetDef def, Table t);
+
+        /** The name of the sheet, "" = as the project calls it. */
+        String name(SheetDef def);
+
+        /** Pictures of the questions: on a sheet of their own, in the row, or none. */
+        Pictures pictures();
+
+        /** Only what the client is to know: results without the names of the testers and the state of the work. */
+        boolean plain();
+    }
+
+    public enum Pictures {
+        OWN_SHEET, IN_ROW, NONE
+    }
 
     /**
      * @param imageLink when set (team sheet), image cells become links to the screenshot instead of embedded pictures
      */
     public record Options(List<String> letters, String profile, boolean images, int maxImagePx, boolean forClient,
                           List<Map<String, Object>> log, BiFunction<ProjectData.QaRef, String, byte[]> remoteImage, String title,
-                          BiFunction<ProjectData.QaRef, String, String> imageLink, Set<String> only) {
+                          BiFunction<ProjectData.QaRef, String, String> imageLink, Set<String> only, Labels labels, Design design) {
         public Options {
             only = only == null ? Set.of() : Set.copyOf(only);
+            labels = labels == null ? Labels.VI : labels;
+        }
+
+        public Options(List<String> letters, String profile, boolean images, int maxImagePx, boolean forClient, List<Map<String, Object>> log,
+                       BiFunction<ProjectData.QaRef, String, byte[]> remoteImage, String title, BiFunction<ProjectData.QaRef, String, String> imageLink, Set<String> only) {
+            this(letters, profile, images, maxImagePx, forClient, log, remoteImage, title, imageLink, only, null, null);
+        }
+
+        /** V_16.18 */
+        public Options as(Labels l, Design d) {
+            return new Options(letters, profile, images, maxImagePx, forClient, log, remoteImage, title, imageLink, only, l, d);
+        }
+
+        boolean plain() {
+            return design != null && design.plain();
         }
 
         public Options(List<String> letters, String profile, boolean images, int maxImagePx, boolean forClient, List<Map<String, Object>> log,
@@ -63,29 +99,44 @@ public final class ProjectWorkbook {
         }
 
         public Options withLog(List<Map<String, Object>> l) {
-            return new Options(letters, profile, images, maxImagePx, forClient, l, remoteImage, title, imageLink, only);
+            return new Options(letters, profile, images, maxImagePx, forClient, l, remoteImage, title, imageLink, only, labels, design);
         }
 
         public Options withRemote(BiFunction<ProjectData.QaRef, String, byte[]> r) {
-            return new Options(letters, profile, images, maxImagePx, forClient, log, r, title, imageLink, only);
+            return new Options(letters, profile, images, maxImagePx, forClient, log, r, title, imageLink, only, labels, design);
         }
 
         /** V_16.17: only these questions (their ids), none = all of them. */
         public Options only(Collection<String> qa) {
-            return new Options(letters, profile, images, maxImagePx, forClient, log, remoteImage, title, imageLink, new LinkedHashSet<>(qa));
+            return new Options(letters, profile, images, maxImagePx, forClient, log, remoteImage, title, imageLink, new LinkedHashSet<>(qa), labels, design);
         }
 
         public Options forSheet(BiFunction<ProjectData.QaRef, String, String> link) {
-            return new Options(letters, profile, false, maxImagePx, forClient, log, remoteImage, title, link, only);
+            return new Options(letters, profile, false, maxImagePx, forClient, log, remoteImage, title, link, only, labels, design);
         }
     }
 
-    /** One sheet, ready for Excel or the team sheet. {@code editable} = column index -> what an edit means. */
+    /**
+     * One sheet, ready for Excel or the team sheet. {@code editable} = column index -> what an edit means.
+     *
+     * @param cols   V_16.18: what each column is (see {@link Columns}), as many as there are headings; empty = blocks, not a table
+     * @param locked only the cells meant for the client can be typed into
+     */
     public record Table(String name, SheetDef.Type type, List<String> header, List<List<Object>> rows, int[] widths,
                         Set<Integer> hidden, List<Xlsx.Picture> pictures, Xlsx.Chart chart, boolean headerRow,
-                        Map<Integer, Integer> heights, Map<Integer, String> editable) {
+                        Map<Integer, Integer> heights, Map<Integer, String> editable, List<String> cols, boolean locked, List<Xlsx.Choice> choices) {
+        public Table(String name, SheetDef.Type type, List<String> header, List<List<Object>> rows, int[] widths, Set<Integer> hidden, List<Xlsx.Picture> pictures,
+                     Xlsx.Chart chart, boolean headerRow, Map<Integer, Integer> heights, Map<Integer, String> editable, List<String> cols) {
+            this(name, type, header, rows, widths, hidden, pictures, chart, headerRow, heights, editable, cols, false, List.of());
+        }
+
         public Xlsx.OutSheet out() {
-            return new Xlsx.OutSheet(name, header, rows, widths, new Xlsx.Layout(headerRow, hidden, heights, chart));
+            return new Xlsx.OutSheet(name, header, rows, widths, new Xlsx.Layout(headerRow, hidden, heights, chart, locked, choices));
+        }
+
+        /** The code of the API or the question a row is about, "" = it is none. */
+        public String key(int row) {
+            return cols.isEmpty() || rows.get(row).isEmpty() ? "" : String.valueOf(rows.get(row).get(0));
         }
     }
 
@@ -114,12 +165,14 @@ public final class ProjectWorkbook {
         List<Table> out = new ArrayList<>();
         Set<String> names = new LinkedHashSet<>();
         Table summary = null;
+        Table asked = null;
+        Album album = null;
         List<SheetDef> enabled = defs.stream().filter(SheetDef::enabled).toList();
         // Tổng hợp first (Tổng quan refers to it), then put everything back in the user's order
         Map<SheetDef, List<Table>> built = new LinkedHashMap<>();
         for (SheetDef def : enabled) {
             if (def.type() == SheetDef.Type.SUMMARY && summary == null) {
-                summary = summary(d, letters, profileFor(d, def, prof), unique(names, def.name()));
+                summary = shaped(o, def, summary(d, letters, profileFor(d, def, prof, o), unique(names, name(def, o)), o));
                 built.put(def, List.of(summary));
             }
         }
@@ -130,29 +183,41 @@ public final class ProjectWorkbook {
             if (o.forClient() && (def.type() == SheetDef.Type.LOG || def.type() == SheetDef.Type.INFO)) {
                 continue;
             }
-            ProjectConfig.Profile p = profileFor(d, def, prof);
+            ProjectConfig.Profile p = profileFor(d, def, prof, o);
+            String called = name(def, o);
             List<Table> ts = new ArrayList<>();
             switch (def.type()) {
-                case OVERVIEW -> ts.add(overview(d, letters, summary, unique(names, def.name()), o));
+                case OVERVIEW -> ts.add(overview(d, letters, summary, unique(names, called), o));
                 case ACCOUNT -> {
                     for (String l : letters) {
                         if (def.account().isEmpty() || def.account().equals("*") || def.account().equalsIgnoreCase(l)) {
-                            String nm = def.account().equals("*") || def.account().isEmpty() ? d.config().accountDisplay(l) : def.name();
-                            ts.add(rowsTable(d, List.of(l), p, unique(names, nm), SheetDef.Type.ACCOUNT,
-                                    d.rows().stream().filter(r -> !r.excluded && (r.source.inList() || hasData(r, l))).toList()));
+                            String nm = def.account().equals("*") || def.account().isEmpty() ? d.config().accountDisplay(l) : called;
+                            ts.add(shaped(o, def, rowsTable(d, List.of(l), p, unique(names, nm), SheetDef.Type.ACCOUNT,
+                                    d.rows().stream().filter(r -> !r.excluded && (r.source.inList() || hasData(r, l))).toList(), o)));
                         }
                     }
                 }
-                case DIFF -> ts.add(rowsTable(d, letters, p, unique(names, def.name()), def.type(), d.filter("diff")));
-                case ONLY -> ts.add(rowsTable(d, letters, withSource(p), unique(names, def.name()), def.type(), d.filter("only")));
-                case FILTER -> ts.add(rowsTable(d, letters, p, unique(names, def.name()), def.type(), d.filter(def.filter())));
-                case BAC -> ts.add(bac(d, letters, unique(names, def.name())));
-                case QA -> ts.add(qa(d, letters, unique(names, def.name()), o, QaItem.Kind.QA));
-                case INFO -> ts.add(qa(d, letters, unique(names, def.name()), o, QaItem.Kind.INFO));
-                case QA_DETAIL -> ts.add(qaDetail(d, letters, unique(names, def.name()), o));
-                case LOG -> ts.add(log(unique(names, def.name()), o.log()));
-                case BLANK -> ts.add(new Table(unique(names, def.name()), def.type(), List.of(), List.of(), new int[] {20}, Set.of(),
-                        List.of(), null, false, Map.of(), Map.of()));
+                case DIFF -> ts.add(shaped(o, def, rowsTable(d, letters, p, unique(names, called), def.type(), d.filter("diff"), o)));
+                case ONLY -> ts.add(shaped(o, def, rowsTable(d, letters, withSource(p), unique(names, called), def.type(), d.filter("only"), o)));
+                case FILTER -> ts.add(shaped(o, def, rowsTable(d, letters, p, unique(names, called), def.type(), d.filter(def.filter()), o)));
+                case BAC -> ts.add(shaped(o, def, bac(d, letters, unique(names, called), o)));
+                case QA, INFO -> {
+                    QaItem.Kind kind = def.type() == SheetDef.Type.QA ? QaItem.Kind.QA : QaItem.Kind.INFO;
+                    String nm = unique(names, called);
+                    if (album == null && o.design() != null && o.design().pictures() == Pictures.OWN_SHEET) {
+                        album = album(d, letters, unique(names, o.labels().t("sheet.images")), o, nm, kind);
+                    }
+                    Table t = shaped(o, def, qa(d, letters, nm, o, kind, album));
+                    asked = asked == null && kind == QaItem.Kind.QA ? t : asked;
+                    ts.add(t);
+                    if (album != null && album.first == kind && !album.at.isEmpty()) {
+                        ts.add(album.table);
+                    }
+                }
+                case QA_DETAIL -> ts.add(qaDetail(d, letters, unique(names, called), o));
+                case LOG -> ts.add(shaped(o, def, log(unique(names, called), o)));
+                case BLANK -> ts.add(new Table(unique(names, called), def.type(), List.of(), List.of(), new int[] {20}, Set.of(),
+                        List.of(), null, false, Map.of(), Map.of(), List.of()));
                 default -> {
                 }
             }
@@ -162,9 +227,50 @@ public final class ProjectWorkbook {
             out.addAll(built.getOrDefault(def, List.of()));
         }
         if (o.forClient()) {
-            out.add(0, clientGuide(unique(names, GUIDE_SHEET)));
+            out.add(0, o.design() == null ? clientGuide(unique(names, GUIDE_SHEET)) : guide(unique(names, o.labels().t("sheet.guide")), asked, album, o));
         }
         return out;
+    }
+
+    private static String name(SheetDef def, Options o) {
+        String n = o.design() == null ? "" : o.design().name(def);
+        return n.isBlank() ? def.name() : n;
+    }
+
+    private static Table shaped(Options o, SheetDef def, Table t) {
+        return o.design() == null ? t : o.design().shape(def, t);
+    }
+
+    /** V_16.18: how to answer this very file, in the language of the file. */
+    static Table guide(String name, Table asked, Album album, Options o) {
+        Labels l = o.labels();
+        List<String> says = new ArrayList<>();
+        if (asked != null) {
+            Pictures how = o.design().pictures();
+            int images = asked.cols().indexOf(Columns.Q_IMAGES), answer = asked.cols().indexOf(Columns.Q_ANSWER);
+            says.add(l.t("guide.where", asked.name()));
+            if (how == Pictures.OWN_SHEET && images >= 0 && album != null && !album.at.isEmpty()) {
+                says.add(l.t("guide.images", l.t("image.view"), asked.header().get(images), album.table.name()));
+            } else if (how == Pictures.IN_ROW && !asked.pictures().isEmpty()) {
+                says.add(l.t("guide.inrow"));
+            }
+            if (answer >= 0) {
+                says.add(l.t("guide.write", asked.header().get(answer)));
+            }
+            if (asked.locked()) {
+                says.add(l.t("guide.locked"));
+            }
+            says.add(l.t("guide.paste"));
+        }
+        says.add(l.t("guide.save"));
+        List<List<Object>> rows = new ArrayList<>();
+        rows.add(List.of(StyledCell.of(l.t("guide.title"), CellTone.TITLE)));
+        for (int i = 0; i < says.size(); i++) {
+            rows.add(List.of(StyledCell.of(i + 1 + ". " + says.get(i), CellTone.WRAP)));
+        }
+        rows.add(List.of());
+        rows.add(List.of(l.t("guide.thanks")));
+        return new Table(name, SheetDef.Type.BLANK, List.of(), rows, new int[] {110}, Set.of(), List.of(), null, false, Map.of(0, 28), Map.of(), List.of());
     }
 
     /** V_11.6: first sheet of a file sent to the client: how to answer, in plain words. */
@@ -187,7 +293,7 @@ public final class ProjectWorkbook {
             rows.add(List.of(line));
         }
         return new Table(name, SheetDef.Type.BLANK, List.of(), rows, new int[] {120}, Set.of(), List.of(), null, false, Map.of(),
-                Map.of());
+                Map.of(), List.of());
     }
 
     private static boolean hasData(ProjectData.Row r, String l) {
@@ -195,8 +301,18 @@ public final class ProjectWorkbook {
         return c != null && (c.apis > 0 || c.manual);
     }
 
-    private static ProjectConfig.Profile profileFor(ProjectData d, SheetDef def, ProjectConfig.Profile fallback) {
-        return def.profile().isEmpty() ? fallback : d.config().profile(def.profile());
+    /** With a design: all columns, it picks from them. */
+    private static ProjectConfig.Profile profileFor(ProjectData d, SheetDef def, ProjectConfig.Profile fallback, Options o) {
+        ProjectConfig.Profile p = def.profile().isEmpty() ? fallback : d.config().profile(def.profile());
+        if (o.design() == null) {
+            return p;
+        }
+        List<ProjectConfig.Col> all = new ArrayList<>();
+        for (String id : Columns.ALL) {
+            String own = p.cols().stream().filter(c -> c.id().equals(id)).map(c -> Text.nz(c.header())).findFirst().orElse("");
+            all.add(new ProjectConfig.Col(id, own, true));
+        }
+        return new ProjectConfig.Profile(p.name(), all);
     }
 
     private static ProjectConfig.Profile withSource(ProjectConfig.Profile p) {
@@ -215,9 +331,12 @@ public final class ProjectWorkbook {
     }
 
     static String unique(Set<String> used, String name) {
-        String base = Text.nz(name).replaceAll("[\\\\/?*\\[\\]:]", "_").trim();
+        String base = Text.nz(name).replaceAll("[\\\\/?*\\[\\]:]", "_").replaceAll("^['\\s]+|['\\s]+$", "");
         if (base.isEmpty()) {
             base = "Sheet";
+        }
+        if (base.equalsIgnoreCase("History")) {      // Excel keeps this name for itself
+            base = "History_";
         }
         if (base.length() > 31) {
             base = base.substring(0, 31);
@@ -256,15 +375,19 @@ public final class ProjectWorkbook {
     }
 
     public static String header(ProjectData d, ProjectConfig.Profile p, String id) {
+        return header(d, p, id, Labels.VI);
+    }
+
+    static String header(ProjectData d, ProjectConfig.Profile p, String id, Labels l) {
         if (id.startsWith(Columns.ACC_PREFIX)) {
             return d.config().accountDisplay(id.substring(Columns.ACC_PREFIX.length()));
         }
         for (ProjectConfig.Col c : p.cols()) {
-            if (c.id().equals(id)) {
-                return Columns.header(c);
+            if (c.id().equals(id) && !Text.nz(c.header()).isBlank()) {
+                return c.header();
             }
         }
-        return Columns.defaultHeader(id);
+        return l.t("col." + id);
     }
 
     public static CellTone tone(ProjectData.Cell c) {
@@ -282,10 +405,14 @@ public final class ProjectWorkbook {
     }
 
     public static Object value(ProjectData d, ProjectData.Row r, String id, List<String> letters) {
+        return value(d, r, id, letters, Labels.VI, false);
+    }
+
+    static Object value(ProjectData d, ProjectData.Row r, String id, List<String> letters, Labels lb, boolean plain) {
         if (id.startsWith(Columns.ACC_PREFIX)) {
             String l = id.substring(Columns.ACC_PREFIX.length());
             ProjectData.Cell c = r.cell(l);
-            String text = c.text(l);
+            String text = c.text(lb, plain);
             return StyledCell.of(text, tone(c));
         }
         return switch (id) {
@@ -302,20 +429,20 @@ public final class ProjectWorkbook {
                 }
                 yield n + "/" + letters.size();
             }
-            case Columns.BAC -> r.bac.isEmpty() ? "" : StyledCell.of(r.bac, CellTone.CONFLICT_ORANGE);
-            case Columns.QA -> qaSummary(r, QaItem.Kind.QA, letters);
-            case Columns.INFO -> qaSummary(r, QaItem.Kind.INFO, letters);
+            case Columns.BAC -> r.bac.isEmpty() ? "" : StyledCell.of(d.bac(r, lb), CellTone.CONFLICT_ORANGE);
+            case Columns.QA -> qaSummary(d, r, QaItem.Kind.QA, letters, lb);
+            case Columns.INFO -> qaSummary(d, r, QaItem.Kind.INFO, letters, lb);
             case Columns.NOTE -> r.note;
             case Columns.TESTER -> r.tester();
             case Columns.FN -> r.name;
             case Columns.WHO -> r.who;
             case Columns.TESTED_AT -> ProjectStore.time(r.testedAt());
-            case Columns.SOURCE -> r.sourceLabel();
+            case Columns.SOURCE -> r.sourceLabel(lb);
             case Columns.BUGS -> {
                 List<String> parts = new ArrayList<>();
                 for (String l : letters) {
                     for (String b : r.cell(l).bugs) {
-                        parts.add(b + " [" + l + "]");
+                        parts.add(lb.bug(b) + " [" + l + "]");
                     }
                 }
                 yield parts.isEmpty() ? "" : StyledCell.of(String.join("; ", parts), CellTone.ERROR_RED);
@@ -343,12 +470,12 @@ public final class ProjectWorkbook {
         };
     }
 
-    private static Object qaSummary(ProjectData.Row r, QaItem.Kind kind, List<String> letters) {
+    private static Object qaSummary(ProjectData d, ProjectData.Row r, QaItem.Kind kind, List<String> letters, Labels lb) {
         List<String> parts = new ArrayList<>();
         boolean open = false;
-        for (ProjectData.QaRef q : r.qa) {
+        for (ProjectData.QaRef q : d.qaOf(r)) {
             if (q.item().kind() == kind && letters.contains(q.letter())) {
-                parts.add(q.item().code() + " (" + q.letter() + ") " + q.item().status().label);
+                parts.add(q.item().code() + " (" + q.letter() + ") " + lb.of(q.item().status()));
                 open |= q.item().status().waiting();
             }
         }
@@ -384,32 +511,34 @@ public final class ProjectWorkbook {
     }
 
     /** Tổng hợp: Mã + 2 hidden helpers + the profile's columns. */
-    static Table summary(ProjectData d, List<String> letters, ProjectConfig.Profile p, String name) {
-        Table t = rowsTable(d, letters, p, name, SheetDef.Type.SUMMARY, d.visibleRows(), true);
-        return t;
+    static Table summary(ProjectData d, List<String> letters, ProjectConfig.Profile p, String name, Options o) {
+        return rowsTable(d, letters, p, name, SheetDef.Type.SUMMARY, d.visibleRows(), true, o);
     }
 
     static Table rowsTable(ProjectData d, List<String> letters, ProjectConfig.Profile p, String name, SheetDef.Type type,
-                           List<ProjectData.Row> rows) {
-        return rowsTable(d, letters, p, name, type, rows, false);
+                           List<ProjectData.Row> rows, Options o) {
+        return rowsTable(d, letters, p, name, type, rows, false, o);
     }
 
     private static Table rowsTable(ProjectData d, List<String> letters, ProjectConfig.Profile p, String name, SheetDef.Type type,
-                                   List<ProjectData.Row> rows, boolean helpers) {
+                                   List<ProjectData.Row> rows, boolean helpers, Options o) {
+        Labels lb = o.labels();
         List<String> cols = columns(p, letters);
+        List<String> ids = new ArrayList<>(helpers ? List.of(Columns.KEY, IN_LIST, REACHED_N) : List.of(Columns.KEY));
+        ids.addAll(cols);
         List<String> header = new ArrayList<>();
-        header.add(Columns.defaultHeader(Columns.KEY));
+        header.add(lb.t("col.KEY"));
         Set<Integer> hidden = new LinkedHashSet<>();
         hidden.add(0);
         if (helpers) {
-            header.add(IN_LIST);
-            header.add(REACHED_N);
+            header.add(lb.t("col." + IN_LIST));
+            header.add(lb.t("col." + REACHED_N));
             hidden.add(1);
             hidden.add(2);
         }
         int first = header.size();
         for (String c : cols) {
-            header.add(header(d, p, c));
+            header.add(header(d, p, c, lb));
         }
         Map<Integer, String> editable = new LinkedHashMap<>();
         for (int i = 0; i < cols.size(); i++) {
@@ -433,7 +562,7 @@ public final class ProjectWorkbook {
                 row.add(n);
             }
             for (String c : cols) {
-                row.add(value(d, r, c, letters));
+                row.add(value(d, r, c, letters, lb, o.plain()));
             }
             out.add(row);
         }
@@ -446,7 +575,7 @@ public final class ProjectWorkbook {
         for (int i = 0; i < cols.size(); i++) {
             w[first + i] = width(cols.get(i));
         }
-        return new Table(name, type, header, out, w, hidden, List.of(), null, true, Map.of(), editable);
+        return new Table(name, type, header, out, w, hidden, List.of(), null, true, Map.of(), editable, ids);
     }
 
     // ------------------------------------------------------------------ overview
@@ -454,148 +583,188 @@ public final class ProjectWorkbook {
         return "'" + sheet.replace("'", "''") + "'";
     }
 
+    /** What a formula of the overview finds in the summary: the value written next to it is the one Excel comes to. */
+    private record Counted(Table t, List<Integer> at) {
+        static Counted of(Table summary) {
+            return new Counted(summary, java.util.stream.IntStream.range(0, summary.rows().size()).boxed().toList());
+        }
+
+        String text(int row, int col) {
+            return String.valueOf(cell(t.rows().get(row), col));
+        }
+
+        /** Of the project list only. */
+        int inList() {
+            int c = t.cols().indexOf(IN_LIST);
+            return (int) at.stream().filter(i -> text(i, c).equals("1")).count();
+        }
+
+        Counted where(int col, java.util.function.Predicate<String> is) {
+            return new Counted(t, at.stream().filter(i -> is.test(text(i, col))).toList());
+        }
+
+        /** COUNTIFS with "Done*": whatever its case. */
+        Counted starts(int col, AccStatus st, boolean yes) {
+            return where(col, x -> x.regionMatches(true, 0, st.word, 0, st.word.length()) == yes);
+        }
+
+        Counted reached(java.util.function.IntPredicate is) {
+            return where(t.cols().indexOf(REACHED_N), x -> x.matches("\\d+") && is.test(Integer.parseInt(x)));
+        }
+    }
+
     private static Table overview(ProjectData d, List<String> letters, Table summary, String name, Options o) {
+        Labels lb = o.labels();
         List<List<Object>> rows = new ArrayList<>();
         Map<Integer, Integer> heights = new LinkedHashMap<>();
-        rows.add(List.of(StyledCell.of("Báo cáo dự án " + Text.nz(o.title()), CellTone.TITLE)));
+        rows.add(List.of(StyledCell.of(lb.t("over.title", Text.nz(o.title())), CellTone.TITLE)));
         heights.put(0, 28);
-        rows.add(List.of(StyledCell.of("Xuất lúc " + TS.format(Instant.now()) + " · " + letters.size() + " tài khoản · danh sách: "
-                + d.config().baseline.label + " · số liệu dưới đây là công thức, tự tính lại khi sửa sheet Tổng hợp", CellTone.HINT)));
+        rows.add(List.of(StyledCell.of(lb.t(summary == null ? "over.sub.plain" : "over.sub", TS.format(Instant.now()), letters.size(), lb.of(d.config().baseline),
+                summary == null ? "" : summary.name()), CellTone.HINT)));
         rows.add(List.of());
         List<Object> head = new ArrayList<>();
-        head.add(StyledCell.of("Chỉ số", CellTone.HEADER));
+        head.add(StyledCell.of(lb.t("over.index"), CellTone.HEADER));
         for (String l : letters) {
             head.add(StyledCell.of(d.config().accountDisplay(l), CellTone.HEADER));
         }
         rows.add(head);
         int headRow = rows.size();   // 1-based excel row of the account names
-        // column letters on Tổng hợp
+        // where things are on Tổng hợp
         String sum = summary == null ? null : q(summary.name());
-        int last = summary == null ? 0 : summary.rows().size() + 1;
-        Map<String, String> colOf = new LinkedHashMap<>();
-        if (summary != null) {
-            for (int i = 0; i < summary.header().size(); i++) {
-                for (String l : letters) {
-                    if (summary.header().get(i).equals(d.config().accountDisplay(l))) {
-                        colOf.put(l, col(i));
-                    }
-                }
+        int last = summary == null ? 0 : Math.max(2, summary.rows().size() + 1);
+        Map<String, Integer> at = new LinkedHashMap<>();
+        for (String l : letters) {
+            int i = summary == null ? -1 : summary.cols().indexOf(Columns.ACC_PREFIX + l);
+            if (i >= 0) {
+                at.put(l, i);
             }
         }
-        String inList = sum == null ? null : sum + "!$B$2:$B$" + last;
-        String reachedN = sum == null ? null : sum + "!$C$2:$C$" + last;
-        record Metric(String label, AccStatus st, String kind) {
+        java.util.function.IntFunction<String> range = i -> sum + "!$" + col(i) + "$2:$" + col(i) + "$" + last;
+        String inList = sum == null ? null : range.apply(summary.cols().indexOf(IN_LIST));
+        String reachedN = sum == null ? null : range.apply(summary.cols().indexOf(REACHED_N));
+        Counted all = sum == null ? null : Counted.of(summary);
+        record Metric(AccStatus st, String kind) {
         }
-        List<Metric> metrics = List.of(new Metric("API trong danh sách", null, "list"), new Metric("Done (gọi được)", AccStatus.DONE, "st"),
-                new Metric("Denied (bị chặn)", AccStatus.DENIED, "st"), new Metric("Error (lỗi khác)", AccStatus.ERROR, "st"),
-                new Metric("Missing (chưa gọi)", AccStatus.MISSING, "st"), new Metric("Doing (đang test)", AccStatus.DOING, "st"),
-                new Metric("OOS (ngoài phạm vi)", AccStatus.OOS, "st"), new Metric("% phủ (Done / danh sách)", null, "pct"),
-                new Metric("Chỉ tài khoản này gọi được", null, "only"), new Metric("Info", null, "info"),
-                new Metric("Q&A chờ trả lời", null, "qaopen"), new Metric("Q&A đã trả lời", null, "qaans"));
+        List<Metric> metrics = new ArrayList<>();
+        metrics.add(new Metric(null, "list"));
+        for (AccStatus st : AccStatus.values()) {
+            metrics.add(new Metric(st, st.name()));
+        }
+        for (String k : List.of("pct", "only", "info", "qaopen", "qaans")) {
+            if (!(o.plain() && k.equals("info"))) {
+                metrics.add(new Metric(null, k));
+            }
+        }
         int doneRow = 0;
         int listRow = 0;
         int firstMetricRow = rows.size() + 1;
+        Map<AccStatus, Integer> rowOf = new java.util.EnumMap<>(AccStatus.class);
         for (Metric m : metrics) {
             List<Object> row = new ArrayList<>();
-            row.add(StyledCell.of(m.label(), CellTone.BOLD));
+            row.add(StyledCell.of(lb.t("over." + m.kind()), CellTone.BOLD));
             int excelRow = rows.size() + 1;
             if ("list".equals(m.kind())) {
                 listRow = excelRow;
             }
-            if (m.st() == AccStatus.DONE) {
-                doneRow = excelRow;
+            if (m.st() != null) {
+                rowOf.put(m.st(), excelRow);
+                doneRow = m.st() == AccStatus.DONE ? excelRow : doneRow;
             }
             for (int k = 0; k < letters.size(); k++) {
                 String l = letters.get(k);
                 ProjectData.Stats st = d.stats(l);
-                String c = colOf.get(l);
-                String rng = c == null ? null : sum + "!$" + c + "$2:$" + c + "$" + last;
+                Integer c = at.get(l);
+                String rng = c == null ? null : range.apply(c);
                 Object v;
-                switch (m.kind()) {
-                    case "list" -> v = sum == null ? (Object) st.list() : Formula.of("COUNTIF(" + inList + ",1)", st.list());
-                    case "st" -> {
-                        int n = switch (m.st()) {
-                            case DONE -> st.done();
-                            case DENIED -> st.denied();
-                            case ERROR -> st.error();
-                            case MISSING -> st.missing();
-                            case DOING -> st.doing();
-                            default -> st.oos();
-                        };
-                        v = rng == null ? (Object) n : Formula.of("COUNTIFS(" + rng + ",\"" + m.st().word + "*\"," + inList + ",1)", n);
-                    }
-                    case "pct" -> {
-                        String cl = col(k + 1);
-                        v = new Formula("IF(" + cl + listRow + "=0,0," + cl + doneRow + "/" + cl + listRow + ")", st.coverage(),
-                                CellTone.PERCENT);
-                    }
-                    case "only" -> v = rng == null ? (Object) st.onlyThis()
-                            : Formula.of("COUNTIFS(" + rng + ",\"Done*\"," + reachedN + ",1," + inList + ",1)", st.onlyThis());
-                    case "info" -> v = st.info();
-                    case "qaopen" -> v = st.qaOpen();
-                    default -> v = st.qaAnswered();
+                if (m.st() != null) {
+                    int n = switch (m.st()) {
+                        case DONE -> st.done();
+                        case DENIED -> st.denied();
+                        case ERROR -> st.error();
+                        case MISSING -> st.missing();
+                        case DOING -> st.doing();
+                        case OOS -> st.oos();
+                    };
+                    v = rng == null ? (Object) n : Formula.of("COUNTIFS(" + rng + ",\"" + m.st().word + "*\"," + inList + ",1)", all.starts(c, m.st(), true).inList());
+                } else {
+                    v = switch (m.kind()) {
+                        case "list" -> sum == null ? (Object) st.list() : Formula.of("COUNTIF(" + inList + ",1)", all.inList());
+                        case "pct" -> {
+                            String cl = col(k + 1);
+                            int of = sum == null ? st.list() : all.inList(), done = rng == null ? st.done() : all.starts(c, AccStatus.DONE, true).inList();
+                            yield new Formula("IF(" + cl + listRow + "=0,0," + cl + doneRow + "/" + cl + listRow + ")", of == 0 ? 0.0 : (double) done / of, CellTone.PERCENT);
+                        }
+                        case "only" -> rng == null ? (Object) st.onlyThis()
+                                : Formula.of("COUNTIFS(" + rng + ",\"Done*\"," + reachedN + ",1," + inList + ",1)",
+                                        all.starts(c, AccStatus.DONE, true).reached(n -> n == 1).inList());
+                        case "info" -> st.info();
+                        case "qaopen" -> st.qaOpen();
+                        default -> st.qaAnswered();
+                    };
                 }
                 row.add(v);
             }
             rows.add(row);
         }
-        int lastMetricRow = rows.size();
         rows.add(List.of());
-        rows.add(List.of(StyledCell.of("So sánh giữa các tài khoản (chỉ API trong danh sách)", CellTone.HEADER)));
-        List<String> listOnly = letters;
+        rows.add(List.of(StyledCell.of(lb.t("over.compare"), CellTone.HEADER)));
         if (sum != null && !letters.isEmpty()) {
-            rows.add(List.of(StyledCell.of("Ít nhất 1 tài khoản gọi được (hợp)", CellTone.BOLD),
-                    Formula.of("COUNTIFS(" + reachedN + ",\">0\"," + inList + ",1)", d.countAny())));
-            rows.add(List.of(StyledCell.of("Mọi tài khoản đều gọi được (giao)", CellTone.BOLD),
-                    Formula.of("COUNTIFS(" + reachedN + "," + letters.size() + "," + inList + ",1)", d.countDone(listOnly, List.of()))));
+            rows.add(List.of(StyledCell.of(lb.t("over.any"), CellTone.BOLD),
+                    Formula.of("COUNTIFS(" + reachedN + ",\">0\"," + inList + ",1)", all.reached(n -> n > 0).inList())));
+            rows.add(List.of(StyledCell.of(lb.t("over.all"), CellTone.BOLD),
+                    Formula.of("COUNTIFS(" + reachedN + "," + letters.size() + "," + inList + ",1)", all.reached(n -> n == letters.size()).inList())));
             String a = letters.get(0);
             for (String x : letters.subList(1, letters.size())) {
-                String ra = sum + "!$" + colOf.get(a) + "$2:$" + colOf.get(a) + "$" + last;
-                String rx = sum + "!$" + colOf.get(x) + "$2:$" + colOf.get(x) + "$" + last;
-                rows.add(List.of(StyledCell.of(a + " và " + x + " đều gọi được", CellTone.BOLD),
-                        Formula.of("COUNTIFS(" + ra + ",\"Done*\"," + rx + ",\"Done*\"," + inList + ",1)", d.countDone(List.of(a, x), List.of()))));
-                rows.add(List.of(StyledCell.of("Chỉ " + a + " (" + x + " không)", CellTone.BOLD),
-                        Formula.of("COUNTIFS(" + ra + ",\"Done*\"," + rx + ",\"<>Done*\"," + inList + ",1)", d.countDone(List.of(a), List.of(x)))));
-                rows.add(List.of(StyledCell.of("Chỉ " + x + " (" + a + " không)", CellTone.BOLD),
-                        Formula.of("COUNTIFS(" + rx + ",\"Done*\"," + ra + ",\"<>Done*\"," + inList + ",1)", d.countDone(List.of(x), List.of(a)))));
+                Integer ca = at.get(a), cx = at.get(x);
                 int warn = 0;
                 for (ProjectData.Row r : d.listRows()) {
                     warn += r.cell(x).status == AccStatus.DONE && r.cell(a).status == AccStatus.DENIED ? 1 : 0;
                 }
-                rows.add(List.of(StyledCell.of(x + " gọi được nhưng " + a + " bị chặn (cần xem)", CellTone.CONFLICT_ORANGE),
-                        Formula.of("COUNTIFS(" + rx + ",\"Done*\"," + ra + ",\"Denied*\"," + inList + ",1)", warn)));
+                boolean there = ca != null && cx != null;       // without the columns of the accounts there is nothing for a formula to count
+                String ra = there ? range.apply(ca) : "", rx = there ? range.apply(cx) : "";
+                Counted da = there ? all.starts(ca, AccStatus.DONE, true) : null, dx = there ? all.starts(cx, AccStatus.DONE, true) : null;
+                rows.add(List.of(StyledCell.of(lb.t("over.both", a, x), CellTone.BOLD), !there ? (Object) d.countDone(List.of(a, x), List.of())
+                        : Formula.of("COUNTIFS(" + ra + ",\"Done*\"," + rx + ",\"Done*\"," + inList + ",1)", da.starts(cx, AccStatus.DONE, true).inList())));
+                rows.add(List.of(StyledCell.of(lb.t("over.onlyone", a, x), CellTone.BOLD), !there ? (Object) d.countDone(List.of(a), List.of(x))
+                        : Formula.of("COUNTIFS(" + ra + ",\"Done*\"," + rx + ",\"<>Done*\"," + inList + ",1)", da.starts(cx, AccStatus.DONE, false).inList())));
+                rows.add(List.of(StyledCell.of(lb.t("over.onlyone", x, a), CellTone.BOLD), !there ? (Object) d.countDone(List.of(x), List.of(a))
+                        : Formula.of("COUNTIFS(" + rx + ",\"Done*\"," + ra + ",\"<>Done*\"," + inList + ",1)", dx.starts(ca, AccStatus.DONE, false).inList())));
+                rows.add(List.of(StyledCell.of(lb.t("over.warn", x, a), CellTone.CONFLICT_ORANGE), !there ? (Object) warn
+                        : Formula.of("COUNTIFS(" + rx + ",\"Done*\"," + ra + ",\"Denied*\"," + inList + ",1)", dx.starts(ca, AccStatus.DENIED, true).inList())));
             }
         }
         rows.add(List.of());
-        rows.add(List.of(StyledCell.of("Q&A theo tài khoản (API có Q&A)", CellTone.HEADER)));
+        rows.add(List.of(StyledCell.of(lb.t("over.qa"), CellTone.HEADER)));
         Map<String, Set<String>> qaRows = new LinkedHashMap<>();
         for (String l : letters) {
             qaRows.put(l, new LinkedHashSet<>());
         }
         for (ProjectData.Row r : d.visibleRows()) {
-            for (ProjectData.QaRef qr : r.qa) {
+            for (ProjectData.QaRef qr : d.qaOf(r)) {
                 if (qr.item().kind() == QaItem.Kind.QA && qaRows.containsKey(qr.letter())) {
                     qaRows.get(qr.letter()).add(r.id);
                 }
             }
         }
         for (String l : letters) {
-            rows.add(List.of(StyledCell.of("API có Q&A ở " + l, CellTone.BOLD), qaRows.get(l).size()));
+            rows.add(List.of(StyledCell.of(lb.t("over.qa.one", l), CellTone.BOLD), qaRows.get(l).size()));
         }
         if (letters.size() > 1) {
             Set<String> both = new LinkedHashSet<>(qaRows.get(letters.get(0)));
             for (String l : letters.subList(1, letters.size())) {
                 both.retainAll(qaRows.get(l));
             }
-            rows.add(List.of(StyledCell.of("API có Q&A ở mọi tài khoản", CellTone.BOLD), both.size()));
+            rows.add(List.of(StyledCell.of(lb.t("over.qa.all"), CellTone.BOLD), both.size()));
         }
-        List<ProjectData.PersonStats> people = d.people();
+        List<ProjectData.PersonStats> people = o.plain() ? List.of() : d.people();
         if (!people.isEmpty()) {
             rows.add(List.of());
-            rows.add(List.of(StyledCell.of("Theo người làm", CellTone.HEADER)));
-            rows.add(List.of(StyledCell.of("Người làm", CellTone.BOLD), StyledCell.of("Tài khoản web", CellTone.BOLD),
-                    StyledCell.of("API đã test", CellTone.BOLD), StyledCell.of("Done", CellTone.BOLD), StyledCell.of("Denied", CellTone.BOLD),
-                    StyledCell.of("Error", CellTone.BOLD), StyledCell.of("Đặt tay", CellTone.BOLD), StyledCell.of("Q&A đã hỏi", CellTone.BOLD)));
+            rows.add(List.of(StyledCell.of(lb.t("over.people"), CellTone.HEADER)));
+            List<Object> h = new ArrayList<>();
+            for (String k : List.of(lb.t("over.person"), lb.t("over.accounts"), lb.t("over.tested"), "Done", "Denied", "Error", lb.t("over.hand"), lb.t("over.asked"))) {
+                h.add(StyledCell.of(k, CellTone.BOLD));
+            }
+            rows.add(h);
             for (ProjectData.PersonStats p : people) {
                 List<String> accs = new ArrayList<>();
                 for (String l : p.letters()) {
@@ -604,9 +773,9 @@ public final class ProjectWorkbook {
                 rows.add(List.of(p.person(), String.join(", ", accs), p.apis(), p.done(), p.denied(), p.error(), p.manual(), p.qa()));
             }
         }
-        if (!d.conflicts().isEmpty()) {
+        if (!d.conflicts().isEmpty() && !o.plain()) {
             rows.add(List.of());
-            rows.add(List.of(StyledCell.of("Xung đột chờ PIC chọn: " + d.conflicts().size(), CellTone.CONFLICT_ORANGE)));
+            rows.add(List.of(StyledCell.of(lb.t("over.conflicts", d.conflicts().size()), CellTone.CONFLICT_ORANGE)));
         }
         int[] w = new int[Math.max(8, 1 + letters.size())];
         w[0] = 46;
@@ -618,16 +787,14 @@ public final class ProjectWorkbook {
             String me = q(name);
             String cats = me + "!$B$" + headRow + ":$" + col(letters.size()) + "$" + headRow;
             List<String[]> series = new ArrayList<>();
-            for (int r = firstMetricRow; r <= lastMetricRow; r++) {
-                String lbl = String.valueOf(cell(rows.get(r - 1), 0));
-                if (lbl.startsWith("Done") || lbl.startsWith("Denied") || lbl.startsWith("Error") || lbl.startsWith("Missing")) {
-                    series.add(new String[] {me + "!$A$" + r, me + "!$B$" + r + ":$" + col(letters.size()) + "$" + r});
-                }
+            for (AccStatus st : List.of(AccStatus.DONE, AccStatus.DENIED, AccStatus.ERROR, AccStatus.MISSING)) {
+                int r = rowOf.get(st);
+                series.add(new String[] {me + "!$A$" + r, me + "!$B$" + r + ":$" + col(letters.size()) + "$" + r});
             }
             int anchorCol = letters.size() + 2;
-            chart = new Xlsx.Chart("Kết quả theo tài khoản", cats, series, anchorCol, 3, anchorCol + 8, 22);
+            chart = new Xlsx.Chart(lb.t("over.chart"), cats, series, anchorCol, 3, anchorCol + 8, 22);
         }
-        return new Table(name, SheetDef.Type.OVERVIEW, List.of(), rows, w, Set.of(), List.of(), chart, false, heights, Map.of());
+        return new Table(name, SheetDef.Type.OVERVIEW, List.of(), rows, w, Set.of(), List.of(), chart, false, heights, Map.of(), List.of());
     }
 
     private static Object cell(List<Object> row, int i) {
@@ -647,20 +814,25 @@ public final class ProjectWorkbook {
     }
 
     // ------------------------------------------------------------------ BAC / log
-    private static Table bac(ProjectData d, List<String> letters, String name) {
-        List<String> header = new ArrayList<>(List.of("Mã", "STT", "Method", "Path", "Nhánh"));
+    private static Table bac(ProjectData d, List<String> letters, String name, Options o) {
+        Labels lb = o.labels();
+        List<String> ids = new ArrayList<>(List.of(Columns.KEY, Columns.STT, Columns.METHOD, Columns.PATH, Columns.BRANCH));
+        List<String> header = new ArrayList<>();
+        ids.forEach(i -> header.add(lb.t("col." + (i.equals(Columns.BRANCH) ? Columns.Q_BRANCH : i))));
         for (String l : letters) {
+            ids.add(Columns.ACC_PREFIX + l);
             header.add(d.config().accountDisplay(l));
         }
-        header.add("Kết luận");
+        ids.add(Columns.VERDICT);
+        header.add(lb.t("col.VERDICT"));
         List<List<Object>> rows = new ArrayList<>();
         for (ProjectData.Row r : d.filter("bac")) {
             List<Object> row = new ArrayList<>(List.of(r.id, r.stt, r.method, r.path, r.branch));
             for (String l : letters) {
                 ProjectData.Cell c = r.cell(l);
-                row.add(StyledCell.of(c.text(l), tone(c)));
+                row.add(StyledCell.of(c.text(lb, o.plain()), tone(c)));
             }
-            row.add(StyledCell.of(r.bac, CellTone.CONFLICT_ORANGE));
+            row.add(StyledCell.of(d.bac(r, lb), CellTone.CONFLICT_ORANGE));
             rows.add(row);
         }
         int[] w = new int[header.size()];
@@ -669,10 +841,12 @@ public final class ProjectWorkbook {
             w[i] = i < base.length ? base[i] : 22;
         }
         w[w.length - 1] = 40;
-        return new Table(name, SheetDef.Type.BAC, header, rows, w, Set.of(0), List.of(), null, true, Map.of(), Map.of());
+        return new Table(name, SheetDef.Type.BAC, header, rows, w, Set.of(0), List.of(), null, true, Map.of(), Map.of(), ids);
     }
 
-    private static Table log(String name, List<Map<String, Object>> log) {
+    private static Table log(String name, Options o) {
+        List<Map<String, Object>> log = o.log();
+        List<String> ids = Columns.of(SheetDef.Type.LOG);
         List<List<Object>> rows = new ArrayList<>();
         for (int i = log.size() - 1; i >= 0; i--) {
             Map<String, Object> m = log.get(i);
@@ -680,8 +854,8 @@ public final class ProjectWorkbook {
                     String.valueOf(m.getOrDefault("k", "")), String.valueOf(m.getOrDefault("id", "")),
                     String.valueOf(m.getOrDefault("d", ""))));
         }
-        return new Table(name, SheetDef.Type.LOG, List.of("Lúc", "Ai", "Loại", "Mục", "Chi tiết"), rows, new int[] {19, 16, 10, 36, 80},
-                Set.of(), List.of(), null, true, Map.of(), Map.of());
+        return new Table(name, SheetDef.Type.LOG, ids.stream().map(i -> o.labels().t("col." + i)).toList(), rows, new int[] {19, 16, 10, 36, 80},
+                Set.of(), List.of(), null, true, Map.of(), Map.of(), ids);
     }
 
     // ------------------------------------------------------------------ Q&A
@@ -765,13 +939,24 @@ public final class ProjectWorkbook {
         return it.thread().stream().filter(m -> !o.forClient() || m.shown()).toList();
     }
 
+    private static String caption(QaItem.QaImage im, Labels l) {
+        String head = l.of(im.role()) + (im.role() == QaItem.QaImage.Role.STEP ? " " + Math.max(1, im.step()) : "");
+        return im.title().isEmpty() ? head : head + ": " + im.title();
+    }
+
+    /** What is asked, in the language of the file when somebody wrote it in it. */
+    static StyledCell question(QaItem it, Options o) {
+        boolean en = o.labels() == Labels.EN;
+        return en && it.english().isEmpty() ? StyledCell.of(it.question(), CellTone.OTHER_LANGUAGE) : StyledCell.of(en ? it.english() : it.question(), CellTone.WRAP);
+    }
+
     private static String thread(QaItem it, Options o) {
         StringBuilder sb = new StringBuilder();
         for (QaItem.Msg m : said(it, o)) {
             if (sb.length() > 0) {
                 sb.append('\n');
             }
-            sb.append('[').append(ProjectStore.time(m.atMs())).append("] ").append(m.by()).append(m.fromCustomer() ? " (KH)" : "")
+            sb.append('[').append(ProjectStore.time(m.atMs())).append("] ").append(m.by()).append(m.fromCustomer() ? " " + o.labels().t("thread.client") : "")
                     .append(": ").append(m.text());
         }
         return sb.toString();
@@ -779,74 +964,158 @@ public final class ProjectWorkbook {
 
     public static final String ANSWER_HEADER = "Khách hàng trả lời";
 
-    static Table qa(ProjectData d, List<String> letters, String name, Options o, QaItem.Kind kind) {
+    /** The pictures of the questions on a sheet of their own; {@code at}: question -> its line there (as Excel counts). */
+    record Album(Table table, Map<String, Integer> at, QaItem.Kind first) {
+    }
+
+    /** A picture that floats over the table stays behind when the client sorts it, so by default it has its own sheet and the question a link to it. */
+    static Album album(ProjectData d, List<String> letters, String name, Options o, String asked, QaItem.Kind first) {
+        Labels lb = o.labels();
+        List<List<Object>> rows = new ArrayList<>();
+        List<Xlsx.Picture> pics = new ArrayList<>();
+        Map<Integer, Integer> heights = new LinkedHashMap<>();
+        Map<String, Integer> at = new LinkedHashMap<>();
+        Map<String, Integer> no = Questions.numbers(d);
+        int line = 1, max = Math.max(480, o.maxImagePx() * 2);
+        for (ProjectData.QaRef q : qaOf(d, letters, first, o)) {
+            line++;
+            QaItem it = q.item();
+            if (it.imgs().isEmpty()) {
+                continue;
+            }
+            at.put(it.id(), rows.size() + 1);
+            String said = String.valueOf(question(it, o).value()).replaceAll("\\s+", " ");
+            rows.add(List.of(it.id(), StyledCell.of(title(it, no, lb) + ": " + (said.length() > 160 ? said.substring(0, 160) + "..." : said), CellTone.BOLD),
+                    new Xlsx.Link(lb.t("image.back"), q(asked) + "!B" + line)));
+            for (QaItem.QaImage im : it.orderedImages()) {
+                rows.add(List.of("", StyledCell.of(caption(im, lb) + (im.desc().isEmpty() ? "" : "\n" + im.desc()), CellTone.WRAP)));
+                Xlsx.Picture p = o.images() ? picture(imageBytes(q, im.name(), o), rows.size(), 1, max, max, 4) : null;
+                if (p == null && o.images()) {
+                    rows.add(List.of("", StyledCell.of(lb.t("image.lost"), CellTone.HINT)));
+                } else {
+                    rows.add(List.of("", ""));
+                }
+                if (p != null) {
+                    pics.add(p);
+                }
+            }
+            rows.add(List.of());
+        }
+        return new Album(new Table(name, SheetDef.Type.BLANK, List.of(), rows, new int[] {4, max / 7 + 4, 22}, Set.of(0), pics, null, false, heights, Map.of(), List.of()), at, first);
+    }
+
+    private static String title(QaItem it, Map<String, Integer> no, Labels l) {
+        int n = no.getOrDefault(it.id(), 0);
+        return it.kind() == QaItem.Kind.INFO ? l.t("detail.note") : n > 0 ? l.t("detail.no", n) : l.t("detail.ask");
+    }
+
+    private static int widthOf(String id, int px) {
+        return switch (id) {
+            case Columns.KEY, Columns.Q_NO -> 6;
+            case Columns.Q_KIND, Columns.STT -> 7;
+            case Columns.METHOD -> 8;
+            case Columns.Q_CODE, Columns.Q_SEVERITY, Columns.Q_DUE -> 11;
+            case Columns.Q_ASKTO -> 13;
+            case Columns.Q_ACCOUNT, Columns.Q_STATUS -> 16;
+            case Columns.Q_IMAGES, Columns.Q_STATE -> 18;
+            case Columns.Q_BRANCH -> 26;
+            case Columns.PATH -> 40;
+            case Columns.Q_API -> 46;
+            case Columns.Q_QUESTION, Columns.Q_ANSWER, Columns.Q_THREAD -> 50;
+            default -> id.startsWith(Columns.Q_IMG) ? Math.max(24, px / 7 + 2) : 22;
+        };
+    }
+
+    static Table qa(ProjectData d, List<String> letters, String name, Options o, QaItem.Kind kind, Album album) {
+        Labels lb = o.labels();
+        Pictures how = o.design() != null ? o.design().pictures() : o.images() || o.imageLink() != null ? Pictures.IN_ROW : Pictures.NONE;
+        boolean client = o.design() != null && o.forClient();
         List<ProjectData.QaRef> items = qaOf(d, letters, kind, o);
         Map<String, Integer> no = Questions.numbers(d);
-        int maxImg = 0;
-        for (ProjectData.QaRef q : items) {
-            maxImg = Math.max(maxImg, q.item().imgs().size());
+        int maxImg = how == Pictures.IN_ROW ? items.stream().mapToInt(q -> q.item().imgs().size()).max().orElse(0) : 0;
+        List<String> ids = new ArrayList<>(List.of(Columns.KEY));
+        for (String id : Columns.of(SheetDef.Type.QA)) {
+            if (id.equals(Columns.Q_IMAGES)) {
+                for (int k = 1; k <= maxImg; k++) {
+                    ids.add(Columns.Q_IMG + k);
+                }
+                if (how == Pictures.OWN_SHEET) {
+                    ids.add(id);
+                }
+            } else if (o.design() != null || !id.equals(Columns.Q_API) && !id.equals(Columns.Q_STATE)) {
+                ids.add(id);
+            }
         }
-        if (!o.images() && o.imageLink() == null) {
-            maxImg = 0;
+        List<String> header = new ArrayList<>();
+        for (String id : ids) {
+            header.add(id.startsWith(Columns.Q_IMG) ? lb.t("col.Q_IMAGE", id.substring(Columns.Q_IMG.length()))
+                    : lb.t("col." + (id.equals(Columns.Q_QUESTION) && kind == QaItem.Kind.INFO ? "Q_NOTE" : id)));
         }
-        List<String> header = new ArrayList<>(List.of("Mã", "Câu", "Mã Q&A", "Loại", "Tài khoản", "STT", "Method", "Path", "Nhánh",
-                kind == QaItem.Kind.INFO ? "Ghi chú" : "Câu hỏi", "Mức độ", "Cần ai trả lời", "Hạn", "Trạng thái"));
-        int firstImg = header.size();
-        for (int k = 1; k <= maxImg; k++) {
-            header.add("Ảnh " + k);
-        }
-        int answerCol = header.size();
-        header.addAll(List.of(ANSWER_HEADER, "Người trả lời", "Ngày trả lời", "Trao đổi", "Người hỏi", "Ngày hỏi",
-                "Tài khoản khác gọi được"));
+        int firstImg = ids.indexOf(Columns.Q_IMG + 1);
         List<List<Object>> rows = new ArrayList<>();
         List<Xlsx.Picture> pics = new ArrayList<>();
         for (ProjectData.QaRef q : items) {
             QaItem it = q.item();
             ProjectData.Row r = d.row(q.rowId());
-            List<Object> row = new ArrayList<>(List.of(it.id(), no.containsKey(it.id()) ? no.get(it.id()) : "", it.code(), it.kind().label, d.config().accountDisplay(q.letter()),
-                    r == null ? "" : r.stt, r == null ? "" : r.method, r == null ? "" : r.path, r == null ? "" : r.branch,
-                    StyledCell.of(it.question(), CellTone.WRAP), it.severity().label, it.askTo().label, it.due(),
-                    StyledCell.of(it.status().label, it.status().waiting() ? CellTone.QA_PURPLE
-                            : it.status() == QaItem.Status.ANSWERED ? CellTone.DONE_GREEN : CellTone.OOS_GRAY)));
             List<QaItem.QaImage> ims = it.orderedImages();
-            for (int k = 0; k < maxImg; k++) {
-                if (k < ims.size()) {
-                    QaItem.QaImage im = ims.get(k);
-                    String cap = im.caption() + (im.desc().isEmpty() ? "" : " - " + im.desc());
-                    String link = o.imageLink() == null ? null : o.imageLink().apply(q, im.name());
-                    if (link != null && !link.isEmpty()) {
-                        row.add(new Formula("HYPERLINK(\"" + link.replace("\"", "") + "\",\"" + cap.replace("\"", "'") + "\")", cap,
-                                CellTone.LINK));
-                        continue;
-                    }
-                    row.add(StyledCell.of(cap, CellTone.WRAP));
-                    if (!o.images()) {
-                        continue;
-                    }
-                    Xlsx.Picture p = picture(imageBytes(q, im.name(), o), rows.size(), firstImg + k, o.maxImagePx(),
-                            o.maxImagePx() * 2 / 3, 34);
-                    if (p != null) {
-                        pics.add(p);
-                    }
-                } else {
-                    row.add("");
-                }
+            List<Object> row = new ArrayList<>();
+            for (String id : ids) {
+                Object v = switch (id) {
+                    case Columns.KEY -> it.id();
+                    case Columns.Q_NO -> no.containsKey(it.id()) ? no.get(it.id()) : "";
+                    case Columns.Q_CODE -> it.code();
+                    case Columns.Q_KIND -> lb.of(it.kind());
+                    case Columns.Q_ACCOUNT -> d.config().accountDisplay(q.letter());
+                    case Columns.STT -> r == null ? "" : r.stt;
+                    case Columns.METHOD -> r == null ? "" : r.method;
+                    case Columns.PATH -> r == null ? "" : r.path;
+                    case Columns.Q_API -> r == null ? "" : r.method + " " + r.path;
+                    case Columns.Q_BRANCH -> r == null ? "" : r.branch;
+                    case Columns.Q_QUESTION -> question(it, o);
+                    case Columns.Q_SEVERITY -> lb.of(it.severity());
+                    case Columns.Q_ASKTO -> lb.of(it.askTo());
+                    case Columns.Q_DUE -> it.due();
+                    case Columns.Q_STATUS -> StyledCell.of(lb.of(it.status()), it.status().waiting() ? CellTone.QA_PURPLE
+                            : it.status() == QaItem.Status.ANSWERED ? CellTone.DONE_GREEN : CellTone.OOS_GRAY);
+                    case Columns.Q_IMAGES -> album == null || !album.at.containsKey(it.id()) ? ""
+                            : new Xlsx.Link(ims.size() == 1 ? lb.t("image.view") : lb.t("image.views", ims.size()), q(album.table.name()) + "!B" + album.at.get(it.id()));
+                    case Columns.Q_ANSWER -> StyledCell.of(it.answer(), client ? CellTone.ANSWER : CellTone.WRAP);
+                    case Columns.Q_STATE -> client ? StyledCell.of("", CellTone.ANSWER) : "";
+                    case Columns.Q_ANSWERED_BY -> client ? StyledCell.of(it.answeredBy(), CellTone.ANSWER) : it.answeredBy();
+                    case Columns.Q_ANSWERED_AT -> client ? StyledCell.of(ProjectStore.time(it.answeredAtMs()), CellTone.ANSWER) : ProjectStore.time(it.answeredAtMs());
+                    case Columns.Q_THREAD -> StyledCell.of(thread(it, o), CellTone.WRAP);
+                    case Columns.Q_BY -> it.by();
+                    case Columns.Q_AT -> ProjectStore.time(it.atMs());
+                    case Columns.Q_OTHERS -> others(d, q);
+                    default -> image(q, ims, Integer.parseInt(id.substring(Columns.Q_IMG.length())) - 1, rows.size(), firstImg, o, pics);
+                };
+                // a long question makes its row high: the other words of the row stand at its top as well
+                row.add(client && !id.equals(Columns.KEY) && !(v instanceof StyledCell) && !(v instanceof Xlsx.Link) && !(v instanceof Formula) ? StyledCell.of(v, CellTone.WRAP) : v);
             }
-            row.addAll(List.of(StyledCell.of(it.answer(), CellTone.WRAP), it.answeredBy(), ProjectStore.time(it.answeredAtMs()),
-                    StyledCell.of(thread(it, o), CellTone.WRAP), it.by(), ProjectStore.time(it.atMs()), others(d, q)));
             rows.add(row);
         }
-        int[] w = new int[header.size()];
-        int[] base = {6, 6, 11, 7, 16, 7, 8, 40, 26, 50, 11, 13, 11, 16};
-        for (int i = 0; i < w.length; i++) {
-            w[i] = i < base.length ? base[i] : (i < answerCol ? Math.max(24, o.maxImagePx() / 7 + 2) : 22);
+        int answer = ids.indexOf(Columns.Q_ANSWER);
+        List<Xlsx.Choice> choices = client ? List.of(new Xlsx.Choice(ids.indexOf(Columns.Q_STATE), List.of(lb.t("state.done"), lb.t("state.ask")))) : List.of();
+        return new Table(name, kind == QaItem.Kind.INFO ? SheetDef.Type.INFO : SheetDef.Type.QA, header, rows, ids.stream().mapToInt(i -> widthOf(i, o.maxImagePx())).toArray(),
+                Set.of(0), pics, null, true, Map.of(), Map.of(answer, "answer"), ids, client, choices);
+    }
+
+    /** What stands in the cell of the k-th picture; the picture itself goes to {@code pics}. */
+    private static Object image(ProjectData.QaRef q, List<QaItem.QaImage> ims, int k, int row, int firstImg, Options o, List<Xlsx.Picture> pics) {
+        if (k >= ims.size()) {
+            return "";
         }
-        w[answerCol] = 50;
-        w[answerCol + 3] = 50;
-        Map<Integer, String> editable = new LinkedHashMap<>();
-        editable.put(answerCol, "answer");
-        return new Table(name, kind == QaItem.Kind.INFO ? SheetDef.Type.INFO : SheetDef.Type.QA, header, rows, w, Set.of(0), pics, null,
-                true, Map.of(), editable);
+        QaItem.QaImage im = ims.get(k);
+        String cap = caption(im, o.labels()) + (im.desc().isEmpty() ? "" : " - " + im.desc());
+        String link = o.imageLink() == null ? null : o.imageLink().apply(q, im.name());
+        if (link != null && !link.isEmpty()) {
+            return new Formula("HYPERLINK(\"" + link.replace("\"", "") + "\",\"" + cap.replace("\"", "'") + "\")", cap, CellTone.LINK);
+        }
+        Xlsx.Picture p = o.images() ? picture(imageBytes(q, im.name(), o), row, firstImg + k, o.maxImagePx(), o.maxImagePx() * 2 / 3, 34) : null;
+        if (p != null) {
+            pics.add(o.design() == null ? p : new Xlsx.Picture(p.row(), p.col(), p.data(), p.ext(), p.widthPx(), p.heightPx(), p.offsetYPx(), true));
+        }
+        return StyledCell.of(cap, CellTone.WRAP);
     }
 
     /** One block per Q&A: title, question, details, each step with its caption, description and screenshot, answer box. */
@@ -855,31 +1124,31 @@ public final class ProjectWorkbook {
         List<Xlsx.Picture> pics = new ArrayList<>();
         Map<Integer, Integer> heights = new LinkedHashMap<>();
         int imgW = Math.max(480, o.maxImagePx() * 2);
+        Labels lb = o.labels();
         Map<String, Integer> no = Questions.numbers(d);
         for (ProjectData.QaRef q : qaOf(d, letters, null, o)) {
             QaItem it = q.item();
             ProjectData.Row r = d.row(q.rowId());
             String where = r == null ? "" : r.method + " " + r.path + (r.branch.isEmpty() ? "" : " · " + r.branch);
-            rows.add(List.of("", StyledCell.of(Questions.Ask.title(it, no.getOrDefault(it.id(), 0)) + " · " + it.code() + " · " + d.config().accountDisplay(q.letter())
+            rows.add(List.of("", StyledCell.of(title(it, no, lb) + " · " + it.code() + " · " + d.config().accountDisplay(q.letter())
                     + " · " + where, CellTone.TITLE)));
             heights.put(rows.size() - 1, 26);
-            rows.add(List.of("", StyledCell.of(it.kind() == QaItem.Kind.INFO ? "Ghi chú" : "Câu hỏi", CellTone.BOLD),
-                    StyledCell.of(it.question(), CellTone.WRAP)));
-            rows.add(List.of("", StyledCell.of("Chi tiết", CellTone.BOLD), "Mức độ: " + it.severity().label + " · Cần ai trả lời: "
-                    + it.askTo().label + (it.due().isEmpty() ? "" : " · Hạn: " + it.due()) + " · Trạng thái: " + it.status().label
-                    + " · Người hỏi: " + it.by() + " (" + ProjectStore.time(it.atMs()) + ")"));
+            rows.add(List.of("", StyledCell.of(lb.t(it.kind() == QaItem.Kind.INFO ? "detail.note" : "detail.ask"), CellTone.BOLD), question(it, o)));
+            rows.add(List.of("", StyledCell.of(lb.t("detail.more"), CellTone.BOLD), lb.t("detail.severity", lb.of(it.severity())) + " · "
+                    + lb.t("detail.askto", lb.of(it.askTo())) + (it.due().isEmpty() ? "" : " · " + lb.t("detail.due", it.due())) + " · "
+                    + lb.t("detail.status", lb.of(it.status())) + " · " + lb.t("detail.by", it.by(), ProjectStore.time(it.atMs()))));
             if (!o.images() && o.imageLink() != null) {
                 for (QaItem.QaImage im : it.orderedImages()) {
                     String link = o.imageLink().apply(q, im.name());
-                    rows.add(List.of("", StyledCell.of(im.caption(), CellTone.BOLD), link == null || link.isEmpty()
+                    rows.add(List.of("", StyledCell.of(caption(im, lb), CellTone.BOLD), link == null || link.isEmpty()
                             ? StyledCell.of(im.desc(), CellTone.WRAP)
-                            : new Formula("HYPERLINK(\"" + link.replace("\"", "") + "\",\"" + (im.desc().isEmpty() ? "Xem ảnh" : im.desc())
+                            : new Formula("HYPERLINK(\"" + link.replace("\"", "") + "\",\"" + (im.desc().isEmpty() ? lb.t("detail.view") : im.desc())
                                     .replace("\"", "'") + "\")", im.desc(), CellTone.LINK)));
                 }
             }
             if (o.images()) {
                 for (QaItem.QaImage im : it.orderedImages()) {
-                    rows.add(List.of("", StyledCell.of(im.caption(), CellTone.BOLD), StyledCell.of(im.desc(), CellTone.WRAP)));
+                    rows.add(List.of("", StyledCell.of(caption(im, lb), CellTone.BOLD), StyledCell.of(im.desc(), CellTone.WRAP)));
                     Xlsx.Picture p = picture(imageBytes(q, im.name(), o), rows.size(), 2, imgW, imgW * 3 / 4, 4);
                     rows.add(List.of("", ""));
                     if (p != null) {
@@ -887,21 +1156,21 @@ public final class ProjectWorkbook {
                     }
                 }
             }
-            List<Object> ans = new ArrayList<>(List.of(it.id(), StyledCell.of(ANSWER_HEADER, CellTone.QA_PURPLE),
+            List<Object> ans = new ArrayList<>(List.of(it.id(), StyledCell.of(lb.t("col.Q_ANSWER"), CellTone.QA_PURPLE),
                     StyledCell.of(it.answer(), CellTone.WRAP)));
             rows.add(ans);
             heights.put(rows.size() - 1, 60);
             if (!said(it, o).isEmpty()) {
-                rows.add(List.of("", StyledCell.of("Trao đổi", CellTone.BOLD), StyledCell.of(thread(it, o), CellTone.WRAP)));
+                rows.add(List.of("", StyledCell.of(lb.t("col.Q_THREAD"), CellTone.BOLD), StyledCell.of(thread(it, o), CellTone.WRAP)));
             }
             rows.add(List.of());
         }
         if (rows.isEmpty()) {
-            rows.add(List.of("", "Chưa có Q&A / Info."));
+            rows.add(List.of("", lb.t("detail.none")));
         }
         Map<Integer, String> editable = new LinkedHashMap<>();
         editable.put(2, "answer-detail");
         return new Table(name, SheetDef.Type.QA_DETAIL, List.of(), rows, new int[] {4, 22, Math.max(90, imgW / 7 + 4)}, Set.of(0),
-                pics, null, false, heights, editable);
+                pics, null, false, heights, editable, List.of());
     }
 }

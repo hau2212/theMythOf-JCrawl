@@ -58,7 +58,11 @@ public final class Xlsx {
         TITLE(13),
         PERCENT(14),
         LINK(15),
-        HINT(16);
+        HINT(16),
+        /** V_16.18: where the client writes: tinted, framed, and the only kind of cell that can be typed into on a locked sheet. */
+        ANSWER(17),
+        /** V_16.18: said in the other language because nobody wrote it in the one of the file. */
+        OTHER_LANGUAGE(18);
 
         final int styleIndex;
 
@@ -81,6 +85,14 @@ public final class Xlsx {
         }
     }
 
+    /** V_16.18: jumps to a place in the same file, {@code location} like 'Ảnh'!A5. */
+    public record Link(String text, String location) {
+    }
+
+    /** V_16.18: the cells of a column (below the header) offer these words to pick from; anything else may still be left empty. */
+    public record Choice(int col, List<String> values) {
+    }
+
     /** V_11.4: a clustered bar chart placed on the sheet (cells A1-style ranges like 'Tổng quan'!$B$3:$D$3). */
     public record Chart(String title, String categories, List<String[]> series, int fromCol, int fromRow, int toCol, int toRow) {
     }
@@ -88,8 +100,14 @@ public final class Xlsx {
     /**
      * V_11.4 sheet layout: frozen header / auto-filter (normal tables), hidden columns (the row code), explicit row
      * heights, an optional chart.
+     *
+     * @param locked V_16.18: only {@link CellTone#ANSWER} cells can be changed; there is no password, it is against slips, not against people
      */
-    public record Layout(boolean header, Set<Integer> hiddenCols, Map<Integer, Integer> rowHeightsPx, Chart chart) {
+    public record Layout(boolean header, Set<Integer> hiddenCols, Map<Integer, Integer> rowHeightsPx, Chart chart, boolean locked, List<Choice> choices) {
+        public Layout(boolean header, Set<Integer> hiddenCols, Map<Integer, Integer> rowHeightsPx, Chart chart) {
+            this(header, hiddenCols, rowHeightsPx, chart, false, List.of());
+        }
+
         public static final Layout TABLE = new Layout(true, Set.of(), Map.of(), null);
 
         public static Layout table(Set<Integer> hidden) {
@@ -579,8 +597,14 @@ public final class Xlsx {
     /**
      * V_10.4: an image placed at a data cell (row 0 = first data row, under the header). The row grows to fit it.
      * Written as OOXML drawing parts (sheet -> xl/drawings/drawingN.xml -> xl/media/imageK.png|jpeg), one-cell anchor.
+     *
+     * @param inCell V_16.18: goes with its cell when rows are hidden by a filter; the column has to be as wide as the picture
      */
-    public record Picture(int row, int col, byte[] data, String ext, int widthPx, int heightPx, int offsetYPx) {
+    public record Picture(int row, int col, byte[] data, String ext, int widthPx, int heightPx, int offsetYPx, boolean inCell) {
+        public Picture(int row, int col, byte[] data, String ext, int widthPx, int heightPx, int offsetYPx) {
+            this(row, col, data, ext, widthPx, heightPx, offsetYPx, false);
+        }
+
         public Picture(int row, int col, byte[] data, String ext, int widthPx, int heightPx) {
             this(row, col, data, ext, widthPx, heightPx, 4);
         }
@@ -648,6 +672,7 @@ public final class Xlsx {
             }
             x.append("</cols>");
         }
+        StringBuilder links = new StringBuilder();
         x.append("<sheetData>");
         List<List<Object>> all = new ArrayList<>();
         if (table) {
@@ -678,6 +703,11 @@ public final class Xlsx {
                     styleIdx = sc.tone().styleIndex;
                 }
                 String ref = column(c) + (r + 1);
+                if (v instanceof Link k) {
+                    links.append("<hyperlink ref=\"").append(ref).append("\" location=\"").append(esc(k.location())).append("\" display=\"").append(esc(k.text())).append("\"/>");
+                    v = k.text();
+                    styleIdx = CellTone.LINK.styleIndex;
+                }
                 if (v instanceof Formula f) {
                     int st = f.tone() == null || f.tone() == CellTone.DEFAULT ? styleIdx : f.tone().styleIndex;
                     String style = st > 0 ? " s=\"" + st + "\"" : "";
@@ -701,9 +731,26 @@ public final class Xlsx {
             }
             x.append("</row>");
         }
+        // the order of what follows is fixed by the standard: Excel calls the file damaged otherwise (V1618XlsxProtectionTest)
         x.append("</sheetData>");
+        if (s.layout().locked()) {
+            x.append("<sheetProtection sheet=\"1\" formatColumns=\"0\" formatRows=\"0\" sort=\"0\" autoFilter=\"0\"/>");
+        }
         if (table) {
             x.append("<autoFilter ref=\"A1:").append(column(s.header().size() - 1)).append(s.rows().size() + 1).append("\"/>");
+        }
+        List<Choice> choices = s.rows().isEmpty() ? List.of() : s.layout().choices();
+        if (!choices.isEmpty()) {
+            x.append("<dataValidations count=\"").append(choices.size()).append("\">");
+            for (Choice c : choices) {
+                String col = column(c.col());
+                x.append("<dataValidation type=\"list\" allowBlank=\"1\" showErrorMessage=\"1\" sqref=\"").append(col).append(off + 1).append(':').append(col).append(all.size())
+                        .append("\"><formula1>").append(esc("\"" + String.join(",", c.values()) + "\"")).append("</formula1></dataValidation>");
+            }
+            x.append("</dataValidations>");
+        }
+        if (!links.isEmpty()) {
+            x.append("<hyperlinks>").append(links).append("</hyperlinks>");
         }
         // print: landscape, all columns on one page width
         x.append("<pageMargins left=\"0.4\" right=\"0.4\" top=\"0.5\" bottom=\"0.5\" header=\"0.3\" footer=\"0.3\"/>")
@@ -725,15 +772,14 @@ public final class Xlsx {
             Picture p = pics.get(i);
             long cx = p.widthPx() * EMU_PER_PX;
             long cy = p.heightPx() * EMU_PER_PX;
-            d.append("<xdr:oneCellAnchor><xdr:from><xdr:col>").append(p.col()).append("</xdr:col><xdr:colOff>38100</xdr:colOff>")
-                    .append("<xdr:row>").append(p.row() + headerRows).append("</xdr:row><xdr:rowOff>").append(p.offsetYPx() * EMU_PER_PX).append("</xdr:rowOff></xdr:from>")
-                    .append("<xdr:ext cx=\"").append(cx).append("\" cy=\"").append(cy).append("\"/>")
+            d.append(p.inCell() ? "<xdr:twoCellAnchor editAs=\"twoCell\">" : "<xdr:oneCellAnchor>").append("<xdr:from>").append(corner(p, headerRows, 0, 0)).append("</xdr:from>")
+                    .append(p.inCell() ? "<xdr:to>" + corner(p, headerRows, cx, cy) + "</xdr:to>" : "<xdr:ext cx=\"" + cx + "\" cy=\"" + cy + "\"/>")
                     .append("<xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"").append(i + 2).append("\" name=\"Ảnh ").append(i + 1)
                     .append("\"/><xdr:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></xdr:cNvPicPr></xdr:nvPicPr>")
                     .append("<xdr:blipFill><a:blip r:embed=\"rId").append(i + 1).append("\"/><a:stretch><a:fillRect/></a:stretch>")
                     .append("</xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"").append(cx)
                     .append("\" cy=\"").append(cy).append("\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>")
-                    .append("</xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>");
+                    .append("</xdr:spPr></xdr:pic><xdr:clientData/></xdr:").append(p.inCell() ? "twoCellAnchor>" : "oneCellAnchor>");
         }
         if (chart != null) {
             d.append("<xdr:twoCellAnchor><xdr:from><xdr:col>").append(chart.fromCol()).append("</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>")
@@ -747,6 +793,11 @@ public final class Xlsx {
                     .append(pics.size() + 1).append("\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>");
         }
         return d.append("</xdr:wsDr>").toString();
+    }
+
+    private static String corner(Picture p, int headerRows, long cx, long cy) {
+        return "<xdr:col>" + p.col() + "</xdr:col><xdr:colOff>" + (38100 + cx) + "</xdr:colOff><xdr:row>" + (p.row() + headerRows) + "</xdr:row><xdr:rowOff>"
+                + (p.offsetYPx() * EMU_PER_PX + cy) + "</xdr:rowOff>";
     }
 
     private static final String[] SERIES_COLORS = {"16A34A", "64748B", "DC2626", "F59E0B", "2563EB", "7C3AED"};
@@ -886,7 +937,7 @@ public final class Xlsx {
                     + "<font><u/><sz val=\"11\"/><color rgb=\"FF2563EB\"/><name val=\"Calibri\"/></font>"
                     + "<font><i/><sz val=\"10\"/><color rgb=\"FF64748B\"/><name val=\"Calibri\"/></font>"
                     + "</fonts>"
-                    + "<fills count=\"12\">"
+                    + "<fills count=\"14\">"
                     + "<fill><patternFill patternType=\"none\"/></fill>"
                     + "<fill><patternFill patternType=\"gray125\"/></fill>"
                     + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF2563EB\"/><bgColor indexed=\"64\"/></patternFill></fill>"
@@ -899,10 +950,14 @@ public final class Xlsx {
                     + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFCBD5E1\"/><bgColor indexed=\"64\"/></patternFill></fill>"
                     + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFCA5A5\"/><bgColor indexed=\"64\"/></patternFill></fill>"
                     + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFEDE9FE\"/><bgColor indexed=\"64\"/></patternFill></fill>"
+                    + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFF0F9FF\"/><bgColor indexed=\"64\"/></patternFill></fill>"
+                    + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFFBEB\"/><bgColor indexed=\"64\"/></patternFill></fill>"
                     + "</fills>"
-                    + "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>"
+                    + "<borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border>"
+                    + "<border><left style=\"thin\"><color rgb=\"FF7DD3FC\"/></left><right style=\"thin\"><color rgb=\"FF7DD3FC\"/></right>"
+                    + "<top style=\"thin\"><color rgb=\"FF7DD3FC\"/></top><bottom style=\"thin\"><color rgb=\"FF7DD3FC\"/></bottom><diagonal/></border></borders>"
                     + "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>"
-                    + "<cellXfs count=\"17\">"
+                    + "<cellXfs count=\"19\">"
                     + "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"
                     + "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
                     + "<xf numFmtId=\"0\" fontId=\"2\" fillId=\"3\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
@@ -922,6 +977,9 @@ public final class Xlsx {
                     + "<xf numFmtId=\"0\" fontId=\"13\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>"
                     + "<xf numFmtId=\"0\" fontId=\"14\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyAlignment=\"1\">"
                     + "<alignment wrapText=\"1\" vertical=\"top\"/></xf>"
+                    + "<xf numFmtId=\"49\" fontId=\"0\" fillId=\"12\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\" "
+                    + "applyProtection=\"1\"><alignment wrapText=\"1\" vertical=\"top\"/><protection locked=\"0\"/></xf>"
+                    + "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"13\" borderId=\"0\" xfId=\"0\" applyFill=\"1\" applyAlignment=\"1\"><alignment wrapText=\"1\" vertical=\"top\"/></xf>"
                     + "</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>"
                     + "</styleSheet>");
         }

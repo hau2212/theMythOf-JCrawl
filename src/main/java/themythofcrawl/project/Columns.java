@@ -2,6 +2,7 @@ package themythofcrawl.project;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Columns a project sheet can show, in any order the user picks ("Cột..."). {@link #ACCOUNTS} expands to one
@@ -37,6 +38,38 @@ public final class Columns {
 
     public static final List<String> ALL = List.of(STT, PATH, METHOD, BRANCH, HOST, ACCOUNTS, REACHED, BAC, BUGS, TAGS, ROLES, QA, INFO,
             NOTE, TESTER, TESTED_AT, SOURCE, FOUND, FN, WHO);
+
+    // V_16.18: a question on a line of its own; STT, METHOD and PATH are those of the API it is about
+    public static final String Q_NO = "Q_NO", Q_CODE = "Q_CODE", Q_KIND = "Q_KIND", Q_ACCOUNT = "Q_ACCOUNT", Q_BRANCH = "Q_BRANCH", Q_API = "Q_API", Q_QUESTION = "Q_QUESTION",
+            Q_SEVERITY = "Q_SEVERITY", Q_ASKTO = "Q_ASKTO", Q_DUE = "Q_DUE", Q_STATUS = "Q_STATUS", Q_ANSWER = "Q_ANSWER", Q_ANSWERED_BY = "Q_ANSWERED_BY",
+            Q_ANSWERED_AT = "Q_ANSWERED_AT", Q_STATE = "Q_STATE", Q_THREAD = "Q_THREAD", Q_BY = "Q_BY", Q_AT = "Q_AT", Q_OTHERS = "Q_OTHERS";
+    /** All pictures of a question: one link to the sheet with them, or {@link #Q_IMG} + 1, 2... when each has its own column. */
+    public static final String Q_IMAGES = "Q_IMAGES", Q_IMG = "Q_IMG:";
+    public static final String VERDICT = "VERDICT";
+    public static final String L_AT = "L_AT", L_BY = "L_BY", L_KIND = "L_KIND", L_ID = "L_ID", L_TEXT = "L_TEXT";
+    /** A column somebody added to one file. */
+    public static final String OWN = "X:";
+
+    private static final List<String> QUESTIONS = List.of(Q_NO, Q_CODE, Q_KIND, Q_ACCOUNT, STT, METHOD, PATH, Q_API, Q_BRANCH, Q_QUESTION, Q_SEVERITY, Q_ASKTO, Q_DUE, Q_STATUS,
+            Q_IMAGES, Q_ANSWER, Q_STATE, Q_ANSWERED_BY, Q_ANSWERED_AT, Q_THREAD, Q_BY, Q_AT, Q_OTHERS);
+    /** What the client has no business with. A file for the client has it only when that is confirmed on its own. */
+    private static final Set<String> INTERNAL = Set.of(FOUND, REACHED, BAC, INFO, TAGS, ROLES, TESTER, TESTED_AT, SOURCE, WHO, Q_KIND, Q_ACCOUNT, Q_SEVERITY, Q_ASKTO, Q_STATUS,
+            Q_THREAD, Q_BY, Q_AT, Q_OTHERS);
+
+    /** V_16.18: every column a sheet of this kind can have, empty = it is not a table. */
+    public static List<String> of(SheetDef.Type t) {
+        return switch (t) {
+            case SUMMARY, ACCOUNT, DIFF, ONLY, FILTER -> ALL;
+            case QA, INFO -> QUESTIONS;
+            case BAC -> List.of(STT, METHOD, PATH, BRANCH, ACCOUNTS, VERDICT);
+            case LOG -> List.of(L_AT, L_BY, L_KIND, L_ID, L_TEXT);
+            case OVERVIEW, QA_DETAIL, BLANK -> List.of();
+        };
+    }
+
+    public static boolean internal(String id) {
+        return INTERNAL.contains(id);
+    }
 
     private Columns() {
     }

@@ -1,0 +1,772 @@
+######## nội bộ
+## Tổng quan | Tổng quan | tiêu đề false | ẩn [] | rộng [46, 18, 18, 18, 18, 18, 18, 18] | cao {0=28} | sửa được {}
+H 
+0 | [TITLE]Báo cáo dự án Cửa hàng ABC
+1 | [HINT]Xuất lúc <lúc> · 2 tài khoản · danh sách: File chuẩn + API A bắt được mà file chuẩn không có · số liệu dưới đây là công thức, tự tính lại khi sửa sheet Tổng hợp
+2
+3 | [HEADER]Chỉ số | [HEADER]A · Quản lý | [HEADER]B · Nhân viên
+4 | [BOLD]API trong danh sách | =COUNTIF('Tổng hợp'!$B$2:$B$8,1) -> 5 DEFAULT | =COUNTIF('Tổng hợp'!$B$2:$B$8,1) -> 5 DEFAULT
+5 | [BOLD]Done (gọi được) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$B$2:$B$8,1) -> 2 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$B$2:$B$8,1) -> 2 DEFAULT
+6 | [BOLD]Denied (bị chặn) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Denied*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Denied*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+7 | [BOLD]Error (lỗi khác) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Error*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Error*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT
+8 | [BOLD]Missing (chưa gọi) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Missing*",'Tổng hợp'!$B$2:$B$8,1) -> 2 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Missing*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+9 | [BOLD]Doing (đang test) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Doing*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Doing*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT
+10 | [BOLD]OOS (ngoài phạm vi) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"OOS*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"OOS*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+11 | [BOLD]% phủ (Done / danh sách) | =IF(B5=0,0,B6/B5) -> 0.4 PERCENT | =IF(C5=0,0,C6/C5) -> 0.4 PERCENT
+12 | [BOLD]Chỉ tài khoản này gọi được | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$C$2:$C$8,1,'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$C$2:$C$8,1,'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+13 | [BOLD]Info | I:1 | I:0
+14 | [BOLD]Q&A chờ trả lời | I:1 | I:1
+15 | [BOLD]Q&A đã trả lời | I:1 | I:0
+16
+17 | [HEADER]So sánh giữa các tài khoản (chỉ API trong danh sách)
+18 | [BOLD]Ít nhất 1 tài khoản gọi được (hợp) | =COUNTIFS('Tổng hợp'!$C$2:$C$8,">0",'Tổng hợp'!$B$2:$B$8,1) -> 3 DEFAULT
+19 | [BOLD]Mọi tài khoản đều gọi được (giao) | =COUNTIFS('Tổng hợp'!$C$2:$C$8,2,'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+20 | [BOLD]A và B đều gọi được | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+21 | [BOLD]Chỉ A (B không) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$I$2:$I$8,"<>Done*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+22 | [BOLD]Chỉ B (A không) | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$H$2:$H$8,"<>Done*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+23 | [CONFLICT_ORANGE]B gọi được nhưng A bị chặn (cần xem) | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$H$2:$H$8,"Denied*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT
+24
+25 | [HEADER]Q&A theo tài khoản (API có Q&A)
+26 | [BOLD]API có Q&A ở A | I:2
+27 | [BOLD]API có Q&A ở B | I:1
+28 | [BOLD]API có Q&A ở mọi tài khoản | I:1
+29
+30 | [HEADER]Theo người làm
+31 | [BOLD]Người làm | [BOLD]Tài khoản web | [BOLD]API đã test | [BOLD]Done | [BOLD]Denied | [BOLD]Error | [BOLD]Đặt tay | [BOLD]Q&A đã hỏi
+32 | An | A · Quản lý, B · Nhân viên | I:8 | I:6 | I:1 | I:1 | I:1 | I:2
+33 | Bình |  | I:0 | I:0 | I:0 | I:0 | I:0 | I:2
+C Kết quả theo tài khoản 'Tổng quan'!$B$4:$C$4 ['Tổng quan'!$A$6 = 'Tổng quan'!$B$6:$C$6, 'Tổng quan'!$A$7 = 'Tổng quan'!$B$7:$C$7, 'Tổng quan'!$A$8 = 'Tổng quan'!$B$8:$C$8, 'Tổng quan'!$A$9 = 'Tổng quan'!$B$9:$C$9] 4,3,12,22
+## Tổng hợp | Tổng hợp | tiêu đề true | ẩn [0, 1, 2] | rộng [6, 6, 6, 7, 9, 46, 30, 22, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {7=mark:A, 8=mark:B, 14=note}
+H Mã | Trong danh sách | Số TK gọi được (số) | STT | Method | Path | Nhánh / Chức năng | A · Quản lý | B · Nhân viên | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | R2 | I:1 | I:2 | 1 | GET | /api/users/{id} | Người dùng | [DONE_GREEN]Done (An) · Q&A | [DONE_GREEN]Done (An) · Q&A | 2/2 |  |  | [QA_PURPLE]QA-000000 (A) Mới; QA-000000 (B) Đã gửi khách hàng |  |  | An | <lúc> | File chuẩn
+1 | R3 | I:1 | I:1 | 2 | GET | /api/admin/stats | Quản trị | [DONE_GREEN]Done (An) | [DENIED_SLATE]Denied (An) 403 | 1/2 |  |  | [DONE_GREEN]QA-000000 (A) Đã trả lời |  |  | An | <lúc> | File chuẩn
+2 | R4 | I:1 | I:1 | 3 | GET | /api/orders | Đơn hàng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) | 1/2 |  |  |  |  |  | An | <lúc> | File chuẩn
+3 | R5 | I:1 | I:0 | 4 | POST | /api/orders | Đơn hàng | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing | 0/2 |  | [ERROR_RED]Lộ thông tin · Cao · Nghi ngờ [A] |  | [INFO_YELLOW]IN-IN0000 (A) Mới |  | An | <lúc> | File chuẩn
+4 | R6 | I:1 | I:0 | 5 | DELETE | /api/orders/{id} | Đơn hàng | [MISSING_RED]Missing | [OOS_GRAY]OOS (An, đặt tay) | 0/2 |  |  |  |  | chỉ quản lý xóa được | An | <lúc> | File chuẩn
+5 | K:GET /api/profile | I:0 | I:1 | +1 | GET | /api/profile | Người dùng | [DONE_GREEN]Done (An) | [MISSING_RED]Missing | 1/2 |  |  |  |  |  | An | <lúc> | Ngoài danh sách
+6 | K:GET /api/staff/only | I:0 | I:1 | +2 | GET | /api/staff/only | Người dùng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) | 1/2 |  |  |  |  |  | An | <lúc> | Chỉ B có
+## A · Quản lý | Tài khoản | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {5=mark:A, 11=note}
+H Mã | STT | Method | Path | Nhánh / Chức năng | A · Quản lý | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | R2 | 1 | GET | /api/users/{id} | Người dùng | [DONE_GREEN]Done (An) · Q&A | 1/1 |  |  | [QA_PURPLE]QA-000000 (A) Mới |  |  | An | <lúc> | File chuẩn
+1 | R3 | 2 | GET | /api/admin/stats | Quản trị | [DONE_GREEN]Done (An) | 1/1 |  |  | [DONE_GREEN]QA-000000 (A) Đã trả lời |  |  | An | <lúc> | File chuẩn
+2 | R4 | 3 | GET | /api/orders | Đơn hàng | [MISSING_RED]Missing | 0/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+3 | R5 | 4 | POST | /api/orders | Đơn hàng | [ERROR_RED]Error (An) 500 · Info | 0/1 |  | [ERROR_RED]Lộ thông tin · Cao · Nghi ngờ [A] |  | [INFO_YELLOW]IN-IN0000 (A) Mới |  | An | <lúc> | File chuẩn
+4 | R6 | 5 | DELETE | /api/orders/{id} | Đơn hàng | [MISSING_RED]Missing | 0/1 |  |  |  |  | chỉ quản lý xóa được | An | <lúc> | File chuẩn
+5 | K:GET /api/profile | +1 | GET | /api/profile | Người dùng | [DONE_GREEN]Done (An) | 1/1 |  |  |  |  |  | An | <lúc> | Ngoài danh sách
+## B · Nhân viên | Tài khoản | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {5=mark:B, 11=note}
+H Mã | STT | Method | Path | Nhánh / Chức năng | B · Nhân viên | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | R2 | 1 | GET | /api/users/{id} | Người dùng | [DONE_GREEN]Done (An) · Q&A | 1/1 |  |  | [QA_PURPLE]QA-000000 (B) Đã gửi khách hàng |  |  | An | <lúc> | File chuẩn
+1 | R3 | 2 | GET | /api/admin/stats | Quản trị | [DENIED_SLATE]Denied (An) 403 | 0/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+2 | R4 | 3 | GET | /api/orders | Đơn hàng | [DONE_GREEN]Done (An) | 1/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+3 | R5 | 4 | POST | /api/orders | Đơn hàng | [MISSING_RED]Missing | 0/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+4 | R6 | 5 | DELETE | /api/orders/{id} | Đơn hàng | [OOS_GRAY]OOS (An, đặt tay) | 0/1 |  |  |  |  | chỉ quản lý xóa được | An | <lúc> | File chuẩn
+5 | K:GET /api/staff/only | +2 | GET | /api/staff/only | Người dùng | [DONE_GREEN]Done (An) | 1/1 |  |  |  |  |  | An | <lúc> | Chỉ B có
+## Chênh lệch | Chênh lệch | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {5=mark:A, 6=mark:B, 12=note}
+H Mã | STT | Method | Path | Nhánh / Chức năng | A · Quản lý | B · Nhân viên | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | R3 | 2 | GET | /api/admin/stats | Quản trị | [DONE_GREEN]Done (An) | [DENIED_SLATE]Denied (An) 403 | 1/2 |  |  | [DONE_GREEN]QA-000000 (A) Đã trả lời |  |  | An | <lúc> | File chuẩn
+1 | R4 | 3 | GET | /api/orders | Đơn hàng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) | 1/2 |  |  |  |  |  | An | <lúc> | File chuẩn
+2 | R5 | 4 | POST | /api/orders | Đơn hàng | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing | 0/2 |  | [ERROR_RED]Lộ thông tin · Cao · Nghi ngờ [A] |  | [INFO_YELLOW]IN-IN0000 (A) Mới |  | An | <lúc> | File chuẩn
+3 | R6 | 5 | DELETE | /api/orders/{id} | Đơn hàng | [MISSING_RED]Missing | [OOS_GRAY]OOS (An, đặt tay) | 0/2 |  |  |  |  | chỉ quản lý xóa được | An | <lúc> | File chuẩn
+4 | K:GET /api/profile | +1 | GET | /api/profile | Người dùng | [DONE_GREEN]Done (An) | [MISSING_RED]Missing | 1/2 |  |  |  |  |  | An | <lúc> | Ngoài danh sách
+5 | K:GET /api/staff/only | +2 | GET | /api/staff/only | Người dùng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) | 1/2 |  |  |  |  |  | An | <lúc> | Chỉ B có
+## Ngoài danh sách | Ngoài danh sách | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {5=mark:A, 6=mark:B, 12=note}
+H Mã | STT | Method | Path | Nhánh / Chức năng | A · Quản lý | B · Nhân viên | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | K:GET /api/profile | +1 | GET | /api/profile | Người dùng | [DONE_GREEN]Done (An) | [MISSING_RED]Missing | 1/2 |  |  |  |  |  | An | <lúc> | Ngoài danh sách
+1 | K:GET /api/staff/only | +2 | GET | /api/staff/only | Người dùng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) | 1/2 |  |  |  |  |  | An | <lúc> | Chỉ B có
+## Q&A | Q&A | tiêu đề true | ẩn [0] | rộng [6, 6, 11, 7, 16, 7, 8, 40, 26, 50, 11, 13, 11, 16, 47, 47, 50, 22, 22, 50, 22, 22, 22] | cao {} | sửa được {16=answer}
+H Mã | Câu | Mã Q&A | Loại | Tài khoản | STT | Method | Path | Nhánh | Câu hỏi | Mức độ | Cần ai trả lời | Hạn | Trạng thái | Ảnh 1 | Ảnh 2 | Khách hàng trả lời | Người trả lời | Ngày trả lời | Trao đổi | Người hỏi | Ngày hỏi | Tài khoản khác gọi được
+0 | qa-0000000001 | I:1 | QA-000000 | Q&A | A · Quản lý | 1 | GET | /api/users/{id} | Người dùng | [WRAP]User thường xem được user khác?\nCó đúng thiết kế không? | Cao | Khách hàng | 2026-06-01 | [QA_PURPLE]Mới | [WRAP]Bước 1: Đăng nhập bằng B - Tài khoản staff | [WRAP]Kết quả thực tế: Thấy dữ liệu user 15 | [WRAP] |  |  | [WRAP][<lúc>] An: nội bộ: xem lại với Bình\n[<lúc>] Khách (KH): đang kiểm tra | An | <lúc> | B
+1 | qa-0000000002 | I:2 | QA-000000 | Q&A | A · Quản lý | 2 | GET | /api/admin/stats | Quản trị | [WRAP]Số liệu "thống kê" lấy ở đâu <web> & app? | Thấp | Dev |  | [DONE_GREEN]Đã trả lời |  |  | [WRAP]Lấy từ kho dữ liệu | Chị Hoa | <lúc> | [WRAP] | Bình | <lúc> | 
+2 | qa-0000000004 | I:3 | QA-000000 | Q&A | B · Nhân viên | 1 | GET | /api/users/{id} | Người dùng | [WRAP]=1+1 có phải công thức không? | Trung bình | Khách hàng |  | [QA_PURPLE]Đã gửi khách hàng |  |  | [WRAP] |  |  | [WRAP] | Bình | <lúc> | A
+P 0,14 png 320x213 +34
+P 0,15 png 300x200 +34
+## Chi tiết Q&A | Chi tiết Q&A | tiêu đề false | ẩn [0] | rộng [4, 22, 95] | cao {0=26, 7=60, 10=26, 13=60, 15=26, 18=60, 20=26, 23=60} | sửa được {2=answer-detail}
+H 
+0 |  | [TITLE]Câu 1 · QA-000000 · A · Quản lý · GET /api/users/{id} · Người dùng
+1 |  | [BOLD]Câu hỏi | [WRAP]User thường xem được user khác?\nCó đúng thiết kế không?
+2 |  | [BOLD]Chi tiết | Mức độ: Cao · Cần ai trả lời: Khách hàng · Hạn: 2026-06-01 · Trạng thái: Mới · Người hỏi: An (<lúc>)
+3 |  | [BOLD]Bước 1: Đăng nhập bằng B | [WRAP]Tài khoản staff
+4 |  | 
+5 |  | [BOLD]Kết quả thực tế: Thấy dữ liệu user 15 | [WRAP]
+6 |  | 
+7 | qa-0000000001 | [QA_PURPLE]Khách hàng trả lời | [WRAP]
+8 |  | [BOLD]Trao đổi | [WRAP][<lúc>] An: nội bộ: xem lại với Bình\n[<lúc>] Khách (KH): đang kiểm tra
+9
+10 |  | [TITLE]Câu 2 · QA-000000 · A · Quản lý · GET /api/admin/stats · Quản trị
+11 |  | [BOLD]Câu hỏi | [WRAP]Số liệu "thống kê" lấy ở đâu <web> & app?
+12 |  | [BOLD]Chi tiết | Mức độ: Thấp · Cần ai trả lời: Dev · Trạng thái: Đã trả lời · Người hỏi: Bình (<lúc>)
+13 | qa-0000000002 | [QA_PURPLE]Khách hàng trả lời | [WRAP]Lấy từ kho dữ liệu
+14
+15 |  | [TITLE]Ghi chú · IN-IN0000 · A · Quản lý · POST /api/orders · Đơn hàng
+16 |  | [BOLD]Ghi chú | [WRAP]Trả 500 khi giỏ trống
+17 |  | [BOLD]Chi tiết | Mức độ: Trung bình · Cần ai trả lời: PIC · Trạng thái: Mới · Người hỏi: An (<lúc>)
+18 | in-0000000003 | [QA_PURPLE]Khách hàng trả lời | [WRAP]
+19
+20 |  | [TITLE]Câu 3 · QA-000000 · B · Nhân viên · GET /api/users/{id} · Người dùng
+21 |  | [BOLD]Câu hỏi | [WRAP]=1+1 có phải công thức không?
+22 |  | [BOLD]Chi tiết | Mức độ: Trung bình · Cần ai trả lời: Khách hàng · Trạng thái: Đã gửi khách hàng · Người hỏi: Bình (<lúc>)
+23 | qa-0000000004 | [QA_PURPLE]Khách hàng trả lời | [WRAP]
+24
+P 4,2 png 600x400 +4
+P 6,2 png 300x200 +4
+## Info | Info | tiêu đề true | ẩn [0] | rộng [6, 6, 11, 7, 16, 7, 8, 40, 26, 50, 11, 13, 11, 16, 50, 22, 22, 50, 22, 22, 22] | cao {} | sửa được {14=answer}
+H Mã | Câu | Mã Q&A | Loại | Tài khoản | STT | Method | Path | Nhánh | Ghi chú | Mức độ | Cần ai trả lời | Hạn | Trạng thái | Khách hàng trả lời | Người trả lời | Ngày trả lời | Trao đổi | Người hỏi | Ngày hỏi | Tài khoản khác gọi được
+0 | in-0000000003 |  | IN-IN0000 | Info | A · Quản lý | 4 | POST | /api/orders | Đơn hàng | [WRAP]Trả 500 khi giỏ trống | Trung bình | PIC |  | [QA_PURPLE]Mới | [WRAP] |  |  | [WRAP] | An | <lúc> | 
+## Phân quyền | Phân quyền | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 22, 40] | cao {} | sửa được {}
+H Mã | STT | Method | Path | Nhánh | A · Quản lý | B · Nhân viên | Kết luận
+## Nhật ký thay đổi | Nhật ký thay đổi | tiêu đề true | ẩn [] | rộng [19, 16, 10, 36, 80] | cao {} | sửa được {}
+H Lúc | Ai | Loại | Mục | Chi tiết
+0 | <lúc> | An | mark | x|B | OOS
+## Còn thiếu của B | Lọc | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 22] | cao {} | sửa được {5=mark:A, 6=mark:B}
+H Mã | STT | Path | Method | Q&A | A · Quản lý | B · Nhân viên
+0 | R5 | 4 | /api/orders | POST |  | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing
+1 | K:GET /api/profile | +1 | /api/profile | GET |  | [DONE_GREEN]Done (An) | [MISSING_RED]Missing
+## Ghi tay | Trống | tiêu đề false | ẩn [] | rộng [20] | cao {} | sửa được {}
+H 
+## Chỉ B | Tài khoản | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 30, 36] | cao {} | sửa được {5=mark:B, 7=note}
+H Mã | STT | Path | Method | Nhánh / Chức năng | B · Nhân viên | Q&A | Ghi chú
+0 | R2 | 1 | /api/users/{id} | GET | Người dùng | [DONE_GREEN]Done (An) · Q&A | [QA_PURPLE]QA-000000 (B) Đã gửi khách hàng | 
+1 | R3 | 2 | /api/admin/stats | GET | Quản trị | [DENIED_SLATE]Denied (An) 403 |  | 
+2 | R4 | 3 | /api/orders | GET | Đơn hàng | [DONE_GREEN]Done (An) |  | 
+3 | R5 | 4 | /api/orders | POST | Đơn hàng | [MISSING_RED]Missing |  | 
+4 | R6 | 5 | /api/orders/{id} | DELETE | Đơn hàng | [OOS_GRAY]OOS (An, đặt tay) |  | chỉ quản lý xóa được
+5 | K:GET /api/staff/only | +2 | /api/staff/only | GET | Người dùng | [DONE_GREEN]Done (An) |  | 
+## Tổng hợp (2) | Chênh lệch | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {5=mark:A, 6=mark:B, 12=note}
+H Mã | STT | Method | Path | Nhánh / Chức năng | A · Quản lý | B · Nhân viên | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | R3 | 2 | GET | /api/admin/stats | Quản trị | [DONE_GREEN]Done (An) | [DENIED_SLATE]Denied (An) 403 | 1/2 |  |  | [DONE_GREEN]QA-000000 (A) Đã trả lời |  |  | An | <lúc> | File chuẩn
+1 | R4 | 3 | GET | /api/orders | Đơn hàng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) | 1/2 |  |  |  |  |  | An | <lúc> | File chuẩn
+2 | R5 | 4 | POST | /api/orders | Đơn hàng | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing | 0/2 |  | [ERROR_RED]Lộ thông tin · Cao · Nghi ngờ [A] |  | [INFO_YELLOW]IN-IN0000 (A) Mới |  | An | <lúc> | File chuẩn
+3 | R6 | 5 | DELETE | /api/orders/{id} | Đơn hàng | [MISSING_RED]Missing | [OOS_GRAY]OOS (An, đặt tay) | 0/2 |  |  |  |  | chỉ quản lý xóa được | An | <lúc> | File chuẩn
+4 | K:GET /api/profile | +1 | GET | /api/profile | Người dùng | [DONE_GREEN]Done (An) | [MISSING_RED]Missing | 1/2 |  |  |  |  |  | An | <lúc> | Ngoài danh sách
+5 | K:GET /api/staff/only | +2 | GET | /api/staff/only | Người dùng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) | 1/2 |  |  |  |  |  | An | <lúc> | Chỉ B có
+[Content_Types].xml 41A-o3rsM8GCal2W
+_rels/.rels 8vOUihtvZh8qUWmo
+xl/_rels/workbook.xml.rels -iqFCewmPusUNAsy
+xl/charts/chart1.xml dbECbk7Kl1ilaMkA
+xl/drawings/_rels/drawing1.xml.rels Hdgk9r36AppyE79v
+xl/drawings/_rels/drawing2.xml.rels QXHFusMV5gSXFj58
+xl/drawings/_rels/drawing3.xml.rels UK3FkimM2pbGtJ41
+xl/drawings/drawing1.xml UqCOEKNAM6LilZNs
+xl/drawings/drawing2.xml yAEtRkALHlSU3t6O
+xl/drawings/drawing3.xml x91BZrJniPKVvMUM
+xl/media/image1.png ảnh
+xl/media/image2.png ảnh
+xl/media/image3.png ảnh
+xl/media/image4.png ảnh
+xl/workbook.xml hHJ8HElt_qQ_IUeO
+xl/worksheets/_rels/sheet1.xml.rels MnfxfkODyfYOPJ16
+xl/worksheets/_rels/sheet7.xml.rels ZcVbmmkwSN0av-Bp
+xl/worksheets/_rels/sheet8.xml.rels Q0tJom4uvu_6ncxC
+xl/worksheets/sheet1.xml 6tMuzOtaHx06bXMa
+xl/worksheets/sheet10.xml zdZI90zrQNECX3vf
+xl/worksheets/sheet11.xml MkpL8_cWqP8jCV4Y
+xl/worksheets/sheet12.xml G1fHkLWLr8G1GVDS
+xl/worksheets/sheet13.xml Si19FjUJWQHo_dS4
+xl/worksheets/sheet14.xml 1ZVVFxSwNl5-Qkfn
+xl/worksheets/sheet15.xml 8BnQZaY6U1AA1sOf
+xl/worksheets/sheet2.xml CZNLV18VXU84U6c1
+xl/worksheets/sheet3.xml EQA_TM3PtxlA7YJ5
+xl/worksheets/sheet4.xml BleO8N3p552wAanT
+xl/worksheets/sheet5.xml 8BnQZaY6U1AA1sOf
+xl/worksheets/sheet6.xml tClWj8CLGkdN92x1
+xl/worksheets/sheet7.xml i75BQcyueAvn92gb
+xl/worksheets/sheet8.xml c8_Kqy3gitGFkn3r
+xl/worksheets/sheet9.xml cfjIDEwPYq1efpCP
+######## khách
+## Hướng dẫn | Trống | tiêu đề false | ẩn [] | rộng [120] | cao {} | sửa được {}
+H 
+0 | Cách trả lời
+1 | 
+2 | 1. Mở các sheet có cột "Khách hàng trả lời" (sheet Hỏi đáp và các sheet tài khoản).
+3 | 2. Ghi câu trả lời vào cột "Khách hàng trả lời" trên đúng dòng câu hỏi. Có thể ghi nhiều dòng trong 1 ô (Alt+Enter).
+4 | 3. Muốn gửi ảnh: dán ảnh (Ctrl+V) vào ngay dòng của câu hỏi đó.
+5 | 4. Có thể sửa cột trạng thái / ghi chú nếu thấy chưa đúng.
+6 | 5. Không xóa và không sửa cột "Mã" (dùng để ghép câu trả lời với câu hỏi). Không cần xóa dòng.
+7 | 6. Lưu file. Nếu mở bằng link OneDrive / Excel trên web: file tự lưu, chúng tôi nhận ngay, không cần gửi lại.
+8 |    Nếu nhận file qua mail: lưu rồi gửi lại file này (đổi tên file cũng được).
+9 | 
+10 | Cảm ơn quý khách.
+## Tổng quan | Tổng quan | tiêu đề false | ẩn [] | rộng [46, 18, 18, 18, 18, 18, 18, 18] | cao {0=28} | sửa được {}
+H 
+0 | [TITLE]Báo cáo dự án Cửa hàng ABC
+1 | [HINT]Xuất lúc <lúc> · 2 tài khoản · danh sách: File chuẩn + API A bắt được mà file chuẩn không có · số liệu dưới đây là công thức, tự tính lại khi sửa sheet Tổng hợp
+2
+3 | [HEADER]Chỉ số | [HEADER]A · Quản lý | [HEADER]B · Nhân viên
+4 | [BOLD]API trong danh sách | =COUNTIF('Tổng hợp'!$B$2:$B$8,1) -> 5 DEFAULT | =COUNTIF('Tổng hợp'!$B$2:$B$8,1) -> 5 DEFAULT
+5 | [BOLD]Done (gọi được) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$B$2:$B$8,1) -> 2 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$B$2:$B$8,1) -> 2 DEFAULT
+6 | [BOLD]Denied (bị chặn) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Denied*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Denied*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+7 | [BOLD]Error (lỗi khác) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Error*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Error*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT
+8 | [BOLD]Missing (chưa gọi) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Missing*",'Tổng hợp'!$B$2:$B$8,1) -> 2 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Missing*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+9 | [BOLD]Doing (đang test) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Doing*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Doing*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT
+10 | [BOLD]OOS (ngoài phạm vi) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"OOS*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"OOS*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+11 | [BOLD]% phủ (Done / danh sách) | =IF(B5=0,0,B6/B5) -> 0.4 PERCENT | =IF(C5=0,0,C6/C5) -> 0.4 PERCENT
+12 | [BOLD]Chỉ tài khoản này gọi được | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$C$2:$C$8,1,'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$C$2:$C$8,1,'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+13 | [BOLD]Info | I:1 | I:0
+14 | [BOLD]Q&A chờ trả lời | I:1 | I:1
+15 | [BOLD]Q&A đã trả lời | I:1 | I:0
+16
+17 | [HEADER]So sánh giữa các tài khoản (chỉ API trong danh sách)
+18 | [BOLD]Ít nhất 1 tài khoản gọi được (hợp) | =COUNTIFS('Tổng hợp'!$C$2:$C$8,">0",'Tổng hợp'!$B$2:$B$8,1) -> 3 DEFAULT
+19 | [BOLD]Mọi tài khoản đều gọi được (giao) | =COUNTIFS('Tổng hợp'!$C$2:$C$8,2,'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+20 | [BOLD]A và B đều gọi được | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+21 | [BOLD]Chỉ A (B không) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$I$2:$I$8,"<>Done*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+22 | [BOLD]Chỉ B (A không) | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$H$2:$H$8,"<>Done*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+23 | [CONFLICT_ORANGE]B gọi được nhưng A bị chặn (cần xem) | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$H$2:$H$8,"Denied*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT
+24
+25 | [HEADER]Q&A theo tài khoản (API có Q&A)
+26 | [BOLD]API có Q&A ở A | I:2
+27 | [BOLD]API có Q&A ở B | I:1
+28 | [BOLD]API có Q&A ở mọi tài khoản | I:1
+29
+30 | [HEADER]Theo người làm
+31 | [BOLD]Người làm | [BOLD]Tài khoản web | [BOLD]API đã test | [BOLD]Done | [BOLD]Denied | [BOLD]Error | [BOLD]Đặt tay | [BOLD]Q&A đã hỏi
+32 | An | A · Quản lý, B · Nhân viên | I:8 | I:6 | I:1 | I:1 | I:1 | I:2
+33 | Bình |  | I:0 | I:0 | I:0 | I:0 | I:0 | I:2
+C Kết quả theo tài khoản 'Tổng quan'!$B$4:$C$4 ['Tổng quan'!$A$6 = 'Tổng quan'!$B$6:$C$6, 'Tổng quan'!$A$7 = 'Tổng quan'!$B$7:$C$7, 'Tổng quan'!$A$8 = 'Tổng quan'!$B$8:$C$8, 'Tổng quan'!$A$9 = 'Tổng quan'!$B$9:$C$9] 4,3,12,22
+## Tổng hợp | Tổng hợp | tiêu đề true | ẩn [0, 1, 2] | rộng [6, 6, 6, 7, 46, 9, 30, 22, 22, 30, 36] | cao {} | sửa được {7=mark:A, 8=mark:B, 10=note}
+H Mã | Trong danh sách | Số TK gọi được (số) | STT | Path | Method | Nhánh / Chức năng | A · Quản lý | B · Nhân viên | Q&A | Ghi chú
+0 | R2 | I:1 | I:2 | 1 | /api/users/{id} | GET | Người dùng | [DONE_GREEN]Done (An) · Q&A | [DONE_GREEN]Done (An) · Q&A | [QA_PURPLE]QA-000000 (A) Mới; QA-000000 (B) Đã gửi khách hàng | 
+1 | R3 | I:1 | I:1 | 2 | /api/admin/stats | GET | Quản trị | [DONE_GREEN]Done (An) | [DENIED_SLATE]Denied (An) 403 | [DONE_GREEN]QA-000000 (A) Đã trả lời | 
+2 | R4 | I:1 | I:1 | 3 | /api/orders | GET | Đơn hàng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) |  | 
+3 | R5 | I:1 | I:0 | 4 | /api/orders | POST | Đơn hàng | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing |  | 
+4 | R6 | I:1 | I:0 | 5 | /api/orders/{id} | DELETE | Đơn hàng | [MISSING_RED]Missing | [OOS_GRAY]OOS (An, đặt tay) |  | chỉ quản lý xóa được
+5 | K:GET /api/profile | I:0 | I:1 | +1 | /api/profile | GET | Người dùng | [DONE_GREEN]Done (An) | [MISSING_RED]Missing |  | 
+6 | K:GET /api/staff/only | I:0 | I:1 | +2 | /api/staff/only | GET | Người dùng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) |  | 
+## A · Quản lý | Tài khoản | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 30, 36] | cao {} | sửa được {5=mark:A, 7=note}
+H Mã | STT | Path | Method | Nhánh / Chức năng | A · Quản lý | Q&A | Ghi chú
+0 | R2 | 1 | /api/users/{id} | GET | Người dùng | [DONE_GREEN]Done (An) · Q&A | [QA_PURPLE]QA-000000 (A) Mới | 
+1 | R3 | 2 | /api/admin/stats | GET | Quản trị | [DONE_GREEN]Done (An) | [DONE_GREEN]QA-000000 (A) Đã trả lời | 
+2 | R4 | 3 | /api/orders | GET | Đơn hàng | [MISSING_RED]Missing |  | 
+3 | R5 | 4 | /api/orders | POST | Đơn hàng | [ERROR_RED]Error (An) 500 · Info |  | 
+4 | R6 | 5 | /api/orders/{id} | DELETE | Đơn hàng | [MISSING_RED]Missing |  | chỉ quản lý xóa được
+5 | K:GET /api/profile | +1 | /api/profile | GET | Người dùng | [DONE_GREEN]Done (An) |  | 
+## B · Nhân viên | Tài khoản | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 30, 36] | cao {} | sửa được {5=mark:B, 7=note}
+H Mã | STT | Path | Method | Nhánh / Chức năng | B · Nhân viên | Q&A | Ghi chú
+0 | R2 | 1 | /api/users/{id} | GET | Người dùng | [DONE_GREEN]Done (An) · Q&A | [QA_PURPLE]QA-000000 (B) Đã gửi khách hàng | 
+1 | R3 | 2 | /api/admin/stats | GET | Quản trị | [DENIED_SLATE]Denied (An) 403 |  | 
+2 | R4 | 3 | /api/orders | GET | Đơn hàng | [DONE_GREEN]Done (An) |  | 
+3 | R5 | 4 | /api/orders | POST | Đơn hàng | [MISSING_RED]Missing |  | 
+4 | R6 | 5 | /api/orders/{id} | DELETE | Đơn hàng | [OOS_GRAY]OOS (An, đặt tay) |  | chỉ quản lý xóa được
+5 | K:GET /api/staff/only | +2 | /api/staff/only | GET | Người dùng | [DONE_GREEN]Done (An) |  | 
+## Chênh lệch | Chênh lệch | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 22, 30, 36] | cao {} | sửa được {5=mark:A, 6=mark:B, 8=note}
+H Mã | STT | Path | Method | Nhánh / Chức năng | A · Quản lý | B · Nhân viên | Q&A | Ghi chú
+0 | R3 | 2 | /api/admin/stats | GET | Quản trị | [DONE_GREEN]Done (An) | [DENIED_SLATE]Denied (An) 403 | [DONE_GREEN]QA-000000 (A) Đã trả lời | 
+1 | R4 | 3 | /api/orders | GET | Đơn hàng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) |  | 
+2 | R5 | 4 | /api/orders | POST | Đơn hàng | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing |  | 
+3 | R6 | 5 | /api/orders/{id} | DELETE | Đơn hàng | [MISSING_RED]Missing | [OOS_GRAY]OOS (An, đặt tay) |  | chỉ quản lý xóa được
+4 | K:GET /api/profile | +1 | /api/profile | GET | Người dùng | [DONE_GREEN]Done (An) | [MISSING_RED]Missing |  | 
+5 | K:GET /api/staff/only | +2 | /api/staff/only | GET | Người dùng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) |  | 
+## Ngoài danh sách | Ngoài danh sách | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 22, 30, 36, 20] | cao {} | sửa được {5=mark:A, 6=mark:B, 8=note}
+H Mã | STT | Path | Method | Nhánh / Chức năng | A · Quản lý | B · Nhân viên | Q&A | Ghi chú | Nguồn
+0 | K:GET /api/profile | +1 | /api/profile | GET | Người dùng | [DONE_GREEN]Done (An) | [MISSING_RED]Missing |  |  | Ngoài danh sách
+1 | K:GET /api/staff/only | +2 | /api/staff/only | GET | Người dùng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) |  |  | Chỉ B có
+## Q&A | Q&A | tiêu đề true | ẩn [0] | rộng [6, 6, 11, 7, 16, 7, 8, 40, 26, 50, 11, 13, 11, 16, 47, 47, 50, 22, 22, 50, 22, 22, 22] | cao {} | sửa được {16=answer}
+H Mã | Câu | Mã Q&A | Loại | Tài khoản | STT | Method | Path | Nhánh | Câu hỏi | Mức độ | Cần ai trả lời | Hạn | Trạng thái | Ảnh 1 | Ảnh 2 | Khách hàng trả lời | Người trả lời | Ngày trả lời | Trao đổi | Người hỏi | Ngày hỏi | Tài khoản khác gọi được
+0 | qa-0000000001 | I:1 | QA-000000 | Q&A | A · Quản lý | 1 | GET | /api/users/{id} | Người dùng | [WRAP]User thường xem được user khác?\nCó đúng thiết kế không? | Cao | Khách hàng | 2026-06-01 | [QA_PURPLE]Mới | [WRAP]Bước 1: Đăng nhập bằng B - Tài khoản staff | [WRAP]Kết quả thực tế: Thấy dữ liệu user 15 | [WRAP] |  |  | [WRAP][<lúc>] Khách (KH): đang kiểm tra | An | <lúc> | B
+1 | qa-0000000002 | I:2 | QA-000000 | Q&A | A · Quản lý | 2 | GET | /api/admin/stats | Quản trị | [WRAP]Số liệu "thống kê" lấy ở đâu <web> & app? | Thấp | Dev |  | [DONE_GREEN]Đã trả lời |  |  | [WRAP]Lấy từ kho dữ liệu | Chị Hoa | <lúc> | [WRAP] | Bình | <lúc> | 
+2 | qa-0000000004 | I:3 | QA-000000 | Q&A | B · Nhân viên | 1 | GET | /api/users/{id} | Người dùng | [WRAP]=1+1 có phải công thức không? | Trung bình | Khách hàng |  | [QA_PURPLE]Đã gửi khách hàng |  |  | [WRAP] |  |  | [WRAP] | Bình | <lúc> | A
+P 0,14 png 320x213 +34
+P 0,15 png 300x200 +34
+## Chi tiết Q&A | Chi tiết Q&A | tiêu đề false | ẩn [0] | rộng [4, 22, 95] | cao {0=26, 7=60, 10=26, 13=60, 15=26, 18=60} | sửa được {2=answer-detail}
+H 
+0 |  | [TITLE]Câu 1 · QA-000000 · A · Quản lý · GET /api/users/{id} · Người dùng
+1 |  | [BOLD]Câu hỏi | [WRAP]User thường xem được user khác?\nCó đúng thiết kế không?
+2 |  | [BOLD]Chi tiết | Mức độ: Cao · Cần ai trả lời: Khách hàng · Hạn: 2026-06-01 · Trạng thái: Mới · Người hỏi: An (<lúc>)
+3 |  | [BOLD]Bước 1: Đăng nhập bằng B | [WRAP]Tài khoản staff
+4 |  | 
+5 |  | [BOLD]Kết quả thực tế: Thấy dữ liệu user 15 | [WRAP]
+6 |  | 
+7 | qa-0000000001 | [QA_PURPLE]Khách hàng trả lời | [WRAP]
+8 |  | [BOLD]Trao đổi | [WRAP][<lúc>] Khách (KH): đang kiểm tra
+9
+10 |  | [TITLE]Câu 2 · QA-000000 · A · Quản lý · GET /api/admin/stats · Quản trị
+11 |  | [BOLD]Câu hỏi | [WRAP]Số liệu "thống kê" lấy ở đâu <web> & app?
+12 |  | [BOLD]Chi tiết | Mức độ: Thấp · Cần ai trả lời: Dev · Trạng thái: Đã trả lời · Người hỏi: Bình (<lúc>)
+13 | qa-0000000002 | [QA_PURPLE]Khách hàng trả lời | [WRAP]Lấy từ kho dữ liệu
+14
+15 |  | [TITLE]Câu 3 · QA-000000 · B · Nhân viên · GET /api/users/{id} · Người dùng
+16 |  | [BOLD]Câu hỏi | [WRAP]=1+1 có phải công thức không?
+17 |  | [BOLD]Chi tiết | Mức độ: Trung bình · Cần ai trả lời: Khách hàng · Trạng thái: Đã gửi khách hàng · Người hỏi: Bình (<lúc>)
+18 | qa-0000000004 | [QA_PURPLE]Khách hàng trả lời | [WRAP]
+19
+P 4,2 png 600x400 +4
+P 6,2 png 300x200 +4
+## Phân quyền | Phân quyền | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 22, 40] | cao {} | sửa được {}
+H Mã | STT | Method | Path | Nhánh | A · Quản lý | B · Nhân viên | Kết luận
+## Còn thiếu của B | Lọc | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 22] | cao {} | sửa được {5=mark:A, 6=mark:B}
+H Mã | STT | Path | Method | Q&A | A · Quản lý | B · Nhân viên
+0 | R5 | 4 | /api/orders | POST |  | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing
+1 | K:GET /api/profile | +1 | /api/profile | GET |  | [DONE_GREEN]Done (An) | [MISSING_RED]Missing
+## Ghi tay | Trống | tiêu đề false | ẩn [] | rộng [20] | cao {} | sửa được {}
+H 
+## Chỉ B | Tài khoản | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 30, 36] | cao {} | sửa được {5=mark:B, 7=note}
+H Mã | STT | Path | Method | Nhánh / Chức năng | B · Nhân viên | Q&A | Ghi chú
+0 | R2 | 1 | /api/users/{id} | GET | Người dùng | [DONE_GREEN]Done (An) · Q&A | [QA_PURPLE]QA-000000 (B) Đã gửi khách hàng | 
+1 | R3 | 2 | /api/admin/stats | GET | Quản trị | [DENIED_SLATE]Denied (An) 403 |  | 
+2 | R4 | 3 | /api/orders | GET | Đơn hàng | [DONE_GREEN]Done (An) |  | 
+3 | R5 | 4 | /api/orders | POST | Đơn hàng | [MISSING_RED]Missing |  | 
+4 | R6 | 5 | /api/orders/{id} | DELETE | Đơn hàng | [OOS_GRAY]OOS (An, đặt tay) |  | chỉ quản lý xóa được
+5 | K:GET /api/staff/only | +2 | /api/staff/only | GET | Người dùng | [DONE_GREEN]Done (An) |  | 
+## Tổng hợp (2) | Chênh lệch | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 22, 30, 36] | cao {} | sửa được {5=mark:A, 6=mark:B, 8=note}
+H Mã | STT | Path | Method | Nhánh / Chức năng | A · Quản lý | B · Nhân viên | Q&A | Ghi chú
+0 | R3 | 2 | /api/admin/stats | GET | Quản trị | [DONE_GREEN]Done (An) | [DENIED_SLATE]Denied (An) 403 | [DONE_GREEN]QA-000000 (A) Đã trả lời | 
+1 | R4 | 3 | /api/orders | GET | Đơn hàng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) |  | 
+2 | R5 | 4 | /api/orders | POST | Đơn hàng | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing |  | 
+3 | R6 | 5 | /api/orders/{id} | DELETE | Đơn hàng | [MISSING_RED]Missing | [OOS_GRAY]OOS (An, đặt tay) |  | chỉ quản lý xóa được
+4 | K:GET /api/profile | +1 | /api/profile | GET | Người dùng | [DONE_GREEN]Done (An) | [MISSING_RED]Missing |  | 
+5 | K:GET /api/staff/only | +2 | /api/staff/only | GET | Người dùng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) |  | 
+[Content_Types].xml No1iVv65Wf9CoCo3
+_rels/.rels 8vOUihtvZh8qUWmo
+xl/_rels/workbook.xml.rels WGQGw-IsnTTbNSO5
+xl/charts/chart1.xml dbECbk7Kl1ilaMkA
+xl/drawings/_rels/drawing1.xml.rels Hdgk9r36AppyE79v
+xl/drawings/_rels/drawing2.xml.rels QXHFusMV5gSXFj58
+xl/drawings/_rels/drawing3.xml.rels UK3FkimM2pbGtJ41
+xl/drawings/drawing1.xml UqCOEKNAM6LilZNs
+xl/drawings/drawing2.xml yAEtRkALHlSU3t6O
+xl/drawings/drawing3.xml x91BZrJniPKVvMUM
+xl/media/image1.png ảnh
+xl/media/image2.png ảnh
+xl/media/image3.png ảnh
+xl/media/image4.png ảnh
+xl/workbook.xml LqSZhRwxHeN_EcVI
+xl/worksheets/_rels/sheet2.xml.rels MnfxfkODyfYOPJ16
+xl/worksheets/_rels/sheet8.xml.rels ZcVbmmkwSN0av-Bp
+xl/worksheets/_rels/sheet9.xml.rels Q0tJom4uvu_6ncxC
+xl/worksheets/sheet1.xml mqzdYJsqCCmD1QvE
+xl/worksheets/sheet10.xml zdZI90zrQNECX3vf
+xl/worksheets/sheet11.xml G1fHkLWLr8G1GVDS
+xl/worksheets/sheet12.xml Si19FjUJWQHo_dS4
+xl/worksheets/sheet13.xml 1ZVVFxSwNl5-Qkfn
+xl/worksheets/sheet14.xml j20lNCplcxwTKGX7
+xl/worksheets/sheet2.xml 6tMuzOtaHx06bXMa
+xl/worksheets/sheet3.xml c3rR6SxTSqqQKqA5
+xl/worksheets/sheet4.xml -BMnOEzFWy-VLRQY
+xl/worksheets/sheet5.xml 1ZVVFxSwNl5-Qkfn
+xl/worksheets/sheet6.xml j20lNCplcxwTKGX7
+xl/worksheets/sheet7.xml My5DvzmZl6ek-wZv
+xl/worksheets/sheet8.xml Et6GUqsnVuXhD01I
+xl/worksheets/sheet9.xml 4cJwEjnoLYOidrOC
+######## khách, không ảnh, một câu
+## Hướng dẫn | Trống | tiêu đề false | ẩn [] | rộng [120] | cao {} | sửa được {}
+H 
+0 | Cách trả lời
+1 | 
+2 | 1. Mở các sheet có cột "Khách hàng trả lời" (sheet Hỏi đáp và các sheet tài khoản).
+3 | 2. Ghi câu trả lời vào cột "Khách hàng trả lời" trên đúng dòng câu hỏi. Có thể ghi nhiều dòng trong 1 ô (Alt+Enter).
+4 | 3. Muốn gửi ảnh: dán ảnh (Ctrl+V) vào ngay dòng của câu hỏi đó.
+5 | 4. Có thể sửa cột trạng thái / ghi chú nếu thấy chưa đúng.
+6 | 5. Không xóa và không sửa cột "Mã" (dùng để ghép câu trả lời với câu hỏi). Không cần xóa dòng.
+7 | 6. Lưu file. Nếu mở bằng link OneDrive / Excel trên web: file tự lưu, chúng tôi nhận ngay, không cần gửi lại.
+8 |    Nếu nhận file qua mail: lưu rồi gửi lại file này (đổi tên file cũng được).
+9 | 
+10 | Cảm ơn quý khách.
+## Tổng quan | Tổng quan | tiêu đề false | ẩn [] | rộng [46, 18, 18, 18, 18, 18, 18, 18] | cao {0=28} | sửa được {}
+H 
+0 | [TITLE]Báo cáo dự án Cửa hàng ABC
+1 | [HINT]Xuất lúc <lúc> · 2 tài khoản · danh sách: File chuẩn + API A bắt được mà file chuẩn không có · số liệu dưới đây là công thức, tự tính lại khi sửa sheet Tổng hợp
+2
+3 | [HEADER]Chỉ số | [HEADER]A · Quản lý | [HEADER]B · Nhân viên
+4 | [BOLD]API trong danh sách | =COUNTIF('Tổng hợp'!$B$2:$B$8,1) -> 5 DEFAULT | =COUNTIF('Tổng hợp'!$B$2:$B$8,1) -> 5 DEFAULT
+5 | [BOLD]Done (gọi được) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$B$2:$B$8,1) -> 2 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$B$2:$B$8,1) -> 2 DEFAULT
+6 | [BOLD]Denied (bị chặn) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Denied*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Denied*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+7 | [BOLD]Error (lỗi khác) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Error*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Error*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT
+8 | [BOLD]Missing (chưa gọi) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Missing*",'Tổng hợp'!$B$2:$B$8,1) -> 2 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Missing*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+9 | [BOLD]Doing (đang test) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Doing*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Doing*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT
+10 | [BOLD]OOS (ngoài phạm vi) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"OOS*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"OOS*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+11 | [BOLD]% phủ (Done / danh sách) | =IF(B5=0,0,B6/B5) -> 0.4 PERCENT | =IF(C5=0,0,C6/C5) -> 0.4 PERCENT
+12 | [BOLD]Chỉ tài khoản này gọi được | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$C$2:$C$8,1,'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$C$2:$C$8,1,'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+13 | [BOLD]Info | I:1 | I:0
+14 | [BOLD]Q&A chờ trả lời | I:1 | I:1
+15 | [BOLD]Q&A đã trả lời | I:1 | I:0
+16
+17 | [HEADER]So sánh giữa các tài khoản (chỉ API trong danh sách)
+18 | [BOLD]Ít nhất 1 tài khoản gọi được (hợp) | =COUNTIFS('Tổng hợp'!$C$2:$C$8,">0",'Tổng hợp'!$B$2:$B$8,1) -> 3 DEFAULT
+19 | [BOLD]Mọi tài khoản đều gọi được (giao) | =COUNTIFS('Tổng hợp'!$C$2:$C$8,2,'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+20 | [BOLD]A và B đều gọi được | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+21 | [BOLD]Chỉ A (B không) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$I$2:$I$8,"<>Done*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+22 | [BOLD]Chỉ B (A không) | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$H$2:$H$8,"<>Done*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+23 | [CONFLICT_ORANGE]B gọi được nhưng A bị chặn (cần xem) | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$H$2:$H$8,"Denied*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT
+24
+25 | [HEADER]Q&A theo tài khoản (API có Q&A)
+26 | [BOLD]API có Q&A ở A | I:2
+27 | [BOLD]API có Q&A ở B | I:1
+28 | [BOLD]API có Q&A ở mọi tài khoản | I:1
+29
+30 | [HEADER]Theo người làm
+31 | [BOLD]Người làm | [BOLD]Tài khoản web | [BOLD]API đã test | [BOLD]Done | [BOLD]Denied | [BOLD]Error | [BOLD]Đặt tay | [BOLD]Q&A đã hỏi
+32 | An | A · Quản lý, B · Nhân viên | I:8 | I:6 | I:1 | I:1 | I:1 | I:2
+33 | Bình |  | I:0 | I:0 | I:0 | I:0 | I:0 | I:2
+C Kết quả theo tài khoản 'Tổng quan'!$B$4:$C$4 ['Tổng quan'!$A$6 = 'Tổng quan'!$B$6:$C$6, 'Tổng quan'!$A$7 = 'Tổng quan'!$B$7:$C$7, 'Tổng quan'!$A$8 = 'Tổng quan'!$B$8:$C$8, 'Tổng quan'!$A$9 = 'Tổng quan'!$B$9:$C$9] 4,3,12,22
+## Tổng hợp | Tổng hợp | tiêu đề true | ẩn [0, 1, 2] | rộng [6, 6, 6, 7, 46, 9, 30, 22, 22] | cao {} | sửa được {7=mark:A, 8=mark:B}
+H Mã | Trong danh sách | Số TK gọi được (số) | STT | Path | Method | Q&A | A · Quản lý | B · Nhân viên
+0 | R2 | I:1 | I:2 | 1 | /api/users/{id} | GET | [QA_PURPLE]QA-000000 (A) Mới; QA-000000 (B) Đã gửi khách hàng | [DONE_GREEN]Done (An) · Q&A | [DONE_GREEN]Done (An) · Q&A
+1 | R3 | I:1 | I:1 | 2 | /api/admin/stats | GET | [DONE_GREEN]QA-000000 (A) Đã trả lời | [DONE_GREEN]Done (An) | [DENIED_SLATE]Denied (An) 403
+2 | R4 | I:1 | I:1 | 3 | /api/orders | GET |  | [MISSING_RED]Missing | [DONE_GREEN]Done (An)
+3 | R5 | I:1 | I:0 | 4 | /api/orders | POST |  | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing
+4 | R6 | I:1 | I:0 | 5 | /api/orders/{id} | DELETE |  | [MISSING_RED]Missing | [OOS_GRAY]OOS (An, đặt tay)
+5 | K:GET /api/profile | I:0 | I:1 | +1 | /api/profile | GET |  | [DONE_GREEN]Done (An) | [MISSING_RED]Missing
+6 | K:GET /api/staff/only | I:0 | I:1 | +2 | /api/staff/only | GET |  | [MISSING_RED]Missing | [DONE_GREEN]Done (An)
+## A · Quản lý | Tài khoản | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22] | cao {} | sửa được {5=mark:A}
+H Mã | STT | Path | Method | Q&A | A · Quản lý
+0 | R2 | 1 | /api/users/{id} | GET | [QA_PURPLE]QA-000000 (A) Mới | [DONE_GREEN]Done (An) · Q&A
+1 | R3 | 2 | /api/admin/stats | GET | [DONE_GREEN]QA-000000 (A) Đã trả lời | [DONE_GREEN]Done (An)
+2 | R4 | 3 | /api/orders | GET |  | [MISSING_RED]Missing
+3 | R5 | 4 | /api/orders | POST |  | [ERROR_RED]Error (An) 500 · Info
+4 | R6 | 5 | /api/orders/{id} | DELETE |  | [MISSING_RED]Missing
+5 | K:GET /api/profile | +1 | /api/profile | GET |  | [DONE_GREEN]Done (An)
+## B · Nhân viên | Tài khoản | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22] | cao {} | sửa được {5=mark:B}
+H Mã | STT | Path | Method | Q&A | B · Nhân viên
+0 | R2 | 1 | /api/users/{id} | GET | [QA_PURPLE]QA-000000 (B) Đã gửi khách hàng | [DONE_GREEN]Done (An) · Q&A
+1 | R3 | 2 | /api/admin/stats | GET |  | [DENIED_SLATE]Denied (An) 403
+2 | R4 | 3 | /api/orders | GET |  | [DONE_GREEN]Done (An)
+3 | R5 | 4 | /api/orders | POST |  | [MISSING_RED]Missing
+4 | R6 | 5 | /api/orders/{id} | DELETE |  | [OOS_GRAY]OOS (An, đặt tay)
+5 | K:GET /api/staff/only | +2 | /api/staff/only | GET |  | [DONE_GREEN]Done (An)
+## Chênh lệch | Chênh lệch | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 22] | cao {} | sửa được {5=mark:A, 6=mark:B}
+H Mã | STT | Path | Method | Q&A | A · Quản lý | B · Nhân viên
+0 | R3 | 2 | /api/admin/stats | GET | [DONE_GREEN]QA-000000 (A) Đã trả lời | [DONE_GREEN]Done (An) | [DENIED_SLATE]Denied (An) 403
+1 | R4 | 3 | /api/orders | GET |  | [MISSING_RED]Missing | [DONE_GREEN]Done (An)
+2 | R5 | 4 | /api/orders | POST |  | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing
+3 | R6 | 5 | /api/orders/{id} | DELETE |  | [MISSING_RED]Missing | [OOS_GRAY]OOS (An, đặt tay)
+4 | K:GET /api/profile | +1 | /api/profile | GET |  | [DONE_GREEN]Done (An) | [MISSING_RED]Missing
+5 | K:GET /api/staff/only | +2 | /api/staff/only | GET |  | [MISSING_RED]Missing | [DONE_GREEN]Done (An)
+## Ngoài danh sách | Ngoài danh sách | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 22, 20] | cao {} | sửa được {5=mark:A, 6=mark:B}
+H Mã | STT | Path | Method | Q&A | A · Quản lý | B · Nhân viên | Nguồn
+0 | K:GET /api/profile | +1 | /api/profile | GET |  | [DONE_GREEN]Done (An) | [MISSING_RED]Missing | Ngoài danh sách
+1 | K:GET /api/staff/only | +2 | /api/staff/only | GET |  | [MISSING_RED]Missing | [DONE_GREEN]Done (An) | Chỉ B có
+## Q&A | Q&A | tiêu đề true | ẩn [0] | rộng [6, 6, 11, 7, 16, 7, 8, 40, 26, 50, 11, 13, 11, 16, 50, 22, 22, 50, 22, 22, 22] | cao {} | sửa được {14=answer}
+H Mã | Câu | Mã Q&A | Loại | Tài khoản | STT | Method | Path | Nhánh | Câu hỏi | Mức độ | Cần ai trả lời | Hạn | Trạng thái | Khách hàng trả lời | Người trả lời | Ngày trả lời | Trao đổi | Người hỏi | Ngày hỏi | Tài khoản khác gọi được
+0 | qa-0000000002 | I:2 | QA-000000 | Q&A | A · Quản lý | 2 | GET | /api/admin/stats | Quản trị | [WRAP]Số liệu "thống kê" lấy ở đâu <web> & app? | Thấp | Dev |  | [DONE_GREEN]Đã trả lời | [WRAP]Lấy từ kho dữ liệu | Chị Hoa | <lúc> | [WRAP] | Bình | <lúc> | 
+## Chi tiết Q&A | Chi tiết Q&A | tiêu đề false | ẩn [0] | rộng [4, 22, 90] | cao {0=26, 3=60} | sửa được {2=answer-detail}
+H 
+0 |  | [TITLE]Câu 2 · QA-000000 · A · Quản lý · GET /api/admin/stats · Quản trị
+1 |  | [BOLD]Câu hỏi | [WRAP]Số liệu "thống kê" lấy ở đâu <web> & app?
+2 |  | [BOLD]Chi tiết | Mức độ: Thấp · Cần ai trả lời: Dev · Trạng thái: Đã trả lời · Người hỏi: Bình (<lúc>)
+3 | qa-0000000002 | [QA_PURPLE]Khách hàng trả lời | [WRAP]Lấy từ kho dữ liệu
+4
+## Phân quyền | Phân quyền | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 22, 40] | cao {} | sửa được {}
+H Mã | STT | Method | Path | Nhánh | A · Quản lý | B · Nhân viên | Kết luận
+## Còn thiếu của B | Lọc | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 22] | cao {} | sửa được {5=mark:A, 6=mark:B}
+H Mã | STT | Path | Method | Q&A | A · Quản lý | B · Nhân viên
+0 | R5 | 4 | /api/orders | POST |  | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing
+1 | K:GET /api/profile | +1 | /api/profile | GET |  | [DONE_GREEN]Done (An) | [MISSING_RED]Missing
+## Ghi tay | Trống | tiêu đề false | ẩn [] | rộng [20] | cao {} | sửa được {}
+H 
+## Chỉ B | Tài khoản | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 30, 36] | cao {} | sửa được {5=mark:B, 7=note}
+H Mã | STT | Path | Method | Nhánh / Chức năng | B · Nhân viên | Q&A | Ghi chú
+0 | R2 | 1 | /api/users/{id} | GET | Người dùng | [DONE_GREEN]Done (An) · Q&A | [QA_PURPLE]QA-000000 (B) Đã gửi khách hàng | 
+1 | R3 | 2 | /api/admin/stats | GET | Quản trị | [DENIED_SLATE]Denied (An) 403 |  | 
+2 | R4 | 3 | /api/orders | GET | Đơn hàng | [DONE_GREEN]Done (An) |  | 
+3 | R5 | 4 | /api/orders | POST | Đơn hàng | [MISSING_RED]Missing |  | 
+4 | R6 | 5 | /api/orders/{id} | DELETE | Đơn hàng | [OOS_GRAY]OOS (An, đặt tay) |  | chỉ quản lý xóa được
+5 | K:GET /api/staff/only | +2 | /api/staff/only | GET | Người dùng | [DONE_GREEN]Done (An) |  | 
+## Tổng hợp (2) | Chênh lệch | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 22] | cao {} | sửa được {5=mark:A, 6=mark:B}
+H Mã | STT | Path | Method | Q&A | A · Quản lý | B · Nhân viên
+0 | R3 | 2 | /api/admin/stats | GET | [DONE_GREEN]QA-000000 (A) Đã trả lời | [DONE_GREEN]Done (An) | [DENIED_SLATE]Denied (An) 403
+1 | R4 | 3 | /api/orders | GET |  | [MISSING_RED]Missing | [DONE_GREEN]Done (An)
+2 | R5 | 4 | /api/orders | POST |  | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing
+3 | R6 | 5 | /api/orders/{id} | DELETE |  | [MISSING_RED]Missing | [OOS_GRAY]OOS (An, đặt tay)
+4 | K:GET /api/profile | +1 | /api/profile | GET |  | [DONE_GREEN]Done (An) | [MISSING_RED]Missing
+5 | K:GET /api/staff/only | +2 | /api/staff/only | GET |  | [MISSING_RED]Missing | [DONE_GREEN]Done (An)
+[Content_Types].xml 2XgJwKa41Z88a2C5
+_rels/.rels 8vOUihtvZh8qUWmo
+xl/_rels/workbook.xml.rels WGQGw-IsnTTbNSO5
+xl/charts/chart1.xml dbECbk7Kl1ilaMkA
+xl/drawings/_rels/drawing1.xml.rels Hdgk9r36AppyE79v
+xl/drawings/drawing1.xml UqCOEKNAM6LilZNs
+xl/workbook.xml 8rgeF3xiWU7kV8YZ
+xl/worksheets/_rels/sheet2.xml.rels MnfxfkODyfYOPJ16
+xl/worksheets/sheet1.xml mqzdYJsqCCmD1QvE
+xl/worksheets/sheet10.xml zdZI90zrQNECX3vf
+xl/worksheets/sheet11.xml G1fHkLWLr8G1GVDS
+xl/worksheets/sheet12.xml Si19FjUJWQHo_dS4
+xl/worksheets/sheet13.xml 1ZVVFxSwNl5-Qkfn
+xl/worksheets/sheet14.xml 2bP7YDU7WIO5AbyD
+xl/worksheets/sheet2.xml 6tMuzOtaHx06bXMa
+xl/worksheets/sheet3.xml FqyaRgBwAFrVtYrw
+xl/worksheets/sheet4.xml Sv9i4DIwSJuFY4Tu
+xl/worksheets/sheet5.xml UZhfDnFsfv4h5zFG
+xl/worksheets/sheet6.xml 2bP7YDU7WIO5AbyD
+xl/worksheets/sheet7.xml KfN9G4PXJ4kzUk4a
+xl/worksheets/sheet8.xml tGyF9l7tJjMU8B5P
+xl/worksheets/sheet9.xml rRlk8Vqa6c_yuooi
+######## chỉ tài khoản B
+## Tổng quan | Tổng quan | tiêu đề false | ẩn [] | rộng [46, 18, 18, 18, 18, 18, 18, 18] | cao {0=28} | sửa được {}
+H 
+0 | [TITLE]Báo cáo dự án Dự án
+1 | [HINT]Xuất lúc <lúc> · 1 tài khoản · danh sách: File chuẩn + API A bắt được mà file chuẩn không có · số liệu dưới đây là công thức, tự tính lại khi sửa sheet Tổng hợp
+2
+3 | [HEADER]Chỉ số | [HEADER]B · Nhân viên
+4 | [BOLD]API trong danh sách | =COUNTIF('Tổng hợp'!$B$2:$B$8,1) -> 5 DEFAULT
+5 | [BOLD]Done (gọi được) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$B$2:$B$8,1) -> 2 DEFAULT
+6 | [BOLD]Denied (bị chặn) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Denied*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+7 | [BOLD]Error (lỗi khác) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Error*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT
+8 | [BOLD]Missing (chưa gọi) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Missing*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+9 | [BOLD]Doing (đang test) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Doing*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT
+10 | [BOLD]OOS (ngoài phạm vi) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"OOS*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+11 | [BOLD]% phủ (Done / danh sách) | =IF(B5=0,0,B6/B5) -> 0.4 PERCENT
+12 | [BOLD]Chỉ tài khoản này gọi được | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$C$2:$C$8,1,'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+13 | [BOLD]Info | I:0
+14 | [BOLD]Q&A chờ trả lời | I:1
+15 | [BOLD]Q&A đã trả lời | I:0
+16
+17 | [HEADER]So sánh giữa các tài khoản (chỉ API trong danh sách)
+18 | [BOLD]Ít nhất 1 tài khoản gọi được (hợp) | =COUNTIFS('Tổng hợp'!$C$2:$C$8,">0",'Tổng hợp'!$B$2:$B$8,1) -> 3 DEFAULT
+19 | [BOLD]Mọi tài khoản đều gọi được (giao) | =COUNTIFS('Tổng hợp'!$C$2:$C$8,1,'Tổng hợp'!$B$2:$B$8,1) -> 2 DEFAULT
+20
+21 | [HEADER]Q&A theo tài khoản (API có Q&A)
+22 | [BOLD]API có Q&A ở B | I:1
+23
+24 | [HEADER]Theo người làm
+25 | [BOLD]Người làm | [BOLD]Tài khoản web | [BOLD]API đã test | [BOLD]Done | [BOLD]Denied | [BOLD]Error | [BOLD]Đặt tay | [BOLD]Q&A đã hỏi
+26 | An | A · Quản lý, B · Nhân viên | I:8 | I:6 | I:1 | I:1 | I:1 | I:2
+27 | Bình |  | I:0 | I:0 | I:0 | I:0 | I:0 | I:2
+C Kết quả theo tài khoản 'Tổng quan'!$B$4:$B$4 ['Tổng quan'!$A$6 = 'Tổng quan'!$B$6:$B$6, 'Tổng quan'!$A$7 = 'Tổng quan'!$B$7:$B$7, 'Tổng quan'!$A$8 = 'Tổng quan'!$B$8:$B$8, 'Tổng quan'!$A$9 = 'Tổng quan'!$B$9:$B$9] 3,3,11,22
+## Tổng hợp | Tổng hợp | tiêu đề true | ẩn [0, 1, 2] | rộng [6, 6, 6, 7, 9, 46, 30, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {7=mark:B, 13=note}
+H Mã | Trong danh sách | Số TK gọi được (số) | STT | Method | Path | Nhánh / Chức năng | B · Nhân viên | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | R2 | I:1 | I:1 | 1 | GET | /api/users/{id} | Người dùng | [DONE_GREEN]Done (An) · Q&A | 1/1 |  |  | [QA_PURPLE]QA-000000 (B) Đã gửi khách hàng |  |  | An | <lúc> | File chuẩn
+1 | R3 | I:1 | I:0 | 2 | GET | /api/admin/stats | Quản trị | [DENIED_SLATE]Denied (An) 403 | 0/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+2 | R4 | I:1 | I:1 | 3 | GET | /api/orders | Đơn hàng | [DONE_GREEN]Done (An) | 1/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+3 | R5 | I:1 | I:0 | 4 | POST | /api/orders | Đơn hàng | [MISSING_RED]Missing | 0/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+4 | R6 | I:1 | I:0 | 5 | DELETE | /api/orders/{id} | Đơn hàng | [OOS_GRAY]OOS (An, đặt tay) | 0/1 |  |  |  |  | chỉ quản lý xóa được | An | <lúc> | File chuẩn
+5 | K:GET /api/profile | I:0 | I:0 | +1 | GET | /api/profile | Người dùng | [MISSING_RED]Missing | 0/1 |  |  |  |  |  | An | <lúc> | Ngoài danh sách
+6 | K:GET /api/staff/only | I:0 | I:1 | +2 | GET | /api/staff/only | Người dùng | [DONE_GREEN]Done (An) | 1/1 |  |  |  |  |  | An | <lúc> | Chỉ B có
+## B · Nhân viên | Tài khoản | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {5=mark:B, 11=note}
+H Mã | STT | Method | Path | Nhánh / Chức năng | B · Nhân viên | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | R2 | 1 | GET | /api/users/{id} | Người dùng | [DONE_GREEN]Done (An) · Q&A | 1/1 |  |  | [QA_PURPLE]QA-000000 (B) Đã gửi khách hàng |  |  | An | <lúc> | File chuẩn
+1 | R3 | 2 | GET | /api/admin/stats | Quản trị | [DENIED_SLATE]Denied (An) 403 | 0/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+2 | R4 | 3 | GET | /api/orders | Đơn hàng | [DONE_GREEN]Done (An) | 1/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+3 | R5 | 4 | POST | /api/orders | Đơn hàng | [MISSING_RED]Missing | 0/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+4 | R6 | 5 | DELETE | /api/orders/{id} | Đơn hàng | [OOS_GRAY]OOS (An, đặt tay) | 0/1 |  |  |  |  | chỉ quản lý xóa được | An | <lúc> | File chuẩn
+5 | K:GET /api/staff/only | +2 | GET | /api/staff/only | Người dùng | [DONE_GREEN]Done (An) | 1/1 |  |  |  |  |  | An | <lúc> | Chỉ B có
+## Chênh lệch | Chênh lệch | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {5=mark:B, 11=note}
+H Mã | STT | Method | Path | Nhánh / Chức năng | B · Nhân viên | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | R3 | 2 | GET | /api/admin/stats | Quản trị | [DENIED_SLATE]Denied (An) 403 | 0/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+1 | R4 | 3 | GET | /api/orders | Đơn hàng | [DONE_GREEN]Done (An) | 1/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+2 | R5 | 4 | POST | /api/orders | Đơn hàng | [MISSING_RED]Missing | 0/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+3 | R6 | 5 | DELETE | /api/orders/{id} | Đơn hàng | [OOS_GRAY]OOS (An, đặt tay) | 0/1 |  |  |  |  | chỉ quản lý xóa được | An | <lúc> | File chuẩn
+4 | K:GET /api/profile | +1 | GET | /api/profile | Người dùng | [MISSING_RED]Missing | 0/1 |  |  |  |  |  | An | <lúc> | Ngoài danh sách
+5 | K:GET /api/staff/only | +2 | GET | /api/staff/only | Người dùng | [DONE_GREEN]Done (An) | 1/1 |  |  |  |  |  | An | <lúc> | Chỉ B có
+## Ngoài danh sách | Ngoài danh sách | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {5=mark:B, 11=note}
+H Mã | STT | Method | Path | Nhánh / Chức năng | B · Nhân viên | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | K:GET /api/profile | +1 | GET | /api/profile | Người dùng | [MISSING_RED]Missing | 0/1 |  |  |  |  |  | An | <lúc> | Ngoài danh sách
+1 | K:GET /api/staff/only | +2 | GET | /api/staff/only | Người dùng | [DONE_GREEN]Done (An) | 1/1 |  |  |  |  |  | An | <lúc> | Chỉ B có
+## Q&A | Q&A | tiêu đề true | ẩn [0] | rộng [6, 6, 11, 7, 16, 7, 8, 40, 26, 50, 11, 13, 11, 16, 50, 22, 22, 50, 22, 22, 22] | cao {} | sửa được {14=answer}
+H Mã | Câu | Mã Q&A | Loại | Tài khoản | STT | Method | Path | Nhánh | Câu hỏi | Mức độ | Cần ai trả lời | Hạn | Trạng thái | Khách hàng trả lời | Người trả lời | Ngày trả lời | Trao đổi | Người hỏi | Ngày hỏi | Tài khoản khác gọi được
+0 | qa-0000000004 | I:3 | QA-000000 | Q&A | B · Nhân viên | 1 | GET | /api/users/{id} | Người dùng | [WRAP]=1+1 có phải công thức không? | Trung bình | Khách hàng |  | [QA_PURPLE]Đã gửi khách hàng | [WRAP] |  |  | [WRAP] | Bình | <lúc> | A
+## Chi tiết Q&A | Chi tiết Q&A | tiêu đề false | ẩn [0] | rộng [4, 22, 141] | cao {0=26, 3=60} | sửa được {2=answer-detail}
+H 
+0 |  | [TITLE]Câu 3 · QA-000000 · B · Nhân viên · GET /api/users/{id} · Người dùng
+1 |  | [BOLD]Câu hỏi | [WRAP]=1+1 có phải công thức không?
+2 |  | [BOLD]Chi tiết | Mức độ: Trung bình · Cần ai trả lời: Khách hàng · Trạng thái: Đã gửi khách hàng · Người hỏi: Bình (<lúc>)
+3 | qa-0000000004 | [QA_PURPLE]Khách hàng trả lời | [WRAP]
+4
+## Info | Info | tiêu đề true | ẩn [0] | rộng [6, 6, 11, 7, 16, 7, 8, 40, 26, 50, 11, 13, 11, 16, 50, 22, 22, 50, 22, 22, 22] | cao {} | sửa được {14=answer}
+H Mã | Câu | Mã Q&A | Loại | Tài khoản | STT | Method | Path | Nhánh | Ghi chú | Mức độ | Cần ai trả lời | Hạn | Trạng thái | Khách hàng trả lời | Người trả lời | Ngày trả lời | Trao đổi | Người hỏi | Ngày hỏi | Tài khoản khác gọi được
+## Phân quyền | Phân quyền | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 40] | cao {} | sửa được {}
+H Mã | STT | Method | Path | Nhánh | B · Nhân viên | Kết luận
+## Nhật ký thay đổi | Nhật ký thay đổi | tiêu đề true | ẩn [] | rộng [19, 16, 10, 36, 80] | cao {} | sửa được {}
+H Lúc | Ai | Loại | Mục | Chi tiết
+## Còn thiếu của B | Lọc | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22] | cao {} | sửa được {5=mark:B}
+H Mã | STT | Path | Method | Q&A | B · Nhân viên
+0 | R5 | 4 | /api/orders | POST |  | [MISSING_RED]Missing
+1 | K:GET /api/profile | +1 | /api/profile | GET |  | [MISSING_RED]Missing
+## Ghi tay | Trống | tiêu đề false | ẩn [] | rộng [20] | cao {} | sửa được {}
+H 
+## Chỉ B | Tài khoản | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 30, 36] | cao {} | sửa được {5=mark:B, 7=note}
+H Mã | STT | Path | Method | Nhánh / Chức năng | B · Nhân viên | Q&A | Ghi chú
+0 | R2 | 1 | /api/users/{id} | GET | Người dùng | [DONE_GREEN]Done (An) · Q&A | [QA_PURPLE]QA-000000 (B) Đã gửi khách hàng | 
+1 | R3 | 2 | /api/admin/stats | GET | Quản trị | [DENIED_SLATE]Denied (An) 403 |  | 
+2 | R4 | 3 | /api/orders | GET | Đơn hàng | [DONE_GREEN]Done (An) |  | 
+3 | R5 | 4 | /api/orders | POST | Đơn hàng | [MISSING_RED]Missing |  | 
+4 | R6 | 5 | /api/orders/{id} | DELETE | Đơn hàng | [OOS_GRAY]OOS (An, đặt tay) |  | chỉ quản lý xóa được
+5 | K:GET /api/staff/only | +2 | /api/staff/only | GET | Người dùng | [DONE_GREEN]Done (An) |  | 
+## Tổng hợp (2) | Chênh lệch | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {5=mark:B, 11=note}
+H Mã | STT | Method | Path | Nhánh / Chức năng | B · Nhân viên | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | R3 | 2 | GET | /api/admin/stats | Quản trị | [DENIED_SLATE]Denied (An) 403 | 0/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+1 | R4 | 3 | GET | /api/orders | Đơn hàng | [DONE_GREEN]Done (An) | 1/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+2 | R5 | 4 | POST | /api/orders | Đơn hàng | [MISSING_RED]Missing | 0/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+3 | R6 | 5 | DELETE | /api/orders/{id} | Đơn hàng | [OOS_GRAY]OOS (An, đặt tay) | 0/1 |  |  |  |  | chỉ quản lý xóa được | An | <lúc> | File chuẩn
+4 | K:GET /api/profile | +1 | GET | /api/profile | Người dùng | [MISSING_RED]Missing | 0/1 |  |  |  |  |  | An | <lúc> | Ngoài danh sách
+5 | K:GET /api/staff/only | +2 | GET | /api/staff/only | Người dùng | [DONE_GREEN]Done (An) | 1/1 |  |  |  |  |  | An | <lúc> | Chỉ B có
+[Content_Types].xml zepdIlmMsw0fd78Q
+_rels/.rels 8vOUihtvZh8qUWmo
+xl/_rels/workbook.xml.rels WGQGw-IsnTTbNSO5
+xl/charts/chart1.xml 7PToNwX4ILAWlWvh
+xl/drawings/_rels/drawing1.xml.rels Hdgk9r36AppyE79v
+xl/drawings/drawing1.xml N8r5rD_5SppRg6RV
+xl/workbook.xml yCZZjYRArnEQnQfd
+xl/worksheets/_rels/sheet1.xml.rels MnfxfkODyfYOPJ16
+xl/worksheets/sheet1.xml vDJABbnks8qg7AzJ
+xl/worksheets/sheet10.xml iX6uAuaCec_L8jT9
+xl/worksheets/sheet11.xml qZYAySLyCAvhGqCi
+xl/worksheets/sheet12.xml Si19FjUJWQHo_dS4
+xl/worksheets/sheet13.xml 1ZVVFxSwNl5-Qkfn
+xl/worksheets/sheet14.xml 7OeHRDGqEaNFatk-
+xl/worksheets/sheet2.xml Lx4-m9NLG7ZXsYNt
+xl/worksheets/sheet3.xml BleO8N3p552wAanT
+xl/worksheets/sheet4.xml 7OeHRDGqEaNFatk-
+xl/worksheets/sheet5.xml oyRSgta-IPESi42N
+xl/worksheets/sheet6.xml sQ3zoHOByoM5lqBD
+xl/worksheets/sheet7.xml eHo0iko1IlBS5VGW
+xl/worksheets/sheet8.xml q3NPyS1Ru_o0wCNB
+xl/worksheets/sheet9.xml KEDPU1gSE4YXzcmR
+######## Google Sheet
+## Tổng quan | Tổng quan | tiêu đề false | ẩn [] | rộng [46, 18, 18, 18, 18, 18, 18, 18] | cao {0=28} | sửa được {}
+H 
+0 | [TITLE]Báo cáo dự án Cửa hàng ABC
+1 | [HINT]Xuất lúc <lúc> · 2 tài khoản · danh sách: File chuẩn + API A bắt được mà file chuẩn không có · số liệu dưới đây là công thức, tự tính lại khi sửa sheet Tổng hợp
+2
+3 | [HEADER]Chỉ số | [HEADER]A · Quản lý | [HEADER]B · Nhân viên
+4 | [BOLD]API trong danh sách | =COUNTIF('Tổng hợp'!$B$2:$B$8,1) -> 5 DEFAULT | =COUNTIF('Tổng hợp'!$B$2:$B$8,1) -> 5 DEFAULT
+5 | [BOLD]Done (gọi được) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$B$2:$B$8,1) -> 2 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$B$2:$B$8,1) -> 2 DEFAULT
+6 | [BOLD]Denied (bị chặn) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Denied*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Denied*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+7 | [BOLD]Error (lỗi khác) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Error*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Error*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT
+8 | [BOLD]Missing (chưa gọi) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Missing*",'Tổng hợp'!$B$2:$B$8,1) -> 2 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Missing*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+9 | [BOLD]Doing (đang test) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Doing*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Doing*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT
+10 | [BOLD]OOS (ngoài phạm vi) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"OOS*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"OOS*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+11 | [BOLD]% phủ (Done / danh sách) | =IF(B5=0,0,B6/B5) -> 0.4 PERCENT | =IF(C5=0,0,C6/C5) -> 0.4 PERCENT
+12 | [BOLD]Chỉ tài khoản này gọi được | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$C$2:$C$8,1,'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$C$2:$C$8,1,'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+13 | [BOLD]Info | I:1 | I:0
+14 | [BOLD]Q&A chờ trả lời | I:1 | I:1
+15 | [BOLD]Q&A đã trả lời | I:1 | I:0
+16
+17 | [HEADER]So sánh giữa các tài khoản (chỉ API trong danh sách)
+18 | [BOLD]Ít nhất 1 tài khoản gọi được (hợp) | =COUNTIFS('Tổng hợp'!$C$2:$C$8,">0",'Tổng hợp'!$B$2:$B$8,1) -> 3 DEFAULT
+19 | [BOLD]Mọi tài khoản đều gọi được (giao) | =COUNTIFS('Tổng hợp'!$C$2:$C$8,2,'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+20 | [BOLD]A và B đều gọi được | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+21 | [BOLD]Chỉ A (B không) | =COUNTIFS('Tổng hợp'!$H$2:$H$8,"Done*",'Tổng hợp'!$I$2:$I$8,"<>Done*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+22 | [BOLD]Chỉ B (A không) | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$H$2:$H$8,"<>Done*",'Tổng hợp'!$B$2:$B$8,1) -> 1 DEFAULT
+23 | [CONFLICT_ORANGE]B gọi được nhưng A bị chặn (cần xem) | =COUNTIFS('Tổng hợp'!$I$2:$I$8,"Done*",'Tổng hợp'!$H$2:$H$8,"Denied*",'Tổng hợp'!$B$2:$B$8,1) -> 0 DEFAULT
+24
+25 | [HEADER]Q&A theo tài khoản (API có Q&A)
+26 | [BOLD]API có Q&A ở A | I:2
+27 | [BOLD]API có Q&A ở B | I:1
+28 | [BOLD]API có Q&A ở mọi tài khoản | I:1
+29
+30 | [HEADER]Theo người làm
+31 | [BOLD]Người làm | [BOLD]Tài khoản web | [BOLD]API đã test | [BOLD]Done | [BOLD]Denied | [BOLD]Error | [BOLD]Đặt tay | [BOLD]Q&A đã hỏi
+32 | An | A · Quản lý, B · Nhân viên | I:8 | I:6 | I:1 | I:1 | I:1 | I:2
+33 | Bình |  | I:0 | I:0 | I:0 | I:0 | I:0 | I:2
+C Kết quả theo tài khoản 'Tổng quan'!$B$4:$C$4 ['Tổng quan'!$A$6 = 'Tổng quan'!$B$6:$C$6, 'Tổng quan'!$A$7 = 'Tổng quan'!$B$7:$C$7, 'Tổng quan'!$A$8 = 'Tổng quan'!$B$8:$C$8, 'Tổng quan'!$A$9 = 'Tổng quan'!$B$9:$C$9] 4,3,12,22
+## Tổng hợp | Tổng hợp | tiêu đề true | ẩn [0, 1, 2] | rộng [6, 6, 6, 7, 9, 46, 30, 22, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {7=mark:A, 8=mark:B, 14=note}
+H Mã | Trong danh sách | Số TK gọi được (số) | STT | Method | Path | Nhánh / Chức năng | A · Quản lý | B · Nhân viên | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | R2 | I:1 | I:2 | 1 | GET | /api/users/{id} | Người dùng | [DONE_GREEN]Done (An) · Q&A | [DONE_GREEN]Done (An) · Q&A | 2/2 |  |  | [QA_PURPLE]QA-000000 (A) Mới; QA-000000 (B) Đã gửi khách hàng |  |  | An | <lúc> | File chuẩn
+1 | R3 | I:1 | I:1 | 2 | GET | /api/admin/stats | Quản trị | [DONE_GREEN]Done (An) | [DENIED_SLATE]Denied (An) 403 | 1/2 |  |  | [DONE_GREEN]QA-000000 (A) Đã trả lời |  |  | An | <lúc> | File chuẩn
+2 | R4 | I:1 | I:1 | 3 | GET | /api/orders | Đơn hàng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) | 1/2 |  |  |  |  |  | An | <lúc> | File chuẩn
+3 | R5 | I:1 | I:0 | 4 | POST | /api/orders | Đơn hàng | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing | 0/2 |  | [ERROR_RED]Lộ thông tin · Cao · Nghi ngờ [A] |  | [INFO_YELLOW]IN-IN0000 (A) Mới |  | An | <lúc> | File chuẩn
+4 | R6 | I:1 | I:0 | 5 | DELETE | /api/orders/{id} | Đơn hàng | [MISSING_RED]Missing | [OOS_GRAY]OOS (An, đặt tay) | 0/2 |  |  |  |  | chỉ quản lý xóa được | An | <lúc> | File chuẩn
+5 | K:GET /api/profile | I:0 | I:1 | +1 | GET | /api/profile | Người dùng | [DONE_GREEN]Done (An) | [MISSING_RED]Missing | 1/2 |  |  |  |  |  | An | <lúc> | Ngoài danh sách
+6 | K:GET /api/staff/only | I:0 | I:1 | +2 | GET | /api/staff/only | Người dùng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) | 1/2 |  |  |  |  |  | An | <lúc> | Chỉ B có
+## A · Quản lý | Tài khoản | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {5=mark:A, 11=note}
+H Mã | STT | Method | Path | Nhánh / Chức năng | A · Quản lý | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | R2 | 1 | GET | /api/users/{id} | Người dùng | [DONE_GREEN]Done (An) · Q&A | 1/1 |  |  | [QA_PURPLE]QA-000000 (A) Mới |  |  | An | <lúc> | File chuẩn
+1 | R3 | 2 | GET | /api/admin/stats | Quản trị | [DONE_GREEN]Done (An) | 1/1 |  |  | [DONE_GREEN]QA-000000 (A) Đã trả lời |  |  | An | <lúc> | File chuẩn
+2 | R4 | 3 | GET | /api/orders | Đơn hàng | [MISSING_RED]Missing | 0/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+3 | R5 | 4 | POST | /api/orders | Đơn hàng | [ERROR_RED]Error (An) 500 · Info | 0/1 |  | [ERROR_RED]Lộ thông tin · Cao · Nghi ngờ [A] |  | [INFO_YELLOW]IN-IN0000 (A) Mới |  | An | <lúc> | File chuẩn
+4 | R6 | 5 | DELETE | /api/orders/{id} | Đơn hàng | [MISSING_RED]Missing | 0/1 |  |  |  |  | chỉ quản lý xóa được | An | <lúc> | File chuẩn
+5 | K:GET /api/profile | +1 | GET | /api/profile | Người dùng | [DONE_GREEN]Done (An) | 1/1 |  |  |  |  |  | An | <lúc> | Ngoài danh sách
+## B · Nhân viên | Tài khoản | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {5=mark:B, 11=note}
+H Mã | STT | Method | Path | Nhánh / Chức năng | B · Nhân viên | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | R2 | 1 | GET | /api/users/{id} | Người dùng | [DONE_GREEN]Done (An) · Q&A | 1/1 |  |  | [QA_PURPLE]QA-000000 (B) Đã gửi khách hàng |  |  | An | <lúc> | File chuẩn
+1 | R3 | 2 | GET | /api/admin/stats | Quản trị | [DENIED_SLATE]Denied (An) 403 | 0/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+2 | R4 | 3 | GET | /api/orders | Đơn hàng | [DONE_GREEN]Done (An) | 1/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+3 | R5 | 4 | POST | /api/orders | Đơn hàng | [MISSING_RED]Missing | 0/1 |  |  |  |  |  | An | <lúc> | File chuẩn
+4 | R6 | 5 | DELETE | /api/orders/{id} | Đơn hàng | [OOS_GRAY]OOS (An, đặt tay) | 0/1 |  |  |  |  | chỉ quản lý xóa được | An | <lúc> | File chuẩn
+5 | K:GET /api/staff/only | +2 | GET | /api/staff/only | Người dùng | [DONE_GREEN]Done (An) | 1/1 |  |  |  |  |  | An | <lúc> | Chỉ B có
+## Chênh lệch | Chênh lệch | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {5=mark:A, 6=mark:B, 12=note}
+H Mã | STT | Method | Path | Nhánh / Chức năng | A · Quản lý | B · Nhân viên | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | R3 | 2 | GET | /api/admin/stats | Quản trị | [DONE_GREEN]Done (An) | [DENIED_SLATE]Denied (An) 403 | 1/2 |  |  | [DONE_GREEN]QA-000000 (A) Đã trả lời |  |  | An | <lúc> | File chuẩn
+1 | R4 | 3 | GET | /api/orders | Đơn hàng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) | 1/2 |  |  |  |  |  | An | <lúc> | File chuẩn
+2 | R5 | 4 | POST | /api/orders | Đơn hàng | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing | 0/2 |  | [ERROR_RED]Lộ thông tin · Cao · Nghi ngờ [A] |  | [INFO_YELLOW]IN-IN0000 (A) Mới |  | An | <lúc> | File chuẩn
+3 | R6 | 5 | DELETE | /api/orders/{id} | Đơn hàng | [MISSING_RED]Missing | [OOS_GRAY]OOS (An, đặt tay) | 0/2 |  |  |  |  | chỉ quản lý xóa được | An | <lúc> | File chuẩn
+4 | K:GET /api/profile | +1 | GET | /api/profile | Người dùng | [DONE_GREEN]Done (An) | [MISSING_RED]Missing | 1/2 |  |  |  |  |  | An | <lúc> | Ngoài danh sách
+5 | K:GET /api/staff/only | +2 | GET | /api/staff/only | Người dùng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) | 1/2 |  |  |  |  |  | An | <lúc> | Chỉ B có
+## Ngoài danh sách | Ngoài danh sách | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {5=mark:A, 6=mark:B, 12=note}
+H Mã | STT | Method | Path | Nhánh / Chức năng | A · Quản lý | B · Nhân viên | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | K:GET /api/profile | +1 | GET | /api/profile | Người dùng | [DONE_GREEN]Done (An) | [MISSING_RED]Missing | 1/2 |  |  |  |  |  | An | <lúc> | Ngoài danh sách
+1 | K:GET /api/staff/only | +2 | GET | /api/staff/only | Người dùng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) | 1/2 |  |  |  |  |  | An | <lúc> | Chỉ B có
+## Q&A | Q&A | tiêu đề true | ẩn [0] | rộng [6, 6, 11, 7, 16, 7, 8, 40, 26, 50, 11, 13, 11, 16, 47, 47, 50, 22, 22, 50, 22, 22, 22] | cao {} | sửa được {16=answer}
+H Mã | Câu | Mã Q&A | Loại | Tài khoản | STT | Method | Path | Nhánh | Câu hỏi | Mức độ | Cần ai trả lời | Hạn | Trạng thái | Ảnh 1 | Ảnh 2 | Khách hàng trả lời | Người trả lời | Ngày trả lời | Trao đổi | Người hỏi | Ngày hỏi | Tài khoản khác gọi được
+0 | qa-0000000001 | I:1 | QA-000000 | Q&A | A · Quản lý | 1 | GET | /api/users/{id} | Người dùng | [WRAP]User thường xem được user khác?\nCó đúng thiết kế không? | Cao | Khách hàng | 2026-06-01 | [QA_PURPLE]Mới | =HYPERLINK("https://drive.test/qa-0000000001","Bước 1: Đăng nhập bằng B - Tài khoản staff") -> Bước 1: Đăng nhập bằng B - Tài khoản staff LINK | =HYPERLINK("https://drive.test/qa-0000000001","Kết quả thực tế: Thấy dữ liệu user 15") -> Kết quả thực tế: Thấy dữ liệu user 15 LINK | [WRAP] |  |  | [WRAP][<lúc>] An: nội bộ: xem lại với Bình\n[<lúc>] Khách (KH): đang kiểm tra | An | <lúc> | B
+1 | qa-0000000002 | I:2 | QA-000000 | Q&A | A · Quản lý | 2 | GET | /api/admin/stats | Quản trị | [WRAP]Số liệu "thống kê" lấy ở đâu <web> & app? | Thấp | Dev |  | [DONE_GREEN]Đã trả lời |  |  | [WRAP]Lấy từ kho dữ liệu | Chị Hoa | <lúc> | [WRAP] | Bình | <lúc> | 
+2 | qa-0000000004 | I:3 | QA-000000 | Q&A | B · Nhân viên | 1 | GET | /api/users/{id} | Người dùng | [WRAP]=1+1 có phải công thức không? | Trung bình | Khách hàng |  | [QA_PURPLE]Đã gửi khách hàng |  |  | [WRAP] |  |  | [WRAP] | Bình | <lúc> | A
+## Chi tiết Q&A | Chi tiết Q&A | tiêu đề false | ẩn [0] | rộng [4, 22, 95] | cao {0=26, 5=60, 8=26, 11=60, 13=26, 16=60, 18=26, 21=60} | sửa được {2=answer-detail}
+H 
+0 |  | [TITLE]Câu 1 · QA-000000 · A · Quản lý · GET /api/users/{id} · Người dùng
+1 |  | [BOLD]Câu hỏi | [WRAP]User thường xem được user khác?\nCó đúng thiết kế không?
+2 |  | [BOLD]Chi tiết | Mức độ: Cao · Cần ai trả lời: Khách hàng · Hạn: 2026-06-01 · Trạng thái: Mới · Người hỏi: An (<lúc>)
+3 |  | [BOLD]Bước 1: Đăng nhập bằng B | =HYPERLINK("https://drive.test/qa-0000000001","Tài khoản staff") -> Tài khoản staff LINK
+4 |  | [BOLD]Kết quả thực tế: Thấy dữ liệu user 15 | =HYPERLINK("https://drive.test/qa-0000000001","Xem ảnh") ->  LINK
+5 | qa-0000000001 | [QA_PURPLE]Khách hàng trả lời | [WRAP]
+6 |  | [BOLD]Trao đổi | [WRAP][<lúc>] An: nội bộ: xem lại với Bình\n[<lúc>] Khách (KH): đang kiểm tra
+7
+8 |  | [TITLE]Câu 2 · QA-000000 · A · Quản lý · GET /api/admin/stats · Quản trị
+9 |  | [BOLD]Câu hỏi | [WRAP]Số liệu "thống kê" lấy ở đâu <web> & app?
+10 |  | [BOLD]Chi tiết | Mức độ: Thấp · Cần ai trả lời: Dev · Trạng thái: Đã trả lời · Người hỏi: Bình (<lúc>)
+11 | qa-0000000002 | [QA_PURPLE]Khách hàng trả lời | [WRAP]Lấy từ kho dữ liệu
+12
+13 |  | [TITLE]Ghi chú · IN-IN0000 · A · Quản lý · POST /api/orders · Đơn hàng
+14 |  | [BOLD]Ghi chú | [WRAP]Trả 500 khi giỏ trống
+15 |  | [BOLD]Chi tiết | Mức độ: Trung bình · Cần ai trả lời: PIC · Trạng thái: Mới · Người hỏi: An (<lúc>)
+16 | in-0000000003 | [QA_PURPLE]Khách hàng trả lời | [WRAP]
+17
+18 |  | [TITLE]Câu 3 · QA-000000 · B · Nhân viên · GET /api/users/{id} · Người dùng
+19 |  | [BOLD]Câu hỏi | [WRAP]=1+1 có phải công thức không?
+20 |  | [BOLD]Chi tiết | Mức độ: Trung bình · Cần ai trả lời: Khách hàng · Trạng thái: Đã gửi khách hàng · Người hỏi: Bình (<lúc>)
+21 | qa-0000000004 | [QA_PURPLE]Khách hàng trả lời | [WRAP]
+22
+## Info | Info | tiêu đề true | ẩn [0] | rộng [6, 6, 11, 7, 16, 7, 8, 40, 26, 50, 11, 13, 11, 16, 50, 22, 22, 50, 22, 22, 22] | cao {} | sửa được {14=answer}
+H Mã | Câu | Mã Q&A | Loại | Tài khoản | STT | Method | Path | Nhánh | Ghi chú | Mức độ | Cần ai trả lời | Hạn | Trạng thái | Khách hàng trả lời | Người trả lời | Ngày trả lời | Trao đổi | Người hỏi | Ngày hỏi | Tài khoản khác gọi được
+0 | in-0000000003 |  | IN-IN0000 | Info | A · Quản lý | 4 | POST | /api/orders | Đơn hàng | [WRAP]Trả 500 khi giỏ trống | Trung bình | PIC |  | [QA_PURPLE]Mới | [WRAP] |  |  | [WRAP] | An | <lúc> | 
+## Phân quyền | Phân quyền | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 22, 40] | cao {} | sửa được {}
+H Mã | STT | Method | Path | Nhánh | A · Quản lý | B · Nhân viên | Kết luận
+## Nhật ký thay đổi | Nhật ký thay đổi | tiêu đề true | ẩn [] | rộng [19, 16, 10, 36, 80] | cao {} | sửa được {}
+H Lúc | Ai | Loại | Mục | Chi tiết
+0 | <lúc> | An | mark | x|B | OOS
+## Còn thiếu của B | Lọc | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 22] | cao {} | sửa được {5=mark:A, 6=mark:B}
+H Mã | STT | Path | Method | Q&A | A · Quản lý | B · Nhân viên
+0 | R5 | 4 | /api/orders | POST |  | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing
+1 | K:GET /api/profile | +1 | /api/profile | GET |  | [DONE_GREEN]Done (An) | [MISSING_RED]Missing
+## Ghi tay | Trống | tiêu đề false | ẩn [] | rộng [20] | cao {} | sửa được {}
+H 
+## Chỉ B | Tài khoản | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 30, 36] | cao {} | sửa được {5=mark:B, 7=note}
+H Mã | STT | Path | Method | Nhánh / Chức năng | B · Nhân viên | Q&A | Ghi chú
+0 | R2 | 1 | /api/users/{id} | GET | Người dùng | [DONE_GREEN]Done (An) · Q&A | [QA_PURPLE]QA-000000 (B) Đã gửi khách hàng | 
+1 | R3 | 2 | /api/admin/stats | GET | Quản trị | [DENIED_SLATE]Denied (An) 403 |  | 
+2 | R4 | 3 | /api/orders | GET | Đơn hàng | [DONE_GREEN]Done (An) |  | 
+3 | R5 | 4 | /api/orders | POST | Đơn hàng | [MISSING_RED]Missing |  | 
+4 | R6 | 5 | /api/orders/{id} | DELETE | Đơn hàng | [OOS_GRAY]OOS (An, đặt tay) |  | chỉ quản lý xóa được
+5 | K:GET /api/staff/only | +2 | /api/staff/only | GET | Người dùng | [DONE_GREEN]Done (An) |  | 
+## Tổng hợp (2) | Chênh lệch | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 22, 12, 34, 30, 30, 30, 36, 14, 17, 20] | cao {} | sửa được {5=mark:A, 6=mark:B, 12=note}
+H Mã | STT | Method | Path | Nhánh / Chức năng | A · Quản lý | B · Nhân viên | Số tài khoản gọi được | Kết luận phân quyền | Lỗi đã đánh dấu | Q&A | Info | Ghi chú | Người test | Ngày test | Nguồn
+0 | R3 | 2 | GET | /api/admin/stats | Quản trị | [DONE_GREEN]Done (An) | [DENIED_SLATE]Denied (An) 403 | 1/2 |  |  | [DONE_GREEN]QA-000000 (A) Đã trả lời |  |  | An | <lúc> | File chuẩn
+1 | R4 | 3 | GET | /api/orders | Đơn hàng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) | 1/2 |  |  |  |  |  | An | <lúc> | File chuẩn
+2 | R5 | 4 | POST | /api/orders | Đơn hàng | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing | 0/2 |  | [ERROR_RED]Lộ thông tin · Cao · Nghi ngờ [A] |  | [INFO_YELLOW]IN-IN0000 (A) Mới |  | An | <lúc> | File chuẩn
+3 | R6 | 5 | DELETE | /api/orders/{id} | Đơn hàng | [MISSING_RED]Missing | [OOS_GRAY]OOS (An, đặt tay) | 0/2 |  |  |  |  | chỉ quản lý xóa được | An | <lúc> | File chuẩn
+4 | K:GET /api/profile | +1 | GET | /api/profile | Người dùng | [DONE_GREEN]Done (An) | [MISSING_RED]Missing | 1/2 |  |  |  |  |  | An | <lúc> | Ngoài danh sách
+5 | K:GET /api/staff/only | +2 | GET | /api/staff/only | Người dùng | [MISSING_RED]Missing | [DONE_GREEN]Done (An) | 1/2 |  |  |  |  |  | An | <lúc> | Chỉ B có
+[Content_Types].xml HT_NB0dJm1h3oaZl
+_rels/.rels 8vOUihtvZh8qUWmo
+xl/_rels/workbook.xml.rels -iqFCewmPusUNAsy
+xl/charts/chart1.xml dbECbk7Kl1ilaMkA
+xl/drawings/_rels/drawing1.xml.rels Hdgk9r36AppyE79v
+xl/drawings/drawing1.xml UqCOEKNAM6LilZNs
+xl/workbook.xml hHJ8HElt_qQ_IUeO
+xl/worksheets/_rels/sheet1.xml.rels MnfxfkODyfYOPJ16
+xl/worksheets/sheet1.xml 6tMuzOtaHx06bXMa
+xl/worksheets/sheet10.xml zdZI90zrQNECX3vf
+xl/worksheets/sheet11.xml MkpL8_cWqP8jCV4Y
+xl/worksheets/sheet12.xml G1fHkLWLr8G1GVDS
+xl/worksheets/sheet13.xml Si19FjUJWQHo_dS4
+xl/worksheets/sheet14.xml 1ZVVFxSwNl5-Qkfn
+xl/worksheets/sheet15.xml 8BnQZaY6U1AA1sOf
+xl/worksheets/sheet2.xml CZNLV18VXU84U6c1
+xl/worksheets/sheet3.xml EQA_TM3PtxlA7YJ5
+xl/worksheets/sheet4.xml BleO8N3p552wAanT
+xl/worksheets/sheet5.xml 8BnQZaY6U1AA1sOf
+xl/worksheets/sheet6.xml tClWj8CLGkdN92x1
+xl/worksheets/sheet7.xml t-o0EncEgVedobw4
+xl/worksheets/sheet8.xml W3BRFetaEcHz1IUc
+xl/worksheets/sheet9.xml cfjIDEwPYq1efpCP

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -18,6 +19,7 @@ import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
 import themythofcrawl.excel.TargetEntry;
 import themythofcrawl.excel.TargetList;
+import themythofcrawl.export.Labels;
 import themythofcrawl.model.Blob;
 import themythofcrawl.model.QaItem;
 import themythofcrawl.store.FileStorage;
@@ -172,11 +174,19 @@ public final class ProjectData {
          * "Done (khách hàng)", "Missing". Always starts with the status word (Excel COUNTIFS count it).
          */
         public String text(String letter) {
+            return text(Labels.VI, false);
+        }
+
+        /** @param plain only the result, without who found it and what is still open about it */
+        public String text(Labels l, boolean plain) {
+            if (plain) {
+                return status.word + (http != null && !manual && (status == AccStatus.DENIED || status == AccStatus.ERROR) ? " " + http : "");
+            }
             StringBuilder sb = new StringBuilder();
             if (manual) {
                 String via = manualVia == null ? "" : manualVia;
-                String who = via.startsWith("Khách hàng") ? "khách hàng"
-                        : (by.isEmpty() ? "" : by + ", ") + (via.equals("Google Sheet") ? "trên Google Sheet" : "đặt tay");
+                String who = via.startsWith("Khách hàng") ? l.t("cell.client")
+                        : (by.isEmpty() ? "" : by + ", ") + l.t(via.equals("Google Sheet") ? "cell.sheet" : "cell.hand");
                 sb.append(status.word).append(" (").append(who).append(')');
             } else if (status == AccStatus.MISSING) {
                 sb.append(status.word);
@@ -208,18 +218,18 @@ public final class ProjectData {
                         }
                     });
                     if (!other.isEmpty()) {
-                        sb.append(" · Xung đột: ").append(String.join(" · ", other));
+                        sb.append(" · ").append(l.t("cell.conflict")).append(": ").append(String.join(" · ", other));
                     }
                 }
                 if (!doingBy.isEmpty()) {
-                    sb.append(" · đang làm: ").append(doingBy);
+                    sb.append(" · ").append(l.t("cell.doing")).append(": ").append(doingBy);
                 }
             }
             if (info) {
-                sb.append(" · Info");
+                sb.append(" · ").append(l.t("cell.info"));
             }
             if (qaOpen) {
-                sb.append(" · Q&A");
+                sb.append(" · ").append(l.t("cell.qa"));
             }
             return sb.toString();
         }
@@ -301,7 +311,11 @@ public final class ProjectData {
         }
 
         public String sourceLabel() {
-            return source == Source.ONLY ? "Chỉ " + onlyLetters() + " có" : source.label;
+            return sourceLabel(Labels.VI);
+        }
+
+        public String sourceLabel(Labels l) {
+            return source == Source.ONLY ? l.t("row.only", onlyLetters()) : l.of(source);
         }
 
         public String tester() {
@@ -426,7 +440,64 @@ public final class ProjectData {
         return rows.stream().filter(r -> !r.excluded).toList();
     }
 
+    /** V_16.18: the questions as the file has them, by row; null = as they are. */
+    private Map<String, List<QaRef>> told;
+    private List<QaRef> toldAll;
+
+    /** The questions of a row, see {@link #shown}. */
+    public List<QaRef> qaOf(Row r) {
+        return told == null ? r.qa : told.getOrDefault(r.id, List.of());
+    }
+
+    /**
+     * V_16.18: the project as one file shows it: some APIs and questions left out ({@code dropped}: their codes), the words of others changed.
+     * A question stays when only its API is left out, and still knows which API it is about. Nothing of the project itself is changed.
+     */
+    public ProjectData shown(Set<String> dropped, java.util.function.UnaryOperator<QaItem> as) {
+        ProjectData d = new ProjectData(cfg, accounts, rows.stream().filter(r -> !dropped.contains(r.id)).toList(), locals, conflicts);
+        byId.forEach(d.byId::putIfAbsent);
+        d.localCells.addAll(localCells);
+        d.numbers = numbers;
+        d.hasList = hasList;
+        d.list = list;
+        d.inList = inList;
+        d.told = new LinkedHashMap<>();
+        d.toldAll = new ArrayList<>();
+        for (QaRef q : allQa()) {
+            if (!dropped.contains(q.item().id())) {
+                QaRef n = new QaRef(q.rowId(), q.letter(), q.member(), as.apply(q.item()), q.images(), q.local(), q.gid(), q.raw());
+                d.toldAll.add(n);
+                d.told.computeIfAbsent(q.rowId(), k -> new ArrayList<>()).add(n);
+            }
+        }
+        return d;
+    }
+
+    /** "Cần xem: B gọi được, A bị chặn", "" = nothing odd. */
+    public String bac(Row r, Labels l) {
+        return bac(r, accounts, l, new HashSet<>());
+    }
+
+    /** @param look gets the accounts that reach what a higher one is blocked from */
+    private static String bac(Row r, List<ProjectConfig.Account> accounts, Labels l, Set<String> look) {
+        List<String> notes = new ArrayList<>();
+        for (int i = 0; i < accounts.size(); i++) {
+            Cell hi = r.cells.get(accounts.get(i).letter());
+            for (int j = i + 1; hi != null && hi.status == AccStatus.DENIED && j < accounts.size(); j++) {
+                Cell lo = r.cells.get(accounts.get(j).letter());
+                if (lo != null && lo.status == AccStatus.DONE) {
+                    notes.add(l.t("bac.one", accounts.get(j).letter(), accounts.get(i).letter()));
+                    look.add(accounts.get(j).letter());
+                }
+            }
+        }
+        return notes.isEmpty() ? "" : l.t("bac.check", String.join("; ", notes));
+    }
+
     public List<QaRef> allQa() {
+        if (toldAll != null) {
+            return toldAll;
+        }
         List<QaRef> out = new ArrayList<>();
         for (Row r : rows) {
             out.addAll(r.qa);
@@ -1116,21 +1187,7 @@ public final class ProjectData {
         }
         // BAC hint: a lower account reaches what a higher one is blocked from
         for (Row r : rows.values()) {
-            List<String> notes = new ArrayList<>();
-            for (int i = 0; i < accounts.size(); i++) {
-                Cell hi = r.cells.get(accounts.get(i).letter());
-                if (hi == null || hi.status != AccStatus.DENIED) {
-                    continue;
-                }
-                for (int j = i + 1; j < accounts.size(); j++) {
-                    Cell lo = r.cells.get(accounts.get(j).letter());
-                    if (lo != null && lo.status == AccStatus.DONE) {
-                        notes.add(accounts.get(j).letter() + " gọi được, " + accounts.get(i).letter() + " bị chặn");
-                        r.look.add(accounts.get(j).letter());
-                    }
-                }
-            }
-            r.bac = notes.isEmpty() ? "" : "Cần xem: " + String.join("; ", notes);
+            r.bac = bac(r, accounts, Labels.VI, r.look);
         }
 
         // order + STT (V_16.16: given once, in the order found, see Numbers)
@@ -1264,8 +1321,8 @@ public final class ProjectData {
             }
             case "only" -> !r.source.inList();
             case "list" -> r.source.inList();
-            case "qa" -> r.qa.stream().anyMatch(q -> q.item().kind() == QaItem.Kind.QA);
-            case "info" -> r.qa.stream().anyMatch(q -> q.item().kind() == QaItem.Kind.INFO);
+            case "qa" -> qaOf(r).stream().anyMatch(q -> q.item().kind() == QaItem.Kind.QA);
+            case "info" -> qaOf(r).stream().anyMatch(q -> q.item().kind() == QaItem.Kind.INFO);
             case "bac" -> !r.bac.isEmpty();
             case "bug" -> r.cells.values().stream().anyMatch(x -> !x.bugs.isEmpty());
             case "person" -> r.cells.values().stream().anyMatch(x -> x.byMember.containsKey(v) || x.manual && x.by.equalsIgnoreCase(v)
@@ -1321,7 +1378,7 @@ public final class ProjectData {
             }
         }
         for (Row r : visibleRows()) {
-            for (QaRef q : r.qa) {
+            for (QaRef q : qaOf(r)) {
                 if (!q.letter().equalsIgnoreCase(letter)) {
                     continue;
                 }
@@ -1359,7 +1416,7 @@ public final class ProjectData {
                     n.computeIfAbsent(c.by, k -> new int[6])[4]++;
                 }
             });
-            for (QaRef q : r.qa) {
+            for (QaRef q : qaOf(r)) {
                 if (!q.item().by().isEmpty()) {
                     n.computeIfAbsent(q.item().by(), k -> new int[6])[5]++;
                 }
