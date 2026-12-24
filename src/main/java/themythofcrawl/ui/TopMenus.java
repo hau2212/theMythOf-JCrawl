@@ -171,7 +171,7 @@ final class TopMenus {
             it.setEnabled(!cur);
         }
         mine.cluster(Theme.Cluster.ARRANGE);
-        mine.item("Tài khoản web tiếp theo...", Icons::plus, "giữ cây nhánh, Excel", () -> ui.excel.familyTab.createChild());
+        mine.item("Tài khoản web tiếp theo...", Icons::plus, "giữ cây nhánh, Excel", () -> AccountDialogs.next(ui));
         mine.item("Workspace trống...", Icons::plus, () -> {
             String n = ui.ask("Tên workspace mới (tài khoản web, ví dụ staff) trong dự án " + name + ":", "staff");
             if (n != null && !n.isBlank()) {
@@ -183,11 +183,8 @@ final class TopMenus {
         ClusterMenu two = m.sub("Làm trên hai máy", Icons::strategySwap);
         carryItems(two);
         m.item("Làm chung với nhóm...", Icons::users, () -> TeamWizard.open(ui));
-        int unseen = ui.excel.overview != null ? ui.excel.overview.lastUnseen() : 0;
-        m.item("Tổng quan dự án", Icons::excel, unseen > 0 ? unseen + " mới" : null, () -> {
-            ui.selectTab(ui.excel.panel);
-            ui.excel.showOverview();
-        });
+        int unseen = ui.overviewPage.unseen();
+        m.item("Tổng quan dự án", Icons::excel, unseen > 0 ? unseen + " mới" : null, () -> ui.selectTab(ui.overviewPage.panel));
 
         m.cluster(Theme.Cluster.MINOR);
         m.item("Mở thư mục dự án", Icons::folder, () -> openFolder(dir.toFile()));

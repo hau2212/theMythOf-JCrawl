@@ -83,7 +83,7 @@ public final class PlaceholderCatalog {
                     : (kind == null ? "[^/]+" : kind.defaultRegex);
             try {
                 Pattern.compile(rx);
-                return "(?:" + rx + ")";
+                return rx.equals("[^/]+") ? rx : "(?:" + rx + ")";       // the same words as for a name nobody defined: {id} and {ma} are the same row
             } catch (RuntimeException ignored) {
                 return "[^/]+";
             }

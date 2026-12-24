@@ -282,7 +282,7 @@ final class SettingsTab {
                         Ui.muted("Chế độ, Luật, Kiểm tra, Kho ID"))));
         sections.add(section("File Excel đầu vào", t -> t.pink,
                 "Cột STT | PROTOCOL | PATH | POSITION. Tham số {id} {session} [id] (id) <id> :id * là giá trị động.",
-                pair(Ui.button("Nạp file Excel (.xlsx)...", () -> ui.excel.load()), targetInfo), row(targetOnly), row(targetPosition),
+                pair(Ui.button("Nạp file chuẩn...", () -> ui.listPage.loadFile()), targetInfo), row(targetOnly), row(targetPosition),
                 adv(row(targetPrefix)), adv(row(targetIds)), adv(field("Query trong Excel:", queryMode, null))));
         sections.add(section("Repeater", t -> t.critical, "Cách đặt tên tab khi đẩy sang Burp Repeater.",
                 row(number), row(branchInTab), field("Độ dài tối đa path:", pathLen, null)).asAdvanced());
@@ -766,7 +766,9 @@ final class SettingsTab {
         saved.setText("Đã lưu lúc " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
         load();
         ui.syncHeader();
-        ui.excel.stale = true;
+        if (ui.project.ready()) {
+            ui.project.syncSoon();                // which row of the file an API is may be another one now
+        }
         ui.root().repaint(); // V_12.8: branch colours are read at paint time
     }
 

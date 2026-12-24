@@ -1299,8 +1299,15 @@ public final class Engine {
 
     /** Adds or updates a Q&A / Info item; keeps the Q&A / INFO tags in sync. */
     public void putQa(ApiGroup g, themythofcrawl.model.QaItem q) {
+        if (keepQa(g, q)) {
+            log(q.kind().label + ": " + Text.shortPath(q.question(), 60) + ", " + g.method() + " " + g.path(), g.gid());
+        }
+    }
+
+    /** V_16.17: the same without a line in the log: every field is saved on its own while a question is written. */
+    public boolean keepQa(ApiGroup g, themythofcrawl.model.QaItem q) {
         if (g == null || q == null) {
-            return;
+            return false;
         }
         for (ApiTagCatalog.TagDef d : ApiTagCatalog.defaults()) {
             if ((ApiTagCatalog.TAG_QA.equals(d.id()) || ApiTagCatalog.TAG_INFO.equals(d.id())) && tagCatalog.byId(d.id()) == null) {
@@ -1310,7 +1317,7 @@ public final class Engine {
         }
         g.putQa(q);
         syncQaTags(g);
-        log(q.kind().label + ": " + Text.shortPath(q.question(), 60) + ", " + g.method() + " " + g.path(), g.gid());
+        return true;
     }
 
     public boolean removeQa(ApiGroup g, String id) {

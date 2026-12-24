@@ -262,6 +262,8 @@ public final class ProjectConfig {
     public String targetsJson;
     /** V_16.17: the list was dropped then: one that an account of this machine still has from before does not count. 0 = never. */
     public long noListUntil;
+    /** V_16.17: the highest number of a question that was deleted: "Câu 7" is never said of two questions. */
+    public int qaTop;
     public long updatedAt;
     public String updatedBy = "";
 
@@ -309,7 +311,12 @@ public final class ProjectConfig {
 
     /** Next free letter: A, B, ... Z, then AA... */
     public String nextLetter() {
-        Set<String> used = new LinkedHashSet<>();
+        return nextLetter(Set.of());
+    }
+
+    /** @param taken letters that folders of this computer have */
+    public String nextLetter(Set<String> taken) {
+        Set<String> used = new LinkedHashSet<>(taken);
         for (Account a : accounts) {
             used.add(a.letter());
         }
@@ -522,6 +529,9 @@ public final class ProjectConfig {
         if (noListUntil > 0) {
             m.put("no_list_until", noListUntil);
         }
+        if (qaTop > 0) {
+            m.put("qa_top", qaTop);
+        }
         m.put("share_details", shareDetails);
         m.put("rename_pic_only", renameByPicOnly);
         m.put("stt_by_hand", sttByHand);
@@ -644,6 +654,7 @@ public final class ProjectConfig {
             targetsJson = ts;
         }
         noListUntil = Json.num(m, "no_list_until", noListUntil);
+        qaTop = Math.max(qaTop, (int) Json.num(m, "qa_top", 0));
         shareDetails = Json.bool(m, "share_details", shareDetails);
         renameByPicOnly = Json.bool(m, "rename_pic_only", renameByPicOnly);
         sttByHand = Json.bool(m, "stt_by_hand", sttByHand);

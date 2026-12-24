@@ -436,6 +436,9 @@ final class ProjectDialogs {
             lp.add(b);
         }
         List<SheetDef> defs = new ArrayList<>(cfg.sheets);
+        if (client) {                               // V_16.17: what the team notes for itself is not even offered
+            defs.removeIf(s -> s.type() == SheetDef.Type.LOG || s.type() == SheetDef.Type.INFO);
+        }
         List<JCheckBox> sheets = new ArrayList<>();
         JPanel sp = new JPanel(new GridLayout(0, 3, 6, 2));
         for (SheetDef s : defs) {
@@ -541,7 +544,7 @@ final class ProjectDialogs {
                     List<Path> files = get();
                     store.log(ps.me(), "export", folder, "Xuất " + files.size() + " file");
                     ui.flash("Đã xuất " + files.size() + " file vào bao-cao/" + folder);
-                    ProjectTab.open(dir);
+                    Ui.open(ui, dir);
                 } catch (Exception e) {
                     ui.info("Không xuất được: " + rootMessage(e));
                 }
@@ -624,110 +627,10 @@ final class ProjectDialogs {
         JDialog[] ref = new JDialog[1];
         JPanel body = new JPanel(new BorderLayout(0, Theme.SPACE_2));
         body.add(new JScrollPane(how), BorderLayout.CENTER);
-        body.add(Ui.flow(FlowLayout.RIGHT, Ui.button("Mở thư mục chia-se", Icons::folder, "", () -> ProjectTab.open(s.shared().getParent())),
+        body.add(Ui.flow(FlowLayout.RIGHT, Ui.button("Mở thư mục chia-se", Icons::folder, "", () -> Ui.open(ui, s.shared().getParent())),
                 Ui.secondaryBtn("Đóng", null, () -> ref[0].dispose())), BorderLayout.SOUTH);
         ref[0] = dialog(ui, "Đã tạo vòng gửi khách hàng", s.shared().toString(), body, 720, 420);
         ref[0].setVisible(true);
-    }
-
-    static void importClient(MainPanel ui) {
-        importClient(ui, null, null);
-    }
-
-    /** V_11.6: {@code round} / {@code file} preselect a round and a file the client mailed back. */
-    static void importClient(MainPanel ui, Path round, Path file) {
-        ProjectService ps = ui.project;
-        ProjectStore store = ps.store();
-        List<Path> rounds = store.rounds();
-        JComboBox<String> pick = new JComboBox<>();
-        for (int i = rounds.size() - 1; i >= 0; i--) {
-            pick.addItem(rounds.get(i).getFileName().toString());
-        }
-        if (round != null) {
-            pick.setSelectedItem(round.getFileName().toString());
-        }
-        Path[] other = {file};
-        JLabel otherLbl = Ui.muted(file != null ? file.getFileName().toString() : "(bản mới nhất của khách: chia-se/ hoặc file gửi lại)");
-        JButton choose = Ui.button("Chọn file khách hàng gửi lại...", Icons::upload, "Khách hàng gửi file qua email: chọn file đó",
-                () -> {
-                    JFileChooser fc = Ask.fileChooser();
-                    if (fc.showOpenDialog(Ui.ownerWindow(ui.root())) == JFileChooser.APPROVE_OPTION) {
-                        other[0] = fc.getSelectedFile().toPath();
-                        otherLbl.setText(other[0].getFileName().toString());
-                    }
-                });
-        DefaultTableModel m = new DefaultTableModel(new Object[] {"Nhận", "Loại", "Sheet", "Mục", "Cột", "Trước", "Sau"}, 0) {
-            @Override
-            public Class<?> getColumnClass(int c) {
-                return c == 0 ? Boolean.class : Object.class;
-            }
-
-            @Override
-            public boolean isCellEditable(int r, int c) {
-                return c == 0;
-            }
-        };
-        javax.swing.JTable t = new javax.swing.JTable(m);
-        Ui.widths(t, 40, 130, 110, 150, 130, 200, 260);
-        List<ClientRound.Change> changes = new ArrayList<>();
-        String[] roundName = new String[1];
-        Runnable compare = () -> {
-            if (pick.getSelectedIndex() < 0) {
-                Ui.hint(pick, "Chưa có vòng nào (Báo cáo > Gửi khách hàng)");
-                return;
-            }
-            Path dir = rounds.get(rounds.size() - 1 - pick.getSelectedIndex());
-            roundName[0] = dir.getFileName().toString();
-            try {
-                Path goc = ClientRound.originalFile(dir);
-                Path back = other[0] != null ? other[0] : ClientRound.latestAnswer(dir);
-                java.util.Set<String> done = ClientRound.accepted(dir);
-                if (goc == null || back == null) {
-                    Ui.hint(pick, "Thiếu file trong goc/ hoặc chia-se/");
-                    return;
-                }
-                changes.clear();
-                changes.addAll(ClientRound.diff(goc, back, ps.config()));
-                m.setRowCount(0);
-                for (ClientRound.Change c : changes) {
-                    boolean already = done.contains(ClientRound.key(c));
-                    boolean on = !already && (c.kind() == ClientRound.Kind.ANSWER || c.kind() == ClientRound.Kind.MARK
-                            || c.kind() == ClientRound.Kind.NOTE || c.kind() == ClientRound.Kind.IMAGE);
-                    m.addRow(new Object[] {on, c.kind().label + (already ? " (đã nhận)" : ""), c.sheet(), c.target(), c.column(), Text.shortPath(c.before(), 80),
-                        c.kind() == ClientRound.Kind.IMAGE ? "(ảnh " + (c.image() == null ? 0 : c.image().length / 1024) + " KB)"
-                                : Text.shortPath(c.kind() == ClientRound.Kind.DELETED_ROW ? c.describe() : c.after(), 120)});
-                }
-                if (changes.isEmpty()) {
-                    Ui.hint(t, "Khách hàng chưa sửa gì");
-                }
-            } catch (IOException | RuntimeException e) {
-                ui.info("Không đọc được file: " + rootMessage(e) + "\n(Đóng file trong Excel rồi thử lại.)");
-            }
-        };
-        JDialog[] ref = new JDialog[1];
-        JPanel body = new JPanel(new BorderLayout(0, Theme.SPACE_2));
-        body.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Vòng:"), pick, choose, otherLbl,
-                Ui.button("So sánh", Icons::compare, "So file khách hàng với bản gốc", compare)), BorderLayout.NORTH);
-        body.add(MainPanel.scroll(t), BorderLayout.CENTER);
-        body.add(Ui.flow(FlowLayout.RIGHT, Ui.muted("Nhận: câu trả lời vào Q&A, trạng thái thành 'đặt tay qua Khách hàng', ảnh vào Q&A."),
-                Ui.secondaryBtn("Đóng", null, () -> ref[0].dispose()),
-                Ui.accent("Nhận các thay đổi đã chọn", t2 -> Icons.check(t2.accent.onSolid()), t2 -> t2.accent, () -> {
-                    List<ClientRound.Change> chosen = new ArrayList<>();
-                    for (int i = 0; i < changes.size(); i++) {
-                        if (Boolean.TRUE.equals(m.getValueAt(i, 0))) {
-                            chosen.add(changes.get(i));
-                        }
-                    }
-                    int n = ClientRound.apply(store, chosen, roundName[0], ps.me(), (qaId, img) -> attachClientImage(ui, qaId, img));
-                    store.saveRecords();
-                    ps.syncSoon();
-                    ui.flash("Đã nhận " + n + " thay đổi của khách hàng");
-                    ref[0].dispose();
-                })), BorderLayout.SOUTH);
-        ref[0] = dialog(ui, "Nhập phản hồi của khách hàng", "So file khách hàng đã sửa với bản gốc của vòng, chọn thay đổi nào được nhận.",
-                body, 1060, 600);
-        ref[0].setVisible(true);
-        compare.run();
     }
 
     /** V_11.6, no standard Excel: suggests "Cùng 1 API" patterns from the team's list; chosen ones sync to everyone. */
@@ -854,7 +757,7 @@ final class ProjectDialogs {
                     }
                     restoreFrom(ui, s);
                 }),
-                Ui.button("Mở thư mục sao lưu", Icons::folder, "", () -> ProjectTab.open(store.folder("sao-luu")))), BorderLayout.SOUTH);
+                Ui.button("Mở thư mục sao lưu", Icons::folder, "", () -> Ui.open(ui, store.folder("sao-luu")))), BorderLayout.SOUTH);
         tabs.addTab("Bản lưu", snap);
 
         // Google Sheet
@@ -1052,160 +955,6 @@ final class ProjectDialogs {
                 Ui.button("Giữ giá trị người B", Icons::check, "", () -> pick.accept(false)),
                 Ui.button("Tải lại", Icons::refresh, "", fill)), BorderLayout.SOUTH);
         return p;
-    }
-
-    // ================================================================== tài khoản web dùng chung
-    /**
-     * V_11.5: the shared web account list (system, staff, guest...). Anyone may add / rename / add other names / merge /
-     * split; every change reaches the whole team at the next sync and is written in the change log.
-     */
-    static void accounts(MainPanel ui) {
-        ProjectService ps = ui.project;
-        ProjectConfig cfg = ps.config();
-        DefaultTableModel m = new DefaultTableModel(new Object[] {"Ký hiệu", "Tên tài khoản web", "Tên khác", "Gộp vào", "Người làm",
-            "Người tạo", "Nhận diện đăng nhập"}, 0) {
-            @Override
-            public boolean isCellEditable(int r, int c) {
-                return false;
-            }
-        };
-        ThemedTable t = new ThemedTable(m);
-        Ui.style(t);
-        Ui.widths(t, 60, 160, 160, 110, 180, 100, 140);
-        List<ProjectConfig.Account> rows = new ArrayList<>();
-        JLabel hint = Ui.muted(" ");
-        Runnable fill = () -> {
-            rows.clear();
-            m.setRowCount(0);
-            ProjectData d = ps.data();
-            Map<String, List<String>> people = new LinkedHashMap<>();
-            if (d != null) {
-                for (ProjectData.PersonStats p : d.people()) {
-                    for (String l : p.letters()) {
-                        people.computeIfAbsent(l, k -> new ArrayList<>()).add(p.person());
-                    }
-                }
-            }
-            for (ProjectConfig.Account a : cfg.accounts) {
-                rows.add(a);
-                m.addRow(new Object[] {a.letter(), a.name(), String.join(", ", a.aliases()),
-                    a.merged() ? cfg.accountDisplay(a.mergedInto()) + (a.mergedBy().isEmpty() ? "" : " (" + a.mergedBy() + ")") : "",
-                    String.join(", ", people.getOrDefault(a.letter(), List.of())), a.createdBy(),
-                    a.fps().isEmpty() ? "chưa thấy token" : a.fps().size() + " dấu vân tay"});
-            }
-            List<String> sim = new ArrayList<>();
-            for (String[] p : cfg.similarPairs()) {
-                sim.add(cfg.accountDisplay(p[0]) + " ~ " + cfg.accountDisplay(p[1]));
-            }
-            hint.setText(sim.isEmpty() ? "Cùng người đăng nhập (cùng user trong token) thì JCrawl tự gộp; tách lại được."
-                    : "Gợi ý gộp (tên giống nhau): " + String.join("; ", sim));
-        };
-        fill.run();
-        java.util.function.Supplier<ProjectConfig.Account> selected = () -> {
-            int i = t.getSelectedRow();
-            return i < 0 ? null : rows.get(t.convertRowIndexToModel(i));
-        };
-        Runnable after = () -> {
-            ps.store().saveRecords();
-            ps.syncSoon();
-            fill.run();
-            if (ui.excel != null && ui.excel.projectTab != null) {
-                ui.excel.projectTab.reload();
-            }
-        };
-        JDialog[] ref = new JDialog[1];
-        JPanel bar = Ui.flow(FlowLayout.LEFT,
-                Ui.button("Thêm...", Icons::plus, "Thêm tài khoản web (ví dụ system, staff, guest)", () -> {
-                    String n = ui.ask("Tên tài khoản web mới (tên đăng nhập / vai trò trên website):", "");
-                    if (n == null || n.isBlank()) {
-                        return;
-                    }
-                    ProjectConfig.Account same = similarTo(cfg, n.trim());
-                    if (same != null && ui.confirmDialog("\"" + n.trim() + "\" giống " + same.display()
-                            + ". Đây có phải cùng tài khoản web không?\n(Có = thêm thành tên khác của " + same.letter() + ")")) {
-                        List<String> al = new ArrayList<>(same.aliases());
-                        al.add(n.trim());
-                        ps.store().putAccount(same.withAliases(al), ps.me(), null);
-                    } else {
-                        ps.store().putAccount(new ProjectConfig.Account(cfg.nextLetter(), n.trim(), "", List.of(), "", List.of(), ps.me(),
-                                System.currentTimeMillis(), ""), ps.me(), null);
-                    }
-                    after.run();
-                }),
-                Ui.button("Đổi tên / tên khác...", t2 -> Icons.edit(t2.fg, 13), "Tên hiển thị và các tên khác của cùng tài khoản", () -> {
-                    ProjectConfig.Account a = selected.get();
-                    if (a == null) {
-                        Ui.hint(t, "Chọn 1 tài khoản web");
-                        return;
-                    }
-                    JTextField name = new JTextField(a.name(), 22);
-                    JTextField al = new JTextField(String.join(", ", a.aliases()), 28);
-                    JPanel f = new JPanel(new GridLayout(0, 1, 0, 4));
-                    f.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Tên:"), name));
-                    f.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Tên khác (cách nhau dấu phẩy):"), al));
-                    if (Ask.showConfirmDialog(Ui.ownerWindow(ui.root()), f, a.display(),
-                            javax.swing.JOptionPane.OK_CANCEL_OPTION) == javax.swing.JOptionPane.OK_OPTION) {
-                        List<String> list = new ArrayList<>();
-                        for (String x : al.getText().split(",")) {
-                            if (!x.isBlank()) {
-                                list.add(x.trim());
-                            }
-                        }
-                        ps.store().putAccount(a.withName(name.getText().trim()).withAliases(list), ps.me(), null);
-                        after.run();
-                    }
-                }),
-                Ui.button("Gộp vào...", Icons::move, "Cùng 1 tài khoản web: dữ liệu hiện chung 1 cột", () -> {
-                    ProjectConfig.Account a = selected.get();
-                    if (a == null) {
-                        Ui.hint(t, "Chọn tài khoản web cần gộp (ví dụ B · sys)");
-                        return;
-                    }
-                    List<String> opts = new ArrayList<>();
-                    for (ProjectConfig.Account x : cfg.activeAccounts()) {
-                        if (!x.letter().equals(a.letter())) {
-                            opts.add(x.display());
-                        }
-                    }
-                    if (opts.isEmpty()) {
-                        return;
-                    }
-                    Object pick = Ask.showInputDialog(Ui.ownerWindow(ui.root()), "Gộp " + a.display() + " vào:",
-                            "Gộp tài khoản web", javax.swing.JOptionPane.QUESTION_MESSAGE, null, opts.toArray(), opts.get(0));
-                    if (pick == null) {
-                        return;
-                    }
-                    String into = String.valueOf(pick).split(" ")[0];
-                    ps.store().putAccount(a.withMerged(into, ps.me()), ps.me(), null);
-                    ps.store().log(ps.me(), "acct", a.letter(), "Gộp " + a.display() + " vào " + cfg.accountDisplay(into));
-                    after.run();
-                }),
-                Ui.button("Tách", Icons::undo, "Bỏ gộp: tài khoản web có lại cột riêng (dữ liệu không mất)", () -> {
-                    ProjectConfig.Account a = selected.get();
-                    if (a == null || !a.merged()) {
-                        Ui.hint(t, "Chọn 1 tài khoản web đã gộp");
-                        return;
-                    }
-                    SyncRecord rec = ps.store().record(SyncRecord.ACCT + ":" + a.letter());
-                    List<Object> no = new ArrayList<>();
-                    if (rec != null && rec.data().get("no_auto") instanceof List<?> l) {
-                        no.addAll(l);
-                    }
-                    no.add(a.mergedInto());
-                    ps.store().putAccount(a.withMerged("", ""), ps.me(), Map.of("no_auto", no));
-                    ps.store().log(ps.me(), "acct", a.letter(), "Tách " + a.display() + " khỏi " + cfg.accountDisplay(a.mergedInto()));
-                    after.run();
-                }));
-        JPanel body = new JPanel(new BorderLayout(0, Theme.SPACE_2));
-        body.add(bar, BorderLayout.NORTH);
-        body.add(MainPanel.scroll(t), BorderLayout.CENTER);
-        JPanel south = new JPanel(new BorderLayout());
-        south.add(hint, BorderLayout.CENTER);
-        south.add(Ui.flow(FlowLayout.RIGHT, Ui.secondaryBtn("Đóng", null, () -> ref[0].dispose())), BorderLayout.EAST);
-        body.add(south, BorderLayout.SOUTH);
-        ref[0] = dialog(ui, "Tài khoản web", "Tài khoản đăng nhập vào website (mỗi tài khoản 1 cột). Nhiều người có thể crawl cùng 1 tài khoản"
-                + " web. Danh sách dùng chung: ai sửa cũng đồng bộ cho cả nhóm.", body, 1000, 480);
-        ref[0].setVisible(true);
     }
 
     /** An existing web account with a similar name / other name, or null. */

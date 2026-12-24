@@ -203,12 +203,12 @@ final class CarryDialogs {
         if (fc.showSaveDialog(f.dialog) != JFileChooser.APPROVE_OPTION) {
             return null;
         }
-        Path p = fc.getSelectedFile().toPath();
+        Path p = fc.getSelectedFile().toPath(), chosen = p;
         if (!p.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(Pack.EXT)) {
             p = p.resolveSibling(p.getFileName() + Pack.EXT);
         }
         ui.uiPrefs.set(PREF_DIR, String.valueOf(p.toAbsolutePath().getParent()));
-        return Files.exists(p) && !ui.confirmDialog("File " + p.getFileName() + " đã có. Ghi đè?") ? null : p;
+        return !p.equals(chosen) && Files.exists(p) && !ui.confirmDialog("Ghi đè " + p.getFileName() + "?\nFile này đã có, nội dung cũ sẽ mất.") ? null : p;      // the chosen name was asked about already
     }
 
     private static final String PREF_DIR = "tmoc.carry.dir";
@@ -322,7 +322,7 @@ final class CarryDialogs {
         DialogFrame f = new DialogFrame(ui, title, m.apis() + " API, " + size(m.size()), 560);
         f.field("File", path(m.file()), "");
         f.add(DialogFrame.note(next, t -> t.success));
-        f.left(Ui.secondaryBtn("Mở thư mục", Icons::folder, () -> ProjectTab.open(m.file().toAbsolutePath().getParent())));
+        f.left(Ui.secondaryBtn("Mở thư mục", Icons::folder, () -> Ui.open(ui, m.file().toAbsolutePath().getParent())));
         if (extra != null) {
             f.left(extra);
             extra.addActionListener(e -> f.close());
@@ -460,6 +460,7 @@ final class CarryDialogs {
         del.addActionListener(e -> f.work("Đang xóa...", () -> {
             List<Workspaces.Info> others = c.workspaces().stream().map(Workspaces::info).filter(i -> i != null && !Carry.same(i.dir(), dir)).toList();
             FileStorage next = others.isEmpty() ? ui.workspaces.create("Default", "Default") : ui.workspaces.open(others.get(0).dir());
+            ui.qaPage.keepTyped();
             ui.engine.open(next);
             ui.workspaces.delete(dir);
             Path p = Carry.project(dir);
@@ -608,6 +609,7 @@ final class CarryDialogs {
 
     private static FileStorage open(MainPanel ui, Path dir) {
         FileStorage st = ui.workspaces.open(dir);
+        ui.qaPage.keepTyped();
         ui.engine.open(st);
         return st;
     }
@@ -1201,7 +1203,7 @@ final class CarryDialogs {
         }
     }
 
-    private static void style(ThemedTable t, int... widths) {
+    static void style(ThemedTable t, int... widths) {
         t.setRowHeight(Theme.current().scaled(26));
         t.setShowVerticalLines(false);
         t.getTableHeader().setReorderingAllowed(false);
@@ -1217,6 +1219,7 @@ final class CarryDialogs {
             }
         };
         t.setAllRenderers(r);
+        t.setExtensionHeaderRenderer(new AuditRenderer.HeaderRenderer());         // the names stand over the words, at the left
         for (int i = 0; i < widths.length; i++) {
             t.getColumnModel().getColumn(i).setPreferredWidth(Theme.current().scaled(widths[i]));
         }

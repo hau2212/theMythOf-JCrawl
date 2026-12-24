@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 
@@ -107,8 +108,13 @@ final class Commands {
         l.add(new Command("Danh sách API", "Dự án > Danh sách API: tiến độ, so với file chuẩn, phân quyền", "danh sach api so du an file excel chuan do phu tien do", "Alt+7",
                 () -> ui.selectTab(ui.listPage.panel)));
         l.add(new Command("Nạp file chuẩn...", "Danh sách API của khách, file .xlsx", "nap excel mo file danh sach api chuan", null, ui.listPage::loadFile));
-        l.add(new Command("File Excel", "Dự án > Excel (tab Excel cũ)", "excel du an project nhom team", null,
-                () -> ui.selectTab(ui.excel.panel)));
+        l.add(new Command("Tổng quan", "Dự án > Tổng quan: tài khoản web, file chuẩn, nhóm, máy khác", "tong quan du an project nhom team excel so du an", null,
+                () -> ui.selectTab(ui.overviewPage.panel)));
+        l.add(new Command("Hỏi đáp", "Dự án > Hỏi đáp: câu hỏi, ghi chú, ảnh, câu trả lời", "hoi dap q&a cau hoi ghi chu info tra loi", null, () -> ui.selectTab(ui.qaPage.panel)));
+        l.add(new Command("Khách hàng", "Dự án > Khách hàng: các vòng gửi câu hỏi, nhận câu trả lời", "khach hang vong gui nhap phan hoi client round", null,
+                () -> ui.selectTab(ui.clientPage.panel)));
+        l.add(new Command("Xuất file", "Dự án > Xuất file: mọi loại file, các file đã xuất", "xuat file bao cao excel export mo excel cua toi", null,
+                () -> ui.selectTab(ui.exportPage.panel)));
         l.add(new Command("Server round", "Dự án > Server (tab Server cũ)", "tracking server round", "Alt+8",
                 () -> ui.selectTab(ui.server.panel)));
         l.add(new Command("Đối chiếu", "Dự án > Đối chiếu: Burp history, extension, server. API nào thiếu ở đâu",
@@ -178,8 +184,20 @@ final class Commands {
         Set<String> seen = new HashSet<>(EXPORT_BUTTONS);
         l.forEach(c -> seen.add(plain(c.title())));
         l.addAll(Reachable.all(ui, seen));
+        l.replaceAll(c -> OLD.containsKey(c.title()) ? new Command(c.title(), c.hint(), c.keywords() + " " + plain(OLD.get(c.title())), c.keys(), c.run()) : c);
         return l;
     }
+
+    /** V_16.17: what the buttons of the old tab "Excel" were called, so that they are still found by the name one remembers. */
+    static final Map<String, String> OLD = Map.ofEntries(Map.entry("Danh sách API", "Sổ dự án Excel chuẩn Độ phủ"), Map.entry("Đọc lại dữ liệu nhóm", "Làm mới Sổ dự án"),
+            Map.entry("Cột...", "Cột của Sổ dự án"), Map.entry("Chọn sheet của báo cáo...", "Sổ dự án chọn sheet"), Map.entry("Chọn cột, đổi tên cột...", "Cột của báo cáo mẫu cột"),
+            Map.entry("Thêm tài khoản...", "Tài khoản tiếp theo thêm tài khoản con"), Map.entry("Danh sách tài khoản web...", "Tên tài khoản web gộp tách tài khoản cha con"),
+            Map.entry("Xem API của người khác...", "xem cua dong doi"), Map.entry("Khôi phục...", "Sao lưu khôi phục"), Map.entry("Nạp file chuẩn...", "Nạp Excel chỉ bắt API có trong file"),
+            Map.entry("Cách ghép path...", "Placeholder kiểm thử khớp"), Map.entry("Gửi API trong file chưa gửi...", "Gửi các API đã bắt trong danh sách"),
+            Map.entry("Đếm lại số lần gặp từ 0...", "Đặt lại bộ đếm lượt gặp"), Map.entry("Lấy danh sách này làm file chuẩn", "Lấy danh sách hiện tại làm Excel chuẩn"),
+            Map.entry("Xuất hỏi đáp nội bộ...", "Xuất Q&A"), Map.entry("Mở thư mục báo cáo", "Mở thư mục báo cáo"), Map.entry("Vòng mới...", "Gửi khách hàng"),
+            Map.entry("Làm chung kiểu cũ, phòng LAN...", "dong doi (cu) phong lan"), Map.entry("Đánh lại STT...", "Đánh STT"), Map.entry("Trang này đọc thế nào", "Hướng dẫn đối chiếu"),
+            Map.entry("Khách hàng", "Gửi khách hàng Nhập phản hồi"), Map.entry("Mở file tổng", "Mở Excel của tôi"), Map.entry("Xuất file", "Xuất báo cáo Xuất độ phủ Mở Excel của tôi"));
 
     /** The buttons that do the same as a command of {@link #exports}. */
     private static final List<String> EXPORT_BUTTONS = List.of(Reachable.key("Ma trận", "Xuất test case Excel"), Reachable.key("Ma trận", "Xuất JSON"),
@@ -195,7 +213,8 @@ final class Commands {
         l.add(new Command("Xuất ma trận phân quyền ra JSON...", "Test case BAC cho server quản lý", w + "bac test case matrix json", null, ui.matrix::exportJson));
         l.add(new Command("Xuất danh sách lỗi ra Excel...", "Lỗi đã đánh dấu và thống kê", w + "bug vuln", null, ui.bugs::exportExcel));
         l.add(new Command("Xuất danh sách lỗi ra JSON...", "Lỗi đã đánh dấu, cho server quản lý", w + "bug vuln json", null, ui.bugs::exportJson));
-        l.add(new Command("Xuất Excel Q&A...", "Câu hỏi và câu trả lời gửi khách hàng", w + "hoi dap khach hang info", null, ui.excel.qaTab::export));
+        l.add(new Command("Xuất câu hỏi cho khách...", "Chọn câu, tạo file để khách trả lời", w + "khach hang gui customer hoi dap", null, ui.clientPage::prepare));
+        l.add(new Command("Xuất hỏi đáp nội bộ...", "Câu hỏi, câu trả lời, ghi chú cho nhóm đọc", w + "hoi dap q&a info excel q&a", null, ui.exportPage::questions));
         l.add(new Command("Xuất round trên server ra Excel...", "Các item của round đang theo dõi", w + "server theo doi tracking", null, ui.server::exportExcel));
         l.add(new Command("Xuất báo cáo dự án (.xlsx)...", "Mọi tài khoản web, theo người, theo tài khoản", w + "bao cao du an nhom", null, () -> ProjectDialogs.export(ui)));
         l.add(new Command("Xuất Danh sách đẩy cho Logger++...", "File để nhập vào Logger++, không gửi lại", w + "logger push list", null, () -> {

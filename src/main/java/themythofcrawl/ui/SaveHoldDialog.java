@@ -258,7 +258,7 @@ final class SaveHoldDialog {
         a.setFocusable(true);
         body.add(new javax.swing.JScrollPane(a), BorderLayout.CENTER);
         JDialog[] dlg = new JDialog[1];
-        body.add(Ui.flow(FlowLayout.RIGHT, Ui.secondaryBtn("Mở thư mục", Icons::folder, () -> ProjectTab.open(Path.of(ui.engine.workspaceLocation()))),
+        body.add(Ui.flow(FlowLayout.RIGHT, Ui.secondaryBtn("Mở thư mục", Icons::folder, () -> Ui.open(ui, Path.of(ui.engine.workspaceLocation()))),
                 Ui.solidPrimary("Đã hiểu", null, () -> {
                     ui.notesSeen = all;
                     ui.syncStatusBar();

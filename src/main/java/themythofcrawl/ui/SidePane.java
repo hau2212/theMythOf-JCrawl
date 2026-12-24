@@ -15,6 +15,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
 import javax.swing.Scrollable;
 
 import themythofcrawl.ui.kit.WrappedText;
@@ -36,6 +37,23 @@ final class SidePane {
         return r;
     }
 
+    /** A line on a coloured ground, as wide as there is room. */
+    static JPanel bar(Component c, Function<Theme, java.awt.Color> ground) {
+        JPanel p = new JPanel(new BorderLayout()) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                g.setColor(ground.apply(Theme.current()));
+                g.fillRect(0, 0, getWidth(), getHeight());
+            }
+        };
+        p.setOpaque(false);
+        p.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_3, Theme.SPACE_2, Theme.SPACE_3));
+        p.add(c);
+        return p;
+    }
+
     static JPanel titled(String title, Component c) {
         JPanel p = new Stack();
         JLabel l = new JLabel(title);
@@ -43,6 +61,61 @@ final class SidePane {
         p.add(l);
         p.add(c);
         return p;
+    }
+
+    /** Several lines to type in; as high as what is typed, the page around it scrolls. */
+    static final class Area extends JTextArea {
+        private static final long serialVersionUID = 1L;
+        private final int least;
+
+        Area(int leastLines) {
+            least = leastLines;
+            setLineWrap(true);
+            setWrapStyleWord(true);
+            setFocusTraversalKeys(java.awt.KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, null);
+            setFocusTraversalKeys(java.awt.KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, null);
+        }
+
+        @Override
+        public void updateUI() {
+            super.updateUI();
+            setFont(Theme.current().baseFont);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            Dimension d = super.getPreferredSize();
+            Insets in = getInsets();
+            return new Dimension(10, Math.max(d.height, least * getRowHeight() + in.top + in.bottom));
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        /** Another width has other lines. */
+        @Override
+        public void setBounds(int x, int y, int w, int h) {
+            boolean other = w != getWidth();
+            super.setBounds(x, y, w, h);
+            if (other) {
+                javax.swing.SwingUtilities.invokeLater(this::revalidate);
+            }
+        }
+
+        /** The frame of a text field around it; the wheel goes on to the page. */
+        javax.swing.JScrollPane box() {
+            javax.swing.JScrollPane s = new javax.swing.JScrollPane(this, javax.swing.JScrollPane.VERTICAL_SCROLLBAR_NEVER,
+                    javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+            s.addMouseWheelListener(e -> {
+                Component up = javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, s);
+                if (up != null) {
+                    up.dispatchEvent(javax.swing.SwingUtilities.convertMouseEvent(s, e, up));
+                }
+            });
+            return s;
+        }
     }
 
     /** Things below each other, as wide as there is room. */

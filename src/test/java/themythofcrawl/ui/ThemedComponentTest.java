@@ -773,26 +773,6 @@ class ThemedComponentTest {
             ui.settings.regexField().setText("^/api/.*");
             assertNull(ui.settings.regexField().getClientProperty("JComponent.outline"));
 
-            // 3. ExcelTab: EmptyState before load -> KPI StatCards + filters + HitModel after load
-            assertTrue(ui.excel.isShowingEmptyState());
-            assertNotNull(ui.excel.emptyState());
-            e.setTargets(themythofcrawl.excel.TargetList.fromRows(
-                    List.of(List.of("STT", "PROTOCOL", "PATH"),
-                            List.of("1", "GET", "/api/v1/users"),
-                            List.of("2", "POST", "/api/v1/orders")),
-                    "targets.xlsx", "API"));
-            ui.excel.reload();
-            assertFalse(ui.excel.isShowingEmptyState());
-            assertEquals(4, ui.excel.statCards().length);
-            assertEquals("1 / 2", ui.excel.statCards()[0].valueText());
-            assertEquals(2, ui.excel.coverageTable().getRowCount());
-            ui.excel.selectFilter(1); // Chưa bắt
-            assertEquals(1, ui.excel.coverageTable().getRowCount());
-            ui.excel.selectFilter(2); // Đã bắt
-            assertEquals(1, ui.excel.coverageTable().getRowCount());
-            ui.excel.coverageTable().setRowSelectionInterval(0, 0);
-            assertTrue(ui.excel.hitTable().getRowCount() >= 0);
-
             // 4. LogTab: lazy tree + filter pills + search + LOGLINE typed icons
             ui.log.rebuild();
             JTree logTree = ui.log.logTree();

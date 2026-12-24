@@ -27,6 +27,7 @@ import themythofcrawl.excel.Xlsx;
 public final class ClientRound {
     public static final String ORIGINAL = "goc";
     public static final String SHARED = "chia-se";
+    static final String INFO = "vong.json", TAKEN = "da-nhan.json";
 
     private ClientRound() {
     }
@@ -53,14 +54,31 @@ public final class ClientRound {
         m.put("tag", tag);
         m.put("by", Text.nz(by));
         m.put("at", System.currentTimeMillis());
-        ProjectStore.write(dir.resolve("vong.json"), Json.pretty(m).getBytes(StandardCharsets.UTF_8));
+        m.put("made", true);                // V_16.17: the file is there; it has gone out when "sent_at" says so
+        ProjectStore.write(dir.resolve(INFO), Json.pretty(m).getBytes(StandardCharsets.UTF_8));
         try {
             goc.toFile().setReadOnly();
         } catch (RuntimeException ignored) {
             // best effort
         }
-        store.log(by, "round", dir.getFileName().toString(), "Gửi khách hàng: " + name);
+        store.log(by, "round", dir.getFileName().toString(), "Tạo file gửi khách: " + name);
         return new Sent(dir, goc, share);
+    }
+
+    /** What is noted about a round, empty = nothing. */
+    static Map<String, Object> info(Path round) {
+        try {
+            Path f = round.resolve(INFO);
+            return Files.isRegularFile(f) ? Json.parseObject(Files.readString(f, StandardCharsets.UTF_8)) : new LinkedHashMap<>();
+        } catch (IOException | RuntimeException e) {
+            return new LinkedHashMap<>();
+        }
+    }
+
+    static void note(Path round, String key, Object value) {
+        Map<String, Object> m = new LinkedHashMap<>(info(round));
+        m.put(key, value);
+        ProjectStore.write(round.resolve(INFO), Json.pretty(m).getBytes(StandardCharsets.UTF_8));
     }
 
     // ------------------------------------------------------------------ V_11.6: rounds board, mailed-back files
@@ -151,7 +169,7 @@ public final class ClientRound {
     /** Keys of the changes already accepted from a round. */
     public static Set<String> accepted(Path round) {
         Set<String> out = new LinkedHashSet<>();
-        Path f = round.resolve("da-nhan.json");
+        Path f = round.resolve(TAKEN);
         try {
             if (Files.isRegularFile(f)) {
                 for (Object o : Json.list(Json.parseObject(Files.readString(f, StandardCharsets.UTF_8)), "keys")) {
@@ -165,16 +183,18 @@ public final class ClientRound {
     }
 
     static void markAccepted(Path round, Collection<Change> cs) {
+        took(round, cs.stream().map(ClientRound::key).toList());
+    }
+
+    static void took(Path round, Collection<String> more) {
         if (round == null || !Files.isDirectory(round)) {
             return;
         }
         Set<String> keys = accepted(round);
-        for (Change c : cs) {
-            keys.add(key(c));
-        }
+        keys.addAll(more);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("keys", new ArrayList<>(keys));
-        ProjectStore.write(round.resolve("da-nhan.json"), Json.pretty(m).getBytes(StandardCharsets.UTF_8));
+        ProjectStore.write(round.resolve(TAKEN), Json.pretty(m).getBytes(StandardCharsets.UTF_8));
     }
 
     /** Only the changes the PIC has not accepted yet (ignored kinds: other cells / deleted rows are listed anyway). */
@@ -348,9 +368,16 @@ public final class ClientRound {
             }
         }
         Set<String> seen = new LinkedHashSet<>();
+        int answers = -1;
+        for (int c = 0; c < nh.size() && answers < 0; c++) {
+            answers = str(nh, c).equals(ProjectWorkbook.ANSWER_HEADER) ? c : -1;
+        }
         for (List<Object> r : ns.rows().subList(1, ns.rows().size())) {
             String id = str(r, 0);
-            if (id.isEmpty()) {
+            if (answers >= 0 && !oldRows.containsKey(id) && !str(r, answers).isEmpty()) {
+                continue;                       // an answer without its question: RoundAnswers finds or reports it
+            }
+            if (id.isEmpty() || !oldRows.containsKey(id)) {
                 StringBuilder sb = new StringBuilder();
                 for (int c = 1; c < r.size(); c++) {
                     if (!str(r, c).isEmpty()) {
@@ -364,9 +391,6 @@ public final class ClientRound {
             }
             seen.add(id);
             List<Object> o = oldRows.get(id);
-            if (o == null) {
-                continue;
-            }
             for (int c = 1; c < nh.size(); c++) {
                 String col = str(nh, c);
                 int oc = oh.indexOf(nh.get(c));

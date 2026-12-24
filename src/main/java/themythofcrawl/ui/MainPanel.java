@@ -153,9 +153,13 @@ public final class MainPanel {
     final RolesTab roles;
     final SettingsTab settings;
     final LogTab log;
-    final ExcelTab excel;
     /** V_16.17: Dự án > Danh sách API. */
+    final OverviewPage overviewPage;
     final ListPage listPage;
+    final QaPage qaPage;
+    final ClientPage clientPage;
+    final ExportPage exportPage;
+    private OldTeam oldTeam;
     /** V_11.4: project of the open workspace (list x accounts, team sync, reports). */
     final ProjectService project;
     final AuditTab audit;
@@ -255,6 +259,7 @@ public final class MainPanel {
         this.host = host;
         this.projectId = projectId;
         this.uiPrefs = UiPrefs.resolve(workspaces, engine);
+        Ask.folder(() -> uiPrefs.get("tmoc.folder"), x -> uiPrefs.set("tmoc.folder", x));
         UiPrefs.applyStartup(this.uiPrefs);
         TreeColumns.load(this.uiPrefs);
         Ui.errorSink = msg -> engine.log("Lỗi giao diện: " + msg, null);
@@ -274,7 +279,6 @@ public final class MainPanel {
         roles = new RolesTab(this);
         settings = new SettingsTab(this);
         log = new LogTab(this);
-        excel = new ExcelTab(this);
         treeTab = new TreeTab(this);
         audit = new AuditTab(this);
         matrix = new AccessMatrixTab(this);
@@ -294,7 +298,11 @@ public final class MainPanel {
         treeViews.add(api.panel, VIEW_CARDS[VIEW_API]);
         pushPage = new PushPage(this);
         comparePage = new ComparePage(this);
+        overviewPage = new OverviewPage(this);
         listPage = new ListPage(this);
+        qaPage = new QaPage(this);
+        clientPage = new ClientPage(this);
+        exportPage = new ExportPage(this);
         settingsTabs.addTab("Cấu hình", null, settings.panel, "Bộ lọc bắt, tốc độ gửi, Excel, cách chép, workspace");
         settingsTabs.addTab("Hoạt động", null, log.panel, "Hoạt động của app theo nhánh / API, xuất Excel");
         // V_16.12: the pages in rail order (Alt+1..9 follow this order; V_16.16: Đối chiếu is Alt+0, the others keep theirs). Cây, Theo thời gian and the API table are one
@@ -311,8 +319,11 @@ public final class MainPanel {
             {"Đẩy lên server", pushPage.panel,
                 "Danh sách đẩy (gom từ Burp history, xuất file cho Logger++) và Tự đẩy đang hỏi (Alt+9)"},
             {"Đối chiếu", comparePage.panel, "API nào chỉ có trong Burp history, chỉ có ở JCrawl hoặc chỉ có trên server, và xử lý từng nhóm (Alt+0)"},
+            {"Hỏi đáp", qaPage.panel, "Câu hỏi và ghi chú của từng API: viết, đính ảnh, xem như khách sẽ thấy"},
+            {"Khách hàng", clientPage.panel, "Các vòng gửi khách hỏi: tạo file, đánh dấu đã gửi, nhận câu trả lời"},
             {"Cài đặt", settingsTabs, "Cấu hình và hoạt động của app"},
-            {"Excel", excel.panel, "Xuất Excel, làm việc nhóm, đối chiếu danh sách API từ file Excel"}};
+            {"Tổng quan", overviewPage.panel, "Cả dự án trên một trang: tài khoản web, file chuẩn, nhóm, máy khác, vừa thay đổi"},
+            {"Xuất file", exportPage.panel, "Mọi loại file: gửi khách, nội bộ, cho công cụ khác; các file đã xuất gần đây"}};
         for (Object[] x : t) {
             tabs.addTab((String) x[0], null, (Component) x[1], (String) x[2]);
         }
@@ -322,16 +333,24 @@ public final class MainPanel {
         shell.place(Shell.Area.INBOX, inbox.panel);
         shell.place(Shell.Area.INBOX, audit.panel);
         shell.place(Shell.Area.INBOX, bugs.panel);
-        shell.place(Shell.Area.PROJECT, excel.panel);
+        shell.place(Shell.Area.PROJECT, overviewPage.panel);
         shell.place(Shell.Area.PROJECT, listPage.panel);
+        shell.place(Shell.Area.PROJECT, qaPage.panel);
+        shell.place(Shell.Area.PROJECT, clientPage.panel);
+        shell.place(Shell.Area.PROJECT, exportPage.panel);
         shell.place(Shell.Area.PROJECT, server.panel);
         shell.place(Shell.Area.PROJECT, comparePage.panel);
         shell.place(Shell.Area.PROJECT, pushPage.panel);
         shell.place(Shell.Area.SETTINGS, settingsTabs);
         shell.badge(Shell.Area.INBOX, inbox::total);
         shell.tools(comparePage.panel, comparePage.readNew, comparePage.undo);
+        shell.tools(overviewPage.panel, overviewPage.tools());
         shell.tools(listPage.panel, listPage.tools());
-        shell.pageBar.fold("file", listPage.fileSays).squeeze("undo", listPage.undo, listPage.load);
+        shell.tools(qaPage.panel, qaPage.tools());
+        shell.tools(clientPage.panel, clientPage.tools());
+        shell.tools(exportPage.panel, exportPage.tools());
+        shell.pageBar.fold("file", listPage.fileSays).squeeze("undo", listPage.undo, listPage.load).squeeze("folder", overviewPage.folder, exportPage.folder, exportPage.sheets);
+        shell.foldPages();
         compare.onChange(shell::sync);
         tabs.addChangeListener(e -> shell.sync());
         tabs.addChangeListener(e -> {
@@ -343,7 +362,7 @@ public final class MainPanel {
         });
         installClickLog();
         installStallWatch();
-        FamilyTab.applyReference(this);
+        AccountAbove.read(this);
         project.workspaceChanged();
         reportTabs.addChangeListener(e -> tick(true));
         settingsTabs.addChangeListener(e -> tick(true));
@@ -691,6 +710,7 @@ public final class MainPanel {
     /** What {@link Carry} read about the open workspace is shown. */
     void syncCarry() {
         Carry.State s = carry.state;
+        overviewPage.machinesChanged();
         top.carry(s.child(), !s.child() ? null : "Bản con của " + s.parent().name() + " ở " + s.parent().machine() + ", tách lúc "
                 + CarryDialogs.when(s.parent().at())
                 + (s.waiting().nothing() ? ". Chưa có gì mới để trả" : ". Chưa trả: " + CarryDialogs.left(s.waiting())));
@@ -726,6 +746,11 @@ public final class MainPanel {
         project.shutdown();
         autoPush.close();
         pushListPage.close();
+        qaPage.close();
+        clientPage.stop();
+        if (oldTeam != null) {
+            oldTeam.close();
+        }
         compare.close();
         tracking.close();
         timer.stop();
@@ -969,8 +994,7 @@ public final class MainPanel {
             project.saveConfig("Tạo dự án " + name.trim());
         }
         workspaces.rememberProject(dir);
-        selectTab(excel.panel);
-        excel.showOverview();
+        selectTab(overviewPage.panel);
         flash("Đã tạo dự án " + name.trim() + " ở " + dir + " (tách hẳn dự án cũ)");
     }
 
@@ -1087,6 +1111,7 @@ public final class MainPanel {
     }
 
     void openWorkspace(FileStorage st) {
+        qaPage.keepTyped();
         engine.open(st);
         workspaceOpened(st);
     }
@@ -1100,15 +1125,18 @@ public final class MainPanel {
         if (uiPrefs != null) {
             uiPrefs.set("tmoc.project.last." + pd.toAbsolutePath().normalize(), st.dir().toAbsolutePath().normalize().toString());
         }
-        FamilyTab.applyReference(this);
+        AccountAbove.read(this);
         project.workspaceChanged();
         pushListPage.follow();
         compare.follow();
         comparePage.follow();
+        overviewPage.reload();
+        qaPage.reload();
+        clientPage.reload();
+        exportPage.follow();
         api.reloadAll();
         tick(true);
-        inbox.resume.say("Đang dùng workspace " + st.name() + " (" + engine.groups().size() + " API)"
-                + (engine.referenceLabel() != null ? ", so với tài khoản " + engine.referenceLabel() : ""));
+        inbox.resume.say("Đang dùng workspace " + st.name() + " (" + engine.groups().size() + " API)");
     }
 
     /** Where files for the user go when there is no project: the workspace, or a folder at home when it is only in memory. */
@@ -1135,17 +1163,11 @@ public final class MainPanel {
     /** V_11.4: open the workspace in this folder (after joining a project / moving it to OneDrive). */
     void openWorkspaceAt(java.nio.file.Path dir) {
         openWorkspace(workspaces.open(dir));
-        if (excel != null && excel.projectTab != null) {
-            excel.projectTab.reload();
-        }
     }
 
     /** V_10.4: switch to another account's workspace of the same family. */
     void openWorkspaceFromFamily(FileStorage st) {
         openWorkspace(st);
-        if (excel != null && excel.projectTab != null) {
-            excel.projectTab.reload();
-        }
     }
 
     // =================================================================== detach
@@ -1217,7 +1239,7 @@ public final class MainPanel {
         if (b.structure() || !b.added().isEmpty()) {
             treeTab.stale = true;
             history.stale = true;
-            excel.stale = true;
+            qaPage.stale = true;
             audit.stale = true;
             log.stale = true;
             matrix.stale = true;
@@ -1226,7 +1248,7 @@ public final class MainPanel {
         if (!b.dirty().isEmpty()) {
             treeTab.stale = true;
             treeTab.dirty(b.dirty());
-            excel.stale |= b.dirty().stream().anyMatch(g -> g.target() != null);
+            qaPage.stale = true;
             audit.stale = true;
             matrix.stale = true;
             bugs.stale = true;
@@ -1236,12 +1258,17 @@ public final class MainPanel {
         }
         if (b.structure() || !b.added().isEmpty() || !b.dirty().isEmpty()) {
             compare.changed();
+            if (oldTeam != null) {
+                oldTeam.changed();
+            }
         }
         compare.tick();
         api.refreshVisible(force);
         treeTab.refreshIfVisible();
         history.refreshIfVisible();
-        excel.refreshIfVisible();
+        overviewPage.refreshIfVisible();
+        exportPage.refreshIfVisible();
+        qaPage.refreshIfVisible();
         audit.refreshIfVisible();
         log.refreshIfVisible();
         matrix.refreshIfVisible();
@@ -1845,10 +1872,18 @@ public final class MainPanel {
         return true;
     }
 
+    /** This row of the standard file, on Dự án > Danh sách API. */
     void jumpToTarget(TargetEntry e) {
         pushNav(null);
-        selectTab(excel.panel);
-        excel.select(e);
+        listPage.reveal(themythofcrawl.project.ProjectData.stdRowId(e.rowNo()));
+    }
+
+    /** The way of working together from before the project. */
+    void openOldTeam() {
+        if (oldTeam == null) {
+            oldTeam = new OldTeam(this);
+        }
+        oldTeam.open();
     }
 
     void showAudit(int section) {
@@ -2072,7 +2107,7 @@ public final class MainPanel {
             }
             case QA -> {
                 pushNav(g);
-                QaDialog.open(this, g, null);
+                qaPage.of(g);
             }
             case BUG -> {
                 pushNav(g);
@@ -2099,41 +2134,48 @@ public final class MainPanel {
         if (f == null) {
             return;
         }
-        try {
-            List<ApiGroup> all = new ArrayList<>(engine.groups());
-            all.addAll(engine.hiddenGroups());
-            Config c = engine.config();
-            byte[] data = Reports.workbook(all, engine.targets(), c.copyFormat, c.excelPositionCopyFormat,
-                    g -> engine.copyLabel(g, false), engine.hits(), engine.book(), engine.numbers()::of);
-            Files.write(f.toPath(), data);
-            flash("Đã xuất " + f.getName());
-            engine.log("Đã xuất Excel: " + f.getAbsolutePath(), null);
-        } catch (Exception e) {
-            error("Xuất Excel lỗi: " + e.getMessage());
-        }
+        List<ApiGroup> all = new ArrayList<>(engine.groups());
+        all.addAll(engine.hiddenGroups());
+        Config c = engine.config();
+        List<themythofcrawl.excel.Xlsx.OutSheet> sheets = Reports.sheets(all, engine.targets(), c.copyFormat, c.excelPositionCopyFormat,
+                g -> engine.copyLabel(g, false), engine.hits(), engine.book(), engine.numbers()::of);
+        put(f, () -> themythofcrawl.excel.Xlsx.write(sheets), f.getName());
     }
 
     void exportMatrix() {
         File f = save(Text.EXT_NAME + "_matrix.json", "JSON", "json");
         if (f != null) {
-            write(f.toPath(), Reports.matrixJson(engine.groups(), engine.branches()));
+            String s = Reports.matrixJson(engine.groups(), engine.branches());
+            put(f, () -> s.getBytes(StandardCharsets.UTF_8), f.getName());
         }
     }
 
     void exportHistory() {
         File f = save(Text.EXT_NAME + "_history.md", "Text / Markdown", "md", "txt");
         if (f != null) {
-            write(f.toPath(), Reports.history(engine.branches(), engine.groups()));
+            String s = Reports.history(engine.branches(), engine.groups());
+            put(f, () -> s.getBytes(StandardCharsets.UTF_8), f.getName());
         }
     }
 
-    private void write(Path p, String text) {
-        try {
-            Files.writeString(p, text, StandardCharsets.UTF_8);
-            flash("Đã xuất " + p.getFileName());
-        } catch (Exception e) {
-            error("Ghi file lỗi: " + e.getMessage());
-        }
+    /** Writes one file the user asked for, away from the EDT; it is then in the list of the page Xuất file and opens from the message. */
+    void put(File f, java.util.concurrent.Callable<byte[]> make, String what) {
+        background("export-file", () -> {
+            try {
+                Files.write(f.toPath(), make.call());
+                return "";
+            } catch (Exception e) {
+                engine.log("Xuất " + f.getAbsolutePath() + " lỗi: " + e, null);
+                return DialogFrame.message(e);
+            }
+        }, wrong -> {
+            if (wrong.isEmpty()) {
+                exportPage.wrote(f);
+                exportPage.done(f, what);
+            } else {
+                error("Không ghi được " + f.getName() + ": " + wrong);
+            }
+        });
     }
 
     File save(String name, String desc, String... ext) {
@@ -2143,11 +2185,7 @@ public final class MainPanel {
         if (fc.showSaveDialog(root) != JFileChooser.APPROVE_OPTION) {
             return null;
         }
-        File f = fc.getSelectedFile();
-        if (!f.getName().contains(".")) {
-            f = new File(f.getParentFile(), f.getName() + "." + ext[0]);
-        }
-        return f;
+        return fc.getSelectedFile();                         // Ask gave it its ending and asked before writing over another
     }
 
     // =================================================================== dialogs

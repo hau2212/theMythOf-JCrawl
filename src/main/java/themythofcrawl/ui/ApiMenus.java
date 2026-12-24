@@ -93,7 +93,7 @@ final class ApiMenus {
         m.item(one ? "Mở cả API trong Repeater" : "Mở trong Repeater", Icons::repeater, "Ctrl+R", () -> ui.push(list));
         m.item("Xem trong Bảng API", Icons::api, () -> ui.jumpToGroup(g));
         ClusterMenu more = m.sub("Xem thêm", Icons::info);
-        more.item("Hỏi đáp...", Icons::chat, g.qa().isEmpty() ? null : "đang có " + g.qa().size(), () -> QaDialog.open(ui, g, null));
+        more.item("Hỏi đáp...", Icons::chat, g.qa().isEmpty() ? null : "đang có " + g.qa().size(), () -> ui.qaPage.of(g));
         more.item("Các lần bắt...", Icons::dup, () -> ui.openLineage(g, at.c(), at.x(), at.y()));
         more.item("Vì sao là API mới hoặc trùng", Icons::info, () -> MarkDialogs.why(ui, g));
         more.item("Lịch sử vị trí", Icons::compass, () -> ui.showPlaceOf(g.bookKey()));
@@ -105,7 +105,7 @@ final class ApiMenus {
             TargetEntry tg = g.target();
             more.cluster(Theme.Cluster.VIEW).note("Excel dòng " + tg.line() + ", STT " + tg.sttText());
             more.item("Mở file Excel tại dòng này", Icons::excel, () -> ExcelJump.open(ui, tg));
-            more.item("Xem dòng này trong trang Excel", Icons::excel, () -> ui.jumpToTarget(tg));
+            more.item("Xem dòng này trong Danh sách API", Icons::excel, () -> ui.jumpToTarget(tg));
             more.item("Chép vị trí", Icons::document, ExcelJump.where(engine.targets(), tg), () -> Ui.copyToClipboard(ExcelJump.where(engine.targets(), tg)));
         }
 

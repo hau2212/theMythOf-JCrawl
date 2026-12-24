@@ -365,6 +365,36 @@ public record QaItem(String id, Kind kind, String question, List<QaImage> imgs, 
             return this;
         }
 
+        public Edit pictures(java.util.function.UnaryOperator<List<QaImage>> change) {
+            imgs = change.apply(imgs);
+            return this;
+        }
+
+        /** There is an answer now: nobody waits for it any more. */
+        public Edit answered() {
+            if (status == null || status.waiting()) {
+                status = Status.ANSWERED;
+            }
+            return this;
+        }
+
+        /** Adds a message; what the client says is the answer as well. */
+        public Edit message(Msg m) {
+            say(m);
+            if (m.fromCustomer()) {
+                answeredBy = m.by();
+                answeredAtMs = m.atMs() > 0 ? m.atMs() : System.currentTimeMillis();
+                answer = m.text();
+                answered();
+            }
+            return this;
+        }
+
+        public Edit thread(List<Msg> all) {
+            thread = all;
+            return this;
+        }
+
         /** The number is no change of the question itself: when it was changed last stays. */
         public Edit no(int n) {
             no = n;
@@ -408,14 +438,7 @@ public record QaItem(String id, Kind kind, String question, List<QaImage> imgs, 
 
     /** Adds a message to the thread; a client message also becomes the answer (status Đã trả lời). */
     public QaItem withMessage(Msg msg) {
-        Edit e = edit().say(msg);
-        if (msg.fromCustomer()) {
-            e.answeredBy = msg.by();
-            e.answeredAtMs = msg.atMs() > 0 ? msg.atMs() : System.currentTimeMillis();
-            e.answer = msg.text();
-            e.status(status == Status.CLOSED ? Status.CLOSED : Status.ANSWERED);
-        }
-        return e.done();
+        return edit().message(msg).done();
     }
 
     public Map<String, Object> toMap() {

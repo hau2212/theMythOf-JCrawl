@@ -24,9 +24,11 @@ import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
 import javax.swing.plaf.basic.BasicTabbedPaneUI;
 
+import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.OneRow;
 import themythofcrawl.ui.kit.PathLine;
 import themythofcrawl.ui.kit.SegmentedToggle;
@@ -128,6 +130,9 @@ final class Shell {
     private final Map<Component, List<Component>> tools = new java.util.LinkedHashMap<>();
     private Area current;
     private SegmentedToggle pageSwitch;
+    private final JPanel switchPlace = new JPanel(new BorderLayout());
+    /** Stands in for the row of pages when the window is too narrow for it: the name of this page, the others in its list. */
+    final BarButton pageList = new BarButton("");
     private Area pageSwitchArea;
     private boolean syncing;
     /** V_16.13: icons only, so the pages get the width of the labels back. */
@@ -147,7 +152,10 @@ final class Shell {
         rail.add(javax.swing.Box.createVerticalGlue());
         railToggle = new RailToggle();
         rail.add(railToggle);
-        pageBar.left(areaTitle);
+        switchPlace.setOpaque(false);
+        pageBar.left(areaTitle, switchPlace, pageList);
+        pageList.opens(this::pageMenu);
+        pageList.setToolTipText("Các trang khác");
         statusRow.middle(picked).right(copyPicked);
         copyPicked.say("Chép đường dẫn", "Chép đường dẫn nhánh đầy đủ của mục đang chọn", this::copyPicked);
         for (Slot sl : Slot.values()) {
@@ -213,6 +221,24 @@ final class Shell {
         }
     }
 
+    List<Component> toolsOf(Component page) {
+        return tools.getOrDefault(page, List.of());
+    }
+
+    /** Called when everything else that gives way is told: on a narrow window the row of pages becomes one button last. */
+    void foldPages() {
+        pageBar.foldInto("pages", pageList, switchPlace);
+    }
+
+    private JPopupMenu pageMenu() {
+        ClusterMenu m = ClusterMenu.popup();
+        Component sel = ui.tabs.getSelectedComponent();
+        for (Component p : pagesOf(current == null ? Area.COLLECT : current)) {
+            m.pick(titleOf(p), null, p == sel, () -> ui.tabs.setSelectedComponent(p));
+        }
+        return m.menu();
+    }
+
     void badge(Area a, Supplier<Integer> count) {
         badges.put(a, count);
     }
@@ -275,6 +301,7 @@ final class Shell {
             if (pageSwitch != null && idx >= 0 && pageSwitch.selectedIndex() != idx) {
                 pageSwitch.setSelectedIndex(idx, false);
             }
+            pageList.setText(titleOf(sel));
             if (pageSwitch != null) {
                 for (int i = 0; i < ps.size(); i++) {
                     String t = titleOf(ps.get(i));
@@ -306,7 +333,7 @@ final class Shell {
 
     private void rebuildPageSwitch(Area a) {
         if (pageSwitch != null) {
-            pageBar.remove(pageSwitch);
+            switchPlace.remove(pageSwitch);
             pageSwitch = null;
         }
         pageSwitchArea = a;
@@ -328,7 +355,8 @@ final class Shell {
                     ui.tabs.setSelectedComponent(ps.get(i));
                 }
             });
-            pageBar.left(pageSwitch);
+            switchPlace.add(pageSwitch, BorderLayout.CENTER);
+            switchPlace.revalidate();
         }
         pageBar.setVisible(ps.size() > 1);
         pageBar.revalidate();

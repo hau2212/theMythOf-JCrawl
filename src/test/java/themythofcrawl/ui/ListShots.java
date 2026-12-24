@@ -77,8 +77,68 @@ final class ListShots {
                 w.act(() -> ListColumnsDialog.open(w.page()));
                 dialog(w, out, "cot");
             }
+            MainPanel ui = w.t.ui;
+            if (what.contains("over")) {
+                w.act(() -> ui.selectTab(ui.overviewPage.panel));
+                shot(f[0], out, "tong_quan");
+                narrow(f[0], w, () -> shot(f[0], out, "tong_quan_hep"));
+                w.act(() -> {
+                    ui.project.addAccount("nhân viên 2", java.util.Set.of("A", "B"));
+                    AccountDialogs.list(ui, null);
+                });
+                dialog(w, out, "tai_khoan");
+                w.act(() -> AccountDialogs.next(ui));
+                dialog(w, out, "tai_khoan_moi");
+                w.act(ui.overviewPage::showAll);
+                dialog(w, out, "vua_thay_doi");
+            }
+            if (what.contains("export")) {
+                Path made = Files.createDirectories(ui.project.store().reportsDir("du-an")).resolve("BaoCao_CuaHang_20261224-0930.xlsx");
+                Files.copy(w.file, made);
+                Files.copy(w.file, ui.project.store().reportsDir("du-an").resolve("BaoCao_CuaHang_TaiKhoan_A_20261224-0931.xlsx"));
+                w.act(() -> ui.exportPage.open("project"));
+                shot(f[0], out, "xuat_file");
+                narrow(f[0], w, () -> shot(f[0], out, "xuat_file_hep"));
+                w.act(ui.exportPage::questions);
+                dialog(w, out, "xuat_hoi_dap");
+            }
+            if (what.contains("qa")) {
+                String[] asked = {"Giỏ hàng giữ bao lâu khi khách không thanh toán?", "Hủy đơn đã giao có được không?", "Ai sửa được giá sản phẩm?"}, at = {"/api/v1/cart", "/api/v1/orders", "/api/v1/products"};
+                for (int i = 0; i < at.length; i++) {
+                    String p = at[i];
+                    w.t.engine.putQa(w.t.engine.groups().stream().filter(g -> g.path().equals(p)).findFirst().orElseThrow(),
+                            themythofcrawl.model.QaItem.create(i == 2 ? themythofcrawl.model.QaItem.Kind.INFO : themythofcrawl.model.QaItem.Kind.QA, asked[i], List.of(), "A", "An"));
+                    Thread.sleep(3);
+                }
+                w.act(() -> {
+                    ui.selectTab(ui.qaPage.panel);
+                    ui.qaPage.latest();
+                });
+                shot(f[0], out, "hoi_dap");
+                w.act(() -> ui.qaPage.of(w.t.engine.groups().stream().filter(g -> g.path().equals(at[0])).findFirst().orElseThrow()));
+                shot(f[0], out, "hoi_dap_mot");
+                narrow(f[0], w, () -> shot(f[0], out, "hoi_dap_hep"));
+                w.act(() -> ui.selectTab(ui.clientPage.panel));
+                shot(f[0], out, "khach_hang");
+                w.act(ui.clientPage::prepare);
+                shot(f[0], out, "khach_hang_chon");
+                narrow(f[0], w, () -> shot(f[0], out, "khach_hang_hep"));
+            }
         }
         System.exit(0);
+    }
+
+    private interface Does {
+        void run() throws Exception;
+    }
+
+    /** The smallest window that has to work. */
+    private static void narrow(JFrame f, ListWorld w, Does r) throws Exception {
+        FakeTracking.edt(() -> f.setSize(1000, 700));
+        w.idle();
+        r.run();
+        FakeTracking.edt(() -> f.setSize(1440, 820));
+        w.idle();
     }
 
     static void frame(JFrame[] f, ListWorld w, int width, int height) throws Exception {

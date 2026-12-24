@@ -42,13 +42,15 @@ class V1612NavTest {
             try {
                 ui.root().setSize(1500, 900);
                 ui.root().doLayout();
-                assertEquals(12, ui.tabs.getTabCount(), "12 pages before, 10 in V_16.12, Đối chiếu since V_16.16, Danh sách API since V_16.17");
+                assertEquals(15, ui.tabs.getTabCount(), "10 in V_16.12, Đối chiếu since V_16.16; V_16.17: five pages of Dự án in place of the tabs inside Excel");
                 List<String> titles = new java.util.ArrayList<>();
                 for (int i = 0; i < ui.tabs.getTabCount(); i++) {
                     titles.add(ui.tabs.getTitleAt(i));
                 }
                 assertEquals(List.of("Thu thập", "Ma trận", "Vai trò", "Tổng hợp", "Cần xử lý", "Lỗi", "Danh sách API", "Server",
-                        "Đẩy lên server", "Đối chiếu", "Cài đặt", "Excel"), titles);
+                        "Đẩy lên server", "Đối chiếu", "Hỏi đáp", "Khách hàng", "Cài đặt", "Tổng quan", "Xuất file"), titles);
+                assertEquals(List.of("Tổng quan", "Danh sách API", "Hỏi đáp", "Khách hàng", "Xuất file", "Server", "Đối chiếu", "Đẩy lên server"),
+                        ui.shell.pagesOf(Shell.Area.PROJECT).stream().map(p -> ui.tabs.getTitleAt(ui.tabs.indexOfComponent(p))).toList(), "the row of Dự án");
                 int placed = 0;
                 for (Shell.Area a : Shell.Area.values()) {
                     placed += ui.shell.pagesOf(a).size();
@@ -60,7 +62,7 @@ class V1612NavTest {
                                 "no page has the name of its area (old Phân quyền > Phân quyền)");
                     }
                 }
-                assertEquals(12, placed);
+                assertEquals(15, placed);
                 assertEquals(1, ui.shell.pagesOf(Shell.Area.COLLECT).size(), "Thu thập is one page (no page switch)");
                 assertEquals(Shell.Area.INBOX, ui.shell.areaOf(ui.bugs.panel), "Lỗi is work waiting for you");
                 assertEquals(Shell.Area.PROJECT, ui.shell.areaOf(ui.pushPage.panel));
@@ -100,7 +102,7 @@ class V1612NavTest {
                 for (Commands.Command c : Commands.all(ui)) {
                     if (c.keys() != null && c.keys().startsWith("Alt+")) {
                         int n = Integer.parseInt(c.keys().substring(4));
-                        ui.selectTab(ui.excel.panel);
+                        ui.selectTab(ui.overviewPage.panel);
                         c.run().run();
                         java.awt.Component want = byAlt[(n + 9) % 10];
                         assertSame(want, ui.tabs.getSelectedComponent(), c.title() + " says " + c.keys());

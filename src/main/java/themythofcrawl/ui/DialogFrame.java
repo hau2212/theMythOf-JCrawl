@@ -170,7 +170,7 @@ final class DialogFrame {
         }
     }
 
-    private static Component firstField(java.awt.Container in) {
+    static Component firstField(java.awt.Container in) {
         for (Component c : in.getComponents()) {
             if (c instanceof javax.swing.text.JTextComponent t && t.isEditable() && t.isEnabled() && t.isFocusable()) {
                 return t;
@@ -191,7 +191,7 @@ final class DialogFrame {
         }
         dialog.setSize(w, 400);
         dialog.validate();                                   // wrapped text knows its height once it has a width
-        stale(content);
+        stale(root);
         dialog.validate();
         int chrome = root.getComponent(0).getPreferredSize().height + south.getPreferredSize().height;
         Insets in = dialog.getInsets();
@@ -225,7 +225,7 @@ final class DialogFrame {
     }
 
     /** Every part works out its size again: a panel keeps the one it had before its text knew its width. */
-    private static void stale(java.awt.Container in) {
+    static void stale(java.awt.Container in) {
         for (Component c : in.getComponents()) {
             if (c instanceof java.awt.Container k) {
                 stale(k);
@@ -403,7 +403,7 @@ final class DialogFrame {
         return p;
     }
 
-    private static final class TopLine extends javax.swing.border.AbstractBorder {
+    static final class TopLine extends javax.swing.border.AbstractBorder {
         private static final long serialVersionUID = 1L;
 
         @Override

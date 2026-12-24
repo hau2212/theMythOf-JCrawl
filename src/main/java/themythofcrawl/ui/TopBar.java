@@ -244,7 +244,7 @@ final class TopBar {
         String ws = engine.workspaceName();
         // V_11.6: the button is the project, and says when teammates changed something you have not seen
         String name = ui.project != null && ui.project.ready() ? ui.project.config().name : ws;
-        int unseen = ui.excel != null && ui.excel.overview != null ? ui.excel.overview.lastUnseen() : 0;
+        int unseen = ui.overviewPage == null ? 0 : ui.overviewPage.unseen();
         project.setText(BarButton.clip(name, project.getFontMetrics(Theme.current().baseFont), Theme.current().scaled(150))
                 + (unseen > 0 ? " (" + unseen + " mới)" : ""));
         project.setToolTipText("Dự án " + name + ", workspace " + ws + (unseen > 0 ? ", nhóm có " + unseen + " thay đổi mới" : ""));

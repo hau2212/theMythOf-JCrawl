@@ -20,6 +20,12 @@ import themythofcrawl.excel.ListCheck.Problem;
 
 /** V_16.17: wrong rows of the standard list with ready answers, and loading the file again. */
 class V1617ListCheckTest {
+    /** The one of a new workspace: another test in the same JVM may have left a stricter one. */
+    @org.junit.jupiter.api.BeforeEach
+    void catalog() {
+        PathMatch.setActiveCatalog(new PlaceholderCatalog());
+    }
+
     static TargetList list(String... rows) {
         List<List<Object>> l = new ArrayList<>();
         l.add(List.of("STT", "Method", "Path", "Vị trí"));

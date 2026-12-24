@@ -1828,7 +1828,7 @@ final class ApiTab {
         if (!engine.numbers().ofList(g)) {
             return engine.numbers().about(g);
         }
-        return "Bấm để mở dòng STT " + g.target().sttText() + " trong tab Excel (" + g.target().methodLabel() + " "
+        return "Bấm để mở dòng STT " + g.target().sttText() + " trên Danh sách API (" + g.target().methodLabel() + " "
                 + g.target().path() + ") · đã gặp " + engine.hits().count(g.target()) + " lần";
     }
 

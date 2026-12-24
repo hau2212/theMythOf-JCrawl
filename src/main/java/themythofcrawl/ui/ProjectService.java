@@ -312,6 +312,11 @@ final class ProjectService {
         return d != null ? d : buildNow();
     }
 
+    /** V_16.17: what was read last, null = nothing yet. For the EDT: it never reads the disk. */
+    ProjectData seen() {
+        return ready() && sync() != null ? sync.data() : null;
+    }
+
     ProjectData buildNow() {
         if (store() == null) {
             return null;
@@ -329,6 +334,10 @@ final class ProjectService {
     /** Letter of the open workspace (A, B...). */
     String myLetter() {
         Path ws = Path.of(ui.engine.workspaceLocation()).toAbsolutePath().normalize();
+        String kept = seen() != null ? "" : Workspaces.metaValue(ws, "letter");
+        if (!kept.isEmpty()) {
+            return kept;                        // the project is not read yet: no need to read it only for this
+        }
         ProjectData d = data();
         if (d != null) {
             for (ProjectData.LocalAccount l : d.locals()) {
@@ -392,6 +401,57 @@ final class ProjectService {
         syncSoon();
         fire();
         return null;
+    }
+
+    // ------------------------------------------------------------------ web accounts of the project (anybody may change them)
+    /** A new web account at the end of the list. */
+    ProjectConfig.Account addAccount(String name, java.util.Set<String> taken) {
+        ProjectConfig.Account a = new ProjectConfig.Account(config().nextLetter(taken), name.trim(), "", List.of(), "", List.of(), me(), System.currentTimeMillis(), "");
+        accountIs(a, null);
+        return a;
+    }
+
+    /** Its name, and what else people call it. */
+    void nameAccount(String letter, String name, List<String> others) {
+        ProjectConfig.Account a = config().account(letter);
+        if (a != null) {
+            accountIs(a.withName(name.trim()).withAliases(others.stream().map(String::trim).filter(x -> !x.isEmpty()).distinct().toList()), null);
+        }
+    }
+
+    /** Both are the same login: from now on one column. False = that would go in a circle, or one of them is not there. */
+    boolean mergeAccount(String letter, String into) {
+        ProjectConfig c = config();
+        ProjectConfig.Account a = c.account(letter), b = c.account(into);
+        if (a == null || b == null || a.merged() || c.resolve(into).equals(a.letter())) {
+            return false;
+        }
+        accountIs(a.withMerged(b.letter(), me()), null);
+        store.log(me(), "acct", a.letter(), "Gộp " + a.display() + " vào " + b.display());
+        return true;
+    }
+
+    /** Its own column again; JCrawl does not put these two together by itself any more. */
+    boolean splitAccount(String letter) {
+        ProjectConfig.Account a = config().account(letter);
+        if (a == null || !a.merged()) {
+            return false;
+        }
+        SyncRecord was = store.record(SyncRecord.ACCT + ":" + a.letter());
+        List<Object> no = new ArrayList<>();
+        if (was != null && was.data().get("no_auto") instanceof List<?> l) {
+            no.addAll(l);
+        }
+        no.add(a.mergedInto());
+        accountIs(a.withMerged("", ""), java.util.Map.of("no_auto", no));
+        store.log(me(), "acct", a.letter(), "Tách " + a.display() + " khỏi " + config().accountDisplay(a.mergedInto()));
+        return true;
+    }
+
+    private void accountIs(ProjectConfig.Account a, java.util.Map<String, Object> keep) {
+        store().putAccount(a, me(), keep);
+        store.saveRecords();
+        edited();
     }
 
     void saveConfig(String what) {

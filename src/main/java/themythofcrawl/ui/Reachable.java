@@ -61,7 +61,9 @@ final class Reachable {
         for (Map.Entry<Component, String> p : pages(ui).entrySet()) {
             Component page = p.getKey();
             String name = p.getValue();
-            for (AbstractButton b : buttons(page)) {
+            List<AbstractButton> all = buttons(page);
+            ui.shell.toolsOf(page).forEach(c -> all.addAll(buttons(c)));         // what stands at the right of the row of pages belongs to it
+            for (AbstractButton b : all) {
                 if (Boolean.TRUE.equals(b.getClientProperty(NOT_LISTED))) {
                     continue;
                 }

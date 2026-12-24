@@ -176,6 +176,13 @@ public final class Reports {
     public static byte[] workbook(Collection<ApiGroup> groups, TargetList targets, String copyFormat,
                                   boolean positionAsCopy, Function<ApiGroup, String> label, HitLog hits,
                                   PlacementBook places, Function<ApiGroup, String> number) throws IOException {
+        return Xlsx.write(sheets(groups, targets, copyFormat, positionAsCopy, label, hits, places, number));
+    }
+
+    /** What the workbook holds, read at once; writing it can then be done elsewhere. */
+    public static List<Xlsx.OutSheet> sheets(Collection<ApiGroup> groups, TargetList targets, String copyFormat,
+                                             boolean positionAsCopy, Function<ApiGroup, String> label, HitLog hits,
+                                             PlacementBook places, Function<ApiGroup, String> number) {
         List<Xlsx.OutSheet> sheets = new ArrayList<>();
         if (places != null && places.size() > 0) {
             List<List<Object>> rows = new ArrayList<>();
@@ -204,7 +211,7 @@ public final class Reports {
         }
         sheets.add(new Xlsx.OutSheet("API", API_HEADER, apiRows(groups, label, number), API_WIDTHS));
         sheets.add(new Xlsx.OutSheet("Kết quả Role", ROLE_HEADER, roleRows(groups), ROLE_WIDTHS));
-        return Xlsx.write(sheets);
+        return sheets;
     }
 
     /** Text report: APIs in order under their branches. */

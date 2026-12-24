@@ -6,7 +6,6 @@ import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -242,14 +241,9 @@ final class BugsTab {
                     r.group().branch(), b.type().label, b.type().code, b.severity().label, b.status().label, b.role(),
                     b.note(), b.by(), time(b.atMs())));
         }
-        try {
-            Files.write(f.toPath(), Xlsx.write(List.of(new Xlsx.OutSheet("Loi", List.of("API #", "Method", "Host", "Path",
+        ui.put(f, () -> Xlsx.write(List.of(new Xlsx.OutSheet("Lỗi", List.of("API #", "Method", "Host", "Path",
                     "Nhánh", "Loại", "OWASP", "Mức độ", "Trạng thái", "Vai trò", "Ghi chú", "Người", "Lúc"), rows,
-                    new int[] {8, 8, 22, 44, 30, 20, 26, 14, 14, 16, 50, 10, 18}))));
-            ui.flash("Đã xuất " + rows.size() + " lỗi, file: " + f.getName());
-        } catch (Exception ex) {
-            ui.error("Xuất Excel lỗi: " + ex.getMessage());
-        }
+                    new int[] {8, 8, 22, 44, 30, 20, 26, 14, 14, 16, 50, 10, 18}))), rows.size() + " lỗi ra " + f.getName());
     }
 
     void exportJson() {
@@ -257,12 +251,8 @@ final class BugsTab {
         if (f == null) {
             return;
         }
-        try {
-            Files.writeString(f.toPath(), engine.bugsJson(), StandardCharsets.UTF_8);
-            ui.flash("Đã xuất danh sách lỗi ra " + f.getName());
-        } catch (Exception ex) {
-            ui.error("Ghi file lỗi: " + ex.getMessage());
-        }
+        String s = engine.bugsJson();
+        ui.put(f, () -> s.getBytes(StandardCharsets.UTF_8), "danh sách lỗi ra " + f.getName());
     }
 
     static String time(long ms) {

@@ -207,7 +207,7 @@ final class TeamWizard {
                         Nếu thư mục dưới đây chưa nằm trong OneDrive: bấm "Chuyển dự án sang OneDrive...".""",
                 Ui.flow(FlowLayout.LEFT, Ui.bold("Thư mục dự án:"), where),
                 Ui.flow(FlowLayout.LEFT, Ui.button("Chuyển dự án sang OneDrive...", Icons::move, "", () -> ProjectDialogs.moveProject(ui)),
-                        Ui.button("Mở thư mục", Icons::folder, "", () -> ProjectTab.open(ps.store().dir()))),
+                        Ui.button("Mở thư mục", Icons::folder, "", () -> Ui.open(ui, ps.store().dir()))),
                 null));
 
         // C
@@ -285,7 +285,7 @@ final class TeamWizard {
                 fields(m1, m2, m3, Ui.muted(tl == null ? "Chưa nạp file Excel chuẩn trong workspace này." : "File chuẩn: " + tl.size() + " dòng."),
                         share, Ui.muted("Bật chia sẻ chi tiết: body vẫn có thể chứa dữ liệu thật của khách hàng (email, tên...). Chỉ bật khi được phép;"
                                 + " không bao giờ có trong file gửi khách hàng.")),
-                Ui.flow(FlowLayout.LEFT, Ui.button("Nạp file Excel chuẩn...", t -> Icons.excel(t.fg, 13), "", () -> ui.excel.load()),
+                Ui.flow(FlowLayout.LEFT, Ui.button("Nạp file chuẩn...", t -> Icons.excel(t.fg, 13), "", () -> ui.listPage.loadFile()),
                         Ui.button("Cột...", Icons::sliders, "", () -> ProjectDialogs.columns(ui, null)),
                         Ui.button("Sổ dự án...", t -> Icons.excel(t.fg, 13), "", () -> ProjectDialogs.sheets(ui))),
                 Ui.flow(FlowLayout.RIGHT, Ui.accent("Lưu", t -> Icons.save(t.accent.onSolid()), t -> t.accent, () -> {
@@ -323,7 +323,7 @@ final class TeamWizard {
                         + " (khi PIC vắng: PIC phụ bấm Nhận quyền PIC). Thành viên: crawl tài khoản được giao, tạo Q&A.",
                 new JScrollPane(memT),
                 Ui.flow(FlowLayout.LEFT, Ui.button("Thêm người", Icons::plus, "", () -> mem.addRow(new Object[] {"", "Thành viên", "", ""})),
-                        Ui.button("Danh sách tài khoản web...", t -> Icons.users(t.fg, 13), "", () -> ProjectDialogs.accounts(ui)),
+                        Ui.button("Danh sách tài khoản web...", t -> Icons.users(t.fg, 13), "", () -> AccountDialogs.list(ui, null)),
                         Ui.button("Xóa người", t -> Icons.trash(t.danger.text()), "", () -> {
                             int i = memT.getSelectedRow();
                             if (i >= 0) {
@@ -417,7 +417,7 @@ final class TeamWizard {
                 st, Ui.flow(FlowLayout.LEFT, Ui.button("Đồng bộ ngay", Icons::refresh, "", () -> {
                     ps.syncSoon();
                     st.setText(ps.sync().status().state().label + " · " + ps.sync().status().text());
-                }), Ui.button("Mở Excel của tôi", t -> Icons.excel(t.fg, 13), "", () -> ProjectTab.open(ps.store().mirrorFile())),
+                }), Ui.button("Mở Excel của tôi", t -> Icons.excel(t.fg, 13), "", () -> Ui.open(ui, ps.store().mirrorFile())),
                         Ui.button("Sao lưu & xung đột...", Icons::save, "", () -> ProjectDialogs.backups(ui))), null));
         return stepper(names, steps);
     }
@@ -472,7 +472,7 @@ final class TeamWizard {
                         - Đèn "Đồng bộ" ở Excel > Dự án: xanh = ổn, vàng = đang chờ / mất mạng (tự gửi lại), đỏ = lỗi (bấm để xem).
                         - Trước khi tắt Burp: bấm Đồng bộ ngay để gửi nốt.""",
                 Ui.flow(FlowLayout.LEFT, Ui.button("Đồng bộ ngay", Icons::refresh, "", () -> ui.project.syncSoon()),
-                        Ui.button("Mở Excel của tôi", t -> Icons.excel(t.fg, 13), "", () -> ProjectTab.open(ui.project.store().mirrorFile()))),
+                        Ui.button("Mở Excel của tôi", t -> Icons.excel(t.fg, 13), "", () -> Ui.open(ui, ui.project.store().mirrorFile()))),
                 null, null));
         return stepper(names, steps);
     }

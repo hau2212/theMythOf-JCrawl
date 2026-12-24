@@ -994,17 +994,9 @@ public final class UiPreview {
             ui.project.config().me = "Hậu";
             ui.project.config().putMember(new themythofcrawl.project.ProjectConfig.Member("Hậu",
                     themythofcrawl.project.ProjectConfig.Role.PIC, List.of("A"), ""));
-            for (int i = 0; i < tabs.getTabCount(); i++) {
-                if (tabs.getTitleAt(i).equals("Excel")) {
-                    tabs.setSelectedIndex(i);
-                }
-            }
-            ui.excel.showProject();
-            ui.excel.projectTab.reload();
+            ui.selectTab(ui.listPage.panel);
         });
-        Thread.sleep(1500);
-        SwingUtilities.invokeAndWait(() -> ui.excel.projectTab.reload());
-        Thread.sleep(600);
+        Thread.sleep(2100);
         if (only.equals("prj")) {
             shot(fr, out.resolve("only_prj.png").toFile());
             return;
@@ -1012,15 +1004,10 @@ public final class UiPreview {
         if (only.equals("prjover") || only.equals("prjround") || only.equals("prjreport") || only.equals("prjstd")) {
             SwingUtilities.invokeAndWait(() -> {
                 switch (only) {
-                    case "prjover" -> ui.excel.showOverview();
-                    case "prjround" -> ui.excel.showClient();
-                    case "prjstd" -> ui.excel.showStandard();
-                    default -> {
-                        javax.swing.JTabbedPane mt = find(ui.excel.panel, javax.swing.JTabbedPane.class);
-                        if (mt != null) {
-                            mt.setSelectedIndex(3);
-                        }
-                    }
+                    case "prjover" -> ui.selectTab(ui.overviewPage.panel);
+                    case "prjround" -> ui.selectTab(ui.clientPage.panel);
+                    case "prjstd" -> ui.openList(themythofcrawl.project.ApiList.View.FILE);
+                    default -> ui.selectTab(ui.exportPage.panel);
                 }
             });
             Thread.sleep(1200);
@@ -1034,8 +1021,8 @@ public final class UiPreview {
                 case "prjsheets" -> ProjectDialogs.sheets(ui);
                 case "prjbackup" -> ProjectDialogs.backups(ui);
                 case "prjexport" -> ProjectDialogs.export(ui);
-                case "prjacc" -> ProjectDialogs.accounts(ui);
-                case "prjqa" -> QaDialog.open(ui, e.groups().get(1), e.groups().get(1).qa().get(0));
+                case "prjacc" -> AccountDialogs.list(ui, null);
+                case "prjqa" -> ui.qaPage.of(e.groups().get(1));
                 default -> { }
             }
         });

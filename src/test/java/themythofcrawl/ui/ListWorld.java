@@ -28,6 +28,10 @@ final class ListWorld implements AutoCloseable {
     static final Service SHOP = new Service("shop.example.test", 443, true);
     static final String CART = "Cửa hàng > Giỏ hàng", ORDER = "Cửa hàng > Đơn hàng", USER = "Quản trị > Người dùng", PROD = "Cửa hàng > Sản phẩm", SHIFT = "Ca làm";
 
+    /** Threads that read for a page, or write what was done on it. */
+    private static final List<String> PAGES = List.of("JCrawl-list", "JCrawl-qa", "JCrawl-client", "JCrawl-overview", "JCrawl-export", "JCrawl-snapshot", "JCrawl-account", "JCrawl-dialog",
+            "JCrawl-project-edit");
+
     final FakeTracking t = new FakeTracking();
     Path dir;
     /** The standard file as the customer sent it. */
@@ -138,7 +142,7 @@ final class ListWorld implements AutoCloseable {
             c.me = "An";
             c.putMember(new ProjectConfig.Member("An", ProjectConfig.Role.PIC, List.of("A"), ""));
             c.putMember(new ProjectConfig.Member("Bình", ProjectConfig.Role.MEMBER, List.of("B"), ""));
-            t.ui.project.saveConfig("Tên dự án");
+            t.ui.project.saveConfig("Đặt tên dự án");
         });
         read();
         return this;
@@ -217,8 +221,10 @@ final class ListWorld implements AutoCloseable {
     void idle() throws Exception {
         long end = System.currentTimeMillis() + 20_000;
         int quiet = 0;
-        while (quiet < 3) {
-            boolean busy = Thread.getAllStackTraces().keySet().stream().anyMatch(x -> x.isAlive() && (x.getName().startsWith("JCrawl-list") || x.getName().equals("JCrawl-project-edit")
+        // Swing hands over the result of a worker up to 33 ms after its thread has finished
+        int enough = Thread.getAllStackTraces().keySet().stream().anyMatch(x -> x.getName().startsWith("SwingWorker")) ? 15 : 3;
+        while (quiet < enough) {
+            boolean busy = Thread.getAllStackTraces().keySet().stream().anyMatch(x -> x.isAlive() && (PAGES.stream().anyMatch(x.getName()::startsWith)
                     || (x.getName().startsWith("SwingWorker") || x.getName().startsWith("jcrawl-project-sync")) && x.getState() != Thread.State.WAITING
                             && x.getState() != Thread.State.TIMED_WAITING));
             FakeTracking.edt(() -> { });
@@ -243,6 +249,8 @@ final class ListWorld implements AutoCloseable {
                 } else if (k instanceof javax.swing.JLabel b) {
                     l.add(b.getText());
                 } else if (k instanceof javax.swing.text.JTextComponent b) {
+                    l.add(b.getText());
+                } else if (k instanceof themythofcrawl.ui.kit.Pill b) {
                     l.add(b.getText());
                 }
                 if (k instanceof java.awt.Container x) {

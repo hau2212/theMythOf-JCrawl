@@ -516,7 +516,7 @@ public final class ProjectStore {
         } catch (IOException ignored) {
             // none
         }
-        out.sort(Comparator.comparing(p -> p.getFileName().toString()));
+        out.sort(Comparator.comparingInt(RoundAnswers::numberOf).thenComparing(p -> p.getFileName().toString()));       // vong-10 after vong-9
         return out;
     }
 

@@ -51,12 +51,13 @@ class V1615FindTest {
             List<String> plain = search(ui, "xuat");
             assertEquals(plain, search(ui, "Xuất"), "accents or not, the same list");
             for (String want : List.of("Xuất Excel (.xlsx)...", "Xuất báo cáo (.txt, .md)...", "Xuất ma trận vai trò (.json)...", "Xuất ma trận phân quyền ra Excel...",
-                    "Xuất ma trận phân quyền ra JSON...", "Xuất danh sách lỗi ra Excel...", "Xuất danh sách lỗi ra JSON...", "Xuất Excel Q&A...",
+                    "Xuất ma trận phân quyền ra JSON...", "Xuất danh sách lỗi ra Excel...", "Xuất danh sách lỗi ra JSON...", "Xuất hỏi đáp nội bộ...",
                     "Xuất round trên server ra Excel...", "Xuất báo cáo dự án (.xlsx)...", "Xuất Danh sách đẩy cho Logger++...", "Xuất workspace ra file...")) {
                 assertEquals(1, plain.stream().filter(want::equals).count(), want + " in " + plain);
             }
             assertTrue(search(ui, "json lỗi").contains("Xuất danh sách lỗi ra JSON..."), "words in any order");
-            assertTrue(search(ui, "khach hang").contains("Xuất Excel Q&A..."));
+            List<String> client = search(ui, "khach hang");
+            assertTrue(client.containsAll(List.of("Xuất câu hỏi cho khách...", "Khách hàng")), "" + client);
         });
     }
 

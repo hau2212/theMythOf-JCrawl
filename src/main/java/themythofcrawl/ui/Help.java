@@ -52,7 +52,14 @@ public final class Help {
             + "• Bấm biểu tượng chép ở đầu dòng hoặc Ctrl+Shift+C để chép 'STT. path'.\n"
             + "• Chuột phải lên tiêu đề cột bảng bất kỳ để ẩn / hiện cột hoặc Đặt lại mặc định (tự nhớ vào workspace).";
     public static final String EXCEL = "STT của API. Có biểu tượng Excel là số của dòng trong file, kèm số lần đã gặp; không có là thứ tự tìm thấy, +1, +2 là API ngoài file. Bấm nhãn có biểu tượng để nhảy thẳng tới đúng dòng và "
-            + "timeline lịch sử các lần gặp ở tab Excel.";
+            + "các lần đã gặp ở Dự án > Danh sách API.";
+    public static final String LIST = "Mỗi dòng là một API của dự án: có trong file chuẩn, hoặc bắt được mà file không có.\n\n"
+            + "• Tiến độ: mỗi tài khoản web một cột, API nào ai đã gọi, ai chưa.\n"
+            + "• So với file: từng dòng của file chuẩn, đã gặp chưa, gặp mấy lần, sai chỗ nào.\n"
+            + "• Phân quyền: tài khoản nào gọi được, tài khoản nào bị chặn, chỗ hai bên khác nhau.\n\n"
+            + "Path trong file viết {id}, [id], (id), <id>, :id hay * đều là chỗ nhận giá trị bất kỳ. Khai báo thêm và kiểm thử khớp "
+            + "ở Thao tác > Cách ghép path.\n\n"
+            + "Bôi nhiều dòng để đặt trạng thái, giao người, ghi chú một lần. Sai thì bấm Hoàn tác.";
     public static final String SELECT = "Chọn nhiều, kéo thả & phím tắt:\n\n"
             + "• Chọn nhiều: Ctrl + click (từng mục) hoặc Shift + click (một khoảng) trong cây hoặc bảng.\n"
             + "• Kéo thả: kéo API trong cây sang nhánh khác để chuyển nhanh (hiện nút Hoàn tác trên thông báo nổi).\n"

@@ -38,9 +38,12 @@ import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Text;
 import themythofcrawl.excel.ListCheck;
 import themythofcrawl.excel.ListFile;
+import themythofcrawl.excel.TargetEntry;
 import themythofcrawl.excel.TargetList;
 import themythofcrawl.excel.Xlsx;
 import themythofcrawl.model.ApiGroup;
+import themythofcrawl.model.ResultState;
+import themythofcrawl.model.RoleResult;
 import themythofcrawl.project.AccStatus;
 import themythofcrawl.project.ApiList;
 import themythofcrawl.project.Columns;
@@ -81,6 +84,8 @@ final class ListPage {
     final BarButton load = new BarButton("Nạp file chuẩn...").glyph((c, s) -> Icons.upload(c, s));
     final BarButton export = new BarButton("Xuất bảng này...").glyph((c, s) -> Icons.download(c, s)).look(BarButton.Look.SOLID, t -> t.accent);
     final BarButton undo = new BarButton("Hoàn tác").glyph((c, s) -> Icons.undo(c, s));
+    final BarButton actions = new BarButton("Thao tác");
+    final BarButton help = BarButton.icon((c, s) -> Icons.info(c, s), "Trang này đọc thế nào");
     final JLabel fileSays = Ui.muted("");
     final OneRow bar = new OneRow(Theme.BAR_PAGE);
     final SegmentedToggle views = new SegmentedToggle(ApiList.View.PROGRESS.label, ApiList.View.FILE.label, ApiList.View.ACCESS.label);
@@ -115,6 +120,8 @@ final class ListPage {
     ApiList.Ask ask = ApiList.Ask.START;
     private ListFacts facts;
     private boolean loading, again, stale = true, sideOn;
+    /** The row to show when the project is read. */
+    private String wanted;
     /** Why it could not be read, null = it was. */
     private String wrong;
     /** Another one with every workspace: what is still read for the old one is not shown. */
@@ -218,6 +225,8 @@ final class ListPage {
         export.addActionListener(Ui.safe(e -> export(null)));
         undo.setToolTipText("Lấy lại việc vừa làm trên trang này (Ctrl+Z)");
         undo.addActionListener(Ui.safe(e -> undo()));
+        actions.opens(this::actionsMenu);
+        help.addActionListener(Ui.safe(e -> Ui.popover(help, "Danh sách API", Help.LIST)));
         asList.setToolTipText("Tạo file Excel chuẩn từ các API đang có, giữ nguyên STT");
         asList.addActionListener(Ui.safe(e -> asStandard()));
         views.setFixedHeight(Theme.CONTROL);
@@ -256,7 +265,7 @@ final class ListPage {
 
     /** What stands at the right of the page row while this page is open. */
     Component[] tools() {
-        return new Component[] {fileSays, undo, load, export};
+        return new Component[] {help, fileSays, undo, actions, load, export};
     }
 
     private void splitter() {
@@ -343,6 +352,7 @@ final class ListPage {
             turn++;
             steps.clear();
             facts = null;
+            wanted = null;
             ask = ApiList.Ask.START.view(ask.view()).by(ask.by());
             search.setText("");
             typing.stop();
@@ -440,6 +450,11 @@ final class ListPage {
         }
         controls();
         blank();
+        if (wanted != null && facts != null) {
+            String id = wanted;
+            wanted = null;                             // show() may fill once more
+            show(id);
+        }
     }
 
     private boolean noFile() {
@@ -582,6 +597,15 @@ final class ListPage {
         ask(ask.view(v));
     }
 
+    /** Opens the page at this row, now or as soon as the project is read. */
+    void reveal(String rowId) {
+        if (rowId.startsWith("R") && ask.view() != ApiList.View.FILE) {
+            ask(ask.view(ApiList.View.FILE));
+        }
+        ui.selectTab(panel);
+        wanted = facts != null && show(rowId) ? null : rowId;
+    }
+
     // ------------------------------------------------------------------ columns
     private String colsKey(ApiList.View v) {
         return KEY + "cols." + v.name().toLowerCase(Locale.ROOT);
@@ -674,6 +698,69 @@ final class ListPage {
     private void line(ClusterMenu m, String spec, String text) {
         long n = facts.data.rows().stream().filter(r -> facts.data.matches(r, spec)).count();
         m.pick(text, String.valueOf(n), ask.more().equals(spec), () -> ask(ask.more(ask.more().equals(spec) ? "" : spec)));
+    }
+
+    /** What is done with the whole list. */
+    private JPopupMenu actionsMenu() {
+        ClusterMenu m = ClusterMenu.popup();
+        boolean has = engine.targets() != null, on = facts != null;
+        m.cluster(Theme.Cluster.ARRANGE);
+        m.item("Cách ghép path...", (c, n) -> Icons.codeBraces(c, n), "{id}, {session}, kiểm thử khớp", this::paths);
+        m.item("Gợi ý gộp API...", (c, n) -> Icons.dup(c), "path chỉ khác một đoạn", on, () -> ProjectDialogs.suggestMerges(ui));
+        m.item("Đánh lại STT...", (c, n) -> Icons.edit(c, n), null, on, () -> SttDialog.open(ui, SttDialog.ANEW));
+        m.cluster(Theme.Cluster.SEND);
+        int left = unsent().size();
+        m.item("Gửi API trong file chưa gửi...", (c, n) -> Icons.sendAll(c, n), has ? left + " API" : "chưa có file chuẩn", left > 0, this::sendListed);
+        m.cluster(Theme.Cluster.MINOR);
+        m.item("Đọc lại dữ liệu nhóm", (c, n) -> Icons.refresh(c, n), null, ui.project.ready(), () -> {
+            ui.project.syncSoon();
+            ui.flash("Đang đọc lại workspace và dữ liệu nhóm");
+        });
+        m.cluster(Theme.Cluster.DANGER);
+        m.item("Đếm lại số lần gặp từ 0...", (c, n) -> Icons.refresh(c, n), null, has, this::countAgain);
+        return m.menu();
+    }
+
+    /** {id}, {session}, ... in the paths of the file, and a try-out of which call goes to which row. */
+    private void paths() {
+        List<Row> of = table.picked();
+        TargetEntry at = of.size() == 1 && facts != null ? facts.data.entry(of.get(0)) : null;
+        ExcelPlaceholderDialog.show(panel, engine, at, () -> {
+            ui.tick(true);
+            if (ui.project.ready()) {
+                ui.project.syncSoon();
+            }
+        });
+    }
+
+    /** APIs of the open account that are in the file and have roles that never sent them. */
+    private Map<ApiGroup, List<RoleResult>> unsent() {
+        Map<ApiGroup, List<RoleResult>> plan = new java.util.LinkedHashMap<>();
+        for (ApiGroup g : engine.groups()) {
+            List<RoleResult> rs = g.target() == null ? List.of() : g.results().stream().filter(r -> ResultState.NOT_SENT.equals(r.state())).toList();
+            if (!rs.isEmpty()) {
+                plan.put(g, rs);
+            }
+        }
+        return plan;
+    }
+
+    private void sendListed() {
+        Map<ApiGroup, List<RoleResult>> plan = unsent();
+        if (plan.isEmpty()) {
+            ui.info("Mọi API trong file đã gửi đủ các vai trò.");
+        } else if (SiteSend.ok(panel, plan.keySet(), plan.values().stream().mapToInt(List::size).sum())) {
+            plan.forEach(engine::replay);
+            engine.log("Xếp hàng gửi " + plan.size() + " API có trong file chuẩn.", null);
+        }
+    }
+
+    private void countAgain() {
+        if (engine.targets() != null && ui.confirmDialog("Đếm lại từ 0 số lần gặp của mọi dòng trong file chuẩn?\nDanh sách các lần đã gặp cũng xóa theo. API đã bắt không đổi.")) {
+            engine.resetHits();
+            reload();
+            ui.flash("Số lần gặp đếm lại từ 0");
+        }
     }
 
     private JPopupMenu groupMenu() {
@@ -1002,12 +1089,12 @@ final class ListPage {
     private void question(Row r, ProjectData.QaRef q) {
         List<ApiGroup> here = facts.apis(r);
         ApiGroup g = q != null && q.local() ? here.stream().filter(x -> x.gid() == q.gid()).findFirst().orElse(here.isEmpty() ? null : here.get(0)) : here.isEmpty() ? null : here.get(0);
-        if (q != null && !q.local()) {
-            ui.info(q.item().code() + ", " + q.member() + "\n\n" + q.item().question() + (Text.blank(q.item().answer()) ? "" : "\n\nTrả lời: " + q.item().answer()));
+        if (q != null) {
+            ui.qaPage.open(q.item().id());
         } else if (g == null) {
             ui.info("Tài khoản đang mở chưa gọi API này nên chưa gắn câu hỏi vào được.");
         } else {
-            QaDialog.open(ui, g, q == null ? null : q.item());
+            ui.qaPage.ask(g);
         }
     }
 
@@ -1030,13 +1117,7 @@ final class ListPage {
         if (to == null) {
             return;
         }
-        ui.background("list-export", () -> {
-            java.nio.file.Files.write(to.toPath(), sheet(f, rows, cols, v));
-            return to;
-        }, x -> {
-            engine.log("Đã xuất Danh sách API (" + rows.size() + " dòng): " + x.getAbsolutePath(), null);
-            ui.toastPane.showUndoToast("Đã xuất " + rows.size() + " dòng ra " + x.getName(), "Mở file", () -> ProjectTab.open(x.toPath()));
-        });
+        ui.put(to, () -> sheet(f, rows, cols, v), rows.size() + " dòng ra " + to.getName());
     }
 
     static byte[] sheet(ListFacts f, List<Row> rows, List<String> cols, ApiList.View v) throws java.io.IOException {

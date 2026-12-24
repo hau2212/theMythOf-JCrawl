@@ -15,7 +15,8 @@ import themythofcrawl.ui.theme.Theme;
  */
 public class SectionHeader extends JPanel {
     private final JLabel titleLabel = new JLabel();
-    private final JLabel subtitleLabel = new JLabel();
+    /** Goes on on the next line when the window is narrow: what it says is never cut. */
+    private final WrappedText subtitleLabel = WrappedText.muted("", 900);
     private final JPanel textWrap = new JPanel(new BorderLayout(0, 2));
     private final Function<Theme, Theme.Token> accentToken;
 

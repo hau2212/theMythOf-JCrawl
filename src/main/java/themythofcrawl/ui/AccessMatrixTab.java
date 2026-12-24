@@ -5,7 +5,6 @@ import java.awt.Component;
 import java.awt.FlowLayout;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -255,17 +254,12 @@ final class AccessMatrixTab {
         if (f == null) {
             return;
         }
-        try {
-            List<Xlsx.OutSheet> sheets = List.of(
-                    new Xlsx.OutSheet("Test case BAC", AccessMatrix.findingHeader(), matrix.findingRows(),
-                            new int[] {22, 18, 8, 8, 22, 44, 30, 18, 24, 8, 10, 60, 12, 14}),
-                    new Xlsx.OutSheet("Ma trận vai trò", matrix.matrixHeader(), matrix.matrixRows(),
-                            matrixWidths(matrix.matrixHeader().size())));
-            Files.write(f.toPath(), Xlsx.write(sheets));
-            ui.flash("Đã xuất " + matrix.findings().size() + " test case ra " + f.getName());
-        } catch (Exception ex) {
-            ui.error("Xuất Excel lỗi: " + ex.getMessage());
-        }
+        List<Xlsx.OutSheet> sheets = List.of(
+                new Xlsx.OutSheet("Test case BAC", AccessMatrix.findingHeader(), matrix.findingRows(),
+                        new int[] {22, 18, 8, 8, 22, 44, 30, 18, 24, 8, 10, 60, 12, 14}),
+                new Xlsx.OutSheet("Ma trận vai trò", matrix.matrixHeader(), matrix.matrixRows(),
+                        matrixWidths(matrix.matrixHeader().size())));
+        ui.put(f, () -> Xlsx.write(sheets), matrix.findings().size() + " test case ra " + f.getName());
     }
 
     static int[] matrixWidths(int n) {
@@ -291,12 +285,8 @@ final class AccessMatrixTab {
         if (f == null) {
             return;
         }
-        try {
-            Files.writeString(f.toPath(), matrix.findingsJson(), StandardCharsets.UTF_8);
-            ui.flash("Đã xuất " + matrix.findings().size() + " test case ra " + f.getName());
-        } catch (Exception ex) {
-            ui.error("Ghi file lỗi: " + ex.getMessage());
-        }
+        String s = matrix.findingsJson();
+        ui.put(f, () -> s.getBytes(StandardCharsets.UTF_8), matrix.findings().size() + " test case ra " + f.getName());
     }
 
     // ------------------------------------------------------------------ table

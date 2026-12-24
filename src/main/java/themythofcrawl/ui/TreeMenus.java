@@ -319,9 +319,12 @@ final class TreeMenus {
         ProjectData.Row r = n.kind == Node.Kind.MISSING && n.payload instanceof ProjectData.Row row ? row : null;
         m.head(r == null ? "API chưa gọi" : Text.shortPath(r.path, 48), "Có trong danh sách chuẩn, tài khoản đang mở chưa gọi").full(r == null ? null : r.path);
         m.cluster(Theme.Cluster.VIEW);
-        m.item("Xem trong trang Excel", Icons::excel, "còn thiếu của tôi", () -> {
-            ui.selectTab(ui.excel.panel);
-            ui.excel.showProject();
+        m.item("Xem trong Danh sách API", Icons::excel, () -> {
+            if (r == null) {
+                ui.selectTab(ui.listPage.panel);
+            } else {
+                ui.listPage.reveal(r.id);
+            }
         });
         if (r != null && r.fromServer()) {
             m.item("Mở trang Server", Icons::globe, () -> ui.selectTab(ui.server.panel));

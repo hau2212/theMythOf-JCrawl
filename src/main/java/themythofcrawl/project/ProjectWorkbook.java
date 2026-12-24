@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -42,7 +43,16 @@ public final class ProjectWorkbook {
      */
     public record Options(List<String> letters, String profile, boolean images, int maxImagePx, boolean forClient,
                           List<Map<String, Object>> log, BiFunction<ProjectData.QaRef, String, byte[]> remoteImage, String title,
-                          BiFunction<ProjectData.QaRef, String, String> imageLink) {
+                          BiFunction<ProjectData.QaRef, String, String> imageLink, Set<String> only) {
+        public Options {
+            only = only == null ? Set.of() : Set.copyOf(only);
+        }
+
+        public Options(List<String> letters, String profile, boolean images, int maxImagePx, boolean forClient, List<Map<String, Object>> log,
+                       BiFunction<ProjectData.QaRef, String, byte[]> remoteImage, String title, BiFunction<ProjectData.QaRef, String, String> imageLink) {
+            this(letters, profile, images, maxImagePx, forClient, log, remoteImage, title, imageLink, Set.of());
+        }
+
         public Options(List<String> letters, String profile, boolean images, int maxImagePx, boolean forClient,
                        List<Map<String, Object>> log, BiFunction<ProjectData.QaRef, String, byte[]> remoteImage, String title) {
             this(letters, profile, images, maxImagePx, forClient, log, remoteImage, title, null);
@@ -53,15 +63,20 @@ public final class ProjectWorkbook {
         }
 
         public Options withLog(List<Map<String, Object>> l) {
-            return new Options(letters, profile, images, maxImagePx, forClient, l, remoteImage, title, imageLink);
+            return new Options(letters, profile, images, maxImagePx, forClient, l, remoteImage, title, imageLink, only);
         }
 
         public Options withRemote(BiFunction<ProjectData.QaRef, String, byte[]> r) {
-            return new Options(letters, profile, images, maxImagePx, forClient, log, r, title, imageLink);
+            return new Options(letters, profile, images, maxImagePx, forClient, log, r, title, imageLink, only);
+        }
+
+        /** V_16.17: only these questions (their ids), none = all of them. */
+        public Options only(Collection<String> qa) {
+            return new Options(letters, profile, images, maxImagePx, forClient, log, remoteImage, title, imageLink, new LinkedHashSet<>(qa));
         }
 
         public Options forSheet(BiFunction<ProjectData.QaRef, String, String> link) {
-            return new Options(letters, profile, false, maxImagePx, forClient, log, remoteImage, title, link);
+            return new Options(letters, profile, false, maxImagePx, forClient, log, remoteImage, title, link, only);
         }
     }
 
@@ -112,7 +127,7 @@ public final class ProjectWorkbook {
             if (built.containsKey(def)) {
                 continue;
             }
-            if (o.forClient() && def.type() == SheetDef.Type.LOG) {
+            if (o.forClient() && (def.type() == SheetDef.Type.LOG || def.type() == SheetDef.Type.INFO)) {
                 continue;
             }
             ProjectConfig.Profile p = profileFor(d, def, prof);
@@ -670,10 +685,12 @@ public final class ProjectWorkbook {
     }
 
     // ------------------------------------------------------------------ Q&A
-    private static List<ProjectData.QaRef> qaOf(ProjectData d, List<String> letters, QaItem.Kind kind) {
+    /** V_16.17: a note is for the team; the client is only shown what is asked. */
+    private static List<ProjectData.QaRef> qaOf(ProjectData d, List<String> letters, QaItem.Kind kind, Options o) {
         List<ProjectData.QaRef> out = new ArrayList<>();
         for (ProjectData.QaRef q : d.allQa()) {
-            if ((kind == null || q.item().kind() == kind) && letters.contains(q.letter())) {
+            if ((kind == null || q.item().kind() == kind) && letters.contains(q.letter()) && (o.only().isEmpty() || o.only().contains(q.item().id()))
+                    && !(o.forClient() && q.item().kind() == QaItem.Kind.INFO)) {
                 ProjectData.Row r = d.row(q.rowId());
                 if (r == null || !r.excluded) {
                     out.add(q);
@@ -743,9 +760,14 @@ public final class ProjectWorkbook {
         return String.join(", ", l);
     }
 
-    private static String thread(QaItem it) {
+    /** V_16.17: what the team said among themselves never goes to the client. */
+    private static List<QaItem.Msg> said(QaItem it, Options o) {
+        return it.thread().stream().filter(m -> !o.forClient() || m.shown()).toList();
+    }
+
+    private static String thread(QaItem it, Options o) {
         StringBuilder sb = new StringBuilder();
-        for (QaItem.Msg m : it.thread()) {
+        for (QaItem.Msg m : said(it, o)) {
             if (sb.length() > 0) {
                 sb.append('\n');
             }
@@ -758,7 +780,8 @@ public final class ProjectWorkbook {
     public static final String ANSWER_HEADER = "Khách hàng trả lời";
 
     static Table qa(ProjectData d, List<String> letters, String name, Options o, QaItem.Kind kind) {
-        List<ProjectData.QaRef> items = qaOf(d, letters, kind);
+        List<ProjectData.QaRef> items = qaOf(d, letters, kind, o);
+        Map<String, Integer> no = Questions.numbers(d);
         int maxImg = 0;
         for (ProjectData.QaRef q : items) {
             maxImg = Math.max(maxImg, q.item().imgs().size());
@@ -766,7 +789,7 @@ public final class ProjectWorkbook {
         if (!o.images() && o.imageLink() == null) {
             maxImg = 0;
         }
-        List<String> header = new ArrayList<>(List.of("Mã", "Mã Q&A", "Loại", "Tài khoản", "STT", "Method", "Path", "Nhánh",
+        List<String> header = new ArrayList<>(List.of("Mã", "Câu", "Mã Q&A", "Loại", "Tài khoản", "STT", "Method", "Path", "Nhánh",
                 kind == QaItem.Kind.INFO ? "Ghi chú" : "Câu hỏi", "Mức độ", "Cần ai trả lời", "Hạn", "Trạng thái"));
         int firstImg = header.size();
         for (int k = 1; k <= maxImg; k++) {
@@ -780,7 +803,7 @@ public final class ProjectWorkbook {
         for (ProjectData.QaRef q : items) {
             QaItem it = q.item();
             ProjectData.Row r = d.row(q.rowId());
-            List<Object> row = new ArrayList<>(List.of(it.id(), it.code(), it.kind().label, d.config().accountDisplay(q.letter()),
+            List<Object> row = new ArrayList<>(List.of(it.id(), no.containsKey(it.id()) ? no.get(it.id()) : "", it.code(), it.kind().label, d.config().accountDisplay(q.letter()),
                     r == null ? "" : r.stt, r == null ? "" : r.method, r == null ? "" : r.path, r == null ? "" : r.branch,
                     StyledCell.of(it.question(), CellTone.WRAP), it.severity().label, it.askTo().label, it.due(),
                     StyledCell.of(it.status().label, it.status().waiting() ? CellTone.QA_PURPLE
@@ -810,11 +833,11 @@ public final class ProjectWorkbook {
                 }
             }
             row.addAll(List.of(StyledCell.of(it.answer(), CellTone.WRAP), it.answeredBy(), ProjectStore.time(it.answeredAtMs()),
-                    StyledCell.of(thread(it), CellTone.WRAP), it.by(), ProjectStore.time(it.atMs()), others(d, q)));
+                    StyledCell.of(thread(it, o), CellTone.WRAP), it.by(), ProjectStore.time(it.atMs()), others(d, q)));
             rows.add(row);
         }
         int[] w = new int[header.size()];
-        int[] base = {6, 11, 7, 16, 7, 8, 40, 26, 50, 11, 13, 11, 16};
+        int[] base = {6, 6, 11, 7, 16, 7, 8, 40, 26, 50, 11, 13, 11, 16};
         for (int i = 0; i < w.length; i++) {
             w[i] = i < base.length ? base[i] : (i < answerCol ? Math.max(24, o.maxImagePx() / 7 + 2) : 22);
         }
@@ -832,11 +855,12 @@ public final class ProjectWorkbook {
         List<Xlsx.Picture> pics = new ArrayList<>();
         Map<Integer, Integer> heights = new LinkedHashMap<>();
         int imgW = Math.max(480, o.maxImagePx() * 2);
-        for (ProjectData.QaRef q : qaOf(d, letters, null)) {
+        Map<String, Integer> no = Questions.numbers(d);
+        for (ProjectData.QaRef q : qaOf(d, letters, null, o)) {
             QaItem it = q.item();
             ProjectData.Row r = d.row(q.rowId());
             String where = r == null ? "" : r.method + " " + r.path + (r.branch.isEmpty() ? "" : " · " + r.branch);
-            rows.add(List.of("", StyledCell.of(it.code() + " · " + it.kind().label + " · " + d.config().accountDisplay(q.letter())
+            rows.add(List.of("", StyledCell.of(Questions.Ask.title(it, no.getOrDefault(it.id(), 0)) + " · " + it.code() + " · " + d.config().accountDisplay(q.letter())
                     + " · " + where, CellTone.TITLE)));
             heights.put(rows.size() - 1, 26);
             rows.add(List.of("", StyledCell.of(it.kind() == QaItem.Kind.INFO ? "Ghi chú" : "Câu hỏi", CellTone.BOLD),
@@ -867,8 +891,8 @@ public final class ProjectWorkbook {
                     StyledCell.of(it.answer(), CellTone.WRAP)));
             rows.add(ans);
             heights.put(rows.size() - 1, 60);
-            if (!it.thread().isEmpty()) {
-                rows.add(List.of("", StyledCell.of("Trao đổi", CellTone.BOLD), StyledCell.of(thread(it), CellTone.WRAP)));
+            if (!said(it, o).isEmpty()) {
+                rows.add(List.of("", StyledCell.of("Trao đổi", CellTone.BOLD), StyledCell.of(thread(it, o), CellTone.WRAP)));
             }
             rows.add(List.of());
         }

@@ -60,6 +60,18 @@ public final class RowEdits {
         return new Step(what, back);
     }
 
+    /** The way back from {@code now} to {@code was}, for records written by something else. */
+    static Step back(String what, Map<String, SyncRecord> was, Map<String, SyncRecord> now, String by) {
+        List<SyncRecord> back = new ArrayList<>();
+        now.forEach((id, r) -> {
+            SyncRecord b = was.get(id);
+            if (!r.equals(b)) {
+                back.add(b != null ? b : new SyncRecord(id, r.type(), r.owner(), r.account(), Map.of("row", r.str("row"), NEVER, "true"), r.at(), by, true, 0L));
+            }
+        });
+        return new Step(what, back);
+    }
+
     /** Takes a step back, but not over what somebody else wrote in the meantime. @return how many were left as they are */
     public static int undo(ProjectStore store, Step s, String by) {
         List<SyncRecord> now = new ArrayList<>();

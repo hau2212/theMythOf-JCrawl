@@ -76,7 +76,7 @@ class V1410ShellAutoPushTest {
                 assertSame(ui.matrix.panel, ui.tabs.getSelectedComponent());
                 ui.selectTab(ui.roles.panel);
                 assertTrue(ui.dispatchShortcut("ctrl 4"));
-                assertSame(ui.excel.panel, ui.tabs.getSelectedComponent());
+                assertSame(ui.overviewPage.panel, ui.tabs.getSelectedComponent());
                 assertTrue(ui.dispatchShortcut("ctrl 2"));
                 assertSame(ui.roles.panel, ui.tabs.getSelectedComponent(), "an area reopens on the page used last");
                 assertTrue(ui.dispatchShortcut("ctrl 3"));

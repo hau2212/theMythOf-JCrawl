@@ -11,6 +11,8 @@ import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -400,6 +402,13 @@ public final class Ui {
         return b;
     }
 
+    /** The main button of a question in the colour of what it does. */
+    static JButton solid(String text, Function<Theme, Theme.Token> token, Runnable action) {
+        JButton b = styledSemanticButton(text, null, token, true);
+        b.addActionListener(e -> runSafe(e.getSource(), action));
+        return b;
+    }
+
     /** V_16.15: the button really sends something to the site under test; the only filled orange there is. */
     public static JButton solidSend(String text, Function<Theme, Icon> iconFn, Runnable action) {
         JButton b = styledSemanticButton(text, iconFn, t -> t.send, true);
@@ -712,6 +721,48 @@ public final class Ui {
             }
         });
         return l;
+    }
+
+    /** Opens a file or a folder with what the computer uses for it; the path goes to the clipboard when that is not possible. */
+    static void open(MainPanel ui, Path p) {
+        ui.background("open", () -> {
+            if (!Files.exists(p)) {
+                return "Không còn " + p.getFileName();
+            }
+            try {
+                java.awt.Desktop.getDesktop().open(p.toFile());
+                return "";
+            } catch (java.io.IOException | RuntimeException e) {
+                return p.toAbsolutePath().toString();
+            }
+        }, s -> {
+            if (s.startsWith("Không")) {
+                ui.flash(s);
+            } else if (!s.isEmpty()) {
+                Ui.copyToClipboard(s);
+                ui.flash("Máy này không mở được, đã chép đường dẫn");
+            }
+        });
+    }
+
+    /** Every change of what is typed there. */
+    static void onType(javax.swing.text.JTextComponent c, Runnable run) {
+        c.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                run.run();
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                run.run();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                // only looks
+            }
+        });
     }
 
     public static JPanel flow(int align, Component... cs) {

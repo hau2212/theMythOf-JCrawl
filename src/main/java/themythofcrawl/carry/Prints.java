@@ -186,7 +186,9 @@ public final class Prints {
     private static Map<String, Object> items(Map<String, Object> doc, String key) {
         Map<String, Object> m = new LinkedHashMap<>();
         for (Object o : Json.list(doc, key)) {
-            m.put(Json.str(map(o), "id", ""), hash(o));
+            Map<String, Object> item = new LinkedHashMap<>(map(o));
+            item.remove("no");           // V_16.17: the number of a question is given again when two machines gave the same one
+            m.put(Json.str(item, "id", ""), hash(item));
         }
         return m;
     }

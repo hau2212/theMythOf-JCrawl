@@ -62,7 +62,7 @@ final class ExcelJump {
         Ui.copyToClipboard(where);
         if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
             ui.jumpToTarget(t);
-            ui.flash("Không mở được Excel (không mở được ứng dụng ngoài). Đang xem dòng " + t.line() + " trong tab Excel.");
+            ui.flash("Không mở được Excel (không mở được ứng dụng ngoài). Đang xem dòng " + t.line() + " trên trang Danh sách API.");
             return;
         }
         // V_12.8: the copy is written and opened off the EDT (a big workbook never freezes Burp)
@@ -85,7 +85,7 @@ final class ExcelJump {
                     if (out == null) {
                         ui.jumpToTarget(t);
                         ui.flash("Không thấy file Excel " + tl.source() + " trên máy (đã đổi chỗ?). Đang xem dòng " + t.line()
-                                + " trong tab Excel; nạp lại file để mở thẳng Excel.");
+                                + " trên trang Danh sách API; nạp lại file để mở thẳng Excel.");
                         return;
                     }
                     ui.flash("Mở Excel tại dòng " + t.line() + (Text.blank(tl.sheet()) ? "" : ", sheet " + tl.sheet())
@@ -94,7 +94,7 @@ final class ExcelJump {
                 } catch (Exception e) {
                     Throwable c = e.getCause() != null ? e.getCause() : e;
                     ui.jumpToTarget(t);
-                    ui.flash("Không mở được Excel (" + Text.nz(c.getMessage()) + "). Đang xem dòng " + t.line() + " trong tab Excel.");
+                    ui.flash("Không mở được Excel (" + Text.nz(c.getMessage()) + "). Đang xem dòng " + t.line() + " trên trang Danh sách API.");
                 }
             }
         }.execute();

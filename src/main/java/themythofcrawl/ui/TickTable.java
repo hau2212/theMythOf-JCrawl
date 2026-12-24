@@ -32,8 +32,16 @@ import themythofcrawl.ui.theme.Theme;
  * that is shown. A row that cannot be ticked says why in its own cells.
  */
 final class TickTable<K> {
-    /** {@code tone}: null = plain; {@code chip}: with an edge around it; {@code mono}: a path or a host. */
-    record Cell(String text, Function<Theme, Theme.Token> tone, boolean chip, boolean mono) {
+    /** {@code tone}: null = plain; {@code chip}: with an edge around it; {@code mono}: a path or a host; {@code link}: words after it to click. */
+    record Cell(String text, Function<Theme, Theme.Token> tone, boolean chip, boolean mono, String link) {
+        Cell(String text, Function<Theme, Theme.Token> tone, boolean chip, boolean mono) {
+            this(text, tone, chip, mono, "");
+        }
+
+        Cell link(String words) {
+            return new Cell(text, tone, chip, mono, words);
+        }
+
         static Cell of(String s) {
             return new Cell(s, null, false, false);
         }
@@ -51,8 +59,18 @@ final class TickTable<K> {
         }
     }
 
-    record Row<K>(K key, boolean can, List<Cell> cells) {
+    /** {@code edge}: the colour at the left of the row, null = none. */
+    record Row<K>(K key, boolean can, List<Cell> cells, Function<Theme, Theme.Token> edge) {
+        Row(K key, boolean can, List<Cell> cells) {
+            this(key, can, cells, null);
+        }
     }
+
+    private static final int PAD = 6;
+    /** How many lines a cell may have, 1 = one and cut. */
+    private int most = 1;
+    private int least;
+    private java.util.function.Consumer<K> onLink;
 
     final ThemedTable table;
     private final Model model = new Model();
@@ -75,7 +93,8 @@ final class TickTable<K> {
                 }
                 Cell x = rows.get(r).cells.get(c - 1);
                 FontMetrics fm = getFontMetrics(font(x, Theme.current()));
-                return fm.stringWidth(x.text) > getCellRect(r, c, false).width - (x.chip ? 24 : 12) ? x.text : null;
+                int w = getCellRect(r, c, false).width - (x.chip ? 24 : 12);
+                return fm.stringWidth(x.text) > w && (most == 1 || lines(x.text, fm, w, Integer.MAX_VALUE).size() > most) ? x.text : null;
             }
         };
         model.fireTableStructureChanged();
@@ -101,7 +120,12 @@ final class TickTable<K> {
             public void mousePressed(MouseEvent e) {
                 int r = table.rowAtPoint(e.getPoint());
                 if (SwingUtilities.isLeftMouseButton(e) && r >= 0 && !e.isShiftDown() && !e.isControlDown()) {
-                    flip(List.of(rows.get(r)));
+                    if (linkAt(e) == null) {
+                        flip(List.of(rows.get(r)));
+                    } else if (onLink != null) {
+                        K k = rows.get(r).key;
+                        Ui.runSafe(table, () -> onLink.accept(k));
+                    }
                 }
             }
         });
@@ -122,6 +146,138 @@ final class TickTable<K> {
         });
     }
 
+    // ------------------------------------------------------------------ V_16.17: rows with several lines, a coloured edge, words to click
+    /** Rows as high as their words need, {@code lines} lines at most. */
+    TickTable<K> tall(int lines, int leastHigh, java.util.function.Consumer<K> link) {
+        most = lines;
+        least = leastHigh;
+        onLink = link;
+        table.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                heights();
+            }
+        });
+        table.getColumnModel().addColumnModelListener(new javax.swing.event.TableColumnModelListener() {
+            @Override
+            public void columnMarginChanged(javax.swing.event.ChangeEvent e) {
+                heights();
+            }
+
+            @Override
+            public void columnAdded(javax.swing.event.TableColumnModelEvent e) {
+                // the columns stay
+            }
+
+            @Override
+            public void columnRemoved(javax.swing.event.TableColumnModelEvent e) {
+                // the columns stay
+            }
+
+            @Override
+            public void columnMoved(javax.swing.event.TableColumnModelEvent e) {
+                // the columns stay
+            }
+
+            @Override
+            public void columnSelectionChanged(javax.swing.event.ListSelectionEvent e) {
+                // no other height
+            }
+        });
+        table.addMouseMotionListener(new MouseAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                table.setCursor(java.awt.Cursor.getPredefinedCursor(linkAt(e) == null ? java.awt.Cursor.DEFAULT_CURSOR : java.awt.Cursor.HAND_CURSOR));
+            }
+        });
+        Ui.key(table, "ENTER", () -> {
+            int r = table.getSelectedRow();
+            if (r >= 0 && rows.get(r).cells.stream().anyMatch(c -> !c.link.isEmpty())) {
+                onLink.accept(rows.get(r).key);
+            }
+        });
+        return this;
+    }
+
+    private void heights() {
+        if (most == 1) {
+            return;
+        }
+        Theme t = Theme.current();
+        for (int r = 0; r < rows.size(); r++) {
+            int h = t.scaled(least);
+            for (int c = 1; c <= columns.length; c++) {
+                Cell x = rows.get(r).cells.get(c - 1);
+                if (!x.chip && !x.mono) {
+                    FontMetrics fm = table.getFontMetrics(font(x, t));
+                    h = Math.max(h, lines(x.text, fm, table.getColumnModel().getColumn(c).getWidth() - 2 * PAD, most).size() * fm.getHeight() + t.scaled(14));
+                }
+            }
+            if (table.getRowHeight(r) != h) {
+                table.setRowHeight(r, h);
+            }
+        }
+    }
+
+    /** The words in lines no wider than {@code width}; what does not fit into {@code most} lines ends with dots. */
+    static List<String> lines(String text, FontMetrics fm, int width, int most) {
+        List<String> out = new ArrayList<>();
+        for (String part : text.split("\n", -1)) {
+            StringBuilder line = new StringBuilder();
+            for (String word : part.split(" ")) {
+                String with = line.length() == 0 ? word : line + " " + word;
+                if (line.length() > 0 && fm.stringWidth(with) > width) {
+                    out.add(line.toString());
+                    line.setLength(0);
+                    with = word;
+                }
+                while (fm.stringWidth(with) > width && with.length() > 1) {             // one long word, a path
+                    int n = with.length() - 1;
+                    while (n > 1 && fm.stringWidth(with.substring(0, n)) > width) {
+                        n--;
+                    }
+                    out.add(with.substring(0, n));
+                    with = with.substring(n);
+                }
+                line.setLength(0);
+                line.append(with);
+                if (out.size() > most) {
+                    break;
+                }
+            }
+            out.add(line.toString());
+            if (out.size() > most) {
+                break;
+            }
+        }
+        if (out.size() > most) {
+            String last = String.join(" ", out.subList(most - 1, out.size()));
+            out = new ArrayList<>(out.subList(0, most - 1));
+            out.add(BarButton.clip(last + "...", fm, width));
+        }
+        return out;
+    }
+
+    /** The words to click under the mouse, null = none. */
+    private String linkAt(MouseEvent e) {
+        int r = table.rowAtPoint(e.getPoint()), c = table.columnAtPoint(e.getPoint());
+        if (r < 0 || c < 1 || rows.get(r).cells.get(c - 1).link.isEmpty()) {
+            return null;
+        }
+        Cell x = rows.get(r).cells.get(c - 1);
+        int from = table.getCellRect(r, c, false).x + linkFrom(x, Theme.current()), w = table.getFontMetrics(Theme.current().baseFont).stringWidth(x.link);
+        return e.getX() >= from - 4 && e.getX() <= from + w + 4 ? x.link : null;
+    }
+
+    private int linkFrom(Cell c, Theme t) {
+        int w = table.getFontMetrics(font(c, t)).stringWidth(c.text);
+        return c.text.isEmpty() ? PAD : c.chip ? 4 + w + 14 + Theme.SPACE_2 : PAD + w + Theme.SPACE_2;
+    }
+
+    List<Row<K>> rows() {
+        return rows;
+    }
+
     /** Other rows; ticks of rows that are not shown stay. */
     void show(List<Row<K>> now) {
         Set<K> picked = new HashSet<>();
@@ -136,6 +292,7 @@ final class TickTable<K> {
             }
         }
         table.getTableHeader().repaint();
+        heights();
     }
 
     Set<K> ticked() {
@@ -239,6 +396,16 @@ final class TickTable<K> {
                 Font f = font(c, t);
                 if (c.chip) {
                     CompareTable.chip(g, k == null ? t.neutral : k, f, c.text, 4, h, w - 8);
+                } else if (most > 1 && !c.mono) {
+                    FontMetrics fm = g.getFontMetrics(f);
+                    g.setFont(f);
+                    g.setColor(k != null ? k == t.neutral ? t.muted : k.text() : t.fg);
+                    List<String> l = lines(c.text, fm, w - 2 * PAD, most);
+                    int y = (h - l.size() * fm.getHeight()) / 2 + fm.getAscent();
+                    for (String s : l) {
+                        g.drawString(s, PAD, y);
+                        y += fm.getHeight();
+                    }
                 } else {
                     FontMetrics fm = g.getFontMetrics(f);
                     g.setFont(f);
@@ -246,6 +413,20 @@ final class TickTable<K> {
                     String s = c.mono ? CompareTable.clipLeft(c.text, fm, w - 12) : BarButton.clip(c.text, fm, w - 12);
                     g.drawString(s, 6, (h - fm.getHeight()) / 2 + fm.getAscent());
                 }
+                if (!c.link.isEmpty()) {
+                    FontMetrics fm = g.getFontMetrics(t.baseFont);
+                    g.setFont(t.baseFont);
+                    g.setColor(t.accent.text());
+                    g.drawString(c.link, linkFrom(c, t), (h - fm.getHeight()) / 2 + fm.getAscent());
+                }
+            }
+            if (column == 0 && r.edge != null) {
+                g.setColor(r.edge.apply(t).base());
+                g.fillRect(0, 0, t.scaled(4), h);
+            }
+            if (most > 1) {
+                g.setColor(t.grid);
+                g.drawLine(0, h - 1, w, h - 1);
             }
             g.dispose();
         }
