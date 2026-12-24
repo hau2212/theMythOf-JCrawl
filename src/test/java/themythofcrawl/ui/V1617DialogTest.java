@@ -180,6 +180,16 @@ class V1617DialogTest {
                 throw new IllegalStateException(e);
             }
         });
+        m.put("sua-tay", () -> {
+            try {
+                w.t.ui.project.sync().writeExcel();
+                V1618HandFormTest.typed(w);
+                w.t.ui.project.sync().myExcel().look();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            new HandDialog(ui).start();
+        });
         m.put("chuyen-nhanh", () -> BranchPicker.open(ui, BranchPicker.move(ui, List.of(g)), x -> { }));
         m.put("cot-bang", () -> ListColumnsDialog.open(ui.listPage));
         return m;

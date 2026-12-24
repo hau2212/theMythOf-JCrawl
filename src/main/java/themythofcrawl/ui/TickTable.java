@@ -344,15 +344,47 @@ final class TickTable<K> {
         flip(rows);
     }
 
+    /** What a click on that row does. */
+    void flip(K key) {
+        flip(rows.stream().filter(r -> r.key.equals(key)).toList());
+    }
+
+    private Function<K, Object> place;
+
+    /** V_16.18: of the rows with the same {@code place} only one is ticked, the last one clicked; null = a row on its own. */
+    TickTable<K> oneOf(Function<K, Object> of) {
+        place = of;
+        return this;
+    }
+
+    /** One for each place, the ticked one before the others. */
+    private List<K> onePerPlace(List<K> keys) {
+        java.util.Map<Object, K> of = new java.util.HashMap<>();
+        for (K k : keys) {
+            Object p = place.apply(k);
+            if (p != null && (!of.containsKey(p) || on.contains(k))) {
+                of.put(p, k);
+            }
+        }
+        return keys.stream().filter(k -> place.apply(k) == null || of.get(place.apply(k)).equals(k)).toList();
+    }
+
     private void flip(List<Row<K>> l) {
         List<K> keys = l.stream().filter(Row::can).map(Row::key).toList();
+        keys = place == null ? keys : onePerPlace(keys);
         if (keys.isEmpty()) {
             return;
         }
         if (on.containsAll(keys)) {
             keys.forEach(on::remove);
         } else {
-            on.addAll(keys);
+            for (K k : keys) {
+                Object p = place == null ? null : place.apply(k);
+                if (p != null) {
+                    on.removeIf(o -> p.equals(place.apply(o)));
+                }
+                on.add(k);
+            }
         }
         told();
     }

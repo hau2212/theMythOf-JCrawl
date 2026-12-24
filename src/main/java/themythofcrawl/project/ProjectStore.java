@@ -471,11 +471,15 @@ public final class ProjectStore {
         try {
             Files.createDirectories(f.getParent());
             Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
-            Files.write(tmp, data);
             try {
-                Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException e) {
-                Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
+                Files.write(tmp, data);
+                try {
+                    Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (IOException e) {
+                    Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } finally {
+                Files.deleteIfExists(tmp);                            // V_16.18: nothing is left behind when the file is open in Excel
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);

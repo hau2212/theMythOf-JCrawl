@@ -86,6 +86,8 @@ final class Inbox {
         kinds.add(new Kind("Server: chưa đặt tên", "Dòng trên server chưa có tên, extension đã biết API đó ở nhánh nào",
                 t -> Icons.edit(t.info.text(), 16), this::unnamed, "Đặt tên",
                 () -> ui.server.show(ServerPage.Tab.TODO, ServerFacts.Kind.NAME)).onlyInfo().opensPage());
+        kinds.add(new Kind("Sửa tay trong file tổng", "Bạn đã gõ thẳng vào file Excel tổng. Chọn chỗ lấy vào dự án, JCrawl chưa ghi đè file",
+                t -> Icons.excel(t.success.text(), 16), () -> ui.project.hand().size(), "Xem và chọn", () -> HandDialog.open(ui)));
         kinds.add(new Kind("Lỗi đang mở", "API đã đánh dấu lỗi, chưa sửa / chưa đóng",
                 t -> Icons.error(t.danger.text(), 16), this::openBugs, "Mở Lỗi", () -> ui.selectTab(ui.bugs.panel)).opensPage());
 

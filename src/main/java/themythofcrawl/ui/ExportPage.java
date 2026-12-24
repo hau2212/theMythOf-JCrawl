@@ -183,6 +183,9 @@ final class ExportPage {
             }
             if (panel.isShowing()) {
                 form.read(false);
+                if (picked() != null && picked().id().equals("total")) {
+                    show();
+                }
             }
         });
         panel.addHierarchyListener(e -> {
@@ -287,7 +290,8 @@ final class ExportPage {
         l.add(new Kind("qa", ExportSpec.TEAM_ASK, TEAM, "Hỏi đáp nội bộ", "Có cả lời nội bộ, đừng gửi khách", "Câu hỏi, câu trả lời và ghi chú cho nhóm đọc, có cả lời nội bộ.",
                 List.of("Mỗi câu một dòng, ảnh đính kèm", "Chi tiết từng câu, nếu chọn"), () -> number(q -> true) + " câu và ghi chú", disk, look, open, null, null));
         l.add(new Kind("total", "", TEAM, "File tổng của nhóm", "Tự cập nhật khi dự án thay đổi", "Một file Excel JCrawl tự cập nhật mỗi khi dự án thay đổi, mở lúc nào cũng mới.",
-                List.of("Sheet và cột chung của dự án, đổi ở Báo cáo dự án, nút Mẫu", "Nằm trong thư mục excel của dự án"), this::project, disk, "Mở file tổng", this::total, null, null));
+                List.of("Sheet và cột chung của dự án, đổi ở Báo cáo dự án, nút Mẫu", "Gõ thẳng vào file được: trạng thái, ghi chú, câu trả lời. JCrawl hỏi rồi mới lấy vào dự án",
+                        "Nằm trong thư mục excel của dự án"), this::whole, disk, "Mở file tổng", this::total, "Xem chỗ sửa tay...", () -> HandDialog.open(ui)));
         l.add(new Kind("file", "", TEAM, "API và file chuẩn", "Dòng nào đã gặp, dòng nào chưa", "Các API của tài khoản đang mở, từng dòng file chuẩn đã gặp ở đâu, mấy lần.",
                 List.of("Danh sách API kèm kết quả từng vai trò", "Từng dòng của file chuẩn, đã gặp hay chưa", "Các lần gặp, thống kê theo nhánh"),
                 () -> engine.groups().size() + " API, " + (engine.targets() == null ? "chưa có file chuẩn" : ui.project.metText() + " đã gặp"), yes, "Xuất file Excel...", ui::exportExcel, null, null));
@@ -324,6 +328,13 @@ final class ExportPage {
             count = CoverageStats.of(d).rows() + " API, " + d.letters().size() + " tài khoản web, " + d.allQa().size() + " câu hỏi và ghi chú";
         }
         return count;
+    }
+
+    /** The file of the project: how much is in it, and whether JCrawl waits with it. */
+    private String whole() {
+        int n = ui.project.hand().size();
+        String at = ui.project.ready() ? ui.project.sync().myExcel().note() : "";
+        return project() + (n > 0 ? ". " + n + " chỗ bạn sửa tay đang chờ bạn chọn" : at.isEmpty() ? "" : ". " + at);
     }
 
     private int number(java.util.function.Predicate<QaItem> which) {
@@ -765,14 +776,23 @@ final class ExportPage {
         }
     }
 
-    private void total() {
+    /** Written once more when the project has changed, then opened. */
+    void total() {
         Path f = ui.project.store().mirrorFile();
-        if (Files.isRegularFile(f)) {
-            Ui.open(ui, f);
-        } else {
-            ui.project.syncSoon();
-            ui.flash("Đang tạo " + f.getFileName() + ", bấm lại sau vài giây");
-        }
+        themythofcrawl.project.ProjectSync s = ui.project.sync();
+        ui.flash("Đang cập nhật " + f.getFileName());
+        ui.background("export-total", () -> {
+            s.writeExcel();
+            return Files.isRegularFile(f);
+        }, there -> {
+            show();
+            if (there) {
+                Ui.open(ui, f);
+            } else {
+                ui.project.syncSoon();
+                ui.flash("Chưa tạo được " + f.getFileName() + ". " + s.myExcel().note());
+            }
+        });
     }
 
     /** After a file was written: the file can be opened from the message. */

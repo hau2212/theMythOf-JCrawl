@@ -87,6 +87,22 @@ final class ExportShots {
                 top(x, out, "dien_chu");
                 FakeTracking.edt(d[0].frame::close);
             }
+            if (what.contains("hand")) {
+                V1618HandFormTest.typed(x.w);
+                x.w.t.ui.project.sync().myExcel().look();
+                x.w.act(() -> ui.exportPage.open("total"));
+                ListShots.shot(f[0], out, "trang_file_tong");
+                HandDialog[] d = new HandDialog[1];
+                x.w.act(() -> {
+                    d[0] = new HandDialog(ui);
+                    d[0].start();
+                });
+                Thread.sleep(300);
+                UiPreview.shotWindow(d[0].frame.dialog, out.resolve("sua_tay.png").toFile());
+                x.w.act(() -> d[0].form.part.setSelectedIndex(1, true));
+                UiPreview.shotWindow(d[0].frame.dialog, out.resolve("sua_tay_khong.png").toFile());
+                FakeTracking.edt(d[0].frame::close);
+            }
             for (String k : List.of("ask", "report", "team")) {
                 if (!what.contains(k)) {
                     continue;

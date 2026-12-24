@@ -128,14 +128,14 @@ public final class ProjectSync implements AutoCloseable {
     private long renderedVersion;
     private long lastRenderMs;
     private long lastPresenceMs;
-    private String mirrorSig = "";
-    private long lastMirrorMs;
+    private final MyExcel myExcel;
     private boolean helloDone;
 
     public ProjectSync(ProjectStore store, Host host) {
         this.store = store;
         this.host = host;
         this.marks = new MarkSync(store, host);
+        this.myExcel = new MyExcel(store, this::remoteImage, host::say);
         loadState();
     }
 
@@ -1078,37 +1078,36 @@ public final class ProjectSync implements AutoCloseable {
         return n;
     }
 
-    // ------------------------------------------------------------------ personal Excel copy
+    // ------------------------------------------------------------------ the file of the project
     private void mirror(ProjectData d) {
-        long now = System.currentTimeMillis();
         StringBuilder sig = new StringBuilder();
         long maxAt = 0;
         for (SyncRecord r : store.records().values()) {
             maxAt = Math.max(maxAt, r.at());
         }
-        sig.append(maxAt).append('|').append(d.rows().size()).append('|');
+        sig.append(maxAt).append('|').append(store.config().updatedAt).append('|').append(d.rows().size()).append('|');
         for (ProjectData.LocalCell c : d.localCells()) {
             sig.append(c.rowId()).append(c.letter()).append(c.status()).append(';');
         }
         for (ProjectData.QaRef q : d.allQa()) {
             sig.append(q.item().id()).append(q.item().updatedAtMs()).append(';');
         }
-        String s = Integer.toHexString(sig.toString().hashCode()) + sig.length();
-        if (s.equals(mirrorSig) || now - lastMirrorMs < 15_000 && !mirrorSig.isEmpty()) {
-            return;
+        myExcel.turn(d, Integer.toHexString(sig.toString().hashCode()) + sig.length());
+        status = new Status(status.state(), status.text(), status.lastOkMs(), status.pending(), status.conflicts(), status.renderer(), myExcel.note());
+    }
+
+    /** V_16.18: the file as the project is now, for somebody who is about to open it. No network. Not on the EDT. */
+    public void writeExcel() {
+        ProjectData d = data;
+        if (d != null) {
+            myExcel.soon();
+            mirror(d);
         }
-        try {
-            ProjectWorkbook.Options o = ProjectWorkbook.Options.internal(d).withLog(store.logTail(300)).withRemote(this::remoteImage);
-            byte[] x = ProjectWorkbook.xlsx(d, store.config().sheets, o);
-            ProjectStore.write(store.mirrorFile(), x);
-            mirrorSig = s;
-            lastMirrorMs = now;
-            status = new Status(status.state(), status.text(), status.lastOkMs(), status.pending(), status.conflicts(), status.renderer(),
-                    "Excel của bạn: " + store.mirrorFile().getFileName() + " · " + ProjectStore.time(now));
-        } catch (IOException | RuntimeException e) {
-            status = new Status(status.state(), status.text(), status.lastOkMs(), status.pending(), status.conflicts(), status.renderer(),
-                    "Chưa ghi được Excel (đang mở trong Excel?) · sẽ thử lại");
-        }
+    }
+
+    /** V_16.18: the file of the project ("file tổng") and what was typed into it by hand. */
+    public MyExcel myExcel() {
+        return myExcel;
     }
 
     /** Where a picture is in the shared folder of the team, "" = it is not there. */

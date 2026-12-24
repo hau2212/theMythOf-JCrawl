@@ -379,14 +379,14 @@ public final class Xlsx {
         return bo.toByteArray();
     }
 
-    /** The keywords written by {@link #withTag} (or "" when the file has none). */
+    /** The keywords written by {@link #withTag} (or "" when the file has none). LibreOffice makes a space of the ":" when it saves. */
     public static String readTag(Path file) {
         try (ZipFile z = new ZipFile(file.toFile())) {
             if (z.getEntry("docProps/core.xml") == null) {
                 return "";
             }
             List<Element> k = descendants(part(z, "docProps/core.xml"), "keywords");
-            return k.isEmpty() ? "" : k.get(0).getTextContent().trim();
+            return k.isEmpty() ? "" : k.get(0).getTextContent().trim().replaceFirst("^([A-Za-z]+(?:-[A-Za-z]+)+) ", "$1:");
         } catch (IOException | RuntimeException e) {
             return "";
         }

@@ -437,7 +437,7 @@ final class TeamWizard {
                 st, Ui.flow(FlowLayout.LEFT, Ui.button("Đồng bộ ngay", Icons::refresh, "", () -> {
                     ps.syncSoon();
                     st.setText(ps.sync().status().state().label + ". " + ps.sync().status().text());
-                }), Ui.button("Mở file tổng", t -> Icons.excel(t.fg, 13), "", () -> Ui.open(ui, ps.store().mirrorFile())),
+                }), Ui.button("Mở file tổng", t -> Icons.excel(t.fg, 13), "", () -> ui.exportPage.total()),
                         Ui.button("Bản lưu...", Icons::save, "", () -> SavesDialog.open(ui)),
                         Ui.button("Chỗ ghi khác nhau...", Icons::compare, "", () -> OddDialog.open(ui))), null));
         return stepper(names, steps);
@@ -493,7 +493,7 @@ final class TeamWizard {
                         - Dự án > Tổng quan, dòng Đồng bộ: xanh là ổn, vàng là đang chờ hoặc mất mạng (tự gửi lại), đỏ là lỗi, bấm để xem.
                         - Trước khi tắt Burp: bấm Đồng bộ ngay để gửi nốt.""",
                 Ui.flow(FlowLayout.LEFT, Ui.button("Đồng bộ ngay", Icons::refresh, "", () -> ui.project.syncSoon()),
-                        Ui.button("Mở file tổng", t -> Icons.excel(t.fg, 13), "", () -> Ui.open(ui, ui.project.store().mirrorFile()))),
+                        Ui.button("Mở file tổng", t -> Icons.excel(t.fg, 13), "", () -> ui.exportPage.total())),
                 null, null));
         return stepper(names, steps);
     }

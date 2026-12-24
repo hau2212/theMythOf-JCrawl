@@ -22,6 +22,7 @@ import themythofcrawl.core.Hierarchy;
 import themythofcrawl.model.QaItem;
 import themythofcrawl.project.AccStatus;
 import themythofcrawl.project.CoverageStats;
+import themythofcrawl.project.HandEdits;
 import themythofcrawl.project.Numbers;
 import themythofcrawl.project.ProjectConfig;
 import themythofcrawl.project.ProjectData;
@@ -46,6 +47,29 @@ final class ProjectService {
     private volatile long doingAt;
     private final CopyOnWriteArrayList<Runnable> listeners = new CopyOnWriteArrayList<>();
 
+    /** V_16.18: what was typed into the file of the project, against the project as it is now. */
+    private List<HandEdits.Change> hand = List.of();
+    private Object handOf;
+    private ProjectData handIn;
+    private boolean handTold;
+    private int handCount;
+
+    /** Asked for often: worked out once for each state of the file and the project. EDT. */
+    List<HandEdits.Change> hand() {
+        ProjectSync s = sync;
+        ProjectData d = s == null ? null : seen();
+        themythofcrawl.project.MyExcel.Hand h = s == null ? null : s.myExcel().hand();
+        if (h == null || d == null) {
+            handOf = null;
+            hand = List.of();
+        } else if (h != handOf || d != handIn) {
+            hand = HandEdits.changes(h.cells(), d, HandDialog.mine(ui));
+            handOf = h;
+            handIn = d;
+        }
+        return hand;
+    }
+
     ProjectService(MainPanel ui) {
         this.ui = ui;
         BranchTree.missingSource = this::missingForTree;
@@ -59,6 +83,15 @@ final class ProjectService {
         for (Runnable r : listeners) {
             Ui.runSafe("Dự án", r);
         }
+        int n = hand().size();
+        if (n != handCount && ui.inbox != null) {
+            ui.inbox.recount(true);
+        }
+        handCount = n;
+        if (n > 0 && !handTold) {
+            ui.toastPane.showUndoToast("File tổng có " + n + " chỗ bạn sửa tay", "Xem", () -> HandDialog.open(ui));
+        }
+        handTold = n > 0;
         if (showMissing() && ui.treeTab != null) {
             ui.treeTab.refreshIfVisible();
         }
