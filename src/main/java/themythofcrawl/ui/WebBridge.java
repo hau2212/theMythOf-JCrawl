@@ -266,7 +266,7 @@ final class WebBridge implements WebModel {
         a.put("status", g.origStatus());
         a.put("isNew", g.pending() && !g.dupPending());
         a.put("dup", g.dupPending());
-        a.put("excel", g.target() == null ? "" : "Dòng " + g.target().rowNo());
+        a.put("excel", g.target() == null ? "" : "Dòng " + g.target().line());
         Reconcile.GroupState st = TrackingService.stateOf(g.gid());
         a.put("server", WebNames.server(st == null ? null : st.state().name()).toMap());
         a.put("bugs", g.openBugCount());
@@ -529,7 +529,7 @@ final class WebBridge implements WebModel {
                 TargetEntry te = en.getKey();
                 List<ApiGroup> found = en.getValue();
                 Map<String, Object> a = new LinkedHashMap<>();
-                a.put("row", te.rowNo());
+                a.put("row", te.line());
                 a.put("stt", te.sttText());
                 a.put("method", te.methodLabel());
                 a.put("path", ActivityLog.redact(Text.nz(te.path())));

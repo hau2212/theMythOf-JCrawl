@@ -6,18 +6,22 @@ import themythofcrawl.core.Text;
 
 /** Result of one account on one API of the project list ("Done (A)", "Denied (B)", "Missing (C)"...). */
 public enum AccStatus {
-    DONE("Done", "Gọi được (2xx)"),
-    DENIED("Denied", "Bị chặn (401 / 403 / chuyển về đăng nhập)"),
-    ERROR("Error", "Lỗi khác (4xx / 5xx)"),
-    MISSING("Missing", "Chưa gọi tới"),
-    DOING("Doing", "Đang test"),
-    OOS("OOS", "Ngoài phạm vi");
+    DONE("Done", "Đã gọi", "Gọi được (2xx)"),
+    DENIED("Denied", "Bị chặn", "Bị chặn (401 / 403 / chuyển về đăng nhập)"),
+    ERROR("Error", "Lỗi", "Lỗi khác (4xx / 5xx)"),
+    MISSING("Missing", "Chưa gọi", "Chưa gọi tới"),
+    DOING("Doing", "Đang làm", "Đang test"),
+    OOS("OOS", "Không test", "Ngoài phạm vi");
 
+    /** In exported files, where Excel counts it. */
     public final String word;
+    /** V_16.17: on screen. */
+    public final String say;
     public final String explain;
 
-    AccStatus(String word, String explain) {
+    AccStatus(String word, String say, String explain) {
         this.word = word;
+        this.say = say;
         this.explain = explain;
     }
 
@@ -51,7 +55,7 @@ public enum AccStatus {
             return null;
         }
         for (AccStatus s : values()) {
-            if (t.startsWith(s.word.toLowerCase(Locale.ROOT))) {
+            if (t.startsWith(s.word.toLowerCase(Locale.ROOT)) || t.startsWith(s.say.toLowerCase(Locale.ROOT))) {
                 return s;
             }
         }

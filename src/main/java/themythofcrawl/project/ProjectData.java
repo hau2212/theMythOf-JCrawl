@@ -84,8 +84,14 @@ public final class ProjectData {
         byte[] image(String name);
     }
 
+    /** What the calls say about a cell somebody set by hand. */
+    public record Found(AccStatus status, String by, long at) {
+    }
+
     public static final class Cell {
         public AccStatus status = AccStatus.MISSING;
+        /** V_16.17: before it was set by hand, null = it was not. */
+        public Found found;
         public Integer http;
         public int apis;
         public boolean manual;
@@ -106,6 +112,15 @@ public final class ProjectData {
         public final Map<String, Integer> httpBy = new LinkedHashMap<>();
         /** Role replay summary: role name -> HTTP status (V_11.5). */
         public final Map<String, Long> roles = new java.util.TreeMap<>();
+
+        private void back() {
+            status = found.status;
+            by = found.by;
+            at = found.at;
+            found = null;
+            manual = false;
+            manualVia = "";
+        }
 
         /**
          * V_11.5: the column is the web account, the parentheses name the people: "Done (an)", "Done (ha, an)",
@@ -181,14 +196,23 @@ public final class ProjectData {
         public String method = "";
         public String path = "";
         public String host = "";
+        /** V_16.17: every host the call was seen on. More than one is left for a row of the Excel list and for one site at two addresses. */
+        public final Set<String> hosts = new java.util.TreeSet<>();
         public String branch = "";
         public Source source;
         public boolean excluded;
         public String note = "";
+        /** V_16.17: what it does, typed by the user, and the person it was given to. */
+        public String name = "";
+        public String who = "";
         public long firstSeen = Long.MAX_VALUE;
         public final Map<String, Cell> cells = new LinkedHashMap<>();
         public final List<QaRef> qa = new ArrayList<>();
         public String bac = "";
+        /** V_16.17: the accounts that reach what a higher one is blocked from. */
+        public final Set<String> look = new java.util.TreeSet<>();
+        /** V_16.17: every branch it was found on, the first found first. */
+        public final Set<String> places = new LinkedHashSet<>();
 
         Row(String id, Source source) {
             this.id = id;
@@ -318,10 +342,16 @@ public final class ProjectData {
     private final List<LocalCell> localCells = new ArrayList<>();
     private Numbers.Given numbers = new Numbers.Given(Map.of(), List.of(), Set.of(), 1, 1, Map.of());
     private boolean hasList;
+    private TargetList list;
 
     /** The numbers of the rows, and those that still have to be stored. */
     public Numbers.Given numbers() {
         return numbers;
+    }
+
+    /** The standard list the rows are of, null = there is none. */
+    public TargetList list() {
+        return list;
     }
 
     /** There is a standard Excel list: its rows show the number of the file. */
@@ -511,7 +541,9 @@ public final class ProjectData {
                 roles.add(x);
             }
         }
-        return new ApiFact((int) Json.num(g, "gid", 0), method, path, Json.str(g, "host", ""), Json.str(g, "branch", ""),
+        long port = Json.num(g, "port", 0);
+        String at = Json.str(g, "host", "") + (port <= 0 || port == (Json.bool(g, "secure", true) ? 443 : 80) ? "" : ":" + port);
+        return new ApiFact((int) Json.num(g, "gid", 0), method, path, at, Json.str(g, "branch", ""),
                 os instanceof Number n ? n.intValue() : null, row instanceof Number n ? n.intValue() : null,
                 Engine.endpointKey(method, keyPath), qa, Json.num(g, "created_ms", 0), tags, bugs, roles, Json.bool(g, "hidden", false));
     }
@@ -565,6 +597,104 @@ public final class ProjectData {
 
     public static String stdRowId(int rowNo) {
         return "R" + rowNo;
+    }
+
+    // ------------------------------------------------------------------ one call on two hosts (V_16.17)
+    private static final String AT = " @";
+
+    /** "K:GET /cart @b.example" is the line of one host: "K:GET /cart" without it. */
+    static String withoutHost(String rowId) {
+        int i = rowId.startsWith("K:") ? rowId.lastIndexOf(AT) : -1;
+        return i < 0 ? rowId : rowId.substring(0, i);
+    }
+
+    private static String hostOf(String rowId) {
+        String all = withoutHost(rowId);
+        return all.length() == rowId.length() ? "" : rowId.substring(all.length() + AT.length());
+    }
+
+    /**
+     * One account called "GET /cart" on two hosts: those are two APIs, and in one line the second one would never be seen. Two accounts that
+     * each know one host are one API: they are compared with each other, and a site can have an address for each of them.
+     */
+    private static Map<String, List<Obs>> byHost(Map<String, List<Obs>> obs) {
+        Map<String, List<Obs>> out = new LinkedHashMap<>();
+        obs.forEach((id, l) -> {
+            Map<String, Set<String>> hosts = new LinkedHashMap<>();
+            if (id.startsWith("K:")) {
+                for (Obs o : l) {
+                    if (!Text.blank(o.host())) {
+                        hosts.computeIfAbsent(o.raw() + "|" + o.member(), k -> new java.util.TreeSet<>()).add(o.host().toLowerCase(Locale.ROOT));
+                    }
+                }
+            }
+            if (hosts.values().stream().noneMatch(h -> h.size() > 1)) {
+                out.put(id, l);
+                return;
+            }
+            String first = l.stream().filter(o -> !Text.blank(o.host())).min(Comparator.comparingLong((Obs o) -> Numbers.when(o.at(), o.gid()))
+                    .thenComparing(Obs::host)).orElseThrow().host();
+            for (Obs o : l) {
+                String h = (Text.blank(o.host()) ? first : o.host()).toLowerCase(Locale.ROOT);
+                out.computeIfAbsent(id + AT + h, k -> new ArrayList<>()).add(o);
+            }
+        });
+        return out;
+    }
+
+    /**
+     * Where what was said about a row belongs. {@code hosts}: the lines of one call on several hosts, by the id without the host.
+     * {@code list}: APIs that were lines of their own before the Excel list was loaded, and the row they are now.
+     */
+    private record Meant(Map<String, Row> rows, Map<String, List<Row>> hosts, Map<String, String> list) {
+        /** The row itself, or its host: said about nothing else. */
+        List<Row> just(String id) {
+            Row r = rows.get(id);
+            if (r != null) {
+                return List.of(r);
+            }
+            String host = hostOf(id);
+            r = host.isEmpty() ? null : rows.get(withoutHost(id));       // it is one line again: only what was said about its host counts
+            return r != null && r.hosts.contains(host) ? List.of(r) : List.of();
+        }
+
+        List<Row> of(String id) {
+            List<Row> l = just(id);
+            if (l.isEmpty()) {
+                l = hosts.getOrDefault(id, List.of());
+            }
+            Row r = l.isEmpty() ? rows.get(list.getOrDefault(withoutHost(id), "")) : null;
+            return r == null ? l : List.of(r);
+        }
+    }
+
+    /** The ids an API found for a row of the Excel list has when there is no list, by row. */
+    Map<String, List<String>> withoutList() {
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        for (LocalAccount l : locals) {
+            for (ApiFact a : l.apis()) {
+                String row = a.targetRow() == null ? "" : stdRowId(a.targetRow());
+                if (byId.containsKey(row)) {
+                    List<String> ids = out.computeIfAbsent(row, k -> new ArrayList<>());
+                    if (!ids.contains(keyRowId(a.key()))) {
+                        ids.add(keyRowId(a.key()));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The line of this call, "" = none. {@code host} as in {@link ApiFact#host()}. */
+    public String rowId(String key, String host) {
+        String all = keyRowId(key), one = all + AT + Text.nz(host).toLowerCase(Locale.ROOT);
+        return byId.containsKey(one) ? one : all;
+    }
+
+    /** The other lines of the same call, on other hosts. */
+    public List<Row> otherHosts(Row r) {
+        String all = withoutHost(r.id);
+        return all.length() == r.id.length() ? List.of() : rows.stream().filter(x -> x != r && withoutHost(x.id).equals(all)).toList();
     }
 
     /**
@@ -644,9 +774,13 @@ public final class ProjectData {
         Map<String, List<Obs>> obs = new LinkedHashMap<>();
         Set<String> localLetters = new LinkedHashSet<>();
         List<QaRef> qaRefs = new ArrayList<>();
+        Map<String, String> nowListed = new LinkedHashMap<>();
         for (LocalAccount l : locals) {
             localLetters.add(l.letter());
             for (ApiFact a : l.apis()) {
+                if (a.targetRow() != null && rows.containsKey(stdRowId(a.targetRow()))) {
+                    nowListed.putIfAbsent(keyRowId(a.key()), stdRowId(a.targetRow()));
+                }
                 String rid = a.targetRow() != null && rows.containsKey(stdRowId(a.targetRow())) ? stdRowId(a.targetRow()) : keyRowId(a.key());
                 obs.computeIfAbsent(rid, k -> new ArrayList<>()).add(new Obs(cfg.resolve(l.letter()), who, a.http(), AccStatus.ofHttp(a.http()), a.gid(), a.createdMs(),
                         a.method(), a.path(), a.host(), a.branch(), false, a.tags(), a.bugs(), roleSummary(a.roles()), l.letter()));
@@ -664,17 +798,18 @@ public final class ProjectData {
             if (localLetters.contains(r.account()) && r.owner().equalsIgnoreCase(who)) {
                 continue;   // our own data: computed fresh above
             }
-            String rid = r.str("row");
+            String rid = withoutHost(r.str("row"));
             if (rid.isEmpty()) {
                 continue;
             }
             if (rid.startsWith("R") && !rows.containsKey(rid)) {
                 continue;   // a standard row of an Excel list this machine does not use
             }
+            String host = r.str("host").isEmpty() ? hostOf(r.str("row")) : r.str("host");
             long http = r.num("http");
             AccStatus st = r.str("status").isEmpty() ? AccStatus.ofHttp(http > 0 ? (int) http : null) : parseName(r.str("status"));
             obs.computeIfAbsent(rid, k -> new ArrayList<>()).add(new Obs(cfg.resolve(r.account()), r.owner(), http > 0 ? (int) http : null,
-                    st == null ? AccStatus.DOING : st, (int) r.num("gid"), r.at(), r.str("method"), r.str("path"), r.str("host"),
+                    st == null ? AccStatus.DOING : st, (int) r.num("gid"), r.at(), r.str("method"), r.str("path"), host,
                     r.str("branch"), true, strings(r.data().get("tags")), strings(r.data().get("bugs")), longs(r.data().get("roles")),
                     r.account()));
         }
@@ -699,6 +834,7 @@ public final class ProjectData {
             qaRefs.add(new QaRef(r.str("row"), cfg.resolve(r.account()), r.owner(), item, null, false, (int) r.num("gid"), r.account()));
         }
 
+        obs = byHost(obs);
         // key rows
         for (Map.Entry<String, List<Obs>> e : obs.entrySet()) {
             String rid = e.getKey();
@@ -706,7 +842,7 @@ public final class ProjectData {
             if (r == null) {
                 boolean byFirst = e.getValue().stream().anyMatch(o -> o.letter().equalsIgnoreCase(first));
                 Source src;
-                if (cfg.added.stream().anyMatch(a -> a.id().equals(rid))) {
+                if (cfg.added.stream().anyMatch(a -> a.id().equals(rid) || a.id().equals(withoutHost(rid)))) {
                     src = Source.ADDED;
                 } else if (byFirst && cfg.baseline == ProjectConfig.BaselineMode.FROM_A) {
                     src = Source.CRAWL;
@@ -736,11 +872,24 @@ public final class ProjectData {
                 if (o.at() > 0) {
                     r.firstSeen = Math.min(r.firstSeen, o.at());
                 }
+                if (!Text.blank(o.host())) {
+                    r.hosts.add(o.host().toLowerCase(Locale.ROOT));
+                }
+                if (!Text.blank(o.branch())) {
+                    r.places.add(o.branch());
+                }
             }
         }
+        Map<String, List<Row>> hosts = new LinkedHashMap<>();
+        for (Row r : rows.values()) {
+            if (!hostOf(r.id).isEmpty()) {
+                hosts.computeIfAbsent(withoutHost(r.id), k -> new ArrayList<>()).add(r);
+            }
+        }
+        Meant meant = new Meant(rows, hosts, nowListed);
         // approved rows nobody has seen yet still show
         for (ProjectConfig.Added a : cfg.added) {
-            if (!rows.containsKey(a.id())) {
+            if (meant.of(a.id()).isEmpty()) {
                 Row r = new Row(a.id(), Source.ADDED);
                 r.method = a.method();
                 r.path = a.path();
@@ -772,7 +921,7 @@ public final class ProjectData {
             for (ProjectConfig.Account a : accounts) {
                 r.cell(a.letter());
             }
-            r.excluded = cfg.excluded.contains(r.id);
+            r.excluded = cfg.excluded.contains(r.id) || cfg.excluded.contains(withoutHost(r.id));
         }
         for (Map.Entry<String, List<Obs>> e : obs.entrySet()) {
             Row r = rows.get(e.getKey());
@@ -818,8 +967,7 @@ public final class ProjectData {
         long now = System.currentTimeMillis();
         for (SyncRecord p : recs.values()) {
             if (SyncRecord.PRESENCE.equals(p.type()) && !p.deleted() && now - p.at() < 120_000) {
-                Row r = rows.get(p.str("row"));
-                if (r != null && !p.account().isEmpty()) {
+                for (Row r : p.account().isEmpty() ? List.<Row>of() : meant.of(p.str("row"))) {
                     Cell c = r.cell(cfg.resolve(p.account()));
                     c.doingBy = p.owner();
                     if (c.status == AccStatus.MISSING) {
@@ -828,31 +976,53 @@ public final class ProjectData {
                 }
             }
         }
-        // marks (hand-set wins) + notes
+        // marks (hand-set wins) + notes; what was said about one host goes before what was said about all of them
         List<SyncRecord> conflicts = new ArrayList<>();
+        List<SyncRecord> said = new ArrayList<>();
         for (SyncRecord m : recs.values()) {
-            if (SyncRecord.MARK.equals(m.type()) && !m.deleted()) {
-                Row r = rows.get(m.str("row"));
-                if (r == null) {
+            if (SyncRecord.MARK.equals(m.type()) || SyncRecord.NOTE.equals(m.type()) || SyncRecord.WHO.equals(m.type()) || SyncRecord.FN.equals(m.type())) {
+                said.add(m);
+            } else if (SyncRecord.CONFLICT.equals(m.type()) && !m.deleted()) {
+                conflicts.add(m);
+            }
+        }
+        said.sort(Comparator.comparing((SyncRecord m) -> !meant.just(m.str("row")).isEmpty()));
+        Set<Cell> general = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (SyncRecord m : said) {
+            boolean one = !meant.just(m.str("row")).isEmpty();
+            if (m.deleted() && (!one || m.str(RowEdits.NEVER).equals("true"))) {
+                continue;
+            }
+            for (Row r : meant.of(m.str("row"))) {
+                switch (m.type()) {
+                    case SyncRecord.NOTE -> r.note = m.deleted() ? "" : m.str("note");
+                    case SyncRecord.WHO -> r.who = m.deleted() ? "" : cfg.canonical(m.str("who"));
+                    case SyncRecord.FN -> r.name = m.deleted() ? "" : m.str("name");
+                    default -> {
+                    }
+                }
+                if (!SyncRecord.MARK.equals(m.type())) {
                     continue;
                 }
                 Cell c = r.cell(cfg.resolve(m.account()));
-                AccStatus st = m.str("status").isEmpty() ? null : parseName(m.str("status"));
+                if (one && general.remove(c)) {
+                    c.back();
+                } else if (m.deleted()) {
+                    continue;
+                }
+                AccStatus st = m.deleted() || m.str("status").isEmpty() ? null : parseName(m.str("status"));
                 if (st != null) {
+                    c.found = c.manual ? c.found : new Found(c.status, c.by, c.at);
                     c.status = st;
                     c.manual = true;
                     c.manualVia = m.str("via");
                     c.by = m.by();
                     c.at = Math.max(c.at, m.at());
+                    if (!one) {
+                        general.add(c);
+                    }
                 }
-                c.note = m.str("note");
-            } else if (SyncRecord.NOTE.equals(m.type()) && !m.deleted()) {
-                Row r = rows.get(m.str("row"));
-                if (r != null) {
-                    r.note = m.str("note");
-                }
-            } else if (SyncRecord.CONFLICT.equals(m.type()) && !m.deleted()) {
-                conflicts.add(m);
+                c.note = m.deleted() ? "" : m.str("note");
             }
         }
         // Q&A on rows; answers written in the sheet / client files
@@ -863,16 +1033,17 @@ public final class ProjectData {
             }
         }
         for (QaRef q : qaRefs) {
-            Row r = rows.get(q.rowId());
-            if (r == null) {
+            List<Row> of = meant.of(q.rowId());
+            if (of.isEmpty()) {
                 continue;
             }
+            Row r = of.size() == 1 ? of.get(0) : asked(q, of, obs);
             QaItem it = q.item();
             SyncRecord ans = answers.get(it.id());
             if (ans != null && ans.at() > it.updatedAtMs() && !ans.str("answer").equals(it.answer())) {
                 it = it.withMessage(new QaItem.Msg(ans.by().isEmpty() ? "Khách hàng" : ans.by(), ans.at(), ans.str("answer"), true));
             }
-            QaRef ref = new QaRef(q.rowId(), q.letter(), q.member(), it, q.images(), q.local(), q.gid(), q.raw());
+            QaRef ref = new QaRef(r.id, q.letter(), q.member(), it, q.images(), q.local(), q.gid(), q.raw());
             r.qa.add(ref);
             Cell c = r.cell(q.letter());
             if (it.kind() == QaItem.Kind.INFO && it.status() != QaItem.Status.CLOSED) {
@@ -895,6 +1066,7 @@ public final class ProjectData {
                     Cell lo = r.cells.get(accounts.get(j).letter());
                     if (lo != null && lo.status == AccStatus.DONE) {
                         notes.add(accounts.get(j).letter() + " gọi được, " + accounts.get(i).letter() + " bị chặn");
+                        r.look.add(accounts.get(j).letter());
                     }
                 }
             }
@@ -911,6 +1083,7 @@ public final class ProjectData {
         ProjectData built = new ProjectData(cfg, accounts, ordered, locals, conflicts);
         built.numbers = given;
         built.hasList = !std.isEmpty();
+        built.list = useStd ? targets : null;
         Map<String, LocalCell> lc = new LinkedHashMap<>();
         for (Map.Entry<String, List<Obs>> e : obs.entrySet()) {
             for (Obs o : e.getValue()) {
@@ -921,7 +1094,7 @@ public final class ProjectData {
                 LocalCell cur = lc.get(k);
                 Row r = rows.get(e.getKey());
                 if (cur == null) {
-                    lc.put(k, new LocalCell(e.getKey(), o.raw(), o.status(), o.http(), 1, r.method, r.path, r.host, r.branch, o.at(),
+                    lc.put(k, new LocalCell(e.getKey(), o.raw(), o.status(), o.http(), 1, r.method, r.path, Text.blank(o.host()) ? r.host : o.host(), r.branch, o.at(),
                             new java.util.TreeSet<>(o.tags()), new java.util.TreeSet<>(o.bugs()), new java.util.TreeMap<>(o.roles())));
                 } else {
                     boolean better = rank(o.status()) > rank(cur.status());
@@ -938,6 +1111,18 @@ public final class ProjectData {
         return built;
     }
 
+    /** The line of the API a question was asked about. */
+    private static Row asked(QaRef q, List<Row> of, Map<String, List<Obs>> obs) {
+        for (Row r : of) {
+            for (Obs o : obs.getOrDefault(r.id, List.of())) {
+                if (o.gid() == q.gid() && o.raw().equals(q.raw()) && o.remote() != q.local()) {
+                    return r;
+                }
+            }
+        }
+        return of.get(0);
+    }
+
     private static int no(Numbers.Given given, Row r, boolean list) {
         Numbers.Num n = given.shown().get(r.key);
         int v = n == null ? 0 : list ? n.plus() : n.n();
@@ -948,7 +1133,7 @@ public final class ProjectData {
                                         String who, boolean list) {
         List<Numbers.Api> apis = new ArrayList<>();
         for (Row r : rows) {
-            r.key = r.id.startsWith("K:") ? r.id.substring(2) : Engine.endpointKey(r.method, r.path);
+            r.key = r.id.startsWith("K:") ? withoutHost(r.id).substring(2) : Engine.endpointKey(r.method, r.path);
             boolean mine = false;
             long seen = 0, first = Long.MAX_VALUE;
             for (Obs o : obs.getOrDefault(r.id, List.of())) {
@@ -1026,6 +1211,7 @@ public final class ProjectData {
                     || x.doingBy.equalsIgnoreCase(v)) || r.qa.stream().anyMatch(q -> q.item().by().equalsIgnoreCase(v));
             case "conflict" -> r.cells.values().stream().anyMatch(x -> x.conflict);
             case "excluded" -> r.excluded;
+            case "who" -> r.who.equalsIgnoreCase(v);
             case "text" -> (r.path + " " + r.branch + " " + r.stt + " " + r.note).toLowerCase(Locale.ROOT)
                     .contains(v.toLowerCase(Locale.ROOT));
             default -> true;

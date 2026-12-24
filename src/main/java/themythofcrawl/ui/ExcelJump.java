@@ -37,20 +37,20 @@ final class ExcelJump {
             return null;
         }
         String base = src.getFileName().toString().replaceAll("(?i)\\.xlsx$", "");
-        Path out = outDir.resolve(base + " - dong " + t.rowNo() + ".xlsx");
+        Path out = outDir.resolve(base + " - dong " + t.line() + ".xlsx");
         try {
-            Xlsx.copyAtRow(src, tl.sheetIndex(), t.rowNo(), out);
+            Xlsx.copyAtRow(src, tl.sheetIndex(), t.line(), out);
         } catch (java.io.IOException locked) {
             // that copy is still open in Excel (Windows locks it): use a fresh name
-            out = outDir.resolve(base + " - dong " + t.rowNo() + " (" + (System.currentTimeMillis() % 100000) + ").xlsx");
-            Xlsx.copyAtRow(src, tl.sheetIndex(), t.rowNo(), out);
+            out = outDir.resolve(base + " - dong " + t.line() + " (" + (System.currentTimeMillis() % 100000) + ").xlsx");
+            Xlsx.copyAtRow(src, tl.sheetIndex(), t.line(), out);
         }
         return out;
     }
 
     static String where(TargetList tl, TargetEntry t) {
         String sheet = tl == null || Text.blank(tl.sheet()) ? "" : tl.sheet();
-        return (sheet.isEmpty() ? "" : "'" + sheet.replace("'", "''") + "'!") + "A" + t.rowNo();
+        return (sheet.isEmpty() ? "" : "'" + sheet.replace("'", "''") + "'!") + "A" + t.line();
     }
 
     static void open(MainPanel ui, TargetEntry t) {
@@ -62,7 +62,7 @@ final class ExcelJump {
         Ui.copyToClipboard(where);
         if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
             ui.jumpToTarget(t);
-            ui.flash("Không mở được Excel (không mở được ứng dụng ngoài). Đang xem dòng " + t.rowNo() + " trong tab Excel.");
+            ui.flash("Không mở được Excel (không mở được ứng dụng ngoài). Đang xem dòng " + t.line() + " trong tab Excel.");
             return;
         }
         // V_12.8: the copy is written and opened off the EDT (a big workbook never freezes Burp)
@@ -84,17 +84,17 @@ final class ExcelJump {
                     Path out = get();
                     if (out == null) {
                         ui.jumpToTarget(t);
-                        ui.flash("Không thấy file Excel " + tl.source() + " trên máy (đã đổi chỗ?). Đang xem dòng " + t.rowNo()
+                        ui.flash("Không thấy file Excel " + tl.source() + " trên máy (đã đổi chỗ?). Đang xem dòng " + t.line()
                                 + " trong tab Excel; nạp lại file để mở thẳng Excel.");
                         return;
                     }
-                    ui.flash("Mở Excel tại dòng " + t.rowNo() + (Text.blank(tl.sheet()) ? "" : ", sheet " + tl.sheet())
+                    ui.flash("Mở Excel tại dòng " + t.line() + (Text.blank(tl.sheet()) ? "" : ", sheet " + tl.sheet())
                             + " (bản sao, file gốc giữ nguyên). Đã chép " + where + " - nếu Excel không nhảy tới thì bấm Ctrl+G rồi dán.");
-                    ui.engine.log("Mở file Excel tại dòng " + t.rowNo() + ": " + out, null);
+                    ui.engine.log("Mở file Excel tại dòng " + t.line() + ": " + out, null);
                 } catch (Exception e) {
                     Throwable c = e.getCause() != null ? e.getCause() : e;
                     ui.jumpToTarget(t);
-                    ui.flash("Không mở được Excel (" + Text.nz(c.getMessage()) + "). Đang xem dòng " + t.rowNo() + " trong tab Excel.");
+                    ui.flash("Không mở được Excel (" + Text.nz(c.getMessage()) + "). Đang xem dòng " + t.line() + " trong tab Excel.");
                 }
             }
         }.execute();

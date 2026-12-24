@@ -712,7 +712,7 @@ public final class ProjectSync implements AutoCloseable {
                 for (ProjectData.ApiFact a : l.apis()) {
                     Map<String, Object> m = new LinkedHashMap<>();
                     String rid = a.targetRow() != null && d.row(ProjectData.stdRowId(a.targetRow())) != null
-                            ? ProjectData.stdRowId(a.targetRow()) : ProjectData.keyRowId(a.key());
+                            ? ProjectData.stdRowId(a.targetRow()) : d.rowId(a.key(), a.host());
                     m.put("row", rid);
                     m.put("gid", a.gid());
                     m.put("method", a.method());

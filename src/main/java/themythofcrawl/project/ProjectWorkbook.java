@@ -292,6 +292,8 @@ public final class ProjectWorkbook {
             case Columns.INFO -> qaSummary(r, QaItem.Kind.INFO, letters);
             case Columns.NOTE -> r.note;
             case Columns.TESTER -> r.tester();
+            case Columns.FN -> r.name;
+            case Columns.WHO -> r.who;
             case Columns.TESTED_AT -> ProjectStore.time(r.testedAt());
             case Columns.SOURCE -> r.sourceLabel();
             case Columns.BUGS -> {

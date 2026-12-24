@@ -1137,7 +1137,7 @@ public final class SameApi {
                 .append(g.service().port() == (g.service().secure() ? 443 : 80) ? "" : ":" + g.service().port())
                 .append(" ").append(key.substring(key.lastIndexOf('|') + 1)).append("\n");
         if (t != null) {
-            sb.append("Khớp dòng Excel ").append(t.rowNo()).append(" (STT ").append(t.sttText()).append("): ")
+            sb.append("Khớp dòng Excel ").append(t.line()).append(" (STT ").append(t.sttText()).append("): ")
                     .append(t.path()).append(", mọi request khớp dòng này trên host ").append(g.host())
                     .append(" là cùng 1 API.\n");
         } else if (list == null) {
@@ -1149,14 +1149,14 @@ public final class SameApi {
             TargetEntry other = list.match(g.method(), g.path(), true, null, true, TargetList.QueryMode.IGNORE);
             TargetEntry anyMethod = list.match("*", g.path(), true, null, true, TargetList.QueryMode.IGNORE);
             if (near != null) {
-                sb.append(": dòng ").append(near.rowNo()).append(" là ").append(near.path())
+                sb.append(": dòng ").append(near.line()).append(" là ").append(near.path())
                         .append(", nhưng phần này giống tên một chức năng riêng");
             } else if (other != null && other.host() != null) {
-                sb.append(": dòng ").append(other.rowNo()).append(" chỉ dành cho host ").append(other.host());
+                sb.append(": dòng ").append(other.line()).append(" chỉ dành cho host ").append(other.host());
             } else if (other != null) {
-                sb.append(": dòng ").append(other.rowNo()).append(" chỉ khớp khi bật \"cho phép tiền tố\" / ID là tham số");
+                sb.append(": dòng ").append(other.line()).append(" chỉ khớp khi bật \"cho phép tiền tố\" / ID là tham số");
             } else if (anyMethod != null) {
-                sb.append(": dòng ").append(anyMethod.rowNo()).append(" khác method (").append(anyMethod.methodLabel()).append(")");
+                sb.append(": dòng ").append(anyMethod.line()).append(" khác method (").append(anyMethod.methodLabel()).append(")");
             }
             sb.append(".\n");
         }

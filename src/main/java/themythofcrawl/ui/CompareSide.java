@@ -145,7 +145,7 @@ final class CompareSide {
         boolean on = !x.remote().isEmpty();
         g.line("Server", on ? CompareLine.server(x) : x.sent() >= 0 ? pushed(x) : CompareLine.NONE, on ? null : x.sent() >= 0 ? t -> t.info : t -> t.warning);
         if (x.listed() != null) {
-            g.line("Excel", "Có, dòng " + x.listed().rowNo(), null);
+            g.line("Excel", "Có, dòng " + x.listed().line(), null);
         } else if (c.excel) {
             g.line("Excel", "Không có trong danh sách", null);
         }

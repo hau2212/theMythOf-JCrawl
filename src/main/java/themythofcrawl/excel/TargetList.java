@@ -1,6 +1,7 @@
 package themythofcrawl.excel;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +33,25 @@ public final class TargetList {
     private volatile String file = "";
     private volatile String copy = "";
     private volatile int sheetIndex;
+    /** V_16.17: what the counters of this file are kept under, "" = worked out. The file can be loaded again with other rows. */
+    private volatile String sign = "";
+    /** V_16.17: the next number a new row of the file is known by; one of a row that is gone is not used again. */
+    private volatile int nextRow = 1;
+    /** V_16.17: "12:SAME" the user said that row 12 is right as it is. */
+    private final Set<String> kept = new java.util.TreeSet<>();
+    /** V_16.17: what was put right here; the file itself is never written. */
+    private final List<Edit> edits = new ArrayList<>();
+
+    /** Just read: lines of the file without a number, which got one here. */
+    private Set<Integer> auto = Set.of();
+
+    Set<Integer> auto() {
+        return auto;
+    }
+
+    /** One thing put right: {@code was} is what the file says, {@code now} "" = the row was taken out. */
+    public record Edit(int row, String field, String path, String was, String now) {
+    }
 
     public TargetList(List<TargetEntry> entries, String source, String sheet, List<String> headers) {
         this.entries = List.copyOf(entries);
@@ -39,6 +59,7 @@ public final class TargetList {
         this.sheet = Text.nz(sheet);
         this.headers = headers == null ? List.of("STT", "PROTOCOL", "PATH", "POSITION") : List.copyOf(headers);
         for (TargetEntry e : this.entries) {
+            nextRow = Math.max(nextRow, e.rowNo() + 1);
             for (String m : e.methods()) {
                 byMethod.computeIfAbsent(m, k -> new ArrayList<>()).add(e);
             }
@@ -64,16 +85,48 @@ public final class TargetList {
 
     /** Identity used to keep the hit counters of this file across reloads. */
     public String signature() {
-        return source + "|" + sheet + "|" + entries.size();
+        return sign.isEmpty() ? source + "|" + sheet + "|" + entries.size() : sign;
+    }
+
+    public Set<String> kept() { return java.util.Collections.unmodifiableSet(kept); }
+    public List<Edit> edits() { return java.util.Collections.unmodifiableList(edits); }
+    public int nextRow() { return nextRow; }
+
+    /** The same file with other rows. */
+    public TargetList with(List<TargetEntry> rows, Collection<String> right, List<Edit> changed) {
+        TargetList t = new TargetList(rows, source, sheet, headers).withFile(file, copy, sheetIndex);
+        t.sign = signature();
+        t.nextRow = Math.max(t.nextRow, nextRow);
+        t.kept.addAll(right);
+        t.edits.addAll(changed);
+        return t;
+    }
+
+    /** This file goes on where {@code before} stopped: its counters, what was put right in it, and the numbers of its rows. */
+    public TargetList after(TargetList before, List<TargetEntry> rows, Collection<String> right, List<Edit> changed) {
+        TargetList t = with(rows, right, changed);
+        t.sign = before.signature();
+        t.nextRow = Math.max(t.nextRow, before.nextRow);
+        return t;
+    }
+
+    public TargetEntry row(int rowNo) {
+        return entries.stream().filter(e -> e.rowNo() == rowNo).findFirst().orElse(null);
     }
 
     /** Returns a copy of this TargetList with the specified row's path updated (preserving STT, methods, position). */
     public TargetList withReplacedPath(int rowNo, String newPath) {
         List<TargetEntry> next = new ArrayList<>(entries.size());
+        List<Edit> changed = new ArrayList<>(edits);
         for (TargetEntry e : entries) {
-            next.add(e.rowNo() == rowNo ? e.withPath(newPath) : e);
+            if (e.rowNo() == rowNo && !e.path().equals(newPath)) {
+                changed.add(new Edit(rowNo, "path", e.path(), e.path(), newPath));
+                next.add(e.withPath(newPath));
+            } else {
+                next.add(e);
+            }
         }
-        return new TargetList(next, source, sheet, headers).withFile(file, copy, sheetIndex);
+        return with(next, kept, changed);
     }
 
     /**
@@ -108,7 +161,7 @@ public final class TargetList {
             // matches when no better row does (so /x?type=2 is not a "new API" when the sheet only lists /x?type=1)
             boolean queryFits = !useQuery || e.queryOk(params, queryMode == QueryMode.NAMES ? "names" : "values");
             int[] key = {queryFits ? 1 : 0, kind, e.host() != null && reqHost != null ? 1 : 0, useQuery && queryFits ? e.query().size() : 0,
-                e.patterns(idsAsParams).literal(), -e.rowNo()};
+                e.patterns(idsAsParams).literal(), -e.line()};
             if (bestKey == null || compare(key, bestKey) > 0) {
                 best = e;
                 bestKey = key;
@@ -137,7 +190,12 @@ public final class TargetList {
             for (String[] kv : e.query()) {
                 q.append(kv[0]).append('=').append(kv[1]).append('&');
             }
-            String key = ms + "|" + e.norm().toLowerCase(Locale.ROOT) + "|" + q + "|" + e.host();
+            StringBuilder path = new StringBuilder();
+            for (String s : e.segments()) {      // {id} and {ma} take the same calls, one the user limited to numbers does not
+                PathMatch.Segment x = PathMatch.segment(s, false);
+                path.append('/').append(x.literal() ? s.toLowerCase(Locale.ROOT) : x.regex());
+            }
+            String key = ms + "|" + path + "|" + q + "|" + e.host();
             TargetEntry first = seen.putIfAbsent(key, e);
             if (first != null) {
                 out.add(new TargetEntry[] {e, first});
@@ -159,6 +217,22 @@ public final class TargetList {
             es.add(e.toMap());
         }
         m.put("entries", es);
+        if (!sign.isEmpty()) {
+            m.put("sign", sign);
+        }
+        if (nextRow > 1 + entries.stream().mapToInt(TargetEntry::rowNo).max().orElse(0)) {
+            m.put("next_row", nextRow);
+        }
+        if (!kept.isEmpty()) {
+            m.put("kept", new ArrayList<>(kept));
+        }
+        if (!edits.isEmpty()) {
+            List<Object> l = new ArrayList<>();
+            for (Edit e : edits) {
+                l.add(List.of(e.row, e.field, e.path, e.was, e.now));
+            }
+            m.put("edits", l);
+        }
         return Json.write(m);
     }
 
@@ -178,14 +252,25 @@ public final class TargetList {
             }
             Object stt = d.get("stt");
             es.add(new TargetEntry(stt, methods, Json.str(d, "path", "/"), Json.str(d, "position", ""),
-                    (int) Json.num(d, "row", i + 1)));
+                    (int) Json.num(d, "row", i + 1), (int) Json.num(d, "line", Json.num(d, "row", i + 1)), Json.str(d, "wrong_method", "")));
         }
         List<String> headers = new ArrayList<>();
         for (Object o : Json.list(m, "headers")) {
             headers.add(String.valueOf(o));
         }
-        return new TargetList(es, Json.str(m, "source", ""), Json.str(m, "sheet", ""), headers.isEmpty() ? null : headers)
+        TargetList t = new TargetList(es, Json.str(m, "source", ""), Json.str(m, "sheet", ""), headers.isEmpty() ? null : headers)
                 .withFile(Json.str(m, "file", ""), Json.str(m, "copy", ""), (int) Json.num(m, "sheet_index", 0));
+        t.sign = Json.str(m, "sign", "");
+        t.nextRow = Math.max(t.nextRow, (int) Json.num(m, "next_row", 0));
+        for (Object o : Json.list(m, "kept")) {
+            t.kept.add(String.valueOf(o));
+        }
+        for (Object o : Json.list(m, "edits")) {
+            if (o instanceof List<?> l && l.size() == 5 && l.get(0) instanceof Number n) {
+                t.edits.add(new Edit(n.intValue(), String.valueOf(l.get(1)), String.valueOf(l.get(2)), String.valueOf(l.get(3)), String.valueOf(l.get(4))));
+            }
+        }
+        return t;
     }
 
     /** Header row index (-1 when none), column of each field, header texts. */
@@ -222,24 +307,40 @@ public final class TargetList {
 
     /** Rows of a sheet -> list (rows without a path containing '/' or an http URL are skipped). */
     public static TargetList fromRows(List<List<Object>> rows, String source, String sheet) {
-        Columns c = detectColumns(rows);
+        return fromRows(rows, source, sheet, detectColumns(rows));
+    }
+
+    /** {@code c}: which column is what, as the user said. */
+    public static TargetList fromRows(List<List<Object>> rows, String source, String sheet, Columns c) {
         List<TargetEntry> es = new ArrayList<>();
+        Set<Integer> auto = new java.util.HashSet<>();
+        Set<Long> used = new java.util.HashSet<>();
+        long max = 0;
+        for (int r = c.headerRow() + 1; r < rows.size(); r++) {
+            Long n = pathOf(rows.get(r), c) == null ? null : whole(cell(rows.get(r), c.cols().get("stt")));
+            if (n != null) {
+                used.add(n);
+                max = Math.max(max, n);
+            }
+        }
         for (int r = c.headerRow() + 1; r < rows.size(); r++) {
             List<Object> row = rows.get(r);
-            Object rawPath = cell(row, c.cols().get("path"));
-            if (Text.blank(rawPath)) {
-                continue;
-            }
-            String text = String.valueOf(rawPath).trim();
-            if (!text.contains("/") && !text.toLowerCase(Locale.ROOT).startsWith("http")) {
+            String text = pathOf(row, c);
+            if (text == null) {
                 continue;
             }
             Object stt = cell(row, c.cols().get("stt"));
-            if (Text.blank(stt)) {
-                stt = (long) es.size() + 1;
+            if (Text.blank(stt)) {      // its place in the file, but never the number of another row
+                long n = (long) es.size() + 1;
+                stt = used.add(n) ? n : ++max;
+                used.add((Long) stt);
+                max = Math.max(max, (Long) stt);
+                auto.add(r + 1);
             }
-            es.add(new TargetEntry(stt, PathMatch.methods(cell(row, c.cols().get("method"))), text,
-                    Text.nz(cell(row, c.cols().get("position"))), r + 1));
+            Object method = cell(row, c.cols().get("method"));
+            List<String> ms = PathMatch.methods(method);
+            es.add(new TargetEntry(stt, ms, text, Text.nz(cell(row, c.cols().get("position"))), r + 1,
+                    ms.equals(List.of(PathMatch.ANY_METHOD)) && !ANY.contains(Text.fold(Text.nz(method)).trim()) ? String.valueOf(method).trim() : ""));
         }
         List<String> headers = new ArrayList<>();
         String[] defaults = {"STT", "PROTOCOL", "PATH", "POSITION"};
@@ -251,8 +352,25 @@ public final class TargetList {
             }
             headers.add(h);
         }
-        return new TargetList(es, source, sheet, headers);
+        TargetList t = new TargetList(es, source, sheet, headers);
+        t.auto = Set.copyOf(auto);
+        return t;
     }
+
+    /** Null = this row is no API. */
+    private static String pathOf(List<Object> row, Columns c) {
+        Object raw = cell(row, c.cols().get("path"));
+        String text = Text.blank(raw) ? "" : String.valueOf(raw).trim();
+        return text.contains("/") || text.toLowerCase(Locale.ROOT).startsWith("http") ? text : null;
+    }
+
+    static Long whole(Object stt) {
+        String s = Text.nz(stt).trim();
+        return s.matches("\\d{1,9}(\\.0+)?") ? (Long) Long.parseLong(s.replaceFirst("\\..*", "")) : null;
+    }
+
+    /** What a file writes for "any method". */
+    private static final Set<String> ANY = Set.of("", "*", "any", "all", "-", "tat ca");
 
     private static Object cell(List<Object> row, Integer c) {
         return c != null && c < row.size() ? row.get(c) : null;

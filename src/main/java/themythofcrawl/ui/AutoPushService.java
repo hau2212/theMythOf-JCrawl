@@ -261,13 +261,13 @@ final class AutoPushService {
             themythofcrawl.server.Reconcile.GroupState on = line == null ? null : TrackingService.stateOf(line.gid());
             if (before != null) {
                 dup.add("JCrawl đã đẩy API này trong phiên với giá trị khác: " + Text.shortPath(before, 60)
-                        + (t != null && here.rows.contains(rowKey(t)) ? " (cùng dòng Excel " + t.rowNo() + ")" : ""));
+                        + (t != null && here.rows.contains(rowKey(t)) ? " (cùng dòng Excel " + t.line() + ")" : ""));
             } else if (on != null && !on.links().isEmpty()) {
                 dup.add("server đã có API này với giá trị khác: " + Text.shortPath(on.links().get(0).item().path(), 60));
             }
         }
         if (t != null && here.rows.contains(rowKey(t)) && dup.isEmpty()) {
-            dup.add("đã đẩy 1 API cùng dòng Excel " + t.rowNo());
+            dup.add("đã đẩy 1 API cùng dòng Excel " + t.line());
         }
         Prefs p = prefs();
         boolean always = p != null && lines(p.get(PREF_ALWAYS)).contains(key);

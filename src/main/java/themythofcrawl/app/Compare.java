@@ -777,7 +777,7 @@ public final class Compare {
             String named = x.remote.stream().map(Remote::branch).filter(b -> !Text.blank(b) && e.branchByName(Hierarchy.normalize(b)) != null).findFirst().orElse(null);
             if (x.listed != null && !Text.blank(x.listed.position()) && e.config().targetUsePosition) {
                 x.branch = x.listed.position();
-                x.like = "Theo dòng " + x.listed.rowNo() + " của file Excel";
+                x.like = "Theo dòng " + x.listed.line() + " của file Excel";
             } else if (was != null) {
                 x.branch = was;
                 x.like = "API này từng ở nhánh đó";

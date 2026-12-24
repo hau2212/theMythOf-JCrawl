@@ -29,10 +29,14 @@ public final class Columns {
     public static final String BUGS = "BUGS";
     public static final String TAGS = "TAGS";
     public static final String ROLES = "ROLES";
+    /** V_16.17: what the API does, typed by the user. */
+    public static final String FN = "FN";
+    /** V_16.17: the person it was given to. */
+    public static final String WHO = "WHO";
     public static final String ACC_PREFIX = "ACC:";
 
     public static final List<String> ALL = List.of(STT, PATH, METHOD, BRANCH, HOST, ACCOUNTS, REACHED, BAC, BUGS, TAGS, ROLES, QA, INFO,
-            NOTE, TESTER, TESTED_AT, SOURCE, FOUND);
+            NOTE, TESTER, TESTED_AT, SOURCE, FOUND, FN, WHO);
 
     private Columns() {
     }
@@ -61,6 +65,8 @@ public final class Columns {
             case BUGS -> "Lỗi đã đánh dấu";
             case TAGS -> "Tag";
             case ROLES -> "Kết quả theo vai trò";
+            case FN -> "Tên chức năng";
+            case WHO -> "Người được giao";
             default -> id;
         };
     }
@@ -75,6 +81,8 @@ public final class Columns {
             case FOUND -> "Thứ tự tìm thấy, có cho cả API trong danh sách chuẩn";
             case TESTER -> "Người cập nhật trạng thái gần nhất";
             case BUGS -> "Lỗi đã đánh dấu ở tab Lỗi (đang mở), theo tài khoản";
+            case FN -> "API này làm gì, bạn tự gõ";
+            case WHO -> "Người bạn đã giao API này";
             case ROLES -> "Gửi lại theo vai trò: status của từng vai trò, ví dụ 01_Admin 200 · 02_User 403";
             default -> "";
         };

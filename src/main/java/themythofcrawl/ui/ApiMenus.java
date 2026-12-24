@@ -103,7 +103,7 @@ final class ApiMenus {
         }
         if (one && g.target() != null) {
             TargetEntry tg = g.target();
-            more.cluster(Theme.Cluster.VIEW).note("Excel dòng " + tg.rowNo() + ", STT " + tg.sttText());
+            more.cluster(Theme.Cluster.VIEW).note("Excel dòng " + tg.line() + ", STT " + tg.sttText());
             more.item("Mở file Excel tại dòng này", Icons::excel, () -> ExcelJump.open(ui, tg));
             more.item("Xem dòng này trong trang Excel", Icons::excel, () -> ui.jumpToTarget(tg));
             more.item("Chép vị trí", Icons::document, ExcelJump.where(engine.targets(), tg), () -> Ui.copyToClipboard(ExcelJump.where(engine.targets(), tg)));

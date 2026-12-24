@@ -397,7 +397,8 @@ final class ProjectService {
         if (g.target() != null && d != null && d.row(ProjectData.stdRowId(g.target().rowNo())) != null) {
             return ProjectData.stdRowId(g.target().rowNo());
         }
-        return ProjectData.keyRowId(Engine.endpointKey(g));
+        String key = Engine.endpointKey(g);
+        return d == null ? ProjectData.keyRowId(key) : d.rowId(key, g.service().hostLabel());
     }
 
     // ------------------------------------------------------------------ tree: project APIs not called yet

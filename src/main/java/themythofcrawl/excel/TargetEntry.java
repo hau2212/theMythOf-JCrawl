@@ -12,16 +12,31 @@ public final class TargetEntry {
     private final List<String> methods;
     private final String path;
     private final String position;
+    /** What the row is known by: marks, notes and counters are kept under it. The same after the file was loaded again. */
     private final int rowNo;
+    /** V_16.17: its line in the file, which changes when rows are put in above it. */
+    private final int line;
     private final String host;
     private final List<String[]> query;
     private final String norm;
     private final List<String> segments;
+    /** V_16.17: what the file has in its method column when that is not a method ("GETT"), "" otherwise. */
+    private final String wrongMethod;
     private volatile PathMatch.Template plain;
     private volatile PathMatch.Template ids;
     private volatile int compiledVersion;
 
     public TargetEntry(Object stt, List<String> methods, String path, String position, int rowNo) {
+        this(stt, methods, path, position, rowNo, "");
+    }
+
+    public TargetEntry(Object stt, List<String> methods, String path, String position, int rowNo, String wrongMethod) {
+        this(stt, methods, path, position, rowNo, rowNo, wrongMethod);
+    }
+
+    public TargetEntry(Object stt, List<String> methods, String path, String position, int rowNo, int line, String wrongMethod) {
+        this.wrongMethod = Text.nz(wrongMethod).trim();
+        this.line = line;
         this.stt = stt instanceof Double d && d == Math.rint(d) ? (Object) d.longValue() : stt;
         this.methods = List.copyOf(methods);
         this.path = Text.nz(path);
@@ -42,8 +57,23 @@ public final class TargetEntry {
     }
 
     public TargetEntry withPath(String newPath) {
-        return new TargetEntry(stt, methods, newPath, position, rowNo);
+        return new TargetEntry(stt, methods, newPath, position, rowNo, line, wrongMethod);
     }
+
+    public TargetEntry withStt(Object n) {
+        return new TargetEntry(n, methods, path, position, rowNo, line, wrongMethod);
+    }
+
+    /** The same row, known by the number it had before the file was loaded again. */
+    public TargetEntry knownBy(int no) {
+        return no == rowNo ? this : new TargetEntry(stt, methods, path, position, no, line, wrongMethod);
+    }
+
+    public TargetEntry withMethods(List<String> m) {
+        return new TargetEntry(stt, m, path, position, rowNo, line, "");
+    }
+
+    public String wrongMethod() { return wrongMethod; }
 
     public Object stt() { return stt; }
     public String sttText() { return stt == null ? "" : String.valueOf(stt); }
@@ -51,6 +81,7 @@ public final class TargetEntry {
     public String path() { return path; }
     public String position() { return position; }
     public int rowNo() { return rowNo; }
+    public int line() { return line; }
     public String host() { return host; }
     public List<String[]> query() { return query; }
     public String norm() { return norm; }
@@ -64,7 +95,7 @@ public final class TargetEntry {
     }
 
     public String methodLabel() {
-        return String.join(", ", methods);
+        return wrongMethod.isEmpty() ? String.join(", ", methods) : wrongMethod;
     }
 
     public boolean acceptsMethod(String method) {
@@ -95,6 +126,12 @@ public final class TargetEntry {
         m.put("path", path);
         m.put("position", position);
         m.put("row", rowNo);
+        if (line != rowNo) {
+            m.put("line", line);
+        }
+        if (!wrongMethod.isEmpty()) {
+            m.put("wrong_method", wrongMethod);
+        }
         return m;
     }
 }

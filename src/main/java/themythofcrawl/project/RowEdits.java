@@ -1,0 +1,106 @@
+package themythofcrawl.project;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import themythofcrawl.core.Text;
+
+/** V_16.17: what the user sets on rows of the list (status, note, name, person), many at once, and the way back. */
+public final class RowEdits {
+    /** On a deleted record: nobody ever said this, it is only the way back to nothing. */
+    static final String NEVER = "never";
+
+    /** What was done, and the records to put back. */
+    public record Step(String what, List<SyncRecord> back) {
+    }
+
+    private RowEdits() {
+    }
+
+    /** {@code st} null = as the calls say. */
+    public static SyncRecord status(ProjectData.Row r, String letter, AccStatus st, String by) {
+        String id = SyncRecord.MARK + ":" + r.id + ":" + letter;
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("row", r.id);
+        m.put("status", st == null ? "" : st.name());
+        m.put("note", st == null ? "" : r.cell(letter).note);
+        m.put("via", "JCrawl");
+        return new SyncRecord(id, SyncRecord.MARK, by, letter, m, System.currentTimeMillis(), by, st == null, 0L);
+    }
+
+    public static SyncRecord note(ProjectData.Row r, String text, String by) {
+        return of(SyncRecord.NOTE, r, "note", text, by);
+    }
+
+    public static SyncRecord name(ProjectData.Row r, String text, String by) {
+        return of(SyncRecord.FN, r, "name", text, by);
+    }
+
+    public static SyncRecord who(ProjectData.Row r, String person, String by) {
+        return of(SyncRecord.WHO, r, "who", person, by);
+    }
+
+    private static SyncRecord of(String type, ProjectData.Row r, String field, String text, String by) {
+        String t = Text.nz(text).strip();
+        return new SyncRecord(type + ":" + r.id, type, by, "", Map.of("row", r.id, field, t), System.currentTimeMillis(), by, t.isEmpty(), 0L);
+    }
+
+    /** Stores them and gives the way back. */
+    public static Step put(ProjectStore store, Collection<SyncRecord> now, String by, String what) {
+        List<SyncRecord> back = new ArrayList<>();
+        Map<String, SyncRecord> all = store.records();
+        for (SyncRecord r : now) {
+            SyncRecord was = all.get(r.id());
+            back.add(was != null ? was : new SyncRecord(r.id(), r.type(), r.owner(), r.account(), Map.of("row", r.str("row"), NEVER, "true"), r.at(), by, true, 0L));
+        }
+        store.putAll(now, by, what);
+        store.saveRecords();
+        return new Step(what, back);
+    }
+
+    /** Takes a step back, but not over what somebody else wrote in the meantime. @return how many were left as they are */
+    public static int undo(ProjectStore store, Step s, String by) {
+        List<SyncRecord> now = new ArrayList<>();
+        int left = 0;
+        Map<String, SyncRecord> all = store.records();
+        for (SyncRecord r : s.back()) {
+            SyncRecord is = all.get(r.id());
+            if (is != null && !is.by().equalsIgnoreCase(by)) {
+                left++;
+                continue;
+            }
+            now.add(new SyncRecord(r.id(), r.type(), r.owner(), r.account(), r.data(), System.currentTimeMillis(), r.by().isEmpty() ? by : r.by(), r.deleted(), 0L));
+        }
+        store.putAll(now, by, "Hoàn tác: " + s.what());
+        store.saveRecords();
+        return left;
+    }
+
+    /**
+     * The Excel list is taken away: what was said about its rows goes on for the same APIs without a list. {@code keys}: the APIs found
+     * for a row, by row id.
+     */
+    static List<SyncRecord> withoutList(ProjectData d, Map<String, List<String>> keys, Collection<SyncRecord> all, String by) {
+        List<SyncRecord> out = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (SyncRecord r : all) {
+            String row = r.str("row");
+            boolean ours = switch (r.type()) {
+                case SyncRecord.MARK, SyncRecord.NOTE, SyncRecord.WHO, SyncRecord.FN -> !r.deleted() && row.startsWith("R");
+                default -> false;
+            };
+            for (String key : ours ? keys.getOrDefault(row, List.of()) : List.<String>of()) {
+                String id = r.type() + ":" + key + (r.type().equals(SyncRecord.MARK) ? ":" + r.account() : "");
+                Map<String, Object> m = new LinkedHashMap<>(r.data());
+                m.put("row", key);
+                if (all.stream().noneMatch(x -> x.id().equals(id) && !x.deleted() && x.at() > r.at())) {
+                    out.add(new SyncRecord(id, r.type(), r.owner(), r.account(), m, now, by, false, 0L));
+                }
+            }
+        }
+        return out;
+    }
+}
