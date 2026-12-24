@@ -481,7 +481,7 @@ public final class BranchTree {
     }
 
     public static String excelBadge(ApiGroup g) {
-        return g.target() == null || g.target().sttText().isBlank() ? "" : "[Excel #" + g.target().sttText() + "]";
+        return g.target() == null || g.target().sttText().isBlank() ? "" : "[Excel " + g.target().sttText() + "]";
     }
 
     public static String dupBadge(ApiGroup g) {

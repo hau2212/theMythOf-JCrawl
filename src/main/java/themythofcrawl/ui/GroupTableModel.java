@@ -26,9 +26,10 @@ import themythofcrawl.place.Decisions;
 public final class GroupTableModel extends AbstractTableModel implements AuditRows {
     public static final String[] COLS = {"API #", "Mã Repeater", "Nhánh", "Kết quả",
         "Method", "Host", "Path", "Status", "Length", "Gửi bằng", "Đã gửi", "Nguồn", "Lúc", "Đã chép", "Chép",
-        "Excel", "Trùng", "Kết quả vai trò", "Cách gửi lại", "Số lần"};
+        "STT", "Trùng", "Kết quả vai trò", "Cách gửi lại", "Số lần"};
     public static final int PATH_COL = 2;
     public static final int COPY_COL = 14;
+    /** V_16.16: the number of the API; that of an Excel row opens the row. */
     public static final int EXCEL_COL = 15;
     public static final int DUP_COL = 16;
     /** V_7.0: per-role heatmap strip (painted by {@link RoleStripRenderer}). */
@@ -55,6 +56,7 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
 
     /** Empty = every status; non-empty = match any toggled status (including PENDING). */
     private final EnumSet<AuditLevel> auditFilters = EnumSet.noneOf(AuditLevel.class);
+    private transient java.util.function.BiConsumer<ApiGroup, String> editStt;
     private String prefix;
     private boolean exactBranchOnly;
     private String tagFilter;
@@ -118,7 +120,7 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
         return false;
     }
 
-    private static boolean matchesText(ApiGroup g, String q) {
+    private boolean matchesText(ApiGroup g, String q) {
         String gidHash = "#" + g.gid();
         if (String.valueOf(g.gid()).contains(q)
                 || gidHash.contains(q)
@@ -136,7 +138,8 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
                 return true;
             }
         }
-        return g.target() != null && Text.nz(g.target().sttText()).toLowerCase(java.util.Locale.ROOT).contains(q);
+        String stt = engine.numbers().of(g).toLowerCase(java.util.Locale.ROOT);
+        return stt.equals(q) || g.target() != null && stt.contains(q);
     }
 
     private static boolean matchesLevel(ApiGroup g, AuditLevel lvl) {
@@ -341,12 +344,20 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
 
     @Override
     public boolean isCellEditable(int r, int c) {
-        return c == PATH_COL;
+        return c == PATH_COL || c == EXCEL_COL && editStt != null && !engine.numbers().ofList(at(r));
+    }
+
+    /** V_16.16: what is done with a number typed into the table, null = it cannot be typed here. */
+    public void editStt(java.util.function.BiConsumer<ApiGroup, String> to) {
+        editStt = to;
     }
 
     @Override
     public void setValueAt(Object v, int r, int c) {
         ApiGroup g = at(r);
+        if (g != null && c == EXCEL_COL && editStt != null && v != null && !v.toString().strip().equals(engine.numbers().of(g))) {
+            editStt.accept(g, v.toString());
+        }
         if (g != null && c == PATH_COL && v != null && !String.valueOf(v).isBlank()
                 && !Hierarchy.same(String.valueOf(v), g.branch())) {
             engine.moveToPath(List.of(g), String.valueOf(v), "sửa ô Nhánh");
@@ -422,11 +433,9 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
             case 13 -> Text.nz(g.copiedLabel());
             case 14 -> "";
             case 15 -> {
-                if (g.target() == null) {
-                    yield "";
-                }
-                int n = hits.apply(g);
-                yield n > 0 ? "#" + g.target().sttText() + " · gặp " + n : "#" + g.target().sttText();
+                String stt = engine.numbers().of(g);
+                int n = engine.numbers().ofList(g) ? hits.apply(g) : 0;
+                yield n > 0 ? stt + " · gặp " + n : stt;
             }
             case 16 -> {
                 if (g.dupTotal() <= 1) {

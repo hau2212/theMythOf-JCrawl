@@ -74,17 +74,22 @@ public final class Reports {
         return out;
     }
 
-    public static List<List<Object>> apiRows(Collection<ApiGroup> groups, Function<ApiGroup, String> label) {
+    public static List<List<Object>> apiRows(Collection<ApiGroup> groups, Function<ApiGroup, String> label, Function<ApiGroup, String> number) {
         List<List<Object>> rows = new ArrayList<>();
-        int i = 1;
         for (ApiGroup g : byGid(groups)) {
             long done = g.results().stream().filter(r -> ResultState.finished(r.state())).count();
-            rows.add(Arrays.asList(i++, g.method(), Text.stripQuery(g.path()), g.branch(), g.host(), g.url(),
+            rows.add(Arrays.asList(number(number, g), g.method(), Text.stripQuery(g.path()), g.branch(), g.host(), g.url(),
                     g.origStatus(), Audit.summary(g), done + "/" + g.results().size(), g.source(), g.created(),
                     g.target() != null ? g.target().stt() : null, label != null ? label.apply(g) : null,
                     g.copiedLabel() != null ? "Có" : null));
         }
         return rows;
+    }
+
+    /** The number of an API as on the screens, a real number in the file where it is one. */
+    private static Object number(Function<ApiGroup, String> number, ApiGroup g) {
+        String s = Text.nz(number.apply(g));
+        return s.matches("\\d{1,9}") ? (Object) Integer.valueOf(s) : s;
     }
 
     public static List<List<Object>> roleRows(Collection<ApiGroup> groups) {
@@ -157,11 +162,11 @@ public final class Reports {
     }
 
     /** Captured APIs that match no row of the Excel file. */
-    public static List<List<Object>> outsideRows(Collection<ApiGroup> groups, Function<ApiGroup, String> label) {
+    public static List<List<Object>> outsideRows(Collection<ApiGroup> groups, Function<ApiGroup, String> label, Function<ApiGroup, String> number) {
         List<List<Object>> rows = new ArrayList<>();
         for (ApiGroup g : byGid(groups)) {
             if (g.target() == null) {
-                rows.add(Arrays.asList(rows.size() + 1, g.gid(), g.method(), Text.stripQuery(g.path()), g.branch(),
+                rows.add(Arrays.asList(number(number, g), g.gid(), g.method(), Text.stripQuery(g.path()), g.branch(),
                         g.host(), g.origStatus(), label != null ? label.apply(g) : null));
             }
         }
@@ -170,7 +175,7 @@ public final class Reports {
 
     public static byte[] workbook(Collection<ApiGroup> groups, TargetList targets, String copyFormat,
                                   boolean positionAsCopy, Function<ApiGroup, String> label, HitLog hits,
-                                  PlacementBook places) throws IOException {
+                                  PlacementBook places, Function<ApiGroup, String> number) throws IOException {
         List<Xlsx.OutSheet> sheets = new ArrayList<>();
         if (places != null && places.size() > 0) {
             List<List<Object>> rows = new ArrayList<>();
@@ -195,9 +200,9 @@ public final class Reports {
             if (hits != null) {
                 sheets.add(new Xlsx.OutSheet("Nhật ký lượt gặp", HITS_HEADER, hitRows(targets, hits), HITS_WIDTHS));
             }
-            sheets.add(new Xlsx.OutSheet("API ngoài danh sách", OUTSIDE_HEADER, outsideRows(groups, label), OUTSIDE_WIDTHS));
+            sheets.add(new Xlsx.OutSheet("API ngoài danh sách", OUTSIDE_HEADER, outsideRows(groups, label, number), OUTSIDE_WIDTHS));
         }
-        sheets.add(new Xlsx.OutSheet("API", API_HEADER, apiRows(groups, label), API_WIDTHS));
+        sheets.add(new Xlsx.OutSheet("API", API_HEADER, apiRows(groups, label, number), API_WIDTHS));
         sheets.add(new Xlsx.OutSheet("Kết quả Role", ROLE_HEADER, roleRows(groups), ROLE_WIDTHS));
         return Xlsx.write(sheets);
     }

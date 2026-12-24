@@ -43,7 +43,7 @@ final class ReplaceDialog {
     record Read(Exchange call, Set<Integer> same, java.util.Map<Integer, Integer> near) {
     }
 
-    private static final String[] COLS = {"API", "Method", "Đường dẫn", "Đang có", "Nhánh"};
+    private static final String[] COLS = {"API", "STT", "Method", "Đường dẫn", "Đang có", "Nhánh"};
     private static final int FAR = 9;
 
     final DialogFrame frame;
@@ -120,7 +120,7 @@ final class ReplaceDialog {
         for (int i = 0; i < COLS.length; i++) {
             table.getColumnModel().getColumn(i).setCellRenderer(new Cell());
         }
-        Ui.widths(table, new int[] {64, 66, 360, 70, 240});
+        Ui.widths(table, 64, 52, 66, 350, 70, 220);
         search.getAccessibleContext().setAccessibleName("Tìm API");
         target.getAccessibleContext().setAccessibleName("Thay cho");
         target.setToolTipText("Thay bản gốc của API, hay kết quả của một vai trò");
@@ -168,7 +168,7 @@ final class ReplaceDialog {
             if (g.hidden() || which.selectedIndex() == 0 && !BurpMenu.failing(g) && !same(g)) {
                 continue;
             }
-            String in = BranchSearch.fold(g.gid() + " " + g.method() + " " + g.host() + g.path() + " " + g.branch()).toLowerCase(Locale.ROOT);
+            String in = BranchSearch.fold(g.gid() + " " + ui.engine.numbers().of(g) + " " + g.method() + " " + g.host() + g.path() + " " + g.branch()).toLowerCase(Locale.ROOT);
             if (java.util.Arrays.stream(words).allMatch(in::contains)) {
                 out.add(g);
             }
@@ -237,7 +237,7 @@ final class ReplaceDialog {
         });
     }
 
-    static final class Rows extends AbstractTableModel {
+    final class Rows extends AbstractTableModel {
         private static final long serialVersionUID = 1L;
         transient List<ApiGroup> rows = List.of();
 
@@ -261,9 +261,10 @@ final class ReplaceDialog {
             ApiGroup g = rows.get(r);
             return switch (c) {
                 case 0 -> String.valueOf(g.gid());
-                case 1 -> g.method();
-                case 2 -> g.shownPath();
-                case 3 -> g.origStatus() == null ? "chưa có" : String.valueOf(g.origStatus());
+                case 1 -> ui.engine.numbers().of(g);
+                case 2 -> g.method();
+                case 3 -> g.shownPath();
+                case 4 -> g.origStatus() == null ? "chưa có" : String.valueOf(g.origStatus());
                 default -> Hierarchy.leaf(g.branch());
             };
         }
@@ -278,8 +279,8 @@ final class ReplaceDialog {
             Theme th = Theme.current();
             ApiGroup g = model.rows.get(r);
             setFont(same(g) ? th.boldFont : th.baseFont);
-            setForeground(sel ? t.getSelectionForeground() : c == 3 && BurpMenu.failing(g) ? th.danger.text() : th.fg);
-            setToolTipText(c == 4 ? g.branch() : c == 2 ? g.host() + g.path() : same(g) ? "Cùng API với request đang chọn" : null);
+            setForeground(sel ? t.getSelectionForeground() : c == 4 && BurpMenu.failing(g) ? th.danger.text() : th.fg);
+            setToolTipText(c == 5 ? g.branch() : c == 3 ? g.host() + g.path() : same(g) ? "Cùng API với request đang chọn" : null);
             return this;
         }
     }

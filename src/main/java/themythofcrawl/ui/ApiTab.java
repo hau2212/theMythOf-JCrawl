@@ -28,6 +28,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.RowSorter;
 import javax.swing.SortOrder;
@@ -37,6 +38,7 @@ import javax.swing.event.RowSorterListener;
 import javax.swing.table.TableColumnModel;
 import javax.swing.table.TableRowSorter;
 
+import themythofcrawl.app.ApiNumbers;
 import themythofcrawl.app.Changes;
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.Audit;
@@ -275,7 +277,12 @@ final class ApiTab {
                 .tooltip(r -> "Bấm để chép: " + engine.copyLabel(groupModel.at(r), false)));
         cm.getColumn(GroupTableModel.EXCEL_COL).setMinWidth(84);
         cm.getColumn(GroupTableModel.EXCEL_COL).setCellRenderer(new AuditRenderer(groupModel, null, null, null, AuditRenderer.Mode.LINK)
-                .tooltip(r -> excelTip(groupModel.at(r))));
+                .linkOnly(r -> engine.numbers().ofList(groupModel.at(r))).tooltip(r -> excelTip(groupModel.at(r))));
+        ((TableRowSorter<?>) table.getRowSorter()).setComparator(GroupTableModel.EXCEL_COL, ApiNumbers.ORDER);
+        DefaultCellEditor sttEditor = new DefaultCellEditor(new JTextField());
+        sttEditor.setClickCountToStart(Integer.MAX_VALUE);       // F2 or the menu: a click opens the row, a double click the API
+        cm.getColumn(GroupTableModel.EXCEL_COL).setCellEditor(sttEditor);
+        groupModel.editStt((g, text) -> SttDialog.typed(ui, g, text));
         cm.getColumn(GroupTableModel.DUP_COL).setMinWidth(62);
         cm.getColumn(GroupTableModel.DUP_COL).setCellRenderer(new AuditRenderer(groupModel, null, null, null, AuditRenderer.Mode.DUP)
                 .tooltip(r -> groupModel.at(r) != null && groupModel.at(r).dupTotal() > 1 ? "API trùng: bấm để xem nhanh các bản" : null));
@@ -299,7 +306,8 @@ final class ApiTab {
                     return null;
                 }
                 int mc = table.convertColumnIndexToModel(vc);
-                return mc == GroupTableModel.COPY_COL || mc == GroupTableModel.EXCEL_COL || mc == GroupTableModel.DUP_COL
+                return mc == GroupTableModel.COPY_COL || mc == GroupTableModel.EXCEL_COL && engine.numbers().ofList(groupModel.at(table.convertRowIndexToModel(vr)))
+                        || mc == GroupTableModel.DUP_COL
                         ? new int[] {table.convertRowIndexToModel(vr), mc} : null;
             }
 
@@ -1806,9 +1814,19 @@ final class ApiTab {
         }
     }
 
+    /** V_16.16 */
+    void numbersChanged() {
+        if (groupModel.getRowCount() > 0) {
+            groupModel.fireTableRowsUpdated(0, groupModel.getRowCount() - 1);
+        }
+    }
+
     private String excelTip(ApiGroup g) {
-        if (g == null || g.target() == null) {
-            return engine.targets() != null ? "API không có trong file Excel" : null;
+        if (g == null) {
+            return null;
+        }
+        if (!engine.numbers().ofList(g)) {
+            return engine.numbers().about(g);
         }
         return "Bấm để mở dòng STT " + g.target().sttText() + " trong tab Excel (" + g.target().methodLabel() + " "
                 + g.target().path() + ") · đã gặp " + engine.hits().count(g.target()) + " lần";

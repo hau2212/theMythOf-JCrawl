@@ -275,6 +275,12 @@ public final class ProjectConfig {
     public boolean shareDetails = false;
     /** V_11.6: only the PIC may change people's names (default: everyone renames themself, the PIC anyone). */
     public boolean renameByPicOnly = false;
+    /** V_16.16 (D): numbers are typed by a person; false = a new API takes the next one by itself. */
+    public boolean sttByHand = false;
+    /** V_16.16 (D): since when the numbers given so far do not change any more (sent to the client), 0 = open. */
+    public long sttLockedAt = 0;
+    /** V_16.16 (D): who locked them. */
+    public String sttLockedBy = "";
     /** V_11.6: old name (lower case) -> new name, from the team's rename records (not saved: rebuilt from them). */
     public final Map<String, String> renames = new LinkedHashMap<>();
 
@@ -512,6 +518,9 @@ public final class ProjectConfig {
         }
         m.put("share_details", shareDetails);
         m.put("rename_pic_only", renameByPicOnly);
+        m.put("stt_by_hand", sttByHand);
+        m.put("stt_locked_at", sttLockedAt);
+        m.put("stt_locked_by", sttLockedBy);
         m.put("updated_at", updatedAt);
         m.put("updated_by", updatedBy);
         if (!shared) {
@@ -630,6 +639,9 @@ public final class ProjectConfig {
         }
         shareDetails = Json.bool(m, "share_details", shareDetails);
         renameByPicOnly = Json.bool(m, "rename_pic_only", renameByPicOnly);
+        sttByHand = Json.bool(m, "stt_by_hand", sttByHand);
+        sttLockedAt = Json.num(m, "stt_locked_at", sttLockedAt);
+        sttLockedBy = Json.str(m, "stt_locked_by", sttLockedBy);
         updatedAt = Json.num(m, "updated_at", updatedAt);
         updatedBy = Json.str(m, "updated_by", updatedBy);
     }

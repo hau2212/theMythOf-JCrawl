@@ -40,6 +40,7 @@ import themythofcrawl.core.Text;
  * </pre>
  */
 public final class ProjectStore {
+    static final String SYNC = ".jcrawl-sync";
     public static final String CONFIG = "du-an.json";
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("yyyyMMdd-HH").withZone(ZoneId.systemDefault());
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyyMMdd").withZone(ZoneId.systemDefault());
@@ -123,7 +124,7 @@ public final class ProjectStore {
     }
 
     public Path syncDir() {
-        return folder(".jcrawl-sync");
+        return folder(SYNC);
     }
 
     /** Creates the standard sub folders (reports by kind, backups, log). */
@@ -144,8 +145,15 @@ public final class ProjectStore {
     }
 
     // ------------------------------------------------------------------ records
+    /** The records of a project as they are on the disk, for reading only. */
+    static Map<String, SyncRecord> stored(Path dir) {
+        ProjectStore s = new ProjectStore(dir, new ProjectConfig());
+        s.loadRecords();
+        return s.records;
+    }
+
     private void loadRecords() {
-        Path f = dir.resolve(".jcrawl-sync").resolve("records.json");
+        Path f = dir.resolve(SYNC).resolve("records.json");
         if (!Files.isRegularFile(f)) {
             return;
         }
@@ -224,6 +232,19 @@ public final class ProjectStore {
         pending.put(r.id(), withBase);
         log(r.by(), r.type(), r.id(), Json.write(new LinkedHashMap<>(r.data())));
         return withBase;
+    }
+
+    /** Many at once, with one line in the log. */
+    public synchronized void putAll(Collection<SyncRecord> all, String by, String what) {
+        for (SyncRecord r : all) {
+            SyncRecord cur = records.get(r.id());
+            SyncRecord withBase = r.withBase(cur == null ? 0 : cur.at());
+            records.put(r.id(), withBase);
+            pending.put(r.id(), withBase);
+        }
+        if (!all.isEmpty()) {
+            log(by, all.iterator().next().type(), "", what);
+        }
     }
 
     public synchronized List<SyncRecord> pending() {

@@ -52,7 +52,7 @@ final class PushListPage {
     static final String FILE = "push-list.json";
     private static final DateTimeFormatter SHOW = DateTimeFormatter.ofPattern("dd/MM HH:mm:ss");
     private static final DateTimeFormatter PUSHED = DateTimeFormatter.ofPattern("dd/MM HH:mm");
-    private static final String[] COLS = {"Chọn", "#", "Method", "Host", "Đường dẫn", "Mã", "Độ dài", "Giờ gốc", "Nguồn", "Trên server", "Ghi chú"};
+    private static final String[] COLS = {"Chọn", "#", "STT", "Method", "Host", "Đường dẫn", "Mã", "Độ dài", "Giờ gốc", "Nguồn", "Trên server", "Ghi chú"};
     private static final int TICK = 0;
     private static final int NOTE = COLS.length - 1;
 
@@ -75,6 +75,7 @@ final class PushListPage {
     private final UiHost.Viewer respView;
     private final Timer saveLater;
     private List<PushList.Item> rows = List.of();
+    private final java.util.Map<Long, String> stt = new java.util.HashMap<>();
     private boolean loaded;
     /** Whose list this is; null = the workspace is only in memory. */
     private Path home;
@@ -145,8 +146,8 @@ final class PushListPage {
         table.setFillsViewportHeight(true);
         table.getAccessibleContext().setAccessibleName("Danh sách đẩy");
         table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);   // a note being typed is kept when a button is pressed
-        Ui.widths(table, 52, 40, 70, 180, 380, 50, 70, 120, 120, 200, 220);
-        int[] least = {48, 30, 66, 60, 120, 40, 44, 60, 50, 90, 80};
+        Ui.widths(table, 52, 40, 48, 70, 180, 380, 50, 70, 120, 120, 200, 220);
+        int[] least = {48, 30, 36, 66, 60, 120, 40, 44, 60, 50, 90, 80};
         for (int c = 0; c < least.length; c++) {
             table.getColumnModel().getColumn(c).setMinWidth(Theme.current().scaled(least[c]));
         }
@@ -245,17 +246,31 @@ final class PushListPage {
             return switch (c) {
                 case TICK -> i.included();
                 case 1 -> r + 1;
-                case 2 -> i.method();
-                case 3 -> i.host();
-                case 4 -> i.pathQuery();
-                case 5 -> i.status() == 0 ? "" : String.valueOf(i.status());
-                case 6 -> i.response().length;
-                case 7 -> i.timeMs() > 0 ? at(SHOW, i.timeMs()) : "không rõ";
-                case 8 -> i.source();
-                case 9 -> i.pushedMs() == 0 ? "" : "Đã đẩy " + at(PUSHED, i.pushedMs())
+                case 2 -> stt.computeIfAbsent(i.id(), k -> number(i));
+                case 3 -> i.method();
+                case 4 -> i.host();
+                case 5 -> i.pathQuery();
+                case 6 -> i.status() == 0 ? "" : String.valueOf(i.status());
+                case 7 -> i.response().length;
+                case 8 -> i.timeMs() > 0 ? at(SHOW, i.timeMs()) : "không rõ";
+                case 9 -> i.source();
+                case 10 -> i.pushedMs() == 0 ? "" : "Đã đẩy " + at(PUSHED, i.pushedMs())
                         + (i.pushedInto(ui.autoPush.index()) || i.pushedTo().isEmpty() ? "" : ", round " + i.pushedTo());
                 default -> i.note();
             };
+        }
+    }
+
+    /** The number of the API this request belongs to, "" = the extension does not have it. */
+    private String number(PushList.Item i) {
+        return ui.engine.numbers().of(ui.engine.originOf(ui.engine.sameApi().key(i.method(), i.service(), i.pathQuery(), i.request())));
+    }
+
+    /** V_16.16: APIs came or got other numbers. */
+    void numbersChanged() {
+        stt.clear();
+        if (!rows.isEmpty() && panel.isShowing()) {
+            model.fireTableRowsUpdated(0, rows.size() - 1);
         }
     }
 
@@ -265,6 +280,7 @@ final class PushListPage {
 
     private void reload() {
         List<PushList.Item> now = list.items();
+        stt.clear();
         boolean sameRows = now.size() == rows.size() && java.util.stream.IntStream.range(0, now.size()).allMatch(k -> now.get(k).id() == rows.get(k).id());
         if (sameRows) {
             rows = now;

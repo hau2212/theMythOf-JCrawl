@@ -11,6 +11,8 @@ import java.util.List;
 public final class Columns {
     public static final String KEY = "KEY";
     public static final String STT = "STT";
+    /** V_16.16: the order it was found in, also for a row whose STT comes from the Excel list. */
+    public static final String FOUND = "FOUND";
     public static final String PATH = "PATH";
     public static final String METHOD = "METHOD";
     public static final String BRANCH = "BRANCH";
@@ -30,7 +32,7 @@ public final class Columns {
     public static final String ACC_PREFIX = "ACC:";
 
     public static final List<String> ALL = List.of(STT, PATH, METHOD, BRANCH, HOST, ACCOUNTS, REACHED, BAC, BUGS, TAGS, ROLES, QA, INFO,
-            NOTE, TESTER, TESTED_AT, SOURCE);
+            NOTE, TESTER, TESTED_AT, SOURCE, FOUND);
 
     private Columns() {
     }
@@ -42,6 +44,7 @@ public final class Columns {
         return switch (id) {
             case KEY -> "Mã";
             case STT -> "STT";
+            case FOUND -> "Số tìm thấy";
             case PATH -> "Path";
             case METHOD -> "Method";
             case BRANCH -> "Nhánh / Chức năng";
@@ -68,6 +71,8 @@ public final class Columns {
             case REACHED -> "Bao nhiêu tài khoản gọi được (2xx), ví dụ 2/3";
             case BAC -> "Tài khoản thấp gọi được thứ tài khoản cao bị chặn: cần xem";
             case SOURCE -> "File chuẩn / Từ crawl A / Ngoài danh sách / Chỉ B có";
+            case STT -> "Số của danh sách chuẩn; API ngoài danh sách là +1, +2; chưa có danh sách thì là thứ tự tìm thấy";
+            case FOUND -> "Thứ tự tìm thấy, có cho cả API trong danh sách chuẩn";
             case TESTER -> "Người cập nhật trạng thái gần nhất";
             case BUGS -> "Lỗi đã đánh dấu ở tab Lỗi (đang mở), theo tài khoản";
             case ROLES -> "Gửi lại theo vai trò: status của từng vai trò, ví dụ 01_Admin 200 · 02_User 403";

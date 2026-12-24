@@ -252,9 +252,9 @@ public final class SpotlightDialog extends JPanel {
             int rank = scoreApi(g, q, digits, numericQuery, branches);
             if (rank >= 0) {
                 hits.add(new Hit(rank, () -> {
-                    String excel = g.target() != null && !g.target().sttText().isBlank() ? " · Excel #" + g.target().sttText() : "";
+                    String stt = engine.numbers().of(g).isEmpty() ? "" : " · STT " + engine.numbers().of(g);
                     return new Match(Kind.API, "#" + g.gid() + " " + g.method() + " " + g.path(),
-                            g.branch() + excel + (g.origStatus() != null ? " · " + g.origStatus() : ""), Text.groupId(g.gid()), Audit.display(g),
+                            g.branch() + stt + (g.origStatus() != null ? " · " + g.origStatus() : ""), Text.groupId(g.gid()), Audit.display(g),
                             () -> ui.jumpToGroup(g));
                 }));
             }
@@ -322,7 +322,7 @@ public final class SpotlightDialog extends JPanel {
         return commands;
     }
 
-    private static int scoreApi(ApiGroup g, String q, String digits, boolean numericQuery, Map<String, String> branches) {
+    private int scoreApi(ApiGroup g, String q, String digits, boolean numericQuery, Map<String, String> branches) {
         if (q.isEmpty()) {
             return 10;
         }
@@ -334,7 +334,7 @@ public final class SpotlightDialog extends JPanel {
             return 3;
         }
         String path = Commands.fold(g.path());
-        String stt = g.target() != null ? Commands.fold(g.target().sttText()) : "";
+        String stt = Commands.fold(engine.numbers().of(g));
         if (path.equals(q) || !stt.isEmpty() && stt.equals(q)) {
             return 1;
         }

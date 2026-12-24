@@ -303,7 +303,7 @@ class CoreTest {
         assertEquals(4, c.hostConcurrency);
         assertEquals("{stt}. {path}", c.copyFormat);
         assertEquals(Config.QueryModeOption.VALUES, c.targetQueryMode);
-        assertEquals(Config.CopyFallback.NONE, c.copySttFallback);
+        assertEquals(Config.CopyFallback.FOUND, c.copySttFallback, "V_16.16: the number on the screen");
         assertTrue(c.captureEnabled);
         assertEquals(c.toMap(), Config.fromMap(c.toMap()).toMap());
         assertEquals("200. / > contact > button \"send\"", CopyFormat.line("{stt}. {path}", 200, "/ > contact > button \"send\""));
@@ -374,10 +374,10 @@ class CoreTest {
         assertTrue(text.contains("bản trùng #2") && text.contains("/ > a"), text);
         assertEquals("[⧉2/2]", Decisions.dupBadge(dup));
         assertEquals("⏳ API trùng #2 - giữ ở chỗ mới?", Decisions.pendingLabel(dup));
-        List<Decisions.Row<ApiGroup>> rows = Decisions.dupRows(Map.of("k", List.of(dup, first)), false);
+        List<Decisions.Row<ApiGroup>> rows = Decisions.dupRows(Map.of("k", List.of(dup, first)), false, g -> "");
         assertEquals(List.of("#1 / 2", "#2 / 2"), rows.stream().map(r -> r.cells().get(1)).toList());
         dup.setHidden(true);
-        assertEquals(List.of(dup), Decisions.dupRows(Map.of("k", List.of(dup, first)), true).stream().map(Decisions.Row::payload).toList());
+        assertEquals(List.of(dup), Decisions.dupRows(Map.of("k", List.of(dup, first)), true, g -> "").stream().map(Decisions.Row::payload).toList());
     }
 
     // ------------------------------------------------------------------ exports
@@ -391,11 +391,11 @@ class CoreTest {
         List<List<Object>> cov = Reports.coverageRows(tl, List.of(g1, g2), "{stt}. {path}", true, null);
         assertEquals("12. Toppage > menu", cov.get(0).get(3));
         assertEquals("Chưa bắt", cov.get(1).get(4));
-        assertEquals(1, Reports.outsideRows(List.of(g1, g2), null).size());
+        assertEquals(1, Reports.outsideRows(List.of(g1, g2), null, g -> "").size());
         PlacementBook book = new PlacementBook();
         book.ensure("k", "POST", "h", "/v1/transfer");
         book.event(PlacementBook.Action.CAPTURE, "k", 1, "POST", "/v1/transfer", null, "Toppage", "");
-        byte[] data = Reports.workbook(List.of(g1, g2), tl, "{stt}. {path}", true, g -> "x", new HitLog(), book);
+        byte[] data = Reports.workbook(List.of(g1, g2), tl, "{stt}. {path}", true, g -> "x", new HitLog(), book, g -> "7");
         int sheets = 0;
         try (ZipInputStream z = new ZipInputStream(new java.io.ByteArrayInputStream(data))) {
             for (var e = z.getNextEntry(); e != null; e = z.getNextEntry()) {

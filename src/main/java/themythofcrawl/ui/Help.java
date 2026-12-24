@@ -49,9 +49,9 @@ public final class Help {
             + "ẩn / hiện, xóa, đổi tên nhánh, sửa giữ chỗ. Dùng ô tìm kiếm hoặc chip lọc loại để tra cứu; chọn 1 dòng rồi bấm "
             + "Hoàn tác để quay lại trạng thái trước dòng đó.";
     public static final String COPY = "Chép & cấu hình cột bảng:\n\n"
-            + "• Bấm biểu tượng chép ở đầu dòng hoặc Ctrl+Shift+C để chép 'STT. path' (STT lấy từ Excel hoặc bộ đếm).\n"
+            + "• Bấm biểu tượng chép ở đầu dòng hoặc Ctrl+Shift+C để chép 'STT. path'.\n"
             + "• Chuột phải lên tiêu đề cột bảng bất kỳ để ẩn / hiện cột hoặc Đặt lại mặc định (tự nhớ vào workspace).";
-    public static final String EXCEL = "Dòng khớp trong file Excel: [#STT · số lần đã gặp]. Bấm nhãn để nhảy thẳng tới đúng dòng và "
+    public static final String EXCEL = "STT của API. Có biểu tượng Excel là số của dòng trong file, kèm số lần đã gặp; không có là thứ tự tìm thấy, +1, +2 là API ngoài file. Bấm nhãn có biểu tượng để nhảy thẳng tới đúng dòng và "
             + "timeline lịch sử các lần gặp ở tab Excel.";
     public static final String SELECT = "Chọn nhiều, kéo thả & phím tắt:\n\n"
             + "• Chọn nhiều: Ctrl + click (từng mục) hoặc Shift + click (một khoảng) trong cây hoặc bảng.\n"

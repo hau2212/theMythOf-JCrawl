@@ -29,7 +29,6 @@ import themythofcrawl.model.ApiTagCatalog;
 import themythofcrawl.model.GroupCluster;
 import themythofcrawl.model.NodeTypeCatalog;
 import themythofcrawl.model.RoleResult;
-import themythofcrawl.place.Decisions;
 import themythofcrawl.ui.kit.ThemedTree;
 import themythofcrawl.ui.theme.Theme;
 
@@ -119,6 +118,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         Font tailFont;
         Color tailColor;
         int tailX;
+        /** V_16.16: a number that is not a row of the Excel list. */
+        String sttText;
+        int sttX;
 
         // V_7.0 tree-table grid
         boolean grid;
@@ -176,6 +178,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             monoPathLen = 0;
             statusText = null;
             tailText = null;
+            sttText = null;
             fill = null;
             edge = null;
             dashedEdge = false;
@@ -327,9 +330,13 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
                 || n.kind == Node.Kind.HELD_PENDING;
     }
 
+    private String stt(ApiGroup g) {
+        return engine != null ? engine.numbers().of(g) : g.target() != null ? g.target().sttText() : null;
+    }
+
     private boolean groupChanged(Node n, NodeLayout nl) {
         if (n.payload instanceof ApiGroup g) {
-            String stt = g.target() != null ? g.target().sttText() : null;
+            String stt = stt(g);
             boolean orig = engine != null ? engine.isOrigin(g) : g.dupNo() == 1;
             return g.auditSummary() != nl.summaryRef || g.results().size() != nl.resCount
                     || g.pending() != nl.pendingFlag || g.dupTotal() != nl.dupTotal || g.dupNo() != nl.dupNo
@@ -362,7 +369,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             nl.dupNo = g.dupNo();
             nl.heldFlag = g.heldAtProxy();
             nl.actionNoteRef = g.activeIdNote();
-            nl.targetStt = g.target() != null ? g.target().sttText() : null;
+            nl.targetStt = stt(g);
             nl.tagCount = g.tags().size();
             nl.suspectedRefresh = g.suspectedRefresh();
             nl.originFlag = engine != null ? engine.isOrigin(g) : g.dupNo() == 1;
@@ -804,11 +811,16 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
         // V_15.12: the Excel row number has its own column (was a chip lost among the verdict chips)
         x = col(th, nl, TreeColumns.Col.EXCEL, x);
-        if (g.target() != null && !g.target().sttText().isBlank()) {
-            nl.excelX0 = x;
-            int ex = addChip(th, nl, g.target().sttText(), th.smallBoldFont, th.info.fill(), th.info.border(),
-                    th.info.text(), Icons.excel(th.info.text(), 11), true, x, th.scaled(4));
-            nl.excelX1 = ex - th.scaled(4);
+        if (nl.targetStt != null && !nl.targetStt.isBlank()) {
+            if (engine == null || engine.numbers().ofList(g)) {
+                nl.excelX0 = x;
+                int ex = addChip(th, nl, nl.targetStt, th.smallBoldFont, th.info.fill(), th.info.border(),
+                        th.info.text(), Icons.excel(th.info.text(), 11), true, x, th.scaled(4));
+                nl.excelX1 = ex - th.scaled(4);
+            } else {
+                nl.sttText = nl.targetStt;
+                nl.sttX = x;
+            }
         }
 
         x = col(th, nl, TreeColumns.Col.ROLES, x);
@@ -1045,11 +1057,16 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         }
 
         // Clickable Excel badge
-        if (g.target() != null && !g.target().sttText().isBlank()) {
-            nl.excelX0 = x;
-            x = addChip(th, nl, "Excel " + g.target().sttText(), th.smallBoldFont, th.info.fill(), th.info.border(),
-                    th.info.text(), Icons.excel(th.info.text(), 11), true, x, th.scaled(4));
-            nl.excelX1 = x - th.scaled(4);
+        if (nl.targetStt != null && !nl.targetStt.isBlank()) {
+            boolean row = engine == null || engine.numbers().ofList(g);
+            Theme.Token c = row ? th.info : th.neutral;
+            int from = x;
+            x = addChip(th, nl, (row ? "Excel " : "STT ") + nl.targetStt, th.smallBoldFont, c.fill(), c.border(),
+                    c.text(), row ? Icons.excel(c.text(), 11) : null, true, x, th.scaled(4));
+            if (row) {
+                nl.excelX0 = from;
+                nl.excelX1 = x - th.scaled(4);
+            }
         }
 
         // Clickable Duplicate / Origin lineage badge
@@ -1403,6 +1420,13 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
                 int ty = (h - fm.getHeight()) / 2 + fm.getAscent();
                 g2.setColor(inverted ? th.selectionFg : ink(th, nl.tailColor, under));
                 drawStringZeroAlloc(g2, nl.tailText, nl.tailX + (nl.tailX >= af ? shift : 0), ty);
+            }
+
+            if (nl.sttText != null) {
+                g2.setFont(th.smallBoldFont);
+                FontMetrics fm = g2.getFontMetrics(th.smallBoldFont);
+                g2.setColor(inverted ? th.selectionFg : ink(th, nl.dim ? th.muted : th.fg, under));
+                drawStringZeroAlloc(g2, nl.sttText, nl.sttX + (nl.sttX >= af ? shift : 0), (h - fm.getHeight()) / 2 + fm.getAscent());
             }
 
             if (nl.roleCount > 0 && nl.roleX >= 0) {

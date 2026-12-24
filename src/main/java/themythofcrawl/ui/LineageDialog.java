@@ -315,8 +315,7 @@ final class LineageDialog {
                 String role = isOrig ? "Bản Gốc (#1)" : "Bản trùng";
                 String state = Decisions.copyStateShort(c);
                 String tag = Decisions.copyTagLabel(c);
-                String stt = c.target() != null ? "Excel #" + c.target().sttText()
-                        : (c.copyStt() != null ? "STT " + c.copyStt() : "-");
+                String stt = ui.engine.numbers().of(c);
                 AuditLevel lvl = isOrig ? AuditLevel.OK : Decisions.copyStateLevel(c);
                 rows.add(new Decisions.Row<>(c, lvl, List.of(
                         "#" + c.dupNo(), role, Text.apiLabel(c.gid()), c.branch(), state, tag, stt, c.created())));
@@ -391,9 +390,14 @@ final class LineageDialog {
             if (sel == null) {
                 return;
             }
+            if (ui.engine.config().copySttFallback != themythofcrawl.core.Config.CopyFallback.COUNTER) {
+                SttDialog.ask(ui, sel);
+                reloadRef[0].run();
+                return;
+            }
             String cur = sel.copyStt() != null ? String.valueOf(sel.copyStt()) : "";
             String input = Ask.showInputDialog(Ui.ownerWindow(dialogParent),
-                    "Nhập số thứ tự (STT) cho " + Text.apiLabel(sel.gid()) + " (để trống để tự động):", cur);
+                    "Số dùng khi chép " + Text.apiLabel(sel.gid()) + " (để trống để tự động):", cur);
             if (input == null) {
                 return;
             }

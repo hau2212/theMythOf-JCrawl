@@ -47,6 +47,7 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
     private final ColKind[] colKinds = new ColKind[MAX_CFG_COLS];
     private final boolean[] boldCols = new boolean[MAX_CFG_COLS];
     private IntFunction<String> tooltip;
+    private java.util.function.IntPredicate link;
     private IntFunction<String> pathUrlFn;
     private int pathUrlCol = -1;
 
@@ -116,6 +117,12 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
 
     public AuditRenderer tooltip(IntFunction<String> f) {
         this.tooltip = f;
+        return this;
+    }
+
+    /** V_16.16: which rows of a {@link Mode#LINK} column lead somewhere; the others are plain text. */
+    public AuditRenderer linkOnly(java.util.function.IntPredicate rows) {
+        this.link = rows;
         return this;
     }
 
@@ -341,6 +348,10 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
                 loadText(clean);
                 this.cellFont = th.smallBoldFont;
                 if (textLen > 0) {
+                    if (link != null && !link.test(mr)) {      // V_16.16: a number that is not a row of an Excel file
+                        this.cellFg = selected ? th.selectionFg : th.fg;
+                        break;
+                    }
                     this.pillBg = selected ? th.info.fillStrong() : th.info.fill();
                     this.pillBorder = th.info.border();
                     this.pillFg = th.info.text();

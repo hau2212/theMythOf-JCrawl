@@ -587,8 +587,12 @@ final class ProjectDialogs {
                                 }
                             }
                         }
+                        boolean locked = ps.lockNumbers("đã gửi khách hàng");
                         ps.syncSoon();
                         roundDone(ui, s);
+                        if (locked) {
+                            ui.flash("Đã khóa STT vì vừa gửi khách. Mở khóa ở Dự án > Đánh STT");
+                        }
                     } catch (IOException | RuntimeException e) {
                         ui.info("Không tạo được: " + rootMessage(e));
                     }
@@ -798,14 +802,12 @@ final class ProjectDialogs {
         }
         List<List<Object>> rows = new ArrayList<>();
         rows.add(List.of("STT", "PROTOCOL", "PATH", "POSITION"));
-        int n = 1;
-        for (ProjectData.Row r : d.listRows()) {
-            if (r.excluded) {
-                continue;
-            }
-            rows.add(List.of(String.valueOf(n++), r.method, r.path, Text.nz(r.branch)));
+        List<ProjectData.Row> list = d.listRows();
+        int n = 1 + list.stream().filter(r -> r.stt.matches("\\d{1,6}")).mapToInt(r -> Integer.parseInt(r.stt)).max().orElse(0);
+        for (ProjectData.Row r : list) {            // V_16.16: with the numbers they have; what stood outside the old list goes on after it
+            rows.add(List.of(r.stt.matches("\\d{1,6}") ? r.stt : String.valueOf(n++), r.method, r.path, Text.nz(r.branch)));
         }
-        if (!ui.confirmDialog("Tạo Excel chuẩn từ " + (n - 1) + " API đang có trong danh sách dự án (đã gộp)?\n"
+        if (!ui.confirmDialog("Tạo Excel chuẩn từ " + (rows.size() - 1) + " API đang có trong danh sách dự án (đã gộp)?\n"
                 + "File được lưu ở excel-chuan/ trong thư mục dự án và gửi cho cả nhóm.")) {
             return;
         }

@@ -35,8 +35,8 @@ public final class TreeColumns {
         PATH("Path", 380, 120),
         STATUS("Status", 60, 44),
         LENGTH("Length", 70, 44),
-        /** V_15.12: the Excel row (STT) of the API, on its own aligned column; click opens the row. */
-        EXCEL("Excel", 66, 44),
+        /** V_16.16: the number (STT) of the API; that of an Excel row has the icon, a click opens the row. */
+        EXCEL("STT", 66, 44),
         ROLES("Kết quả vai trò", 150, 60),
         VERDICT("Đánh giá · Nhãn", 260, 80);
 

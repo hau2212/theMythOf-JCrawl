@@ -97,6 +97,10 @@ final class ApiMenus {
         more.item("Các lần bắt...", Icons::dup, () -> ui.openLineage(g, at.c(), at.x(), at.y()));
         more.item("Vì sao là API mới hoặc trùng", Icons::info, () -> MarkDialogs.why(ui, g));
         more.item("Lịch sử vị trí", Icons::compass, () -> ui.showPlaceOf(g.bookKey()));
+        if (one && !engine.numbers().ofList(g)) {
+            String stt = engine.numbers().of(g);
+            more.item("Sửa STT...", Icons::edit, stt.isEmpty() ? "chưa có" : "đang là " + stt, () -> SttDialog.ask(ui, g));
+        }
         if (one && g.target() != null) {
             TargetEntry tg = g.target();
             more.cluster(Theme.Cluster.VIEW).note("Excel dòng " + tg.rowNo() + ", STT " + tg.sttText());

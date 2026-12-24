@@ -1174,6 +1174,9 @@ public final class MainPanel {
         if (!b.log().isEmpty()) {
             log.append(b.log());
         }
+        if (!b.added().isEmpty() || b.structure()) {
+            engine.numbers().look();
+        }
         if (!b.added().isEmpty() || !b.dirty().isEmpty() || b.structure()) {
             api.apply(b);
         }
@@ -1221,6 +1224,15 @@ public final class MainPanel {
         } else if (queueActive) {
             syncHeader();
         }
+    }
+
+    /** V_16.16: the project gave other numbers. */
+    void numbersChanged() {
+        api.numbersChanged();
+        treeTab.tree.tree.repaint();
+        treeTab.stale = true;
+        treeTab.refreshIfVisible();
+        pushListPage.numbersChanged();
     }
 
     // =================================================================== scope (what "selected" means)
@@ -2050,7 +2062,7 @@ public final class MainPanel {
             all.addAll(engine.hiddenGroups());
             Config c = engine.config();
             byte[] data = Reports.workbook(all, engine.targets(), c.copyFormat, c.excelPositionCopyFormat,
-                    g -> engine.copyLabel(g, false), engine.hits(), engine.book());
+                    g -> engine.copyLabel(g, false), engine.hits(), engine.book(), engine.numbers()::of);
             Files.write(f.toPath(), data);
             flash("Đã xuất " + f.getName());
             engine.log("Đã xuất Excel: " + f.getAbsolutePath(), null);

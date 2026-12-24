@@ -22,6 +22,8 @@ import themythofcrawl.app.GroupCodec;
 import themythofcrawl.app.LineUp;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
+import themythofcrawl.project.CarriedNumbers;
+import themythofcrawl.project.Numbers;
 import themythofcrawl.project.ProjectStore;
 import themythofcrawl.store.FileStorage;
 import themythofcrawl.store.FolderChange;
@@ -44,6 +46,8 @@ public final class Clones {
     private static final String QA_IMAGES = "anh-qa";
     private static final String EXCEL = "excel-chuan";
     private static final long MAX_EXTRA = 200L << 20;
+    /** V_16.16: beside {@code goc-N}: the numbers (STT) at that time. In a return: those the child had when it was last the same as its parent. */
+    private static final String NUMBERS = "stt-";
 
     /** One return that was merged into the parent. */
     public record Merged(String pack, int no, long at, int added, int updated) {
@@ -256,7 +260,9 @@ public final class Clones {
         }
         Set<Long> branches = new TreeSet<>(Renames.names(now.state()).keySet());
         branches.removeAll(Renames.names(was.state()).keySet());
-        return new Waiting(apis, !States.same(was.state(), now.state()), added, deleted, branches.size());
+        boolean tree = !States.same(was.state(), now.state())
+                || CarriedNumbers.changed(CarriedNumbers.of(ProjectStore.projectDirOf(child), null), numbers(child, since));
+        return new Waiting(apis, tree, added, deleted, branches.size());
     }
 
     private static TreeSet<Integer> changed(Snapshot was, Snapshot now) {
@@ -271,6 +277,10 @@ public final class Clones {
 
     private static Snapshot base(Path child, int no) {
         return snapshot(child.resolve(PARENT).resolve("goc-" + no + ".json.gz"));
+    }
+
+    private static Map<String, Numbers.Num> numbers(Path child, int no) {
+        return CarriedNumbers.read(child.resolve(PARENT).resolve(NUMBERS + no + ".json"));
     }
 
     static Snapshot snapshot(Path p) {
@@ -356,6 +366,7 @@ public final class Clones {
                 }
             }
             extras(ProjectStore.projectDirOf(list.get(0)), docs, o, out);
+            out.add(CarriedNumbers.FILE, CarriedNumbers.bytes(CarriedNumbers.of(ProjectStore.projectDirOf(list.get(0)), null)));
         });
         for (int i = 0; i < list.size(); i++) {
             Path kids = list.get(i).resolve(CHILDREN);
@@ -376,6 +387,7 @@ public final class Clones {
             out.add("ws0/state.json", Json.write(d.state).getBytes(StandardCharsets.UTF_8));
             apis(d, "ws0/", d.apis.keySet(), out);
             extras(ProjectStore.projectDirOf(ws), List.of(d), o, out);
+            out.add(CarriedNumbers.FILE, CarriedNumbers.bytes(CarriedNumbers.of(ProjectStore.projectDirOf(ws), null)));
         });
         return new Made(file, d.apis.size(), List.of(), Files.size(file));
     }
@@ -426,8 +438,11 @@ public final class Clones {
         if (from.isEmpty()) {
             return null;
         }
+        Map<String, Numbers.Num> stt = CarriedNumbers.of(ProjectStore.projectDirOf(from.get(0)), null);
         Pack.write(file, password, head(Pack.Kind.RETURN, me, items), out -> {
+            out.add(CarriedNumbers.FILE, CarriedNumbers.bytes(stt));
             for (int i = 0; i < from.size(); i++) {
+                out.add("ws" + i + "/" + CarriedNumbers.FILE, CarriedNumbers.bytes(numbers(from.get(i), (int) Json.num(Prints.map(items.get(i)), "since", 0))));
                 out.add("ws" + i + "/nay.json.gz", nows.get(i).bytes());
                 apis(docs.get(i), "ws" + i + "/", sent.get(i), out);
             }
@@ -438,6 +453,7 @@ public final class Clones {
             Parent p = parent(ws);
             int no = p.lastReturn() + 1;
             ProjectStore.write(ws.resolve(PARENT).resolve("goc-" + no + ".json.gz"), nows.get(i).bytes());
+            ProjectStore.write(ws.resolve(PARENT).resolve(NUMBERS + no + ".json"), CarriedNumbers.bytes(stt));
             List<Return> l = new ArrayList<>(p.returns());
             l.add(new Return(no, System.currentTimeMillis(), sent.get(i).size()));
             ProjectStore.write(ws.resolve(PARENT_FILE), json(new Parent(p.cloneId(), p.workspaceId(), p.name(), p.project(), p.machine(), p.at(), l)
@@ -577,6 +593,13 @@ public final class Clones {
             ProjectStore.write(from.resolve(PARENT_FILE), json(new Parent(Json.str(item, "clone", ""), Json.str(item, "id", ""), name, project,
                     pack.machine(), pack.at(), List.of()).toMap()));
         }
+        Map<String, Numbers.Num> stt = CarriedNumbers.read(pack.dir().resolve(CarriedNumbers.FILE));
+        if (clone) {
+            ProjectStore.write(from.resolve(PARENT).resolve(NUMBERS + "0.json"), CarriedNumbers.bytes(stt));
+        }
+        if (pack.kind() != Pack.Kind.RETURN) {
+            CarriedNumbers.put(proj, clone ? CarriedNumbers.Way.FROM_PARENT : CarriedNumbers.Way.OTHER, pack.machine(), stt, Map.of());
+        }
         ProjectStore.write(from.resolve(FileStorage.META), json(meta));
         SharedSettings set = SharedSettings.read(pack.dir().resolve(SharedSettings.FILE));
         if (set != null) {                                   // with their login tokens they stay in the .jcrawl file
@@ -675,6 +698,8 @@ public final class Clones {
         files.put(CHILDREN + "/" + c.id() + ".con.json.gz", now.bytes());
         files.put(CHILDREN + "/" + c.id() + ".json", json(next.toMap()));
         projectFiles(pack, ProjectStore.projectDirOf(ws));
+        CarriedNumbers.put(ProjectStore.projectDirOf(ws), CarriedNumbers.Way.BACK, pack.machine(), CarriedNumbers.read(pack.dir().resolve(CarriedNumbers.FILE)),
+                CarriedNumbers.read(from.resolve(CarriedNumbers.FILE)));
         return new Outcome(r, write(ws, r, after, files, "return", pack.machine(), me), pack.machine());
     }
 

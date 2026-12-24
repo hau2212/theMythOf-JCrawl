@@ -2,6 +2,7 @@ package themythofcrawl.project;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -167,7 +168,16 @@ public final class ProjectData {
 
     public static final class Row {
         public final String id;
+        /** V_16.16: "GET /api/users/{id}", what the number belongs to. */
+        public String key = "";
+        /** What everybody sees: the number of the Excel list, else {@link #found}, "+n" for what is not in the list. */
         public String stt = "";
+        /** V_16.16 (D): its place in the order the APIs of the project were found, given once; 0 = not found yet. */
+        public int found;
+        /** When it was found first, see {@link Numbers#when}. */
+        public long foundAt = Long.MAX_VALUE;
+        /** Another API has this number too, and both were typed by hand. */
+        public boolean sttTwice;
         public String method = "";
         public String path = "";
         public String host = "";
@@ -306,6 +316,18 @@ public final class ProjectData {
     }
 
     private final List<LocalCell> localCells = new ArrayList<>();
+    private Numbers.Given numbers = new Numbers.Given(Map.of(), List.of(), Set.of(), 1, 1, Map.of());
+    private boolean hasList;
+
+    /** The numbers of the rows, and those that still have to be stored. */
+    public Numbers.Given numbers() {
+        return numbers;
+    }
+
+    /** There is a standard Excel list: its rows show the number of the file. */
+    public boolean hasList() {
+        return hasList;
+    }
 
     public List<LocalCell> localCells() {
         return localCells;
@@ -879,22 +901,16 @@ public final class ProjectData {
             r.bac = notes.isEmpty() ? "" : "Cần xem: " + String.join("; ", notes);
         }
 
-        // order + STT for crawl rows
-        List<Row> out = new ArrayList<>(rows.values());
-        List<Row> std = out.stream().filter(r -> r.source == Source.STANDARD).toList();
-        List<Row> rest = new ArrayList<>(out.stream().filter(r -> r.source != Source.STANDARD).toList());
-        rest.sort(Comparator.comparingInt((Row r) -> r.source.ordinal()).thenComparing(r -> r.branch.toLowerCase(Locale.ROOT))
-                .thenComparingLong(r -> r.firstSeen).thenComparing(r -> r.path));
+        // order + STT (V_16.16: given once, in the order found, see Numbers)
+        List<Row> std = rows.values().stream().filter(r -> r.source == Source.STANDARD).toList();
+        List<Row> rest = new ArrayList<>(rows.values().stream().filter(r -> r.source != Source.STANDARD).toList());
+        Numbers.Given given = number(rows.values(), obs, recs, cfg, who, !std.isEmpty());
+        rest.sort(Comparator.comparingInt((Row r) -> no(given, r, !std.isEmpty())).thenComparingLong(r -> r.firstSeen).thenComparing(r -> r.path));
         List<Row> ordered = new ArrayList<>(std);
         ordered.addAll(rest);
-        int n = 0;
-        for (Row r : ordered) {
-            if (r.source != Source.STANDARD && r.stt.isEmpty() && (r.source == Source.CRAWL || r.source == Source.ADDED)) {
-                n++;
-                r.stt = (std.isEmpty() ? "" : "+") + n;
-            }
-        }
         ProjectData built = new ProjectData(cfg, accounts, ordered, locals, conflicts);
+        built.numbers = given;
+        built.hasList = !std.isEmpty();
         Map<String, LocalCell> lc = new LinkedHashMap<>();
         for (Map.Entry<String, List<Obs>> e : obs.entrySet()) {
             for (Obs o : e.getValue()) {
@@ -920,6 +936,43 @@ public final class ProjectData {
         }
         built.localCells.addAll(lc.values());
         return built;
+    }
+
+    private static int no(Numbers.Given given, Row r, boolean list) {
+        Numbers.Num n = given.shown().get(r.key);
+        int v = n == null ? 0 : list ? n.plus() : n.n();
+        return v == 0 ? Integer.MAX_VALUE : v;
+    }
+
+    private static Numbers.Given number(Collection<Row> rows, Map<String, List<Obs>> obs, Map<String, SyncRecord> recs, ProjectConfig cfg,
+                                        String who, boolean list) {
+        List<Numbers.Api> apis = new ArrayList<>();
+        for (Row r : rows) {
+            r.key = r.id.startsWith("K:") ? r.id.substring(2) : Engine.endpointKey(r.method, r.path);
+            boolean mine = false;
+            long seen = 0, first = Long.MAX_VALUE;
+            for (Obs o : obs.getOrDefault(r.id, List.of())) {
+                mine |= !o.remote();
+                first = Math.min(first, Numbers.when(o.at(), o.gid()));
+                seen = Math.max(seen, o.remote() ? o.at() : 0);
+            }
+            r.foundAt = first;
+            apis.add(new Numbers.Api(r.key, first, r.source == Source.STANDARD, mine, seen));
+        }
+        Numbers.Given given = Numbers.give(apis, Numbers.of(recs.values()), new Numbers.How(cfg.sttByHand, cfg.sttLockedAt, list,
+                cfg.syncOn, cfg.canManage(who), System.currentTimeMillis()));
+        for (Row r : rows) {
+            Numbers.Num n = given.shown().get(r.key);
+            if (n == null) {
+                continue;
+            }
+            r.found = n.n();
+            r.sttTwice = given.twice().contains(r.key);
+            if (r.source != Source.STANDARD) {
+                r.stt = Numbers.text(n, list);
+            }
+        }
+        return given;
     }
 
     static AccStatus parseName(String s) {

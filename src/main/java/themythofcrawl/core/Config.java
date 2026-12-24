@@ -30,6 +30,7 @@ public final class Config {
     }
 
     public enum CopyFallback {
+        FOUND("STT của API trong dự án (thứ tự tìm thấy, giống trên cây)"),
         NONE("Không đánh số (chỉ chép path)"),
         COUNTER("Số tăng dần theo lần chép (1, 2, 3...) - dễ đếm"),
         API("Dùng số API # (thứ tự bắt)");
@@ -129,7 +130,7 @@ public final class Config {
     public QueryModeOption targetQueryMode = QueryModeOption.IGNORE;
     // copy STT + path
     public String copyFormat = "{stt}. {path}";
-    public CopyFallback copySttFallback = CopyFallback.NONE;
+    public CopyFallback copySttFallback = CopyFallback.FOUND;
     public int copyCounter = 1;
     public boolean excelPositionCopyFormat = true;
     // Action API (POST/PUT/PATCH/DELETE) crawl protection (V_3.4_beta: default NONE = passthrough until user configures)
@@ -232,6 +233,7 @@ public final class Config {
         m.put("target_query_mode", targetQueryMode.name().toLowerCase(java.util.Locale.ROOT));
         m.put("copy_format", copyFormat);
         m.put("copy_stt_fallback", copySttFallback.name().toLowerCase(java.util.Locale.ROOT));
+        m.put("copy_stt_chosen", true);                 // V_16.16: before it "none" was what nobody had chosen
         m.put("copy_counter", copyCounter);
         m.put("excel_position_copy_format", excelPositionCopyFormat);
         m.put("action_mode", actionMode.name());
@@ -301,6 +303,9 @@ public final class Config {
         c.targetQueryMode = e(QueryModeOption.class, m.get("target_query_mode"), c.targetQueryMode);
         c.copyFormat = s(m, "copy_format", c.copyFormat);
         c.copySttFallback = e(CopyFallback.class, m.get("copy_stt_fallback"), c.copySttFallback);
+        if (c.copySttFallback == CopyFallback.NONE && !b(m, "copy_stt_chosen", false)) {
+            c.copySttFallback = CopyFallback.FOUND;
+        }
         c.copyCounter = i(m, "copy_counter", c.copyCounter);
         c.excelPositionCopyFormat = b(m, "excel_position_copy_format", c.excelPositionCopyFormat);
         c.actionMode = e(ActionEngine.ActionMode.class, m.get("action_mode"), c.actionMode);

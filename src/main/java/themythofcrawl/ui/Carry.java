@@ -252,11 +252,13 @@ final class Carry {
 
     Clones.Made makeChild(Path file, char[] password, List<Path> list, String machine, boolean images, boolean tokens) {
         byte[] set = settings(tokens).bytes();
+        ui.project.keepNumbers(project(list.get(0)));
         return engine().whileStill(() -> Clones.carry(file, password, list, me(), new Clones.Options(machine, images, set)));
     }
 
     Clones.Made export(Path file, char[] password, boolean images) {
         Path ws = here();
+        ui.project.keepNumbers(project(ws));
         return engine().whileStill(() -> Clones.export(file, password, ws, me(), new Clones.Options("", images, null)));
     }
 
@@ -289,6 +291,7 @@ final class Carry {
         Set<SharedSettings.Part> open = EnumSet.noneOf(SharedSettings.Part.class);
         SharedSettings.open(project(ws), now, me(), ui.workspaces.prefs()).forEach(d -> open.add(d.part()));
         byte[] set = SharedSettings.changedSince(ws, now, open);
+        ui.project.keepNumbers(project(ws));
         Clones.Made m = engine().whileStill(() -> Clones.giveBack(file, password, together(), me(), all, new Clones.Options("", images, set)));
         if (m != null) {
             agree(ws, now, open);
@@ -401,6 +404,7 @@ final class Carry {
         if (no != null) {
             throw new IllegalStateException(no);
         }
+        ui.project.keepNumbers(project(i.dir()));            // what was caught here just now has its number before the others come
         Clones.Outcome o = engine().whileStill(() -> Clones.mergeReturn(i.dir(), pack, i.item(), me(), engine().lineUp()), () -> ui.workspaces.open(i.dir()));
         after(o);
         return o;

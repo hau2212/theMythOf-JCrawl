@@ -354,7 +354,7 @@ public final class Decisions {
     }
 
     /** Every copy of endpoints that have several, or a hidden one — separated Status and Tag columns to prevent overlap. */
-    public static List<Row<ApiGroup>> dupRows(Map<String, List<ApiGroup>> copiesByKey, boolean hiddenOnly) {
+    public static List<Row<ApiGroup>> dupRows(Map<String, List<ApiGroup>> copiesByKey, boolean hiddenOnly, java.util.function.Function<ApiGroup, String> number) {
         List<Row<ApiGroup>> out = new ArrayList<>();
         for (List<ApiGroup> copies : copiesByKey.values()) {
             if (copies.isEmpty() || (copies.size() < 2 && copies.stream().noneMatch(ApiGroup::hidden))) {
@@ -367,8 +367,7 @@ public final class Decisions {
                 String role = c.dupNo() == 1 ? "Bản Gốc (#1)" : "Bản trùng";
                 String state = copyStateShort(c);
                 String tag = copyTagLabel(c);
-                String stt = c.target() != null ? "Excel #" + c.target().sttText()
-                        : (c.copyStt() != null ? "STT " + c.copyStt() : "");
+                String stt = Text.nz(number.apply(c));
                 AuditLevel lvl = copyStateLevel(c);
                 out.add(new Row<>(c, lvl, List.of(c.endpoint(), "#" + c.dupNo() + " / " + copies.size(), role,
                         Text.apiLabel(c.gid()), c.branch(), state, tag, stt, c.created())));

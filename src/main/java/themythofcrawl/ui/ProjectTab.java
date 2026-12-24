@@ -20,7 +20,6 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
@@ -31,7 +30,6 @@ import themythofcrawl.project.AccStatus;
 import themythofcrawl.project.Columns;
 import themythofcrawl.project.ProjectConfig;
 import themythofcrawl.project.ProjectData;
-import themythofcrawl.project.ProjectStore;
 import themythofcrawl.project.ProjectSync;
 import themythofcrawl.project.ProjectWorkbook;
 import themythofcrawl.ui.kit.ThemedTable;
@@ -110,6 +108,7 @@ final class ProjectTab {
                 Ui.accent("Làm chung...", t -> Icons.target(t.accent.onSolid()), t -> t.accent, () -> TeamWizard.open(ui)),
                 accounts, reports,
                 Ui.button("Cột...", Icons::sliders, "Chọn, sắp xếp, đổi tên cột (mẫu cột)", () -> ProjectDialogs.columns(ui, this::refreshNow)),
+                Ui.button("Đánh STT...", Icons::edit, "Đánh lại, dồn số, lấy số từ danh sách của khách, khóa STT", () -> SttDialog.open(ui, SttDialog.ANEW)),
                 Ui.button("Sổ dự án...", t -> Icons.excel(t.fg, 13), "Các sheet của báo cáo / Google Sheet: thêm, xóa, lọc, thống kê",
                         () -> ProjectDialogs.sheets(ui)),
                 Ui.button("Sao lưu...", Icons::save, "Bản lưu theo giờ / ngày, khôi phục, dựng lại Google Sheet", () -> ProjectDialogs.backups(ui)));
@@ -392,6 +391,9 @@ final class ProjectTab {
                         }));
             }
             m.add(qm);
+        }
+        if (r.source != ProjectData.Source.STANDARD) {
+            m.add(Ui.item("Sửa STT (đang là " + (r.stt.isEmpty() ? "trống" : r.stt) + ")...", t -> Icons.edit(t.fg, 13), () -> SttDialog.ask(ui, r)));
         }
         m.addSeparator();
         boolean manage = ps.canManage();

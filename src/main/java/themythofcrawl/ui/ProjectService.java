@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.swing.SwingUtilities;
 
+import themythofcrawl.app.ApiNumbers;
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.ApiIndex;
 import themythofcrawl.core.ApiMatch;
@@ -19,6 +20,7 @@ import themythofcrawl.model.ApiGroup;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.model.QaItem;
 import themythofcrawl.project.AccStatus;
+import themythofcrawl.project.Numbers;
 import themythofcrawl.project.ProjectConfig;
 import themythofcrawl.project.ProjectData;
 import themythofcrawl.project.ProjectStore;
@@ -84,6 +86,7 @@ final class ProjectService {
         }
         Path pd = ProjectStore.projectDirOf(ws);
         if (store != null && pd.equals(projectDir)) {
+            ui.engine.numbers().workspace();
             sync.syncSoon();
             return;
         }
@@ -99,8 +102,15 @@ final class ProjectService {
         if (Text.blank(c.me)) {
             c.me = defaultMe();
         }
+        ui.engine.numbers().reset(true);
+        boolean list = ui.engine.targets() != null && c.baseline != ProjectConfig.BaselineMode.FROM_A;
+        ui.engine.numbers().known(book(Numbers.of(store.records().values()), 1, list, c.sttByHand));
         sync = new ProjectSync(store, host);
-        sync.addListener(() -> SwingUtilities.invokeLater(this::fire));
+        ProjectSync mine = sync;
+        sync.addListener(() -> {
+            takeNumbers(mine);
+            SwingUtilities.invokeLater(this::fire);
+        });
         sync.start();
         ActivityLog.add(ActivityLog.Kind.ENGINE, "Dự án: " + c.name + " (" + pd.getFileName() + ")", "");
     }
@@ -120,6 +130,102 @@ final class ProjectService {
         }
         store = null;
         projectDir = null;
+        ui.engine.numbers().reset(false);
+    }
+
+    // ------------------------------------------------------------------ the numbers of the APIs (V_16.16)
+    private static ApiNumbers.Book book(Map<String, Numbers.Num> all, int next, boolean list, boolean byHand) {
+        Map<String, Integer> shown = new java.util.HashMap<>();
+        all.forEach((k, n) -> shown.put(k, list ? n.plus() : n.n()));
+        return new ApiNumbers.Book(shown, next, list, byHand);
+    }
+
+    /** The numbers of {@code project}, when it is the open one, are on the disk as they are shown. Not on the EDT. */
+    void keepNumbers(Path project) {
+        ProjectSync s = sync;
+        Path open = projectDir;
+        if (s != null && open != null && project != null && open.toAbsolutePath().normalize().equals(project.toAbsolutePath().normalize())) {
+            s.keepNumbers();
+        }
+    }
+
+    /** On the sync thread. */
+    private void takeNumbers(ProjectSync from) {
+        ProjectData d = from.data();
+        if (d == null || from != sync) {
+            return;
+        }
+        // the user may have changed numbers while this was read
+        Map<String, Numbers.Num> all = new java.util.HashMap<>(d.numbers().shown());
+        Numbers.of(store.records().values()).forEach((k, n) -> {
+            if (all.containsKey(k) && !n.equals(d.numbers().have().get(k))) {
+                all.put(k, n);
+            }
+        });
+        if (ui.engine.numbers().book(book(all, d.hasList() ? d.numbers().nextPlus() : d.numbers().next(), d.hasList(), d.config().sttByHand))) {
+            SwingUtilities.invokeLater(ui::numbersChanged);
+        }
+    }
+
+    /** Why the numbers cannot be changed now, null = they can. */
+    String numbersFixed() {
+        if (store == null) {
+            return "Workspace này chỉ nằm trong bộ nhớ. Lưu thành workspace rồi đánh STT.";
+        }
+        ProjectConfig c = store.config();
+        if (!c.canManage(me())) {
+            return "Chỉ PIC và PIC phụ đổi được STT của dự án.";
+        }
+        return c.sttLockedAt > 0 ? "STT đang khóa" + (c.sttLockedBy.isEmpty() ? "" : " (" + c.sttLockedBy + ")") + ". Mở khóa ở Dự án > Đánh STT rồi đổi." : null;
+    }
+
+    /** @return true when they were open until now */
+    boolean lockNumbers(String why) {
+        ProjectConfig c = store == null ? null : store.config();
+        if (c == null || c.sttLockedAt > 0 || !c.canManage(me())) {
+            return false;
+        }
+        // a number is stamped with the time of the team sheet, which can be ahead of this computer
+        c.sttLockedAt = Math.max(System.currentTimeMillis(), Numbers.of(store.records().values()).values().stream().mapToLong(Numbers.Num::at).max().orElse(0));
+        c.sttLockedBy = why;
+        saveConfig("Khóa STT: " + why);
+        return true;
+    }
+
+    void unlockNumbers() {
+        ProjectConfig c = config();
+        c.sttLockedAt = 0;
+        c.sttLockedBy = "";
+        saveConfig("Mở khóa STT");
+    }
+
+    /**
+     * Stores new numbers and shows them.
+     *
+     * @param all everything was numbered anew
+     * @return what was stored before, for {@link #numbersBack}
+     */
+    List<Numbers.Num> changeNumbers(ProjectData d, List<Numbers.Change> changes, boolean hand, boolean all, String what) {
+        Map<String, Numbers.Num> have = Numbers.of(store.records().values());
+        List<Numbers.Num> now = Numbers.store(changes, have, d.numbers().shown(), d.hasList(), hand, all, System.currentTimeMillis());
+        List<Numbers.Num> before = now.stream().map(n -> have.getOrDefault(n.key(), d.numbers().shown().getOrDefault(n.key(),
+                new Numbers.Num(n.key(), 0, 0, false, 0)))).toList();
+        put(now, what);
+        return before;
+    }
+
+    void numbersBack(List<Numbers.Num> before) {
+        put(before, "Hoàn tác đổi STT");
+    }
+
+    private void put(List<Numbers.Num> l, String what) {
+        store.putAll(l.stream().map(n -> n.record(me())).toList(), me(), what + " (" + l.size() + " API)");
+        Map<String, Numbers.Num> all = Numbers.of(store.records().values());
+        boolean list = data().hasList();
+        int next = 1 + all.values().stream().mapToInt(n -> list ? n.plus() : n.n()).max().orElse(0);
+        ui.engine.numbers().book(book(all, next, list, config().sttByHand));   // shown at once, the next sync reads it all again
+        ui.numbersChanged();
+        syncSoon();                                          // writes the file too, not on the EDT
     }
 
     String defaultMe() {
@@ -336,6 +442,12 @@ final class ProjectService {
         @Override
         public void flush() {
             ui.engine.flush();
+        }
+
+        @Override
+        public void say(String text) {
+            ui.engine.log(text, null);
+            SwingUtilities.invokeLater(() -> ui.flash(text));
         }
 
         @Override

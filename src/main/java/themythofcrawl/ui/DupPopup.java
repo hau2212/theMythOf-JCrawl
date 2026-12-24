@@ -45,8 +45,7 @@ final class DupPopup {
             String role = isOrig ? "Bản Gốc (#1)" : "Bản trùng";
             String state = Decisions.copyStateShort(c);
             String tag = Decisions.copyTagLabel(c);
-            String stt = c.target() != null ? "Excel #" + c.target().sttText()
-                    : (c.copyStt() != null ? "STT " + c.copyStt() : "-");
+            String stt = ui.engine.numbers().of(c);
             AuditLevel lvl = isOrig ? AuditLevel.OK : Decisions.copyStateLevel(c);
             rows.add(new Decisions.Row<>(c, lvl, List.of("#" + c.dupNo(), role,
                     Text.apiLabel(c.gid()), c.branch(), state, tag, stt)));

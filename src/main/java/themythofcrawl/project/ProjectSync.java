@@ -72,6 +72,10 @@ public final class ProjectSync implements AutoCloseable {
         default void changed(ProjectData d, Status s) {
         }
 
+        /** V_16.16: something the user should know, once. */
+        default void say(String text) {
+        }
+
         /** V_11.6: the "Cùng 1 API" path patterns of the open workspace ("GET /api/u/{id}/orders"), or null. */
         default List<String> patterns() {
             return null;
@@ -254,6 +258,7 @@ public final class ProjectSync implements AutoCloseable {
     /** One full cycle (also called directly by tests). */
     public synchronized void cycle() {
         String me = me();
+        CarriedNumbers.take(store, me).forEach(host::say);
         host.flush();
         Path ws = host.workspaceDir();
         List<ProjectData.LocalAccount> locals = ws == null ? List.of() : ProjectData.loadLocal(ws);
@@ -267,6 +272,9 @@ public final class ProjectSync implements AutoCloseable {
         syncPatterns(me, ws);
         marks.run(me, ws);
         ProjectData d = ProjectData.build(cfg, locals, store.records(), me);
+        if (!hubOn()) {
+            keepNumbers(d, me);
+        }
         int conflicts = 0;
         if (hubOn()) {
             if (skip > 0) {
@@ -281,8 +289,9 @@ public final class ProjectSync implements AutoCloseable {
                     autoMerge(me);
                     syncPatterns(me, ws);
                     marks.run(me, ws);
-                    sendMarks();
                     d = ProjectData.build(cfg, locals, store.records(), me);
+                    keepNumbers(d, me);
+                    sendMarks();
                     renderIfElected(d, me);
                     failures = 0;
                     setStatus(State.OK, "Đã đồng bộ lúc " + ProjectStore.time(System.currentTimeMillis()), conflicts);
@@ -559,7 +568,7 @@ public final class ProjectSync implements AutoCloseable {
                 }
             }
         }
-        store.pending().stream().filter(r -> !SyncRecord.APIMARK.equals(r.type())).forEach(out::add); // marks: see sendMarks
+        store.pending().stream().filter(r -> !last(r)).forEach(out::add); // the others: see sendMarks
         int conflicts = 0;
         if (!out.isEmpty()) {
             SheetHub.Pushed p = hub.push(out);
@@ -587,9 +596,40 @@ public final class ProjectSync implements AutoCloseable {
         return conflicts;
     }
 
-    /** Marks go last: put together with what the team has just now, so that nobody writes over what somebody else decided. */
+    /** V_16.16 (D): numbers given to new APIs stay. In a team only once it is known what the others have, see {@link #cycle}. */
+    /** V_16.16: the numbers there are now are on the disk when this returns, without asking the team sheet. Not on the EDT. */
+    public synchronized void keepNumbers() {
+        String me = me();
+        CarriedNumbers.take(store, me).forEach(host::say);
+        host.flush();
+        Path ws = host.workspaceDir();
+        if (!hubOn() && ws != null) {
+            keepNumbers(ProjectData.build(store.config(), ProjectData.loadLocal(ws), store.records(), me), me);
+        }
+        store.saveRecords();
+    }
+
+    private void keepNumbers(ProjectData d, String me) {
+        if (d.numbers().write().isEmpty()) {
+            return;
+        }
+        Map<String, Numbers.Num> now = Numbers.of(store.records().values()), was = d.numbers().have();
+        List<Numbers.Num> n = d.numbers().write().stream()
+                .filter(x -> java.util.Objects.equals(now.get(x.key()), was.get(x.key()))).toList();      // the user changed it in the meantime
+        if (!n.isEmpty()) {
+            store.putAll(n.stream().map(x -> x.record(me)).toList(), me, "Đánh STT cho " + n.size() + " API");
+        }
+    }
+
+    private static boolean last(SyncRecord r) {
+        return SyncRecord.APIMARK.equals(r.type()) || SyncRecord.STT.equals(r.type());
+    }
+
+    /**
+     * Marks and numbers go last: put together with what the team has just now, so that nobody writes over what somebody else decided.
+     */
     private void sendMarks() throws IOException {
-        List<SyncRecord> out = store.pending().stream().filter(r -> SyncRecord.APIMARK.equals(r.type())).toList();
+        List<SyncRecord> out = store.pending().stream().filter(ProjectSync::last).toList();
         if (!out.isEmpty()) {
             store.pushed(hub().push(out).stamped());
         }

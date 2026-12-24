@@ -810,7 +810,7 @@ final class AuditTab {
                 }
             } else if (sec == 2) {
                 List<ApiGroup> keep = selected(dupTable, dupModel);
-                dupModel.set(Decisions.dupRows(engine.copies(), dupView.getSelectedIndex() == 1));
+                dupModel.set(Decisions.dupRows(engine.copies(), dupView.getSelectedIndex() == 1, engine.numbers()::of));
                 reselect(dupTable, dupModel, keep);
             } else {
                 logModel.set(Decisions.logRows(engine.book(), logKey, logFilter.getText()));

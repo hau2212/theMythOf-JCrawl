@@ -224,6 +224,7 @@
     const tr = shown.slice(0, 1500).map((r) => el('tr', { class: 'click' + (r.id === sel ? ' sel' : ''), tabindex: '0', 'data-k': 'api:' + r.id,
       onclick: () => { location.hash = '#/api/' + r.id; },
       onkeydown: (e) => { if (e.key === 'Enter') location.hash = '#/api/' + r.id; } },
+      el('td', { class: 'mono mut nowrap', text: r.stt || '' }),
       el('td', { class: 'api' }, method(r.method), path(r.path), r.isNew ? el('span', { class: 'badge t-new', text: 'Mới' }) : null,
         r.dup ? el('span', { class: 'badge t-new', text: 'Trùng' }) : null, r.bugs ? el('span', { class: 'badge t-ri gap', text: r.bugs + ' lỗi' }) : null),
       el('td', { class: 'mut nowrap', text: r.branch }),
@@ -235,7 +236,7 @@
       el('div', { class: 'head' }, el('div', { class: 't' }, el('h1', { text: 'API' }),
         el('div', { class: 'lead' }, 'Nhánh hiện tại: ', el('b', { text: s ? s.branch : '' }), '. Mọi API mới sẽ vào nhánh này.'))),
       tabs('api', [['all', 'Tất cả', all.length], ['new', 'Mới', count('new')], ['risk', 'Nghi lỗi', count('risk')], ['missing', 'Thiếu trên server', count('missing')]]),
-      table([{ t: 'API' }, { t: 'Nhánh' }, { t: 'Status' }, ...roles.map((r) => ({ t: r, c: 'nowrap' })), { t: 'Excel' }, { t: 'Server' }], tr, {
+      table([{ t: 'STT', c: 'nowrap' }, { t: 'API' }, { t: 'Nhánh' }, { t: 'Status' }, ...roles.map((r) => ({ t: r, c: 'nowrap' })), { t: 'Excel' }, { t: 'Server' }], tr, {
         empty: all.length ? null : empty('Chưa có API nào', 'Bật Ghi API ở thanh trên rồi dùng web cần test qua Burp. API sẽ hiện ở đây.'),
         foot: [el('span', { text: 'Đang xem ' + fmt(Math.min(shown.length, 1500)) + ' / ' + fmt(all.length) + ' API' }), el('span', { text: s ? s.autoPush : '' })]
       }));
@@ -251,6 +252,7 @@
         el('a', { class: 'btn sm', href: '#/api', 'data-k': 'close' }, 'Đóng')),
       el('span', { class: 'p', text: d.path }),
       el('dl', { class: 'kv' },
+        el('dt', { text: 'STT' }), el('dd', { class: 'mono', text: d.stt || 'Chưa có' }),
         el('dt', { text: 'Nhánh' }), el('dd', { text: d.branch }),
         el('dt', { text: 'Host' }), el('dd', { class: 'mono', text: d.host }),
         el('dt', { text: 'Status' }), el('dd', { class: 'mono', text: d.status == null ? '-' : d.status }),

@@ -55,7 +55,7 @@ final class ServerEditor {
         }
         Map<String, String> vars = new LinkedHashMap<>();
         vars.put("method", i.method());
-        vars.put("stt", g.target() != null ? g.target().sttText() : "");
+        vars.put("stt", ui.engine.numbers().of(g));
         vars.put("account", Text.nz(ui.engine.workspaceName()));
         return st.apply(g.branch(), vars);
     }

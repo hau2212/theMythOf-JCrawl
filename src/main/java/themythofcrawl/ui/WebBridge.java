@@ -258,6 +258,7 @@ final class WebBridge implements WebModel {
     private Map<String, Object> apiRow(ApiGroup g) {
         Map<String, Object> a = new LinkedHashMap<>();
         a.put("id", g.gid());
+        a.put("stt", ui.engine.numbers().of(g));
         a.put("method", g.method());
         a.put("path", ActivityLog.redact(g.path()));
         a.put("host", g.host());

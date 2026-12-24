@@ -78,7 +78,7 @@ public final class Bench {
         System.out.printf("reopen workspace (%d APIs): %d ms%n", e2.groups().size(), (System.nanoTime() - t0) / 1_000_000);
         long a = System.nanoTime();
         byte[] x = themythofcrawl.export.Reports.workbook(e2.groups(), e2.targets(), "{stt}. {path}", true, g -> e2.copyLabel(g, false),
-                e2.hits(), e2.book());
+                e2.hits(), e2.book(), e2.numbers()::of);
         System.out.printf("Excel export: %d ms (%d KB)%n", (System.nanoTime() - a) / 1_000_000, x.length / 1024);
         Runtime rt = Runtime.getRuntime();
         for (int i = 0; i < 3; i++) {

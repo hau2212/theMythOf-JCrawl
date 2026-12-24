@@ -275,6 +275,7 @@ public final class ProjectWorkbook {
         }
         return switch (id) {
             case Columns.STT -> r.stt;
+            case Columns.FOUND -> r.found > 0 ? (Object) r.found : "";
             case Columns.PATH -> r.path;
             case Columns.METHOD -> r.method;
             case Columns.BRANCH -> r.branch;
@@ -347,6 +348,7 @@ public final class ProjectWorkbook {
         }
         return switch (id) {
             case Columns.STT -> 7;
+            case Columns.FOUND -> 12;
             case Columns.PATH -> 46;
             case Columns.METHOD -> 9;
             case Columns.BRANCH -> 30;

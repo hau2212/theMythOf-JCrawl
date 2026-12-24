@@ -194,6 +194,7 @@ public final class Engine {
     /** V_16.13 (P2): when and where the workspace is written lives in {@link Saver}. */
     private final Saver saver = new Saver(this);
     private final SameApi same = new SameApi(this);
+    private final ApiNumbers numbers = new ApiNumbers(this);
     private final PlaceMoves moves = new PlaceMoves(this);
     boolean stateDirty;
     volatile boolean closed;
@@ -1761,6 +1762,11 @@ public final class Engine {
     /** V_16.14: which captures are the same API. */
     public SameApi sameApi() {
         return same;
+    }
+
+    /** V_16.16: the number (STT) of each API. */
+    public ApiNumbers numbers() {
+        return numbers;
     }
 
     /** The "same API" key of a request of which only the first line is known (a line of the server). */
@@ -4536,13 +4542,13 @@ public final class Engine {
 
     // =================================================================== copy STT + path
     /**
-     * 'STT. path' of an API: STT from its Excel row, else the chosen fallback (counter assigned on the
+     * 'STT. path' of an API: STT from its Excel row, else the chosen fallback (its number in the project, a counter assigned on the
      * first copy and kept, or the API number); path = its branch.
      */
     public String copyLabel(ApiGroup g, boolean assign) {
         Config c = config;
-        Object stt = g.target() != null ? g.target().stt() : null;
-        if (Text.blank(stt) && g.copyStt() != null) {
+        Object stt = c.copySttFallback == Config.CopyFallback.FOUND ? numbers.of(g) : g.target() != null ? g.target().stt() : null;
+        if (Text.blank(stt) && g.copyStt() != null && c.copySttFallback != Config.CopyFallback.FOUND) {
             stt = g.copyStt();
         }
         if (Text.blank(stt)) {

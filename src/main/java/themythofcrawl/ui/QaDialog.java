@@ -255,7 +255,8 @@ final class QaDialog {
         JPanel top = new JPanel(new GridLayout(0, 1, 0, 4));
         top.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Loại:"), kind, Ui.bold("Trạng thái:"), status, Ui.bold("Mức độ:"), severity,
                 Ui.bold("Cần ai trả lời:"), askTo, Ui.bold("Hạn:"), due));
-        top.add(Ui.muted((existing == null ? "" : existing.code() + " · ") + Text.apiLabel(g.gid()) + " · " + g.method() + " "
+        top.add(Ui.muted((existing == null ? "" : existing.code() + " · ") + Text.apiLabel(g.gid()) + (ui.engine.numbers().of(g).isEmpty() ? "" : " · STT " + ui.engine.numbers().of(g))
+                + " · " + g.method() + " "
                 + Text.shortPath(g.path(), 80) + " · " + g.branch()));
         JPanel q = new JPanel(new BorderLayout(0, 2));
         q.add(Ui.bold("Câu hỏi / ghi chú (bối cảnh, bước tái hiện, mong đợi)"), BorderLayout.NORTH);

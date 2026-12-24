@@ -45,6 +45,8 @@ public record SyncRecord(String id, String type, String owner, String account, M
     public static final String PATTERN = "pattern";
     /** V_16.14: "apimark:<hash>" one mark "this part of the path changes": place, name, values approved and kept apart. */
     public static final String APIMARK = "apimark";
+    /** V_16.16: "stt:<METHOD path>" the number of one API in the order found, see {@link Numbers}. */
+    public static final String STT = "stt";
 
     public SyncRecord {
         id = Text.nz(id);

@@ -617,6 +617,39 @@ public final class UiPreview {
             shotAll(rd[0].frame.dialog, out.resolve("burp_replace_other.png").toFile());
             System.exit(0);
         }
+        if ("stt".equals(only)) {      // V_16.16: "Đánh STT" in its three ways, and the choice of an API for a line of the client
+            SwingUtilities.invokeAndWait(() -> ui[0].tick(true));
+            ui[0].project.sync().cycle();
+            step(fr[0], out, "stt_tree", () -> { });
+            themythofcrawl.project.ProjectData d = ui[0].project.buildNow();
+            for (int way = 0; way < 3; way++) {
+                SttDialog[] x = {null};
+                int w = way;
+                SwingUtilities.invokeAndWait(() -> {
+                    x[0] = new SttDialog(ui[0], d, w);
+                    x[0].frame.show();
+                    x[0].order.setSelectedIndex(1);
+                    if (w == SttDialog.PASTE) {
+                        List<themythofcrawl.project.ProjectData.Row> r = d.rows().stream().filter(y -> y.stt.startsWith("+")).toList();
+                        x[0].pasted.setText("STT\tMethod\tPath\n101\t" + r.get(0).method + "\t" + r.get(0).path + "\n102\t" + r.get(1).method + "\t"
+                                + r.get(1).path + "\n103\tGET\t/api/v2/khong/thay\n");
+                        x[0].fill();
+                        x[0].table.setRowSelectionInterval(0, 0);
+                    }
+                });
+                Thread.sleep(500);
+                shotAll(x[0].frame.dialog, out.resolve("stt_" + way + ".png").toFile());
+                SwingUtilities.invokeAndWait(() -> x[0].frame.close());
+            }
+            ApiPick[] p = {null};
+            SwingUtilities.invokeAndWait(() -> {
+                p[0] = new ApiPick(ui[0], ui[0].root(), "Chọn API cho STT 103", "GET /api/v2/khong/thay", d.rows(), "GET", "/api/v2/khong/thay", "Bỏ dòng này", r -> { });
+                p[0].frame.show();
+            });
+            Thread.sleep(300);
+            shotAll(p[0].frame.dialog, out.resolve("stt_pick.png").toFile());
+            System.exit(0);
+        }
         if ("menus".equals(only)) {   // V_16.15: every list of the crawl pages, painted side by side with their second level
             SwingUtilities.invokeAndWait(() -> {
                 e.setDestination("Cửa hàng > button \"Thanh toán\" > \"Thẻ quốc tế\"");

@@ -41,9 +41,9 @@ public final class Pack {
     public enum Kind { CLONE, RETURN, WORKSPACE }
 
     private static final String NAME = "[^/\\\\:*?\"<>|\\x00-\\x1F]{1,120}";
-    private static final Pattern KNOWN = Pattern.compile("ws\\d{1,3}/(state\\.json|nay\\.json\\.gz|apis/\\d{1,9}/[a-z0-9.]{1,40}"
+    private static final Pattern KNOWN = Pattern.compile("ws\\d{1,3}/(state\\.json|stt\\.json|nay\\.json\\.gz|apis/\\d{1,9}/[a-z0-9.]{1,40}"
             + "|ban-cha/goc-0\\.json\\.gz|ban-con/[0-9a-f]{8,40}\\.(json|cha\\.json\\.gz|con\\.json\\.gz))"
-            + "|anh-qa/" + NAME + "/" + NAME + "|excel-chuan/" + NAME + "|du-an\\.json|cau-hinh-may\\.json");
+            + "|anh-qa/" + NAME + "/" + NAME + "|excel-chuan/" + NAME + "|du-an\\.json|cau-hinh-may\\.json|stt\\.json");
 
     private Pack() {
     }
