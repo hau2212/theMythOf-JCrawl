@@ -76,6 +76,11 @@ public final class ListFile {
         return new ListFile(file, List.copyOf(names), i, rows, guess(rows, was));
     }
 
+    /** V_16.18: the same file with the columns the user says. */
+    public ListFile as(Columns c) {
+        return new ListFile(path, sheets, sheet, rows, c);
+    }
+
     private static String why(Path file) {
         String n = file.getFileName().toString().toLowerCase(Locale.ROOT);
         if (n.endsWith(".xls") || n.endsWith(".csv") || n.endsWith(".xlsb") || n.endsWith(".ods")) {

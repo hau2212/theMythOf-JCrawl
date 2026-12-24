@@ -279,6 +279,9 @@ final class ExportPage {
                 () -> ui.clientPage.candidates().size() + " câu mới, chưa gửi", disk, look, open, null, null));
         l.add(new Kind("client", ExportSpec.REPORT, CLIENT, "Báo cáo cho khách", "Tổng quan, API đã test, hỏi đáp", "Báo cáo của dự án bản dành cho khách. File vào một vòng gửi khách để nhận lại phản hồi.",
                 List.of("Các tài khoản và sheet bạn chọn", "Câu hỏi và câu trả lời", "Không có nhật ký và ghi chú của nhóm"), this::project, disk, look, open, null, null));
+        l.add(new Kind("fill", "", CLIENT, "Điền vào file của khách", "Kết quả vào đúng cột file khách đưa", "Khách đưa file Excel và muốn nhận lại đúng file đó: JCrawl điền kết quả vào cột bạn chọn, trong một bản sao.",
+                List.of("Màu, công thức, sheet khác và ô đã có chữ giữ nguyên", "Xem trước từng dòng rồi mới xuất", "Lần sau tự nhớ cột nào điền gì"),
+                () -> engine.targets() == null ? "" : "file chuẩn " + engine.targets().source(), disk, "Chọn cột và xuất...", () -> FillDialog.open(ui), null, null));
         l.add(new Kind("project", ExportSpec.TEAM, TEAM, "Báo cáo dự án", "Mọi tài khoản, chênh lệch, hỏi đáp", "Mọi tài khoản web, theo người, theo tài khoản. Gộp một file hoặc mỗi tài khoản một file.",
                 List.of("Tổng quan, danh sách API, từng tài khoản", "Câu hỏi có ảnh, lỗi, nhật ký"), this::project, disk, look, open, null, null));
         l.add(new Kind("qa", ExportSpec.TEAM_ASK, TEAM, "Hỏi đáp nội bộ", "Có cả lời nội bộ, đừng gửi khách", "Câu hỏi, câu trả lời và ghi chú cho nhóm đọc, có cả lời nội bộ.",
@@ -664,7 +667,7 @@ final class ExportPage {
                     @Override
                     public FileVisitResult visitFile(Path f, BasicFileAttributes a) {
                         String n = f.getFileName().toString().toLowerCase(Locale.ROOT);
-                        if (a.isRegularFile() && !n.startsWith("~$") && (n.endsWith(".xlsx") || n.endsWith(".md") || n.endsWith(".txt") || n.endsWith(".csv") || n.endsWith(".jsonl"))) {
+                        if (a.isRegularFile() && !n.startsWith("~$") && (n.endsWith(".xlsx") || n.endsWith(".xlsm") || n.endsWith(".md") || n.endsWith(".txt") || n.endsWith(".csv") || n.endsWith(".jsonl"))) {
                             all.add(f.toAbsolutePath().normalize());
                         }
                         return FileVisitResult.CONTINUE;

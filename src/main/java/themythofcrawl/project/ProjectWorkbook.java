@@ -420,7 +420,7 @@ public final class ProjectWorkbook {
         return value(d, r, id, letters, Labels.VI, false);
     }
 
-    static Object value(ProjectData d, ProjectData.Row r, String id, List<String> letters, Labels lb, boolean plain) {
+    public static Object value(ProjectData d, ProjectData.Row r, String id, List<String> letters, Labels lb, boolean plain) {
         if (id.startsWith(Columns.ACC_PREFIX)) {
             String l = id.substring(Columns.ACC_PREFIX.length());
             ProjectData.Cell c = r.cell(l);

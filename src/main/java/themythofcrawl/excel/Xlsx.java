@@ -126,8 +126,22 @@ public final class Xlsx {
         return f.newDocumentBuilder();
     }
 
-    private static Element part(ZipFile z, String name) throws IOException {
+    /** Some programs write "xl\\Workbook.xml": Excel opens that too. Null = the file has no such part. */
+    static ZipEntry entry(ZipFile z, String name) {
         ZipEntry e = z.getEntry(name);
+        if (e == null) {
+            for (java.util.Enumeration<? extends ZipEntry> all = z.entries(); all.hasMoreElements();) {
+                ZipEntry x = all.nextElement();
+                if (x.getName().replace('\\', '/').equalsIgnoreCase(name)) {
+                    return x;
+                }
+            }
+        }
+        return e;
+    }
+
+    private static Element part(ZipFile z, String name) throws IOException {
+        ZipEntry e = entry(z, name);
         if (e == null) {
             throw new IOException("Thiếu phần " + name + " - đây có đúng là file .xlsx không?");
         }
@@ -191,7 +205,7 @@ public final class Xlsx {
         }
     }
 
-    private static int columnIndex(String ref) {
+    static int columnIndex(String ref) {
         int n = 0;
         for (char ch : ref.toCharArray()) {
             char u = Character.toUpperCase(ch);
@@ -203,34 +217,46 @@ public final class Xlsx {
         return n - 1;
     }
 
-    public static Sheet read(Path file, int sheetIndex) throws IOException {
-        try (ZipFile z = new ZipFile(file.toFile())) {
-            List<Element> sheets = descendants(part(z, "xl/workbook.xml"), "sheet");
-            if (sheets.isEmpty()) {
-                throw new IOException("File không có sheet nào");
-            }
-            Element sheet = sheets.get(Math.max(0, Math.min(sheetIndex, sheets.size() - 1)));
-            String relId = sheet.getAttributeNS(NS_REL, "id");
-            if (relId.isEmpty()) {
-                relId = sheet.getAttributeNS("http://purl.oclc.org/ooxml/officeDocument/relationships", "id");
-            }
-            String target = "worksheets/sheet" + (sheetIndex + 1) + ".xml";
-            if (!relId.isEmpty() && z.getEntry("xl/_rels/workbook.xml.rels") != null) {
-                for (Element rel : descendants(part(z, "xl/_rels/workbook.xml.rels"), "Relationship")) {
-                    if (relId.equals(rel.getAttribute("Id"))) {
-                        target = rel.getAttribute("Target");
-                    }
+    /** One sheet inside the file: its place, its name on the tab, and the part it stands in. */
+    record Part(int index, String sheet, String name) {
+    }
+
+    /** {@code sheetIndex} beyond the last sheet means the last one. */
+    static Part partOf(ZipFile z, int sheetIndex) throws IOException {
+        List<Element> sheets = descendants(part(z, "xl/workbook.xml"), "sheet");
+        if (sheets.isEmpty()) {
+            throw new IOException("File không có sheet nào");
+        }
+        int i = Math.max(0, Math.min(sheetIndex, sheets.size() - 1));
+        Element sheet = sheets.get(i);
+        String relId = sheet.getAttributeNS(NS_REL, "id");
+        if (relId.isEmpty()) {
+            relId = sheet.getAttributeNS("http://purl.oclc.org/ooxml/officeDocument/relationships", "id");
+        }
+        String target = "worksheets/sheet" + (i + 1) + ".xml";
+        if (!relId.isEmpty() && entry(z, "xl/_rels/workbook.xml.rels") != null) {
+            for (Element rel : descendants(part(z, "xl/_rels/workbook.xml.rels"), "Relationship")) {
+                if (relId.equals(rel.getAttribute("Id"))) {
+                    target = rel.getAttribute("Target");
                 }
             }
-            String partName = target.startsWith("/") ? target.substring(1) : "xl/" + target;
+        }
+        String name = target.startsWith("/") ? target.substring(1) : "xl/" + target;
+        ZipEntry e = entry(z, name);
+        return new Part(i, sheet.getAttribute("name"), e == null ? name : e.getName());
+    }
+
+    public static Sheet read(Path file, int sheetIndex) throws IOException {
+        try (ZipFile z = new ZipFile(file.toFile())) {
+            Part at = partOf(z, sheetIndex);
             List<String> shared = new ArrayList<>();
-            if (z.getEntry("xl/sharedStrings.xml") != null) {
+            if (entry(z, "xl/sharedStrings.xml") != null) {
                 for (Element si : children(part(z, "xl/sharedStrings.xml"), "si")) {
                     shared.add(allText(si, "t"));
                 }
             }
             List<List<Object>> rows = new ArrayList<>();
-            for (Element row : descendants(part(z, partName), "row")) {
+            for (Element row : descendants(part(z, at.name()), "row")) {
                 // V_11.6: rows missing from the XML (blank rows) keep their place, so index + 1 = the Excel row number
                 String rn = row.getAttribute("r");
                 if (rn.matches("\\d+")) {
@@ -251,7 +277,7 @@ public final class Xlsx {
                     Object value;
                     switch (kind) {
                         case "s" -> {
-                            int i = v == null ? -1 : Integer.parseInt(v.trim());
+                            int i = v == null || v.isBlank() ? -1 : Integer.parseInt(v.trim());       // <v/> is an empty cell
                             value = i >= 0 && i < shared.size() ? shared.get(i) : null;
                         }
                         case "inlineStr" -> value = allText(c, "t");
@@ -266,7 +292,7 @@ public final class Xlsx {
                 }
                 rows.add(cells);
             }
-            return new Sheet(sheet.getAttribute("name"), rows);
+            return new Sheet(at.sheet(), rows);
         }
     }
 
@@ -276,29 +302,10 @@ public final class Xlsx {
      */
     public static void copyAtRow(Path src, int sheetIndex, int row, Path out) throws IOException {
         String sheetPart;
-        int count;
         try (ZipFile z = new ZipFile(src.toFile())) {
-            List<Element> sheets = descendants(part(z, "xl/workbook.xml"), "sheet");
-            count = sheets.size();
-            if (count == 0) {
-                throw new IOException("File không có sheet nào");
-            }
-            int idx = Math.max(0, Math.min(sheetIndex, count - 1));
-            sheetIndex = idx;
-            Element sheet = sheets.get(idx);
-            String relId = sheet.getAttributeNS(NS_REL, "id");
-            if (relId.isEmpty()) {
-                relId = sheet.getAttributeNS("http://purl.oclc.org/ooxml/officeDocument/relationships", "id");
-            }
-            String target = "worksheets/sheet" + (idx + 1) + ".xml";
-            if (!relId.isEmpty() && z.getEntry("xl/_rels/workbook.xml.rels") != null) {
-                for (Element rel : descendants(part(z, "xl/_rels/workbook.xml.rels"), "Relationship")) {
-                    if (relId.equals(rel.getAttribute("Id"))) {
-                        target = rel.getAttribute("Target");
-                    }
-                }
-            }
-            sheetPart = target.startsWith("/") ? target.substring(1) : "xl/" + target;
+            Part at = partOf(z, sheetIndex);
+            sheetIndex = at.index();
+            sheetPart = at.name();
         }
         int r = Math.max(1, row);
         java.nio.file.Files.createDirectories(out.toAbsolutePath().getParent());
@@ -610,7 +617,7 @@ public final class Xlsx {
         }
     }
 
-    private static String esc(Object value) {
+    static String esc(Object value) {
         String s = String.valueOf(value);
         StringBuilder sb = new StringBuilder(s.length() + 16);
         for (int i = 0; i < s.length(); i++) {

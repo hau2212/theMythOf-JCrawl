@@ -173,6 +173,13 @@ class V1617DialogTest {
         m.put("gop-khac", () -> CarryDialogs.mergeOther(ui));
         m.put("tai-khoan", () -> AccountDialogs.list(ui, null));
         m.put("nap-lai", () -> BaselineDialog.open(ui));
+        m.put("dien-file-khach", () -> {
+            try {
+                new FillDialog(ui).start(V1618FillFormTest.client(w.dir.resolve("Danh sach API dot 2.xlsx")));
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
         m.put("chuyen-nhanh", () -> BranchPicker.open(ui, BranchPicker.move(ui, List.of(g)), x -> { }));
         m.put("cot-bang", () -> ListColumnsDialog.open(ui.listPage));
         return m;

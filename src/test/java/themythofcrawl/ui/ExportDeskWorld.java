@@ -97,6 +97,10 @@ final class ExportDeskWorld implements AutoCloseable {
         return q;
     }
 
+    Path dir() {
+        return w.dir;
+    }
+
     ExportDeskWorld(Path dir) throws Exception {
         w.open(dir);
         ui = w.t.ui;

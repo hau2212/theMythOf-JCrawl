@@ -41,7 +41,9 @@ public final class ListReload {
         List<TargetEntry> rows = ListCheck.again(now.entries(), was.edits(), used);
         TargetEntry[] of = new TargetEntry[rows.size()];
         Set<TargetEntry> left = new java.util.LinkedHashSet<>(was.entries());
-        // the surest first: all the same, then the same API, then the same number and method, then the same number, then the same path
+        // the surest first: written the same, then the same API, then the same number and method, then the same path
+        pair(rows, of, left, e -> e.methodLabel() + " " + e.path() + "|" + e.sttText());
+        pair(rows, of, left, e -> e.methodLabel() + " " + e.path());                         // "/#a" and "/#b" are one address and two rows
         pair(rows, of, left, e -> api(e) + "|" + e.sttText());
         pair(rows, of, left, ListReload::api);
         pair(rows, of, left, e -> e.sttText().isBlank() ? null : e.methodLabel() + "|" + e.sttText() + "|" + e.segments().size());

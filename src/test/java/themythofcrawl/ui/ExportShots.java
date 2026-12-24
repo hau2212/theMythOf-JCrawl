@@ -68,6 +68,25 @@ final class ExportShots {
                 x.settle(ui.exportPage.form.desk);
                 ListShots.shot(f[0], out, "trang_hep");
             }
+            if (what.contains("fill")) {
+                x.w.act(() -> ui.exportPage.open("fill"));
+                ListShots.shot(f[0], out, "trang_fill");
+                Path client = V1618FillFormTest.client(x.dir().resolve("Danh sach API dot 2.xlsx"));
+                FillDialog[] d = new FillDialog[1];
+                x.w.act(() -> {
+                    d[0] = new FillDialog(ui);
+                    d[0].start(client);
+                });
+                FakeTracking.edt(() -> d[0].form.shown.setSelectedIndex(3, true));
+                x.w.act(() -> d[0].form.over.setSelectedIndex(1, true));
+                x.w.act(() -> d[0].form.more.doClick(0));
+                x.w.idle();
+                Thread.sleep(400);
+                UiPreview.shotWindow(d[0].frame.dialog, out.resolve("dien.png").toFile());
+                x.w.act(() -> d[0].form.words.run());
+                top(x, out, "dien_chu");
+                FakeTracking.edt(d[0].frame::close);
+            }
             for (String k : List.of("ask", "report", "team")) {
                 if (!what.contains(k)) {
                     continue;

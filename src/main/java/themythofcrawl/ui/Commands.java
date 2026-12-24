@@ -215,6 +215,7 @@ final class Commands {
         l.add(new Command("Xuất danh sách lỗi ra JSON...", "Lỗi đã đánh dấu, cho server quản lý", w + "bug vuln json", null, ui.bugs::exportJson));
         l.add(new Command("Xuất câu hỏi cho khách...", "Chọn câu, tạo file để khách trả lời", w + "khach hang gui customer hoi dap", null, ui.clientPage::prepare));
         l.add(new Command("Xuất báo cáo cho khách...", "Duyệt từng cột, từng dòng rồi tạo file", w + "khach hang gui customer bao cao report", null, () -> ui.exportPage.openReview("client")));
+        l.add(new Command("Điền kết quả vào file của khách...", "Đúng cột của file khách đưa, xuất một bản sao", w + "khach hang customer dien ket qua file goc fill result", null, () -> FillDialog.open(ui)));
         l.add(new Command("Chọn sheet và cột của báo cáo...", "Đổi tên, đổi thứ tự, thêm cột, chọn ngôn ngữ của file", w + "cot sheet ten cot tieng anh english so du an mau cot", null, () -> ui.exportPage.openReview("project")));
         l.add(new Command("Xuất hỏi đáp nội bộ...", "Câu hỏi, câu trả lời, ghi chú cho nhóm đọc", w + "hoi dap q&a info excel q&a", null, () -> ui.exportPage.openReview("qa")));
         l.add(new Command("Xuất round trên server ra Excel...", "Các item của round đang theo dõi", w + "server theo doi tracking", null, ui.server::exportExcel));
