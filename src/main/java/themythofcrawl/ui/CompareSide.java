@@ -1,15 +1,11 @@
 package themythofcrawl.ui;
 
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
-import java.awt.Graphics;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
-import java.awt.Rectangle;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
@@ -17,12 +13,10 @@ import java.util.function.Function;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
-import javax.swing.Scrollable;
 
 import themythofcrawl.app.BurpHistory;
 import themythofcrawl.app.Compare;
@@ -71,7 +65,7 @@ final class CompareSide {
     }
 
     final JScrollPane panel;
-    private final Column column = new Column();
+    private final SidePane.Column column = new SidePane.Column();
     private final Does does;
     /** The buttons at the end, for tests: the main one first. */
     List<JButton> buttons = List.of();
@@ -127,15 +121,15 @@ final class CompareSide {
         left.add(m, BorderLayout.NORTH);
         p.add(left, BorderLayout.WEST);
         String path = x.template() + (x.op().isEmpty() ? "" : " [" + x.op() + "]");
-        p.add(text(path, t -> t.monoBoldFont, null), BorderLayout.CENTER);
-        p.add(text((x.service().secure() ? "" : "http, ") + x.host() + (x.ask() == null && !x.path().equals(x.template()) ? "\nVí dụ: " + Text.shortPath(x.path(), 160) : ""),
+        p.add(SidePane.text(path, t -> t.monoBoldFont, null), BorderLayout.CENTER);
+        p.add(SidePane.text((x.service().secure() ? "" : "http, ") + x.host() + (x.ask() == null && !x.path().equals(x.template()) ? "\nVí dụ: " + Text.shortPath(x.path(), 160) : ""),
                 t -> t.smallFont, t -> t.neutral), BorderLayout.SOUTH);
         column.section(p, true);
     }
 
     // ------------------------------------------------------------------ evidence
     private void places(Entry x, Choice c) {
-        Grid g = new Grid();
+        SidePane.Grid g = new SidePane.Grid();
         BurpHistory.Call last = x.calls().isEmpty() ? null : x.calls().get(0);
         g.line("History", last == null ? "Không thấy ở các host đang chọn" : CompareLine.past(x) + ", cuối " + CompareLine.when(last.timeMs()), null);
         boolean here = x.line() != null;
@@ -152,9 +146,9 @@ final class CompareSide {
         if (x.like().startsWith("Gần giống ")) {
             g.line("Gần giống", x.like().substring("Gần giống ".length()), null);
         }
-        JPanel p = titled("Ba nơi", g);
+        JPanel p = SidePane.titled("Ba nơi", g);
         for (String n : x.notes()) {
-            p.add(row(Pill.badge(n, t -> t.warning)));
+            p.add(SidePane.row(Pill.badge(n, t -> t.warning)));
         }
         column.section(p, false);
     }
@@ -199,10 +193,10 @@ final class CompareSide {
             at.insets = new Insets(1, 0, 1, 0);
             list.add(use ? Pill.badge("Sẽ dùng", h -> h.accent) : new JLabel(), at);
         }
-        JPanel p = titled("Bản trong history (" + x.times() + " lần gọi)", list);
+        JPanel p = SidePane.titled("Bản trong history (" + x.times() + " lần gọi)", list);
         int more = x.times() - x.copies().size();
         if (more > 0) {
-            p.add(text("Còn " + more + " lần nữa giống các dòng trên", t -> t.smallFont, t -> t.neutral));
+            p.add(SidePane.text("Còn " + more + " lần nữa giống các dòng trên", t -> t.smallFont, t -> t.neutral));
         }
         column.section(p, false);
     }
@@ -217,8 +211,8 @@ final class CompareSide {
         b.setToolTipText("Chọn nhánh khác cho API này");
         b.setEnabled(!c.locked);
         b.addActionListener(Ui.safe(e -> does.branch(x)));
-        JPanel p = titled("Đưa vào nhánh", b);
-        p.add(text(c.branch != null ? "Bạn đã chọn nhánh này" : guess ? "Không có API gần giống để gợi ý" : x.like().startsWith("Gần giống") ? "Gợi ý theo API gần giống" : x.like(),
+        JPanel p = SidePane.titled("Đưa vào nhánh", b);
+        p.add(SidePane.text(c.branch != null ? "Bạn đã chọn nhánh này" : guess ? "Không có API gần giống để gợi ý" : x.like().startsWith("Gần giống") ? "Gợi ý theo API gần giống" : x.like(),
                 t -> t.smallFont, t -> t.neutral));
         column.section(p, false);
     }
@@ -280,9 +274,9 @@ final class CompareSide {
     }
 
     private void finish(String note, JButton main, List<JButton> more, boolean locked) {
-        JPanel p = new Stack();
+        JPanel p = new SidePane.Stack();
         if (!note.isEmpty()) {
-            p.add(text(note, t -> t.smallFont, t -> t.neutral));
+            p.add(SidePane.text(note, t -> t.smallFont, t -> t.neutral));
         }
         java.util.ArrayList<JButton> all = new java.util.ArrayList<>();
         if (main != null) {
@@ -315,20 +309,20 @@ final class CompareSide {
         for (String w : x.ask().why()) {
             why.append("\n").append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
         }
-        JPanel p = titled("Vì sao nghi là một API", text(why.toString(), t -> t.baseFont, null));
+        JPanel p = SidePane.titled("Vì sao nghi là một API", SidePane.text(why.toString(), t -> t.baseFont, null));
         column.section(p, false);
         if (forms.size() > 1) {
-            JPanel f = titled(forms.size() + " API dùng chỗ này", text(String.join("\n", forms.stream().limit(12).toList()), t -> t.monoFont, null));
+            JPanel f = SidePane.titled(forms.size() + " API dùng chỗ này", SidePane.text(String.join("\n", forms.stream().limit(12).toList()), t -> t.monoFont, null));
             if (forms.size() > 12) {
-                f.add(text("Còn " + (forms.size() - 12) + " API nữa", t -> t.smallFont, t -> t.neutral));
+                f.add(SidePane.text("Còn " + (forms.size() - 12) + " API nữa", t -> t.smallFont, t -> t.neutral));
             }
             column.section(f, false);
         }
-        JPanel list = new Stack();
+        JPanel list = new SidePane.Stack();
         for (Compare.Seen s : values.subList(0, Math.min(40, values.size()))) {
             JPanel r = new JPanel(new BorderLayout(Theme.SPACE_2, 0));
             r.setOpaque(false);
-            r.add(text(s.value(), t -> t.monoFont, null), BorderLayout.CENTER);
+            r.add(SidePane.text(s.value(), t -> t.monoFont, null), BorderLayout.CENTER);
             JPanel in = new JPanel(new FlowLayout(FlowLayout.RIGHT, Theme.SPACE_1, 0));
             in.setOpaque(false);
             in.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, -Theme.SPACE_1));
@@ -340,182 +334,19 @@ final class CompareSide {
             r.add(in, BorderLayout.EAST);
             list.add(r);
         }
-        JPanel q = titled(values.size() + " giá trị đã thấy", list);
+        JPanel q = SidePane.titled(values.size() + " giá trị đã thấy", list);
         if (values.size() > 40) {
-            q.add(text("Còn " + (values.size() - 40) + " giá trị nữa", t -> t.smallFont, t -> t.neutral));
+            q.add(SidePane.text("Còn " + (values.size() - 40) + " giá trị nữa", t -> t.smallFont, t -> t.neutral));
         }
         Set<String> others = new java.util.TreeSet<>(x.ask().others());
         others.addAll(x.ask().apart().keySet());
         if (!others.isEmpty()) {
-            q.add(text("Vẫn để riêng: " + String.join(", ", others.stream().limit(12).toList()) + (others.size() > 12 ? "..." : ""), t -> t.smallFont, t -> t.neutral));
+            q.add(SidePane.text("Vẫn để riêng: " + String.join(", ", others.stream().limit(12).toList()) + (others.size() > 12 ? "..." : ""), t -> t.smallFont, t -> t.neutral));
         }
         column.section(q, false);
         String n = String.valueOf(values.size());
         finish("Nhớ cho cả lần đối chiếu sau. Đổi lại được ở Cài đặt > Các mẫu đã đánh dấu.",
                 solid(t -> t.accent, "Gộp thành một API", Icons::check, () -> does.one(x)),
                 List.of(plain("Là " + n + " API khác nhau", () -> does.several(x)), plain("Đánh dấu chỗ khác...", () -> does.mark(x))), c.locked);
-    }
-
-    // ------------------------------------------------------------------ building blocks
-    static WrappedText text(String s, Function<Theme, Font> font, Function<Theme, Theme.Token> tone) {
-        return new WrappedText(s, font, tone == null ? null : t -> tone.apply(t) == t.neutral ? t.muted : tone.apply(t).text(), 150);
-    }
-
-    private static JComponent row(Component c) {
-        JPanel r = new JPanel(new BorderLayout());
-        r.setOpaque(false);
-        r.add(c, BorderLayout.WEST);
-        return r;
-    }
-
-    private static JPanel titled(String title, Component c) {
-        JPanel p = new Stack();
-        JLabel l = new JLabel(title);
-        l.setFont(Theme.current().boldFont);
-        p.add(l);
-        p.add(c);
-        return p;
-    }
-
-    /** Things below each other, as wide as there is room. */
-    private static final class Stack extends JPanel {
-        private static final long serialVersionUID = 1L;
-        private int n;
-
-        Stack() {
-            super(new GridBagLayout());
-            setOpaque(false);
-        }
-
-        @Override
-        public Component add(Component c) {
-            GridBagConstraints g = new GridBagConstraints();
-            g.gridx = 0;
-            g.gridy = n++;
-            g.weightx = 1;
-            g.fill = GridBagConstraints.HORIZONTAL;
-            g.insets = new Insets(n == 1 ? 0 : 5, 0, 0, 0);
-            add(c, g);
-            return c;
-        }
-    }
-
-    /** "History   2 lần, 200, cuối 14:01". */
-    private static final class Grid extends JPanel {
-        private static final long serialVersionUID = 1L;
-        private int n;
-
-        Grid() {
-            super(new GridBagLayout());
-            setOpaque(false);
-        }
-
-        void line(String name, String value, Function<Theme, Theme.Token> tone) {
-            GridBagConstraints g = new GridBagConstraints();
-            g.gridy = n++;
-            g.anchor = GridBagConstraints.NORTHWEST;
-            g.insets = new Insets(2, 0, 2, Theme.SPACE_3);
-            JLabel l = Ui.muted(name);
-            l.setPreferredSize(new Dimension(Math.max(l.getPreferredSize().width, Theme.current().scaled(66)), l.getPreferredSize().height));
-            add(l, g);
-            g.weightx = 1;
-            g.fill = GridBagConstraints.HORIZONTAL;
-            g.insets = new Insets(2, 0, 2, 0);
-            add(text(value, t -> t.baseFont, tone), g);
-        }
-    }
-
-    /** The sections, a line between them; never wider than the pane. */
-    private static final class Column extends JPanel implements Scrollable {
-        private static final long serialVersionUID = 1L;
-        private int n;
-
-        Column() {
-            super(new GridBagLayout());
-        }
-
-        @Override
-        public void updateUI() {
-            super.updateUI();
-            setBackground(Theme.current().surface);
-        }
-
-        @Override
-        public void removeAll() {
-            super.removeAll();
-            n = 0;
-        }
-
-        void alone(Component c, int around) {
-            JPanel p = new JPanel(new BorderLayout());
-            p.setOpaque(false);
-            p.setBorder(BorderFactory.createEmptyBorder(around, around, around, around));
-            p.add(c);
-            put(p);
-        }
-
-        void section(Component c, boolean first) {
-            JPanel p = new JPanel(new BorderLayout()) {
-                private static final long serialVersionUID = 1L;
-
-                @Override
-                protected void paintComponent(Graphics g) {
-                    Theme t = Theme.current();
-                    if (first) {
-                        g.setColor(t.surfaceAlt);
-                        g.fillRect(0, 0, getWidth(), getHeight());
-                    }
-                    g.setColor(t.border);
-                    g.drawLine(0, first ? getHeight() - 1 : 0, getWidth(), first ? getHeight() - 1 : 0);
-                }
-            };
-            p.setOpaque(false);
-            p.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_3, Theme.SPACE_4, Theme.SPACE_3, Theme.SPACE_4));
-            p.add(c);
-            put(p);
-        }
-
-        private void put(Component c) {
-            GridBagConstraints g = new GridBagConstraints();
-            g.gridx = 0;
-            g.gridy = n++;
-            g.weightx = 1;
-            g.fill = GridBagConstraints.HORIZONTAL;
-            g.anchor = GridBagConstraints.NORTH;
-            super.add(c, g);
-        }
-
-        void end() {
-            GridBagConstraints g = new GridBagConstraints();
-            g.gridx = 0;
-            g.gridy = n++;
-            g.weighty = 1;
-            super.add(javax.swing.Box.createGlue(), g);
-        }
-
-        @Override
-        public Dimension getPreferredScrollableViewportSize() {
-            return getPreferredSize();
-        }
-
-        @Override
-        public int getScrollableUnitIncrement(Rectangle r, int o, int d) {
-            return 16;
-        }
-
-        @Override
-        public int getScrollableBlockIncrement(Rectangle r, int o, int d) {
-            return Math.max(16, r.height - 32);
-        }
-
-        @Override
-        public boolean getScrollableTracksViewportWidth() {
-            return true;
-        }
-
-        @Override
-        public boolean getScrollableTracksViewportHeight() {
-            return getParent() != null && getParent().getHeight() > getPreferredSize().height;
-        }
     }
 }

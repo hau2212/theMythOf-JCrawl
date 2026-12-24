@@ -349,6 +349,20 @@ final class Shell {
         return statusRow.wanted(l) ? l.getText() : null;
     }
 
+    private final Map<Component, String> words = new java.util.HashMap<>();
+
+    /** V_16.17: what a page says in the status bar while it is open. */
+    void words(Component page, String text) {
+        words.put(page, text);
+        if (ui.tabs.getSelectedComponent() == page) {
+            picked(text, "");
+        }
+    }
+
+    String words() {
+        return words.getOrDefault(ui.tabs.getSelectedComponent(), "");
+    }
+
     /** What is picked on the Thu thập page: the words ahead and the branch path (both empty on the other pages). */
     void picked(String words, String path) {
         picked.before(words);

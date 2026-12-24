@@ -1876,7 +1876,11 @@ public final class Engine {
     }
 
     public TargetEntry targetMatch(String method, String path, String host) {
-        TargetList t = targets;
+        return targetMatch(targets, method, path, host);
+    }
+
+    /** V_16.17: also for a list that is only looked at. */
+    public TargetEntry targetMatch(TargetList t, String method, String path, String host) {
         if (t == null) {
             return null;
         }

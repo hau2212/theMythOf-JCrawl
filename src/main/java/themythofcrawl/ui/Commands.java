@@ -104,7 +104,10 @@ final class Commands {
         l.add(new Command("Cần xử lý", "Hộp việc > Cần xử lý (xếp chỗ, giữ chỗ, trùng)", "audit xep cho giu cho trung", "Alt+5",
                 () -> ui.selectTab(ui.audit.panel)));
         l.add(new Command("Lỗi", "Hộp việc > Lỗi (tab Lỗi cũ)", "bug loi vuln", "Alt+6", () -> ui.selectTab(ui.bugs.panel)));
-        l.add(new Command("File Excel", "Dự án > Excel (tab Excel cũ)", "excel du an project nhom team", "Alt+7",
+        l.add(new Command("Danh sách API", "Dự án > Danh sách API: tiến độ, so với file chuẩn, phân quyền", "danh sach api so du an file excel chuan do phu tien do", "Alt+7",
+                () -> ui.selectTab(ui.listPage.panel)));
+        l.add(new Command("Nạp file chuẩn...", "Danh sách API của khách, file .xlsx", "nap excel mo file danh sach api chuan", null, ui.listPage::loadFile));
+        l.add(new Command("File Excel", "Dự án > Excel (tab Excel cũ)", "excel du an project nhom team", null,
                 () -> ui.selectTab(ui.excel.panel)));
         l.add(new Command("Server round", "Dự án > Server (tab Server cũ)", "tracking server round", "Alt+8",
                 () -> ui.selectTab(ui.server.panel)));

@@ -175,8 +175,12 @@ public final class PathMatch {
         return new Segment(sb.toString().replace("\\Q\\E", ""), !param);
     }
 
-    /** Exact and prefixed (any leading base path) patterns + number of literal segments. */
-    public record Template(Pattern exact, Pattern prefixed, int literal) {
+    /** Exact and prefixed (any leading base path) patterns + number of literal segments; {@code head}: what an exact match begins with. */
+    public record Template(Pattern exact, Pattern prefixed, int literal, String head) {
+        /** {@link #exact} fits this normalized path; with thousands of rows most are told apart by their beginning. */
+        public boolean is(String norm) {
+            return norm.regionMatches(true, 0, head, 0, head.length()) && exact.matcher(norm).matches();
+        }
     }
 
     public static Template template(String rawPath, boolean idsAsParams) {
@@ -186,15 +190,19 @@ public final class PathMatch {
     public static Template template(String rawPath, boolean idsAsParams, PlaceholderCatalog catalog) {
         List<String> parts = new ArrayList<>();
         int literal = 0;
+        StringBuilder head = new StringBuilder();
         for (String seg : segments(rawPath)) {
             Segment s = segment(seg, idsAsParams, catalog);
+            if (literal == parts.size()) {              // only literal ones until now
+                head.append('/').append(s.literal() ? seg : "");
+            }
             parts.add(s.regex());
             literal += s.literal() ? 1 : 0;
         }
         String body = parts.isEmpty() ? "" : "/" + String.join("/", parts);
         int flags = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
         return new Template(Pattern.compile("^" + body + "/?$", flags),
-                Pattern.compile("^(?:/[^/]+)*" + body + "/?$", flags), literal);
+                Pattern.compile("^(?:/[^/]+)*" + body + "/?$", flags), literal, head.toString());
     }
 
     /**

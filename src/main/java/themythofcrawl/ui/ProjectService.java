@@ -1,6 +1,7 @@
 package themythofcrawl.ui;
 
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,11 +21,14 @@ import themythofcrawl.model.ApiGroup;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.model.QaItem;
 import themythofcrawl.project.AccStatus;
+import themythofcrawl.project.CoverageStats;
 import themythofcrawl.project.Numbers;
 import themythofcrawl.project.ProjectConfig;
 import themythofcrawl.project.ProjectData;
 import themythofcrawl.project.ProjectStore;
 import themythofcrawl.project.ProjectSync;
+import themythofcrawl.project.RowEdits;
+import themythofcrawl.project.SyncRecord;
 import themythofcrawl.store.Workspaces;
 
 /**
@@ -269,6 +273,38 @@ final class ProjectService {
         return store() != null && config().canManage(me());
     }
 
+    private ProjectData counted;
+    private CoverageStats stats;
+
+    /** V_16.17: how far the project is, the same numbers for every page, menu and the web; null = not read yet, or no file is loaded. On the EDT. */
+    CoverageStats coverage() {
+        ProjectSync s = ready() ? sync() : null;
+        ProjectData d = s == null ? null : s.data();
+        if (d == null || !d.hasList()) {
+            return null;
+        }
+        if (d != counted) {
+            stats = CoverageStats.of(d);
+            counted = d;
+        }
+        return stats;
+    }
+
+    /** Rows of the file met and all of them, "18 / 26 dòng"; before the project is read by what this account has. "" = there is no file. */
+    String metText() {
+        int[] n = met();
+        return n[1] == 0 ? "" : n[0] + " / " + n[1] + " dòng";
+    }
+
+    int[] met() {
+        CoverageStats c = coverage();
+        if (c != null) {
+            return new int[] {c.met(), c.listed()};
+        }
+        themythofcrawl.excel.TargetList t = ui.engine.targets();
+        return t == null ? new int[2] : new int[] {(int) themythofcrawl.export.Reports.coverage(t, ui.engine.groups()).values().stream().filter(l -> !l.isEmpty()).count(), t.size()};
+    }
+
     /** Latest data (built now when the sync has not run yet). */
     ProjectData data() {
         ProjectSync s = sync();
@@ -384,21 +420,47 @@ final class ProjectService {
         syncSoon();
     }
 
+    /** V_16.17: several rows at once: shown right away, then written and sent to the team. */
+    RowEdits.Step edit(Collection<SyncRecord> now, String what) {
+        RowEdits.Step s = RowEdits.put(store(), now, me(), what);
+        edited();
+        return s;
+    }
+
+    /** @return how many stay as somebody else has set them since */
+    int undo(RowEdits.Step s) {
+        int left = RowEdits.undo(store(), s, me());
+        edited();
+        return left;
+    }
+
+    /** Something was set in the project: the rows are made again, the file is written, the team gets it. */
+    void edited() {
+        ProjectSync s = sync();
+        ProjectStore to = store;
+        ui.background("project-edit", () -> {
+            s.again();
+            to.saveRecords();
+            return null;
+        }, x -> s.syncSoon());
+    }
+
     void setDoing(ApiGroup g) {
         doing = g;
         doingAt = System.currentTimeMillis();
     }
 
     /** Row id of an API of the open workspace. */
-    static String rowIdOf(ApiGroup g, ProjectData d) {
+    String rowIdOf(ApiGroup g, ProjectData d) {
         if (g == null) {
             return null;
         }
-        if (g.target() != null && d != null && d.row(ProjectData.stdRowId(g.target().rowNo())) != null) {
-            return ProjectData.stdRowId(g.target().rowNo());
+        themythofcrawl.excel.TargetEntry t = g.target(), e = t == null || d == null || d.list() == null ? null : d.list().row(t.rowNo());
+        if (e != null && e.path().equals(t.path()) && e.methods().equals(t.methods())) {      // not the row of another list with that number
+            return ProjectData.stdRowId(t.rowNo());
         }
         String key = Engine.endpointKey(g);
-        return d == null ? ProjectData.keyRowId(key) : d.rowId(key, g.service().hostLabel());
+        return d == null ? ProjectData.keyRowId(key) : d.rowOf(myLetter(), g.gid(), key, g.service().hostLabel());
     }
 
     // ------------------------------------------------------------------ tree: project APIs not called yet
@@ -517,17 +579,18 @@ final class ProjectService {
 
         @Override
         public void targetsChanged(String targetsJson) {
-            SwingUtilities.invokeLater(() -> {
-                try {
-                    themythofcrawl.excel.TargetList t = themythofcrawl.excel.TargetList.fromJson(targetsJson);
-                    themythofcrawl.excel.TargetList cur = ui.engine.targets();
-                    if (cur == null || !cur.toJson().equals(t.toJson())) {
-                        ui.engine.setTargets(t);
-                        ui.flash("Nhóm: PIC đã đổi Excel chuẩn (" + t.size() + " API, " + t.source() + ")");
-                        ui.tick(true);
-                    }
-                } catch (RuntimeException ignored) {
-                    // unreadable list: keep the current one
+            Object of = store;
+            ui.background("list-team", () -> {           // V_16.17: matching everything again takes a while: not on the EDT
+                themythofcrawl.excel.TargetList t = themythofcrawl.excel.TargetList.fromJson(targetsJson), cur = ui.engine.targets();
+                if (store != of || cur != null && cur.toJson().equals(t.toJson()) || t.loadedAt() <= config().noListUntil && config().noListUntil > 0) {
+                    return "";
+                }
+                ui.engine.setTargets(t);
+                return "Nhóm: PIC đã đổi file chuẩn (" + t.size() + " API, " + t.source() + ")";
+            }, say -> {
+                if (!say.isEmpty()) {
+                    ui.flash(say);
+                    ui.tick(true);
                 }
             });
         }

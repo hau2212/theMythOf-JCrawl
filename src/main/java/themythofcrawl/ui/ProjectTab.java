@@ -434,7 +434,7 @@ final class ProjectTab {
             }
         }
         for (ApiGroup g : ui.engine.groups()) {
-            if (r.id.equals(ProjectService.rowIdOf(g, data))) {
+            if (r.id.equals(ui.project.rowIdOf(g, data))) {
                 return g;
             }
         }
@@ -489,7 +489,7 @@ final class ProjectTab {
         m.addSeparator();
         m.add(Ui.item("Gợi ý gộp API (ID dạng chữ, không có Excel chuẩn)...", Icons::dup, () -> ProjectDialogs.suggestMerges(ui)));
         m.add(Ui.item("Lấy danh sách hiện tại làm Excel chuẩn (PIC)...", t -> Icons.excel(t.fg, 13), ui.project.canManage(),
-                () -> ProjectDialogs.listAsStandard(ui)));
+                () -> ui.listPage.asStandard()));
         m.addSeparator();
         m.add(Ui.item("Mở Excel của tôi (cả nhóm, tự cập nhật)", t -> Icons.excel(t.fg, 13), () -> {
             Path f = ui.project.store().mirrorFile();

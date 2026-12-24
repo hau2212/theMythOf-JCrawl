@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -66,6 +67,49 @@ public final class ProjectData {
     static String bugLabel(Map<String, Object> m) {
         themythofcrawl.model.BugMark b = themythofcrawl.model.BugMark.fromMap(m);
         return b.type().label + " · " + b.severity().label + " · " + b.status().label + (b.role().isEmpty() ? "" : " (" + b.role() + ")");
+    }
+
+    /**
+     * V_16.17: which row of the list in use an API stands for. An account keeps the row of the list it was matched with; when that is another
+     * list, an older one or none, its row number means nothing here and the API is matched anew.
+     */
+    private static final class RowOf {
+        private static final Map<TargetList, Map<String, Integer>> KNOWN = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+        private final TargetList list;
+        private final boolean same;
+        private final Map<Integer, TargetEntry> now = new HashMap<>();
+        private final Map<Integer, TargetEntry> own = new HashMap<>();
+        private final Map<String, Integer> known;
+
+        RowOf(TargetList list, LocalAccount l) {
+            this.list = list;
+            same = l.targets() == list;
+            list.entries().forEach(e -> now.put(e.rowNo(), e));
+            if (!same && l.targets() != null) {
+                l.targets().entries().forEach(e -> own.put(e.rowNo(), e));
+            }
+            known = KNOWN.computeIfAbsent(list, k -> new java.util.concurrent.ConcurrentHashMap<>());
+        }
+
+        Integer row(ApiFact a) {
+            if (a.targetRow() != null) {
+                TargetEntry e = now.get(a.targetRow()), o = own.get(a.targetRow());
+                if (same) {
+                    return e == null ? null : a.targetRow();
+                }
+                if (e != null && o != null && o.path().equals(e.path()) && o.methods().equals(e.methods())) {
+                    return a.targetRow();
+                }
+            } else if (same) {
+                return null;
+            }
+            int r = known.computeIfAbsent(a.method() + " " + Text.nz(a.host()) + " " + a.path(), k -> {
+                TargetEntry e = list.match(a.method(), a.path(), false, a.host(), true, TargetList.QueryMode.IGNORE);
+                return e == null ? -1 : e.rowNo();
+            });
+            return r < 0 ? null : r;
+        }
     }
 
     /** An account workspace on this machine. */
@@ -343,6 +387,7 @@ public final class ProjectData {
     private Numbers.Given numbers = new Numbers.Given(Map.of(), List.of(), Set.of(), 1, 1, Map.of());
     private boolean hasList;
     private TargetList list;
+    private Map<String, String> inList = Map.of();
 
     /** The numbers of the rows, and those that still have to be stored. */
     public Numbers.Given numbers() {
@@ -448,7 +493,7 @@ public final class ProjectData {
             String state = st.loadState();
             if (state != null && !state.isBlank()) {
                 Object t = Json.parseObject(state).get("targets");
-                tl = t instanceof String ts && !ts.isBlank() ? TargetList.fromJson(ts) : null;
+                tl = t instanceof String ts && !ts.isBlank() ? TargetList.parsed(ts) : null;
             }
         } catch (RuntimeException ignored) {
             tl = null;
@@ -671,9 +716,11 @@ public final class ProjectData {
     /** The ids an API found for a row of the Excel list has when there is no list, by row. */
     Map<String, List<String>> withoutList() {
         Map<String, List<String>> out = new LinkedHashMap<>();
-        for (LocalAccount l : locals) {
+        for (LocalAccount l : list == null ? List.<LocalAccount>of() : locals) {
+            RowOf rowOf = new RowOf(list, l);
             for (ApiFact a : l.apis()) {
-                String row = a.targetRow() == null ? "" : stdRowId(a.targetRow());
+                Integer no = rowOf.row(a);
+                String row = no == null ? "" : stdRowId(no);
                 if (byId.containsKey(row)) {
                     List<String> ids = out.computeIfAbsent(row, k -> new ArrayList<>());
                     if (!ids.contains(keyRowId(a.key()))) {
@@ -689,6 +736,17 @@ public final class ProjectData {
     public String rowId(String key, String host) {
         String all = keyRowId(key), one = all + AT + Text.nz(host).toLowerCase(Locale.ROOT);
         return byId.containsKey(one) ? one : all;
+    }
+
+    /** V_16.17: the row of the file a line is, null = it is not from the file. */
+    public TargetEntry entry(Row r) {
+        return list == null || r.source != Source.STANDARD ? null : list.row(Integer.parseInt(r.id.substring(1)));
+    }
+
+    /** V_16.17: the line of an API of an account of this machine; {@code letter} as the workspace has it, before accounts were merged. */
+    public String rowOf(String letter, int gid, String key, String host) {
+        String rid = inList.get(letter + "/" + gid);
+        return rid != null ? rid : rowId(key, host);
     }
 
     /** The other lines of the same call, on other hosts. */
@@ -736,24 +794,23 @@ public final class ProjectData {
 
         // standard rows
         TargetList targets = null;
-        for (LocalAccount l : locals) {
-            if (l.targets() != null && l.letter().equalsIgnoreCase(first)) {
-                targets = l.targets();
+        for (LocalAccount l : locals) {                 // V_16.17: one list for the whole project: the one loaded last, whichever account was open then
+            TargetList t = l.targets();
+            if (t == null || cfg.noListUntil > 0 && t.loadedAt() <= cfg.noListUntil) {
+                continue;
+            }
+            if (targets == null || t.loadedAt() > targets.loadedAt() || t.loadedAt() == targets.loadedAt() && l.letter().equalsIgnoreCase(first)) {
+                targets = t;
             }
         }
-        if (targets == null) {
-            for (LocalAccount l : locals) {
-                if (l.targets() != null) {
-                    targets = l.targets();
-                    break;
-                }
-            }
-        }
-        if (targets == null && cfg.targetsJson != null) {
+        if (cfg.targetsJson != null) {
             try {
-                targets = TargetList.fromJson(cfg.targetsJson);
+                TargetList t = TargetList.parsed(cfg.targetsJson);
+                if (!(cfg.noListUntil > 0 && t.loadedAt() <= cfg.noListUntil) && (targets == null || t.loadedAt() > targets.loadedAt())) {
+                    targets = t;
+                }
             } catch (RuntimeException ignored) {
-                targets = null;
+                // a list that cannot be read: the ones of the accounts are used
             }
         }
         boolean useStd = targets != null && cfg.baseline != ProjectConfig.BaselineMode.FROM_A;
@@ -774,14 +831,17 @@ public final class ProjectData {
         Map<String, List<Obs>> obs = new LinkedHashMap<>();
         Set<String> localLetters = new LinkedHashSet<>();
         List<QaRef> qaRefs = new ArrayList<>();
-        Map<String, String> nowListed = new LinkedHashMap<>();
+        Map<String, String> nowListed = new LinkedHashMap<>(), inList = new HashMap<>();
         for (LocalAccount l : locals) {
             localLetters.add(l.letter());
+            RowOf rowOf = useStd ? new RowOf(targets, l) : null;
             for (ApiFact a : l.apis()) {
-                if (a.targetRow() != null && rows.containsKey(stdRowId(a.targetRow()))) {
-                    nowListed.putIfAbsent(keyRowId(a.key()), stdRowId(a.targetRow()));
+                Integer listed = rowOf == null ? null : rowOf.row(a);
+                String rid = listed != null ? stdRowId(listed) : keyRowId(a.key());
+                if (listed != null) {
+                    nowListed.putIfAbsent(keyRowId(a.key()), rid);
+                    inList.put(l.letter() + "/" + a.gid(), rid);
                 }
-                String rid = a.targetRow() != null && rows.containsKey(stdRowId(a.targetRow())) ? stdRowId(a.targetRow()) : keyRowId(a.key());
                 obs.computeIfAbsent(rid, k -> new ArrayList<>()).add(new Obs(cfg.resolve(l.letter()), who, a.http(), AccStatus.ofHttp(a.http()), a.gid(), a.createdMs(),
                         a.method(), a.path(), a.host(), a.branch(), false, a.tags(), a.bugs(), roleSummary(a.roles()), l.letter()));
                 for (QaItem q : a.qa()) {
@@ -1084,6 +1144,7 @@ public final class ProjectData {
         built.numbers = given;
         built.hasList = !std.isEmpty();
         built.list = useStd ? targets : null;
+        built.inList = inList;
         Map<String, LocalCell> lc = new LinkedHashMap<>();
         for (Map.Entry<String, List<Obs>> e : obs.entrySet()) {
             for (Obs o : e.getValue()) {

@@ -252,13 +252,16 @@ public final class ProjectConfig {
     public final List<Account> accounts = new ArrayList<>();
     public final List<Member> members = new ArrayList<>();
     public BaselineMode baseline = BaselineMode.BOTH;
-    public final List<Added> added = new ArrayList<>();
-    public final Set<String> excluded = new LinkedHashSet<>();
+    /** V_16.17: these two are read by the sync thread while the user changes them. */
+    public final List<Added> added = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public final Set<String> excluded = new java.util.concurrent.CopyOnWriteArraySet<>();
     public final List<Profile> profiles = new ArrayList<>();
     public String activeProfile = "Nội bộ";
     public final List<SheetDef> sheets = new ArrayList<>();
     /** Excel list (TargetList json) shared with members who joined from another machine. */
     public String targetsJson;
+    /** V_16.17: the list was dropped then: one that an account of this machine still has from before does not count. 0 = never. */
+    public long noListUntil;
     public long updatedAt;
     public String updatedBy = "";
 
@@ -516,6 +519,9 @@ public final class ProjectConfig {
         if (targetsJson != null) {
             m.put("targets", targetsJson);
         }
+        if (noListUntil > 0) {
+            m.put("no_list_until", noListUntil);
+        }
         m.put("share_details", shareDetails);
         m.put("rename_pic_only", renameByPicOnly);
         m.put("stt_by_hand", sttByHand);
@@ -637,6 +643,7 @@ public final class ProjectConfig {
         if (t instanceof String ts && !ts.isBlank()) {
             targetsJson = ts;
         }
+        noListUntil = Json.num(m, "no_list_until", noListUntil);
         shareDetails = Json.bool(m, "share_details", shareDetails);
         renameByPicOnly = Json.bool(m, "rename_pic_only", renameByPicOnly);
         sttByHand = Json.bool(m, "stt_by_hand", sttByHand);

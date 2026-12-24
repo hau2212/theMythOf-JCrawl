@@ -118,7 +118,8 @@ public final class HistoryReportView extends JPanel {
     private final StatCard kpiBypass = new StatCard("Bypass", "0", null, t -> t.critical, -1);
     private final StatCard kpiError = new StatCard("Lỗi", "0", null, t -> t.danger, -1);
     private final StatCard kpiUnsent = new StatCard("Chưa gửi", "0", null, t -> t.pending, -1);
-    private final StatCard kpiExcel = new StatCard("Độ phủ Excel", "-", "Chưa nạp", t -> t.info, -1);
+    private int[] met;
+    private final StatCard kpiExcel = new StatCard("Đã gặp trong file", "-", "Chưa nạp", t -> t.info, -1);
     private final StatCard[] kpis = {kpiBranches, kpiApis, kpiOk, kpiDiff, kpiBypass, kpiError, kpiUnsent, kpiExcel};
 
     private final CardLayout contentLayout = new CardLayout();
@@ -327,6 +328,11 @@ public final class HistoryReportView extends JPanel {
         cardList.repaint();
     }
 
+    /** V_16.17: rows of the file met in the project and all of them; without it only this workspace counts. */
+    void covered(int[] metOf) {
+        met = metOf == null || metOf[1] == 0 ? null : metOf;
+    }
+
     /** Replaces the report model in O(G + B) and updates only what the active view needs. */
     public void setData(List<Branch> branches, Collection<ApiGroup> groups, TargetList targets) {
         this.lastBranches = branches == null ? List.of() : new ArrayList<>(branches);
@@ -424,17 +430,17 @@ public final class HistoryReportView extends JPanel {
         kpiBypass.setMetric(String.valueOf(bypass), bypass > 0 ? "Nghi vấn 2xx" : null, -1);
         kpiError.setMetric(String.valueOf(err), err > 0 ? "5xx / lỗi" : null, -1);
         kpiUnsent.setMetric(String.valueOf(unsent), pctNote(unsent, totalApis), -1);
-        if (targets == null || targets.size() <= 0) {
+        if (met == null && (targets == null || targets.size() <= 0)) {
             kpiExcel.setMetricToken(t -> t.neutral);
-            kpiExcel.setMetric("-", "Chưa nạp Excel", -1);
+            kpiExcel.setMetric("-", "Chưa nạp file", -1);
         } else {
-            int tot = targets.size();
-            int hit = Math.min(tot, excelMatched);
+            int tot = met != null ? met[1] : targets.size();
+            int hit = met != null ? met[0] : Math.min(tot, excelMatched);
             double ratio = (double) hit / tot;
             int pct = themythofcrawl.core.Text.percent(ratio);
             Function<Theme, Theme.Token> tok = pct >= 80 ? t -> t.success : pct >= 40 ? t -> t.info : t -> t.warning;
             kpiExcel.setMetricToken(tok);
-            kpiExcel.setMetric(pct + "%", hit + "/" + tot + " Excel", ratio);
+            kpiExcel.setMetric(pct + "%", hit + "/" + tot + " dòng", ratio);
         }
     }
 

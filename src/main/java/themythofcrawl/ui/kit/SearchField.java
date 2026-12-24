@@ -22,7 +22,7 @@ import themythofcrawl.ui.theme.Theme;
  * {@code JTextField.showClearButton}, {@code JTextField.leadingIcon}) and clean Java2D fallback
  * rendering on non-FlatLaf Look &amp; Feels.
  */
-public class SearchField extends JTextField {
+public class SearchField extends JTextField implements OneRow.Elastic {
     private String placeholder = "";
     private boolean flatLaf;
     private boolean customMarginApplied;
@@ -37,6 +37,17 @@ public class SearchField extends JTextField {
         putClientProperty("JTextField.showClearButton", Boolean.TRUE);
         putClientProperty("JTextField.leadingIcon", Icons.themed(t -> Icons.search(t.muted)));
         syncLafKind();
+    }
+
+    /** V_16.17: on a narrow window the field gives way before anything goes from the bar. */
+    @Override
+    public int leastWidth() {
+        return Math.min(getPreferredSize().width, themythofcrawl.ui.theme.Theme.current().scaled(130));
+    }
+
+    @Override
+    public int bestWidth() {
+        return getPreferredSize().width;
     }
 
     public void setPlaceholder(String placeholder) {

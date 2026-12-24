@@ -17,6 +17,8 @@ import themythofcrawl.model.BugMark;
 import themythofcrawl.model.HeaderRule;
 import themythofcrawl.model.Role;
 import themythofcrawl.model.RoleResult;
+import themythofcrawl.project.CoverageStats;
+import themythofcrawl.project.ProjectData;
 import themythofcrawl.server.Reconcile;
 import themythofcrawl.server.ServerItem;
 import themythofcrawl.server.TrackingConfig;
@@ -199,19 +201,11 @@ final class WebBridge implements WebModel {
         n.put("newApis", (int) e.pendingGroups().stream().filter(g -> !g.dupPending()).count());
         n.put("tested", (int) gs.stream().filter(g -> g.results().stream().anyMatch(r -> !r.original() && r.status() != null)).count());
         o.put("counts", n);
-        TargetList t = e.targets();
         Map<String, Object> ex = new LinkedHashMap<>();
-        ex.put("loaded", t != null && t.size() > 0);
-        ex.put("rows", t == null ? 0 : t.size());
-        int covered = 0;
-        if (t != null) {
-            for (List<ApiGroup> l : Reports.coverage(t, gs).values()) {
-                if (!l.isEmpty()) {
-                    covered++;
-                }
-            }
-        }
-        ex.put("covered", covered);
+        int[] met = ui.project.met();
+        ex.put("loaded", met[1] > 0);
+        ex.put("rows", met[1]);
+        ex.put("covered", met[0]);
         o.put("excel", ex);
         Map<String, Object> sv = new LinkedHashMap<>();
         sv.put("ready", ui.tracking.ready());
@@ -517,14 +511,31 @@ final class WebBridge implements WebModel {
     }
 
     private Map<String, Object> excel() {
-        TargetList t = ui.engine.targets();
+        CoverageStats all = ui.project.coverage();      // V_16.17: the same rows and numbers as the page Danh sách API
+        ProjectData d = all == null ? null : ui.project.sync().data();
+        TargetList t = d == null ? ui.engine.targets() : d.list();
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("loaded", t != null && t.size() > 0);
         o.put("source", t == null ? "" : Text.nz(t.source()));
         o.put("sheet", t == null ? "" : Text.nz(t.sheet()));
         List<Object> rows = new ArrayList<>();
         int covered = 0;
-        if (t != null) {
+        if (all != null) {
+            for (ProjectData.Row r : d.listRows()) {
+                TargetEntry te = d.entry(r);
+                Map<String, Object> a = new LinkedHashMap<>();
+                a.put("row", te == null ? 0 : te.line());
+                a.put("stt", r.stt);
+                a.put("method", te == null ? r.method : te.methodLabel());
+                a.put("path", ActivityLog.redact(Text.nz(r.path)));
+                a.put("position", te == null ? "" : Text.nz(te.position()));
+                a.put("apis", new ArrayList<Object>(r.cell(ui.project.myColumn()).gids));
+                a.put("branches", String.join(", ", r.places));
+                a.put("found", !CoverageStats.never(r));
+                rows.add(a);
+            }
+            covered = all.met();
+        } else if (t != null) {
             for (Map.Entry<TargetEntry, List<ApiGroup>> en : Reports.coverage(t, ui.engine.groups()).entrySet()) {
                 TargetEntry te = en.getKey();
                 List<ApiGroup> found = en.getValue();
@@ -559,7 +570,7 @@ final class WebBridge implements WebModel {
                 extra++;
             }
         }
-        o.put("notInExcel", extra);
+        o.put("notInExcel", all != null ? all.outside() : extra);
         return o;
     }
 

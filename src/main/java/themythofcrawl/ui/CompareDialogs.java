@@ -244,7 +244,7 @@ final class CompareDialogs {
             JPanel p = new JPanel(new BorderLayout());
             p.setOpaque(false);
             p.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, Theme.SPACE_6, 0, 0));
-            p.add(mono ? CompareSide.text(s, t -> t.monoSmallFont, t -> t.neutral) : WrappedText.muted(s, 400));
+            p.add(mono ? SidePane.text(s, t -> t.monoSmallFont, t -> t.neutral) : WrappedText.muted(s, 400));
             return p;
         }
     }

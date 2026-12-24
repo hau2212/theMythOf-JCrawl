@@ -42,6 +42,9 @@ public final class TargetList {
     /** V_16.17: what was put right here; the file itself is never written. */
     private final List<Edit> edits = new ArrayList<>();
 
+    private volatile long loadedAt;
+    private volatile Map<Integer, TargetEntry> byRow;
+
     /** Just read: lines of the file without a number, which got one here. */
     private Set<Integer> auto = Set.of();
 
@@ -79,6 +82,15 @@ public final class TargetList {
         sheetIndex = Math.max(0, index);
         return this;
     }
+
+    /** V_16.17: when the file was loaded, 0 = not known. */
+    public long loadedAt() { return loadedAt; }
+
+    public TargetList loadedAt(long ms) {
+        loadedAt = ms;
+        return this;
+    }
+
     public String sheet() { return sheet; }
     public List<String> headers() { return headers; }
     public int size() { return entries.size(); }
@@ -94,7 +106,7 @@ public final class TargetList {
 
     /** The same file with other rows. */
     public TargetList with(List<TargetEntry> rows, Collection<String> right, List<Edit> changed) {
-        TargetList t = new TargetList(rows, source, sheet, headers).withFile(file, copy, sheetIndex);
+        TargetList t = new TargetList(rows, source, sheet, headers).withFile(file, copy, sheetIndex).loadedAt(loadedAt);
         t.sign = signature();
         t.nextRow = Math.max(t.nextRow, nextRow);
         t.kept.addAll(right);
@@ -111,7 +123,15 @@ public final class TargetList {
     }
 
     public TargetEntry row(int rowNo) {
-        return entries.stream().filter(e -> e.rowNo() == rowNo).findFirst().orElse(null);
+        Map<Integer, TargetEntry> m = byRow;
+        if (m == null) {
+            m = new HashMap<>();
+            for (TargetEntry e : entries) {
+                m.putIfAbsent(e.rowNo(), e);
+            }
+            byRow = m;
+        }
+        return m.get(rowNo);
     }
 
     /** Returns a copy of this TargetList with the specified row's path updated (preserving STT, methods, position). */
@@ -149,7 +169,7 @@ public final class TargetList {
             }
             PathMatch.Template t = e.patterns(idsAsParams);
             int kind;
-            if (t.exact().matcher(p).matches()) {
+            if (t.is(p)) {
                 kind = 2;
             } else if (allowPrefix && t.prefixed().matcher(p).matches()) {
                 kind = 1;
@@ -211,6 +231,9 @@ public final class TargetList {
         m.put("file", file);
         m.put("copy", copy);
         m.put("sheet_index", sheetIndex);
+        if (loadedAt > 0) {
+            m.put("loaded_at", loadedAt);
+        }
         m.put("headers", headers);
         List<Object> es = new ArrayList<>();
         for (TargetEntry e : entries) {
@@ -236,6 +259,27 @@ public final class TargetList {
         return Json.write(m);
     }
 
+    private static final Map<String, TargetList> PARSED = new LinkedHashMap<>(16, 0.75f, true) {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, TargetList> e) {
+            return size() > 8;
+        }
+    };
+
+    /** V_16.17: as {@link #fromJson}; the same text gives the same list, so accounts with one list can be told by it. */
+    public static TargetList parsed(String text) {
+        synchronized (PARSED) {
+            TargetList t = PARSED.get(text);
+            if (t == null) {
+                t = fromJson(text);
+                PARSED.put(text, t);
+            }
+            return t;
+        }
+    }
+
     @SuppressWarnings("unchecked")
     public static TargetList fromJson(String text) {
         Map<String, Object> m = Json.parseObject(text);
@@ -259,7 +303,7 @@ public final class TargetList {
             headers.add(String.valueOf(o));
         }
         TargetList t = new TargetList(es, Json.str(m, "source", ""), Json.str(m, "sheet", ""), headers.isEmpty() ? null : headers)
-                .withFile(Json.str(m, "file", ""), Json.str(m, "copy", ""), (int) Json.num(m, "sheet_index", 0));
+                .withFile(Json.str(m, "file", ""), Json.str(m, "copy", ""), (int) Json.num(m, "sheet_index", 0)).loadedAt(Json.num(m, "loaded_at", 0));
         t.sign = Json.str(m, "sign", "");
         t.nextRow = Math.max(t.nextRow, (int) Json.num(m, "next_row", 0));
         for (Object o : Json.list(m, "kept")) {
@@ -338,6 +382,12 @@ public final class TargetList {
                 auto.add(r + 1);
             }
             Object method = cell(row, c.cols().get("method"));
+            java.util.regex.Matcher line = REQUEST.matcher(text);
+            // "GET /api/a" in one cell: as it stands no request would ever match it. With another method beside it the user is asked
+            if (line.matches() && (Text.blank(method) || line.group(1).equalsIgnoreCase(String.valueOf(method).trim()))) {
+                method = line.group(1);
+                text = line.group(2);
+            }
             List<String> ms = PathMatch.methods(method);
             es.add(new TargetEntry(stt, ms, text, Text.nz(cell(row, c.cols().get("position"))), r + 1,
                     ms.equals(List.of(PathMatch.ANY_METHOD)) && !ANY.contains(Text.fold(Text.nz(method)).trim()) ? String.valueOf(method).trim() : ""));
@@ -356,6 +406,9 @@ public final class TargetList {
         t.auto = Set.copyOf(auto);
         return t;
     }
+
+    private static final java.util.regex.Pattern REQUEST = java.util.regex.Pattern.compile(
+            "(?i)[\\[(]?(" + String.join("|", PathMatch.HTTP_METHODS) + ")[\\])]?\\s*[:-]?\\s+(/\\S.*?|https?://\\S.*?|\\{\\S.*?)(\\s+HTTP/[\\d.]+)?");
 
     /** Null = this row is no API. */
     private static String pathOf(List<Object> row, Columns c) {

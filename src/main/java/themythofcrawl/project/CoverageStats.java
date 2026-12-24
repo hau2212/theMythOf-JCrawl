@@ -61,11 +61,11 @@ public record CoverageStats(int rows, int listed, int outside, int met, int neve
     }
 
     /** Nobody called it, and nobody set it by hand. */
-    static boolean never(ProjectData.Row r) {
+    public static boolean never(ProjectData.Row r) {
         return r.cells.values().stream().allMatch(c -> c.status == AccStatus.MISSING);
     }
 
-    static boolean asked(ProjectData.Row r) {
+    public static boolean asked(ProjectData.Row r) {
         return r.qa.stream().anyMatch(q -> q.item().kind() == themythofcrawl.model.QaItem.Kind.QA);
     }
 

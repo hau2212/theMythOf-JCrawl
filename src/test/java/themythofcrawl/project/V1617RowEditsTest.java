@@ -50,6 +50,7 @@ class V1617RowEditsTest {
         assertEquals(AccStatus.DOING, d.row("K:GET /b").cell("A").status);
         assertEquals("đang xem", d.row("K:GET /b").cell("A").note);
         // also after everything was read again from disk
+        store.saveRecords();
         store = ProjectStore.open(dir);
         assertEquals(AccStatus.DOING, data().row("K:GET /b").cell("A").status);
         assertEquals(AccStatus.ERROR, data().row("K:GET /c").cell("A").status);

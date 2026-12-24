@@ -188,6 +188,13 @@ public final class ProjectStore {
                 .getBytes(StandardCharsets.UTF_8));
     }
 
+    /** V_16.17: goes up with every change, so that somebody who read before it knows. */
+    private long revision;
+
+    public synchronized long revision() {
+        return revision;
+    }
+
     public synchronized Map<String, SyncRecord> records() {
         return new LinkedHashMap<>(records);
     }
@@ -221,6 +228,7 @@ public final class ProjectStore {
                 }
             }
         }
+        revision += changed.isEmpty() ? 0 : 1;
         return changed;
     }
 
@@ -230,6 +238,7 @@ public final class ProjectStore {
         SyncRecord withBase = r.withBase(cur == null ? 0 : cur.at());
         records.put(r.id(), withBase);
         pending.put(r.id(), withBase);
+        revision++;
         log(r.by(), r.type(), r.id(), Json.write(new LinkedHashMap<>(r.data())));
         return withBase;
     }
@@ -242,6 +251,7 @@ public final class ProjectStore {
             records.put(r.id(), withBase);
             pending.put(r.id(), withBase);
         }
+        revision++;
         if (!all.isEmpty()) {
             log(by, all.iterator().next().type(), "", what);
         }

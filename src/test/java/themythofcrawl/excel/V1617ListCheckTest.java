@@ -88,10 +88,12 @@ class V1617ListCheckTest {
 
     @Test
     void theSameApiTwiceAndPathsTypedWrong() {
-        TargetList t = list("1|GET|/a/{id}", "2|GET|/a/{ma}", "3||POST /b/c", "4|GET|/c /d");
+        TargetList t = list("1|GET|/a/{id}", "2|GET|/a/{ma}", "3|PUT|POST /b/c", "4|GET|/c /d", "5||POST /e", "6|post|POST /f");
         Map<Integer, List<Problem>> m = ListCheck.of(t);
         assertEquals("Trùng với dòng 2 (STT 1)", m.get(3).get(0).text());
-        assertEquals("Method nằm chung ô với path", m.get(4).get(0).text());
+        assertEquals("Method nằm chung ô với path", m.get(4).get(0).text(), "two methods: which one is not guessed");
+        assertEquals("POST /e", t.row(6).methodLabel() + " " + t.row(6).path());
+        assertEquals("POST /f", t.row(7).methodLabel() + " " + t.row(7).path());
         TargetList u = fix(t, 4, Kind.METHOD_IN_PATH, "Tách thành POST /b/c");
         assertEquals("POST", u.row(4).methodLabel());
         assertEquals("/b/c", u.row(4).path());

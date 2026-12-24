@@ -344,7 +344,32 @@ public final class ApiMatch {
         return Set.of(s.split(" "));
     }
 
+    private static final Pattern HUMP = Pattern.compile("([a-z])([A-Z])"), BETWEEN = Pattern.compile("[-_. ]+"), NOT_DIGIT = Pattern.compile("\\D"), DIGITS = Pattern.compile("\\d+"),
+            HTTP = Pattern.compile("(?i)https?://.*"), SESSION = Pattern.compile("(?i)jsessionid|phpsessid|sid"), NAMED_PART = Pattern.compile("/\\{[^/{}]*\\}(?=/|$)");
+    private static final Set<String> GATES = Set.of("api", "apis", "rest", "gateway", "svc", "service");
+
+    /** The digits of a value, nothing else. */
+    private static int digits(String v) {
+        return NOT_DIGIT.matcher(v).replaceAll("").length();
+    }
+
     static String plain(String s) {
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= 128) {
+                return folded(s);
+            }
+            if (c >= 'A' && c <= 'Z') {
+                sb.append((char) (c + 32));
+            } else if (c >= 'a' && c <= 'z' || c >= '0' && c <= '9') {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String folded(String s) {
         return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").replace('đ', 'd').replace('Đ', 'D').toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
     }
 
@@ -358,7 +383,7 @@ public final class ApiMatch {
             return 2;
         }
         List<String> parts = new ArrayList<>();
-        for (String w : v.replaceAll("([a-z])([A-Z])", "$1-$2").split("[-_. ]+")) {
+        for (String w : BETWEEN.split(HUMP.matcher(v).replaceAll("$1-$2"))) {
             if (!w.isEmpty()) {
                 parts.add(plain(w));
             }
@@ -636,7 +661,7 @@ public final class ApiMatch {
             int i = p.indexOf(c);
             p = i >= 0 ? p.substring(0, i) : p;
         }
-        if (p.matches("(?i)https?://.*")) {
+        if (HTTP.matcher(p).matches()) {
             int i = p.indexOf('/', p.indexOf("://") + 3);
             p = i < 0 ? "/" : p.substring(i);
         }
@@ -651,7 +676,7 @@ public final class ApiMatch {
             StringBuilder sb = new StringBuilder(decode(matrix[0]));
             for (int i = 1; i < matrix.length; i++) {
                 String n = matrix[i].split("=", 2)[0];
-                if (!n.isEmpty() && !n.matches("(?i)jsessionid|phpsessid|sid")) {
+                if (!n.isEmpty() && !SESSION.matcher(n).matches()) {
                     sb.append(';').append(decode(n));
                 }
             }
@@ -742,7 +767,7 @@ public final class ApiMatch {
 
     /** {id}, {key}, {session}: the name of a variable above does not decide whether a rule below applies. */
     static String at(String host, String prefix) {
-        return host + " " + prefix.replaceAll("/\\{[^/{}]*\\}(?=/|$)", "/{}");
+        return host + " " + NAMED_PART.matcher(prefix).replaceAll("/{}");
     }
 
     static int depth(String prefix) {
@@ -1148,7 +1173,7 @@ public final class ApiMatch {
             }
         });
         groups.forEach((m, g) -> {
-            boolean small = g.keySet().stream().allMatch(v -> v.replaceAll("\\D", "").length() <= 2);
+            boolean small = g.keySet().stream().allMatch(v -> digits(v) <= 2);
             if (m.contains("{id}") && !m.contains("(") && !proven(g, d) && !known(m, g, to)) {
                 g.keySet().forEach(v -> doubt.put(v, small ? "số nhỏ, chưa có trả lời nào chứng minh là ID" : "là số nhưng chưa có trả lời nào chứng minh là ID"));
                 return;
@@ -1188,7 +1213,7 @@ public final class ApiMatch {
     public static boolean base(String prefix) {
         for (String s : prefix.isEmpty() ? new String[0] : prefix.substring(1).split("/", -1)) {
             Kind k = kind(decode(s));
-            if (!variable(s) && k != Kind.VERSION && k != Kind.RANDOM && k != Kind.MAYBE_RANDOM && !plain(s).matches("api|apis|rest|gateway|svc|service")) {
+            if (!variable(s) && k != Kind.VERSION && k != Kind.RANDOM && k != Kind.MAYBE_RANDOM && !GATES.contains(plain(s))) {
                 return false;
             }
         }
@@ -1218,7 +1243,7 @@ public final class ApiMatch {
 
     // ------------------------------------------------------------------ 8. codes (ORD-10234): only with proof
     static String skeleton(String v) {
-        return v.replaceAll("\\d+", "#");
+        return DIGITS.matcher(v).replaceAll("#");
     }
 
     private Map<String, String> codes(String prefix, String parent, Map<String, List<Item>> kids, int d, Map<String, String> to, Map<String, String> doubt) {
@@ -1240,7 +1265,7 @@ public final class ApiMatch {
     }
 
     private static boolean code(String v) {
-        return kind(v) == Kind.CODE && routeWord(v) == 0 && v.replaceAll("\\D", "").length() >= 4;
+        return kind(v) == Kind.CODE && routeWord(v) == 0 && digits(v) >= 4;
     }
 
     /**
@@ -1251,7 +1276,7 @@ public final class ApiMatch {
         Set<List<Object>> own = new HashSet<>();
         for (Map.Entry<String, List<Item>> e : g.entrySet()) {
             String v = e.getKey();
-            if (v.replaceAll("\\D", "").length() >= 3 && (echo(e.getValue(), v) || echo(e.getValue(), stem(v, tail(v))))) {
+            if (digits(v) >= 3 && (echo(e.getValue(), v) || echo(e.getValue(), stem(v, tail(v))))) {
                 Set<List<Object>> mine = new HashSet<>();
                 e.getValue().stream().filter(it -> !it.shape.keys.isEmpty()).forEach(it -> mine.add(List.of(it.tail(d + 1), it.shape)));
                 if (mine.stream().anyMatch(own::contains)) {

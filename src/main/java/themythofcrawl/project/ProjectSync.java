@@ -255,6 +255,26 @@ public final class ProjectSync implements AutoCloseable {
     }
 
     // ------------------------------------------------------------------ one cycle
+    /**
+     * V_16.17: the rows once more with what the user has just set, from the accounts as they were read last. No disk, no network, and it
+     * does not wait for a cycle that is talking to the team. Not on the EDT.
+     */
+    public void again() {
+        for (int i = 0; data != null && i < 3; i++) {
+            ProjectData was = data;
+            try {
+                ProjectData d = ProjectData.build(store.config(), was.locals(), store.records(), me());
+                if (data == was) {              // the cycle has read the accounts anew: from those then
+                    data = d;
+                    break;
+                }
+            } catch (java.util.ConcurrentModificationException e) {
+                // the cycle was putting an account in: once more
+            }
+        }
+        listeners.forEach(Runnable::run);
+    }
+
     /** One full cycle (also called directly by tests). */
     public synchronized void cycle() {
         String me = me();
@@ -271,6 +291,7 @@ public final class ProjectSync implements AutoCloseable {
         autoMerge(me);
         syncPatterns(me, ws);
         marks.run(me, ws);
+        long rev = store.revision();
         ProjectData d = ProjectData.build(cfg, locals, store.records(), me);
         if (!hubOn()) {
             keepNumbers(d, me);
@@ -289,6 +310,7 @@ public final class ProjectSync implements AutoCloseable {
                     autoMerge(me);
                     syncPatterns(me, ws);
                     marks.run(me, ws);
+                    rev = store.revision();
                     d = ProjectData.build(cfg, locals, store.records(), me);
                     keepNumbers(d, me);
                     sendMarks();
@@ -308,6 +330,7 @@ public final class ProjectSync implements AutoCloseable {
         } else {
             setStatus(State.OFF, "Chưa bật làm chung (dữ liệu vẫn lưu trên máy và trong OneDrive)", 0);
         }
+        d = store.revision() == rev ? d : ProjectData.build(cfg, locals, store.records(), me);     // the user set something while this was running
         data = d;
         mirror(d);
         try {
@@ -711,8 +734,7 @@ public final class ProjectSync implements AutoCloseable {
             for (ProjectData.LocalAccount l : d.locals()) {
                 for (ProjectData.ApiFact a : l.apis()) {
                     Map<String, Object> m = new LinkedHashMap<>();
-                    String rid = a.targetRow() != null && d.row(ProjectData.stdRowId(a.targetRow())) != null
-                            ? ProjectData.stdRowId(a.targetRow()) : d.rowId(a.key(), a.host());
+                    String rid = d.rowOf(l.letter(), a.gid(), a.key(), a.host());
                     m.put("row", rid);
                     m.put("gid", a.gid());
                     m.put("method", a.method());

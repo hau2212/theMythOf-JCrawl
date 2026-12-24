@@ -427,7 +427,7 @@
   function pageExcel(d) {
     if (d && !d.loaded) {
       return [el('div', { class: 'page' }, el('h1', { text: 'Excel' }), el('div', { class: 'card tablewrap' },
-        empty('Chưa nạp file Excel', 'Nạp danh sách API của khách trong Burp: Dự án > Excel. Sau đó trang này cho thấy dòng nào đã gặp.')))];
+        empty('Chưa nạp file Excel', 'Nạp danh sách API của khách trong Burp: Dự án > Danh sách API. Sau đó trang này cho thấy dòng nào đã gặp.')))];
     }
     const q = S.q;
     const rows = d ? d.rows : [];

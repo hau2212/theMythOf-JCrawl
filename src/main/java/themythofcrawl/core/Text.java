@@ -108,6 +108,12 @@ public final class Text {
                 + nz(host).toLowerCase(Locale.ROOT) + ":" + port + "|" + p;
     }
 
+    /** V_16.17: the beginning of any text; {@link #shortPath} is for paths: it keeps the end and drops what is after "?". */
+    public static String cut(String text, int most) {
+        String s = nz(text);
+        return s.length() <= most ? s : s.substring(0, Math.max(1, most - 3)).stripTrailing() + "...";
+    }
+
     public static String shortPath(String path, int maxLen) {
         String p = stripQuery(path);
         if (maxLen > 0 && p.length() > maxLen) {

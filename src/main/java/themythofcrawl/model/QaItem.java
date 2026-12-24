@@ -17,10 +17,13 @@ import themythofcrawl.core.Text;
  * description, so a reader understands the context; the item has a short code (QA-1A2B3C) used to match answers
  * coming back from Excel / Google Sheets, a severity, who must answer, a due date and a conversation thread.
  * Old (V_10.4) saved items load unchanged: plain image names become "Bổ sung" images without a title.
+ * <p>
+ * V_16.17: {@code no} is the number people see ("Câu 5", 0 = not given yet, see {@code project.Questions}), {@code english} the question
+ * for a file in English. A message of the conversation is for the team unless it says that the client may read it.
  */
 public record QaItem(String id, Kind kind, String question, List<QaImage> imgs, String answer, Status status,
                      String account, String by, long atMs, String answeredBy, long answeredAtMs,
-                     Severity severity, AskTo askTo, String due, List<Msg> thread, long updatedAtMs) {
+                     Severity severity, AskTo askTo, String due, List<Msg> thread, long updatedAtMs, String english, int no) {
 
     public enum Kind {
         QA("Q&A", "Câu hỏi cần khách hàng / dev trả lời"),
@@ -184,14 +187,26 @@ public record QaItem(String id, Kind kind, String question, List<QaImage> imgs, 
         }
     }
 
-    /** One message of the conversation (question, follow-up, client answer...). */
-    public record Msg(String by, long atMs, String text, boolean fromCustomer) {
+    /** One message of the conversation (question, follow-up, client answer...). {@code shown}: the client may read it (V_16.17). */
+    public record Msg(String by, long atMs, String text, boolean fromCustomer, boolean shown) {
+        public Msg {
+            shown |= fromCustomer;
+        }
+
+        /** Only for the team, unless the client wrote it. */
+        public Msg(String by, long atMs, String text, boolean fromCustomer) {
+            this(by, atMs, text, fromCustomer, fromCustomer);
+        }
+
         public Map<String, Object> toMap() {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("by", by);
             m.put("at", atMs);
             m.put("text", text);
             m.put("customer", fromCustomer);
+            if (shown && !fromCustomer) {
+                m.put("shown", true);
+            }
             return m;
         }
 
@@ -201,7 +216,8 @@ public record QaItem(String id, Kind kind, String question, List<QaImage> imgs, 
                 return null;
             }
             Map<String, Object> m = (Map<String, Object>) raw;
-            return new Msg(Json.str(m, "by", ""), Json.num(m, "at", 0), Json.str(m, "text", ""), Json.bool(m, "customer", false));
+            return new Msg(Json.str(m, "by", ""), Json.num(m, "at", 0), Json.str(m, "text", ""), Json.bool(m, "customer", false),
+                    Json.bool(m, "shown", false));
         }
     }
 
@@ -221,13 +237,15 @@ public record QaItem(String id, Kind kind, String question, List<QaImage> imgs, 
         due = Text.nz(due).trim();
         thread = thread == null ? List.of() : List.copyOf(thread);
         updatedAtMs = updatedAtMs > 0 ? updatedAtMs : atMs;
+        english = Text.nz(english).trim();
+        no = Math.max(0, no);
     }
 
     /** V_10.4 constructor (image names only). */
     public QaItem(String id, Kind kind, String question, List<String> images, String answer, Status status,
                   String account, String by, long atMs, String answeredBy, long answeredAtMs) {
         this(id, kind, question, images == null ? List.of() : images.stream().map(QaImage::of).toList(), answer, status,
-                account, by, atMs, answeredBy, answeredAtMs, null, null, "", List.of(), 0L);
+                account, by, atMs, answeredBy, answeredAtMs, null, null, "", List.of(), 0L, "", 0);
     }
 
     public static QaItem create(Kind kind, String question, List<String> images, String account, String by) {
@@ -254,49 +272,150 @@ public record QaItem(String id, Kind kind, String question, List<QaImage> imgs, 
         return out;
     }
 
+    /** A copy to change: {@code item.edit().question("...").done()}. */
+    public Edit edit() {
+        return new Edit(this);
+    }
+
+    /** What is changed in one go; {@link #done} is the new item, changed now. */
+    public static final class Edit {
+        private final QaItem was;
+        private Kind kind;
+        private String question, answer, due, english, answeredBy;
+        private List<QaImage> imgs;
+        private Status status;
+        private long answeredAtMs;
+        private Severity severity;
+        private AskTo askTo;
+        private List<Msg> thread;
+        private int no;
+        private boolean quiet;
+
+        private Edit(QaItem q) {
+            was = q;
+            kind = q.kind;
+            question = q.question;
+            answer = q.answer;
+            due = q.due;
+            english = q.english;
+            answeredBy = q.answeredBy;
+            imgs = q.imgs;
+            status = q.status;
+            answeredAtMs = q.answeredAtMs;
+            severity = q.severity;
+            askTo = q.askTo;
+            thread = q.thread;
+            no = q.no;
+        }
+
+        public Edit kind(Kind k) {
+            kind = k;
+            return this;
+        }
+
+        public Edit question(String q) {
+            question = q;
+            return this;
+        }
+
+        public Edit english(String q) {
+            english = q;
+            return this;
+        }
+
+        public Edit images(List<QaImage> i) {
+            imgs = i;
+            return this;
+        }
+
+        public Edit status(Status s) {
+            status = s;
+            return this;
+        }
+
+        public Edit severity(Severity s) {
+            severity = s;
+            return this;
+        }
+
+        public Edit askTo(AskTo a) {
+            askTo = a;
+            return this;
+        }
+
+        /** "2026-12-30", "" = none. */
+        public Edit due(String d) {
+            due = d;
+            return this;
+        }
+
+        /** Who answered and when is only new when the answer is. */
+        public Edit answer(String a, String who, long at) {
+            if (!Text.nz(a).trim().equals(Text.nz(answer).trim())) {
+                answeredBy = who;
+                answeredAtMs = at > 0 ? at : System.currentTimeMillis();
+            }
+            answer = a;
+            return this;
+        }
+
+        public Edit say(Msg m) {
+            thread = new ArrayList<>(thread);
+            thread.add(m);
+            return this;
+        }
+
+        /** The number is no change of the question itself: when it was changed last stays. */
+        public Edit no(int n) {
+            no = n;
+            quiet = true;
+            return this;
+        }
+
+        public QaItem done() {
+            return new QaItem(was.id, kind, question, imgs, answer, status, was.account, was.by, was.atMs, answeredBy, answeredAtMs, severity, askTo, due, thread,
+                    quiet ? was.updatedAtMs : System.currentTimeMillis(), english, no);
+        }
+    }
+
     public QaItem withAnswer(String a, String who, Status st) {
-        boolean changed = !Text.nz(a).trim().equals(answer);
-        long now = System.currentTimeMillis();
-        return new QaItem(id, kind, question, imgs, a, st, account, by, atMs, changed ? who : answeredBy,
-                changed ? now : answeredAtMs, severity, askTo, due, thread, now);
+        return edit().answer(a, who, 0).status(st).done();
     }
 
     public QaItem with(Kind k, String q, List<String> imageNames) {
         List<QaImage> keep = new ArrayList<>();
         for (String n : imageNames) {
-            QaImage old = imgs.stream().filter(i -> i.name().equals(n)).findFirst().orElse(QaImage.of(n));
-            keep.add(old);
+            keep.add(imgs.stream().filter(i -> i.name().equals(n)).findFirst().orElse(QaImage.of(n)));
         }
-        return new QaItem(id, k, q, keep, answer, status, account, by, atMs, answeredBy, answeredAtMs, severity, askTo, due,
-                thread, System.currentTimeMillis());
+        return edit().kind(k).question(q).images(keep).done();
     }
 
     public QaItem withDetails(Kind k, String q, List<QaImage> images, Severity sev, AskTo to, String dueDate) {
-        return new QaItem(id, k, q, images, answer, status, account, by, atMs, answeredBy, answeredAtMs, sev, to, dueDate,
-                thread, System.currentTimeMillis());
+        return edit().kind(k).question(q).images(images).severity(sev).askTo(to).due(dueDate).done();
     }
 
     public QaItem withStatus(Status st) {
-        return new QaItem(id, kind, question, imgs, answer, st, account, by, atMs, answeredBy, answeredAtMs, severity, askTo,
-                due, thread, System.currentTimeMillis());
+        return edit().status(st).done();
     }
 
     public QaItem withImages(List<QaImage> images) {
-        return new QaItem(id, kind, question, images, answer, status, account, by, atMs, answeredBy, answeredAtMs, severity,
-                askTo, due, thread, System.currentTimeMillis());
+        return edit().images(images).done();
+    }
+
+    public QaItem withNo(int n) {
+        return edit().no(n).done();
     }
 
     /** Adds a message to the thread; a client message also becomes the answer (status Đã trả lời). */
     public QaItem withMessage(Msg msg) {
-        List<Msg> t = new ArrayList<>(thread);
-        t.add(msg);
-        long now = System.currentTimeMillis();
+        Edit e = edit().say(msg);
         if (msg.fromCustomer()) {
-            return new QaItem(id, kind, question, imgs, msg.text(), status == Status.CLOSED ? Status.CLOSED : Status.ANSWERED,
-                    account, by, atMs, msg.by(), msg.atMs() > 0 ? msg.atMs() : now, severity, askTo, due, t, now);
+            e.answeredBy = msg.by();
+            e.answeredAtMs = msg.atMs() > 0 ? msg.atMs() : System.currentTimeMillis();
+            e.answer = msg.text();
+            e.status(status == Status.CLOSED ? Status.CLOSED : Status.ANSWERED);
         }
-        return new QaItem(id, kind, question, imgs, answer, status, account, by, atMs, answeredBy, answeredAtMs, severity, askTo,
-                due, t, now);
+        return e.done();
     }
 
     public Map<String, Object> toMap() {
@@ -325,6 +444,12 @@ public record QaItem(String id, Kind kind, String question, List<QaImage> imgs, 
         }
         m.put("thread", th);
         m.put("updated_at", updatedAtMs);
+        if (!english.isEmpty()) {
+            m.put("english", english);
+        }
+        if (no > 0) {
+            m.put("no", no);
+        }
         return m;
     }
 
@@ -359,6 +484,6 @@ public record QaItem(String id, Kind kind, String question, List<QaImage> imgs, 
         return new QaItem(Json.str(m, "id", null), Kind.parse(Json.str(m, "kind", "QA")), Json.str(m, "question", ""), imgs,
                 Json.str(m, "answer", ""), st == null ? Status.OPEN : st, Json.str(m, "account", ""), Json.str(m, "by", ""),
                 Json.num(m, "at", 0), Json.str(m, "answered_by", ""), Json.num(m, "answered_at", 0), sev, to,
-                Json.str(m, "due", ""), thread, Json.num(m, "updated_at", 0));
+                Json.str(m, "due", ""), thread, Json.num(m, "updated_at", 0), Json.str(m, "english", ""), (int) Json.num(m, "no", 0));
     }
 }

@@ -253,7 +253,7 @@ public final class ApiList {
             l.sort(order);
             String k = e.getKey();
             boolean branch = a.by() == By.BRANCH && !k.equals(GROUP_NEVER);
-            String title = k.equals(GROUP_NEVER) ? "Chưa gặp trên web" : k.equals(GROUP_NOBODY) ? "Chưa có người làm" : branch ? short_(k) : k;
+            String title = k.equals(GROUP_NEVER) ? "Chưa gặp trên web" : k.equals(GROUP_NOBODY) ? "Chưa có người làm" : branch ? shortBranch(k) : k;
             out.add(new Group(k, title, branch ? k : "", l, (int) l.stream().filter(r -> !r.bac.isEmpty()).count()));
         }
         Comparator<Group> first = Comparator.comparing((Group g) -> g.key().startsWith("?"));
@@ -268,7 +268,7 @@ public final class ApiList {
     }
 
     /** Without the top branch when all of them are in it. */
-    private String short_(String branch) {
+    public String shortBranch(String branch) {
         return branch.isEmpty() ? "Chưa xếp nhánh" : !root.isEmpty() && branch.startsWith(root) ? branch.substring(root.length()) : branch;
     }
 

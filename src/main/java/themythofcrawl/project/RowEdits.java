@@ -48,7 +48,7 @@ public final class RowEdits {
         return new SyncRecord(type + ":" + r.id, type, by, "", Map.of("row", r.id, field, t), System.currentTimeMillis(), by, t.isEmpty(), 0L);
     }
 
-    /** Stores them and gives the way back. */
+    /** Takes them in and gives the way back. The file is written by {@link ProjectStore#saveRecords}, not on the EDT. */
     public static Step put(ProjectStore store, Collection<SyncRecord> now, String by, String what) {
         List<SyncRecord> back = new ArrayList<>();
         Map<String, SyncRecord> all = store.records();
@@ -57,7 +57,6 @@ public final class RowEdits {
             back.add(was != null ? was : new SyncRecord(r.id(), r.type(), r.owner(), r.account(), Map.of("row", r.str("row"), NEVER, "true"), r.at(), by, true, 0L));
         }
         store.putAll(now, by, what);
-        store.saveRecords();
         return new Step(what, back);
     }
 
@@ -75,7 +74,6 @@ public final class RowEdits {
             now.add(new SyncRecord(r.id(), r.type(), r.owner(), r.account(), r.data(), System.currentTimeMillis(), r.by().isEmpty() ? by : r.by(), r.deleted(), 0L));
         }
         store.putAll(now, by, "Hoàn tác: " + s.what());
-        store.saveRecords();
         return left;
     }
 
@@ -83,6 +81,10 @@ public final class RowEdits {
      * The Excel list is taken away: what was said about its rows goes on for the same APIs without a list. {@code keys}: the APIs found
      * for a row, by row id.
      */
+    public static List<SyncRecord> withoutList(ProjectData d, ProjectStore store, String by) {
+        return withoutList(d, d.withoutList(), store.records().values(), by);
+    }
+
     static List<SyncRecord> withoutList(ProjectData d, Map<String, List<String>> keys, Collection<SyncRecord> all, String by) {
         List<SyncRecord> out = new ArrayList<>();
         long now = System.currentTimeMillis();

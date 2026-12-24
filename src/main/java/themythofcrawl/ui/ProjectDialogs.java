@@ -792,48 +792,6 @@ final class ProjectDialogs {
         ref[0].setVisible(true);
     }
 
-    /** V_11.6 (PIC): the team's current list (merged) becomes the standard Excel list for everyone. */
-    static void listAsStandard(MainPanel ui) {
-        ProjectService ps = ui.project;
-        ProjectData d = ps.data();
-        if (d == null || !ps.canManage()) {
-            ui.flash("Chỉ PIC / PIC phụ làm được việc này");
-            return;
-        }
-        List<List<Object>> rows = new ArrayList<>();
-        rows.add(List.of("STT", "PROTOCOL", "PATH", "POSITION"));
-        List<ProjectData.Row> list = d.listRows();
-        int n = 1 + list.stream().filter(r -> r.stt.matches("\\d{1,6}")).mapToInt(r -> Integer.parseInt(r.stt)).max().orElse(0);
-        for (ProjectData.Row r : list) {            // V_16.16: with the numbers they have; what stood outside the old list goes on after it
-            rows.add(List.of(r.stt.matches("\\d{1,6}") ? r.stt : String.valueOf(n++), r.method, r.path, Text.nz(r.branch)));
-        }
-        if (!ui.confirmDialog("Tạo Excel chuẩn từ " + (rows.size() - 1) + " API đang có trong danh sách dự án (đã gộp)?\n"
-                + "File được lưu ở excel-chuan/ trong thư mục dự án và gửi cho cả nhóm.")) {
-            return;
-        }
-        try {
-            List<Object> hdr = rows.get(0);
-            List<String> header = new ArrayList<>();
-            for (Object o : hdr) {
-                header.add(String.valueOf(o));
-            }
-            byte[] x = themythofcrawl.excel.Xlsx.write(List.of(new themythofcrawl.excel.Xlsx.OutSheet("API", header,
-                    rows.subList(1, rows.size()), new int[] {6, 10, 60, 40})));
-            Path f = ps.store().dir().resolve("excel-chuan").resolve("Danh_sach_chuan_" + ProjectStore.safe(ps.config().name) + ".xlsx");
-            ProjectStore.write(f, x);
-            themythofcrawl.excel.Xlsx.Sheet s = themythofcrawl.excel.Xlsx.read(f, 0);
-            themythofcrawl.excel.TargetList tl = themythofcrawl.excel.TargetList.fromRows(s.rows(), f.getFileName().toString(), s.name())
-                    .withFile(f.toString(), f.toString(), 0);
-            ui.engine.setTargets(tl);
-            ps.config().targetsJson = tl.toJson();
-            ps.saveConfig("Lấy danh sách hiện tại làm Excel chuẩn (" + tl.size() + " API)");
-            ui.flash("Đã tạo Excel chuẩn " + tl.size() + " API: " + f);
-            ui.tick(true);
-        } catch (IOException | RuntimeException e) {
-            ui.info("Không tạo được: " + rootMessage(e));
-        }
-    }
-
     /** A screenshot the client pasted next to a Q&A of the open workspace: added to that Q&A as "Ảnh khách hàng". */
     static boolean attachClientImage(MainPanel ui, String qaId, byte[] img) {
         for (ApiGroup g : ui.engine.groups()) {

@@ -152,6 +152,7 @@ final class HistoryTab {
         stale = false;
         long t0 = System.nanoTime();
         tree.rebuild(engine.config().showGhosts);
+        report.covered(ui.project == null ? null : ui.project.met());
         report.setData(engine.branches(), engine.groups(), engine.targets());
         long ms = (System.nanoTime() - t0) / 1_000_000;
         nextOk = System.currentTimeMillis() + Math.min(5000, ms * 8);

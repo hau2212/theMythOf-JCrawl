@@ -154,6 +154,8 @@ public final class MainPanel {
     final SettingsTab settings;
     final LogTab log;
     final ExcelTab excel;
+    /** V_16.17: Dự án > Danh sách API. */
+    final ListPage listPage;
     /** V_11.4: project of the open workspace (list x accounts, team sync, reports). */
     final ProjectService project;
     final AuditTab audit;
@@ -200,6 +202,12 @@ public final class MainPanel {
     public void showInCompare(themythofcrawl.app.Engine.Message m) {
         String[] rl = Text.requestLine(m.request());
         comparePage.reveal(m.service(), rl == null ? "GET" : rl[0], rl == null ? "/" : rl[1], m.request());
+    }
+
+    /** V_16.17: opens Dự án > Danh sách API in this view. EDT. */
+    void openList(themythofcrawl.project.ApiList.View view) {
+        selectTab(listPage.panel);
+        listPage.view(view);
     }
 
     /** V_15.12: opens Dự án > Đẩy lên server. EDT. */
@@ -286,6 +294,7 @@ public final class MainPanel {
         treeViews.add(api.panel, VIEW_CARDS[VIEW_API]);
         pushPage = new PushPage(this);
         comparePage = new ComparePage(this);
+        listPage = new ListPage(this);
         settingsTabs.addTab("Cấu hình", null, settings.panel, "Bộ lọc bắt, tốc độ gửi, Excel, cách chép, workspace");
         settingsTabs.addTab("Hoạt động", null, log.panel, "Hoạt động của app theo nhánh / API, xuất Excel");
         // V_16.12: the pages in rail order (Alt+1..9 follow this order; V_16.16: Đối chiếu is Alt+0, the others keep theirs). Cây, Theo thời gian and the API table are one
@@ -297,12 +306,13 @@ public final class MainPanel {
             {"Tổng hợp", inbox.panel, "Mọi việc đang chờ bạn, mỗi loại 1 nút chính (Alt+4)"},
             {"Cần xử lý", audit.panel, "API mới chờ xác nhận chỗ, giữ chỗ, lần bắt trùng, hoạt động (Alt+5)"},
             {"Lỗi", bugs.panel, "API đã đánh dấu lỗi: thống kê theo loại, mức độ, trạng thái; xuất báo cáo (Alt+6)"},
-            {"Excel", excel.panel, "Xuất Excel, làm việc nhóm, đối chiếu danh sách API từ file Excel (Alt+7)"},
+            {"Danh sách API", listPage.panel, "Mọi API của dự án: tiến độ từng tài khoản, so với file chuẩn, phân quyền (Alt+7)"},
             {"Server", server.panel, "Round trên server theo dõi (nguồn sự thật): đối chiếu, chưa lên server, Excel round (Alt+8)"},
             {"Đẩy lên server", pushPage.panel,
                 "Danh sách đẩy (gom từ Burp history, xuất file cho Logger++) và Tự đẩy đang hỏi (Alt+9)"},
             {"Đối chiếu", comparePage.panel, "API nào chỉ có trong Burp history, chỉ có ở JCrawl hoặc chỉ có trên server, và xử lý từng nhóm (Alt+0)"},
-            {"Cài đặt", settingsTabs, "Cấu hình và hoạt động của app"}};
+            {"Cài đặt", settingsTabs, "Cấu hình và hoạt động của app"},
+            {"Excel", excel.panel, "Xuất Excel, làm việc nhóm, đối chiếu danh sách API từ file Excel"}};
         for (Object[] x : t) {
             tabs.addTab((String) x[0], null, (Component) x[1], (String) x[2]);
         }
@@ -313,12 +323,15 @@ public final class MainPanel {
         shell.place(Shell.Area.INBOX, audit.panel);
         shell.place(Shell.Area.INBOX, bugs.panel);
         shell.place(Shell.Area.PROJECT, excel.panel);
+        shell.place(Shell.Area.PROJECT, listPage.panel);
         shell.place(Shell.Area.PROJECT, server.panel);
         shell.place(Shell.Area.PROJECT, comparePage.panel);
         shell.place(Shell.Area.PROJECT, pushPage.panel);
         shell.place(Shell.Area.SETTINGS, settingsTabs);
         shell.badge(Shell.Area.INBOX, inbox::total);
         shell.tools(comparePage.panel, comparePage.readNew, comparePage.undo);
+        shell.tools(listPage.panel, listPage.tools());
+        shell.pageBar.fold("file", listPage.fileSays).squeeze("undo", listPage.undo, listPage.load);
         compare.onChange(shell::sync);
         tabs.addChangeListener(e -> shell.sync());
         tabs.addChangeListener(e -> {
@@ -821,7 +834,7 @@ public final class MainPanel {
         }
         crawlRoles.forEach(CrawlRoleButton::sync);
         if (shell.current() != Shell.Area.COLLECT) {
-            shell.picked("", "");
+            shell.picked(shell.words(), "");
             return;
         }
         if (collectView == VIEW_API) {

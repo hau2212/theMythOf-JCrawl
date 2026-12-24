@@ -338,6 +338,12 @@ final class SttDialog {
     private static void change(MainPanel ui, ProjectData data, List<Numbers.Change> l, boolean hand, boolean all, String what) {
         List<Numbers.Num> before = ui.project.changeNumbers(data, l, hand, all, what);
         Object project = ui.project.store();
+        if (ui.listPage != null) {
+            ui.listPage.done("Đổi STT của " + l.size() + " API", () -> {
+                ui.project.numbersBack(before);
+                return "";
+            });
+        }
         ui.toastPane.showUndoToast("Đã đổi STT của " + l.size() + " API", "Hoàn tác", () -> {
             if (!ui.project.ready() || ui.project.store() != project) {
                 ui.flash("Đã mở dự án khác nên không hoàn tác ở đây");
@@ -383,7 +389,7 @@ final class SttDialog {
         typed(ui, ui.engine.numbers().key(g), text);
     }
 
-    private static void typed(MainPanel ui, String key, String text) {
+    static void typed(MainPanel ui, String key, String text) {
         String why = ui.project.numbersFixed();
         if (why != null) {
             ui.info(why);

@@ -16,6 +16,7 @@ import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.Branch;
+import themythofcrawl.project.ApiList;
 import themythofcrawl.project.ProjectStore;
 import themythofcrawl.store.Workspaces;
 import themythofcrawl.ui.theme.Theme;
@@ -70,9 +71,9 @@ final class TopMenus {
         m.cluster(Theme.Cluster.VIEW);
         m.item("Mở Bảng API", Icons::api, st.apis() + " API", () -> ui.selectTab(ui.api.panel));
         m.item("Xem theo thời gian", Icons::branch, st.branches() + " nhánh", () -> ui.selectTab(ui.history.panel));
-        if (engine.targets() != null) {
-            m.item("Độ phủ Excel", Icons::excel, engine.hits().rowsSeen() + " / " + engine.targets().size() + " dòng",
-                    () -> ui.selectTab(ui.excel.panel));
+        String met = ui.project.metText();
+        if (!met.isEmpty()) {
+            m.item("So với file chuẩn", Icons::excel, "đã gặp " + met, () -> ui.openList(ApiList.View.FILE));
         }
         m.cluster(Theme.Cluster.ROLE);
         m.item("Vai trò đang bật", Icons::role, engine.roles().enabledCount() + " / " + engine.roles().count(), () -> ui.selectTab(ui.roles.panel));
