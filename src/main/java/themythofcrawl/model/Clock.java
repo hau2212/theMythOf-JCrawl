@@ -15,6 +15,11 @@ public final class Clock {
         return LocalDateTime.now().format(HMS);
     }
 
+    /** The time of day of {@code ms}. */
+    public static String hms(long ms) {
+        return LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(ms), java.time.ZoneId.systemDefault()).format(HMS);
+    }
+
     public static String stamp() {
         return LocalDateTime.now().format(STAMP);
     }

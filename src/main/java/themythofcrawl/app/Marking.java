@@ -100,6 +100,15 @@ public final class Marking {
         return same.edit(now -> draft(w, also).look(strict).all(now), "đánh dấu " + w.path());
     }
 
+    /** "Gộp thành một API": what the question is about is one variable. */
+    public SameApi.Edit accept(ApiMatch.Ask q, String name) {
+        return same.edit(now -> {
+            List<Rule> out = new ArrayList<>(now);
+            ApiMarks.join(out, q.rule(name));
+            return out;
+        }, "gộp thành một API ở " + q.prefix());
+    }
+
     /** "These are not one variable": nothing is merged there, and it is not asked again. */
     public SameApi.Edit refuse(ApiMatch.Ask q) {
         Set<String> no = new TreeSet<>(q.values());

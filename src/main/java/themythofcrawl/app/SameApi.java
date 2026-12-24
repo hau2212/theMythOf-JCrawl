@@ -139,6 +139,12 @@ public final class SameApi {
         return ApiIndex.exact(g.method(), ApiIndex.host(g.protocol(), g.host(), g.port()), g.path(), g.op());
     }
 
+    /** The address of a call: see {@link ApiIndex#exact}. */
+    public static String address(String method, Service s, String path, byte[] request) {
+        ApiMatch.Call c = call(method, s, path, request, ApiMatch.Reply.NONE);
+        return ApiIndex.exact(c.method(), c.host(), c.path(), c.op());
+    }
+
     // ------------------------------------------------------------------ keys
     /** The key of a request on its way: what it asks for is read from its body too. */
     public String key(String method, Service s, String path, byte[] request) {
@@ -167,13 +173,22 @@ public final class SameApi {
         return e.config.dedupNormalizeIds ? ApiIndex.key(method, host, Text.normalizePathIds(ApiIndex.template(key)), op) : key;
     }
 
-    /** Where a call that was not captured belongs: the key and the path of its API, variables called {id}. */
-    record Place(String key, String host, String template) {
+    /**
+     * Where a call that was not captured belongs: the key and the path of its API, variables called {id}; {@code shown}: with their
+     * names; {@code api}: the key, or, when the history proves that several lines are one API, the one all of them share.
+     */
+    record Place(String key, String host, String template, String shown, String api) {
     }
 
     Place place(String method, Service s, String path, String op) {
         String k = key(method, s, path, op);
-        return new Place(k, ApiIndex.host(s.protocol(), s.host(), s.port()), Text.stripQuery(ApiIndex.common(ApiIndex.template(k))));
+        return place(k, k, ApiIndex.host(s.protocol(), s.host(), s.port()), k);
+    }
+
+    /** {@code wide}: its key with what the history knows. */
+    private static Place place(String key, String wide, String host, String api) {
+        String t = Text.stripQuery(ApiIndex.template(wide));
+        return new Place(key, host, ApiIndex.common(t), t, api);
     }
 
     /** One address of Burp's history. {@code id}: see {@link ApiIndex#exact}. */
@@ -181,34 +196,63 @@ public final class SameApi {
     }
 
     /**
-     * Where the addresses of Burp's history belong. Those that were never captured ({@code more}, with what the site answered) count as
-     * evidence as if they had been: /users/7 is in the line of /users/101 also when only the second one was captured. They join a line
+     * Where addresses belong that were never captured. The calls of Burp's history ({@code more}, with what the site answered) count as
+     * evidence as if they had been captured: /users/7 is in the line of /users/101 also when only the second one was. They join a line
      * only when it is the only one they could join; what was captured stays where it is. Slow, for a thread of its own.
      */
-    Map<String, Place> places(Collection<Asked> asked, Map<String, ApiMatch.Call> more, Collection<String> said) {
-        Map<String, String> wide = old || more.isEmpty() ? Map.of() : index.with(more.values(), said).keys();
-        Map<String, Set<String>> lines = new HashMap<>();
-        if (!wide.isEmpty()) {
-            index.keys().forEach((id, k) -> {
-                if (wide.containsKey(id)) {
-                    lines.computeIfAbsent(wide.get(id), x -> new java.util.HashSet<>()).add(k);
-                }
-            });
+    Wide wide(Collection<ApiMatch.Call> more, Collection<String> said) {
+        return new Wide(old || more.isEmpty() ? null : index.with(more, said));
+    }
+
+    /** See {@link #wide}. Good for what was known when it was made. */
+    final class Wide {
+        /** Null = there is nothing more than what was captured. */
+        private final ApiIndex x;
+        private final Map<String, String> keys;
+        private final Map<String, Set<String>> lines = new HashMap<>();
+        /** Its lines are nothing but this API: with the history they would have been one line. */
+        private final Set<String> joined = new java.util.HashSet<>();
+
+        private Wide(ApiIndex x) {
+            this.x = x;
+            this.keys = x == null ? Map.of() : x.keys();
+            if (x != null) {
+                Map<String, Set<String>> in = new HashMap<>();
+                index.keys().forEach((id, k) -> {
+                    in.computeIfAbsent(k, w -> new java.util.HashSet<>()).add(keys.getOrDefault(id, ""));
+                    if (keys.containsKey(id)) {
+                        lines.computeIfAbsent(keys.get(id), w -> new java.util.HashSet<>()).add(k);
+                    }
+                });
+                lines.forEach((w, ks) -> {
+                    if (ks.size() > 1 && ks.stream().allMatch(k -> in.get(k).size() == 1)) {
+                        joined.add(w);
+                    }
+                });
+            }
         }
-        Map<String, Place> out = new HashMap<>();
-        for (Asked a : asked) {
+
+        Place place(Asked a) {
             String host = ApiIndex.host(a.service.protocol(), a.service.host(), a.service.port());
-            String k, w = wide.get(a.id), t;
+            String w = keys.get(a.id), k, t;
+            if (w == null && x != null && x.knows(host)) {
+                w = x.place(new ApiMatch.Call(a.method, host, a.path, a.op, ApiMatch.Shape.NONE, Set.of(), Map.of()));
+            }
             Set<String> in = w == null ? Set.of() : lines.getOrDefault(w, Set.of());
-            if (w != null && in.size() < 2 && row(a.method, a.path, a.service) == null) {
+            boolean free = w != null && row(a.method, a.path, a.service) == null;
+            if (free && in.size() < 2) {
                 t = ids(w, a.method, host, a.op);
                 k = in.isEmpty() ? t : ids(in.iterator().next(), a.method, host, a.op);
             } else {
                 k = t = key(a.method, a.service, a.path, a.op);
             }
-            out.put(a.id, new Place(k, host, Text.stripQuery(ApiIndex.common(ApiIndex.template(t)))));
+            return SameApi.place(k, t, host, free && joined.contains(w) ? ids(w, a.method, host, a.op) : k);
         }
-        return out;
+
+        /** What the questions are about: with the history when it is in, else what was captured. */
+        ApiIndex index() {
+            return x == null ? index : x;
+        }
     }
 
     /**

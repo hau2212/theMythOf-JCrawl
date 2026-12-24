@@ -18,6 +18,7 @@ import java.util.function.Function;
 import themythofcrawl.core.ApiMarks;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Json;
+import themythofcrawl.core.PushMemory;
 import themythofcrawl.core.Text;
 
 /**
@@ -83,6 +84,13 @@ final class MergeState {
         excel();
         seen();
         places();
+        compare();
+        for (String k : List.of("pushed", "pushed_reads")) {
+            Map<String, Object> both = PushMemory.join(Json.obj(main, k), Json.obj(other, k));
+            if (!both.isEmpty()) {
+                state.put(k, both);
+            }
+        }
         Map<String, Object> pcs = new TreeMap<>(Json.obj(main, "machines"));
         Json.obj(other, "machines").forEach(pcs::putIfAbsent);
         state.put("machines", pcs);
@@ -124,6 +132,35 @@ final class MergeState {
         Json.list(main, "api_look").forEach(o -> look.add(((Number) o).longValue()));
         merge.look.forEach(g -> look.add((long) g));
         state.put("api_look", new ArrayList<Object>(look));
+    }
+
+    /** V_16.16 "Đối chiếu": every decision of both sides, of two about the same API the newer one. */
+    private void compare() {
+        Map<String, Object> m = Json.obj(main, "compare"), o = Json.obj(other, "compare"), mw = Json.obj(mainWas, "compare"), ow = Json.obj(otherWas, "compare");
+        Map<String, Object> r = new LinkedHashMap<>(m);
+        for (String k : List.of("by_scope", "files", "options", "answered_only", "since", "listed_only")) {
+            if (common ? Prints.same(m.get(k), mw.get(k)) : m.isEmpty()) {
+                r.remove(k);
+                if (o.get(k) != null) {
+                    r.put(k, o.get(k));
+                }
+            }
+        }
+        for (String k : List.of("read_at", "read_before")) {
+            r.put(k, Math.max(Json.num(m, k, 0), Json.num(o, k, 0)));
+        }
+        r.put("hosts", map3(Json.obj(m, "hosts"), Json.obj(o, "hosts"), Json.obj(mw, "hosts"), Json.obj(ow, "hosts"), v -> v,
+                (a, b) -> Boolean.TRUE.equals(a) || Boolean.TRUE.equals(b)));
+        for (String k : List.of("apis", "dirs")) {
+            r.put(k, map3(Json.obj(m, k), Json.obj(o, k), Json.obj(mw, k), Json.obj(ow, k), v -> v,
+                    (a, b) -> Json.num(Prints.map(b), "at", 0) > Json.num(Prints.map(a), "at", 0) ? b : a));
+        }
+        r.values().removeIf(v -> v instanceof Map<?, ?> x && x.isEmpty() || v instanceof Long n && n == 0);
+        if (r.isEmpty()) {
+            state.remove("compare");
+        } else {
+            state.put("compare", r);
+        }
     }
 
     // ------------------------------------------------------------------ small pieces

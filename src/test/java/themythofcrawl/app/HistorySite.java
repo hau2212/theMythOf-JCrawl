@@ -26,6 +26,9 @@ public final class HistorySite implements Bridge {
     public volatile boolean none;
     public volatile RuntimeException broken;
     public volatile Runnable whileReading = () -> { };
+    public volatile java.util.function.Predicate<String> scope = u -> true;
+    /** How often the whole history was walked through for rows. */
+    public final AtomicInteger walks = new AtomicInteger();
     private int last;
 
     public synchronized int add(long at, String host, byte[] request, byte[] response) {
@@ -73,8 +76,19 @@ public final class HistorySite implements Bridge {
     }
 
     @Override
+    public void historyRows(java.util.Set<Integer> ids, java.util.function.BiConsumer<Integer, Whole> to) {
+        walks.incrementAndGet();
+        ids.forEach(id -> {
+            Whole w = historyRow(id);
+            if (w != null) {
+                to.accept(id, w);
+            }
+        });
+    }
+
+    @Override
     public boolean inScope(String url) {
-        return true;
+        return scope.test(url);
     }
 
     @Override

@@ -1,6 +1,7 @@
 package themythofcrawl.ui;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -18,6 +19,7 @@ import javax.swing.SwingUtilities;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.Prefs;
+import themythofcrawl.app.SameApi;
 import themythofcrawl.core.ActivityLog;
 import themythofcrawl.core.HttpBytes;
 import themythofcrawl.core.Text;
@@ -59,9 +61,8 @@ final class AutoPushService {
     /** V_16.15: one memory for each round. It was one for all: after a change of round, what the old one had was never pushed. */
     private final Map<String, Written> written = new ConcurrentHashMap<>();
 
-    /** What this session wrote into one round. */
+    /** What this session wrote into one round; what was written before is in {@link themythofcrawl.core.PushMemory}. */
     private static final class Written {
-        private final Set<String> exact = ConcurrentHashMap.newKeySet();
         /** V_16.14: "same API" key -> the path it was pushed with. */
         private final Map<String, String> same = new ConcurrentHashMap<>();
         private final Set<String> apis = ConcurrentHashMap.newKeySet();
@@ -235,8 +236,8 @@ final class AutoPushService {
             }
         }
         Written here = written(index());
-        if (here.apis.contains(key)) {
-            dup.add("JCrawl đã đẩy API này trong phiên");
+        if (here.apis.contains(key) || ui.engine.pushes().sent(index()).containsKey(SameApi.address(method, s, pq, m.request()))) {
+            dup.add("JCrawl đã đẩy API này");
         }
         String same = ui.engine.sameApi().key(method, s, pq, m.request());
         if (dup.isEmpty()) {
@@ -257,7 +258,7 @@ final class AutoPushService {
         boolean always = p != null && lines(p.get(PREF_ALWAYS)).contains(key);
         boolean never = p != null && lines(p.get(PREF_NEVER)).contains(key);
         AutoPush.Facts f = new AutoPush.Facts(method, s.host(), s.port(), pq, status, ui.engine.inBurpScope(m.url()),
-                ui.engine.isStaticPath(path), t != null, dup, here.exact.contains(ElasticPush.fingerprint(s, m.request(), m.response())),
+                ui.engine.isStaticPath(path), t != null, dup, ui.engine.pushes().has(index(), ElasticPush.fingerprint(s, m.request(), m.response())),
                 ui.engine.config().captureEnabled, always, never);
         return AutoPush.decide(settings, f);
     }
@@ -297,59 +298,138 @@ final class AutoPushService {
         }
     }
 
-    /** Writes one exchange to Elastic (on the autopush thread), 2 retries on network errors. */
-    private boolean push(Service s, byte[] req, byte[] resp, long atMs, String method, String pq, String why) {
-        return push(index(), s, req, resp, atMs, method, pq, why);
+    /** One exchange on its way into one round. */
+    private record Item(String round, Service service, byte[] request, byte[] response, long atMs, String method, String pq, String why) {
+        String label() {
+            return method + " " + pq;
+        }
     }
 
-    private boolean push(String idx, Service s, byte[] req, byte[] resp, long atMs, String method, String pq, String why) {
-        if (!ready()) {
-            failed.incrementAndGet();
-            ui.engine.log("Tự đẩy: chưa cấu hình Elastic (địa chỉ, mật khẩu, round) - không đẩy " + method + " " + pq, null);
-            fire();
-            return false;
+    /** DOUBT = the connection broke after it was sent: it may be there. */
+    private enum How { IN, DOUBT, NO }
+
+    /** Between two tries of one that never left this computer. */
+    volatile long retryMs = 2_000;
+    /** What was written shows in the round after about so long: earlier there is no use in looking for it. */
+    volatile long arriveMs = 15_000;
+
+    /**
+     * Writes one exchange to Elastic (on the autopush thread). The server only adds: one that may have arrived is looked for in the
+     * round before it is written a second time (up to V_16.15 it was written up to three times).
+     */
+    private boolean push(Service s, byte[] req, byte[] resp, long atMs, String method, String pq, String why) {
+        Item i = new Item(index(), s, req, resp, atMs, method, pq, why);
+        int before = before(i);
+        How h = write(i);
+        if (h == How.DOUBT && inARow < GIVE_UP) {
+            pause(arriveMs, null);
+            h = again(i, before, ui.tracking.readNow(), true);
         }
-        if (!idx.equals(formatIndex)) { // learn once per index; null = Logger++ defaults
-            format = elasticFactory.apply(elastic).learn(elastic, secret.get(), idx);
-            formatIndex = idx;
+        inARow = h == How.IN ? 0 : inARow + 1;
+        return h == How.IN || failed(i);
+    }
+
+    /** Failures one after another of what is pushed by itself; only on the push thread. */
+    private int inARow;
+
+    /**
+     * The round was read ({@code unread} null): it is there, or it is written once more ({@code more}). {@code before} below 0: nobody
+     * knows what the round had, so a line there may be an older one.
+     */
+    private How again(Item i, int before, String unread, boolean more) {
+        int now = unread == null ? lines(i) : 0;
+        if (before >= 0 && now > before) {
+            arrived(i);
+            return How.IN;
         }
-        java.util.Map<String, Object> doc = ElasticPush.document(s, req, resp, atMs, atMs, "PROXY", format);
-        ElasticPush.Result r = null;
+        How h = unread == null && more && (before >= 0 || now == 0) ? write(i) : How.DOUBT;
+        if (h == How.DOUBT) {
+            last = new ElasticPush.Result(false, last.httpStatus(), Text.nz(last.error()) + ". Chưa rõ server đã nhận chưa, lấy lại round để xem", true);
+        }
+        return h;
+    }
+
+    /** How many calls the round has for this address, as last read; -1 = it was never read. */
+    private int before(Item i) {
+        return ui.tracking.fetchedAt() == 0 ? -1 : lines(i);
+    }
+
+    private int lines(Item i) {
+        String key = apiKey(i.method, i.service, i.pq);
+        int n = 0;
+        for (ServerItem x : ui.tracking.items()) {
+            n += x.pathKey().equalsIgnoreCase(key) ? Math.max(1, x.esCount()) : 0;
+        }
+        return n;
+    }
+
+    private void pause(long ms, Job job) {
+        long end = System.currentTimeMillis() + ms;
+        try {
+            for (long left = ms; left > 0 && (job == null || !job.stop); left = end - System.currentTimeMillis()) {
+                Thread.sleep(Math.min(200, left));
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private How write(Item i) {
         last = null;
+        if (!ready()) {
+            return How.NO;
+        }
+        if (!i.round.equals(formatIndex)) { // learn once per index; null = Logger++ defaults
+            format = elasticFactory.apply(elastic).learn(elastic, secret.get(), i.round);
+            formatIndex = i.round;
+        }
+        Map<String, Object> doc = ElasticPush.document(i.service, i.request, i.response, i.atMs, i.atMs, "PROXY", format);
         for (int attempt = 0; attempt < 3; attempt++) {
-            r = elasticFactory.apply(elastic).add(elastic, secret.get(), idx, doc);
-            if (r.ok() || r.httpStatus() == 401 || r.httpStatus() == 403 || r.httpStatus() == 400) {
-                break;
+            last = elasticFactory.apply(elastic).add(elastic, secret.get(), i.round, doc);
+            if (last.ok()) {
+                arrived(i);
+                return How.IN;
             }
-            try {
-                Thread.sleep(2000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                break;
+            if (last.unsure()) {
+                return How.DOUBT;
+            }
+            if (last.httpStatus() != 0 && last.httpStatus() != 429 || Thread.currentThread().isInterrupted()) {
+                return How.NO;
+            }
+            if (attempt < 2) {
+                pause(retryMs, null);
             }
         }
-        if (r != null && r.ok()) {
-            Written now = written(idx);
-            now.exact.add(ElasticPush.fingerprint(s, req, resp));
-            now.apis.add(apiKey(method, s, pq));
-            now.same.putIfAbsent(ui.engine.sameApi().key(method, s, pq, req), path(pq));
-            TargetEntry t = ui.engine.sameApi().row(method, pq, s);
-            if (t != null) {
-                now.rows.add(rowKey(t));
-            }
-            pushed.incrementAndGet();
-            String line = "Đã đẩy lên server (round " + idx + ", không gửi lại): " + method + " " + pq + ": "
-                    + (HttpBytes.statusCode(resp) == null ? "?" : HttpBytes.statusCode(resp)) + " · " + why;
-            ui.engine.log(line, null);
-            ActivityLog.add(ActivityLog.Kind.ENGINE, line, "");
-            fire();
-            return true;
+        return How.NO;
+    }
+
+    private void arrived(Item i) {
+        Written now = written(i.round);
+        ui.engine.pushes().add(i.round, ElasticPush.fingerprint(i.service, i.request, i.response), SameApi.address(i.method, i.service, i.pq, i.request),
+                System.currentTimeMillis());
+        now.apis.add(apiKey(i.method, i.service, i.pq));
+        now.same.putIfAbsent(ui.engine.sameApi().key(i.method, i.service, i.pq, i.request), path(i.pq));
+        TargetEntry t = ui.engine.sameApi().row(i.method, i.pq, i.service);
+        if (t != null) {
+            now.rows.add(rowKey(t));
         }
-        last = r;
+        pushed.incrementAndGet();
+        Integer st = HttpBytes.statusCode(i.response);
+        String line = "Đã đẩy lên server (round " + i.round + ", không gửi lại): " + i.label() + ": " + (st == null ? "?" : st) + " · " + i.why;
+        ui.engine.log(line, null);
+        ActivityLog.add(ActivityLog.Kind.ENGINE, line, "");
+        fire();
+    }
+
+    private boolean failed(Item i) {
         failed.incrementAndGet();
-        ui.engine.log("Tự đẩy: không đẩy được " + method + " " + pq + ": " + (r == null ? "?" : r.error()), null);
+        ui.engine.log("Không đẩy được " + i.label() + ": " + reason(), null);
         fire();
         return false;
+    }
+
+    private String reason() {
+        return last == null ? "chưa nối với server (địa chỉ, mật khẩu, round)" : Text.nz(last.error());
     }
 
     // ------------------------------------------------------------------ user decisions (EDT)
@@ -383,71 +463,160 @@ final class AutoPushService {
     /** After so many failures in a row the rest is not tried: each one waits for the network again. */
     static final int GIVE_UP = 3;
 
-    /** How a "Đẩy ngay" went. */
-    record Sum(String round, int pushed, int already, int left, String why) {
+    /** How a "Đẩy ngay" went. {@code cut}: it did not run to its end because the user stopped it, or chose another round. */
+    record Sum(String round, int pushed, int already, int left, String why, boolean cut) {
         String say() {
             StringBuilder sb = new StringBuilder(pushed > 0 || already == 0 ? "Đã đẩy " + pushed + " request lên round " + round
                     : "Round " + round + " đã có đúng các bản này, không ghi thêm");
             if (pushed > 0 && already > 0) {
                 sb.append(", ").append(already).append(" bản đã có từ trước");
             }
-            return left == 0 ? sb.toString() : sb.append(". Còn ").append(left).append(" chưa đẩy được: ").append(why).toString();
+            return left == 0 ? sb.toString() : sb.append(". Còn ").append(left).append(cut ? " chưa đẩy: " : " chưa đẩy được: ").append(why).toString();
         }
     }
 
-    /** True when this very copy went into the round that is set now, in this session. */
+    /** Hears on the EDT how a "Đẩy ngay" goes. */
+    interface Steps {
+        /** This one is on the server. */
+        void there(LoggerExportDialog.Row r, String round);
+
+        /** This one is not; {@code why} says so. */
+        default void not(LoggerExportDialog.Row r, String why) {
+        }
+
+        /** This one is being written now, or, null, the round is read to see which ones arrived. */
+        default void at(int done, LoggerExportDialog.Row r) {
+        }
+
+        default void end(Sum sum) {
+        }
+    }
+
+    /** A "Đẩy ngay" that runs. */
+    static final class Job {
+        private volatile boolean stop;
+
+        /** Ends after the one that is on its way. */
+        void stop() {
+            stop = true;
+        }
+    }
+
+    /** True when this very copy went into the round that is set now. */
     boolean has(LoggerExportDialog.Row r) {
-        return written(index()).exact.contains(ElasticPush.fingerprint(r.service(), r.request(), r.response()));
+        return ui.engine.pushes().has(index(), ElasticPush.fingerprint(r.service(), r.request(), r.response()));
     }
 
     void pushNow(List<LoggerExportDialog.Row> rows) {
         pushNow(rows, false, (r, round) -> { });
     }
 
-    /**
-     * "Đẩy lên server ngay" (the user chose these exchanges): no rules, all into the round that is set now. The same copy is
-     * not written twice unless the user asked for that ({@code again}). {@code there} hears on the EDT of each one that is on
-     * the server; at the end the user is told how it went.
-     */
     void pushNow(List<LoggerExportDialog.Row> rows, boolean again, BiConsumer<LoggerExportDialog.Row, String> there) {
+        push(rows, again, there::accept);
+    }
+
+    /**
+     * "Đẩy lên server ngay" (the user chose these exchanges): no rules, all into the round that is set now; when the user chooses
+     * another round meanwhile it ends. The same copy is not written twice unless the user asked for that ({@code again}). At the end
+     * the user is told how it went.
+     */
+    Job push(List<LoggerExportDialog.Row> rows, boolean again, Steps steps) {
         List<LoggerExportDialog.Row> all = List.copyOf(rows);
         String round = index();
+        Job job = new Job();
         exec.execute(() -> {
-            int done = 0;
-            int already = 0;
-            int inARow = 0;
-            int left = 0;
-            String why = "";
-            for (LoggerExportDialog.Row r : all) {
-                if (exec.isShutdown()) {
-                    return;
-                }
-                if (inARow >= GIVE_UP) {
-                    left++;
-                    continue;
-                }
-                String[] rl = Text.requestLine(r.request());
-                String method = rl == null ? "GET" : rl[0];
-                String pq = rl == null ? "/" : rl[1];
-                if (!again && written(round).exact.contains(ElasticPush.fingerprint(r.service(), r.request(), r.response()))) {
-                    already++;
-                    ui.engine.log("Đẩy ngay: " + method + " " + pq + " đã đẩy rồi, bỏ qua", null);
-                } else if (push(round, r.service(), r.request(), r.response(), r.requestTimeMs() > 0 ? r.requestTimeMs() : System.currentTimeMillis(),
-                        method, pq, "bạn chọn Đẩy ngay")) {
-                    done++;
-                    inARow = 0;
-                } else {
-                    left++;
-                    why = last == null ? "chưa nối với server" : Text.nz(last.error());
-                    inARow = last == null || last.httpStatus() == 401 || last.httpStatus() == 403 ? GIVE_UP : inARow + 1;
-                    continue;
-                }
-                SwingUtilities.invokeLater(() -> Ui.runSafe("Đẩy lên server", () -> there.accept(r, round)));
+            Sum sum = run(all, round, again, steps, job);
+            if (sum != null) {
+                ui.engine.log(sum.say(), null);
+                tell(() -> {
+                    ui.flash(sum.say());
+                    steps.end(sum);
+                });
             }
-            Sum sum = new Sum(round, done, already, left, why);
-            ui.engine.log(sum.say(), null);
-            SwingUtilities.invokeLater(() -> ui.flash(sum.say()));
         });
+        return job;
+    }
+
+    private static void tell(Runnable r) {
+        SwingUtilities.invokeLater(() -> Ui.runSafe("Đẩy lên server", r));
+    }
+
+    /** Null = the extension is being unloaded. */
+    private Sum run(List<LoggerExportDialog.Row> all, String round, boolean again, Steps steps, Job job) {
+        int done = 0, already = 0, bad = 0, at = 0;
+        String why = "", cut = null;
+        Map<LoggerExportDialog.Row, Item> doubt = new LinkedHashMap<>();
+        Map<LoggerExportDialog.Row, Integer> before = new java.util.HashMap<>();
+        Map<String, Integer> wrote = new java.util.HashMap<>();
+        List<LoggerExportDialog.Row> not = new ArrayList<>();
+        for (LoggerExportDialog.Row r : all) {
+            if (exec.isShutdown()) {
+                return null;
+            }
+            cut = job.stop ? "bạn đã dừng" : !round.equals(index()) ? "round đã đổi" : null;
+            if (cut != null) {
+                break;
+            }
+            int n = at++;
+            String[] rl = Text.requestLine(r.request());
+            Item i = new Item(round, r.service(), r.request(), r.response(), r.requestTimeMs() > 0 ? r.requestTimeMs() : System.currentTimeMillis(),
+                    rl == null ? "GET" : rl[0], rl == null ? "/" : rl[1], "bạn chọn Đẩy ngay");
+            if (bad >= GIVE_UP) {
+                not.add(r);
+                continue;
+            }
+            tell(() -> steps.at(n, r));
+            if (!again && ui.engine.pushes().has(round, ElasticPush.fingerprint(r.service(), r.request(), r.response()))) {
+                already++;
+                ui.engine.log("Đẩy ngay: " + i.label() + " đã đẩy rồi, bỏ qua", null);
+                tell(() -> steps.there(r, round));
+                continue;
+            }
+            String address = apiKey(i.method, i.service, i.pq);
+            before.put(r, before(i) < 0 ? -1 : lines(i) + wrote.getOrDefault(address, 0));
+            How h = write(i);
+            if (h == How.IN) {
+                wrote.merge(address, 1, Integer::sum);
+                done++;
+                bad = 0;
+                tell(() -> steps.there(r, round));
+                continue;
+            }
+            why = reason();
+            if (h == How.DOUBT) {
+                doubt.put(r, i);
+                bad++;
+            } else {
+                failed(i);
+                not.add(r);
+                bad = last == null || last.httpStatus() == 401 || last.httpStatus() == 403 ? GIVE_UP : bad + 1;
+            }
+        }
+        List<LoggerExportDialog.Row> rest = all.subList(at, all.size());
+        if (!doubt.isEmpty()) {
+            // the round tells which of them arrived; only the others are written once more
+            tell(() -> steps.at(all.size(), null));
+            pause(arriveMs, null);
+            String unread = round.equals(index()) ? ui.tracking.readNow() : "round đã đổi";
+            for (Map.Entry<LoggerExportDialog.Row, Item> d : doubt.entrySet()) {
+                if (exec.isShutdown()) {
+                    return null;
+                }
+                last = new ElasticPush.Result(false, 0, "Mất kết nối giữa chừng", true);
+                if (again(d.getValue(), before.get(d.getKey()), unread, !job.stop) == How.IN) {
+                    done++;
+                    tell(() -> steps.there(d.getKey(), round));
+                } else {
+                    failed(d.getValue());
+                    why = reason();
+                    not.add(d.getKey());
+                }
+            }
+        }
+        String because = why, cutBy = cut;
+        not.forEach(r -> tell(() -> steps.not(r, because)));
+        rest.forEach(r -> tell(() -> steps.not(r, cutBy)));
+        return new Sum(round, done, already, not.size() + rest.size(), rest.isEmpty() ? why : cut, !rest.isEmpty());
     }
 
     private void remember(String key, String api) {

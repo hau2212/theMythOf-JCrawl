@@ -62,6 +62,16 @@ public interface Bridge {
         return null;
     }
 
+    /** Several rows at once, {@code to} hears of each one that is still there. Blocking, at most one walk through the history. */
+    default void historyRows(java.util.Set<Integer> ids, java.util.function.BiConsumer<Integer, Whole> to) {
+        for (int id : ids) {
+            Whole w = historyRow(id);
+            if (w != null) {
+                to.accept(id, w);
+            }
+        }
+    }
+
     void out(String line);
 
     void err(String line);

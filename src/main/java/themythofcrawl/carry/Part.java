@@ -17,7 +17,9 @@ import themythofcrawl.app.Engine;
 import themythofcrawl.app.GroupCodec;
 import themythofcrawl.app.SameApi;
 import themythofcrawl.core.Hierarchy;
+import themythofcrawl.core.ApiIndex;
 import themythofcrawl.core.Json;
+import themythofcrawl.core.PushMemory;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.Service;
 
@@ -223,7 +225,23 @@ public record Part(List<String> branches, List<String> own, boolean messages, bo
             s.put("hits", text(was, "hits", h -> hits(h, apis)));
         }
         s.put("places", text(was, "places", p -> places(p, apis)));
+        s.remove("compare");                                // hosts and APIs of the rest
+        s.remove("pushed_reads");
+        if (was.get("pushed") != null) {
+            s.put("pushed", PushMemory.only(Json.obj(was, "pushed"), addresses(apis)));
+        }
         return s;
+    }
+
+    /** Every address of these APIs: see {@link CallSeen}. */
+    private static Set<String> addresses(Map<Integer, Map<String, Object>> apis) {
+        Set<String> out = new HashSet<>();
+        apis.values().forEach(a -> {
+            String method = Json.str(a, "method", "GET"), host = ApiIndex.host(Json.bool(a, "secure", true) ? "https" : "http", Json.str(a, "host", ""), (int) Json.num(a, "port", 443));
+            out.add(ApiIndex.exact(method, host, Json.str(a, "path", "/"), Json.str(a, "op", "")));
+            Json.list(a, "calls").forEach(c -> out.add(ApiIndex.exact(method, host, Json.str(Prints.map(c), "path", "/"), Json.str(Prints.map(c), "op", ""))));
+        });
+        return out;
     }
 
     private static boolean here(Object gid, Map<Integer, ?> apis) {

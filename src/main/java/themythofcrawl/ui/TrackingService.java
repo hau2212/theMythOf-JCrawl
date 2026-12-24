@@ -279,53 +279,76 @@ final class TrackingService implements Engine.TrackingGuard {
             return;
         }
         busy = true;
-        timer.execute(() -> {
-            try {
-                TrackingClient.Result r = clients.apply(c).fetch(c, tokens.get());
-                if (!place(c).equals(place())) {
-                    return;                                         // round changed meanwhile
-                }
-                if (!r.ok()) {
-                    status = r.error();
-                    error = true;
-                    ui.engine.log("Server theo dõi: " + r.error() + " (token " + TokenStore.mask(tokens.get()) + ")", null);
-                    fire();
-                    return;
-                }
-                if (interactive && !confirmRound(c, r)) {
-                    status = "Đã hủy: round " + c.round() + " chưa được xác nhận";
-                    error = true;
-                    fire();
-                    return;
-                }
-                // V_13.9: read-only status counts (Todo / Doing / Reviewed...)
-                TrackingClient.Status st = clients.apply(c).status(c, tokens.get());
-                if (!apply(c, r.items(), true)) {
-                    return;
-                }
-                synchronized (this) {
-                    if (!place(c).equals(place())) {
-                        return;
-                    }
-                    fetchedAt = System.currentTimeMillis();
-                    statusCounts = st.ok() ? st.counts() : Map.of();
-                    error = false;
-                    status = "Round " + c.round() + ": " + r.items().size() + " API · lấy lúc " + themythofcrawl.project.ProjectStore.time(fetchedAt)
-                            + (r.rejectedOtherRound() > 0 ? " · đã loại " + r.rejectedOtherRound() + " dòng của round khác" : "");
-                }
-                ActivityLog.add(ActivityLog.Kind.ENGINE, "Server theo dõi: " + status, "");
+        timer.execute(() -> read(c, interactive));
+    }
+
+    /** Reads the round and waits for it. Null = it was read, else why it was not. Not on the EDT. */
+    String readNow() {
+        TrackingConfig c = cfg;
+        if (!c.ready() || !tokens.present()) {
+            return c.ready() ? "Chưa nhập token" : "Chưa cấu hình server / round";
+        }
+        try {
+            return timer.submit(() -> read(c, false)).get(2, TimeUnit.MINUTES);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return "Đang đóng";
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException | java.util.concurrent.RejectedExecutionException e) {
+            return "Chưa đọc được round";
+        }
+    }
+
+    /** On the tracking thread. */
+    private String read(TrackingConfig c, boolean interactive) {
+        busy = true;
+        try {
+            TrackingClient.Result r = clients.apply(c).fetch(c, tokens.get());
+            if (!place(c).equals(place())) {
+                return "Đã đổi round";
+            }
+            if (!r.ok()) {
+                status = r.error();
+                error = true;
+                ui.engine.log("Server theo dõi: " + r.error() + " (token " + TokenStore.mask(tokens.get()) + ")", null);
                 fire();
-            } catch (RuntimeException e) {
-                status = "Lỗi: " + e.getMessage();
+                return r.error();
+            }
+            if (interactive && !confirmRound(c, r)) {
+                status = "Đã hủy: round " + c.round() + " chưa được xác nhận";
                 error = true;
                 fire();
-            } finally {
-                busy = false;
-                if (!place(c).equals(place())) {
-                    fire();
-                }
+                return status;
             }
-        });
+            // V_13.9: read-only status counts (Todo / Doing / Reviewed...)
+            TrackingClient.Status st = clients.apply(c).status(c, tokens.get());
+            if (!apply(c, r.items(), true)) {
+                return "Đã đổi round";
+            }
+            ui.engine.pushes().read(c.round().toLowerCase(java.util.Locale.ROOT));
+            synchronized (this) {
+                if (!place(c).equals(place())) {
+                    return "Đã đổi round";
+                }
+                fetchedAt = System.currentTimeMillis();
+                statusCounts = st.ok() ? st.counts() : Map.of();
+                error = false;
+                status = "Round " + c.round() + ": " + r.items().size() + " API · lấy lúc " + themythofcrawl.project.ProjectStore.time(fetchedAt)
+                        + (r.rejectedOtherRound() > 0 ? " · đã loại " + r.rejectedOtherRound() + " dòng của round khác" : "");
+            }
+            ActivityLog.add(ActivityLog.Kind.ENGINE, "Server theo dõi: " + status, "");
+            fire();
+            return null;
+        } catch (RuntimeException e) {
+            status = "Lỗi: " + e.getMessage();
+            error = true;
+            fire();
+            return status;
+        } finally {
+            busy = false;
+            if (!place(c).equals(place())) {
+                fire();
+            }
+        }
     }
 
     // ------------------------------------------------------------------ V_13.9 status counts, writes, name styles

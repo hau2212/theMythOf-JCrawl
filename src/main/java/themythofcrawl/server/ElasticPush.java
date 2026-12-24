@@ -92,7 +92,11 @@ public final class ElasticPush {
     public record Format(Set<String> fields, boolean timeAsNumber, String timePattern) {
     }
 
-    public record Result(boolean ok, int httpStatus, String error) {
+    /** {@code unsure}: the document may have been written all the same (the connection broke, or something on the way gave up). */
+    public record Result(boolean ok, int httpStatus, String error, boolean unsure) {
+        public Result(boolean ok, int httpStatus, String error) {
+            this(ok, httpStatus, error, false);
+        }
     }
 
     private final Transport transport;
@@ -314,10 +318,21 @@ public final class ElasticPush {
             if (p.status() == 401 || p.status() == 403) {
                 return new Result(false, p.status(), "Elastic từ chối đăng nhập (HTTP " + p.status() + ")");
             }
-            return new Result(false, p.status(), "Elastic trả HTTP " + p.status());
+            return new Result(false, p.status(), "Elastic trả HTTP " + p.status(), p.status() >= 500);
         } catch (IOException | RuntimeException e) {
-            return new Result(false, 0, "Không kết nối được Elastic: " + Text.nz(e.getMessage()));
+            return new Result(false, 0, "Không kết nối được Elastic: " + Text.nz(e.getMessage()), !neverLeft(e));
         }
+    }
+
+    /** There was no connection to send it over. */
+    private static boolean neverLeft(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof java.net.ConnectException || t instanceof java.net.http.HttpConnectTimeoutException || t instanceof java.net.UnknownHostException
+                    || t instanceof java.net.NoRouteToHostException || t instanceof java.nio.channels.UnresolvedAddressException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Content fingerprint of an exchange: the very same request + response is never pushed twice. */

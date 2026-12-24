@@ -105,7 +105,8 @@ public class V1614LinesTest {
             Set<String> mine = new TreeSet<>();
             g.calls().stream().map(CallSeen::id).forEach(mine::add);
             assertTrue(mine.contains(SameApi.exact(g)), when + ": dòng thiếu chính request của nó " + g.path());
-            assertNull(have.put(g.bookKey(), mine), when + ": hai dòng cho một API " + g.bookKey());
+            assertNull(have.put(g.bookKey(), mine), when + ": hai dòng cho một API " + g.bookKey() + " "
+                    + e.copiesOf(g.bookKey()).stream().map(c -> "#" + c.gid() + " " + c.branch() + " " + c.path()).toList());
             assertEquals(0, g.foldedInto(), when);
             assertEquals(1, g.dupNo(), when);
             assertTrue(e.isOrigin(g), when + ": " + g.bookKey());
@@ -113,7 +114,9 @@ public class V1614LinesTest {
         Map<String, Set<String>> more = new TreeMap<>(want), less = new TreeMap<>(have);
         more.entrySet().removeAll(have.entrySet());
         less.entrySet().removeAll(want.entrySet());
-        assertTrue(more.isEmpty() && less.isEmpty(), when + ": phải có " + more + ", đang có " + less);
+        more.forEach((k, v) -> v.removeAll(have.getOrDefault(k, Set.of())));
+        less.forEach((k, v) -> v.removeAll(want.getOrDefault(k, Set.of())));
+        assertTrue(more.isEmpty() && less.isEmpty(), when + ": thiếu " + more + ", thừa " + less);
         for (ApiGroup g : e.hiddenGroups()) {
             ApiGroup o = e.sameApi().lineOf(g);
             assertNotSame(g, o, when);

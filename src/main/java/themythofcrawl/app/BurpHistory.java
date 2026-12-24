@@ -78,7 +78,7 @@ public final class BurpHistory {
     }
 
     /** {@code address}: see {@link ApiIndex#exact}. */
-    private record Row(Call call, String address, SameApi.Place place) {
+    record Row(Call call, String address, SameApi.Place place) {
     }
 
     /** A call to an address that was not captured, and how many of its replies were looked at. */
@@ -102,6 +102,9 @@ public final class BurpHistory {
     /** The same for the others: address -> call, and the values in its path that a reply showed as data. */
     private volatile Map<String, ApiMatch.Call> uncaptured = Map.of();
     private volatile Set<String> shown = Set.of();
+    /** Hosts whose replies are looked at although nothing of them was captured, by {@link Service#hostLabel}. */
+    private volatile Set<String> hosts = Set.of();
+    private volatile int turn;
 
     private volatile Map<String, Integer> times = Map.of();
     private volatile State state = State.WAITING;
@@ -164,6 +167,39 @@ public final class BurpHistory {
         if (System.currentTimeMillis() >= nextAt) {
             look();
         }
+    }
+
+    /**
+     * V_16.16: on these hosts the history is compared as a whole, so what the site answered there is looked at too: it tells which
+     * addresses are one API. The next look reads what is missing.
+     */
+    public void compares(Collection<String> labels) {
+        Set<String> now = new HashSet<>();
+        labels.forEach(h -> now.add(h.toLowerCase(Locale.ROOT)));
+        if (!hosts.containsAll(now)) {
+            nextAt = 0;
+        }
+        hosts = Set.copyOf(now);
+    }
+
+    /** Goes up when the rows, or the API of one of them, are others. */
+    int turn() {
+        return turn;
+    }
+
+    List<Row> rows() {
+        synchronized (rows) {
+            return new ArrayList<>(rows.values());
+        }
+    }
+
+    /** Calls that were not captured, with what the site answered, by address; and the values replies showed. */
+    Map<String, ApiMatch.Call> uncaptured() {
+        return uncaptured;
+    }
+
+    Set<String> shownValues() {
+        return shown;
     }
 
     /** Everything again, now. */
@@ -263,6 +299,7 @@ public final class BurpHistory {
                 }
                 times = Map.of();
                 total = 0;
+                turn++;
                 return;
             }
             changed = arrange(all, there, fresh) || state != State.READY;
@@ -292,7 +329,7 @@ public final class BurpHistory {
             return false;
         }
         String host = ApiIndex.host(c.service.protocol(), c.service.host(), c.service.port());
-        return same.index().knows(host) && !same.index().has(host, address);
+        return (same.index().knows(host) || hosts.contains(c.service.hostLabel().toLowerCase(Locale.ROOT))) && !same.index().has(host, address);
     }
 
     private void look(Bridge.Past p, Row r) {
@@ -359,7 +396,8 @@ public final class BurpHistory {
                 more.put(id, l.call);
             }
         });
-        places.putAll(same.places(ask.values(), more, said));
+        SameApi.Wide wide = ask.isEmpty() ? null : same.wide(more.values(), said);
+        ask.forEach((id, a) -> places.put(id, wide.place(a)));
         next.replaceAll((id, r) -> new Row(r.call, r.address, places.get(r.address)));
         Set<String> values = new HashSet<>();
         more.values().forEach(c -> ApiMatch.segments(c.path()).stream().filter(said::contains).forEach(values::add));
@@ -375,6 +413,7 @@ public final class BurpHistory {
         stamp = now;
         times = Map.copyOf(n);
         total = next.size();
+        turn++;
         return true;
     }
 
@@ -506,14 +545,18 @@ public final class BurpHistory {
         if (l.shown != null) {
             return l.shown;
         }
-        Bridge.Whole w = e.bridge.historyRow(l.call.id);
-        if (w == null || w.request() == null || w.response() == null || l.call.held) {
+        return exchange(l.call, e.bridge.historyRow(l.call.id));
+    }
+
+    /** What the site answered to this row, null = it never did, or the row is gone. */
+    static Exchange exchange(Call c, Bridge.Whole w) {
+        if (w == null || w.request() == null || w.response() == null || c.held) {
             return null;
         }
         byte[] resp = HttpBytes.header(w.response(), RELAYED) == null ? w.response() : HttpBytes.withoutHeader(w.response(), RELAYED);
         String[] rl = Text.requestLine(w.request());
         Integer st = HttpBytes.statusCode(resp);
-        return new Exchange(w.service(), rl == null ? l.call.method : rl[0], rl == null ? l.call.path : rl[1], Blob.of(w.request()), Blob.of(resp), st,
+        return new Exchange(w.service(), rl == null ? c.method : rl[0], rl == null ? c.path : rl[1], Blob.of(w.request()), Blob.of(resp), st,
                 HttpBytes.bodyLength(resp), w.timeMs(), null);
     }
 
@@ -607,7 +650,7 @@ public final class BurpHistory {
         Service s = l.call.service;
         ApiGroup[] out = new ApiGroup[1];
         e.betweenCaptures(() -> out[0] = e.process(new Engine.Message(s, req, x == null ? null : Blob.bytesOf(x.response()),
-                s.protocol() + "://" + s.hostLabel() + l.call.path), SOURCE, false, branchId));
+                s.protocol() + "://" + s.hostLabel() + l.call.path), SOURCE, false, branchId, l.call.timeMs, false));
         nextAt = 0;
         return out[0];
     }

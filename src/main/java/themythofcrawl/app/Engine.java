@@ -196,6 +196,8 @@ public final class Engine {
     private final SameApi same = new SameApi(this);
     private final ApiNumbers numbers = new ApiNumbers(this);
     private final PlaceMoves moves = new PlaceMoves(this);
+    private final themythofcrawl.core.Decisions decisions = new themythofcrawl.core.Decisions(this::keepState);
+    private final themythofcrawl.core.PushMemory pushes = new themythofcrawl.core.PushMemory(this::keepState);
     boolean stateDirty;
     volatile boolean closed;
 
@@ -1760,6 +1762,26 @@ public final class Engine {
 
     // =================================================================== capture
     /** V_16.14: which captures are the same API. */
+    /** V_16.16: what the user decided on "Đối chiếu". */
+    public themythofcrawl.core.Decisions decisions() {
+        return decisions;
+    }
+
+    /** V_16.16: what was written to the tracking server. */
+    public themythofcrawl.core.PushMemory pushes() {
+        return pushes;
+    }
+
+    private static void put(Map<String, Object> m, String key, Object v) {
+        if (v != null) {
+            m.put(key, v);
+        }
+    }
+
+    private synchronized void keepState() {
+        stateDirty = true;
+    }
+
     public SameApi sameApi() {
         return same;
     }
@@ -2220,6 +2242,15 @@ public final class Engine {
 
     /** The capture pipeline (capture thread). Returns the new API, or null when skipped. */
     public ApiGroup process(Message m, String source, boolean applyFilters, Integer branchId) {
+        return process(m, source, applyFilters, branchId, 0, false);
+    }
+
+    /**
+     * {@code calledAt}: 0 = now. A call of the past ({@link Adopt}) says nothing about what happens now, and nothing is sent or opened
+     * for it. {@code once}: when its API turns out to have a line, the call goes to that line.
+     */
+    ApiGroup process(Message m, String source, boolean applyFilters, Integer branchId, long calledAt, boolean once) {
+        boolean past = Adopt.past(source);
         Config c = config;
         String[] rl = Text.requestLine(m.request());
         if (rl == null) {
@@ -2255,6 +2286,17 @@ public final class Engine {
         };
         String key = null;
         String pkey = reason == null ? arrival.key() : null;
+        ApiGroup waiting = reason != null ? null : once ? Adopt.shown(copiesOf(pkey)) : past || m.response() == null ? null : Adopt.waiting(copiesOf(pkey));
+        if (waiting != null) {
+            same.keep(waiting, arrival.seen(), m.request(), m.response());
+            waiting.addSeenBy(crawlRole);
+            book.seen(pkey, standing, true);
+            hit.accept(HitLog.Result.DUP, new Object[] {waiting.gid(), ""});
+            log((once ? "Đã có " + Text.apiLabel(waiting.gid()) + ", ghi thêm lần gọi: " : "Đã có request cho " + Text.apiLabel(waiting.gid())
+                    + ", dòng tạo từ server: ") + method + " " + Text.shortPath(path, 60), waiting.gid());
+            changes.structure();
+            return null;
+        }
         if (applyFilters) {
             if (reason != null) {
                 skip(reason);
@@ -2324,11 +2366,11 @@ public final class Engine {
         }
 
         // RefreshDetector: ghi nhận các Action API (POST/PUT/PATCH/DELETE) trong cửa sổ 6 giây
-        long nowMs = System.currentTimeMillis();
-        if (ActionEngine.isActionMethod(method)) {
+        long nowMs = calledAt > 0 ? calledAt : System.currentTimeMillis();
+        if (!past && ActionEngine.isActionMethod(method)) {
             recordRecentAction(nowMs, method, path);
         }
-        RecentAction recentAct = "GET".equalsIgnoreCase(method) ? findRecentAction(path, nowMs) : null;
+        RecentAction recentAct = !past && "GET".equalsIgnoreCase(method) ? findRecentAction(path, nowMs) : null;
 
         // Placement: a deleted API that comes back returns to its remembered place ('giữ chỗ'); a duplicate
         // met at a new place asks whether to keep it there; new APIs wait (grey) for a confirmation.
@@ -2371,8 +2413,9 @@ public final class Engine {
         int gid = saver.newGid();
         Blob req = storage.put(gid, GroupCodec.ORIG_REQ, m.request());
         Blob resp = m.response() != null ? storage.put(gid, GroupCodec.ORIG_RESP, m.response()) : null;
-        ApiGroup g = new ApiGroup(gid, svc, method, path, url, source, feat.id(), feat.name(), req, resp, Clock.hms(),
+        ApiGroup g = new ApiGroup(gid, svc, method, path, url, source, feat.id(), feat.name(), req, resp, Clock.hms(nowMs),
                 nowMs);
+        g.setBare(Adopt.FROM_SERVER.equals(source));
         g.setCapturedAtBranch(standing);
         g.addMachine(machine);
         g.addSeenBy(crawlRole);
@@ -2446,7 +2489,7 @@ public final class Engine {
             synchronized (this) {
                 seenGid.put(key, gid);
             }
-        } else if (c.dedup && ("Manual".equals(source) || BurpHistory.SOURCE.equals(source))) {
+        } else if (c.dedup && ("Manual".equals(source) || past)) {
             // V_16.15: added by hand, and known from now on: the browser asking for it again is no new API
             String k = c.dedupPerBranch ? "F" + feat.id() + "|" + pkey : pkey;
             synchronized (this) {
@@ -2515,10 +2558,10 @@ public final class Engine {
         }
         log("Bắt từ " + source + " [" + crawlRole + "]: " + method + " " + url + ", còn 1 API gốc + " + g.results().size()
                 + " role" + note, gid);
-        if (!autoHideRefresh && c.autoRepeater) {
+        if (!autoHideRefresh && c.autoRepeater && !past) {
             toRepeater(g, defaultTargets(g, false), false);
         }
-        if (!autoHideRefresh && c.autoSend && !g.heldAtProxy() && !BurpHistory.SOURCE.equals(source)) {
+        if (!autoHideRefresh && c.autoSend && !g.heldAtProxy() && !past) {
             List<RoleResult> t = new ArrayList<>(g.results());
             if (c.autoSendOriginal) {
                 t.add(0, g.origResult());
@@ -3296,7 +3339,7 @@ public final class Engine {
     }
 
     /** V_16.16: said when an API is to be sent whose request stayed on the other computer. */
-    public static final String NO_REQUEST = "Chưa có request ở máy này (gói nhẹ). Mở lại trang có API này để JCrawl bắt lại.";
+    public static final String NO_REQUEST = "Chưa có request ở máy này. Mở trang có API này trên trình duyệt để JCrawl bắt.";
 
     private boolean nothingToSend(ApiGroup g) {
         if (g != null && g.bare()) {
@@ -4767,6 +4810,9 @@ public final class Engine {
         m.put("recent_dest", new ArrayList<>(recentDest));
         m.put("seen", new ArrayList<>(seenKeys));
         same.write(m);
+        put(m, "compare", decisions.toMap());
+        put(m, "pushed", pushes.toMap());
+        put(m, "pushed_reads", pushes.readsToMap());
         Map<String, Object> sg = new LinkedHashMap<>(seenGid);
         m.put("seen_gid", sg);
         List<Object> rules = new ArrayList<>();
@@ -4978,6 +5024,8 @@ public final class Engine {
             Audit.recalc(g);
         }
         same.open(m, loaded, fresh);
+        decisions.open(Json.obj(m, "compare"));
+        pushes.open(Json.obj(m, "pushed"), Json.obj(m, "pushed_reads"));
         if (same.old()) {
             regroup();
         }

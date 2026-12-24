@@ -1185,7 +1185,7 @@ public final class ApiMatch {
     }
 
     /** Nothing but the root of the API (and a session) in front: the names of the modules live here. */
-    private static boolean base(String prefix) {
+    public static boolean base(String prefix) {
         for (String s : prefix.isEmpty() ? new String[0] : prefix.substring(1).split("/", -1)) {
             Kind k = kind(decode(s));
             if (!variable(s) && k != Kind.VERSION && k != Kind.RANDOM && k != Kind.MAYBE_RANDOM && !plain(s).matches("api|apis|rest|gateway|svc|service")) {

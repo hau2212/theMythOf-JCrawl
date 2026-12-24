@@ -108,12 +108,23 @@ final class MontoyaBridge implements Bridge {
     @Override
     public Whole historyRow(int id) {
         for (ProxyHttpRequestResponse rr : api.proxy().history(x -> x.id() == id)) {
-            HttpRequest q = rr.finalRequest() != null ? rr.finalRequest() : rr.request();
-            HttpService s = rr.httpService();
-            return new Whole(new Service(s.host(), s.port(), s.secure()), q.toByteArray().getBytes(),
-                    rr.hasResponse() ? rr.response().toByteArray().getBytes() : null, millis(rr));
+            return whole(rr);
         }
         return null;
+    }
+
+    @Override
+    public void historyRows(java.util.Set<Integer> ids, java.util.function.BiConsumer<Integer, Whole> to) {
+        for (ProxyHttpRequestResponse rr : api.proxy().history(x -> ids.contains(x.id()))) {
+            to.accept(rr.id(), whole(rr));
+        }
+    }
+
+    private static Whole whole(ProxyHttpRequestResponse rr) {
+        HttpRequest q = rr.finalRequest() != null ? rr.finalRequest() : rr.request();
+        HttpService s = rr.httpService();
+        return new Whole(new Service(s.host(), s.port(), s.secure()), q.toByteArray().getBytes(),
+                rr.hasResponse() ? rr.response().toByteArray().getBytes() : null, millis(rr));
     }
 
     @Override
