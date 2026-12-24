@@ -29,7 +29,6 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
-import javax.swing.JSplitPane;
 import javax.swing.KeyStroke;
 import javax.swing.Timer;
 
@@ -107,7 +106,7 @@ final class ListPage {
     final BarButton loadFirst = new BarButton("Nạp file chuẩn...").look(BarButton.Look.SOLID, t -> t.accent).glyph((c, s) -> Icons.upload(c, s));
     final ListTable table;
     final ListSide pane;
-    private final JSplitPane split;
+    private final SideSplit split;
     private final CardLayout cards = new CardLayout();
     private final JPanel middle = new JPanel(cards);
     final EmptyState empty = new EmptyState(t -> Icons.document(t.muted, 28), " ", " ");
@@ -119,7 +118,7 @@ final class ListPage {
     private final Deque<Step> steps = new ArrayDeque<>();
     ApiList.Ask ask = ApiList.Ask.START;
     private ListFacts facts;
-    private boolean loading, again, stale = true, sideOn;
+    private boolean loading, again, stale = true;
     /** The row to show when the project is read. */
     private String wanted;
     /** Why it could not be read, null = it was. */
@@ -142,7 +141,6 @@ final class ListPage {
             c.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
             chips.put(id, c);
         }
-        sideOn = !"off".equals(ui.uiPrefs.get(KEY + "side"));
         bars();
         stripBox = framed(strip, t -> t.accent.fill());
         JPanel north = new JPanel(new BorderLayout());
@@ -162,9 +160,8 @@ final class ListPage {
         middle.add(table.pane, "table");
         middle.add(box, "empty");
         middle.setMinimumSize(new Dimension(Theme.current().scaled(300), 0));
-        split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, middle, pane.panel);
-        splitter();
-        panel.add(split, BorderLayout.CENTER);
+        split = new SideSplit(ui.uiPrefs, KEY, middle, pane.panel);
+        panel.add(split.split, BorderLayout.CENTER);
         var in = panel.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
         in.put(KeyStroke.getKeyStroke("ctrl Z"), "list.undo");
         panel.getActionMap().put("list.undo", new javax.swing.AbstractAction() {
@@ -185,7 +182,7 @@ final class ListPage {
             }
         });
         ui.project.addListener(this::changed);
-        side();
+        openSide(split.on());
         controls();
         blank();
     }
@@ -245,7 +242,7 @@ final class ListPage {
         columns.setToolTipText("Chọn cột nào hiện, đổi thứ tự cột");
         columns.addActionListener(Ui.safe(e -> ListColumnsDialog.open(this)));
         side.setToolTipText("Mở hoặc đóng khung chi tiết của dòng đang chọn");
-        side.addActionListener(Ui.safe(e -> openSide(!sideOn)));
+        side.addActionListener(Ui.safe(e -> openSide(!split.on())));
         bar.left(views, view, search);
         chips.values().forEach(bar::left);
         bar.left(extra).right(more, group, columns, side);
@@ -268,56 +265,10 @@ final class ListPage {
         return new Component[] {help, fileSays, undo, actions, load, export};
     }
 
-    private void splitter() {
-        split.setResizeWeight(1);
-        split.setBorder(BorderFactory.createEmptyBorder());
-        split.addComponentListener(new java.awt.event.ComponentAdapter() {
-            @Override
-            public void componentResized(java.awt.event.ComponentEvent e) {
-                divide();
-            }
-        });
-        pane.panel.addComponentListener(new java.awt.event.ComponentAdapter() {
-            /** Only a width the user dragged to is kept: a click on the divider makes it the pressed one. */
-            @Override
-            public void componentResized(java.awt.event.ComponentEvent e) {
-                int w = pane.panel.getWidth();
-                if (sideOn && w > 0 && split.getWidth() == divided && w != given) {
-                    given = w;
-                    ui.uiPrefs.set(KEY + "side.w", String.valueOf(Math.round(w / Theme.current().scale)));
-                }
-            }
-        });
-    }
-
-    private int divided, given;
-
-    private void divide() {
-        int w = split.getWidth();
-        if (w <= 0 || !sideOn) {
-            return;
-        }
-        Theme t = Theme.current();
-        Integer own = number(ui.uiPrefs.get(KEY + "side.w"));
-        given = Math.max(t.scaled(240), Math.min(t.scaled(own == null ? 352 : own), w * (own == null ? 32 : 60) / 100));
-        split.setDividerLocation(w - split.getDividerSize() - given);
-        divided = w;
-    }
-
     void openSide(boolean on) {
-        sideOn = on;
-        ui.uiPrefs.set(KEY + "side", on ? "on" : "off");
-        side();
-    }
-
-    private void side() {
-        boolean on = sideOn;
         pane.save();
-        pane.panel.setVisible(on);
-        split.setDividerSize(on ? 6 : 0);
+        split.open(on);
         side.look(on ? BarButton.Look.TINT : BarButton.Look.PLAIN, t -> t.accent);
-        divide();
-        split.revalidate();
         picked();
     }
 
@@ -568,7 +519,7 @@ final class ListPage {
     }
 
     private void picked() {
-        if (table == null || !sideOn) {
+        if (table == null || !split.on()) {
             return;
         }
         pane.show(table.picked(), facts, facts != null && ui.project.canManage());

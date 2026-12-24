@@ -6,12 +6,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import themythofcrawl.server.WriteLog;
 
 /** V_16.13: V2 not read, not written; V3 a write and an undo stay in their round; V4 nothing of the old round is left. */
 class V1613ServerWriteTest {
@@ -31,18 +30,18 @@ class V1613ServerWriteTest {
             String at = s.ui.tracking.place();
             for (int code : new int[] {500, 403, 302}) {
                 s.single = code;
-                String err = s.write(at, "a1", "name", "Home", null);
+                String err = s.write(at, "a1", "name", "Home");
                 assertTrue(err.startsWith("Chưa ghi gì") && err.contains("HTTP " + code), err);
             }
             s.single = 200;
             s.down = true;
-            assertTrue(s.write(at, "a1", "name", "Home", null).contains("không kết nối được"));
+            assertTrue(s.write(at, "a1", "name", "Home").contains("không kết nối được"));
             s.down = false;
             s.line("a1").put("name", "người khác vừa đặt");
-            assertTrue(s.write(at, "a1", "name", "Home", null).contains("vừa bị đổi"));
+            assertTrue(s.write(at, "a1", "name", "Home").contains("vừa sửa"));
             assertEquals(0, s.writes());
             assertEquals("người khác vừa đặt", s.line("a1").get("name"));
-            assertTrue(s.ui.tracking.undos().isEmpty());
+            assertNull(s.ui.tracking.writes.log().last(at), "nothing to take back");
         }
     }
 
@@ -52,12 +51,12 @@ class V1613ServerWriteTest {
             s.fetch();
             for (int code : new int[] {404, 405, 501}) {
                 s.single = code;
-                assertNull(s.write(s.ui.tracking.place(), "a" + (code == 404 ? 1 : code == 405 ? 2 : 3), "name", "Home " + code, null));
+                assertNull(s.write(s.ui.tracking.place(), "a" + (code == 404 ? 1 : code == 405 ? 2 : 3), "name", "Home " + code));
             }
             assertEquals(3, s.writes());
             assertEquals("Home 405", s.line("a2").get("name"));
             s.rounds.get("100").removeIf(m -> "a4".equals(m.get("id")));
-            assertTrue(s.write(s.ui.tracking.place(), "a4", "name", "x", null).contains("không còn trên server"));
+            assertTrue(s.write(s.ui.tracking.place(), "a4", "name", "x").contains("không còn trên server"));
             assertEquals(3, s.writes());
         }
     }
@@ -78,15 +77,12 @@ class V1613ServerWriteTest {
                     }
                 }
             };
-            AtomicReference<ServerEditor.Batch> end = new AtomicReference<>();
-            CountDownLatch l = new CountDownLatch(1);
-            FakeTracking.edt(() -> ServerEditor.writeAll(s.ui, s.ui.tracking.place(), s.ui.tracking.items(),
-                    List.of("n1", "n2", "n3", "n4", "n5", "n6"), (ui, b) -> {
-                        end.set(b);
-                        l.countDown();
-                    }));
-            assertTrue(l.await(20, TimeUnit.SECONDS));
-            assertEquals(new ServerEditor.Batch(6, 2, 4, List.of()), end.get());
+            List<WriteLog.Want> six = s.ui.tracking.items().stream().map(i -> WriteLog.Want.of(i, Map.of("name", "n" + i.id()))).toList();
+            ServerWrites.Outcome end = s.start(s.ui.tracking.place(), six, "");
+            assertTrue(end.why().startsWith(TrackingService.MOVED), end.why());
+            assertEquals(6, end.batch().lines().size());
+            assertEquals(2, end.batch().there());
+            assertEquals(4, end.batch().rest().size(), "they can still be written, on their own round");
             assertEquals(2, s.writes());
             assertTrue(s.calls.stream().noneMatch(c -> c.startsWith("PATCH 200")), "nothing went to the other round");
             assertTrue(s.rounds.get("200").stream().allMatch(m -> "".equals(m.get("name"))));
@@ -98,39 +94,31 @@ class V1613ServerWriteTest {
         try (FakeTracking s = server().open(dir, "100")) {
             s.fetch();
             String at = s.ui.tracking.place();
-            assertNull(s.write(at, "a1", "name", "một", null));
-            assertNull(s.write(at, "a1", "name", "hai", null));
-            assertNull(s.write(at, "a2", "note", "ghi chú", null));
+            assertNull(s.write(at, "a1", "name", "một"));
+            assertNull(s.write(at, "a1", "name", "hai"));
+            assertNull(s.write(at, "a2", "note", "ghi chú"));
             FakeTracking.edt(() -> s.ui.tracking.setConfig(FakeTracking.cfg("200")));
             s.settle();
             s.fetch();
-            TrackingService.Undo last = s.ui.tracking.undos().get(0);
-            assertEquals("100", last.round());
-            assertTrue(undo(s, last).startsWith(TrackingService.MOVED));
+            assertNull(s.ui.tracking.writes.log().last(s.ui.tracking.place()), "this round has nothing to take back");
+            assertTrue(FakeTracking.why(s.start(at, List.of(new WriteLog.Want("a2", "GET", "h", "/", Map.of("note", "ghi chú"), Map.of("note", ""))), "")).startsWith(TrackingService.MOVED));
             assertEquals(3, s.writes());
 
             FakeTracking.edt(() -> s.ui.tracking.setConfig(FakeTracking.cfg("100")));
             s.settle();
             s.fetch();
-            assertNull(undo(s, s.ui.tracking.undos().get(0)));
+            assertNull(undo(s));
             assertEquals("", s.line("a2").get("note"));
-            assertNull(undo(s, s.ui.tracking.undos().get(0)), "the one before can be undone too");
+            assertNull(undo(s), "the one before can be undone too");
             assertEquals("một", s.line("a1").get("name"));
-            assertNull(undo(s, s.ui.tracking.undos().get(0)));
+            assertNull(undo(s));
             assertEquals("", s.line("a1").get("name"));
-            assertTrue(s.ui.tracking.undos().isEmpty());
+            assertNull(s.ui.tracking.writes.log().last(at));
         }
     }
 
-    private static String undo(FakeTracking s, TrackingService.Undo u) throws Exception {
-        AtomicReference<String> err = new AtomicReference<>();
-        CountDownLatch l = new CountDownLatch(1);
-        FakeTracking.edt(() -> s.ui.tracking.write(u.place(), u.item(), u.before(), u, e -> {
-            err.set(e);
-            l.countDown();
-        }));
-        assertTrue(l.await(10, TimeUnit.SECONDS));
-        return err.get();
+    private static String undo(FakeTracking s) throws Exception {
+        return FakeTracking.why(s.undo(s.ui.tracking.writes.log().last(s.ui.tracking.place())));
     }
 
     @Test
@@ -139,11 +127,11 @@ class V1613ServerWriteTest {
             s.fetch();
             String at = s.ui.tracking.place();
             for (String f : new String[] {"status", "url", "vulnerable", "round"}) {
-                assertNotNull(s.write(at, "a1", f, "x", null), f);
+                assertNotNull(s.write(at, "a1", f, "x"), f);
             }
             assertEquals(0, s.writes());
             for (String f : new String[] {"name", "note", "owner"}) {
-                assertNull(s.write(at, "a1", f, "x", null), f);
+                assertNull(s.write(at, "a1", f, "x"), f);
             }
             assertTrue(s.calls.stream().allMatch(c -> c.startsWith("GET ") || c.startsWith("PATCH ")));
         }
@@ -188,7 +176,7 @@ class V1613ServerWriteTest {
     void theTokenIsInNoFile(@TempDir Path dir) throws Exception {
         try (FakeTracking s = server().open(dir, "100")) {
             s.fetch();
-            assertNull(s.write(s.ui.tracking.place(), "a1", "name", "x", null));
+            assertNull(s.write(s.ui.tracking.place(), "a1", "name", "x"));
             s.line("a2").put("note", "y");
             s.fetch();
             s.engine.flush();

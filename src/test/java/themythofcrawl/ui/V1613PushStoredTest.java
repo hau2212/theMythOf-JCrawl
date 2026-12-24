@@ -157,7 +157,8 @@ class V1613PushStoredTest {
         MainPanel ui = ref[0];
         try {
             List<List<ApiGroup>> missing = new ArrayList<>();
-            SwingUtilities.invokeAndWait(() -> missing.add(ui.server.missing()));
+            SwingUtilities.invokeAndWait(() -> missing.add(ui.tracking.result().groups().values().stream()
+                    .filter(g -> g.state() == themythofcrawl.server.Reconcile.State.MISSING).map(g -> e.group(g.gid())).toList()));
             assertEquals(List.of(lost.gid()), missing.get(0).stream().map(ApiGroup::gid).toList(), "only what the round lacks");
             assertFalse(missing.get(0).contains(there));
             List<LoggerExportDialog.Row> rows = LoggerExportDialog.fromGroups(missing.get(0));

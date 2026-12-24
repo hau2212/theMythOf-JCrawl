@@ -83,12 +83,9 @@ final class Inbox {
                 t -> Icons.role(t.danger.text(), 16), () -> ui.roles.expiredEnabledRoles().size(), "Mở Vai trò", () -> ui.roles.openExpired()).opensPage());
         kinds.add(new Kind("Đối chiếu", "API chỉ có trong Burp history, chưa lên server, hoặc chỉ có trên server. Mở trang để quyết định",
                 t -> Icons.globe(t.warning.text(), 16), () -> ui.compare.todo(), "Mở Đối chiếu", () -> ui.selectTab(ui.comparePage.panel)).onlyInfo().opensPage());
-        kinds.add(new Kind("Server: chưa đặt tên", "Item trên server có name trống",
+        kinds.add(new Kind("Server: chưa đặt tên", "Dòng trên server chưa có tên, extension đã biết API đó ở nhánh nào",
                 t -> Icons.edit(t.info.text(), 16), this::unnamed, "Đặt tên",
-                () -> {
-                    ui.selectTab(ui.server.panel);
-                    ui.server.showSub(1);
-                }).onlyInfo().opensPage());
+                () -> ui.server.show(ServerPage.Tab.TODO, ServerFacts.Kind.NAME)).onlyInfo().opensPage());
         kinds.add(new Kind("Lỗi đang mở", "API đã đánh dấu lỗi, chưa sửa / chưa đóng",
                 t -> Icons.error(t.danger.text(), 16), this::openBugs, "Mở Lỗi", () -> ui.selectTab(ui.bugs.panel)).opensPage());
 
@@ -166,13 +163,7 @@ final class Inbox {
     }
 
     private int unnamed() {
-        int n = 0;
-        for (themythofcrawl.server.ServerItem i : ui.tracking.items()) {
-            if (i.nameEmpty()) {
-                n++;
-            }
-        }
-        return n;
+        return ServerFacts.unnamed(ui.tracking.result());
     }
 
     private int openBugs() {

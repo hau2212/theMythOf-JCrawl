@@ -140,8 +140,8 @@ public final class RoundStore {
 
     /** What changed between two fetches. */
     public enum ChangeKind {
-        NEW("API mới"), NAME("Đổi vị trí (name)"), STATUS("Đổi trạng thái"), VULN("Đánh dấu vulnerable"), MORE("Gửi thêm lần"),
-        GONE("Không còn trên server"), NOTE("Đổi ghi chú"), OWNER("Đổi người phụ trách"), UNVULN("Bỏ đánh dấu vulnerable");
+        NEW("API mới"), NAME("Đổi tên"), STATUS("Đổi tiến độ"), VULN("Đánh dấu có lỗ hổng"), MORE("Gửi thêm lần"),
+        GONE("Không còn trên server"), NOTE("Đổi ghi chú"), OWNER("Đổi người làm"), UNVULN("Bỏ đánh dấu lỗ hổng");
 
         public final String label;
 
@@ -154,9 +154,9 @@ public final class RoundStore {
      * V_16.13 (V6): {@code foundMs} is when JCrawl saw it, {@code seen} whether the user has looked at it since.
      */
     public record Change(ChangeKind kind, ServerItem item, String before, String after, long foundMs, boolean seen) {
-        /** Who did it, as far as the server tells: who pushed a new line, else who changed the line last. */
+        /** Who did it, as far as the server tells: who pushed the line, or who changed it last. "" = it does not tell. */
         public String by() {
-            return kind == ChangeKind.GONE ? "" : kind == ChangeKind.NEW || Text.blank(item.updatedBy()) ? item.user() : item.updatedBy();
+            return kind == ChangeKind.GONE ? "" : kind == ChangeKind.NEW || kind == ChangeKind.MORE ? Text.nz(item.user()) : Text.nz(item.updatedBy());
         }
 
         /** When, in the server's words; "" when it does not tell. */

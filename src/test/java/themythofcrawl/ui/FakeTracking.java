@@ -15,8 +15,10 @@ import themythofcrawl.app.Engine;
 import themythofcrawl.app.Prefs;
 import themythofcrawl.V1613KeepOkTest;
 import themythofcrawl.core.Json;
+import themythofcrawl.server.ServerItem;
 import themythofcrawl.server.TrackingClient;
 import themythofcrawl.server.TrackingConfig;
+import themythofcrawl.server.WriteLog;
 import themythofcrawl.store.Workspaces;
 
 /** A tracking server in memory (two rounds, made-up data) and a panel that talks to it. Every call is written down. */
@@ -45,8 +47,13 @@ final class FakeTracking implements AutoCloseable {
         return rounds.values().stream().flatMap(List::stream).filter(m -> id.equals(m.get("id"))).findFirst().orElseThrow();
     }
 
+    /** Lines of a page, 0 = the whole round at once. */
+    volatile int page;
+    /** Answers to a write that never arrive: the line is changed, the caller is told the network is gone. */
+    volatile boolean deaf;
+
     TrackingClient client() {
-        return new TrackingClient((url, hn, hv) -> answer("GET", url, null), (url, hn, hv, body) -> answer("PATCH", url, body));
+        return new TrackingClient((url, hn, hv) -> answer("GET", url, null), (url, hn, hv, body) -> answer("PATCH", url, body)).gaps(1, 1, 1);
     }
 
     @SuppressWarnings("unchecked")
@@ -62,6 +69,17 @@ final class FakeTracking implements AutoCloseable {
         if (p[1].equals("status")) {
             return new TrackingClient.Page(200, Json.write(Map.of("Todo", of.size())), "");
         }
+        if (page > 0 && (p.length == 2 || p[2].startsWith("?"))) {
+            int at = p.length == 2 ? 1 : Integer.parseInt(p[2].substring(6)), last = Math.max(1, (of.size() + page - 1) / page);
+            if (at > last) {
+                return new TrackingClient.Page(404, "", "");
+            }
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("count", of.size());
+            m.put("next", at < last ? url.substring(0, url.indexOf("/path/") + 6) + "?page=" + (at + 1) : null);
+            m.put("results", new ArrayList<>(of.subList((at - 1) * page, Math.min(of.size(), at * page))));
+            return new TrackingClient.Page(200, Json.write(m), "");
+        }
         if (p.length == 2) {
             return new TrackingClient.Page(200, Json.write(of), "");
         }
@@ -72,6 +90,9 @@ final class FakeTracking implements AutoCloseable {
             if (p[2].equals(m.get("id"))) {
                 if (body != null) {
                     m.putAll((Map<String, Object>) Json.parse(body));
+                    if (deaf) {
+                        throw new java.io.IOException("không có trả lời");
+                    }
                 }
                 return new TrackingClient.Page(200, Json.write(m), "");
             }
@@ -93,6 +114,7 @@ final class FakeTracking implements AutoCloseable {
         edt(() -> {
             ui = new MainPanel(engine, ws, new UiSmokeTest.HeadlessHost(), "p");
             ui.tracking.clients = c -> client();
+            ui.tracking.writes.gapMs = 1;
             ui.tracking.tokens.set("synthetic-token", true);
             ui.tracking.setConfig(cfg(round));
         });
@@ -119,17 +141,49 @@ final class FakeTracking implements AutoCloseable {
         }
     }
 
-    /** Writes one field and gives the reason it was refused, null when it was written. */
-    String write(String at, String id, String field, String value, TrackingService.Undo undo) throws Exception {
-        AtomicReference<String> err = new AtomicReference<>("no answer");
+    /** Writes one field and gives the reason it was refused, null when it is there. */
+    String write(String at, String id, String field, String value) throws Exception {
+        ServerItem i = ui.tracking.items().stream().filter(x -> x.id().equals(id)).findFirst().orElseThrow();
+        return why(start(at, List.of(WriteLog.Want.of(i, Map.of(field, value))), ""));
+    }
+
+    /** Null = every line is there. */
+    static String why(ServerWrites.Outcome o) {
+        if (o.batch() == null) {
+            return o.why();
+        }
+        for (WriteLog.Line l : o.batch().lines()) {
+            if (!l.state().there()) {
+                return !l.why().isEmpty() ? l.why() : l.state() == WriteLog.State.LEFT ? o.why() : l.state().label;
+            }
+        }
+        return null;
+    }
+
+    ServerWrites.Outcome start(String at, List<WriteLog.Want> wants, String takesBack) throws Exception {
+        return end(e -> ui.tracking.writes.start("Ghi thử", at, wants, takesBack, e));
+    }
+
+    /** Takes a write back. */
+    ServerWrites.Outcome undo(WriteLog.Batch b) throws Exception {
+        return start(ui.tracking.place(), ui.tracking.writes.log().back(b), b.id());
+    }
+
+    ServerWrites.Outcome end(java.util.function.Function<java.util.function.Consumer<ServerWrites.Outcome>, Boolean> begin) throws Exception {
+        AtomicReference<ServerWrites.Outcome> end = new AtomicReference<>();
         java.util.concurrent.CountDownLatch l = new java.util.concurrent.CountDownLatch(1);
-        edt(() -> ui.tracking.write(at, ui.tracking.items().stream().filter(i -> i.id().equals(id)).findFirst().orElseThrow(),
-                Map.of(field, value), undo, e -> {
-                    err.set(e);
-                    l.countDown();
-                }));
-        l.await(10, java.util.concurrent.TimeUnit.SECONDS);
-        return err.get();
+        boolean[] began = new boolean[1];
+        edt(() -> began[0] = begin.apply(o -> {
+            end.set(o);
+            l.countDown();
+        }));
+        if (!began[0]) {
+            throw new IllegalStateException("it did not begin");
+        }
+        if (!l.await(30, java.util.concurrent.TimeUnit.SECONDS)) {
+            throw new IllegalStateException("it did not end");
+        }
+        return end.get();
     }
 
     static void edt(Runnable r) throws Exception {

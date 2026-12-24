@@ -55,6 +55,18 @@ final class TrackingService implements Engine.TrackingGuard {
     /** The client of a configuration; tests put their own here. */
     java.util.function.Function<TrackingConfig, TrackingClient> clients = TrackingClient::http;
     private volatile boolean busy;
+    /** V_16.17: what must not wait until a round is read; done between two pages. */
+    private final java.util.concurrent.LinkedBlockingQueue<Runnable> urgent = new java.util.concurrent.LinkedBlockingQueue<>();
+    /** Lines written or read one by one since the reading of the round began, by their id; null = nothing is read. Tracking thread. */
+    private Map<String, ServerItem> meanwhile;
+    /** How far the reading is. {@code of} 0 = not known; {@code trying}: "" or why the page is asked for again. */
+    record Reading(int page, int of, String trying, boolean stopping) {
+    }
+
+    private volatile Reading reading;
+    private volatile boolean stopReading;
+    private final CopyOnWriteArrayList<Runnable> readers = new CopyOnWriteArrayList<>();
+    final ServerWrites writes;
     private final CopyOnWriteArrayList<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "JCrawl-tracking");
@@ -70,9 +82,11 @@ final class TrackingService implements Engine.TrackingGuard {
         this.ui = ui;
         this.tokens = new TokenStore(ui.workspaces == null ? null : ui.workspaces.prefs());
         this.cfg = TrackingConfig.load(prefs(), projectPrefs());
+        writes = new ServerWrites(ui, this);
         current = this;
         ui.engine.setTrackingGuard(this);
         BranchTree.serverOnlySource = this::serverOnlyForTree;
+        openLog();
         loadOffline();
         schedule();
     }
@@ -120,6 +134,18 @@ final class TrackingService implements Engine.TrackingGuard {
         return place(cfg);
     }
 
+    /** The workspace is another one: its log, and which of its APIs the round has. */
+    void follow() {
+        openLog();
+        reconcileSoon();
+    }
+
+    private void openLog() {
+        Path ws = cfg.ready() ? workspace() : null;
+        String round = cfg.round();
+        urgent(() -> writes.open(ws, round));
+    }
+
     void setConfig(TrackingConfig c) {
         boolean otherRound = !c.round().equals(cfg.round());
         boolean other = !place(c).equals(place());
@@ -143,6 +169,9 @@ final class TrackingService implements Engine.TrackingGuard {
         c.save(prefs(), projectPrefs());
         if (otherRound) {
             loadOffline();
+        }
+        if (other) {
+            openLog();
         }
         schedule();
         fire();
@@ -170,6 +199,11 @@ final class TrackingService implements Engine.TrackingGuard {
 
     Reconcile.Result result() {
         return result;
+    }
+
+    /** False = a copy written by an old version is shown, which knew neither notes nor owners. */
+    boolean notesKnown() {
+        return notesKnown;
     }
 
     List<RoundStore.Change> changes() {
@@ -298,13 +332,194 @@ final class TrackingService implements Engine.TrackingGuard {
         }
     }
 
+    // ------------------------------------------------------------------ V_16.17: seen, stopped, and work in between
+    /** On the tracking thread as soon as it can: at once, or after the page that is being read. */
+    void urgent(Runnable r) {
+        urgent.add(r);
+        try {
+            timer.execute(this::drain);
+        } catch (java.util.concurrent.RejectedExecutionException closing) {
+            urgent.clear();
+        }
+    }
+
+    /** One at a time: a round that is asked for gets its turn, and the rest is done between its pages. */
+    private void drain() {
+        Runnable r = urgent.poll();
+        if (r != null && !timer.isShutdown()) {
+            work(r);
+        }
+    }
+
+    private void work(Runnable r) {
+        try {
+            r.run();
+        } catch (RuntimeException e) {
+            ui.engine.log("Server theo dõi: " + e, null);
+        }
+    }
+
+    /** Null = nothing is being read. */
+    Reading reading() {
+        return reading;
+    }
+
+    /** Hears how far the reading is, on the EDT. */
+    void onReading(Runnable r) {
+        readers.addIfAbsent(r);
+    }
+
+    private void reading(Reading r) {
+        reading = r;
+        SwingUtilities.invokeLater(() -> readers.forEach(x -> Ui.runSafe("Server", x)));
+    }
+
+    /** "Dừng": what was shown before stays. */
+    void stopReading() {
+        Reading r = reading;
+        if (r != null) {
+            stopReading = true;
+            reading(new Reading(r.page, r.of, r.trying, true));
+            eyes.wake();
+        }
+    }
+
+    private final Eyes eyes = new Eyes();
+
+    /** Between two pages the tracking thread does what is urgent; "Dừng" does not wait for an answer that does not come. */
+    private final class Eyes implements TrackingClient.Watch {
+        private TrackingConfig of;
+        private Thread asking;
+
+        @Override
+        public void page(int page, int of) {
+            reading(new Reading(page, of, "", stopReading));
+        }
+
+        @Override
+        public void again(int attempt, String why) {
+            Reading r = reading;
+            reading(new Reading(r == null ? 1 : r.page, r == null ? 0 : r.of, why + ", thử lần " + attempt, stopReading));
+        }
+
+        private boolean over() {
+            return stopReading || !place(of).equals(place()) || timer.isShutdown();
+        }
+
+        @Override
+        public boolean pause(long ms) {
+            long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ms);
+            int now = ms > 0 ? 0 : urgent.size();                 // work that asks for more work goes on after the next page
+            try {
+                while (!over()) {
+                    long left = end - System.nanoTime();
+                    if (left <= 0 && now-- <= 0) {
+                        return true;
+                    }
+                    Runnable r = left <= 0 ? urgent.poll() : urgent.poll(Math.min(left, 50_000_000L), TimeUnit.NANOSECONDS);
+                    if (r != null) {
+                        work(r);
+                    }
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return false;
+        }
+
+        @Override
+        public synchronized void asking(boolean on) {
+            asking = on ? Thread.currentThread() : null;
+            if (!on && stopReading) {
+                Thread.interrupted();                 // it was meant for the answer that is no longer waited for
+            }
+        }
+
+        synchronized void wake() {
+            if (asking != null) {
+                asking.interrupt();
+            }
+        }
+    }
+
+    /** One line as the server has it now, seen while something was written. Tracking thread. */
+    void seen(ServerItem i) {
+        if (meanwhile != null) {
+            meanwhile.put(i.id(), i);
+        }
+    }
+
+    /**
+     * Lines that were just written, or found changed: shown once, after the last of them. {@code mine}: what was written, by line and
+     * field; everything else that is new was done by somebody else and is a change to be told of. Tracking thread.
+     */
+    void wrote(TrackingConfig c, Map<String, ServerItem> now, Map<String, Map<String, String>> mine) {
+        List<ServerItem> before = items, next = new ArrayList<>(before);
+        next.replaceAll(x -> now.getOrDefault(x.id(), x));
+        if (next.equals(before)) {
+            return;
+        }
+        List<RoundStore.Change> found = RoundStore.diff(before, next, notesKnown, System.currentTimeMillis()).stream().filter(x -> {
+            String f = switch (x.kind()) {
+                case NAME -> "name";
+                case NOTE -> "note";
+                case OWNER -> "owner";
+                default -> "";
+            };
+            return f.isEmpty() || !x.after().equals(mine.getOrDefault(x.item().id(), Map.of()).get(f));
+        }).toList();
+        if (apply(c, next, found, true, false)) {
+            fire();
+        }
+    }
+
+    /** A page read before a line was written still has the old value; a change by somebody after that is the newer one. */
+    private List<ServerItem> newest(List<ServerItem> read) {
+        Map<String, ServerItem> m = meanwhile;
+        if (m == null || m.isEmpty()) {
+            return read;
+        }
+        List<ServerItem> out = new ArrayList<>(read);
+        out.replaceAll(x -> {
+            ServerItem w = m.get(x.id());
+            return w == null || Text.nz(x.updatedAt()).compareTo(Text.nz(w.updatedAt())) > 0 ? x : w;
+        });
+        return out;
+    }
+
+    private final java.util.concurrent.atomic.AtomicBoolean reconcileAsked = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** V_16.17: which APIs the round has, worked out behind the window (it was done on the EDT with every new API). */
+    void reconcileSoon() {
+        if (cfg.ready() && reconcileAsked.compareAndSet(false, true)) {
+            urgent(() -> {
+                reconcileAsked.set(false);
+                if (result != null) {
+                    reconcile();
+                    fire();
+                }
+            });
+        }
+    }
+
     /** On the tracking thread. */
     private String read(TrackingConfig c, boolean interactive) {
         busy = true;
+        stopReading = false;
+        eyes.of = c;
+        meanwhile = new java.util.HashMap<>();
+        reading(new Reading(1, 0, "", false));
         try {
-            TrackingClient.Result r = clients.apply(c).fetch(c, tokens.get());
+            TrackingClient.Result r = clients.apply(c).fetch(c, tokens.get(), eyes);
             if (!place(c).equals(place())) {
                 return "Đã đổi round";
+            }
+            if (r.stopped()) {
+                status = "Round " + c.round() + ": đã dừng đọc" + (items.isEmpty() ? "" : fetchedAt > 0 ? ", đang hiện dữ liệu lúc "
+                        + themythofcrawl.project.ProjectStore.time(fetchedAt) : ", đang hiện bản lưu lần trước");
+                error = false;
+                fire();
+                return TrackingClient.STOPPED;
             }
             if (!r.ok()) {
                 status = r.error();
@@ -321,7 +536,8 @@ final class TrackingService implements Engine.TrackingGuard {
             }
             // V_13.9: read-only status counts (Todo / Doing / Reviewed...)
             TrackingClient.Status st = clients.apply(c).status(c, tokens.get());
-            if (!apply(c, r.items(), true)) {
+            List<ServerItem> now = newest(r.items());
+            if (!apply(c, now, items.isEmpty() ? List.of() : RoundStore.diff(items, now, notesKnown, System.currentTimeMillis()), true, true)) {
                 return "Đã đổi round";
             }
             ui.engine.pushes().read(c.round().toLowerCase(java.util.Locale.ROOT));
@@ -332,8 +548,11 @@ final class TrackingService implements Engine.TrackingGuard {
                 fetchedAt = System.currentTimeMillis();
                 statusCounts = st.ok() ? st.counts() : Map.of();
                 error = false;
-                status = "Round " + c.round() + ": " + r.items().size() + " API · lấy lúc " + themythofcrawl.project.ProjectStore.time(fetchedAt)
-                        + (r.rejectedOtherRound() > 0 ? " · đã loại " + r.rejectedOtherRound() + " dòng của round khác" : "");
+                left = r.rejectedOtherRound();
+                moved = r.moved();
+                status = "Round " + c.round() + ": " + now.size() + " API, lấy lúc " + themythofcrawl.project.ProjectStore.time(fetchedAt)
+                        + (left > 0 ? ", đã loại " + left + " dòng của round khác" : "")
+                        + (moved ? ". Danh sách trên server đổi trong lúc đọc, có thể còn thiếu dòng: bấm Lấy lại" : "");
             }
             ActivityLog.add(ActivityLog.Kind.ENGINE, "Server theo dõi: " + status, "");
             fire();
@@ -345,22 +564,26 @@ final class TrackingService implements Engine.TrackingGuard {
             return status;
         } finally {
             busy = false;
+            meanwhile = null;
+            reading(null);
             if (!place(c).equals(place())) {
                 fire();
             }
         }
     }
 
+    /** Lines of another round that the server sent along, and whether the list moved while it was read. */
+    private volatile int left;
+    private volatile boolean moved;
+
+    boolean moved() {
+        return moved;
+    }
+
     // ------------------------------------------------------------------ V_13.9 status counts, writes, name styles
     private volatile Map<String, Integer> statusCounts = Map.of();
     static final String PREF_NAME_STYLES = "tmoc.server.nameStyles";
     static final String PREF_NAME_STYLE = "tmoc.server.nameStyle";
-
-    /** One write that can be undone: where it went and the values before it. */
-    record Undo(String place, String round, ServerItem item, Map<String, String> before) {
-    }
-
-    private final java.util.Deque<Undo> undos = new java.util.concurrent.ConcurrentLinkedDeque<>();
 
     Map<String, Integer> statusCounts() {
         return statusCounts;
@@ -406,101 +629,8 @@ final class TrackingService implements Engine.TrackingGuard {
         }
     }
 
-    /** Last writes, newest first (for "Hoàn tác"). */
-    List<Undo> undos() {
-        return List.copyOf(undos);
-    }
-
-    /**
-     * V_13.9: writes name / note / owner of ONE item (the caller asked the user first). Off the EDT: reads the item
-     * again, refuses when someone changed one of these fields since it was shown or when it cannot be read, PATCHes, logs
-     * old -> new, keeps the old values for "Hoàn tác". {@code done} gets null on success, else the reason (on the EDT).
-     * {@code at} is the {@link #place()} the item was shown from: a write never goes to another round.
-     */
-    void write(String at, ServerItem shown, Map<String, String> fields, Undo undoing, java.util.function.Consumer<String> done) {
-        if (!tokens.present()) {
-            SwingUtilities.invokeLater(() -> done.accept("Chưa nhập token"));
-            return;
-        }
-        timer.execute(() -> {
-            String err = writeNow(at, shown, fields, undoing);
-            SwingUtilities.invokeLater(() -> done.accept(err));
-        });
-    }
-
-    /** Blocking; on the tracking thread. */
-    String writeNow(String at, ServerItem shown, Map<String, String> fields, Undo undoing) {
-        try {
-            TrackingConfig c = cfg;
-            if (!place(c).equals(at)) {
-                return MOVED + " (đang mở round " + c.round() + "). Chưa ghi gì.";
-            }
-            TrackingClient client = clients.apply(c);
-            TrackingClient.Read read = client.read(c, tokens.get(), shown.id());
-            ServerItem now = read.item();
-            if (now == null) {
-                return "Chưa ghi gì, vì không đọc lại được dòng này để xem có ai vừa sửa không: " + read.error();
-            }
-            for (String k : fields.keySet()) {
-                if (!field(now, k).equals(field(shown, k))) {
-                    return "Dòng này vừa bị đổi trên server (" + k + ": \"" + field(shown, k) + "\" thành \"" + field(now, k)
-                            + "\"). Lấy lại round rồi thử lại.";
-                }
-            }
-            Map<String, String> before = new java.util.LinkedHashMap<>();
-            for (String k : fields.keySet()) {
-                before.put(k, field(now, k));
-            }
-            if (!place().equals(at)) {
-                return MOVED + ". Chưa ghi gì.";
-            }
-            TrackingClient.Update u = client.update(c, tokens.get(), shown.id(), fields);
-            if (!u.ok()) {
-                ui.engine.log("Server theo dõi: không sửa được " + shown.method() + " " + shown.pathWithQuery() + ": " + u.error(), null);
-                return u.error();
-            }
-            if (undoing != null) {
-                undos.remove(undoing);
-            } else {
-                undos.addFirst(new Undo(at, c.round(), u.item() != null ? u.item() : with(now, fields), before));
-                while (undos.size() > 200) {
-                    undos.removeLast();
-                }
-            }
-            StringBuilder sb = new StringBuilder();
-            fields.forEach((k, v) -> sb.append(k).append(": \"").append(before.get(k)).append("\" thành \"").append(v).append("\"  "));
-            String line = "Server theo dõi " + (undoing != null ? "(hoàn tác) " : "") + "round " + c.round() + ": " + shown.method() + " "
-                    + shown.pathWithQuery() + " · " + sb.toString().trim();
-            ui.engine.log(line, null);
-            ActivityLog.add(ActivityLog.Kind.ENGINE, line, "");
-            ServerItem written = u.item() != null ? u.item() : with(now, fields);
-            List<ServerItem> next = new java.util.ArrayList<>(items);
-            next.replaceAll(x -> x.id().equals(shown.id()) ? written : x);
-            apply(c, next, false);
-            fire();
-            return null;
-        } catch (RuntimeException e) {
-            return "Lỗi: " + e.getMessage();
-        }
-    }
-
     /** Start of the reason when the round or the server was changed after the lines were shown. */
     static final String MOVED = "Round đã đổi từ lúc bạn mở danh sách này";
-
-    static ServerItem with(ServerItem i, Map<String, String> f) {
-        return new ServerItem(i.id(), i.round(), i.method(), i.url(), i.host(), i.port(), i.secure(), i.path(), i.query(), i.statusCode(),
-                i.user(), f.getOrDefault("name", i.name()), i.status(), i.vulnerable(), i.esCount(), i.time(), i.order(), i.updatedAt(),
-                i.updatedBy(), i.hash(), i.history(), i.deleted(), f.getOrDefault("note", i.note()), f.getOrDefault("owner", i.owner()));
-    }
-
-    static String field(ServerItem i, String k) {
-        return switch (k) {
-            case "name" -> i.name();
-            case "note" -> i.note();
-            case "owner" -> i.owner();
-            default -> "";
-        };
-    }
 
     /** First fetch of a round: show what it holds and ask. Remembered per round. */
     private boolean confirmRound(TrackingConfig c, TrackingClient.Result r) {
@@ -548,13 +678,10 @@ final class TrackingService implements Engine.TrackingGuard {
     }
 
     /**
-     * Shows these lines of {@code c}'s round; false when another round was chosen meanwhile. {@code fetched}: they come from
-     * the server just now, so they are kept as a snapshot and compared with the ones before.
+     * Shows these lines of {@code c}'s round; false when another round was chosen meanwhile. {@code found}: what is new in them.
+     * {@code keep}: they are what the server has and are kept as a snapshot. {@code whole}: all of them were just read.
      */
-    private boolean apply(TrackingConfig c, List<ServerItem> fresh, boolean fetched) {
-        List<ServerItem> before = items;
-        List<RoundStore.Change> found = !fetched || before.isEmpty() ? List.of()
-                : RoundStore.diff(before, fresh, notesKnown, System.currentTimeMillis());
+    private boolean apply(TrackingConfig c, List<ServerItem> fresh, List<RoundStore.Change> found, boolean keep, boolean whole) {
         List<RoundStore.Change> log;
         Reconcile.Result r = reconciled(c, fresh);
         synchronized (this) {
@@ -563,13 +690,13 @@ final class TrackingService implements Engine.TrackingGuard {
             }
             shown++;
             items = List.copyOf(fresh);
-            notesKnown |= fetched;
+            notesKnown |= whole;
             log = found.isEmpty() ? changes : List.copyOf(RoundStore.add(changes, found, c.myServerUser()));
             changes = log;
             guard.server(items);
             result = r;
         }
-        Path ws = fetched ? workspace() : null;
+        Path ws = keep ? workspace() : null;
         if (ws != null) {
             try {
                 RoundStore.save(ws, c.round(), RoundStore.toJson(fresh));
@@ -624,7 +751,7 @@ final class TrackingService implements Engine.TrackingGuard {
 
     /** Shows these lines without fetching or saving (previews / tests). */
     void loadItems(List<ServerItem> it) {
-        apply(cfg, it, false);
+        apply(cfg, it, List.of(), false, false);
         fetchedAt = System.currentTimeMillis();
         error = false;
         status = "Round " + cfg.round() + ": " + it.size() + " API (dữ liệu mẫu)";

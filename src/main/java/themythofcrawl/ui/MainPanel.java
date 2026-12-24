@@ -235,7 +235,7 @@ public final class MainPanel {
     final themythofcrawl.core.PushList pushList = new themythofcrawl.core.PushList();
     final PushListPage pushListPage;
     private long statusBarAt;
-    final ServerTab server;
+    final ServerPage server;
     /** V_15.11 WCrawl web UI (beta): started on demand, stopped in {@link #dispose()}. */
     final WebBridge web = new WebBridge(this);
     /** V_16.13: working on two computers (parent, child, merging, settings of the project). */
@@ -287,7 +287,6 @@ public final class MainPanel {
         tracking = new TrackingService(this);
         autoPush = new AutoPushService(this);
         engine.setScopeAsk(this::askScope);
-        server = new ServerTab(this, tracking);
         shell = new Shell(this);
         compare = new CompareService(this);
         autoPushQueue = new AutoPushQueue(this);
@@ -299,6 +298,7 @@ public final class MainPanel {
         treeViews.add(api.panel, VIEW_CARDS[VIEW_API]);
         pushPage = new PushPage(this);
         comparePage = new ComparePage(this);
+        server = new ServerPage(this, tracking);
         overviewPage = new OverviewPage(this);
         listPage = new ListPage(this);
         qaPage = new QaPage(this);
@@ -316,7 +316,7 @@ public final class MainPanel {
             {"Cần xử lý", audit.panel, "API mới chờ xác nhận chỗ, giữ chỗ, lần bắt trùng, hoạt động (Alt+5)"},
             {"Lỗi", bugs.panel, "API đã đánh dấu lỗi: thống kê theo loại, mức độ, trạng thái; xuất báo cáo (Alt+6)"},
             {"Danh sách API", listPage.panel, "Mọi API của dự án: tiến độ từng tài khoản, so với file chuẩn, phân quyền (Alt+7)"},
-            {"Server", server.panel, "Round trên server theo dõi (nguồn sự thật): đối chiếu, chưa lên server, Excel round (Alt+8)"},
+            {"Server", server.panel, "Round trên server theo dõi: việc cần làm, danh sách, thay đổi, tên và ghi chú (Alt+8)"},
             {"Đẩy lên server", pushPage.panel,
                 "Danh sách đẩy (gom từ Burp history, xuất file cho Logger++) và Tự đẩy đang hỏi (Alt+9)"},
             {"Đối chiếu", comparePage.panel, "API nào chỉ có trong Burp history, chỉ có ở JCrawl hoặc chỉ có trên server, và xử lý từng nhóm (Alt+0)"},
@@ -345,6 +345,7 @@ public final class MainPanel {
         shell.place(Shell.Area.SETTINGS, settingsTabs);
         shell.badge(Shell.Area.INBOX, inbox::total);
         shell.tools(comparePage.panel, comparePage.readNew, comparePage.undo);
+        shell.tools(server.panel, server.tools());
         shell.tools(overviewPage.panel, overviewPage.tools());
         shell.tools(listPage.panel, listPage.tools());
         shell.tools(qaPage.panel, qaPage.tools());
@@ -1130,6 +1131,7 @@ public final class MainPanel {
         AccountAbove.read(this);
         project.workspaceChanged();
         pushListPage.follow();
+        tracking.follow();
         compare.follow();
         comparePage.follow();
         overviewPage.reload();
@@ -1236,7 +1238,7 @@ public final class MainPanel {
             api.apply(b);
         }
         if ((b.structure() || !b.added().isEmpty()) && tracking != null && tracking.result() != null) {
-            tracking.reconcile();       // V_11.7: new / moved APIs get their server state at once
+            tracking.reconcileSoon();       // V_11.7: new / moved APIs get their server state
         }
         if (b.structure() || !b.added().isEmpty()) {
             treeTab.stale = true;
@@ -2025,6 +2027,9 @@ public final class MainPanel {
         }
         if (sel == comparePage.panel) {
             return comparePage.search;
+        }
+        if (sel == server.panel) {
+            return server.search;
         }
         return null;
     }

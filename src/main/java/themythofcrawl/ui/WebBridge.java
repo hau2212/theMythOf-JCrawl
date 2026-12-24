@@ -497,13 +497,7 @@ final class WebBridge implements WebModel {
         Map<String, Object> n = new LinkedHashMap<>();
         Reconcile.Result r = ui.tracking.result();
         n.put("missing", r == null ? 0 : r.count(Reconcile.State.MISSING));
-        int unnamed = 0;
-        for (ServerItem it : ui.tracking.items()) {
-            if (it.nameEmpty()) {
-                unnamed++;
-            }
-        }
-        n.put("unnamed", unnamed);
+        n.put("unnamed", ServerFacts.unnamed(r));
         n.put("bugs", openBugs());
         o.put("counts", n);
         o.put("heldWait", e.config().heldWaitMinutes);

@@ -63,7 +63,7 @@ class V1613ServerCoverageTest {
                         want.add(e.rowNo());
                     }
                 }
-                assertEquals(want, ServerTab.covered(it, s.engine), "seed " + seed);
+                assertEquals(want, ServerFacts.covered(it, s.engine), "seed " + seed);
                 assertFalse(want.isEmpty());
             }
         }
@@ -75,19 +75,27 @@ class V1613ServerCoverageTest {
             s.engine.setTargets(excel(500));
             List<ServerItem> it = items(2000, new Random(7));
             FakeTracking.edt(() -> s.ui.tracking.loadItems(it));
-            FakeTracking.edt(() -> s.ui.server.reload());                    // classes loaded
-            long[] ms = new long[2];
+            FakeTracking.edt(() -> ServerFacts.of(ServerFacts.from(s.ui)));  // classes loaded
+            long[] ms = new long[3];
             FakeTracking.edt(() -> {
                 long t0 = System.nanoTime();
-                ServerTab.covered(it, s.engine);
+                ServerFacts.covered(it, s.engine);
                 ms[0] = (System.nanoTime() - t0) / 1_000_000;
                 t0 = System.nanoTime();
                 s.ui.server.reload();
+                ms[2] = (System.nanoTime() - t0) / 1_000_000;
+            });
+            settled(s);
+            assertEquals(2000, s.ui.server.facts().lines);
+            FakeTracking.edt(() -> {
+                long t0 = System.nanoTime();
+                s.ui.server.tab(ServerPage.Tab.LIST);
                 ms[1] = (System.nanoTime() - t0) / 1_000_000;
             });
-            System.out.println("2,000 x 500: covered " + ms[0] + " ms, whole page " + ms[1] + " ms");
+            System.out.println("2,000 x 500: covered " + ms[0] + " ms, whole page " + ms[1] + " ms, asked for on the EDT " + ms[2] + " ms");
             assertTrue(ms[0] < 500, ms[0] + " ms");
-            assertTrue(ms[1] < 1500, ms[1] + " ms");
+            assertTrue(ms[1] < 500, ms[1] + " ms");
+            assertTrue(ms[2] < 200, ms[2] + " ms");
         }
     }
 
@@ -99,8 +107,19 @@ class V1613ServerCoverageTest {
             assertTrue(s.ui.server.isStale(), "nobody looks at it: nothing was counted");
             assertEquals(0, s.ui.server.rows());
             FakeTracking.edt(s.ui.server::reload);
+            settled(s);
             assertFalse(s.ui.server.isStale());
+            FakeTracking.edt(() -> s.ui.server.tab(ServerPage.Tab.LIST));
             assertEquals(50, s.ui.server.rows());
         }
+    }
+
+    private static void settled(FakeTracking s) throws Exception {
+        boolean[] idle = new boolean[1];
+        for (int i = 0; i < 500 && !idle[0]; i++) {
+            Thread.sleep(10);
+            FakeTracking.edt(() -> idle[0] = s.ui.server.idle());
+        }
+        assertTrue(idle[0]);
     }
 }

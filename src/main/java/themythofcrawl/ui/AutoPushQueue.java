@@ -21,7 +21,7 @@ import themythofcrawl.ui.theme.Theme;
 final class AutoPushQueue {
     final JPanel panel = new JPanel(new BorderLayout(0, 4));
     private final MainPanel ui;
-    private final ServerTab.Table waiting = new ServerTab.Table("Lúc", "Method", "Host", "Path", "Status", "Lý do hỏi");
+    private final RowTable waiting = new RowTable("Lúc", "Method", "Host", "Path", "Status", "Lý do hỏi");
     private final JLabel status = new JLabel(" ");
     private final JLabel empty = new JLabel(" ");
     private static final DateTimeFormatter HMS = DateTimeFormatter.ofPattern("HH:mm:ss");

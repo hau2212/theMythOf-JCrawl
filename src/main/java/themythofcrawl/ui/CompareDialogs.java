@@ -47,8 +47,12 @@ final class CompareDialogs {
     private CompareDialogs() {
     }
 
-    private static JScrollPane list(TickTable<?> t, int height) {
-        JScrollPane s = MainPanel.scroll(t.table);
+    static JScrollPane list(TickTable<?> t, int height) {
+        return scroll(t.table, height);
+    }
+
+    static JScrollPane scroll(javax.swing.JTable t, int height) {
+        JScrollPane s = MainPanel.scroll(t);
         s.setPreferredSize(new Dimension(200, Theme.current().scaled(height)));
         s.setMinimumSize(new Dimension(200, Theme.current().scaled(120)));
         return s;

@@ -54,6 +54,11 @@ public final class PushMemory {
         return rounds.getOrDefault(round, Map.of()).containsKey(hash);
     }
 
+    /** When something was pushed into the round last; 0 = never. */
+    public synchronized long lastAt(String round) {
+        return rounds.getOrDefault(round, Map.of()).values().stream().mapToLong(Sent::at).max().orElse(0);
+    }
+
     /** The round was read from the server just now. */
     public void read(String round) {
         boolean[] any = {false};

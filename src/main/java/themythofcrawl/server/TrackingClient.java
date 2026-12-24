@@ -24,7 +24,9 @@ import themythofcrawl.core.Text;
  */
 public final class TrackingClient {
     public static final int MAX_ITEMS = 50_000;
-    public static final int MAX_PAGES = 500;
+    public static final int MAX_PAGES = 5_000;
+    /** The error of a round whose reading the user stopped. */
+    public static final String STOPPED = "Đã dừng";
 
     /** Fetches raw pages; replaceable in tests. */
     public interface Transport {
@@ -45,18 +47,61 @@ public final class TrackingClient {
     /** Fields JCrawl may change on an item, nothing else. */
     public static final Set<String> WRITABLE = Set.of("name", "note", "owner");
 
-    /** Result of one item update. */
-    public record Update(boolean ok, int httpStatus, String error, ServerItem item) {
-    }
-
-    public record Result(List<ServerItem> items, int rejectedOtherRound, int total, String error, int httpStatus) {
-        public boolean ok() {
-            return error == null;
+    /** Result of one item update. {@code unsure}: it was sent and nobody can say whether the server took it. */
+    public record Update(boolean ok, int httpStatus, String error, ServerItem item, boolean unsure) {
+        public Update(boolean ok, int httpStatus, String error, ServerItem item) {
+            this(ok, httpStatus, error, item, false);
         }
     }
 
+    /** {@code moved}: lines came or went while the pages were read, twice; one of them may be missing here. */
+    public record Result(List<ServerItem> items, int rejectedOtherRound, int total, String error, int httpStatus, boolean moved) {
+        public Result(List<ServerItem> items, int rejectedOtherRound, int total, String error, int httpStatus) {
+            this(items, rejectedOtherRound, total, error, httpStatus, false);
+        }
+
+        public boolean ok() {
+            return error == null;
+        }
+
+        public boolean stopped() {
+            return STOPPED.equals(error);
+        }
+    }
+
+    /** V_16.17: hears how far the reading of a round is and may end it. All of it on the thread that reads. */
+    public interface Watch {
+        /** Page {@code page} is asked for, of {@code of}; 0 = the server does not tell how many there are. */
+        default void page(int page, int of) {
+        }
+
+        /** The page did not come: try {@code attempt} follows. */
+        default void again(int attempt, String why) {
+        }
+
+        /** Between two pages (0 ms), or before the next try. False = stop reading. */
+        default boolean pause(long ms) {
+            try {
+                Thread.sleep(ms);
+                return true;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+
+        /** True while an answer of the server is waited for: only then the thread may be interrupted. */
+        default void asking(boolean on) {
+        }
+    }
+
+    private static final Watch ALONE = new Watch() {
+    };
+
     private final Transport transport;
     private final Writer writer;
+    /** V_16.17: a read that fails for a reason that passes is tried again after these. A write never is. */
+    private long[] gaps = {1_000, 2_500, 6_000};
 
     public TrackingClient(Transport transport) {
         this(transport, null);
@@ -65,6 +110,46 @@ public final class TrackingClient {
     public TrackingClient(Transport transport, Writer writer) {
         this.transport = transport;
         this.writer = writer;
+    }
+
+    /** Other waits between the tries of a read (tests). */
+    public TrackingClient gaps(long... ms) {
+        gaps = ms.clone();
+        return this;
+    }
+
+    /** Too busy, or something on the way is down: the same question may be answered a moment later. */
+    private static boolean passes(int status) {
+        return status == 408 || status == 425 || status == 429 || status >= 500 && status != 501 && status != 505;
+    }
+
+    /** One page, with the tries that a read may have. Null = stopped. */
+    private Page get(String url, TrackingConfig cfg, String headerValue, Watch w) throws IOException {
+        for (int n = 0;; n++) {
+            Page p = null;
+            IOException lost = null;
+            w.asking(true);
+            try {
+                p = transport.get(url, cfg.headerName(), headerValue);
+            } catch (IOException e) {
+                lost = e;
+            } finally {
+                w.asking(false);
+            }
+            if (lost == null && !passes(p.status()) || n >= gaps.length) {
+                if (lost != null) {
+                    throw lost;
+                }
+                return p;
+            }
+            if (!w.pause(0)) {
+                return null;                          // that is why it did not come
+            }
+            w.again(n + 2, lost == null ? "server trả HTTP " + p.status() : "mất kết nối");
+            if (!w.pause(gaps[n])) {
+                return null;
+            }
+        }
     }
 
     public static TrackingClient http(TrackingConfig cfg) {
@@ -162,7 +247,7 @@ public final class TrackingClient {
         try {
             p = writer.patch(url, cfg.headerName(), headerValue, Json.write(body));
         } catch (IOException | RuntimeException e) {
-            return new Update(false, 0, "Không kết nối được server: " + Text.nz(e.getMessage()), null);
+            return new Update(false, 0, "Không kết nối được server: " + Text.nz(e.getMessage()), null, true);
         }
         if (p.status() >= 300 && p.status() < 400) {
             return new Update(false, p.status(), "Server chuyển hướng: không đi theo để giữ an toàn token", null);
@@ -170,8 +255,8 @@ public final class TrackingClient {
         if (p.status() == 401 || p.status() == 403) {
             return new Update(false, p.status(), "Không có quyền sửa (HTTP " + p.status() + ")", null);
         }
-        if (p.status() != 200) {
-            return new Update(false, p.status(), "Server trả HTTP " + p.status(), null);
+        if (p.status() < 200 || p.status() >= 300) {
+            return new Update(false, p.status(), "Server trả HTTP " + p.status(), null, p.status() == 408 || p.status() >= 500);
         }
         ServerItem it = null;
         try {
@@ -179,7 +264,10 @@ public final class TrackingClient {
             if (root instanceof Map<?, ?> m) {
                 it = ServerItem.from(new LinkedHashMap<>((Map<String, Object>) m));
                 if (!it.round().isEmpty() && !it.round().equals(cfg.round())) {
-                    return new Update(false, 200, "Server trả item của round khác", null);
+                    return new Update(false, 200, "Server trả về dòng của round khác", null, true);
+                }
+                if (!it.id().equals(itemId)) {
+                    it = null;                            // not the line: it is read again
                 }
             }
         } catch (RuntimeException ignored) {
@@ -201,8 +289,12 @@ public final class TrackingClient {
      * V_16.13 (V2): reads one line again. A server without an address for a single line (404, 405, 501) is asked for the
      * round and the line is looked up there.
      */
-    @SuppressWarnings("unchecked")
     public Read read(TrackingConfig cfg, String token, String itemId) {
+        return read(cfg, token, itemId, ALONE);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Read read(TrackingConfig cfg, String token, String itemId, Watch w) {
         String url = itemUrl(cfg, itemId);
         if (url == null || !cfg.baseUrl().toLowerCase(java.util.Locale.ROOT).startsWith("https://")) {
             return new Read(null, url == null ? "ID dòng không hợp lệ" : "Chưa cấu hình server HTTPS");
@@ -210,12 +302,15 @@ public final class TrackingClient {
         String headerValue = Text.blank(token) ? "" : cfg.headerValue().replace("{token}", token.trim());
         Page p;
         try {
-            p = transport.get(url, cfg.headerName(), headerValue);
+            p = get(url, cfg, headerValue, w);
         } catch (IOException | RuntimeException e) {
             return new Read(null, "không kết nối được server: " + Text.nz(e.getMessage()));
         }
+        if (p == null) {
+            return new Read(null, "đã dừng");
+        }
         if (p.status() == 404 || p.status() == 405 || p.status() == 501) {
-            Result all = fetch(cfg, token);
+            Result all = fetch(cfg, token, w);
             if (!all.ok()) {
                 return new Read(null, all.error());
             }
@@ -289,36 +384,82 @@ public final class TrackingClient {
     }
 
     /** Every line of the configured round; lines of another round are dropped (and counted). */
-    @SuppressWarnings("unchecked")
     public Result fetch(TrackingConfig cfg, String token) {
+        return fetch(cfg, token, ALONE);
+    }
+
+    /**
+     * V_16.17: page after page. Pages are cut by number, so a line that is added or removed meanwhile moves the others: when the
+     * server's own count says that something is missing, the round is read once more.
+     */
+    public Result fetch(TrackingConfig cfg, String token, Watch w) {
         if (!cfg.ready()) {
             return new Result(List.of(), 0, 0, "Chưa cấu hình địa chỉ server hoặc round", 0);
         }
         if (!cfg.baseUrl().toLowerCase(java.util.Locale.ROOT).startsWith("https://")) {
             return new Result(List.of(), 0, 0, "Chỉ dùng HTTPS cho server theo dõi", 0);
         }
+        Result r = pages(cfg, token, w);
+        return r.ok() && r.moved() ? pages(cfg, token, w) : r;
+    }
+
+    /** The next page as the server names it: without a host it is this one, and what it calls http (a proxy ends TLS) is asked for by https. */
+    private static String next(String url, String said) {
+        try {
+            URI u = URI.create(url).resolve(said.trim());
+            if (!"http".equalsIgnoreCase(u.getScheme())) {
+                return u.toString();
+            }
+            return "https://" + u.getHost() + (u.getPort() < 0 || u.getPort() == 80 ? port(url) : ":" + u.getPort()) + u.getRawPath()
+                    + (u.getRawQuery() == null ? "" : "?" + u.getRawQuery());
+        } catch (RuntimeException e) {
+            return said;                               // refused with its own words
+        }
+    }
+
+    private static String port(String url) {
+        int p = URI.create(url).getPort();
+        return p < 0 ? "" : ":" + p;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Result pages(TrackingConfig cfg, String token, Watch w) {
         String host = cfg.host();
         String headerValue = Text.blank(token) ? "" : cfg.headerValue().replace("{token}", token.trim());
         List<ServerItem> out = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
-        int rejected = 0;
-        int total = 0;
+        Set<String> asked = new java.util.HashSet<>();
+        int rejected = 0, total = 0, twice = 0, count = -1, size = 0;
+        boolean fewer = false;                          // removed while it was read: the lines behind it moved up, one may be on no page
         String url = cfg.roundUrl();
-        for (int page = 0; page < MAX_PAGES && url != null; page++) {
+        for (int page = 1; url != null; page++) {
+            if (page > MAX_PAGES) {
+                return new Result(out, rejected, total, "Round quá lớn: đọc " + MAX_PAGES + " trang vẫn chưa hết", 200);
+            }
+            if (!asked.add(url)) {
+                return new Result(out, rejected, total, "Server chỉ lại trang đã đọc rồi: không biết còn thiếu dòng nào", 200);
+            }
             String pageHost;
             try {
                 pageHost = URI.create(url).getHost();
             } catch (RuntimeException e) {
                 return new Result(out, rejected, total, "Địa chỉ trang không hợp lệ: " + url, 0);
             }
-            if (!Text.nz(pageHost).equalsIgnoreCase(host)) {
+            if (!Text.nz(pageHost).equalsIgnoreCase(host) || !url.toLowerCase(java.util.Locale.ROOT).startsWith("https://")) {
                 return new Result(out, rejected, total, "Server chỉ sang host khác (" + pageHost + "): dừng, không gửi token", 0);
             }
+            if (!w.pause(0)) {
+                return new Result(out, rejected, total, STOPPED, 0);
+            }
+            w.page(page, count > 0 && size > 0 ? Math.max(page, (count + size - 1) / size) : 0);
             Page p;
             try {
-                p = transport.get(url, cfg.headerName(), headerValue);
+                p = get(url, cfg, headerValue, w);
             } catch (IOException | RuntimeException e) {
                 return new Result(out, rejected, total, "Không kết nối được server: " + Text.nz(e.getMessage()), 0);
+            }
+            if (p == null) {
+                return new Result(out, rejected, total, STOPPED, 0);
             }
             if (p.status() >= 300 && p.status() < 400) {
                 return new Result(out, rejected, total, "Server chuyển hướng (" + p.status() + " tới " + p.location()
@@ -328,6 +469,9 @@ public final class TrackingClient {
                 return new Result(out, rejected, total, "Token sai hoặc hết hạn (HTTP " + p.status() + ")", p.status());
             }
             if (p.status() == 404) {
+                if (page > 1) {
+                    break;                              // lines were removed meanwhile and this page is no more: the count tells
+                }
                 return new Result(out, rejected, total, "Không có round " + cfg.round() + " trên server (HTTP 404)", 404);
             }
             if (p.status() != 200) {
@@ -353,7 +497,11 @@ public final class TrackingClient {
                 }
                 list = (List<Object>) res;
                 Object n = ((Map<String, Object>) m).get("next");
-                next = n instanceof String s && !s.isBlank() ? s : null;
+                next = n instanceof String s && !s.isBlank() ? next(url, s) : null;
+                int had = count;
+                count = ((Map<String, Object>) m).get("count") instanceof Number c ? c.intValue() : -1;
+                fewer |= count >= 0 && count < had;
+                size = Math.max(size, list.size());
             } else {
                 return new Result(out, rejected, total, "Không hiểu dạng dữ liệu server trả về", 200);
             }
@@ -369,15 +517,17 @@ public final class TrackingClient {
                 }
                 if (seen.add(it.id().isEmpty() ? it.urlKey() + "#" + total : it.id())) {
                     out.add(it);
+                } else {
+                    twice++;
                 }
                 if (out.size() >= MAX_ITEMS) {
-                    return new Result(out, rejected, total, null, 200);
+                    return new Result(out, rejected, total, "Round quá lớn: hơn " + MAX_ITEMS + " dòng", 200);
                 }
             }
             url = next;
         }
         out.sort(java.util.Comparator.comparingDouble(ServerItem::order));
-        return new Result(out, rejected, total, null, 200);
+        return new Result(out, rejected, total, null, 200, asked.size() > 1 && (fewer || twice > 0 || count >= 0 && count != total - twice));
     }
 
     /** Text for the "is this the right round?" question. */

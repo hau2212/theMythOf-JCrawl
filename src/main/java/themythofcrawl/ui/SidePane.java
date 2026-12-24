@@ -80,6 +80,8 @@ final class SidePane {
         public void updateUI() {
             super.updateUI();
             setFont(Theme.current().baseFont);
+            int g = Theme.current().scaled(5);
+            setMargin(new Insets(g, g + 1, g, g + 1));                // one line is as high as a button
         }
 
         @Override
@@ -121,10 +123,16 @@ final class SidePane {
     /** Things below each other, as wide as there is room. */
     static final class Stack extends JPanel {
         private static final long serialVersionUID = 1L;
+        private final int gap;
         private int n;
 
         Stack() {
+            this(5);
+        }
+
+        Stack(int gap) {
             super(new GridBagLayout());
+            this.gap = gap;
             setOpaque(false);
         }
 
@@ -135,7 +143,7 @@ final class SidePane {
             g.gridy = n++;
             g.weightx = 1;
             g.fill = GridBagConstraints.HORIZONTAL;
-            g.insets = new Insets(n == 1 ? 0 : 5, 0, 0, 0);
+            g.insets = new Insets(n == 1 ? 0 : gap, 0, 0, 0);
             add(c, g);
             return c;
         }

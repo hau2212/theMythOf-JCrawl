@@ -71,6 +71,9 @@ final class TickTable<K> {
     private int most = 1;
     private int least;
     private java.util.function.Consumer<K> onLink;
+    /** The column that is typed in, -1 = none. */
+    private int typed = -1;
+    private java.util.function.BiConsumer<K, String> onType;
 
     final ThemedTable table;
     private final Model model = new Model();
@@ -119,6 +122,9 @@ final class TickTable<K> {
             @Override
             public void mousePressed(MouseEvent e) {
                 int r = table.rowAtPoint(e.getPoint());
+                if (typed >= 0 && table.columnAtPoint(e.getPoint()) == typed + 1) {
+                    return;                                      // that click types
+                }
                 if (SwingUtilities.isLeftMouseButton(e) && r >= 0 && !e.isShiftDown() && !e.isControlDown()) {
                     if (linkAt(e) == null) {
                         flip(List.of(rows.get(r)));
@@ -197,6 +203,34 @@ final class TickTable<K> {
             }
         });
         return this;
+    }
+
+    /** Column {@code c} is typed in: a click, F2, or simply typing. {@code said} hears what was typed when the cell is left. */
+    TickTable<K> types(int c, java.util.function.BiConsumer<K, String> said) {
+        typed = c;
+        onType = said;
+        javax.swing.JTextField f = new javax.swing.JTextField();
+        f.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, PAD - 2, 0, PAD - 2));
+        javax.swing.DefaultCellEditor e = new javax.swing.DefaultCellEditor(f);
+        e.setClickCountToStart(1);
+        table.getColumnModel().getColumn(c + 1).setCellEditor(e);
+        table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
+        table.setSurrendersFocusOnKeystroke(true);
+        Ui.key(table, "F2", () -> {
+            int r = table.getSelectedRow();
+            if (r >= 0 && table.editCellAt(r, typed + 1)) {
+                f.requestFocusInWindow();
+                f.selectAll();
+            }
+        });
+        return this;
+    }
+
+    /** What is still being typed counts. */
+    void done() {
+        if (table.isEditing()) {
+            table.getCellEditor().stopCellEditing();
+        }
     }
 
     private void heights() {
@@ -349,6 +383,20 @@ final class TickTable<K> {
         @Override
         public String getColumnName(int c) {
             return c == 0 ? "Chọn" : columns[c - 1];
+        }
+
+        @Override
+        public boolean isCellEditable(int r, int c) {
+            return typed >= 0 && c == typed + 1;
+        }
+
+        @Override
+        public void setValueAt(Object v, int r, int c) {
+            K k = rows.get(r).key;
+            String s = String.valueOf(v).trim();
+            if (!s.equals(rows.get(r).cells.get(c - 1).text)) {
+                Ui.runSafe(table, () -> onType.accept(k, s));
+            }
         }
 
         @Override

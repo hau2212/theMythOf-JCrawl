@@ -148,7 +148,9 @@ class V1617DialogTest {
         m.put("tu-day", () -> AutoPushDialog.open(ui));
         m.put("kieu-ten", () -> ServerEditor.manageStyles(ui));
         m.put("ten-server", () -> ServerEditor.nameMany(ui, ui.tracking.items()));
-        m.put("sua-server", () -> ServerEditor.editField(ui, ui.tracking.items().get(0), "note"));
+        m.put("ghi-server", () -> ServerEditor.ask(ui, "Ghi lên server", "Sửa tên", ui.tracking.place(),
+                ui.tracking.items().stream().map(i -> themythofcrawl.server.WriteLog.Want.of(i, Map.of("name", "Home > Giỏ hàng", "owner", "lan"))).toList(), ""));
+        m.put("thong-ke-server", () -> new ServerDialogs.Stats(ui, ui.tracking.items(), null, (a, b) -> { }).frame.show());
         m.put("tu-kiem-tra", () -> SelfCheckDialog.open(ui));
         m.put("nhat-ky", () -> ClaudeLogDialog.show(at, ui.engine));
         m.put("bao-loi", () -> ReportIssueDialog.open(at, "test"));

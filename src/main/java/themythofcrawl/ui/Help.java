@@ -53,6 +53,15 @@ public final class Help {
             + "• Chuột phải lên tiêu đề cột bảng bất kỳ để ẩn / hiện cột hoặc Đặt lại mặc định (tự nhớ vào workspace).";
     public static final String EXCEL = "STT của API. Có biểu tượng Excel là số của dòng trong file, kèm số lần đã gặp; không có là thứ tự tìm thấy, +1, +2 là API ngoài file. Bấm nhãn có biểu tượng để nhảy thẳng tới đúng dòng và "
             + "các lần đã gặp ở Dự án > Danh sách API.";
+    public static final String SERVER = "Trang này đọc round trên server theo dõi. Trên server có bao nhiêu API thì tính bấy nhiêu.\n\n"
+            + "Cần làm: API có trong extension mà round chưa có, dòng chưa có tên, dòng bị người khác đổi trước khi bạn ghi, dòng khác mã trả về, dòng server báo lỗ hổng.\n"
+            + "Danh sách: mọi dòng của round. Gom được theo host, nhánh, người làm, người đẩy.\n"
+            + "Thay đổi: server khác gì so với lần lấy trước, cộng dồn tới khi bạn bấm Đã xem hết.\n"
+            + "Lịch sử ghi: mỗi lần bạn ghi, từng dòng đổi từ gì thành gì. Hoàn tác được cả lần, kể cả sau khi mở lại Burp.\n\n"
+            + "JCrawl chỉ sửa tên, ghi chú và người làm, và luôn hỏi trước. Trước khi ghi mỗi dòng, JCrawl đọc lại dòng đó: nếu người khác vừa đổi thì bỏ qua để bạn chọn giữ bản nào.\n"
+            + "Đẩy API lên round là ở trang Đối chiếu, bằng đúng bản đã lưu, không gửi lại tới site.\n\n"
+            + "Phím: Enter xem trong Cây, F2 sửa tên, Ctrl+Enter ghi dòng đang sửa, Ctrl+F tìm.";
+
     public static final String LIST = "Mỗi dòng là một API của dự án: có trong file chuẩn, hoặc bắt được mà file không có.\n\n"
             + "• Tiến độ: mỗi tài khoản web một cột, API nào ai đã gọi, ai chưa.\n"
             + "• So với file: từng dòng của file chuẩn, đã gặp chưa, gặp mấy lần, sai chỗ nào.\n"
