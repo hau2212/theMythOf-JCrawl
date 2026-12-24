@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Set;
 
 import javax.swing.BorderFactory;
-import javax.swing.DefaultComboBoxModel;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -22,8 +21,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
-import javax.swing.event.PopupMenuEvent;
-import javax.swing.event.PopupMenuListener;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 
@@ -59,7 +56,7 @@ final class AccessMatrixTab {
 
         JPanel top = new JPanel(new BorderLayout(6, 0));
         top.setBorder(BorderFactory.createEmptyBorder(3, 6, 3, 6));
-        JPanel left = Ui.flow(FlowLayout.LEFT, Ui.bold("Đang crawl bằng:"), crawlRoleCombo(engine),
+        JPanel left = Ui.flow(FlowLayout.LEFT, new CrawlRoleButton(ui, true),
                 Ui.button("Tính lại", t -> Icons.refresh(t.fg, 13), "Tính lại ma trận từ kết quả hiện có", () -> {
                     rebuild();
                     ui.flash("Đã tính lại: " + matrix.rows().size() + " API, " + matrix.findings().size() + " nghi BAC / vi phạm");
@@ -119,54 +116,6 @@ final class AccessMatrixTab {
         panel.add(MainPanel.scroll(table), BorderLayout.CENTER);
         explain.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
         panel.add(explain, BorderLayout.SOUTH);
-    }
-
-    /** "Đang crawl bằng" selector shared by the Cây and Ma trận Role tabs: auto-detect or a fixed role. */
-    static JComboBox<String> crawlRoleCombo(Engine engine) {
-        String auto = "Tự nhận diện (token/cookie)";
-        JComboBox<String> box = new JComboBox<>();
-        Runnable fill = () -> {
-            DefaultComboBoxModel<String> m = new DefaultComboBoxModel<>();
-            m.addElement(auto);
-            for (Role r : engine.roles().all()) {
-                m.addElement(r.name());
-            }
-            m.addElement(Engine.CRAWL_ACCOUNT);
-            String cur = engine.crawlRoleOverride();
-            m.setSelectedItem(cur == null ? auto : cur);
-            box.setModel(m);
-        };
-        fill.run();
-        box.setToolTipText("Vai trò của tài khoản bạn đang dùng để crawl. Tự nhận diện = so token/cookie của request với rule"
-                + " từng vai trò. API đã có mà vai trò khác cũng thấy sẽ chỉ được ghi thêm vào 'Thấy bởi', không tạo bản trùng.");
-        boolean[] filling = {false};
-        box.addPopupMenuListener(new PopupMenuListener() {
-            @Override
-            public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
-                filling[0] = true;
-                fill.run();
-                filling[0] = false;
-            }
-
-            @Override
-            public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
-            }
-
-            @Override
-            public void popupMenuCanceled(PopupMenuEvent e) {
-            }
-        });
-        box.addActionListener(Ui.safe(e -> {
-            if (filling[0]) {
-                return;
-            }
-            Object sel = box.getSelectedItem();
-            String next = sel == null || auto.equals(sel) ? null : sel.toString();
-            if (!java.util.Objects.equals(next, engine.crawlRoleOverride())) {
-                engine.setCrawlRoleOverride(next);
-            }
-        }));
-        return box;
     }
 
     void refreshIfVisible() {
@@ -298,7 +247,7 @@ final class AccessMatrixTab {
         rebuild();
     }
 
-    private void exportExcel() {
+    void exportExcel() {
         if (matrix == null) {
             rebuild();
         }
@@ -334,7 +283,7 @@ final class AccessMatrixTab {
         return w;
     }
 
-    private void exportJson() {
+    void exportJson() {
         if (matrix == null) {
             rebuild();
         }

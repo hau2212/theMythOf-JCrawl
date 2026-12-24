@@ -85,7 +85,7 @@ class UiSmokeTest {
             ui[0].settings.load();
             ui[0].history.tree.rebuild(true);
             ui[0].treeTab.tree.rebuild(true);
-            assertTrue(ui[0].status.getText().contains("API"));
+            assertTrue(ui[0].top.apis.getText().contains("API"));
             ui[0].dispose();
         });
         e.close();

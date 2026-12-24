@@ -254,7 +254,7 @@ final class TrackingService implements Engine.TrackingGuard {
 
     private Path workspace() {
         try {
-            return Path.of(ui.engine.workspaceLocation());
+            return ui.engine.savedOnDisk() ? Path.of(ui.engine.workspaceLocation()) : null;
         } catch (RuntimeException e) {
             return null;
         }

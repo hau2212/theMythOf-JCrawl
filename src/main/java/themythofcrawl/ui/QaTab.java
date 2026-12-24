@@ -2,7 +2,6 @@ package themythofcrawl.ui;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -125,7 +124,7 @@ final class QaTab {
     }
 
     /** Export Q&A / Info (this account or every account of the project) with screenshots by step. */
-    private void export() {
+    void export() {
         JCheckBox qa = new JCheckBox("Q&A", true);
         JCheckBox info = new JCheckBox("Info", true);
         JCheckBox detail = new JCheckBox("Kèm sheet Chi tiết Q&A (mỗi Q&A 1 khối: bước + ảnh + ô trả lời)", true);

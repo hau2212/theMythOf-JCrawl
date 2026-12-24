@@ -26,7 +26,7 @@ import themythofcrawl.core.ProxyInterceptQueue.ResolutionKind;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.RoleResult;
-import themythofcrawl.ui.kit.Breadcrumb;
+import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.Pill;
 import themythofcrawl.ui.theme.Theme;
 
@@ -50,10 +50,9 @@ final class TreeTab {
     private final MainPanel ui;
     private final Engine engine;
     final BranchTree tree;
-    private final Breadcrumb headerBreadcrumb = new Breadcrumb();
-    private final JLabel headerMeta = Ui.muted(" ");
+    final PageRow bar;
     private final JButton windowBtn;
-    private final JButton more;
+    final JButton more;
     private final JPanel topHeaderStack;
     final WorkBar work;
 
@@ -101,39 +100,17 @@ final class TreeTab {
             ui.copy(ui.scope().groups());
         });
 
-        windowBtn = Ui.secondaryBtn("Mở cửa sổ riêng", t -> Icons.window(t.fg));
-        windowBtn.addActionListener(Ui.safe(e -> toggleWindow()));
-        more = Ui.dropdown("Thao tác", t -> Icons.withChevron(Icons.gear(t.fg), t.fg), "Thao tác nhánh / API", this::menu);
-
-        headerBreadcrumb.setMaxSegments(4);
-        headerBreadcrumb.onSegmentClick(seg -> tree.selectBranchPath(seg));
-
-        JButton sendSelBtn = Ui.solidPrimary("Gửi mục chọn", t -> Icons.send(t.accent.onSolid()));
-        sendSelBtn.setToolTipText("Gửi tới site các mục đang chọn (gồm cả [Chờ duyệt] và API đã lưu)");
-        sendSelBtn.addActionListener(Ui.safe(e -> sendSelectedItems()));
-
-        JPanel leftBar = Ui.flow(FlowLayout.LEFT, ui.newTreeViewSwitch(), headerBreadcrumb, headerMeta);
-        javax.swing.JComboBox<String> crawlRole = AccessMatrixTab.crawlRoleCombo(engine);
-        crawlRole.setPrototypeDisplayValue("Tự nhận diện (token/cookie)");
-        JButton expandAllBtn = Ui.secondaryBtn("Mở hết", t -> Icons.chevronDown(t.fg, 11));
-        expandAllBtn.setToolTipText("Mở tất cả nhánh, nhóm và API của nhánh");
-        expandAllBtn.addActionListener(Ui.safe(e -> tree.expandFolders(true)));
-        JButton collapseAllBtn = Ui.secondaryBtn("Thu hết", t -> Icons.chevronUp(t.fg, 11));
-        collapseAllBtn.setToolTipText("Thu gọn tất cả nhánh (chuột phải nền Cây: tùy chọn mở app là thu gọn hết)");
-        collapseAllBtn.addActionListener(Ui.safe(e -> tree.expandFolders(false)));
-        // V_15.12: fewer words on the bar: the view tools are square icon buttons (the names are in their tooltips),
-        // so the breadcrumb and the counts on the left are no longer cut
-        iconOnly(expandAllBtn, "Mở hết: " + expandAllBtn.getToolTipText());
-        iconOnly(collapseAllBtn, "Thu hết: " + collapseAllBtn.getToolTipText());
-        iconOnly(windowBtn, "Mở cửa sổ riêng: tách cây ra một cửa sổ (kéo sang màn hình thứ 2)");
-        JPanel rightBar = Ui.flow(FlowLayout.RIGHT, expandAllBtn, collapseAllBtn,
-                Ui.muted("Crawl bằng:"), crawlRole, sendSelBtn, more, windowBtn);
-
-        JPanel head = new JPanel(new BorderLayout(Theme.SPACE_1, 0));
-        head.setOpaque(false);
-        head.setBorder(BorderFactory.createEmptyBorder(2, Theme.SPACE_1, 2, Theme.SPACE_1));
-        head.add(leftBar, BorderLayout.CENTER);
-        head.add(rightBar, BorderLayout.EAST);
+        bar = new PageRow(ui, this::sendSelectedItems,
+                "Gửi tới site các mục đang chọn, bằng mọi vai trò đang bật (gồm cả request chờ duyệt)", this::menu);
+        more = bar.more;
+        // V_16.15: the view tools are icons (their names are in the tooltips); the picked path is in the status bar
+        BarButton open = PageRow.tool(Icons::chevronsDown, "Mở hết", "mở mọi nhánh, nhóm và API", () -> tree.expandFolders(true));
+        BarButton close = PageRow.tool(Icons::chevronsUp, "Thu hết", "thu gọn mọi nhánh", () -> tree.expandFolders(false));
+        windowBtn = PageRow.tool(Icons::window, "Mở cửa sổ riêng", "tách cây ra một cửa sổ, kéo sang màn hình thứ 2 được", this::toggleWindow);
+        CrawlRoleButton role = new CrawlRoleButton(ui, true);
+        CrawlRoleButton roleShort = new CrawlRoleButton(ui, false);
+        bar.row.left(open, close, windowBtn).right(role, roleShort, bar.send, more)
+                .foldInto("role", roleShort, role).fold("window", windowBtn).fold("roleShort", roleShort).fold("open", open, close);
 
         work = new WorkBar(engine, tree, new WorkBar.Page() {
             @Override
@@ -166,9 +143,9 @@ final class TreeTab {
                 clearFocusBranch();
             }
         });
-        JPanel topStack = new JPanel(new BorderLayout(0, 2));
+        JPanel topStack = new JPanel(new BorderLayout());
         topStack.setOpaque(false);
-        topStack.add(head, BorderLayout.NORTH);
+        topStack.add(bar.panel, BorderLayout.NORTH);
         markStrip = new MarkDialogs.Strip(ui);
         topStack.add(markStrip, BorderLayout.CENTER);
         topStack.add(work.panel, BorderLayout.SOUTH);
@@ -179,7 +156,7 @@ final class TreeTab {
         resp = ui.host.responseViewer();
 
         // ---- Card 1: Normal API / Role inline quick-edit & quick-send bar
-        quickSendBtn = Ui.solidPrimary("Gửi ngay", t -> Icons.send(t.accent.onSolid(), 12));
+        quickSendBtn = Ui.solidSend("Gửi ngay", t -> Icons.send(t.send.onSolid(), 12), null);
         quickSendBtn.setToolTipText("Gửi trực tiếp nội dung Request đang hiển thị (kể cả phần bạn vừa sửa tại chỗ)");
         quickSendBtn.addActionListener(Ui.safe(e -> quickSendCurrent()));
 
@@ -200,17 +177,16 @@ final class TreeTab {
         quickActionBtn = Ui.secondaryBtn("Chặn & gửi lại", t -> Icons.withChevron(Icons.strategyShield(t.accent.text(), 12), t.fg));
         quickActionBtn.setToolTipText("Chờ duyệt, Giữ lại, Cho đi thẳng cho API này, hoặc mở Chặn & gửi lại");
         quickActionBtn.addActionListener(Ui.safe(e -> {
-            JPopupMenu m = new JPopupMenu();
             if (shownGroup != null) {
-                ActionMenus.populateApiActionItems(m, panel, engine, shownGroup,
-                        shown != null ? List.of(shown) : List.of(), () -> {
-                            ui.syncHeader();
-                            onSelected();
-                        });
+                ActionMenus.forApi(panel, engine, shownGroup, shown != null ? List.of(shown) : List.of(), () -> {
+                    ui.syncHeader();
+                    onSelected();
+                }).below(qaRef[0]);
             } else {
-                ActionMenus.populateToolbarDropdown(m, panel, engine, () -> shownGroup, ui::syncHeader);
+                ClusterMenu m = ClusterMenu.popup();
+                ActionMenus.general(m, panel, engine, null, ui::syncHeader);
+                m.below(qaRef[0]);
             }
-            m.show(qaRef[0], 0, qaRef[0].getHeight());
         }));
         qaRef[0] = quickActionBtn;
 
@@ -247,7 +223,7 @@ final class TreeTab {
         apiQuickCard.add(Ui.flow(FlowLayout.RIGHT, quickActionBtn, quickComposerBtn), BorderLayout.EAST);
 
         // ---- Card 2: Live HELD_PENDING inline quick-resolve bar (NO popup needed!)
-        JButton heldForwardBtn = Ui.solidPrimary("Gửi tới site", t -> Icons.send(t.accent.onSolid(), 12));
+        JButton heldForwardBtn = Ui.solidSend("Gửi tới site", t -> Icons.send(t.send.onSolid(), 12), null);
         heldForwardBtn.setToolTipText("Gửi ngay request này tới site, kèm mọi chỉnh sửa bên dưới");
         heldForwardBtn.addActionListener(Ui.safe(e -> resolveShownHeld(ResolutionKind.FORWARD)));
 
@@ -337,7 +313,7 @@ final class TreeTab {
         placeholder.add(Ui.secondaryBtn("Gắn lại vào tab", null));
         ((JButton) placeholder.getComponent(1)).addActionListener(Ui.safe(e -> closeWindow()));
         panel.add(content, BorderLayout.CENTER);
-        syncHeaderBreadcrumb();
+        syncPicked();
         syncQuickButtons();
     }
 
@@ -350,13 +326,13 @@ final class TreeTab {
         String clean = themythofcrawl.core.Hierarchy.normalize(path);
         tree.setFocus(clean, recursive);
         tree.expandFolders(true);
-        syncHeaderBreadcrumb();
+        syncPicked();
         ui.flash("Chỉ hiện nhánh: " + clean + (recursive ? " (kèm nhánh con)" : " (không kèm nhánh con)"));
     }
 
     void clearFocusBranch() {
         tree.clearFocus();
-        syncHeaderBreadcrumb();
+        syncPicked();
     }
 
     /** Jumps directly to a specific API or Branch from the Excel / Inventory tab. */
@@ -380,7 +356,7 @@ final class TreeTab {
         } else if (!Text.blank(targetBranch)) {
             tree.selectBranchPath(targetBranch);
         }
-        syncHeaderBreadcrumb();
+        syncPicked();
     }
 
     private void syncQuickButtons() {
@@ -574,58 +550,31 @@ final class TreeTab {
         }
     }
 
-    private void menu() {
+    /** "Thao tác": the right-click menu of what is picked, then what is about the whole tree. */
+    private JPopupMenu menu() {
         ui.useSource(tree);
-        JPopupMenu m = new JPopupMenu();
-        m.add(Ui.item("Gửi mục đang chọn (nhánh / API / vai trò / chờ duyệt)", t -> Icons.send(t.critical.text()),
-                this::sendSelectedItems));
-        m.add(Ui.item("Đẩy mục đang chọn -> Burp Repeater", Icons::repeater, () -> ui.push(ui.scope().groups())));
-        m.add(Ui.item("Đẩy / Gửi có chọn vai trò...", Icons::target, () -> ui.pushDialog(false, null, null)));
-        m.add(Ui.item("Copy STT + Path (Ctrl+Shift+C)", t -> Icons.copy(t.muted), () -> ui.copy(ui.scope().groups())));
-        m.add(Ui.item("Copy path nhánh", t -> Icons.copy(t.muted), ui::copyBranchPath));
-        m.add(Ui.item("Bật / Tắt vai trò cho mục đang chọn...", Icons::sliders, () -> {
-            Node n = tree.selectedNode();
-            if (n != null && n.kind == Node.Kind.FOLDER) {
-                ui.roleScopeDialog(false, themythofcrawl.model.RoleScopes.Scope.BRANCH, List.of(n.branch()), null, null);
-            } else {
-                ui.roleScopeDialog(false, themythofcrawl.model.RoleScopes.Scope.API, null, tree.selectedGroups(), null);
-            }
-        }));
-        m.addSeparator();
-        m.add(Ui.item("Đặt nhánh đang chọn làm đích cho request mới", Icons::arrowRight, ui::destinationFromTree));
-        m.add(Ui.item("Xác nhận vị trí các API đang chọn / trong nhánh", t -> Icons.check(t.success.text()),
-                () -> engine.confirm(tree.selectedGroups(), "")));
-        m.add(Ui.item("Chuyển các API đang chọn sang đường dẫn khác...", Icons::move, () -> ui.moveDialog(tree.selectedGroups())));
-        m.add(Ui.item("Đưa các API đang chọn về vị trí trước", Icons::undo, () -> ui.revert(tree.selectedGroups())));
-        m.add(Ui.item("Thêm nhánh con...", Icons::plus, () -> ui.addSubfolder(ui.selectedBranch())));
-        m.add(Ui.item("Đổi tên nhánh...", Icons::edit, () -> {
-            String b = ui.selectedBranch();
-            if (b != null) {
-                ui.renameBranchDialog(b);
-            }
-        }));
-        m.add(Ui.item("Xóa nhánh...", t -> Icons.trash(t.danger.text()), () -> ui.deleteBranchDialog(ui.selectedBranch())));
-        m.addSeparator();
-        m.add(Ui.item("Mở tất cả các nhánh", Icons::plus, () -> tree.expandFolders(true)));
-        m.add(Ui.item("Thu gọn tất cả", Icons::minus, () -> tree.expandFolders(false)));
-        javax.swing.JCheckBoxMenuItem startCollapsed = new javax.swing.JCheckBoxMenuItem("Mở app: thu gọn hết Cây",
-                UiPrefs.treeStartCollapsed(ui.uiPrefs));
-        startCollapsed.addActionListener(Ui.safe(e -> UiPrefs.setTreeStartCollapsed(ui.uiPrefs, startCollapsed.isSelected())));
-        m.add(startCollapsed);
-        javax.swing.JCheckBoxMenuItem missing = new javax.swing.JCheckBoxMenuItem("Hiện API tài khoản trên chưa gọi (theo Dự án)",
-                ui.project.showMissing());
-        missing.setToolTipText("Mỗi nhánh có thêm 1 dòng mờ: API trong danh sách chuẩn mà tài khoản đang mở chưa gọi");
-        missing.addActionListener(Ui.safe(e -> {
-            ui.project.setShowMissing(missing.isSelected());
+        ClusterMenu m = TreeMenus.menu(ui, tree, more, 16, 16);
+        if (m == null) {
+            m = ClusterMenu.popup();
+        }
+        m.cluster(Theme.Cluster.VIEW);
+        ClusterMenu all = m.sub("Cả cây", Icons::branch);
+        all.item("Mở hết", Icons::chevronsDown, () -> tree.expandFolders(true));
+        all.item("Thu hết", Icons::chevronsUp, () -> tree.expandFolders(false));
+        all.item(window == null ? "Mở cây ở cửa sổ riêng" : "Gắn cây lại vào trang", Icons::window, this::toggleWindow);
+        all.item("Thêm mục cùng cấp với nhánh đích...", Icons::plus, ui::nextSibling);
+        all.cluster(Theme.Cluster.MINOR);
+        all.check("Khi mở JCrawl: thu hết cây", UiPrefs.treeStartCollapsed(ui.uiPrefs), on -> UiPrefs.setTreeStartCollapsed(ui.uiPrefs, on));
+        all.check("Hiện API tài khoản này chưa gọi", ui.project.showMissing(), on -> {
+            ui.project.setShowMissing(on);
             ui.project.syncSoon();
             tree.rebuild(engine.config().showGhosts);
-        }));
-        m.add(missing);
-        m.addSeparator();
-        m.add(Ui.item("Hướng dẫn Action & Ví dụ thực chiến...", Icons::info,
-                () -> ActionWorkbenchDialog.show(panel, engine, shownGroup, null, ActionWorkbenchDialog.TAB_GUIDE, ui::syncHeader)));
-        m.add(Ui.item("Hướng dẫn Chọn nhiều...", Icons::info, () -> Ui.popover(more, "Chọn nhiều", Help.SELECT)));
-        m.show(more, 0, more.getHeight());
+        }).setToolTipText("Mỗi nhánh có thêm 1 dòng mờ: API trong danh sách chuẩn mà tài khoản đang mở chưa gọi");
+        all.cluster(Theme.Cluster.MINOR);
+        all.item("Hướng dẫn chặn và gửi lại...", Icons::info,
+                () -> ActionWorkbenchDialog.show(panel, engine, shownGroup, null, ActionWorkbenchDialog.TAB_GUIDE, ui::syncHeader));
+        all.item("Hướng dẫn chọn nhiều...", Icons::info, () -> Ui.popover(more, "Chọn nhiều", Help.SELECT));
+        return m.menu();
     }
 
     private void onSelected() {
@@ -638,7 +587,7 @@ final class TreeTab {
             ui.flash("Đang chọn " + tree.selectionCount() + " mục trong cây = " + tree.selectedGroups().size() + " API");
         }
         Node n = tree.selectedNode();
-        syncHeaderBreadcrumb();
+        syncPicked();
         if (n == null) {
             return;
         }
@@ -728,13 +677,10 @@ final class TreeTab {
         return sb.toString();
     }
 
-    void syncHeaderBreadcrumb() {
-        String path = currentBreadcrumbPath();
-        headerBreadcrumb.setPath(path);
-        int held = engine.proxyQueue().pendingCount();
-        headerMeta.setText(engine.branches().size() + " nhánh, " + engine.groups().size() + " API"
-                + (held > 0 ? ", " + held + " chờ duyệt" : "")
-                + "  ·  Nhánh đang crawl: " + engine.activeBranch().name());
+    /** What is picked changed: the number on the send button, the path in the status bar, the title of the own window. */
+    void syncPicked() {
+        bar.count(tree.selectedHeld().size() + tree.selectedGroups().size());
+        ui.syncPicked();
         if (window != null) {
             window.setTitle(detachedTitle());
         }
@@ -829,7 +775,7 @@ final class TreeTab {
             if (grew && shownHeld == null && !pending.isEmpty()) {
                 tree.revealHeldNode(pending.get(pending.size() - 1).id());
             }
-            syncHeaderBreadcrumb();
+            syncPicked();
             tree.tree.revalidate();
             tree.tree.repaint();
         }
@@ -841,7 +787,7 @@ final class TreeTab {
         if (stale && tree.tree.isShowing()) {
             stale = false;
             tree.rebuild(engine.config().showGhosts);
-            syncHeaderBreadcrumb();
+            syncPicked();
         }
     }
 
@@ -896,23 +842,6 @@ final class TreeTab {
 
     void dispose() {
         closeWindow();
-    }
-
-    /** V_15.12: a toolbar button that shows only its icon; what it does is in the tooltip (and its accessible name). */
-    static void iconOnly(JButton b, String tip) {
-        String name = b.getText();
-        b.setText("");
-        b.setToolTipText(tip);
-        b.getAccessibleContext().setAccessibleName(name);
-        b.setMargin(new java.awt.Insets(3, 7, 3, 7));
-    }
-
-    Breadcrumb headerBreadcrumb() {
-        return headerBreadcrumb;
-    }
-
-    String headerMetaText() {
-        return headerMeta.getText();
     }
 
     PendingRequest shownHeld() {

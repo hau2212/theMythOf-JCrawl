@@ -35,19 +35,23 @@ public class SegmentedToggle extends JPanel {
         final String tooltip;
         final Function<Theme, Theme.Token> activeToken;
         final BiFunction<Theme, Boolean, Icon> stateIconFn;
-        final boolean softFill;
 
         public Option(String label, String tooltip, Function<Theme, Theme.Token> activeToken, Function<Theme, Icon> iconFn) {
-            this(label, tooltip, activeToken, iconFn == null ? null : (t, sel) -> iconFn.apply(t), false);
+            this(iconFn == null ? null : (t, sel) -> iconFn.apply(t), label, tooltip, activeToken);
         }
 
-        public Option(String label, String tooltip, Function<Theme, Theme.Token> activeToken,
-                      BiFunction<Theme, Boolean, Icon> stateIconFn, boolean softFill) {
+        /** With an icon that looks different while it is the chosen one. */
+        public static Option of(String label, String tooltip, Function<Theme, Theme.Token> activeToken,
+                                BiFunction<Theme, Boolean, Icon> stateIconFn) {
+            return new Option(stateIconFn, label, tooltip, activeToken);
+        }
+
+        private Option(BiFunction<Theme, Boolean, Icon> stateIconFn, String label, String tooltip,
+                       Function<Theme, Theme.Token> activeToken) {
             this.label = label;
             this.tooltip = tooltip;
             this.activeToken = activeToken != null ? activeToken : t -> t.accent;
             this.stateIconFn = stateIconFn;
-            this.softFill = softFill;
         }
     }
 
@@ -57,6 +61,8 @@ public class SegmentedToggle extends JPanel {
     private IntConsumer onChange;
     private boolean suppressEvents;
     private int fixedHeight = -1;
+    /** V_16.15: it stands inside a {@link BarGroup}, which has the box. */
+    private boolean inGroup;
 
     public SegmentedToggle(Option... opts) {
         super(new FlowLayout(FlowLayout.LEFT, 2, 2));
@@ -149,6 +155,28 @@ public class SegmentedToggle extends JPanel {
         return this;
     }
 
+    public SegmentedToggle inGroup() {
+        inGroup = true;
+        return setFixedHeight(Theme.CONTROL);
+    }
+
+    /** A full-height control has the text size of the buttons beside it. */
+    private boolean big() {
+        return fixedHeight >= Theme.CONTROL;
+    }
+
+    private Font plain(Theme t) {
+        return big() ? t.baseFont : t.smallFont;
+    }
+
+    private Font bold(Theme t) {
+        return big() ? t.boldFont : t.smallBoldFont;
+    }
+
+    private int pad(Theme t) {
+        return t.scaled(big() ? 9 : 6);
+    }
+
     @Override
     public Dimension getPreferredSize() {
         Dimension d = super.getPreferredSize();
@@ -175,19 +203,24 @@ public class SegmentedToggle extends JPanel {
 
     @Override
     protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        if (inGroup) {
+            return;
+        }
         Theme t = Theme.current();
         Graphics2D g2 = (Graphics2D) g.create();
         try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int w = getWidth();
             int h = getHeight();
-            g2.setColor(t.surfaceAlt);
-            g2.fillRect(0, 0, w - 1, h - 1);
+            int arc = 2 * t.scaled(Theme.ROUND);
+            g2.setColor(t.surface);
+            g2.fillRoundRect(0, 0, w - 1, h - 1, arc, arc);
             g2.setColor(t.border);
-            g2.drawRect(0, 0, w - 1, h - 1);
+            g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
         } finally {
             g2.dispose();
         }
-        super.paintComponent(g);
     }
 
     private final class SegmentButton extends JComponent {
@@ -261,12 +294,11 @@ public class SegmentedToggle extends JPanel {
             }
             Theme t = Theme.current();
             // as wide as when it is chosen, so that nothing is cut off and nothing jumps when another one is
-            FontMetrics fm = getFontMetrics(t.smallBoldFont), plain = getFontMetrics(t.smallFont);
+            FontMetrics fm = getFontMetrics(bold(t)), plain = getFontMetrics(plain(t));
             Icon ic = opt.stateIconFn != null ? opt.stateIconFn.apply(t, selected) : null;
             int iw = ic != null ? ic.getIconWidth() + (label.isEmpty() ? 0 : Theme.SPACE_1) : 0;
             int ih = ic != null ? ic.getIconHeight() : 0;
-            Insets pad = new Insets(Math.round(2 * t.scale), Math.round(6 * t.scale),
-                    Math.round(2 * t.scale), Math.round(6 * t.scale));
+            Insets pad = new Insets(Math.round(2 * t.scale), pad(t), Math.round(2 * t.scale), pad(t));
             int w = iw + (label.isEmpty() ? 0 : Math.max(fm.stringWidth(label), plain.stringWidth(label))) + pad.left + pad.right;
             int h = fixedHeight > 0
                     ? Math.max(16, t.scaled(fixedHeight) - 6)
@@ -284,8 +316,9 @@ public class SegmentedToggle extends JPanel {
         protected void paintComponent(Graphics g) {
             Theme t = Theme.current();
             Theme.Token tok = opt.activeToken.apply(t);
-            Color fill = selected ? (opt.softFill ? tok.fillStrong() : tok.solidFill()) : (hovered ? t.hover : null);
-            Color fg = selected ? (opt.softFill ? tok.text() : tok.onSolid()) : (hovered ? t.fg : t.muted);
+            // V_16.15: what is chosen is tinted, never filled: a filled colour is only for the one main button of a row
+            Color fill = selected ? tok.fillStrong() : (hovered ? t.hover : null);
+            Color fg = selected ? tok.text() : (hovered ? t.fg : t.muted);
             Graphics2D g2 = (Graphics2D) g.create();
             try {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -293,21 +326,18 @@ public class SegmentedToggle extends JPanel {
                 int w = getWidth();
                 int h = getHeight();
                 if (fill != null) {
+                    int arc = 2 * t.scaled(Theme.ROUND_CHIP);
                     g2.setColor(fill);
-                    g2.fillRect(0, 0, w - 1, h - 1);
-                    if (selected && opt.softFill) {
-                        g2.setColor(tok.border());
-                        g2.drawRect(0, 0, w - 1, h - 1);
-                    }
+                    g2.fillRoundRect(0, 0, w, h, arc, arc);
                 }
-                int x = Math.round(6 * t.scale);
+                int x = pad(t);
                 Icon ic = opt.stateIconFn != null ? opt.stateIconFn.apply(t, selected) : null;
                 if (ic != null) {
                     ic.paintIcon(this, g2, x, (h - ic.getIconHeight()) / 2);
                     x += ic.getIconWidth() + Theme.SPACE_1;
                 }
                 if (!label.isEmpty()) {
-                    Font f = selected ? t.smallBoldFont : t.smallFont;
+                    Font f = selected ? bold(t) : plain(t);
                     g2.setFont(f);
                     g2.setColor(fg);
                     FontMetrics fm = g2.getFontMetrics();

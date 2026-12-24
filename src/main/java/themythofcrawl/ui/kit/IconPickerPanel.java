@@ -92,18 +92,18 @@ public final class IconPickerPanel extends JPanel {
         setOpaque(false);
 
         modeToggle = new SegmentedToggle(
-                new SegmentedToggle.Option("Bộ Vector (42)", "42 biểu tượng vector sắc nét chia 5 nhóm, có tìm kiếm",
-                        t -> t.info, (t, s) -> Icons.vectorIcon("icon", s ? t.info.onSolid() : t.fg, 13), false),
-                new SegmentedToggle.Option("Chữ viết tắt", "Tạo icon monogram 1-3 ký tự (Soft / Đặc / Viền)",
-                        t -> t.info, (t, s) -> Icons.fontGlyph(s ? t.info.onSolid() : t.fg, 13), false),
-                new SegmentedToggle.Option("Ảnh Custom", "Tải ảnh PNG/JPG/GIF từ máy và nhúng vĩnh viễn",
-                        t -> t.info, (t, s) -> Icons.upload(s ? t.info.onSolid() : t.fg, 13), false));
+                SegmentedToggle.Option.of("Bộ Vector (42)", "42 biểu tượng vector sắc nét chia 5 nhóm, có tìm kiếm",
+                        t -> t.info, (t, s) -> Icons.vectorIcon("icon", s ? t.info.text() : t.fg, 13)),
+                SegmentedToggle.Option.of("Chữ viết tắt", "Tạo icon monogram 1-3 ký tự (Soft / Đặc / Viền)",
+                        t -> t.info, (t, s) -> Icons.fontGlyph(s ? t.info.text() : t.fg, 13)),
+                SegmentedToggle.Option.of("Ảnh Custom", "Tải ảnh PNG/JPG/GIF từ máy và nhúng vĩnh viễn",
+                        t -> t.info, (t, s) -> Icons.upload(s ? t.info.text() : t.fg, 13)));
         modeToggle.setFixedHeight(26);
 
         monoStyleToggle = new SegmentedToggle(
-                new SegmentedToggle.Option("Nền mềm", "Nền nhạt + chữ đậm theo màu chọn", t -> t.info, (t, s) -> null, false),
-                new SegmentedToggle.Option("Nền đặc", "Ô vuông màu đặc + chữ tương phản", t -> t.accent, (t, s) -> null, false),
-                new SegmentedToggle.Option("Chỉ viền", "Nền trong suốt + viền 1px sắc nét", t -> t.neutral, (t, s) -> null, false));
+                new SegmentedToggle.Option("Nền mềm", "Nền nhạt + chữ đậm theo màu chọn", t -> t.info, null),
+                new SegmentedToggle.Option("Nền đặc", "Ô vuông màu đặc + chữ tương phản", t -> t.accent, null),
+                new SegmentedToggle.Option("Chỉ viền", "Nền trong suốt + viền 1px sắc nét", t -> t.neutral, null));
         monoStyleToggle.setFixedHeight(24);
         monoStyleToggle.onChange(idx -> {
             selectedMonoStyle = NodeTypeCatalog.MONOGRAM_STYLES.get(Math.max(0, Math.min(idx, 2)));
@@ -638,7 +638,7 @@ public final class IconPickerPanel extends JPanel {
             case "purple" -> "Tím (Purple)";
             case "pink" -> "Hồng (Pink)";
             case "bad" -> "Đỏ (Danger)";
-            case "accent" -> "Cam điểm nhấn (Accent)";
+            case "accent" -> "Cam";
             case "warn" -> "Vàng đậm (Warn)";
             case "amber" -> "Hổ phách (Amber)";
             case "ok" -> "Xanh lá (Success)";

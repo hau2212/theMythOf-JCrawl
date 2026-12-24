@@ -535,6 +535,19 @@ final class RolesTab {
         return out;
     }
 
+    /** Opens this page on the first role that needs a new token. */
+    void openExpired() {
+        List<String> names = expiredEnabledRoles();
+        List<Role> all = engine.roles().all();
+        ui.selectTab(panel);
+        for (int i = 0; i < all.size(); i++) {
+            if (names.contains(all.get(i).name())) {
+                selectRole(i);
+                return;
+            }
+        }
+    }
+
     private record JwtTtl(boolean expired, long remainingSec) {
         String compactLabel() {
             if (expired) {
@@ -1120,8 +1133,8 @@ final class RolesTab {
         JLabel statusLbl = Ui.muted("Chọn API GET mẫu (VD: /profile, /me) và bấm 'Chạy Ping' để kiểm tra toàn bộ " + enabledRoles.size() + " Vai trò đang bật.");
         JDialog dlg = new JDialog(Ui.ownerWindow(SwingUtilities.getWindowAncestor(panel)), "Ping / Kiểm tra Session của các vai trò",
                 JDialog.ModalityType.APPLICATION_MODAL);
-        JButton runBtn = Ui.accent("Chạy Ping (" + enabledRoles.size() + " Vai trò)",
-                t -> Icons.bolt(t.accent.onSolid()), t -> t.accent, null);
+        JButton runBtn = Ui.solidSend("Chạy Ping (" + enabledRoles.size() + " Vai trò)",
+                t -> Icons.bolt(t.send.onSolid()), null);
         runBtn.addActionListener(Ui.safe(e -> {
             ApiGroup sample = (ApiGroup) apiPicker.getSelectedItem();
             if (sample == null) {

@@ -62,7 +62,7 @@ class ThemeContrastTest {
             boolean dark = Theme.isDark(bg);
             Color fg = dark ? new Color(0xE2, 0xE8, 0xF0) : new Color(0x1E, 0x29, 0x3B);
             for (Color accent : accents) {
-                Theme th = Theme.of(bg, fg, bg, accent, accent, null, null);
+                Theme th = Theme.of(bg, fg, bg, accent, null, null);
                 assertEquals(dark, th.dark, "dark detection mismatch for " + bg);
                 assertTrue(Theme.contrast(th.fg, th.bg) >= 4.5, "fg contrast on bg");
                 assertTrue(Theme.contrast(th.muted, th.bg) >= 3.0, "muted contrast on bg");
@@ -77,6 +77,10 @@ class ThemeContrastTest {
                 }
                 for (RuleMode mode : RuleMode.values()) {
                     tokens.add(th.mode(mode));
+                }
+                tokens.add(th.send);
+                for (Theme.Cluster c : Theme.Cluster.values()) {
+                    tokens.add(th.cluster(c));
                 }
                 for (String m : new String[] {"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}) {
                     tokens.add(th.method(m));

@@ -99,11 +99,10 @@ class V2BetaFeaturesTest {
             MainPanel ui = new MainPanel(e, ws, new UiSmokeTest.HeadlessHost(), "v2f1");
             ui.tick(true);
             try {
-                Breadcrumb bc = ui.dest;
-                assertEquals("Toppage > Orders > Detail", bc.path());
-                Dimension bcPref = bc.getPreferredSize();
-                assertEquals(Theme.current().scaled(24), bcPref.height,
-                        "Breadcrumb must maintain uniform 24px scaled height");
+                assertEquals("Toppage > Orders > Detail", ui.top.target.path());
+                Dimension bcPref = ui.top.target.getPreferredSize();
+                assertEquals(Theme.current().scaled(Theme.CONTROL), bcPref.height,
+                        "The target branch must be as high as every other control");
                 assertTrue(ui.headerPanel().getPreferredSize().width <= 1100,
                         "Header preferred width must fit 1100px, was " + ui.headerPanel().getPreferredSize().width);
             } finally {

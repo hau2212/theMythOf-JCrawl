@@ -607,7 +607,7 @@ final class ExcelTab {
     void reload() {
         stale = false;
         if (inventoryBoard != null) {
-            inventoryBoard.reload();
+            inventoryBoard.changed();
         }
         TargetEntry keep = selected();
         List<ApiGroup> groups = engine.groups();

@@ -94,7 +94,7 @@ class V71ButtonAuditTest {
                     collectDead(RequestComposerDialog.buildView(e, g, null, ui, null, null).panel(), "Composer", dead, seen);
                     collectDead(LineageDialog.buildView(ui, g.bookKey(), g, null, null, null, null).panel(), "Lineage", dead, seen);
                     collectDead(ExcelPlaceholderDialog.buildPanel(null, e, null, null, null), "Excel placeholder", dead, seen);
-                    collectDead(ActionMenus.buildForApi(null, e, g, null, null), "Menu API", dead, seen);
+                    collectDead(ActionMenus.forApi(null, e, g, null, null).menu(), "Menu API", dead, seen);
                     JPopupMenu tb = new JPopupMenu();
                     ActionMenus.populateToolbarDropdown(tb, null, e, () -> g, null);
                     collectDead(tb, "Menu Bảo vệ dữ liệu", dead, seen);

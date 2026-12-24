@@ -1,12 +1,10 @@
 package themythofcrawl.ui;
 
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.FlowLayout;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -21,6 +19,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
 import themythofcrawl.app.Engine;
+import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.place.Decisions;
@@ -353,7 +352,10 @@ final class AuditTab {
                 }
                 msg = n + " API đã ở nơi vừa gặp";
             }
-            case "other" -> msg = "Đã chuyển " + ui.moveDialog(gs) + " API";
+            case "other" -> {
+                ui.moveDialog(gs, () -> stale = true);
+                return;                                     // it says itself what it did, and offers the way back
+            }
             case "hide" -> msg = "Đã ẩn " + engine.hide(gs, "không giữ") + " API (xem lại ở Bảng API trùng & ẩn)";
             default -> {
                 if (!ui.confirmDialog("Xóa " + gs.size() + " API?")) {
@@ -482,14 +484,21 @@ final class AuditTab {
             Ui.hint(placeTable, "Chọn 1 dòng trong bảng Giữ chỗ trước");
             return;
         }
-        String p = PathPicker.pick(ui.root(), "Vị trí giữ chỗ cho " + rec.method + " " + rec.path, engine.knownPaths(),
-                rec.place != null ? rec.place : engine.activeBranch().name(),
-                "Lần sau API này được bắt lại (sau khi xóa) sẽ vào đường dẫn này.");
-        if (p != null) {
-            engine.editPlace(rec.key, p);
+        BranchPicker.Ask ask = keep(rec.method + " " + Text.shortPath(rec.path, 70));
+        if (rec.place != null) {
+            ask.now(Hierarchy.normalize(rec.place), "đang giữ ở đây", "Vị trí giữ chỗ hiện nay là nhánh này.");
+        }
+        BranchPicker.open(ui, ask, p -> {
+            engine.editPlace(rec.key, p.path());
             stale = true;
             ui.tick(true);
-        }
+        });
+    }
+
+    private static BranchPicker.Ask keep(String api) {
+        BranchPicker.Ask ask = new BranchPicker.Ask("Vị trí giữ chỗ", api + ". Lần sau bắt lại sẽ vào nhánh này", "Giữ ở nhánh này");
+        ask.whenNew = "Nhánh được tạo khi bắt được API này.";
+        return ask;
     }
 
     private void addPlace() {
@@ -505,12 +514,11 @@ final class AuditTab {
             ui.info("Cần đúng 3 phần: METHOD host /path");
             return;
         }
-        String p = PathPicker.pick(ui.root(), "Vị trí giữ chỗ", engine.knownPaths(), engine.activeBranch().name(), null);
-        if (p != null) {
-            String key = engine.addManualPlace(parts[0], parts[1], parts[2], p, true);
+        BranchPicker.open(ui, keep(parts[0] + " " + Text.shortPath(parts[2], 70)), p -> {
+            String key = engine.addManualPlace(parts[0], parts[1], parts[2], p.path(), true);
             reload();
             selectPlace(key, true);
-        }
+        });
     }
 
     private void forgetPlace() {

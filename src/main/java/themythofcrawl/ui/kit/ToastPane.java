@@ -26,9 +26,11 @@ public class ToastPane extends JLayeredPane {
     private final JLabel messageLabel = new JLabel();
     private final JLabel iconLabel = new JLabel();
     private final Pill actionBtn = new Pill("", t -> t.info);
+    private final Pill moreBtn = new Pill("", t -> t.info);
     private final Timer hideTimer;
     private final Timer animTimer;
     private Runnable onAction;
+    private Runnable onMore;
     private javax.swing.JComponent modalOverlay;
     private int slideOffsetX;
     private String lastMessage;
@@ -42,6 +44,9 @@ public class ToastPane extends JLayeredPane {
         actionBtn.setPadding(1, 7, 1, 7);
         actionBtn.setVisible(false);
         actionBtn.onClick(this::triggerAction);
+        moreBtn.setPadding(1, 7, 1, 7);
+        moreBtn.setVisible(false);
+        moreBtn.onClick(this::triggerMore);
 
         JLabel closeBtn = new JLabel(Icons.themed(t -> Icons.error(t.muted, 11)));
         closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -57,6 +62,7 @@ public class ToastPane extends JLayeredPane {
         javax.swing.JPanel rightRow = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 6, 0));
         rightRow.setOpaque(false);
         rightRow.add(actionBtn);
+        rightRow.add(moreBtn);
         rightRow.add(closeBtn);
 
         javax.swing.JPanel row = new javax.swing.JPanel(new java.awt.BorderLayout(Theme.SPACE_2, 0));
@@ -111,12 +117,23 @@ public class ToastPane extends JLayeredPane {
         showToastInternal(message, 5500, actionLabel, action);
     }
 
+    /** V_16.15: two things to do with what was just done ("Hoàn tác", "Mở nhánh"); stays a little longer. */
+    public void showUndoToast(String message, String actionLabel, Runnable action, String moreLabel, Runnable more) {
+        showToastInternal(message, 9000, actionLabel, action);
+        onMore = more;
+        moreBtn.setText(moreLabel);
+        moreBtn.setVisible(more != null);
+        doLayout();
+    }
+
     private void showToastInternal(String message, int durationMs, String actionLabel, Runnable action) {
         if (message == null || message.isBlank()) {
             return;
         }
         lastMessage = message;
         this.onAction = action;
+        onMore = null;
+        moreBtn.setVisible(false);
         if (actionLabel != null && !actionLabel.isBlank() && action != null) {
             actionBtn.setText(actionLabel);
             actionBtn.setVisible(true);
@@ -151,6 +168,14 @@ public class ToastPane extends JLayeredPane {
         }
     }
 
+    public void triggerMore() {
+        Runnable r = onMore;
+        hideToast();
+        if (r != null) {
+            r.run();
+        }
+    }
+
     public boolean hasAction() {
         return onAction != null && actionBtn.isVisible();
     }
@@ -159,7 +184,9 @@ public class ToastPane extends JLayeredPane {
         animTimer.stop();
         hideTimer.stop();
         onAction = null;
+        onMore = null;
         actionBtn.setVisible(false);
+        moreBtn.setVisible(false);
         if (toastCard.isVisible()) {
             toastCard.setVisible(false);
             repaint();

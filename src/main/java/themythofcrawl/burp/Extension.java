@@ -1,6 +1,5 @@
 package themythofcrawl.burp;
 
-import java.awt.Component;
 import java.lang.reflect.Method;
 
 import javax.swing.SwingUtilities;
@@ -124,7 +123,7 @@ public final class Extension implements BurpExtension {
         api.proxy().registerRequestHandler(gate);
         api.http().registerHttpHandler(new SpoofHttpHandler(gate, errorLog));
         api.proxy().registerResponseHandler(new ProxyCaptureHandler(engine, gate, errorLog));
-        api.userInterface().registerContextMenuItemsProvider(new CloneMenuProvider(engine, () -> dialogParent(api, panel[0]), () -> panel[0]));
+        api.userInterface().registerContextMenuItemsProvider(new CloneMenuProvider(() -> panel[0]));
 
         api.extension().registerUnloadingHandler(() -> {
             // free every held browser request first, then stop every JCrawl thread (BApp: unload leaves nothing behind)
@@ -136,19 +135,6 @@ public final class Extension implements BurpExtension {
             engine.close();
         });
         engine.log(loadLine[0] != null ? loadLine[0] : themythofcrawl.ui.Diagnostics.loadLogLine(), null);
-    }
-
-    /** Burp's main window as the parent of dialogs (BApp: dialogs belong to the Burp frame), else the JCrawl tab. */
-    static Component dialogParent(MontoyaApi api, MainPanel panel) {
-        try {
-            Component frame = api.userInterface().swingUtils().suiteFrame();
-            if (frame != null) {
-                return frame;
-            }
-        } catch (RuntimeException ignored) {
-            // headless / older Burp
-        }
-        return panel == null ? null : panel.root();
     }
 
     private static String safeFilename(MontoyaApi api) {

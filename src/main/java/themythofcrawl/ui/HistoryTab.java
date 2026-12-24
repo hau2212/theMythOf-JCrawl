@@ -1,14 +1,15 @@
 package themythofcrawl.ui;
 
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 
-import javax.swing.BorderFactory;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JSplitPane;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.model.ApiGroup;
+import themythofcrawl.ui.kit.BarButton;
+import themythofcrawl.ui.theme.Theme;
 
 /**
  * 'Lịch sử' tab: the branch tree (right-click for every action) next to the visual audit report
@@ -20,6 +21,7 @@ final class HistoryTab {
     private final Engine engine;
     final BranchTree tree;
     final HistoryReportView report;
+    final PageRow bar;
     boolean stale = true;
     private long nextOk;
 
@@ -34,6 +36,7 @@ final class HistoryTab {
             if (!tree.restoring()) {
                 ui.useSource(tree);
                 grey();
+                syncPicked();
                 syncReportToSelection();
             }
         });
@@ -53,68 +56,21 @@ final class HistoryTab {
                 ui.jumpToGroup(g);
             }
         });
-        javax.swing.JButton[] actionRef = new javax.swing.JButton[1];
-        javax.swing.JButton actionBtn = Ui.dropdown("Thao tác Nhánh", t -> Icons.withChevron(Icons.folder(t.fg), t.fg),
-                "Thêm nhánh, Đổi tên, Xem ở Bảng API, Mở/Thu gọn các nhánh", () -> {
-                    ui.useSource(tree);
-                    javax.swing.JPopupMenu m = new javax.swing.JPopupMenu();
-                    m.add(Ui.item("Xem mục đang chọn ở Bảng API", t -> Icons.search(t.info.text()),
-                            () -> ui.jumpToGroup(BranchTree.groupOf(tree.selectedNode()))));
-                    m.add(Ui.item("Đẩy / Gửi có chọn vai trò...", Icons::target,
-                            () -> ui.pushDialog(false, null, null)));
-                    m.addSeparator();
-                    m.add(Ui.item("Thêm nhánh con...", Icons::plus,
-                            () -> ui.addSubfolder(ui.selectedBranch())));
-                    m.add(Ui.item("Thêm Nhánh mới cùng cấp...", Icons::plus, ui::nextSibling));
-                    m.add(Ui.item("Đổi tên Nhánh...", Icons::edit, () -> {
-                        String b = ui.selectedBranch();
-                        if (b != null) {
-                            ui.renameBranchDialog(b);
-                        }
-                    }));
-                    m.addSeparator();
-                    m.add(Ui.item("Mở tất cả các nhánh", Icons::plus, () -> tree.expandFolders(true)));
-                    m.add(Ui.item("Thu gọn tất cả", Icons::minus, () -> tree.expandFolders(false)));
-                    m.addSeparator();
-                    m.add(Ui.item("Hướng dẫn Chọn nhiều...", Icons::info,
-                            () -> Ui.popover(actionRef[0], "Chọn nhiều", Help.SELECT)));
-                    m.show(actionRef[0], 0, actionRef[0].getHeight());
-                });
-        actionRef[0] = actionBtn;
-
-        javax.swing.JButton[] actIdRef = new javax.swing.JButton[1];
-        javax.swing.JButton actIdBtn = Ui.dropdown("Action / ID", t -> Icons.withChevron(Icons.gear(t.accent.text()), t.fg),
-                "4 Phương pháp Bảo vệ Action API (POST/PUT/DELETE) & Chọn đổi ID sống", () -> {
-                    ui.useSource(tree);
-                    javax.swing.JPopupMenu m = new javax.swing.JPopupMenu();
-                    ActionMenus.populateToolbarDropdown(m, panel, engine,
-                            () -> BranchTree.groupOf(tree.selectedNode()), () -> {
-                                stale = true;
-                                nextOk = 0;
-                                refreshIfVisible();
-                            });
-                    m.show(actIdRef[0], 0, actIdRef[0].getHeight());
-                });
-        actIdRef[0] = actIdBtn;
-
-        JPanel bar = Ui.flow(FlowLayout.LEFT, ui.newTreeViewSwitch(),
-                Ui.accent("Gửi mục chọn", t -> Icons.send(t.accent.onSolid()), t -> t.accent, () -> {
-                    ui.useSource(tree);
-                    ui.send(ui.scope().groups());
-                }),
-                Ui.button("Repeater", t -> Icons.repeater(t.fg), "Đẩy sang Burp Repeater (Ctrl+R)", () -> {
-                    ui.useSource(tree);
-                    ui.push(ui.scope().groups());
-                }),
-                actIdBtn,
-                actionBtn,
-                exportMenu(ui),
-                Ui.button("Refresh", t -> Icons.refresh(t.fg), () -> {
-                    stale = true;
-                    nextOk = 0;
-                    refreshIfVisible();
-                }));
-        panel.add(bar, BorderLayout.NORTH);
+        bar = new PageRow(ui, () -> {
+            ui.useSource(tree);
+            ui.send(ui.scope().groups());
+        }, "Gửi tới site các API đang chọn, bằng mọi vai trò đang bật", this::menu);
+        BarButton open = PageRow.tool(Icons::chevronsDown, "Mở hết", "mở mọi nhánh", () -> tree.expandFolders(true));
+        BarButton close = PageRow.tool(Icons::chevronsUp, "Thu hết", "thu gọn mọi nhánh", () -> tree.expandFolders(false));
+        BarButton again = PageRow.tool(Icons::refresh, "Tải lại", "đọc lại các nhánh và thẻ tóm tắt", this::reload);
+        BarButton export = new BarButton("Xuất").glyph(Icons::export).opens(() -> {
+            ClusterMenu m = ClusterMenu.popup();
+            exportItems(m);
+            return m.menu();
+        });
+        export.setToolTipText("Xuất Excel, báo cáo hoặc ma trận");
+        bar.row.left(open, close, again).right(export, bar.send, bar.more).fold("export", export).fold("open", open, close, again);
+        panel.add(bar.panel, BorderLayout.NORTH);
         JPanel treePanel = new JPanel(new BorderLayout());
         treePanel.setPreferredSize(new java.awt.Dimension(330, 200));
         treePanel.add(MainPanel.scroll(tree.tree), BorderLayout.CENTER);
@@ -147,18 +103,45 @@ final class HistoryTab {
         }
     }
 
-    private static javax.swing.JButton exportMenu(MainPanel ui) {
-        javax.swing.JButton[] ref = new javax.swing.JButton[1];
-        javax.swing.JButton b = Ui.dropdown("Xuất", t -> Icons.withChevron(Icons.export(t.fg), t.fg),
-                "Xuất Excel (.xlsx), báo cáo (.txt / .md) hoặc ma trận JSON", () -> {
-                    javax.swing.JPopupMenu m = new javax.swing.JPopupMenu();
-                    m.add(Ui.item("Xuất Excel (.xlsx)...", t -> Icons.excel(t.success.text()), ui::exportExcel));
-                    m.add(Ui.item("Export Báo cáo (.txt/.md)...", t -> Icons.document(t.info.text()), ui::exportHistory));
-                    m.add(Ui.item("Ma trận vai trò x API (.json)...", t -> Icons.codeBraces(t.dup.text()), ui::exportMatrix));
-                    m.show(ref[0], 0, ref[0].getHeight());
-                });
-        ref[0] = b;
-        return b;
+    void syncPicked() {
+        bar.count(tree.selectedGroups().size());
+        ui.syncPicked();
+    }
+
+    private void reload() {
+        stale = true;
+        nextOk = 0;
+        refreshIfVisible();
+    }
+
+    /** "Thao tác": the right-click menu of what is picked, then what is about the whole tree. */
+    private JPopupMenu menu() {
+        ui.useSource(tree);
+        ClusterMenu m = TreeMenus.menu(ui, tree, bar.more, 16, 16);
+        if (m == null) {
+            m = ClusterMenu.popup();
+        }
+        if (bar.row.folded("export")) {
+            exportItems(m.cluster(Theme.Cluster.PUSH).sub("Xuất", Icons::export));
+        }
+        m.cluster(Theme.Cluster.VIEW);
+        ClusterMenu all = m.sub("Cả cây", Icons::branch);
+        all.item("Mở hết", Icons::chevronsDown, () -> tree.expandFolders(true));
+        all.item("Thu hết", Icons::chevronsUp, () -> tree.expandFolders(false));
+        all.item("Tải lại", Icons::refresh, this::reload);
+        all.item("Thêm mục cùng cấp với nhánh đích...", Icons::plus, ui::nextSibling);
+        all.cluster(Theme.Cluster.ROLE);
+        ActionMenus.general(all, panel, engine, BranchTree.groupOf(tree.selectedNode()), this::reload);
+        all.cluster(Theme.Cluster.MINOR);
+        all.item("Hướng dẫn chọn nhiều...", Icons::info, () -> Ui.popover(bar.more, "Chọn nhiều", Help.SELECT));
+        return m.menu();
+    }
+
+    private void exportItems(ClusterMenu m) {
+        m.cluster(Theme.Cluster.PUSH);
+        m.item("Xuất Excel (.xlsx)...", Icons::excel, ui::exportExcel);
+        m.item("Xuất báo cáo (.txt, .md)...", Icons::document, ui::exportHistory);
+        m.item("Xuất ma trận vai trò (.json)...", Icons::codeBraces, ui::exportMatrix);
     }
 
     /** Rebuilt when shown and something changed; big trees are spaced out by their own cost. */

@@ -70,6 +70,9 @@ public final class BranchTree {
     private String focusPath;
     private boolean focusRecursive;
     private boolean showApis = true;
+    /** V_16.15: only branches, to pick one of them: their number of APIs, and what {@link #said} says about some. */
+    private boolean picking;
+    private Map<String, String> said = Map.of();
     private Runnable rebuilt = () -> { };
     /** Every row of the tree by key; a branch written on the row of a chain is found by its own key too. */
     private Map<Object, Node> branchRows = Map.of();
@@ -184,6 +187,21 @@ public final class BranchTree {
         tree.addMouseMotionListener(chipMouse);
     }
 
+    /** A tree of nothing but branches, every known one, to pick one. {@code said}: {@link Hierarchy#key} to the words at the end of its row. */
+    static BranchTree forPicking(Engine engine, Map<String, String> said) {
+        BranchTree t = new BranchTree(engine);
+        t.picking = true;
+        t.showApis = false;
+        t.said = said;
+        t.look.quiet(said.keySet());
+        t.tree.setRootVisible(false);
+        t.tree.setShowsRootHandles(true);
+        t.tree.setDragEnabled(false);
+        t.tree.setTransferHandler(null);
+        t.tree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
+        return t;
+    }
+
     /** The tree component: knows which name was clicked on a row that stands for a chain of branches. */
     private final class Rows extends ThemedTree {
         Rows(DefaultTreeModel m, TreeRenderer r) {
@@ -202,10 +220,14 @@ public final class BranchTree {
             boolean changed = n != null && n.pickPart(partAt(e.getX(), e.getY()));
             super.processMouseEvent(e);
             if (changed && was && isPathSelected(p)) {
-                // the row was picked already: the selection is the same, the branch it means is not
-                repaintRow(p);
-                fireValueChanged(new javax.swing.event.TreeSelectionEvent(this, p, true, p, p));
+                otherPart(p);
             }
+        }
+
+        /** The row was picked already: the selection is the same, the branch it means is not. */
+        void otherPart(TreePath p) {
+            repaintRow(p);
+            fireValueChanged(new javax.swing.event.TreeSelectionEvent(this, p, true, p, p));
         }
     }
 
@@ -538,7 +560,7 @@ public final class BranchTree {
                 }
             }
         }
-        List<themythofcrawl.core.ProxyInterceptQueue.PendingRequest> heldPending = engine.proxyQueue().pending();
+        List<themythofcrawl.core.ProxyInterceptQueue.PendingRequest> heldPending = picking ? List.of() : engine.proxyQueue().pending();
         Set<String> heldFolderKeys = new HashSet<>();
         for (themythofcrawl.core.ProxyInterceptQueue.PendingRequest pr : heldPending) {
             String bPath = Hierarchy.normalize(pr.branchName());
@@ -583,6 +605,9 @@ public final class BranchTree {
         // every branch of the workspace, in the order of the tree: the colours of the clusters come from all of them,
         // so a branch keeps its colour when only a part of the tree is shown
         Set<String> all = allBranches(engine, allGroups);
+        if (picking) {
+            all.addAll(engine.knownPaths());
+        }
         // branches that hold something of their own (an API, a held request...): never written on the row of another one
         Set<String> own = new HashSet<>();
         for (ApiGroup g : allGroups) {
@@ -600,6 +625,7 @@ public final class BranchTree {
                 paths.add(p);
             }
         }
+        own.addAll(said.keySet());
         for (String p : paths) {
             ensureFolder(root, Hierarchy.split(p), nodes, counts, pend, ghostCount);
         }
@@ -646,7 +672,7 @@ public final class BranchTree {
         });
         missingRows.clear();
         var ms = missingSource;
-        Map<String, List<themythofcrawl.project.ProjectData.Row>> missing = ms == null ? Map.of() : ms.get();
+        Map<String, List<themythofcrawl.project.ProjectData.Row>> missing = ms == null || picking ? Map.of() : ms.get();
         if (missing != null) {
             missing.forEach((fkey, rows) -> {
                 Node folder = nodes.get("F" + fkey);
@@ -671,7 +697,7 @@ public final class BranchTree {
         }
         serverRows.clear();
         var so = serverOnlySource;
-        Map<String, List<themythofcrawl.project.ProjectData.Row>> srv = so == null ? null : so.get();
+        Map<String, List<themythofcrawl.project.ProjectData.Row>> srv = so == null || picking ? null : so.get();
         if (srv != null) {
             srv.forEach((fkey, rows) -> {
                 Node folder = null;
@@ -699,6 +725,15 @@ public final class BranchTree {
                 nodes.put(sn.key, sn);
                 serverRows.put(folder, sn);
             });
+        }
+        if (picking) {
+            for (Map.Entry<Object, Node> en : nodes.entrySet()) {
+                Node n = en.getValue();
+                if (n.kind == Node.Kind.FOLDER) {
+                    String word = said.get(String.valueOf(en.getKey()).substring(1));
+                    n.folderMeta = new Node.FolderMeta(n.folderMeta.name(), null, word != null ? word : n.folderMeta.countChip(), null, null, null);
+                }
+            }
         }
         if (engine.config().treeChains) {
             for (Map<Node, ?> rows : List.of(ghostRows, missingRows, serverRows)) {
@@ -1275,9 +1310,13 @@ public final class BranchTree {
         if (n == null) {
             return false;
         }
-        n.pickPart(partOf(n, branchPath));
+        boolean changed = n.pickPart(partOf(n, branchPath));
         TreePath p = new TreePath(n.getPath());
+        boolean was = tree.isPathSelected(p);
         tree.setSelectionPath(p);
+        if (changed && was && tree instanceof Rows r) {
+            r.otherPart(p);
+        }
         tree.scrollPathToVisible(p);
         return true;
     }

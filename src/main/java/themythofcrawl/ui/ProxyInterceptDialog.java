@@ -19,7 +19,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -429,8 +428,8 @@ public final class ProxyInterceptDialog {
         final long[] selectedId = {-1L};
         final Map<Long, String> draftEdits = new LinkedHashMap<>();
 
-        JButton forwardBtn = Ui.solidPrimary("Gửi tới site",
-                t -> Icons.send(t.accent.onSolid()), null);
+        JButton forwardBtn = Ui.solidSend("Gửi tới site",
+                t -> Icons.send(t.send.onSolid()), null);
         JButton quietBtn = Ui.secondaryBtn("Gửi riêng", t -> Icons.send(t.info.text()));
         quietBtn.setToolTipText("JCrawl tự gửi thẳng tới site (không qua Burp): Logger++ không ghi lần gửi này; trình duyệt nhận response thật");
         JButton holdSaveBtn = Ui.tonalBtn("Lưu nháp vào Cây & Giữ",

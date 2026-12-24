@@ -224,7 +224,7 @@ public final class LoggerExportDialog {
             go[1] = Ui.secondaryBtn("Xuất file", t -> Icons.save(t.fg), toFile);
             go[0] = Ui.accent("Đẩy", t -> Icons.upload(t.accent.onSolid(), 13), t -> t.accent, () -> withChosen.accept(chosen -> {
                 ui.autoPush.pushNow(chosen);
-                ui.flash("Đang đẩy " + chosen.size() + " bản lên server, xem kết quả ở Nhật ký");
+                ui.flash("Đang đẩy " + chosen.size() + " request lên server");
             }));
             buttons.add(go[1]);
             buttons.add(go[0]);
@@ -279,7 +279,7 @@ public final class LoggerExportDialog {
         if (ui.project != null && ui.project.ready()) {
             return ui.project.store().folder("bao-cao", "logger");
         }
-        return Path.of(ui.engine.workspaceLocation()).resolve("logger");
+        return ui.outDir().resolve("logger");
     }
 
     private static void showSteps(MainPanel ui, Path f, int n) {

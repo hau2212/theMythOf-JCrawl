@@ -234,12 +234,12 @@ public final class FontManager {
         if (cur != null) {
             boolean isMono = isMonospace(cur) || (root instanceof JTextArea && Boolean.TRUE.equals(((JTextArea) root).getClientProperty("tmoc.mono")));
             if (isMono) {
-                root.setFont(cur.isBold() ? th.monoBoldFont : th.monoFont);
+                root.setFont(isBold(cur) ? th.monoBoldFont : th.monoFont);
             } else if (cur.getSize2D() >= th.baseFont.getSize2D() + 1.5f) {
                 root.setFont(th.headingFont);
             } else if (cur.getSize2D() <= th.smallFont.getSize2D() + 0.1f && cur.getSize2D() < th.baseFont.getSize2D() - 0.4f) {
-                root.setFont(cur.isBold() ? th.smallBoldFont : th.smallFont);
-            } else if (cur.isBold()) {
+                root.setFont(isBold(cur) ? th.smallBoldFont : th.smallFont);
+            } else if (isBold(cur)) {
                 root.setFont(th.boldFont);
             } else if (cur.isItalic()) {
                 root.setFont(th.italicFont);
@@ -254,6 +254,11 @@ public final class FontManager {
                 applyTreeFonts(child, th);
             }
         }
+    }
+
+    /** The bold fonts in the jar are files of their own with the plain style: only their name says that they are bold. */
+    static boolean isBold(Font f) {
+        return f.isBold() || f.getFontName(java.util.Locale.ROOT).toLowerCase(java.util.Locale.ROOT).contains("bold");
     }
 
     private static boolean isMonospace(Font f) {

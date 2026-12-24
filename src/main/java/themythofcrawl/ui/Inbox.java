@@ -27,12 +27,26 @@ import themythofcrawl.ui.theme.Theme;
 final class Inbox {
 
     /** One kind of waiting work. */
-    record Kind(String title, String hint, Function<Theme, Icon> icon, IntSupplier count, String action, Runnable open) {
+    record Kind(String title, String hint, Function<Theme, Icon> icon, IntSupplier count, String action, Runnable open, boolean counted, boolean page) {
+        Kind(String title, String hint, Function<Theme, Icon> icon, IntSupplier count, String action, Runnable open) {
+            this(title, hint, icon, count, action, open, true, false);
+        }
+
+        /** Only for information, not in the total: an item without a name does not stop anything. */
+        Kind onlyInfo() {
+            return new Kind(title, hint, icon, count, action, open, false, page);
+        }
+
+        /** Its button opens a page that is worth opening with nothing waiting too. */
+        Kind opensPage() {
+            return new Kind(title, hint, icon, count, action, open, counted, true);
+        }
     }
 
     final JPanel panel = new JPanel(new BorderLayout());
     private final JPanel list = new JPanel(new GridBagLayout());
     private final MainPanel ui;
+    final Resume resume;
     private final List<Kind> kinds = new ArrayList<>();
     private final List<JLabel> countLabels = new ArrayList<>();
     private final List<JButton> buttons = new ArrayList<>();
@@ -42,6 +56,7 @@ final class Inbox {
 
     Inbox(MainPanel ui) {
         this.ui = ui;
+        resume = new Resume(ui);
         Engine e = ui.engine;
         kinds.add(new Kind("Chờ duyệt (Cổng chặn)", "Request đang bị giữ ở Proxy chờ bạn: gửi tới site, gửi riêng, giữ lại hoặc hủy",
                 t -> Icons.hourglass(t.danger.text(), 16), () -> e.proxyQueue().pendingCount(), "Mở hàng chờ",
@@ -61,28 +76,33 @@ final class Inbox {
                 t -> Icons.strategySwap(t.warning.text(), 16), () -> (int) e.groups().stream().filter(g -> !g.mergeNotes().isEmpty()).count(),
                 "Xem", () -> CarryDialogs.differences(ui)));
         kinds.add(new Kind("Chờ đẩy lên server", "Tự đẩy lên server hỏi bạn (API đúp, không có trong Excel...). Request đã tới web.",
-                t -> Icons.send(t.accent.text(), 16), () -> ui.autoPush.pending().size(), "Đẩy / Bỏ",
-                () -> ui.selectTab(ui.autoPushQueue.panel)));
+                t -> Icons.send(t.accent.text(), 16), () -> ui.autoPush.pending().size(), "Đẩy hoặc bỏ",
+                () -> ui.selectTab(ui.autoPushQueue.panel)).opensPage());
+        kinds.add(new Kind("Danh sách đẩy", "Request đã chọn để đẩy lên server hoặc xuất cho Logger++",
+                t -> Icons.upload(t.accent.text(), 16), () -> ui.pushListPage.count(), "Mở danh sách", ui::openPushList).onlyInfo().opensPage());
+        kinds.add(new Kind("Vai trò hết hạn đăng nhập", "Token hết hạn hoặc lần gửi thử bị trả 401. Đăng nhập lại rồi dán token mới, nếu không mọi lần gửi đều lỗi",
+                t -> Icons.role(t.danger.text(), 16), () -> ui.roles.expiredEnabledRoles().size(), "Mở Vai trò", () -> ui.roles.openExpired()).opensPage());
         kinds.add(new Kind("Server: chưa lên server", "API JCrawl có mà round trên server chưa có (chưa được tính)",
                 t -> Icons.globe(t.warning.text(), 16), () -> serverCount(Reconcile.State.MISSING), "Mở Server",
                 () -> {
                     ui.selectTab(ui.server.panel);
                     ui.server.showSub(4);
-                }));
+                }).opensPage());
         kinds.add(new Kind("Server: chưa đặt tên", "Item trên server có name trống",
                 t -> Icons.edit(t.info.text(), 16), this::unnamed, "Đặt tên",
                 () -> {
                     ui.selectTab(ui.server.panel);
                     ui.server.showSub(1);
-                }));
+                }).onlyInfo().opensPage());
         kinds.add(new Kind("Lỗi đang mở", "API đã đánh dấu lỗi, chưa sửa / chưa đóng",
-                t -> Icons.error(t.danger.text(), 16), this::openBugs, "Mở Lỗi", () -> ui.selectTab(ui.bugs.panel)));
+                t -> Icons.error(t.danger.text(), 16), this::openBugs, "Mở Lỗi", () -> ui.selectTab(ui.bugs.panel)).opensPage());
 
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
         JLabel h = new JLabel("Mọi việc đang chờ bạn");
         h.setFont(Theme.current().headingFont);
         head.add(h, BorderLayout.NORTH);
+        head.add(resume.panel, BorderLayout.CENTER);
         head.add(Ui.muted("Mỗi dòng có 1 nút chính. Số đỏ trên thanh bên trái là tổng."), BorderLayout.SOUTH);
         head.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_3, Theme.SPACE_4, Theme.SPACE_2, Theme.SPACE_4));
         panel.add(head, BorderLayout.NORTH);
@@ -188,7 +208,7 @@ final class Inbox {
         recount(false);
         int t = 0;
         for (int i = 0; i < counts.length; i++) {
-            if (!kinds.get(i).title().equals("Server: chưa đặt tên")) {
+            if (kinds.get(i).counted()) {
                 t += counts[i];
             }
         }
@@ -210,11 +230,12 @@ final class Inbox {
             }
         }
         counts = c;
+        resume.sync();
         Theme th = Theme.current();
         for (int i = 0; i < c.length && i < countLabels.size(); i++) {
             countLabels.get(i).setText(String.valueOf(c[i]));
             countLabels.get(i).setForeground(c[i] > 0 ? th.fg : th.muted);
-            buttons.get(i).setEnabled(c[i] > 0 || i > 4);
+            buttons.get(i).setEnabled(c[i] > 0 || kinds.get(i).page());
         }
     }
 }

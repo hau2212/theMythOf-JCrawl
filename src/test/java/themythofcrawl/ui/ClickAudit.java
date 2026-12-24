@@ -140,7 +140,7 @@ public final class ClickAudit {
         dialog("Lineage", () -> LineageDialog.buildView(ui[0], g.bookKey(), g, null, null, null, null).panel());
         dialog("Excel placeholder", () -> ExcelPlaceholderDialog.buildPanel(null, e, null, null, null));
 
-        menu("Menu API (chuột phải)", () -> ActionMenus.buildForApi(ui[0].root(), e, g, null, null));
+        menu("Menu API (chuột phải)", () -> ActionMenus.forApi(ui[0].root(), e, g, null, null).menu());
         menu("Menu Bảo vệ dữ liệu", () -> {
             JPopupMenu m = new JPopupMenu();
             ActionMenus.populateToolbarDropdown(m, ui[0].root(), e, () -> g, null);

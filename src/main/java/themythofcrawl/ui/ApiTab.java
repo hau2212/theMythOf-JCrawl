@@ -45,12 +45,11 @@ import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.ProxyInterceptQueue;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
-import themythofcrawl.model.ApiTagCatalog;
 import themythofcrawl.model.Branch;
-import themythofcrawl.model.GroupCluster;
 import themythofcrawl.model.ResultState;
 import themythofcrawl.model.RoleResult;
-import themythofcrawl.model.RoleScopes;
+import themythofcrawl.ui.kit.BarButton;
+import themythofcrawl.ui.kit.OneRow;
 import themythofcrawl.ui.kit.Pill;
 import themythofcrawl.ui.kit.SearchField;
 import themythofcrawl.ui.kit.ThemedTable;
@@ -71,11 +70,11 @@ final class ApiTab {
     final ResultTableModel resultModel = new ResultTableModel();
     final JTable results;
     private final JTabbedPane leftTabs = new JTabbedPane();
-    private final JComboBox<String> viewMode = new JComboBox<>(new String[] {"Tất cả API (Mặc định)", "Theo Nhánh đang chọn"});
-    private final EnumSet<AuditLevel> activeFilters = EnumSet.noneOf(AuditLevel.class);
+    final JComboBox<String> viewMode = new JComboBox<>(new String[] {"Tất cả API (Mặc định)", "Theo Nhánh đang chọn"});
+    final EnumSet<AuditLevel> activeFilters = EnumSet.noneOf(AuditLevel.class);
     private final Pill filterAll = new Pill("Tất cả", t -> t.accent).setSolidWhenActive(true).setActive(true);
     private final Map<AuditLevel, Pill> filterPills = new EnumMap<>(AuditLevel.class);
-    private final SearchField search = new SearchField("Tìm API (#, method, path)...", 16);
+    private final SearchField search = new SearchField("Tìm API", 16);
     private final JLabel filterCount = Ui.muted("0 API");
     private final Pill resOkPill = new Pill("OK 0", t -> t.success, t -> Icons.check(t.success.text(), 12));
     private final Pill resInfoPill = new Pill("Lệch 0", t -> t.warning, t -> Icons.alertMark(t.warning.text(), 12));
@@ -108,12 +107,11 @@ final class ApiTab {
     private final JComboBox<String> pathEditor = new JComboBox<>();
     private JButton filterDropdownBtn;
     final WorkBar work;
+    final ApiTabMenus menus;
     private String focusPath;
     private boolean focusRecursive;
     private boolean expandedTabs = false;
-    private boolean toolbarCompact = false;
-    private JButton compactToolsDropdownBtn;
-    private java.awt.Component[] secondaryToolbarBtns = new java.awt.Component[0];
+    PageRow barRow;
     private boolean inspectorExpanded = false;
     private JPanel inspectorHostBar;
     private JPanel compactInspectorBar;
@@ -141,6 +139,7 @@ final class ApiTab {
     ApiTab(MainPanel ui) {
         this.ui = ui;
         this.engine = ui.engine;
+        this.menus = new ApiTabMenus(this, ui);
         markStrip = new MarkDialogs.Strip(ui);
         tree = new BranchTree(engine);
         tree.onMove(ui::moveViaDragDrop);
@@ -219,7 +218,7 @@ final class ApiTab {
         }
         Ui.widths(branchTable, 64, 165, 54, 165, 115);
         ColumnMemory.install(branchTable, "branches", ui.uiPrefs);
-        Ui.onPopup(branchTable, e -> branchMenu().show(e.getComponent(), e.getX(), e.getY()));
+        Ui.onPopup(branchTable, e -> menus.branch().show(e.getComponent(), e.getX(), e.getY()));
         TreeColumns.enable(tree.tree);
         treeScroll = MainPanel.scroll(tree.tree);
         leftTabs.addTab("Cây nhánh", treeScroll);
@@ -247,9 +246,10 @@ final class ApiTab {
                 work.selectionChanged();
                 List<ApiGroup> sel = selectedGroups();
                 showGroup(sel.isEmpty() ? null : sel.get(0));
+                syncPicked();
             }
         });
-        Ui.onPopup(table, e -> groupMenu().show(e.getComponent(), e.getX(), e.getY()));
+        Ui.onPopup(table, e -> pickedMenu(e.getX(), e.getY()).menu().show(e.getComponent(), e.getX(), e.getY()));
         Ui.key(table, "ctrl shift C", () -> {
             ui.useSource(table);
             ui.copy(selectedGroups());
@@ -340,7 +340,7 @@ final class ApiTab {
             }
         });
         Ui.onDoubleClick(results, this::pushSelectedRoles);
-        Ui.onPopup(results, e -> resultMenu().show(e.getComponent(), e.getX(), e.getY()));
+        Ui.onPopup(results, e -> rowMenu().menu().show(e.getComponent(), e.getX(), e.getY()));
         AuditRenderer rr = new AuditRenderer(resultModel, 4, 2, null).numberCols(5, 7, 8).deltaCol(6);
         for (int i = 0; i < results.getColumnCount(); i++) {
             results.getColumnModel().getColumn(i).setCellRenderer(rr);
@@ -355,13 +355,13 @@ final class ApiTab {
         }
         pill.setIcon(Icons.themed(t -> Icons.pair(Icons.folder(t.fg),
                 Icons.chevronDown(t.fg, 10), 4)));
-        pill.addActionListener(Ui.safe(e -> pillMenu()));
+        pill.addActionListener(Ui.safe(e -> menus.roles().below(pill)));
         JScrollPane tabsScroll = new JScrollPane(roleTabs, JScrollPane.VERTICAL_SCROLLBAR_NEVER, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         tabsScroll.setBorder(BorderFactory.createEmptyBorder());
         tabsScroll.setPreferredSize(new Dimension(240, 26));
         tabsScroll.getHorizontalScrollBar().setPreferredSize(new Dimension(0, 6));
         tabsScroll.getHorizontalScrollBar().setUnitIncrement(40);
-        JButton sendOne = Ui.accent("Gửi tab này", t -> Icons.send(t.critical.onSolid()), t -> t.critical, this::sendCurrentTab);
+        JButton sendOne = Ui.solidSend("Gửi tab này", t -> Icons.send(t.send.onSolid()), this::sendCurrentTab);
         JButton composerBtn = Ui.button("Sửa & Gửi", t -> Icons.edit(t.info.text()), () -> {
             ApiGroup cur = currentGroup();
             if (cur != null) {
@@ -375,49 +375,17 @@ final class ApiTab {
         JButton[] repActionRef = new JButton[1];
         JButton repActionBtn = Ui.dropdown("Chặn & gửi lại", t -> Icons.withChevron(Icons.workbench(t.accent.text(), 14), t.fg),
                 "Chặn & gửi lại: chặn / hỏi trước / giữ lại khi crawl, cách gửi lại khi ID đã bị xóa, Thử luật", () -> {
-                    JPopupMenu m = new JPopupMenu();
                     ApiGroup cur = currentGroup();
                     if (cur != null) {
-                        ActionMenus.populateApiActionItems(m, panel, engine, cur, selectedResults(), () -> {
-                            resultModel.refresh();
-                            refreshBar();
-                        });
+                        ActionMenus.forApi(panel, engine, cur, selectedResults(), this::afterAction).below(repActionRef[0]);
                     } else {
-                        ActionMenus.populateToolbarDropdown(m, panel, engine, this::currentGroup, this::refreshBar);
+                        BarButton.drop(menus.gate(), repActionRef[0]);
                     }
-                    m.show(repActionRef[0], 0, repActionRef[0].getHeight());
                 });
         repActionRef[0] = repActionBtn;
         JButton[] barMoreRef = new JButton[1];
-        JButton barMore = Ui.dropdown("Thao tác", null, "Gửi cả API, Sửa & gửi, đẩy Repeater hoặc khôi phục Request", () -> {
-            JPopupMenu m = new JPopupMenu();
-            ApiGroup cur = currentGroup();
-            if (cur != null) {
-                m.add(Ui.item("Sửa & gửi...", t -> Icons.edit(t.info.text()),
-                        () -> RequestComposerDialog.showFloating(panel, engine, cur, selectedResult(), () -> {
-                            resultModel.refresh();
-                            refreshBar();
-                        })));
-            }
-            m.add(Ui.item("Gửi toàn bộ vai trò của API này", Icons::sendAll,
-                    () -> ui.send(listOf(currentGroup()))));
-            if (cur != null) {
-                m.add(ActionMenus.buildForApi(panel, engine, cur, selectedResults(), () -> {
-                    resultModel.refresh();
-                    refreshBar();
-                }));
-            }
-            m.addSeparator();
-            m.add(Ui.item("Đẩy tab vai trò hiện tại -> Burp Repeater", Icons::repeater, this::pushSelectedRoles));
-            m.add(Ui.item("Đẩy cả API -> Burp Repeater", Icons::repeater, () -> ui.push(currentGroup())));
-            m.addSeparator();
-            m.add(Ui.item(expandedTabs ? "Ẩn dải nút tab vai trò ngang (Gọn giao diện)" : "Hiện dải nút tab vai trò ngang",
-                    Icons::sliders, () -> {
-                        expandedTabs = !expandedTabs;
-                        refreshBar();
-                    }));
-            m.add(Ui.item("Khôi phục Request về trạng thái ban đầu", Icons::undo, this::resetRequest));
-            m.show(barMoreRef[0], 0, barMoreRef[0].getHeight());
+        JButton barMore = Ui.dropdown("Thao tác", null, "Mọi việc với API đang xem", () -> {
+            menus.detail().below(barMoreRef[0]);
         });
         barMoreRef[0] = barMore;
         JPanel barLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 1));
@@ -471,12 +439,12 @@ final class ApiTab {
         compactSummaryBtn.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         compactSummaryBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         compactSummaryBtn.setToolTipText("Bấm để chọn nhanh vai trò / chuyển API");
-        compactSummaryBtn.addActionListener(Ui.safe(e -> pillMenu(compactSummaryBtn)));
+        compactSummaryBtn.addActionListener(Ui.safe(e -> menus.roles().below(compactSummaryBtn)));
 
         compactMiniStats = Ui.muted("");
         compactMiniStats.setFont(Theme.current().smallFont);
 
-        JButton compactSendBtn = Ui.accent("Gửi", t -> Icons.send(t.critical.onSolid(), 11), t -> t.critical, this::sendCurrentTab);
+        JButton compactSendBtn = Ui.solidSend("Gửi", t -> Icons.send(t.send.onSolid(), 11), this::sendCurrentTab);
         compactSendBtn.setMargin(new Insets(0, 6, 0, 6));
         compactSendBtn.setPreferredSize(new Dimension(Theme.current().scaled(54), 20));
         compactSendBtn.setToolTipText("Gửi lại tab vai trò đang chọn");
@@ -487,7 +455,7 @@ final class ApiTab {
         compactMoreBtn.setMargin(new Insets(0, 4, 0, 4));
         compactMoreBtn.setPreferredSize(new Dimension(Theme.current().scaled(32), 20));
         compactMoreBtn.setToolTipText("Mở menu đầy đủ (Action/ID, Gửi cả API, Repeater, tab vai trò, Khôi phục)");
-        compactMoreBtn.addActionListener(Ui.safe(e -> buildCompactInspectorMenu().show(compactMoreRef[0], 0, compactMoreRef[0].getHeight())));
+        compactMoreBtn.addActionListener(Ui.safe(e -> menus.detail().below(compactMoreRef[0])));
         compactMoreRef[0] = compactMoreBtn;
 
         JPanel compactLeft = new JPanel(new BorderLayout(2, 0));
@@ -714,28 +682,6 @@ final class ApiTab {
         refreshVisible(true);
     }
 
-    JPopupMenu layoutMenu() {
-        JPopupMenu m = new JPopupMenu();
-        m.add(layoutCheck("Cây nhánh bên trái", "Ctrl+Alt+1", paneVisible(Pane.TREE), () -> togglePane(Pane.TREE)));
-        m.add(layoutCheck("Khung chi tiết (vai trò + Request/Response)", "Ctrl+Alt+2", paneVisible(Pane.DETAIL),
-                () -> togglePane(Pane.DETAIL)));
-        m.add(layoutCheck("Thanh công cụ Bảng API", "Ctrl+Alt+3", paneVisible(Pane.TOOLBAR), () -> togglePane(Pane.TOOLBAR)));
-        m.add(layoutCheck("Menu trái có tên", "Ctrl+Alt+M", !ui.shell.railCollapsed(),
-                () -> ui.shell.setRailCollapsed(!ui.shell.railCollapsed())));
-        m.add(layoutCheck("Thanh trên cùng của extension", "Ctrl+Alt+H", ui.headerVisible(), () -> {
-            ui.setHeaderVisible(!ui.headerVisible());
-            saveLayout();
-        }));
-        m.addSeparator();
-        m.add(layoutCheck("Hiện từng API trong cây (kiểu cũ)", null, tree.showApis(), () -> setTreeShowsApis(!tree.showApis())));
-        m.addSeparator();
-        m.add(Ui.item("Bố cục Crawl: Cây + Bảng", Icons::folder, () -> applyPreset("crawl")));
-        m.add(Ui.item("Bố cục Phân tích: Bảng + Chi tiết", Icons::sliders, () -> applyPreset("analyze")));
-        m.add(Ui.item("Bố cục Tối đa: chỉ Bảng API (Ctrl+Alt+0)", Icons::window, () -> applyPreset("max")));
-        m.add(Ui.item("Hiện tất cả", Icons::undo, () -> applyPreset("all")));
-        return m;
-    }
-
     /** Slim strip shown only while the toolbar is hidden, so the layout can always be restored with the mouse. */
     private JPanel buildRestoreStrip() {
         JPanel strip = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
@@ -749,12 +695,6 @@ final class ApiTab {
         strip.add(Ui.muted("Ctrl+Alt+0: thoát Tối đa · Ctrl+Alt+1/2/3/H: ẩn/hiện Cây / Chi tiết / Công cụ / Thanh trên"));
         strip.setVisible(false);
         return strip;
-    }
-
-    private static javax.swing.JCheckBoxMenuItem layoutCheck(String text, String accel, boolean on, Runnable action) {
-        javax.swing.JCheckBoxMenuItem it = new javax.swing.JCheckBoxMenuItem(accel == null ? text : text + "   (" + accel + ")", on);
-        it.addActionListener(Ui.safe(e -> action.run()));
-        return it;
     }
 
     /** Drag API rows from the flat table onto a branch of the tree to move them (Undo toast as before). */
@@ -780,7 +720,7 @@ final class ApiTab {
         heldStripLabel.setIcon(Icons.themed(t -> Icons.strategyShield(t.danger.text(), 13)));
         heldStripLabel.setIconTextGap(6);
 
-        JButton fwdBtn = Ui.solidPrimary("Gửi tới site", t -> Icons.send(t.accent.onSolid()),
+        JButton fwdBtn = Ui.solidSend("Gửi tới site", t -> Icons.send(t.send.onSolid()),
                 () -> resolveShownHeld(ProxyInterceptQueue.ResolutionKind.FORWARD));
         JButton draftBtn = Ui.tonalBtn("Lưu nháp", t -> Icons.strategyShield(t.warning.text(), 13), t -> t.warning,
                 () -> resolveShownHeld(ProxyInterceptQueue.ResolutionKind.HOLD_AND_SPOOF));
@@ -915,164 +855,114 @@ final class ApiTab {
         }
     }
 
-    private JButton findSendBranch;
-
     private JPanel actionBar() {
-        JButton sendApi = Ui.accent("Gửi API", t -> Icons.send(t.critical.onSolid()), t -> t.critical,
-                () -> ui.send(selectedOrScope()));
-        themythofcrawl.ui.kit.RichHoverCard.install(sendApi, new themythofcrawl.ui.kit.RichHoverCard.Spec(
-                "Gửi API với tất cả vai trò",
-                "Thực thi các API đang chọn (hoặc phạm vi hiện tại) qua toàn bộ vai trò đang bật để so sánh phân quyền.",
-                "Ctrl+Enter", t -> Icons.send(t.critical.text()), t -> t.critical, null));
-        findSendBranch = Ui.button("Gửi Nhánh", t -> Icons.sendAll(t.fg), this::sendBranchSelection);
-        JButton[] sendRef = new JButton[1];
-        JButton sendMenu = Ui.dropdown("Tùy chọn gửi", t -> Icons.withChevron(Icons.send(t.fg), t.fg),
-                "Tùy chọn gửi request, chọn vai trò, gửi chưa gửi, hủy hàng đợi (Ctrl+Enter)",
-                () -> sendMenu().show(sendRef[0], 0, sendRef[0].getHeight()));
-        sendRef[0] = sendMenu;
-        JButton[] actionRef = new JButton[1];
-        JButton actionMenuBtn = Ui.dropdown("Chặn & gửi lại", t -> Icons.withChevron(Icons.workbench(t.accent.text(), 14), t.fg),
-                "Mở Chặn & gửi lại: chế độ, luật, Kho ID, kiểm tra", () -> {
-                    JPopupMenu m = new JPopupMenu();
-                    ActionMenus.populateToolbarDropdown(m, panel, engine, this::currentGroup, () -> {
-                        resultModel.refresh();
-                        refreshBar();
-                    });
-                    m.show(actionRef[0], 0, actionRef[0].getHeight());
-                });
-        actionRef[0] = actionMenuBtn;
-        JButton[] repRef = new JButton[1];
-        JButton repMenu = Ui.dropdown("Repeater", t -> Icons.withChevron(Icons.repeater(t.fg), t.fg), "Đẩy sang Burp Repeater (Ctrl+R)",
-                () -> repeaterMenu().show(repRef[0], 0, repRef[0].getHeight()));
-        repRef[0] = repMenu;
-        JButton[] branchRef = new JButton[1];
-        JButton branchBtn = Ui.dropdown("Nhánh", t -> Icons.withChevron(Icons.folder(t.fg), t.fg),
-                "Thêm nhánh, đặt Đích, đổi tên/xóa Nhánh, xem tất cả",
-                () -> branchMenu().show(branchRef[0], 0, branchRef[0].getHeight()));
-        branchRef[0] = branchBtn;
-        JButton[] toolsRef = new JButton[1];
-        JButton tools = Ui.dropdown("Công cụ", t -> Icons.withChevron(Icons.gear(t.fg), t.fg),
-                "Copy STT+Path, đổi nhánh, xuất Excel/Matrix, xóa & trợ giúp",
-                () -> toolsMenu().show(toolsRef[0], 0, toolsRef[0].getHeight()));
-        toolsRef[0] = tools;
+        PageRow bar = new PageRow(ui, () -> ui.send(selectedOrScope()),
+                "Gửi tới site các API đang chọn, bằng mọi vai trò đang bật (Ctrl+Enter)", menus::folded);
+        barRow = bar;
+        BarButton sendMenu = menuButton("Tùy chọn gửi", Icons::sliders, "Chọn vai trò, gửi những gì chưa gửi, hủy hàng đợi", menus::send);
+        BarButton gate = menuButton("Chặn và gửi lại", Icons::strategyShield, "Thiết lập chặn, luật, Kho ID, nhật ký chặn", menus::gate);
+        BarButton repeater = menuButton("Repeater", Icons::repeater, "Mở request trong Repeater của Burp (Ctrl+R)", menus::repeater);
+        BarButton branch = menuButton("Nhánh", Icons::folder, "Thêm nhánh, đặt đích, đổi tên, xóa nhánh, xem tất cả", menus::branch);
+        BarButton tools = menuButton("Công cụ", Icons::gear, "Chép STT và đường dẫn, đổi nhánh, xuất file, xóa, trợ giúp", menus::tools);
+        BarButton layout = menuButton("Bố cục", Icons::window, "Ẩn, hiện cây, khung chi tiết, thanh công cụ, thanh trên", menus::layout);
 
-        JButton[] compactToolsRef = new JButton[1];
-        compactToolsDropdownBtn = Ui.dropdown("Thao tác", t -> Icons.withChevron(Icons.menu(t.fg, 13), t.fg),
-                "Menu tổng hợp: tùy chọn gửi, Chặn & gửi lại, Repeater, nhánh, công cụ",
-                () -> buildCompactToolbarMenu().show(compactToolsRef[0], 0, compactToolsRef[0].getHeight()));
-        compactToolsRef[0] = compactToolsDropdownBtn;
-        compactToolsDropdownBtn.setVisible(false);
-
-        secondaryToolbarBtns = new java.awt.Component[] {sendMenu, actionMenuBtn, repMenu, branchBtn, tools};
-
-        search.setColumns(13);
-        search.setToolTipText("Lọc nhanh bảng API theo #, method, path, nhánh, tag hoặc Excel STT (Ctrl+F)");
+        search.setToolTipText("Lọc nhanh theo số API, method, đường dẫn, nhánh, nhãn hoặc STT Excel (Ctrl+F)");
         search.onChange(q -> {
             groupModel.setTextFilter(q);
             updateFilterStrip();
         });
+        SearchBox find = new SearchBox(search);
+        filterDropdownBtn = menuButton("Lọc: Tất cả", Icons::filter, "Lọc theo trạng thái, nhãn và phạm vi nhánh", menus::filter);
 
-        JButton[] filterRef = new JButton[1];
-        filterDropdownBtn = Ui.dropdown("Lọc: Tất cả", t -> Icons.withChevron(Icons.sliders(t.fg), t.fg),
-                "Lọc bảng API theo trạng thái, Tag (REFRESH...) & Phạm vi nhánh",
-                () -> filterPopupMenu().show(filterRef[0], 0, filterRef[0].getHeight()));
-        filterRef[0] = filterDropdownBtn;
-
-        viewMode.setToolTipText("Chế độ hiển thị bảng API: Tất cả API hoặc chỉ Nhánh đang chọn");
+        viewMode.setToolTipText("Bảng hiện tất cả API hay chỉ nhánh đang chọn");
         viewMode.addActionListener(Ui.safe(e -> applyViewMode()));
 
-        JPanel leftActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 1));
-        leftActions.setOpaque(false);
-        // V_16.12: the API table is the third view of the one Thu thập page (no separate "API" page any more)
-        leftActions.add(ui.newTreeViewSwitch());
-        leftActions.add(sendApi);
-        leftActions.add(compactToolsDropdownBtn);
-        for (java.awt.Component comp : secondaryToolbarBtns) {
-            leftActions.add(comp);
-        }
-        JButton[] layoutRef = new JButton[1];
-        JButton layoutBtn = Ui.dropdown("Bố cục", t -> Icons.withChevron(Icons.window(t.fg), t.fg),
-                "Ẩn / hiện Cây, Khung chi tiết, Thanh công cụ, Thanh trên cùng · Bố cục Crawl / Phân tích / Tối đa",
-                () -> layoutMenu().show(layoutRef[0], 0, layoutRef[0].getHeight()));
-        layoutRef[0] = layoutBtn;
-        JPanel rightMode = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 1));
-        rightMode.setOpaque(false);
-        rightMode.add(layoutBtn);
-        rightMode.add(search);
-        rightMode.add(filterDropdownBtn);
-        rightMode.add(filterCount);
-        JPanel bar = new JPanel(new BorderLayout(4, 1));
-        bar.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
-        bar.add(leftActions, BorderLayout.WEST);
-        bar.add(rightMode, BorderLayout.EAST);
-        return bar;
+        // V_16.15: the menus go into "Thao tác" when they have no room, by the real widths
+        bar.row.left(find, filterDropdownBtn, filterCount).right(sendMenu, gate, repeater, branch, tools, layout, bar.send, bar.more)
+                .foldInto("tools", bar.more, sendMenu, gate, repeater, branch, tools).fold("layout", layout).fold("count", filterCount)
+                .squeeze("filter", filterDropdownBtn);
+        return bar.panel;
     }
 
-    private JPopupMenu buildCompactToolbarMenu() {
-        JPopupMenu m = new JPopupMenu();
-        m.add(Ui.item("Gửi Nhánh đang chọn", Icons::sendAll, this::sendBranchSelection));
-        javax.swing.JMenu sendSub = new javax.swing.JMenu("Tùy chọn Gửi");
-        for (java.awt.Component c : sendMenu().getComponents()) {
-            sendSub.add(c);
+    /** The search field as high as the buttons beside it; it gives way on a narrow window. */
+    private static final class SearchBox extends JPanel implements OneRow.Elastic {
+        SearchBox(SearchField f) {
+            super(new BorderLayout());
+            setOpaque(false);
+            add(f);
         }
-        m.add(sendSub);
-        m.addSeparator();
-        m.add(Ui.item("Hàng chờ Chặn Proxy trực tiếp (Đợi bấm Gửi)...",
-                t -> Icons.strategyShield(engine.proxyQueue().pendingCount() > 0 ? t.danger.text() : t.accent.text(), 14),
-                () -> ProxyInterceptDialog.showFloating(ui)));
-        m.add(Ui.item("Chặn & gửi lại...", Icons::workbench,
-                () -> ActionWorkbenchDialog.show(panel, engine, currentGroup(), null, ActionWorkbenchDialog.TAB_STRATEGY, () -> {
-                    resultModel.refresh();
-                    refreshBar();
-                })));
-        m.add(Ui.item("Luật & Phạm vi (CRUD)...", Icons::sliders,
-                () -> ActionWorkbenchDialog.show(panel, engine, currentGroup(), null, ActionWorkbenchDialog.TAB_LEDGER, () -> {
-                    resultModel.refresh();
-                    refreshBar();
-                })));
-        m.add(Ui.item("Hướng dẫn Action & Ví dụ nhanh...", Icons::info,
-                () -> ActionWorkbenchDialog.show(panel, engine, currentGroup(), null, ActionWorkbenchDialog.TAB_GUIDE, () -> {
-                    resultModel.refresh();
-                    refreshBar();
-                })));
-        m.addSeparator();
-        m.add(Ui.item(focusPath != null ? "Hiện lại mọi nhánh" : "Chỉ hiện nhánh đang chọn",
-                Icons::focus, this::toggleFocusFromSelection));
-        javax.swing.JMenu repSub = new javax.swing.JMenu("Burp Repeater");
-        for (java.awt.Component c : repeaterMenu().getComponents()) {
-            repSub.add(c);
+
+        @Override
+        public int leastWidth() {
+            return Theme.current().scaled(90);
         }
-        m.add(repSub);
-        javax.swing.JMenu brSub = new javax.swing.JMenu("Nhánh & nhánh");
-        for (java.awt.Component c : branchMenu().getComponents()) {
-            brSub.add(c);
+
+        @Override
+        public int bestWidth() {
+            return Theme.current().scaled(200);
         }
-        m.add(brSub);
-        javax.swing.JMenu toolSub = new javax.swing.JMenu("Công cụ & Xuất báo cáo");
-        for (java.awt.Component c : toolsMenu().getComponents()) {
-            toolSub.add(c);
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(bestWidth(), Theme.current().scaled(Theme.CONTROL));
         }
-        m.add(toolSub);
-        return m;
     }
 
-    void applyResponsiveChrome(boolean headerCompact, int width) {
-        // V_16.12: the view switch sits on this bar too, so the menus fold into "Thao tác" below 1560 px (was 960)
-        boolean compact = headerCompact || (width > 0 && width < 1560);
-        this.toolbarCompact = compact;
-        if (compactToolsDropdownBtn != null) {
-            compactToolsDropdownBtn.setVisible(compact);
-            for (java.awt.Component c : secondaryToolbarBtns) {
-                c.setVisible(!compact);
-            }
-            search.setColumns(width > 0 && width < 780 ? 8 : 13);
-            panel.revalidate();
-            panel.repaint();
-        }
+    JPopupMenu layoutMenu() {
+        return menus.layout();
+    }
+
+    /** Right click in the table: the picked APIs. */
+    ClusterMenu pickedMenu(int x, int y) {
+        ui.useSource(table);
+        List<ApiGroup> gs = selectedGroups();
+        return ApiMenus.forApis(ui, gs.isEmpty() ? listOf(currentGroup()) : gs, new ApiMenus.At(table, x, y, List.of(), this::afterAction));
+    }
+
+    /** Right click on role rows: this API with the picked roles. */
+    ClusterMenu rowMenu() {
+        return ApiMenus.forApis(ui, listOf(currentGroup()), new ApiMenus.At(results, 16, 16, selectedResults(), this::afterAction));
+    }
+
+    void afterAction() {
+        resultModel.refresh();
+        refreshBar();
+    }
+
+    boolean roleTabsShown() {
+        return expandedTabs;
+    }
+
+    void showRoleTabs(boolean on) {
+        expandedTabs = on;
+        applyInspectorBarState(true);
+        refreshBar();
+    }
+
+    boolean isLayoutFolded() {
+        return barRow.row.folded("layout");
+    }
+
+    private static BarButton menuButton(String text, java.util.function.BiFunction<java.awt.Color, Integer, javax.swing.Icon> glyph,
+            String tip, java.util.function.Supplier<JPopupMenu> menu) {
+        BarButton b = new BarButton(text).glyph(glyph).opens(menu);
+        b.setToolTipText(tip);
+        return b;
+    }
+
+    /** Decides what stands on the bar at this window width, also before it is on screen. */
+    void applyResponsiveChrome(int width) {
+        barRow.row.fit(width);
+    }
+
+    /** The number on the send button and the path in the status bar. */
+    void syncPicked() {
+        barRow.count(selectedOrScope().size());
+        ui.syncPicked();
     }
 
     boolean isToolbarCompact() {
-        return toolbarCompact;
+        return barRow.row.folded("tools");
     }
 
     boolean isInspectorExpanded() {
@@ -1121,60 +1011,6 @@ final class ApiTab {
         }
     }
 
-    private JPopupMenu buildCompactInspectorMenu() {
-        JPopupMenu m = new JPopupMenu();
-        ApiGroup g = currentGroup();
-        if (g != null) {
-            RoleResult cur = selectedResult();
-            for (RoleResult r : g.entries()) {
-                String lbl = (r.original() ? "[Gốc] " : "") + r.roleName()
-                        + (r.status() != null ? "  —  HTTP " + r.status() : "  —  " + r.state());
-                m.add(Ui.item(lbl, t -> Icons.circle(r == cur ? t.accent.text() : t.muted, r == cur),
-                        () -> MainPanel.selectRow(results, resultModel.rowOf(r))));
-            }
-            m.addSeparator();
-            m.add(Ui.item("Sửa & gửi...", t -> Icons.edit(t.info.text()),
-                    () -> RequestComposerDialog.showFloating(panel, engine, g, cur, () -> {
-                        resultModel.refresh();
-                        refreshBar();
-                    })));
-            m.add(ActionMenus.buildForApi(panel, engine, g, selectedResults(), () -> {
-                resultModel.refresh();
-                refreshBar();
-            }));
-            RoleResult curRole = selectedResult();
-            m.add(Ui.item("Hỏi đáp (Q&A / Info)..." + (g.qa().isEmpty() ? "" : "   (đang có " + g.qa().size() + ")"),
-                    t -> Icons.info(t.info.text()), () -> QaDialog.open(ui, g, null)));
-            List<ApiGroup> sameSel = selectedGroups().contains(g) ? selectedGroups() : List.of(g);
-            m.add(Ui.item("Đánh dấu {id} trong đường dẫn..." + (sameSel.size() > 1 ? " (" + sameSel.size() + " API)" : ""),
-                    t -> Icons.edit(t.dup.text()), () -> MarkDialog.open(ui, sameSel)));
-            m.add(Ui.item("Vì sao là API mới / trùng?", t -> Icons.info(t.info.text()), () -> MarkDialogs.why(ui, g)));
-            if (g.target() != null) {
-                themythofcrawl.excel.TargetEntry tg = g.target();
-                javax.swing.JMenu xm = new javax.swing.JMenu("Excel dòng " + tg.rowNo() + " (STT " + tg.sttText() + ")");
-                xm.add(Ui.item("Mở file Excel tại dòng " + tg.rowNo(), Icons::excel, () -> ExcelJump.open(ui, tg)));
-                xm.add(Ui.item("Xem dòng trong tab Excel", Icons::excel, () -> ui.jumpToTarget(tg)));
-                xm.add(Ui.item("Chép vị trí (" + ExcelJump.where(ui.engine.targets(), tg) + ")", Icons::dup,
-                        () -> Ui.copyToClipboard(ExcelJump.where(ui.engine.targets(), tg))));
-                m.add(xm);
-            }
-            m.add(Ui.item("Đánh dấu lỗi..." + (g.openBugCount() > 0 ? "   (đang có " + g.openBugCount() + ")" : ""),
-                    t -> Icons.alertMark(t.danger.text(), 13), () -> BugsTab.BugMarkDialog.mark(ui, g, null,
-                            curRole != null && !curRole.original() ? curRole.roleKey() : "", "")));
-            m.add(Ui.item("Gửi API (" + g.results().size() + " vai trò)", Icons::sendAll,
-                    () -> ui.send(listOf(g))));
-            m.add(SendMenus.build(ui, listOf(g), curRole));
-            m.add(Ui.item("Đẩy tab vai trò hiện tại -> Burp Repeater", Icons::repeater, this::pushSelectedRoles));
-            m.add(Ui.item("Đẩy cả API -> Burp Repeater", Icons::repeater, () -> ui.push(g)));
-            m.add(Ui.item("Khôi phục Request về trạng thái ban đầu", Icons::undo, this::resetRequest));
-            m.addSeparator();
-        }
-        m.add(Ui.item(inspectorExpanded ? "Thu gọn thanh Inspector thành 1 đường ngang" : "Mở rộng thanh Inspector đầy đủ",
-                t -> inspectorExpanded ? Icons.chevronUp(t.fg, 12) : Icons.chevronDown(t.fg, 12),
-                () -> setInspectorExpanded(!inspectorExpanded)));
-        return m;
-    }
-
     private void initFilterPills() {
         filterAll.setPadding(1, 6, 1, 6);
         filterAll.setToolTipText("Hiển thị tất cả API (bỏ lọc trạng thái)");
@@ -1186,83 +1022,6 @@ final class ApiTab {
         registerFilterPill(AuditLevel.ERROR, "Lỗi", "API có lỗi server 5xx hoặc lỗi kết nối", t -> t.danger, t -> Icons.error(t.danger.text(), 11));
         registerFilterPill(AuditLevel.NONE, "Chưa gửi", "API chưa gửi bằng vai trò nào", t -> t.neutral, t -> Icons.statusDot(t.dotNone, 9));
         registerFilterPill(AuditLevel.PENDING, "Chờ xác nhận", "API chờ xác nhận chỗ trên Cây", t -> t.pending, t -> Icons.hourglass(t.pending.text(), 10));
-    }
-
-    private JPopupMenu filterPopupMenu() {
-        JPopupMenu m = new JPopupMenu();
-        javax.swing.JCheckBoxMenuItem allItem = new javax.swing.JCheckBoxMenuItem("Tất cả (bỏ lọc)", activeFilters.isEmpty());
-        allItem.addActionListener(Ui.safe(e -> clearAuditFilters()));
-        m.add(allItem);
-        m.addSeparator();
-        Object[][] defs = {
-                {AuditLevel.NONE, "Chưa gửi"},
-                {AuditLevel.OK, "Đúng hết"},
-                {AuditLevel.INFO, "Cần xem"},
-                {AuditLevel.WARN, "Nghi BAC"},
-                {AuditLevel.ERROR, "Lỗi"},
-                {AuditLevel.PENDING, "Chờ xác nhận"}
-        };
-        for (Object[] d : defs) {
-            AuditLevel lvl = (AuditLevel) d[0];
-            String label = (String) d[1];
-            javax.swing.JCheckBoxMenuItem item = new javax.swing.JCheckBoxMenuItem(label, activeFilters.contains(lvl));
-            item.addActionListener(Ui.safe(e -> toggleAuditFilter(lvl)));
-            m.add(item);
-        }
-        m.addSeparator();
-        String curTag = groupModel.tagFilter();
-        javax.swing.JRadioButtonMenuItem allTags = new javax.swing.JRadioButtonMenuItem("Tag: Tất cả API", curTag == null);
-        allTags.addActionListener(Ui.safe(e -> {
-            groupModel.setTagFilter(null);
-            updateFilterStrip();
-        }));
-        m.add(allTags);
-        javax.swing.JRadioButtonMenuItem suspected = new javax.swing.JRadioButtonMenuItem(
-                "Tag: ? Gợi ý REFRESH / Đã gắn REFRESH", GroupTableModel.TAG_FILTER_SUSPECTED.equals(curTag));
-        suspected.addActionListener(Ui.safe(e -> {
-            groupModel.setTagFilter(GroupTableModel.TAG_FILTER_SUSPECTED);
-            updateFilterStrip();
-        }));
-        m.add(suspected);
-        for (ApiTagCatalog.TagDef td : engine.tagCatalog().all()) {
-            javax.swing.JRadioButtonMenuItem tItem = new javax.swing.JRadioButtonMenuItem(
-                    "Tag: [" + td.label() + "]", td.id().equalsIgnoreCase(curTag));
-            tItem.addActionListener(Ui.safe(e -> {
-                groupModel.setTagFilter(td.id());
-                updateFilterStrip();
-            }));
-            m.add(tItem);
-        }
-        m.add(Ui.item("Quản lý Tag & Chính sách REFRESH...", Icons::tag, ui::openTagManager));
-        m.addSeparator();
-        List<String> machines = groupModel.machines();
-        if (machines.size() > 1 || groupModel.machineFilter() != null) {     // V_16.13 (R4): worked on over two computers
-            javax.swing.JRadioButtonMenuItem any = new javax.swing.JRadioButtonMenuItem("Làm ở: Mọi máy", groupModel.machineFilter() == null);
-            any.addActionListener(Ui.safe(e -> filterMachine(null)));
-            m.add(any);
-            for (String id : machines) {
-                javax.swing.JRadioButtonMenuItem it = new javax.swing.JRadioButtonMenuItem("Làm ở: " + engine.machineName(id)
-                        + (id.equals(engine.machine()) ? " (máy này)" : ""), id.equals(groupModel.machineFilter()));
-                it.addActionListener(Ui.safe(e -> filterMachine(id)));
-                m.add(it);
-            }
-            m.addSeparator();
-        }
-        javax.swing.JRadioButtonMenuItem allBranches = new javax.swing.JRadioButtonMenuItem(
-                "Phạm vi: Tất cả API (Mặc định)", focusPath == null && viewMode.getSelectedIndex() == 0);
-        allBranches.addActionListener(Ui.safe(e -> {
-            clearFocusBranch();
-            viewMode.setSelectedIndex(0);
-        }));
-        javax.swing.JRadioButtonMenuItem selectedBranchOnly = new javax.swing.JRadioButtonMenuItem(
-                "Phạm vi: Chỉ theo Nhánh đang chọn", focusPath == null && viewMode.getSelectedIndex() == 1);
-        selectedBranchOnly.addActionListener(Ui.safe(e -> {
-            clearFocusBranch();
-            viewMode.setSelectedIndex(1);
-        }));
-        m.add(allBranches);
-        m.add(selectedBranchOnly);
-        return m;
     }
 
     SearchField searchField() {
@@ -1418,7 +1177,7 @@ final class ApiTab {
         return out;
     }
 
-    private List<ApiGroup> selectedOrScope() {
+    List<ApiGroup> selectedOrScope() {
         List<ApiGroup> s = selectedGroups();
         return !s.isEmpty() ? s : ui.scope().groups();
     }
@@ -1615,25 +1374,12 @@ final class ApiTab {
         return focusRecursive;
     }
 
-    private void toggleFocusFromSelection() {
-        if (focusPath != null) {
-            clearFocusBranch();
-            ui.flash("Đang hiện mọi nhánh");
-            return;
-        }
-        String target = ui.selectedBranch();
-        if (target == null || target.isBlank()) {
-            target = engine.activeBranch().name();
-        }
-        setFocusBranch(target, true);
-    }
-
-    private void filterMachine(String id) {
+    void filterMachine(String id) {
         groupModel.setMachineFilter(id);
         updateFilterStrip();
     }
 
-    private void updateFilterStrip() {
+    void updateFilterStrip() {
         filterAll.setActive(activeFilters.isEmpty());
         for (Map.Entry<AuditLevel, Pill> en : filterPills.entrySet()) {
             en.getValue().setActive(activeFilters.contains(en.getKey()));
@@ -1662,7 +1408,7 @@ final class ApiTab {
         filterCount.setText(shown == total ? total + " API" : shown + " / " + total + " API");
     }
 
-    private void showAll() {
+    void showAll() {
         if (focusPath != null) {
             clearFocusBranch();
         }
@@ -1815,6 +1561,7 @@ final class ApiTab {
         }
         ui.useSource(tree);
         work.selectionChanged();
+        syncPicked();
         if (tree.selectionCount() > 1) {
             ui.flash("Đang chọn " + tree.selectionCount() + " mục trong cây = " + tree.selectedGroups().size()
                     + " API (Ctrl / Shift + click để thêm bớt)");
@@ -1826,7 +1573,6 @@ final class ApiTab {
         switch (n.kind) {
             case ROOT -> {
                 showHeldRequest(null);
-                findSendBranch.setText("Gửi Tất cả (" + engine.groups().size() + " API)");
                 if (focusPath == null && viewMode.getSelectedIndex() == 1) {
                     groupModel.setBranchFilter(null);
                 }
@@ -1834,19 +1580,12 @@ final class ApiTab {
             case FOLDER -> {
                 showHeldRequest(null);
                 String p = n.branch();
-                findSendBranch.setText("Gửi \"" + Text.shortPath("/" + Hierarchy.leaf(p), 19).substring(1) + "\" ("
-                        + engine.groupsUnder(p).size() + " API)");
-                findSendBranch.setToolTipText("Gửi đệ quy toàn bộ nhánh: " + p);
                 if (focusPath == null && viewMode.getSelectedIndex() == 1) {
                     groupModel.setBranchFilter(p);
                 }
             }
             case CLUSTER -> {
                 showHeldRequest(null);
-                GroupCluster cl = (GroupCluster) n.payload;
-                int sz = tree.selectedGroups().size();
-                findSendBranch.setText("Gửi Nhóm [" + Text.shortPath("/" + cl.name(), 16).substring(1) + "] (" + sz + " API)");
-                findSendBranch.setToolTipText("Nhóm trực quan: " + cl.name() + " (không đổi đường dẫn API)");
             }
             case HELD_PENDING -> {
                 ProxyInterceptQueue.PendingRequest pr = BranchTree.heldOf(n);
@@ -1859,7 +1598,6 @@ final class ApiTab {
                 showHeldRequest(null);
                 ApiGroup g = BranchTree.groupOf(n);
                 if (g != null) {
-                    findSendBranch.setText("Gửi API #" + g.gid());
                     selecting = true;
                     try {
                         select(g, null);
@@ -1888,7 +1626,7 @@ final class ApiTab {
         groupModel.setBranchFilter(b.name());
     }
 
-    private void sendBranchSelection() {
+    void sendBranchSelection() {
         MainPanel.Scope s = ui.scope();
         if (s.groups().isEmpty()) {
             ui.info("Chọn một nhánh trong cây hoặc bảng nhánh trước.");
@@ -1940,7 +1678,7 @@ final class ApiTab {
         engine.replay(g, List.of(r));
     }
 
-    private void resetRequest() {
+    void resetRequest() {
         ApiGroup g = currentGroup();
         RoleResult r = selectedResult();
         if (g != null && r != null && r.original() && g.originalEdited()) {
@@ -1959,7 +1697,7 @@ final class ApiTab {
         }
     }
 
-    private void pushSelectedRoles() {
+    void pushSelectedRoles() {
         ApiGroup g = currentGroup();
         List<RoleResult> rs = selectedResults();
         if (g == null || rs.isEmpty()) {
@@ -1969,6 +1707,7 @@ final class ApiTab {
     }
 
     void refreshBar() {
+        syncPicked();
         ApiGroup g = currentGroup();
         roleTabs.removeAll();
         if (g == null) {
@@ -2025,56 +1764,6 @@ final class ApiTab {
         roleTabs.repaint();
     }
 
-    private void pillMenu() {
-        pillMenu(pill);
-    }
-
-    private void pillMenu(java.awt.Component anchor) {
-        JPopupMenu m = new JPopupMenu();
-        ApiGroup g = currentGroup();
-        if (g != null) {
-            RoleResult cur = selectedResult();
-            for (RoleResult r : g.entries()) {
-                String lbl = (r.original() ? "[Gốc] " : "") + r.roleName()
-                        + (r.status() != null ? "  —  HTTP " + r.status() : "  —  " + r.state());
-                m.add(Ui.item(lbl, t -> Icons.circle(r == cur ? t.accent.text() : t.muted, r == cur),
-                        () -> MainPanel.selectRow(results, resultModel.rowOf(r))));
-            }
-            m.addSeparator();
-            m.add(ActionMenus.buildForApi(panel, engine, g, selectedResults(), () -> {
-                resultModel.refresh();
-                refreshBar();
-            }));
-            m.add(Ui.item("Gửi API (" + g.results().size() + " vai trò)",
-                    Icons::sendAll, () -> ui.send(listOf(g))));
-            m.add(SendMenus.build(ui, listOf(g), selectedResult()));
-            m.add(Ui.item("Đẩy API " + Text.groupId(g.gid()) + " sang Repeater (tên gọn)",
-                    Icons::repeater, () -> ui.push(g)));
-            m.add(Ui.item("Đẩy lên server bản đã lưu...", t -> Icons.upload(t.fg, 13),
-                    () -> LoggerExportDialog.openGroups(ui, listOf(g))));
-            addKeptOk(m, listOf(g));
-            m.addSeparator();
-        }
-        m.add(Ui.item(expandedTabs ? "Thu gọn dải nút tab vai trò ngang (Gọn giao diện)" : "Mở rộng dải nút tab vai trò ngang",
-                t -> expandedTabs ? Icons.chevronDown(t.fg, 12) : Icons.chevronRight(t.fg, 12), () -> {
-                    expandedTabs = !expandedTabs;
-                    applyInspectorBarState(true);
-                    refreshBar();
-                }));
-        List<ApiGroup> all = engine.groups();
-        if (!all.isEmpty()) {
-            m.addSeparator();
-            javax.swing.JMenu switchGroupMenu = new javax.swing.JMenu("Chuyển nhanh sang API khác (" + all.size() + ")");
-            for (ApiGroup x : all.subList(Math.max(0, all.size() - 25), all.size())) {
-                switchGroupMenu.add(Ui.item(Text.groupId(x.gid()) + " [" + x.branch() + "]: " + x.method() + " " + Text.shortPath(x.path(), 30)
-                        + " (" + x.results().size() + " Vai trò)", Icons::folder, () -> select(x, null)));
-            }
-            m.add(switchGroupMenu);
-        }
-        java.awt.Component invoker = (anchor != null && anchor.isShowing()) ? anchor : panel;
-        m.show(invoker, 0, anchor != null ? anchor.getHeight() : 0);
-    }
-
     // =================================================================== menus
     private static MouseAdapter popup(javax.swing.JTree t, java.util.function.Consumer<MouseEvent> show) {
         return new MouseAdapter() {
@@ -2111,215 +1800,10 @@ final class ApiTab {
         TreeMenus.show(ui, tree, e.getComponent(), e.getX(), e.getY());
     }
 
-    private JPopupMenu groupMenu() {
-        ui.useSource(table);
-        List<ApiGroup> gs = selectedGroups();
-        int n = Math.max(1, gs.size());
-        ApiGroup primary = gs.isEmpty() ? currentGroup() : gs.get(0);
-        JPopupMenu m = new JPopupMenu();
-        m.add(Ui.item("Gửi " + n + " API đang chọn (mọi vai trò)", Icons::send, () -> ui.send(gs)));
-        m.add(SendMenus.build(ui, gs.isEmpty() && primary != null ? listOf(primary) : gs, null));
-        if (primary != null) {
-            m.add(Ui.item("Sửa & gửi...", t -> Icons.edit(t.info.text()),
-                    () -> RequestComposerDialog.showFloating(panel, engine, primary, null, () -> {
-                        resultModel.refresh();
-                        refreshBar();
-                    })));
-            m.add(ActionMenus.buildForApi(panel, engine, primary, null, () -> {
-                resultModel.refresh();
-                refreshBar();
-            }));
-        }
-        m.add(Ui.item("Đẩy " + n + " API đang chọn -> Burp Repeater", Icons::repeater, () -> ui.push(gs)));
-        m.add(Ui.item("Đẩy lên server bản đã lưu (" + n + " API)...", t -> Icons.upload(t.fg, 13),
-                () -> LoggerExportDialog.openGroups(ui, gs)));
-        addKeptOk(m, gs);
-        m.add(Ui.item("Copy STT + Path (" + n + " API)     Ctrl+Shift+C", Icons::copy, () -> ui.copy(gs)));
-        m.add(Ui.item("Đẩy / Gửi " + n + " API có chọn vai trò...",
-                Icons::target, () -> ui.pushDialog(false, gs, gs.size() + " API đang chọn")));
-        m.add(Ui.item("Bật / Tắt vai trò cho " + n + " API đang chọn...",
-                Icons::sliders, () -> ui.roleScopeDialog(false, RoleScopes.Scope.API, null, gs, null)));
-        m.addSeparator();
-        m.add(ui.clusterMenu(gs));
-        m.add(ui.tagMenu(gs));
-        if (primary != null) {
-            m.add(Ui.item("Các lần bắt...", Icons::dup,
-                    () -> ui.openLineage(primary, table, 16, 16)));
-        }
-        m.addSeparator();
-        ui.placeItems(m, gs);
-        m.addSeparator();
-        m.add(Ui.item("Đổi nhánh cho API đang chọn...", Icons::folder, () -> ui.moveDialog(gs)));
-        m.add(Ui.item("Tạo lại dòng vai trò cho API đang chọn", Icons::refresh, () -> ui.rebuild(gs)));
-        m.add(Ui.item("Xem request của tài khoản crawl", Icons::pin, this::showOriginal));
-        m.addSeparator();
-        m.add(Ui.item("Xóa API đang chọn", t -> Icons.trash(t.danger.text()), () -> ui.delete(gs)));
-        return m;
-    }
-
-    /** "Lấy lại bản 200" and "Bản cũ" for the chosen APIs, when there are any. */
-    private void addKeptOk(JPopupMenu m, List<ApiGroup> gs) {
-        long kept = gs.stream().filter(ApiGroup::recoverableOk).count();
-        if (kept > 0) {
-            m.add(Ui.item("Lấy lại bản 200" + (kept > 1 ? " (" + kept + " API)" : "") + ", không gửi gì", Icons::undo, () -> ui.restoreOk(gs)));
-        }
-        javax.swing.JMenu old = gs.size() == 1 ? ui.versionsMenu(gs.get(0)) : null;
-        if (old != null) {
-            m.add(old);
-        }
-    }
-
-    private JPopupMenu resultMenu() {
-        JPopupMenu m = new JPopupMenu();
-        ApiGroup g = currentGroup();
-        m.add(Ui.item("Gửi lại vai trò đang chọn", Icons::send, () -> {
-            if (g != null && SiteSend.ok(panel, List.of(g), selectedResults().size())) {
-                engine.replay(g, selectedResults());
-            }
-        }));
-        m.add(Ui.item("Gửi toàn bộ vai trò của API này", Icons::sendAll, () -> ui.send(listOf(g))));
-        if (g != null) {
-            RoleResult selRole = selectedResult();
-            m.add(Ui.item("Sửa & gửi...", t -> Icons.edit(t.info.text()),
-                    () -> RequestComposerDialog.showFloating(panel, engine, g, selRole, () -> {
-                        resultModel.refresh();
-                        refreshBar();
-                    })));
-            m.add(ActionMenus.buildForApi(panel, engine, g, selectedResults(), () -> {
-                resultModel.refresh();
-                refreshBar();
-            }));
-        }
-        m.addSeparator();
-        m.add(Ui.item("Đẩy vai trò đang chọn -> Burp Repeater", Icons::repeater, this::pushSelectedRoles));
-        m.add(Ui.item("Đẩy cả API -> Burp Repeater", Icons::repeater, () -> ui.push(g)));
-        m.addSeparator();
-        m.add(Ui.item("Xem request của tài khoản crawl", Icons::pin, this::showOriginal));
-        return m;
-    }
-
-    private void showOriginal() {
+    void showOriginal() {
         if (currentGroup() != null) {
             results.setRowSelectionInterval(0, 0);
         }
-    }
-
-    private JPopupMenu sendMenu() {
-        JPopupMenu m = new JPopupMenu();
-        m.add(Ui.item("Gửi có chọn vai trò...", Icons::target, () -> ui.pushDialog(true, null, null)));
-        m.addSeparator();
-        m.add(Ui.item("Gửi API đang chọn (Tất cả vai trò)", Icons::send, () -> ui.send(selectedOrScope())));
-        m.add(Ui.item("Gửi lại vai trò đang chọn", Icons::send, () -> {
-            if (currentGroup() != null && SiteSend.ok(panel, List.of(currentGroup()), selectedResults().size())) {
-                engine.replay(currentGroup(), selectedResults());
-            }
-        }));
-        m.add(Ui.item("Gửi toàn bộ Nhánh đang chọn (Đệ quy tất cả cấp con)", Icons::sendAll, this::sendBranchSelection));
-        m.addSeparator();
-        m.add(Ui.item("Gửi tất cả request chưa gửi (crawl lúc đang dừng)", Icons::send,
-                () -> ui.flash("Xếp hàng " + ui.sendUnsent() + " request chưa gửi")));
-        m.add(Ui.item("Hủy hàng đợi gửi", t -> Icons.stop(t.danger.text()), () -> engine.cancelPending("Đã hủy")));
-        m.add(Ui.item("Gửi tất cả API đã bắt (" + engine.groups().size() + " API)", Icons::sendAll, () -> ui.send(engine.groups())));
-        return m;
-    }
-
-    private JPopupMenu repeaterMenu() {
-        JPopupMenu m = new JPopupMenu();
-        m.add(Ui.item("Đẩy có chọn vai trò...", Icons::target, () -> ui.pushDialog(false, null, null)));
-        m.addSeparator();
-        m.add(Ui.item("Đẩy API đang chọn -> Burp Repeater", Icons::repeater, () -> ui.push(selectedOrScope())));
-        m.add(Ui.item("Đẩy vai trò đang chọn -> Burp Repeater", Icons::repeater, this::pushSelectedRoles));
-        m.add(Ui.item("Đẩy cả Nhánh đang chọn -> Burp Repeater", Icons::repeater, () -> ui.push(ui.scope().groups())));
-        m.addSeparator();
-        for (int i = 0; i < MainPanel.REPEATER_MODES.length; i++) {
-            int idx = i;
-            m.add(Ui.item(MainPanel.REPEATER_MODES[i],
-                    t -> Icons.circle(ui.repeaterMode == idx ? t.accent.text() : t.muted, ui.repeaterMode == idx),
-                    () -> ui.repeaterMode = idx));
-        }
-        return m;
-    }
-
-    private JPopupMenu toolsMenu() {
-        JPopupMenu m = new JPopupMenu();
-        m.add(Ui.item("Copy STT + Path (Ctrl+Shift+C)", Icons::copy, () -> ui.copy(selectedOrScope())));
-        m.add(Ui.item("Đổi nhánh cho API đang chọn...", Icons::folder, () -> ui.moveDialog(selectedOrScope())));
-        m.add(Ui.item("Tạo lại dòng vai trò cho API đang chọn (Áp dụng lại cấu hình vai trò)", Icons::refresh, () -> ui.rebuild(selectedOrScope())));
-        m.add(Ui.item("Xem request / response của tài khoản crawl", Icons::pin, this::showOriginal));
-        m.add(Ui.item("Các mẫu đã đánh dấu...", t -> Icons.edit(t.dup.text()), () -> MarkDialogs.list(ui)));
-        m.add(Ui.item("Quản lý API Tag & Chính sách REFRESH...", Icons::tag, ui::openTagManager));
-        m.add(Ui.item("Quản lý Loại mục con & Biểu tượng (Folder/Link/Button/Icon)...", Icons::sliders, ui::openNodeTypeManager));
-        m.addSeparator();
-        m.add(Ui.item("Xuất Excel (.xlsx): STT / Method / Path / Vị trí...", Icons::excel, ui::exportExcel));
-        m.add(Ui.item("Export Matrix JSON...", Icons::save, ui::exportMatrix));
-        m.add(Ui.item("Export Báo cáo Lịch sử (.txt/.md)...", Icons::document, ui::exportHistory));
-        m.addSeparator();
-        m.add(Ui.item("Xóa API đang chọn", t -> Icons.trash(t.danger.text()), () -> ui.delete(selectedGroups())));
-        m.add(Ui.item("Reset Dedup Cache", Icons::refresh, engine::resetDedup));
-        m.add(Ui.item("Clear All (Xóa toàn bộ API & Nhánh)", Icons::clean, () -> {
-            if (ui.confirmDialog("Xóa toàn bộ các API đã bắt, đặt lại danh sách Nhánh về mặc định và xóa Dedup cache?\n"
-                    + "(Vị trí giữ chỗ vẫn được nhớ)")) {
-                engine.clearAll();
-            }
-        }));
-        m.addSeparator();
-        m.add(Ui.item("Hướng dẫn Copy & Chọn nhiều...", Icons::info,
-                () -> Ui.popover(panel, "Copy & Chọn nhiều", Help.COPY + "\n\n" + Help.SELECT)));
-        return m;
-    }
-
-    private JPopupMenu branchMenu() {
-        JPopupMenu m = new JPopupMenu();
-        m.add(Ui.item("Gửi toàn bộ Nhánh đang chọn", Icons::send, this::sendBranchSelection));
-        m.add(Ui.item("Đẩy Nhánh đang chọn -> Burp Repeater", Icons::repeater, () -> ui.push(ui.scope().groups())));
-        m.add(Ui.item("Đẩy / Gửi Nhánh có chọn vai trò...", Icons::target, () -> ui.pushDialog(false, null, null)));
-        m.addSeparator();
-        if (focusPath != null) {
-            m.add(Ui.item("Hiện lại mọi nhánh", Icons::focus, this::clearFocusBranch));
-        } else {
-            String selBranch = ui.selectedBranch();
-            String label = selBranch == null || selBranch.isBlank()
-                    ? "Chỉ hiện nhánh đích hiện tại"
-                    : "Chỉ hiện nhánh \"" + Hierarchy.leaf(selBranch) + "\"";
-            m.add(Ui.item(label, Icons::focus, this::toggleFocusFromSelection));
-        }
-        m.add(Ui.item("Đặt làm đích cho request mới", Icons::move, ui::destinationFromTree));
-        m.add(Ui.item("Thêm mục con (Folder / Link / Button / Icon...)...", Icons::plus, () -> ui.addSubfolder(ui.selectedBranch())));
-        m.add(Ui.item("Thêm Nhánh mới cùng cấp...", Icons::plus, ui::nextSibling));
-        m.add(Ui.item("Đổi loại & Icon nhánh đang chọn...", Icons::sliders, () -> {
-            String b = ui.selectedBranch();
-            if (b != null) {
-                ui.editNodeTypeDialog(b);
-            }
-        }));
-        m.add(Ui.item("Đổi tên Nhánh đang chọn...", Icons::edit, () -> {
-            String b = ui.selectedBranch();
-            if (b != null) {
-                ui.renameBranchDialog(b);
-            }
-        }));
-        String curBranchForWait = ui.selectedBranch();
-        if (curBranchForWait != null && !curBranchForWait.isBlank()) {
-            boolean bw = engine.actionEngine().isBranchInterceptWait(curBranchForWait)
-                    && engine.actionEngine().isInterceptWaitEnabled();
-            m.add(Ui.item(bw
-                            ? "Tắt Chặn chờ duyệt (Đợi bấm Gửi) cho nhánh \"" + Hierarchy.leaf(curBranchForWait) + "\""
-                            : "Bật Chặn chờ duyệt (Đợi bấm Gửi) cho nhánh \"" + Hierarchy.leaf(curBranchForWait) + "\"",
-                    t -> Icons.strategyShield(bw ? t.danger.text() : t.accent.text(), 14),
-                    () -> {
-                        boolean next = !bw;
-                        engine.toggleBranchInterceptWait(curBranchForWait, next);
-                        ui.syncHeader();
-                        ui.flash(next
-                                ? "Đã bật Chặn chờ duyệt cho nhánh " + Hierarchy.leaf(curBranchForWait) + " — request sẽ hiện ngay trên Cây!"
-                                : "Đã tắt Chặn chờ duyệt cho nhánh " + Hierarchy.leaf(curBranchForWait));
-                    }));
-        }
-        m.add(Ui.item("Quản lý các cấp & Loại nhánh...", Icons::gear, () -> LevelsDialog.show(ui.root(), engine)));
-        m.add(Ui.item("Xóa Nhánh đang chọn...", t -> Icons.trash(t.danger.text()), () -> ui.deleteBranchDialog(ui.selectedBranch())));
-        m.addSeparator();
-        m.add(Ui.item("Xem tất cả API (Bỏ lọc Nhánh)", Icons::show, this::showAll));
-        return m;
     }
 
     private String excelTip(ApiGroup g) {

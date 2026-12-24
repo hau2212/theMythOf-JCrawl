@@ -567,10 +567,11 @@ final class V34ActionControlTest {
                 assertTrue(headerPrefW <= 1100, "MainPanel header preferred width must stay <= 1100px, got " + headerPrefW);
 
                 ApiGroup g = e.groups().get(0);
-                // Menu budget guard (<= 9 items)
-                JMenu actionSub = ActionMenus.buildForApi(ui.root(), e, g, null, () -> { });
-                assertTrue(actionSub.getItemCount() <= 9,
-                        "ActionMenus.buildForApi must stay <= 9 items, got " + actionSub.getItemCount());
+                // V_16.15 menu budget: two short groups in one list, nothing opens a second level
+                java.awt.Component[] lines = ActionMenus.forApi(ui.root(), e, g, null, () -> { }).menu().getComponents();
+                long items = java.util.Arrays.stream(lines).filter(c -> c instanceof javax.swing.JMenuItem).count();
+                assertTrue(items <= 11, "ActionMenus.forApi must stay <= 11 lines, got " + items);
+                assertTrue(java.util.Arrays.stream(lines).noneMatch(c -> c instanceof JMenu), "one level");
 
                 // Workbench Tab 1 (Strategy with NONE & toggle-off), Tab 2 (Ledger CRUD), Tab 6 (Protocol Audit)
                 JPanel wbStrategy = ActionWorkbenchDialog.buildWorkbenchPanel(

@@ -65,8 +65,8 @@ final class NodeEditorDialog {
         final boolean[] customMode = {false};
 
         SegmentedToggle relation = new SegmentedToggle(
-                new SegmentedToggle.Option("Mục con (bên dưới)", "Tạo cấp con bên dưới nhánh hiện tại", t -> t.info, (t, s) -> null, false),
-                new SegmentedToggle.Option("Cùng cấp (tiếp theo)", "Tạo nhánh cùng cấp kế tiếp", t -> t.accent, (t, s) -> null, false));
+                new SegmentedToggle.Option("Mục con (bên dưới)", "Tạo cấp con bên dưới nhánh hiện tại", t -> t.info, null),
+                new SegmentedToggle.Option("Cùng cấp (tiếp theo)", "Tạo nhánh cùng cấp kế tiếp", t -> t.accent, null));
         relation.setFixedHeight(26);
         relation.setSelectedIndex(defaultSibling ? 1 : 0);
 

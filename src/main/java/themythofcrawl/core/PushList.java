@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.UnaryOperator;
 
 import themythofcrawl.model.Service;
 
@@ -26,15 +28,23 @@ public final class PushList {
     /** At most this many exchanges (each keeps its full request and response). */
     public static final int MAX = 500;
 
-    /** One past exchange as it happened. Times in epoch ms (0 = unknown). */
+    /**
+     * One past exchange as it happened. Times in epoch ms (0 = unknown). {@code included}: ticked, only these are pushed and
+     * exported (V_16.15). {@code pushedMs}, {@code pushedTo}: when and into which round it was written last (0 = never).
+     */
     public record Item(long id, Service service, byte[] request, byte[] response, long timeMs, String tool, String source,
-                       String note, long addedMs) {
+                       String note, long addedMs, boolean included, long pushedMs, String pushedTo) {
+        public Item(long id, Service service, byte[] request, byte[] response, long timeMs, String tool, String source, String note, long addedMs) {
+            this(id, service, request, response, timeMs, tool, source, note, addedMs, true, 0, "");
+        }
+
         public Item {
             request = request == null ? new byte[0] : request;
             response = response == null ? new byte[0] : response;
             tool = Text.nz(tool);
             source = Text.nz(source);
             note = Text.nz(note);
+            pushedTo = Text.nz(pushedTo);
         }
 
         public String method() {
@@ -57,11 +67,23 @@ public final class PushList {
         }
 
         Item withNote(String n) {
-            return new Item(id, service, request, response, timeMs, tool, source, n, addedMs);
+            return new Item(id, service, request, response, timeMs, tool, source, n, addedMs, included, pushedMs, pushedTo);
         }
 
         Item withId(long newId) {
-            return new Item(newId, service, request, response, timeMs, tool, source, note, addedMs);
+            return new Item(newId, service, request, response, timeMs, tool, source, note, addedMs, included, pushedMs, pushedTo);
+        }
+
+        Item ticked(boolean on) {
+            return new Item(id, service, request, response, timeMs, tool, source, note, addedMs, on, pushedMs, pushedTo);
+        }
+
+        Item written(long at, String round) {
+            return new Item(id, service, request, response, timeMs, tool, source, note, addedMs, false, at, round);
+        }
+
+        public boolean pushedInto(String round) {
+            return pushedMs > 0 && pushedTo.equalsIgnoreCase(Text.nz(round));
         }
 
         /** Same time, service, request and response bytes: the very same history entry added twice. */
@@ -228,19 +250,83 @@ public final class PushList {
         return changed;
     }
 
-    /** "Bỏ trùng": keeps the first of each same method + host + path + body. Returns how many went. */
+    /** The ticked ones, in order: what is pushed or exported. */
+    public synchronized List<Item> included() {
+        return items.stream().filter(Item::included).toList();
+    }
+
+    /** Ticks or unticks the given rows; returns how many changed. */
+    public int include(Collection<Long> ids, boolean on) {
+        Set<Long> s = new HashSet<>(ids);
+        return change(i -> s.contains(i.id()) && i.included() != on ? i.ticked(on) : i);
+    }
+
+    public int includeAll(boolean on) {
+        return change(i -> i.included() != on ? i.ticked(on) : i);
+    }
+
+    /** It is on the server now: said on its row, and no longer ticked, so the next push does not write it a second time. */
+    public boolean pushed(long id, String round, long at) {
+        return change(i -> i.id() == id ? i.written(at, round) : i) > 0;
+    }
+
+    private int change(UnaryOperator<Item> to) {
+        int n = 0;
+        synchronized (this) {
+            for (int k = 0; k < items.size(); k++) {
+                Item was = items.get(k);
+                Item now = to.apply(was);
+                if (now != was) {
+                    items.set(k, now);
+                    n++;
+                }
+            }
+        }
+        if (n > 0) {
+            fire();
+        }
+        return n;
+    }
+
+    /**
+     * "Bỏ trùng": keeps one of each same method + host + path + body: the first that is ticked, else the first. So what would
+     * have been pushed is still pushed. Returns how many went.
+     */
     public int dedupe() {
         int n;
         synchronized (this) {
-            Set<String> seen = new HashSet<>();
+            Map<String, Long> keep = new HashMap<>();
+            for (boolean ticked : new boolean[] {true, false}) {
+                for (Item i : items) {
+                    if (i.included() == ticked) {
+                        keep.putIfAbsent(i.sameCall(), i.id());
+                    }
+                }
+            }
+            Set<Long> stay = new HashSet<>(keep.values());
             int before = items.size();
-            items.removeIf(i -> !seen.add(i.sameCall()));
+            items.removeIf(i -> !stay.contains(i.id()));
             n = before - items.size();
         }
         if (n > 0) {
             fire();
         }
         return n;
+    }
+
+    /** Undo of a removal: the list as it was, and at the end what has come in since. */
+    public void restore(List<Item> before) {
+        synchronized (this) {
+            Set<Long> had = new HashSet<>();
+            before.forEach(i -> had.add(i.id()));
+            List<Item> since = items.stream().filter(i -> !had.contains(i.id())).toList();
+            Map<Long, Item> now = new HashMap<>();
+            items.forEach(i -> now.put(i.id(), i));
+            items.clear();
+            before.forEach(i -> items.add(now.getOrDefault(i.id(), i)));
+            items.addAll(since.subList(0, Math.min(since.size(), Math.max(0, MAX - items.size()))));
+        }
+        fire();
     }
 
     public void clear() {
@@ -255,7 +341,12 @@ public final class PushList {
     }
 
     // ------------------------------------------------------------------ JSON (workspace file push-list.json)
-    public synchronized String toJson() {
+    public String toJson() {
+        return toJson(items());
+    }
+
+    /** Slow with big answers (all bytes as text): not on the EDT. */
+    public static String toJson(List<Item> items) {
         List<Object> arr = new ArrayList<>();
         for (Item i : items) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -269,6 +360,11 @@ public final class PushList {
             m.put("source", i.source());
             m.put("note", i.note());
             m.put("added", i.addedMs());
+            m.put("on", i.included());
+            if (i.pushedMs() > 0) {
+                m.put("pushed", i.pushedMs());
+                m.put("round", i.pushedTo());
+            }
             arr.add(m);
         }
         Map<String, Object> root = new LinkedHashMap<>();
@@ -279,6 +375,36 @@ public final class PushList {
 
     /** Replaces the list with what {@code json} holds (bad entries are skipped). */
     public void loadJson(String json) {
+        List<Item> in = parse(json);
+        synchronized (this) {
+            items.clear();
+        }
+        putFirst(in);
+    }
+
+    /** What a file holds, in front of what has been added while it was being read. */
+    public void putFirst(List<Item> stored) {
+        synchronized (this) {
+            List<Item> early = List.copyOf(items);
+            Set<String> have = new HashSet<>();
+            items.clear();
+            for (Item i : stored) {
+                if (items.size() < MAX) {
+                    items.add(i.withId(nextId++));
+                    have.add(i.exact());
+                }
+            }
+            for (Item i : early) {
+                if (items.size() < MAX && have.add(i.exact())) {
+                    items.add(i);
+                }
+            }
+        }
+        fire();
+    }
+
+    /** Bad entries are skipped; throws when the whole text is not one of ours. */
+    public static List<Item> parse(String json) {
         List<Item> in = new ArrayList<>();
         if (json != null && !json.isBlank()) {
             Map<String, Object> root = Json.parseObject(json);
@@ -294,22 +420,14 @@ public final class PushList {
                             : new Service(host, (int) Json.num(m, "port", 443), Json.bool(m, "secure", true));
                     in.add(new Item(0, s, Base64.getDecoder().decode(Json.str(m, "request", "")),
                             Base64.getDecoder().decode(Json.str(m, "response", "")), Json.num(m, "time", 0),
-                            Json.str(m, "tool", ""), Json.str(m, "source", ""), Json.str(m, "note", ""), Json.num(m, "added", 0)));
+                            Json.str(m, "tool", ""), Json.str(m, "source", ""), Json.str(m, "note", ""), Json.num(m, "added", 0),
+                            Json.bool(m, "on", true), Json.num(m, "pushed", 0), Json.str(m, "round", "")));
                 } catch (RuntimeException ignored) {
                     // a broken entry is skipped, the rest still loads
                 }
             }
         }
-        synchronized (this) {
-            items.clear();
-            for (Item i : in) {
-                if (items.size() >= MAX) {
-                    break;
-                }
-                items.add(i.withId(nextId++));
-            }
-        }
-        fire();
+        return in;
     }
 
     private static String key(Service s) {

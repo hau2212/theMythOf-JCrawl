@@ -413,9 +413,7 @@ final class LineageDialog {
         moveBtn.addActionListener(Ui.safe(e -> {
             ApiGroup sel = selectedFn.get();
             if (sel != null) {
-                ui.moveDialog(List.of(sel));
-                ui.tick(true);
-                reloadRef[0].run();
+                ui.moveDialog(List.of(sel), reloadRef[0]);
             }
         }));
         moveOrigBtn.addActionListener(Ui.safe(e -> {

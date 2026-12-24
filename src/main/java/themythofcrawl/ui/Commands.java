@@ -1,9 +1,13 @@
 package themythofcrawl.ui;
 
-import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+
+import themythofcrawl.core.BranchSearch;
 
 /**
  * V_14.10 Ctrl+K commands (plan V13_9 mục 5.6): every area, every old tab (by its old name, so habits still work) and
@@ -26,10 +30,20 @@ final class Commands {
         return s == null ? "" : s;
     }
 
-    /** Lower case, no Vietnamese accents (đ -> d). */
+    /** Lower case, no Vietnamese accents (đ -> d). Asked for every API at every key typed. */
     static String fold(String s) {
-        String n = Normalizer.normalize(nz(s), Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
-        return n.replace('đ', 'd').replace('Đ', 'D').toLowerCase(Locale.ROOT);
+        String n = nz(s);
+        for (int i = 0; i < n.length(); i++) {
+            if (n.charAt(i) >= 128) {
+                return BranchSearch.fold(n);
+            }
+        }
+        return n.toLowerCase(Locale.ROOT);
+    }
+
+    /** A name without its three dots, to see that two lists offer the same thing. */
+    static String plain(String title) {
+        return fold(title).replace("...", "").trim();
     }
 
     /** -1 = no match; lower = better. */
@@ -45,17 +59,18 @@ final class Commands {
         if (t.startsWith(q)) {
             return 4;
         }
-        String h = c.haystack();
-        if (h.contains(q)) {
+        if (t.contains(q)) {
             return 9;
         }
-        // every word somewhere
-        for (String w : q.split("\\s+")) {
-            if (!h.contains(w)) {
-                return -1;
-            }
+        String h = c.haystack();
+        if (h.contains(q)) {
+            return 14;
         }
-        return 13;
+        String[] words = q.split("\\s+");
+        if (Arrays.stream(words).allMatch(t::contains)) {
+            return 13;
+        }
+        return Arrays.stream(words).allMatch(h::contains) ? 16 : -1;
     }
 
     static List<Command> all(MainPanel ui) {
@@ -112,6 +127,7 @@ final class Commands {
                 () -> ProxyGateDialog.show(ui)));
         l.add(new Command("Hàng chờ duyệt", "Request đang bị giữ ở Proxy", "held cho duyet chan queue", null,
                 () -> ProxyInterceptDialog.showFloating(ui)));
+        exports(ui, l);
         // server tracking
         l.add(new Command("Lấy round ngay", "Đọc lại round từ server tracking (chỉ đọc)", "fetch refresh server", null,
                 () -> ui.tracking.refresh(true)));
@@ -147,6 +163,36 @@ final class Commands {
         l.add(new Command("Ẩn / hiện đầu trang", "Thêm chỗ cho bảng", "header dau trang", "Ctrl+Alt+H", () -> ui.setHeaderVisible(!ui.headerVisible())));
         l.add(new Command("Thu gọn / mở rộng menu trái", "Menu trái chỉ còn icon, thêm chỗ cho bảng", "rail menu sidebar icon thu gon mo rong", "Ctrl+Alt+M",
                 () -> ui.shell.setRailCollapsed(!ui.shell.railCollapsed())));
+        for (Inbox.Kind k : ui.inbox.kinds()) {
+            l.add(new Command(k.title(), k.hint(), "hop viec can xu ly", null, k.open()));
+        }
+        Set<String> seen = new HashSet<>(EXPORT_BUTTONS);
+        l.forEach(c -> seen.add(plain(c.title())));
+        l.addAll(Reachable.all(ui, seen));
         return l;
+    }
+
+    /** The buttons that do the same as a command of {@link #exports}. */
+    private static final List<String> EXPORT_BUTTONS = List.of(Reachable.key("Ma trận", "Xuất test case Excel"), Reachable.key("Ma trận", "Xuất JSON"),
+            Reachable.key("Lỗi", "Xuất Excel"), Reachable.key("Lỗi", "Xuất JSON"), Reachable.key("Server", "Xuất Excel round"));
+
+    /** V_16.15 (B10): "xuất" found nothing. Each of them asks where to save first. */
+    private static void exports(MainPanel ui, List<Command> l) {
+        String w = "xuat file luu export excel ";
+        l.add(new Command("Xuất Excel (.xlsx)...", "Mọi API đã bắt, độ phủ so với file Excel chuẩn", w + "danh sach api do phu", null, ui::exportExcel));
+        l.add(new Command("Xuất báo cáo (.txt, .md)...", "Các nhánh và API theo thứ tự", w + "bao cao lich su markdown text", null, ui::exportHistory));
+        l.add(new Command("Xuất ma trận vai trò (.json)...", "Kết quả của từng vai trò với từng API", w + "json role matrix", null, ui::exportMatrix));
+        l.add(new Command("Xuất ma trận phân quyền ra Excel...", "Ma trận và danh sách test case BAC", w + "bac test case matrix", null, ui.matrix::exportExcel));
+        l.add(new Command("Xuất ma trận phân quyền ra JSON...", "Test case BAC cho server quản lý", w + "bac test case matrix json", null, ui.matrix::exportJson));
+        l.add(new Command("Xuất danh sách lỗi ra Excel...", "Lỗi đã đánh dấu và thống kê", w + "bug vuln", null, ui.bugs::exportExcel));
+        l.add(new Command("Xuất danh sách lỗi ra JSON...", "Lỗi đã đánh dấu, cho server quản lý", w + "bug vuln json", null, ui.bugs::exportJson));
+        l.add(new Command("Xuất Excel Q&A...", "Câu hỏi và câu trả lời gửi khách hàng", w + "hoi dap khach hang info", null, ui.excel.qaTab::export));
+        l.add(new Command("Xuất round trên server ra Excel...", "Các item của round đang theo dõi", w + "server theo doi tracking", null, ui.server::exportExcel));
+        l.add(new Command("Xuất báo cáo dự án (.xlsx)...", "Mọi tài khoản web, theo người, theo tài khoản", w + "bao cao du an nhom", null, () -> ProjectDialogs.export(ui)));
+        l.add(new Command("Xuất Danh sách đẩy cho Logger++...", "File để nhập vào Logger++, không gửi lại", w + "logger push list", null, () -> {
+            ui.openPushList();
+            ui.pushListPage.exportFile();
+        }));
+        l.add(new Command("Xuất workspace ra file...", "File .jcrawl để mở ở máy khác", w + "jcrawl mang di hai may", null, () -> CarryDialogs.export(ui)));
     }
 }

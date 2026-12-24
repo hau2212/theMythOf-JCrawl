@@ -219,8 +219,7 @@ class ThemedComponentTest {
             String summary = Diagnostics.summary();
             assertTrue(summary.contains("LAF: "), summary);
             assertTrue(summary.contains("font="), summary);
-            assertNotNull(ui[0].status.getToolTipText());
-            assertTrue(ui[0].status.getToolTipText().contains("LAF:"));
+            assertTrue(ui[0].versionLine().startsWith(Diagnostics.VERSION), ui[0].versionLine());
 
             // V_8.2: human-readable values on screen, raw keys kept in the hover tooltip.
             List<JLabel> diag = collect(ui[0].settings.panel, JLabel.class);
@@ -269,8 +268,8 @@ class ThemedComponentTest {
                     "header at 1100px width should stay within 2 compact rows, height=" + panel.headerPanel().getHeight());
             assertTrue(pref.width <= 1100, "header preferred width should fit 1100px window, was " + pref.width);
 
-            assertTrue(panel.status.getText().startsWith("API "), panel.status.getText());
-            assertTrue(panel.dest.path().contains(">"), panel.dest.path());
+            assertTrue(panel.top.apis.getText().endsWith(" API"), panel.top.apis.getText());
+            assertTrue(panel.top.target.path().contains(">"), panel.top.target.path());
 
             themythofcrawl.ui.kit.ToastPane.setAnimationsEnabled(false);
             panel.flash("Đã copy đường dẫn Test");
@@ -281,7 +280,7 @@ class ThemedComponentTest {
             assertFalse(panel.toastPane.isToastVisible(), "hideToast() must hide toast");
             themythofcrawl.ui.kit.ToastPane.setAnimationsEnabled(true);
 
-            javax.swing.JPopupMenu pop = Ui.popover(panel.status, "Trợ giúp", "Nội dung mẫu");
+            javax.swing.JPopupMenu pop = Ui.popover(panel.top.menu, "Trợ giúp", "Nội dung mẫu");
             assertEquals(1, pop.getComponentCount());
             assertInstanceOf(themythofcrawl.ui.kit.Card.class, pop.getComponent(0),
                     "Ui.popover must render inside a themed Card");
@@ -819,7 +818,7 @@ class ThemedComponentTest {
             ui.treeTab.tree.rebuild(false);
             ui.treeTab.tree.selectBranchPath("Toppage > phase5");
             assertEquals("Toppage > phase5", ui.treeTab.currentBreadcrumbPath());
-            assertEquals("Toppage > phase5", ui.treeTab.headerBreadcrumb().path());
+            assertEquals("Toppage > phase5", ui.shell.picked.path());
             assertTrue(ui.treeTab.detachedTitle().contains("Toppage > phase5"));
             if (!java.awt.GraphicsEnvironment.isHeadless()) {
                 ui.treeTab.toggleWindow();

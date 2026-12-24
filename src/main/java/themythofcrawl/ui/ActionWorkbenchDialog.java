@@ -312,8 +312,8 @@ public final class ActionWorkbenchDialog {
                 ? "API " + Text.apiLabel(focusGroup.gid()) + " " + focusGroup.method()
                 : "API này";
         SegmentedToggle scopeToggle = new SegmentedToggle(
-                new SegmentedToggle.Option(perApiLbl, "Chỉ đổi chế độ cho API đang chọn", t -> t.accent, (t, s) -> null, false),
-                new SegmentedToggle.Option("Tất cả API", "Chế độ mặc định cho mọi API thao tác (POST / PUT / PATCH / DELETE)", t -> t.info, (t, s) -> null, false));
+                new SegmentedToggle.Option(perApiLbl, "Chỉ đổi chế độ cho API đang chọn", t -> t.accent, null),
+                new SegmentedToggle.Option("Tất cả API", "Chế độ mặc định cho mọi API thao tác (POST / PUT / PATCH / DELETE)", t -> t.info, null));
         scopeToggle.setFixedHeight(26);
         scopeToggle.setSelectedIndex(perApiScope[0] ? 0 : 1);
         scopeToggle.setEnabled(focusGroup != null);
@@ -659,8 +659,8 @@ public final class ActionWorkbenchDialog {
             }
         }));
 
-        JButton useAndSendBtn = Ui.accent("Dùng ID này & Gửi",
-                t -> Icons.send(t.accent.onSolid()), t -> t.accent, () -> {
+        JButton useAndSendBtn = Ui.solidSend("Dùng ID này & Gửi",
+                t -> Icons.send(t.send.onSolid()), () -> {
                     int vr = poolTable.getSelectedRow();
                     if (focusGroup == null || vr < 0) {
                         Ui.hint(poolTable, focusGroup == null ? "Mở Chặn & gửi lại từ 1 API cụ thể để gửi"
@@ -943,8 +943,8 @@ public final class ActionWorkbenchDialog {
         });
         saveLinkBtn.setEnabled(focusGroup != null && !producers.isEmpty());
 
-        JButton runOnceBtn = Ui.solidPrimary("Chạy thử 1 lượt (Tạo mới -> Đổi ID -> Gửi)",
-                t -> Icons.playTest(t.accent.onSolid(), 14), () -> {
+        JButton runOnceBtn = Ui.solidSend("Chạy thử 1 lượt (Tạo mới -> Đổi ID -> Gửi)",
+                t -> Icons.playTest(t.send.onSolid(), 14), () -> {
                     ApiGroup prod = selectedProducer.get();
                     if (focusGroup == null) {
                         return;
@@ -1044,8 +1044,8 @@ public final class ActionWorkbenchDialog {
         });
         keep200Btn.setEnabled(hasSnap);
 
-        JButton swapSendBtn = Ui.solidPrimary("2. Đổi ID sống rồi gửi tới site",
-                t -> Icons.strategySwap(t.accent.onSolid(), 14), () -> {
+        JButton swapSendBtn = Ui.solidSend("2. Đổi ID sống rồi gửi tới site",
+                t -> Icons.strategySwap(t.send.onSolid(), 14), () -> {
                     if (focusGroup == null) return;
                     if (!engine.sendWithNextLiveId(focusGroup, targets)) {
                         engine.sendWithProducer(focusGroup, null, targets);

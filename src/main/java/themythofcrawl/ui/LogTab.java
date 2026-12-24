@@ -169,30 +169,36 @@ final class LogTab {
     }
 
     private JPopupMenu logMenu() {
-        JPopupMenu m = new JPopupMenu();
+        ClusterMenu m = ClusterMenu.popup();
         Node sel = selected();
-        m.add(Ui.item("Mở API ở Bảng API (Click đúp)", Icons::search, sel != null && sel.payload instanceof ApiGroup, this::jump));
-        if (sel != null && sel.payload instanceof ApiGroup g) {
-            m.add(ActionMenus.buildForApi(panel, engine, g, null, this::rebuild));
+        ApiGroup g = sel != null && sel.payload instanceof ApiGroup x ? x : null;
+        m.cluster(Theme.Cluster.VIEW);
+        m.item("Mở API này ở Bảng API", Icons::api, "bấm đúp", g != null, this::jump);
+        m.item("Mở hết", Icons::chevronsDown, this::expandBranches);
+        m.item("Thu hết", Icons::chevronsUp, this::collapseAll);
+        if (g != null) {
+            m.cluster(Theme.Cluster.SEND);
+            ActionMenus.ids(m.sub("Gửi lại với ID khác", Icons::strategySwap), panel, engine, g, null, this::rebuild);
+            m.also(Theme.Cluster.ROLE);
+            ActionMenus.gate(m.sub("Chặn API này", Icons::strategyShield), panel, engine, g, null, this::rebuild);
         }
-        m.add(Ui.item("Copy dòng đang chọn", Icons::copy, sel != null, () -> {
+        m.cluster(Theme.Cluster.PUSH);
+        m.item("Xuất Excel (.xlsx)...", Icons::excel, ui::exportExcel);
+        m.cluster(Theme.Cluster.MINOR);
+        m.item("Chép dòng đang chọn", Icons::document, null, sel != null, () -> {
             Node n = selected();
             if (n != null) {
                 Ui.copyToClipboard(n.label);
             }
-        }));
-        m.addSeparator();
-        m.add(Ui.item("Mở tất cả các nhánh", Icons::plus, this::expandBranches));
-        m.add(Ui.item("Thu gọn tất cả", Icons::minus, this::collapseAll));
-        m.addSeparator();
-        m.add(Ui.item("Xuất Excel (.xlsx)...", Icons::excel, ui::exportExcel));
-        m.add(Ui.item("Xóa nhật ký hệ thống", t -> Icons.trash(t.danger.text()), () -> {
+        });
+        m.cluster(Theme.Cluster.DANGER);
+        m.item("Xóa nhật ký hệ thống", Icons::trash, () -> {
             engine.logbook().clearSystem();
             stale = true;
             nextOk = 0;
             rebuild();
-        }));
-        return m;
+        });
+        return m.menu();
     }
 
     static LogKind classify(Logbook.Line l) {

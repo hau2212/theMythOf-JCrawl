@@ -3,6 +3,7 @@ package themythofcrawl.ui;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
+import java.awt.event.HierarchyEvent;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -21,6 +22,7 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -176,9 +178,33 @@ final class InventoryBoardPanel extends JPanel {
 
         add(MainPanel.scroll(table), BorderLayout.CENTER);
 
-        catalog.addListener(() -> SwingUtilities.invokeLater(this::reload));
-        engine.teamSync().addListener(() -> SwingUtilities.invokeLater(this::reload));
-        reload();
+        soon.setRepeats(false);
+        catalog.addListener(() -> SwingUtilities.invokeLater(this::changed));
+        engine.teamSync().addListener(() -> SwingUtilities.invokeLater(this::changed));
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing() && stale) {
+                reload();
+            }
+        });
+    }
+
+    /** V_16.15: this board counts every API, so only while it is on screen and once for many changes (it did it for each one). */
+    private boolean stale = true;
+    private final Timer soon = new Timer(250, e -> {
+        if (isShowing()) {
+            reload();
+        }
+    });
+
+    void changed() {
+        stale = true;
+        if (isShowing()) {
+            soon.start();       // not restart: a busy crawl would put it off for ever
+        }
+    }
+
+    boolean stale() {
+        return stale;
     }
 
     void selectContext(ViewContext vc) {
@@ -203,6 +229,7 @@ final class InventoryBoardPanel extends JPanel {
     }
 
     void reload() {
+        stale = false;
         refreshTagCombo();
         ItemStatus stFilter = switch (statusCombo.getSelectedIndex()) {
             case 1 -> ItemStatus.DONE;

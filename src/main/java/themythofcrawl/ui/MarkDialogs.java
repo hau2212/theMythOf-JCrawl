@@ -25,6 +25,7 @@ import themythofcrawl.app.SameApi;
 import themythofcrawl.app.Storage;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
+import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.ThemedTable;
 import themythofcrawl.ui.kit.ThemedTree;
 import themythofcrawl.ui.kit.WrappedText;
@@ -306,7 +307,8 @@ final class MarkDialogs {
         Strip(MainPanel ui) {
             super(new BorderLayout(Theme.SPACE_2, 0));
             this.ui = ui;
-            go = Ui.compact(Ui.secondaryBtn("Xem và quyết định", null, () -> {
+            go = new BarButton("Xem và quyết định");
+            go.addActionListener(Ui.safe(e -> {
                 if (ui.engine.sameApi().old()) {
                     upgrade(ui, null);
                 } else {
@@ -326,7 +328,8 @@ final class MarkDialogs {
         }
 
         private static JButton hide(String tip, Runnable r) {
-            JButton b = Ui.compact(Ui.secondaryBtn("Ẩn", null, r));
+            BarButton b = new BarButton("Ẩn");
+            b.addActionListener(Ui.safe(e -> r.run()));
             b.setToolTipText(tip);
             return b;
         }

@@ -148,7 +148,7 @@ final class HistoryPane extends CallPane<Line> {
         }
     }
 
-    private record Target(RoleResult row) {
+    record Target(RoleResult row) {
         @Override
         public String toString() {
             return row.roleName();
@@ -417,46 +417,54 @@ final class HistoryPane extends CallPane<Line> {
             return;
         }
         RoleResult row = !other && target.getSelectedItem() instanceof Target t ? t.row() : null;
-        if (other && Ask.showConfirmDialog(Ui.ownerWindow(this), themythofcrawl.ui.kit.WrappedText.body(
-                "Bản chọn là API khác: " + l.call().method() + " " + Text.shortPath(l.call().path(), 120) + "\n\n" + Text.apiLabel(g.gid()) + " đang là " + g.method() + " "
-                + Text.shortPath(g.path(), 120) + ". Thay thì dòng này thành API kia, API cũ không còn dòng riêng, bản của nó nằm trong tab \"Bản cũ\". "
-                + "Muốn giữ cả hai thì bấm Hủy rồi chọn \"Thêm làm API riêng\".", 460), "Thay bằng API khác?", JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) {
+        if (other && !sureOther(ui, this, g, l.call().method(), l.call().path())) {
             return;
         }
         Integer was = row == null ? g.origStatus() : row.status();
         Set<Integer> before = g.versions().stream().map(ApiVersion::id).collect(Collectors.toSet());
         Exchange x = picked;
-        String here = ui.engine.workspaceLocation();
         ui.background("history-use", () -> history.use(g, row, l), ok -> {
             if (!ok) {
                 ui.flash("Không thay được: bản này không còn trong history của Burp");
                 history.again();
                 return;
             }
-            String what = "Đã dùng bản " + (x == null ? "" : x.status() + " ") + "lúc " + time(l.call().timeMs()) + " cho " + (row == null ? Text.apiLabel(g.gid()) : row.roleName())
-                    + ", không gửi gì" + bugs(g, was, x);
-            Integer back = g.versions().stream().filter(v -> !v.call() && !before.contains(v.id())).map(ApiVersion::id).findFirst().orElse(null);
-            if (back == null) {
-                ui.flash(what);
-            } else {
-                ui.toastPane.showUndoToast(what, "Hoàn tác", () -> {
-                    if (!java.util.Objects.equals(here, ui.engine.workspaceLocation())) {
-                        ui.flash("Đã mở workspace khác nên không hoàn tác ở đây. Bản cũ vẫn nằm trong workspace trước");
-                        return;
-                    }
-                    ui.background("history-undo", () -> ui.engine.useVersion(g, back), done -> {
-                        ui.flash(done ? "Đã trả lại bản trước" : "Không trả lại được bản trước");
-                        ui.shownAgain(g);
-                    });
-                });
-            }
-            ui.shownAgain(g);
+            replaced(ui, g, "Đã dùng bản " + (x == null ? "" : x.status() + " ") + "lúc " + time(l.call().timeMs()) + " cho "
+                    + (row == null ? Text.apiLabel(g.gid()) : row.roleName()) + ", không gửi gì" + bugs(g, was, x), before);
         });
     }
 
+    static boolean sureOther(MainPanel ui, Component over, ApiGroup g, String method, String path) {
+        return Ask.showConfirmDialog(Ui.ownerWindow(over), themythofcrawl.ui.kit.WrappedText.body(
+                "Bản chọn là API khác: " + method + " " + Text.shortPath(path, 120) + "\n\n" + Text.apiLabel(g.gid()) + " đang là " + g.method() + " "
+                + Text.shortPath(g.path(), 120) + ". Thay thì dòng này thành API kia, API cũ không còn dòng riêng, bản của nó nằm trong tab \"Bản cũ\". "
+                + "Muốn giữ cả hai thì bấm Hủy rồi thêm request này vào nhánh như một API mới.", 460), "Thay bằng API khác?", JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION;
+    }
+
+    /** Says that the API holds another exchange now, with the way back. {@code before}: the ids of its "Bản cũ" until then. */
+    static void replaced(MainPanel ui, ApiGroup g, String what, Set<Integer> before) {
+        String here = ui.engine.workspaceLocation();
+        Integer back = g.versions().stream().filter(v -> !v.call() && !before.contains(v.id())).map(ApiVersion::id).findFirst().orElse(null);
+        if (back == null) {
+            ui.flash(what);
+        } else {
+            ui.toastPane.showUndoToast(what, "Hoàn tác", () -> {
+                if (!java.util.Objects.equals(here, ui.engine.workspaceLocation())) {
+                    ui.flash("Đã mở workspace khác nên không hoàn tác ở đây. Bản cũ vẫn nằm trong workspace trước");
+                    return;
+                }
+                ui.background("history-undo", () -> ui.engine.useVersion(g, back), done -> {
+                    ui.flash(done ? "Đã trả lại bản trước" : "Không trả lại được bản trước");
+                    ui.shownAgain(g);
+                });
+            }, "Mở API", () -> ui.jumpToGroup(g));
+        }
+        ui.shownAgain(g);
+    }
+
     /** Bugs written down for an error that is not the current answer any more. */
-    private static String bugs(ApiGroup g, Integer was, Exchange now) {
+    static String bugs(ApiGroup g, Integer was, Exchange now) {
         int n = was == null || was < 400 || now == null || !now.ok() ? 0 : g.openBugCount();
         return n == 0 ? "" : ". API này còn " + n + " lỗi ghi lúc trả " + was + ", xem lại có cần đóng không";
     }

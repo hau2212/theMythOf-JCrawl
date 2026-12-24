@@ -146,6 +146,19 @@ public final class ModernToggleSwitch extends JComponent {
     }
 
     @Override
+    public javax.accessibility.AccessibleContext getAccessibleContext() {
+        if (accessibleContext == null) {
+            accessibleContext = new AccessibleJComponent() {
+                @Override
+                public javax.accessibility.AccessibleRole getAccessibleRole() {
+                    return javax.accessibility.AccessibleRole.TOGGLE_BUTTON;
+                }
+            };
+        }
+        return accessibleContext;
+    }
+
+    @Override
     public Dimension getPreferredSize() {
         Theme th = Theme.current();
         int trackW = th.scaled(compact ? 32 : 36);

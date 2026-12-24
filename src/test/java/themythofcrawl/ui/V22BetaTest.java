@@ -242,7 +242,7 @@ final class V22BetaTest {
                 ui.tick(true);
 
                 // Header Dich height & <= 1100px width
-                assertEquals(Theme.current().scaled(24), ui.dest.getPreferredSize().height);
+                assertEquals(Theme.current().scaled(Theme.CONTROL), ui.top.target.getPreferredSize().height);
                 assertTrue(ui.headerPanel().getPreferredSize().width <= 1100,
                         "Header preferred width must fit 1100px, was " + ui.headerPanel().getPreferredSize().width);
 
@@ -257,25 +257,30 @@ final class V22BetaTest {
                 ui.api.setInspectorExpanded(false);
                 assertFalse(ui.api.isInspectorExpanded());
 
-                // Wide mode -> not compact initially (V_16.12: the Bảng API bar also holds the view switch, so "wide" is 1600px)
-                ui.updateResponsiveChrome(1600);
+                // Wide mode -> not compact initially (V_16.15: by the real widths of the buttons)
+                ui.updateResponsiveChrome(1900);
                 assertFalse(ui.isHeaderCompact());
                 assertFalse(ui.api.isToolbarCompact());
 
                 // Manual collapse works in wide full-screen mode too!
                 ui.setTopCompact(true);
                 assertTrue(ui.isHeaderCompact());
-                assertTrue(ui.api.isToolbarCompact());
                 ui.setTopCompact(false);
                 assertFalse(ui.isHeaderCompact());
 
-                // Split-screen mode (760px) -> auto-collapses header & ApiTab toolbar into dropdowns
+                // Split-screen mode (760px): the top bar drops words first (V_16.15), so the target branch is still there
                 ui.updateResponsiveChrome(760);
-                assertTrue(ui.isHeaderCompact(), "Split-screen 760px must auto-collapse header into dropdown");
+                assertFalse(ui.isHeaderCompact(), "at 760px only the words go, not the target branch");
+                assertTrue(ui.headerPanel().getMinimumSize().width <= 760);
+                ui.updateResponsiveChrome(600);
+                assertTrue(ui.isHeaderCompact(), "no room at 600px: the target branch is in the menu");
+                ui.updateResponsiveChrome(760);
                 assertTrue(ui.api.isToolbarCompact(), "Split-screen 760px must auto-collapse ApiTab toolbar");
 
-                // Expanding split-screen opens clean drawer row
-                ui.setTopCompact(false);
+                // V_16.15: there is no second row any more; what has no room is in the menu
+                assertTrue(ui.top.menu().menu().getComponentCount() > 8);
+                assertEquals(Theme.current().scaled(Theme.BAR_TOP) + 1, ui.headerPanel().getPreferredSize().height);
+                ui.updateResponsiveChrome(1900);
                 assertFalse(ui.isHeaderCompact());
             } finally {
                 ui.dispose();
@@ -425,9 +430,6 @@ final class V22BetaTest {
                 ui.updateResponsiveChrome(760);
                 savePng(outDir.resolve("03_split_760_collapsed.png"), renderOffscreen(ui.root(), 760, 760));
 
-                // 4. Split-screen 760px expanded (clean drawer row 2)
-                ui.setTopCompact(false);
-                savePng(outDir.resolve("04_split_760_expanded.png"), renderOffscreen(ui.root(), 760, 760));
                 ui.updateResponsiveChrome(1280);
 
                 // 5 & 6. SettingsTab 1100px (2-col) and 900px (1-col)

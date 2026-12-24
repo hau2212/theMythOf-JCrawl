@@ -9,7 +9,6 @@ import java.util.List;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
-import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -20,6 +19,7 @@ import themythofcrawl.core.Config;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.ProxyInterceptQueue.PendingRequest;
 import themythofcrawl.core.WorkScope;
+import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.SegmentedToggle;
 import themythofcrawl.ui.theme.Theme;
 
@@ -56,11 +56,11 @@ final class WorkBar {
     private final BranchTree tree;
     private final Page page;
     private final JLabel title = new JLabel();
-    private final JButton heldLink;
+    private final BarButton heldLink;
     private final SegmentedToggle mode;
     private final JCheckBox subs = new JCheckBox("Kèm nhánh con", true);
-    private final JButton pin;
-    private final JButton all;
+    private final BarButton pin;
+    private final BarButton all;
     private final Timer later;
     /** Kept by "Ghim"; null = the work follows the picked rows. */
     private WorkScope pinned;
@@ -78,12 +78,13 @@ final class WorkBar {
 
         title.setIcon(Icons.themed(t -> Icons.focus(t.info.text(), 14)));
         title.setIconTextGap(8);
-        heldLink = Ui.secondaryBtn("", t -> Icons.strategyShield(t.danger.text(), 12), this::revealHeld);
+        heldLink = new BarButton("").look(BarButton.Look.TINT, t -> t.danger).glyph(Icons::strategyShield);
+        heldLink.addActionListener(Ui.safe(e -> revealHeld()));
         heldLink.setVisible(false);
         mode = new SegmentedToggle(
                 new SegmentedToggle.Option("Làm xám phần còn lại", "Vẫn thấy cả cây, chỉ nhánh đang làm có màu", t -> t.info, null),
                 new SegmentedToggle.Option("Ẩn phần còn lại", "Chỉ hiện nhánh đang làm", t -> t.info, null))
-                .setFixedHeight(28).onChange(i -> choose(i == 1 ? WorkScope.Mode.HIDE : WorkScope.Mode.DIM));
+                .setFixedHeight(Theme.CONTROL).onChange(i -> choose(i == 1 ? WorkScope.Mode.HIDE : WorkScope.Mode.DIM));
         subs.setOpaque(false);
         subs.setToolTipText("Hiện cả các nhánh con; bỏ chọn thì chỉ hiện API nằm ngay trong nhánh này");
         subs.addActionListener(Ui.safe(e -> {
@@ -91,8 +92,10 @@ final class WorkBar {
                 page.showOnly(page.only(), subs.isSelected());
             }
         }));
-        pin = Ui.secondaryBtn("Ghim", null, this::togglePin);
-        all = Ui.secondaryBtn("Hiện màu tất cả", null, this::showAll);
+        pin = new BarButton("Ghim");
+        pin.addActionListener(Ui.safe(e -> togglePin()));
+        all = new BarButton("Hiện màu tất cả");
+        all.addActionListener(Ui.safe(e -> showAll()));
         all.setToolTipText("Bỏ làm xám / ẩn cho tới khi bạn chọn dòng khác (Esc trong cây)");
 
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
@@ -277,7 +280,6 @@ final class WorkBar {
         int held = heldElsewhere().size();
         heldLink.setVisible(held > 0);
         heldLink.setText(held + (compact ? " chờ duyệt" : " request chờ duyệt ở nhánh khác"));
-        heldLink.setForeground(Theme.current().danger.text());
         heldLink.setToolTipText("Trình duyệt đang đợi các request này. Bấm để tới request đầu tiên.");
         mode.setSelectedIndex(only != null || chosen() == WorkScope.Mode.HIDE ? 1 : 0, false);
         subs.setVisible(only != null);

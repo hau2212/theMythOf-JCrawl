@@ -72,6 +72,8 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     private record Owner(String key, Node node, boolean picked) {
     }
 
+    private java.util.Set<String> quiet = java.util.Set.of();
+
     BranchColorPainter(Engine engine) {
         this.engine = engine;
     }
@@ -102,6 +104,11 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     /** How to find the row of a branch, by its {@link Hierarchy#key}. */
     void rows(Function<String, Node> find) {
         rowsByBranch = find;
+    }
+
+    /** Branches (by {@link Hierarchy#key}) that are always grey: the one to pick is another one. */
+    void quiet(Collection<String> keys) {
+        quiet = java.util.Set.copyOf(keys);
     }
 
     void setWork(WorkScope scope) {
@@ -296,6 +303,9 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     // ------------------------------------------------------------------ grey
     /** True when the row is not part of the work: it is painted grey, and works like any other row. */
     boolean dimmed(Node n) {
+        if (n.key instanceof String k && n.kind == Node.Kind.FOLDER && quiet.contains(k.substring(1))) {
+            return true;
+        }
         if (work == null || n.kind == Node.Kind.ROOT || n.kind == Node.Kind.HELD_PENDING) {
             return false;
         }

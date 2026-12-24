@@ -2,13 +2,10 @@ package themythofcrawl.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Insets;
 import java.awt.KeyboardFocusManager;
 import java.awt.event.ActionEvent;
-import java.awt.event.KeyEvent;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -21,36 +18,27 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
 
-import java.awt.Color;
 import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JMenu;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
-import javax.swing.JSeparator;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.KeyStroke;
-import javax.swing.SwingConstants;
 import javax.swing.Timer;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.text.JTextComponent;
 
 import themythofcrawl.app.Changes;
 import themythofcrawl.app.Engine;
+import themythofcrawl.app.PlaceMoves;
 import themythofcrawl.app.Prefs;
-import themythofcrawl.core.ActionEngine;
-import themythofcrawl.core.AuditLevel;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Text;
@@ -61,16 +49,11 @@ import themythofcrawl.model.Branch;
 import themythofcrawl.model.RoleResult;
 import themythofcrawl.model.RoleScopes;
 import themythofcrawl.place.PlacementBook;
-import themythofcrawl.send.SendDispatcher;
 import themythofcrawl.store.FileStorage;
 import themythofcrawl.store.Workspaces;
-import themythofcrawl.ui.kit.Breadcrumb;
-import themythofcrawl.ui.kit.ModernToggleSwitch;
-import themythofcrawl.ui.kit.Pill;
 import themythofcrawl.ui.kit.SearchField;
 import themythofcrawl.ui.kit.SegmentedToggle;
 import themythofcrawl.ui.kit.ToastPane;
-import themythofcrawl.ui.kit.ToolbarGroup;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -79,8 +62,8 @@ import themythofcrawl.ui.theme.Theme;
  */
 public final class MainPanel {
     public static final int TICK_MS = 200;
-    public static final String[] REPEATER_MODES = {"Repeater gọn: G01•01_Admin (copy tên nhóm tab)",
-        "Repeater: Chỉ đẩy vai trò Lỗi/Lệch (Vàng/Cam)", "Repeater Đầy đủ: [G01:METHOD /path] 01_Admin"};
+    public static final String[] REPEATER_MODES = {"Gọn: G01•01_Admin, chép tên nhóm tab",
+        "Gọn, chỉ vai trò lỗi hoặc lệch", "Đầy đủ: [G01:METHOD /path] 01_Admin"};
 
     /** The APIs an action applies to, and how to call them. */
     public record Scope(List<ApiGroup> groups, String label) {
@@ -93,11 +76,9 @@ public final class MainPanel {
     final Prefs uiPrefs;
     /** V_16.14: what Burp's history knows of every API. Only read. */
     final themythofcrawl.app.BurpHistory burpHistory;
-    private SegmentedToggle captureToggle;
-    private SegmentedToggle sendModeToggle;
-    private final Pill queue = new Pill("Chờ gửi 0", t -> t.neutral, t -> Icons.clock(t.muted, 12));
-    final Breadcrumb dest = new Breadcrumb();
-    private final Pill todo = new Pill("Cần xử lý: 0", t -> t.pending, t -> Icons.hourglass(t.pending.text(), 12));
+    /** V_16.15: the first row (Bắt, Gửi vai trò, Chặn, Nhánh đích, counts, menu). */
+    final TopBar top;
+    final java.util.List<CrawlRoleButton> crawlRoles = new java.util.ArrayList<>();
     private static final java.util.WeakHashMap<Engine, java.lang.ref.WeakReference<MainPanel>> BY_ENGINE =
             new java.util.WeakHashMap<>();
 
@@ -126,44 +107,10 @@ public final class MainPanel {
         }
     }
 
-    private final JButton spotlightBtn = new JButton();
-    private final JButton actionStatusBtn = new JButton();
-    private final ModernToggleSwitch actionQuickSwitch = new ModernToggleSwitch(false, true);
-    private JPanel actionControlBar;
-    private final JButton options = new JButton();
-    private final JButton detach = new JButton();
-    private final JButton workspace = new JButton();
-    private final JButton topChromeToggleBtn = new JButton();
-    private final JButton compactControlsBtn = new JButton();
     private Runnable proxyQueueListener;
     private Runnable policyLedgerListener;
-    private JPanel headerRow1;
-    private JPanel headerDrawerRow;
-    private JPanel headerLeftZone;
-    private JPanel headerRightFull;
-    private JPanel headerRightCompact;
-    /** V_8.2: breadcrumb (Đích) zone — hidden when the top bar is collapsed. */
-    private JPanel headerCenterZone;
-    private JPanel rightWrapper;
     private boolean userTopCompact;
-    private boolean effectiveHeaderCompact;
-    private boolean syncingActionSwitch;
     private int lastChromeWidth = 1280;
-
-    private final Pill rolesChip = new Pill("Vai trò 0/0", t -> t.neutral, t -> Icons.role(t.muted, 12));
-    private final Pill branchChip = new Pill("Nhánh 1", t -> t.neutral, t -> Icons.branch(t.muted));
-    final Pill status = new Pill("API 0", t -> t.neutral, t -> Icons.api(t.fg, 12));
-    private final Pill infoChip = new Pill("0 lệch", t -> t.warning, t -> Icons.warn(t.warning.text(), 12));
-    private final Pill hiddenChip = new Pill("0 ẩn", t -> t.pending, t -> Icons.hide(t.muted, 12));
-    private final Pill skippedChip = new Pill("Bỏ qua 0", t -> t.neutral, t -> Icons.filter(t.muted, 12));
-    /** V_11.6: always-visible warning while "Gửi riêng" is on (Logger++ / the logging server see nothing). */
-    private final Pill quietChip = new Pill("Gửi riêng: Logger++ không thấy", t -> t.warning, t -> Icons.warn(t.warning.text(), 12));
-    /** V_11.7: "Round 4902 · 120 trên server · 118/120 của tôi" (red on error). */
-    /** V_16.13: this workspace is a child ("Bản con"), or children of it are out for long. */
-    private final Pill carryChip = new Pill("Bản con", t -> t.teal, t -> Icons.strategySwap(t.teal.text(), 12));
-    private final Pill roundChip = new Pill("Round", t -> t.info, t -> Icons.upload(t.info.text(), 12));
-    private final Pill excelChip = new Pill("Excel 0/0", t -> t.info, t -> Icons.excel(t.info.text(), 12));
-    private final JLabel diagBadge = Ui.muted("");
 
     private final JPanel main = new JPanel(new BorderLayout());
     final ToastPane toastPane = new ToastPane(main);
@@ -185,10 +132,6 @@ public final class MainPanel {
     final JTabbedPane settingsTabs = new JTabbedPane();
     private final Timer timer;
     private JFrame window;
-    private JPanel headerPanel;
-    private int queuePeak;
-    private int tickCount;
-    private boolean pulseDim;
     private Predicate<String> confirmHook;
     private final JPanel root = new JPanel(new BorderLayout()) {
         @Override
@@ -228,6 +171,7 @@ public final class MainPanel {
      * sent. EDT.
      */
     public void addToPushList(List<LoggerExportDialog.Row> rows) {
+        pushListPage.follow();
         List<themythofcrawl.core.PushList.Item> in = new ArrayList<>();
         long now = System.currentTimeMillis();
         for (LoggerExportDialog.Row r : rows) {
@@ -259,7 +203,7 @@ public final class MainPanel {
 
     /** V_14.10 "Đẩy lên server ngay (không gửi lại)": asks, then writes the exchanges as they happened. EDT. */
     public void pushToServerNow(List<LoggerExportDialog.Row> rows) {
-        AutoPushDialog.pushNow(this, rows);
+        AutoPushDialog.pushNow(this, rows, autoPush::has, (r, round) -> { });
     }
 
     final AutoPushService autoPush;
@@ -298,15 +242,16 @@ public final class MainPanel {
         TreeColumns.load(this.uiPrefs);
         Ui.errorSink = msg -> engine.log("Lỗi giao diện: " + msg, null);
         this.userTopCompact = UiPrefs.topCompact(this.uiPrefs);
-        this.headerPanel = buildHeader();
-        main.add(headerPanel, BorderLayout.NORTH);
+        top = new TopBar(this);
+        top.collapse(userTopCompact);
+        main.add(top.panel, BorderLayout.NORTH);
         spotlight = new SpotlightDialog(this);
         toastPane.setModalOverlay(spotlight);
         project = new ProjectService(this);
         api = new ApiTab(this);
         String savedLayout = uiPrefs.get(ApiTab.KEY_LAYOUT);
         if (savedLayout != null && savedLayout.contains("header=0")) {
-            headerPanel.setVisible(false);
+            top.panel.setVisible(false);
         }
         history = new HistoryTab(this);
         roles = new RolesTab(this);
@@ -393,6 +338,15 @@ public final class MainPanel {
                 updateResponsiveChrome(root.getWidth());
             }
         });
+        root.addHierarchyListener(new java.awt.event.HierarchyListener() {
+            @Override
+            public void hierarchyChanged(java.awt.event.HierarchyEvent e) {
+                if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && root.isShowing()) {
+                    root.removeHierarchyListener(this);
+                    inbox.resume.say("");                    // V_16.15 (Q4): once, the first time the tab is looked at
+                }
+            }
+        });
         installShortcuts();
         Theme.track(root);
         try {
@@ -406,7 +360,7 @@ public final class MainPanel {
             BY_ENGINE.put(engine, new java.lang.ref.WeakReference<>(this));
         }
         proxyQueueListener = () -> javax.swing.SwingUtilities.invokeLater(() -> {
-            syncProxyInterceptButton();
+            top.syncGate();
             boolean treeActive = selectedTab() == treeTab.panel;
             boolean apiActive = selectedTab() == api.panel;
             treeTab.onProxyQueueChanged(treeActive);
@@ -421,8 +375,8 @@ public final class MainPanel {
         engine.proxyQueue().addListener(proxyQueueListener);
 
         policyLedgerListener = () -> javax.swing.SwingUtilities.invokeLater(() -> {
-            syncProxyInterceptButton();
-            treeTab.syncHeaderBreadcrumb();
+            top.syncGate();
+            treeTab.syncPicked();
             ProxyInterceptDialog.refreshIfOpen(this);
         });
         engine.actionEngine().policyLedger().addListener(policyLedgerListener);
@@ -440,15 +394,15 @@ public final class MainPanel {
     }
 
     JPanel headerPanel() {
-        return headerPanel;
+        return top.panel;
     }
 
     /** V_7.0: hide / show the whole extension header to give the tables more room (Ctrl+Alt+H). */
     void setHeaderVisible(boolean on) {
-        if (headerPanel == null || headerPanel.isVisible() == on) {
+        if (top.panel.isVisible() == on) {
             return;
         }
-        headerPanel.setVisible(on);
+        top.panel.setVisible(on);
         main.revalidate();
         main.repaint();
     }
@@ -480,12 +434,12 @@ public final class MainPanel {
      */
     SegmentedToggle newTreeViewSwitch() {
         SegmentedToggle sw = new SegmentedToggle(
-                new SegmentedToggle.Option("Theo nhánh", "Cây nhánh: API xếp theo nơi bạn crawl (Alt+1)", t -> t.accent, (t, sel) -> null, false),
+                new SegmentedToggle.Option("Theo nhánh", "Cây nhánh: API xếp theo nơi bạn crawl (Alt+1)", t -> t.accent, null),
                 new SegmentedToggle.Option("Theo thời gian", "Các nhánh theo thứ tự crawl, có thẻ tóm tắt và độ phủ Excel",
-                        t -> t.accent, (t, sel) -> null, false),
+                        t -> t.accent, null),
                 new SegmentedToggle.Option("Bảng API", "Bảng API kiểu Burp HTTP history: lọc, gửi, Repeater, kết quả từng vai trò",
-                        t -> t.accent, (t, sel) -> null, false));
-        sw.setFixedHeight(24);
+                        t -> t.accent, null));
+        sw.setFixedHeight(Theme.CONTROL);
         sw.setSelectedIndex(collectView);
         sw.onChange(this::showView);
         viewSwitches.add(sw);
@@ -549,7 +503,7 @@ public final class MainPanel {
     }
 
     boolean headerVisible() {
-        return headerPanel != null && headerPanel.isVisible();
+        return top.panel.isVisible();
     }
 
     /**
@@ -633,7 +587,7 @@ public final class MainPanel {
         }
     }
 
-    private String selectedTabTitle() {
+    String selectedTabTitle() {
         int i = tabs.getSelectedIndex();
         return i >= 0 ? tabs.getTitleAt(i) : "";
     }
@@ -666,40 +620,29 @@ public final class MainPanel {
         syncStatusBar();
     }
 
-    /** Status bar: Bắt · API · hàng đợi · đường gửi · server round · tự đẩy | workspace · phiên bản. */
+    /** What is going on beside the picked path; the counts and the switches are on the top bar. */
     void syncStatusBar() {
         Config c = engine.config();
-        java.util.LinkedHashMap<String, Runnable> left = new java.util.LinkedHashMap<>();
-        left.put(c.captureEnabled ? (c.autoSend ? "Bắt + tự gửi" : "Bắt: bật") : "Bắt: tắt", null);
-        Engine.Stats st = engine.stats();
-        left.put(st.apis() + " API · " + st.branches() + " nhánh", () -> selectTab(api.panel));
         int q = engine.queue().queued() + engine.queue().inFlight();
-        if (q > 0) {
-            left.put("Hàng đợi gửi: " + q + " (bấm để hủy)", () -> engine.cancelPending("Đã hủy"));
-        }
-        left.put(c.quietSend ? "Gửi riêng (Logger++ không thấy)" : "Gửi qua Burp", () -> selectTab(settings.panel));
+        shell.status(Shell.Slot.QUEUE, q > 0 ? "Chờ gửi: " + q : null, "Bấm để hủy hàng đợi", () -> engine.cancelPending("Đã hủy"));
+        shell.status(Shell.Slot.ROUTE, c.quietSend ? "Gửi riêng, Logger++ không thấy" : "Gửi qua Burp",
+                "Bấm để đổi đường gửi trong Cài đặt", () -> selectTab(settings.panel));
         TrackingService tr = tracking;
-        if (tr != null && tr.ready()) {
-            String sl = tr.statusLine();
-            left.put("Server round " + tr.config().round() + (sl.isEmpty() ? "" : ": " + sl), () -> selectTab(server.panel));
-        }
-        if (autoPush != null) {
-            left.put(autoPush.statusLine(), () -> AutoPushDialog.open(this));
-        }
-        java.util.LinkedHashMap<String, Runnable> right = new java.util.LinkedHashMap<>();
-        String wait = carryLine();
-        if (wait != null) {
-            left.put(wait, () -> {
-                if (carry.state.child()) {
-                    CarryDialogs.giveBack(this);
-                } else {
-                    CarryDialogs.children(this);
-                }
-            });
-        }
-        right.put(web.port() > 0 ? "Bản web (beta): đang chạy" : "Mở bản web (beta)", this::openWeb);
-        right.put(Diagnostics.VERSION, () -> selectTab(log.panel));
-        shell.setStatus(left, right);
+        String sl = tr != null && tr.ready() ? tr.statusLine() : null;
+        shell.status(Shell.Slot.ROUND, sl == null ? null : "Server round " + tr.config().round() + (sl.isEmpty() ? "" : ": " + sl),
+                "Bấm để mở trang Server", () -> selectTab(server.panel));
+        shell.status(Shell.Slot.AUTO_PUSH, autoPush == null ? null : autoPush.statusLine(), "Bấm để đổi cách tự đẩy",
+                () -> AutoPushDialog.open(this));
+        shell.status(Shell.Slot.CARRY, carryLine(), "Bấm để xem", () -> {
+            if (carry.state.child()) {
+                CarryDialogs.giveBack(this);
+            } else {
+                CarryDialogs.children(this);
+            }
+        });
+        shell.status(Shell.Slot.WEB, web.port() > 0 ? "Bản web (beta): đang chạy" : "Mở bản web (beta)", "Mở JCrawl trong trình duyệt",
+                this::openWeb);
+        shell.status(Shell.Slot.VERSION, Diagnostics.VERSION, "Bấm để mở nhật ký", () -> selectTab(log.panel));
         syncSaveAlert();
     }
 
@@ -720,42 +663,10 @@ public final class MainPanel {
     /** What {@link Carry} read about the open workspace is shown. */
     void syncCarry() {
         Carry.State s = carry.state;
-        carryChip.setVisible(s.child());
-        if (s.child()) {
-            carryChip.setText("Bản con");
-            carryChip.setToolTipText("Bản con của " + s.parent().name() + " ở " + s.parent().machine() + ", tách lúc " + CarryDialogs.when(s.parent().at())
-                    + (s.waiting().nothing() ? ". Chưa có gì mới để trả" : ". Chưa trả: " + CarryDialogs.left(s.waiting())));
-        }
+        top.carry(s.child(), !s.child() ? null : "Bản con của " + s.parent().name() + " ở " + s.parent().machine() + ", tách lúc "
+                + CarryDialogs.when(s.parent().at())
+                + (s.waiting().nothing() ? ". Chưa có gì mới để trả" : ". Chưa trả: " + CarryDialogs.left(s.waiting())));
         syncStatusBar();
-    }
-
-    /** Everything about a second computer, in one menu. */
-    private void carryItems(javax.swing.JComponent m) {
-        Carry.State s = carry.state;
-        if (s.child()) {
-            m.add(Ui.item("Trả về bản cha (" + s.parent().machine() + ")...", t -> Icons.upload(t.fg, 14), () -> CarryDialogs.giveBack(this)));
-        } else {
-            m.add(Ui.item("Tạo bản con mang đi...", t -> Icons.upload(t.fg, 14), () -> CarryDialogs.makeChild(this)));
-            m.add(Ui.item("Bản con đang ở ngoài (" + s.out().size() + ")...", Icons::folder, () -> CarryDialogs.children(this)));
-        }
-        m.add(Ui.item("Gộp một workspace khác vào đây...", t -> Icons.strategySwap(t.fg, 14), () -> CarryDialogs.mergeOther(this)));
-        if (s.last() != null) {
-            m.add(Ui.item("Hoàn tác lần gộp từ " + themythofcrawl.core.Json.str(s.last().info(), "from", "?") + "...", Icons::undo, () -> CarryDialogs.undo(this)));
-        }
-        m.add(Ui.item("So cài đặt với dự án...", t -> Icons.gear(t.fg), () -> CarryDialogs.settingsAgain(this)));
-        m.add(Ui.item("Xuất workspace ra file...", t -> Icons.export(t.fg, 14), () -> CarryDialogs.export(this)));
-        m.add(Ui.item("Tên máy này: " + (carry.me().named() ? carry.me().name() : "chưa đặt") + "...", t -> Icons.edit(t.fg), () -> CarryDialogs.renameMachine(this)));
-        if (s.child()) {
-            m.add(Ui.item("Xóa bản con khỏi máy này...", t -> Icons.trash(t.danger.text()), () -> CarryDialogs.deleteChild(this)));
-        }
-    }
-
-    private void carryMenu() {
-        JPopupMenu m = new JPopupMenu();
-        m.add(Ui.item("Bản con của " + carry.state.parent().name() + " ở " + carry.state.parent().machine(), false, () -> { }));
-        m.addSeparator();
-        carryItems(m);
-        m.show(carryChip, 0, carryChip.getHeight());
     }
 
     List<String> notesSeen = List.of();
@@ -786,7 +697,7 @@ public final class MainPanel {
         web.stop();
         project.shutdown();
         autoPush.close();
-        pushListPage.flush();
+        pushListPage.close();
         tracking.close();
         timer.stop();
         burpHistory.close();
@@ -823,567 +734,38 @@ public final class MainPanel {
     }
 
     // =================================================================== header
-    private static JSeparator vSep() {
-        JSeparator s = new JSeparator(SwingConstants.VERTICAL);
-        s.setPreferredSize(new Dimension(2, 18));
-        return s;
-    }
-
-    private JLabel captureCaption;
-    private JLabel sendCaption;
-
-    /** V_15.12: a small muted label in front of a header switch. */
-    private static JLabel caption(String text) {
-        JLabel l = new JLabel(text) {
-            @Override
-            public void updateUI() {
-                super.updateUI();
-                setFont(Theme.current().smallFont);
-                setForeground(Theme.current().muted);
-            }
-        };
-        l.setFont(Theme.current().smallFont);
-        l.setForeground(Theme.current().muted);
-        l.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 4));
-        l.setAlignmentY(Component.CENTER_ALIGNMENT);
-        return l;
-    }
-
-    private JPanel buildHeader() {
-        Config c = engine.config();
-        int h24 = Theme.current().scaled(24);
-        captureToggle = new SegmentedToggle(
-                new SegmentedToggle.Option("Tắt", "Bắt request: Tắt. Request qua Proxy không được ghi lại.", t -> t.slate,
-                        (t, sel) -> Icons.circle(sel ? t.slate.onSolid() : t.muted, false), false),
-                new SegmentedToggle.Option("Bắt", "Bắt request: Bật. Mọi request API qua Proxy được ghi vào Cây.", t -> t.danger,
-                        (t, sel) -> {
-                            Color dot = sel ? (pulseDim ? t.danger.border() : t.danger.base()) : t.muted;
-                            return Icons.statusDot(dot, 10);
-                        }, true));
-        captureToggle.setFixedHeight(24);
-        captureToggle.setSelectedIndex(c.captureEnabled ? 1 : 0);
-        captureToggle.onChange(idx -> update(x -> x.captureEnabled = idx == 1));
-
-        sendModeToggle = new SegmentedToggle(
-                new SegmentedToggle.Option("Không gửi", "Chỉ ghi lại API, không tự gửi bằng vai trò.", t -> t.slate,
-                        (t, sel) -> Icons.hide(sel ? t.slate.onSolid() : t.muted, 12), false),
-                new SegmentedToggle.Option("Tự gửi", "Bắt xong tự gửi ngay bằng mọi vai trò đang bật.", t -> t.success,
-                        (t, sel) -> Icons.send(sel ? t.success.onSolid() : t.success.text(), 12), false));
-        sendModeToggle.setFixedHeight(24);
-        sendModeToggle.setSelectedIndex(c.autoSend ? 1 : 0);
-        sendModeToggle.onChange(idx -> setSendMode(idx == 1));
-
-        queue.setPadding(2, 3, 2, 3);
-        queue.setVisible(false);   // V_9.3: shown only while requests wait to be sent
-        queue.setFixedHeight(24);
-        queue.onClick(() -> {
-            if (queue.isEnabled()) {
-                engine.cancelPending("Đã hủy");
-            }
-        });
-
-        // V_15.12: cells fit the branch name; updateResponsiveChrome widens them when the window has room
-        dest.setMaxSegments(2);
-        dest.setCellWidth(64);
-        dest.setCellHeight(24);
-        dest.setIconResolver(segPath -> Icons.nodeIcon(engine.nodeTypeOf(segPath), Theme.current(), 12));
-        dest.onSegmentClick(seg -> {
-            if (Hierarchy.normalize(seg).equals(Hierarchy.normalize(engine.activeBranch().name()))) {
-                destinationMenu();
-            } else {
-                setDestination(seg);
-            }
-        });
-        dest.onDropdown(this::destinationMenu);
-        dest.onQuickAdd(() -> addSubfolder(engine.activeBranch().name()));
-
-        todo.setPadding(2, 3, 2, 3);
-        todo.setFixedHeight(24);
-        todo.onClick(this::todoMenu);
-
-        status.setPadding(2, 3, 2, 3);
-        status.setFixedHeight(24);
-        status.onClick(this::statusMenu);
-
-        for (Pill chip : new Pill[] {rolesChip, branchChip, infoChip, hiddenChip, skippedChip, excelChip}) {
-            chip.setPadding(1, 7, 1, 7);
-        }
-        rolesChip.onClick(() -> selectTab(roles.panel));
-        branchChip.onClick(() -> selectTab(history.panel));
-        infoChip.onClick(() -> {
-            selectTab(api.panel);
-            api.filterLevel(AuditLevel.INFO);
-        });
-        hiddenChip.onClick(() -> showAudit(2));
-        excelChip.onClick(() -> selectTab(excel.panel));
-
-        spotlightBtn.setIcon(Icons.themed(t -> Icons.search(t.fg)));
-        spotlightBtn.setMargin(new Insets(0, 0, 0, 0));
-        spotlightBtn.setPreferredSize(new Dimension(h24, h24));
-        spotlightBtn.addActionListener(Ui.safe(e -> spotlight.open()));
-        themythofcrawl.ui.kit.RichHoverCard.install(spotlightBtn, new themythofcrawl.ui.kit.RichHoverCard.Spec(
-                "Tìm",
-                "Nhảy nhanh tới bất kỳ API (#, method, path), Nhánh hoặc vai trò nào trong toàn bộ workspace.",
-                "Ctrl+K",
-                t -> Icons.search(t.info.text()),
-                t -> t.info,
-                null));
-
-        actionStatusBtn.setIcon(Icons.themed(t -> Icons.strategyShield(t.muted, 12)));
-        actionStatusBtn.setHorizontalTextPosition(SwingConstants.TRAILING);
-        actionStatusBtn.setIconTextGap(2);
-        actionStatusBtn.setFocusPainted(false);
-        actionStatusBtn.setBorderPainted(false);
-        actionStatusBtn.setContentAreaFilled(false);
-        actionStatusBtn.setMargin(new Insets(0, 2, 0, 1));
-        actionStatusBtn.setFont(Theme.current().smallBoldFont);
-        actionStatusBtn.addActionListener(Ui.safe(e -> ProxyGateDialog.show(this)));
-        themythofcrawl.ui.kit.RichHoverCard.install(actionStatusBtn, new themythofcrawl.ui.kit.RichHoverCard.Spec(
-                "Chặn (bấm để thiết lập)",
-                "Chọn rõ: chặn request nào (mọi host / 1 host / host + path / nhánh), method nào, và làm gì với request bị chặn"
-                        + " (Hỏi tôi trước / Giữ lại + trả 200 giả cho trình duyệt / Chặn hẳn). Có sơ đồ và ô Thử với 1 URL.",
-                null,
-                t -> {
-                    int n = engine.proxyQueue().pendingCount();
-                    boolean on = engine.isAnyActionControlActive();
-                    return Icons.strategyShield(n > 0 ? t.danger.text() : (on ? t.warning.text() : t.muted), 14);
-                },
-                t -> {
-                    int n = engine.proxyQueue().pendingCount();
-                    boolean on = engine.isAnyActionControlActive();
-                    return n > 0 ? t.danger : (on ? t.warning : t.neutral);
-                },
-                () -> engine.proxyGate().sentence()));
-
-        actionQuickSwitch.onToken(t -> engine.proxyQueue().pendingCount() > 0 ? t.danger : t.accent);
-        actionQuickSwitch.setToolTipText("Bật / tắt chặn. Bật: dùng thiết lập đã lưu. Tắt: mọi request đi thẳng.");
-        actionQuickSwitch.onChange(on -> {
-            if (syncingActionSwitch) {
-                return;
-            }
-            if (on) {
-                engine.setProxyGate(engine.proxyGate().withOn(true));
-            } else {
-                engine.toggleQuickActionFromHeader(false);
-            }
-            syncHeader();
-            if (settings != null) {
-                settings.load();
-            }
-            flash(on ? "Đã bật cổng chặn: " + engine.proxyGate().sentence()
-                    : "Đã tắt chặn — mọi request đi thẳng tới site");
-        });
-
-        actionControlBar = new JPanel() {
-            @Override
-            public void updateUI() {
-                super.updateUI();
-                if (MainPanel.this.engine != null) {
-                    syncProxyInterceptButton();
-                }
-            }
-        };
-        actionControlBar.setLayout(new BoxLayout(actionControlBar, BoxLayout.X_AXIS));
-        actionControlBar.setOpaque(true);
-        actionControlBar.setPreferredSize(null);
-        actionControlBar.setMinimumSize(new Dimension(Theme.current().scaled(104), h24));
-        actionControlBar.setMaximumSize(new Dimension(Theme.current().scaled(160), h24));
-        actionStatusBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
-        actionQuickSwitch.setAlignmentY(Component.CENTER_ALIGNMENT);
-        actionControlBar.add(actionStatusBtn);
-        actionControlBar.add(Box.createHorizontalStrut(1));
-        actionControlBar.add(actionQuickSwitch);
-        actionControlBar.add(Box.createHorizontalStrut(2));
-
-        JButton displayModeBtn = new JButton();
-        displayModeBtn.setIcon(Icons.themed(Icons::displayMode));
-        displayModeBtn.setMargin(new Insets(0, 0, 0, 0));
-        displayModeBtn.setPreferredSize(new Dimension(h24, h24));
-        displayModeBtn.setMaximumSize(new Dimension(h24, h24));
-        displayModeBtn.addActionListener(Ui.safe(e -> {
-            UiDisplayMode next = UiDisplayMode.cycle();
-            UiPrefs.setDisplayMode(uiPrefs, next);
-            if (settings != null) settings.load();
-            flash("Chế độ nút công cụ: " + next.label);
-        }));
-        themythofcrawl.ui.kit.RichHoverCard.install(displayModeBtn, new themythofcrawl.ui.kit.RichHoverCard.Spec(
-                "Đổi chế độ hiển thị nút (3 trạng thái)",
-                "Chuyển nhanh giữa: Chỉ Icon (+ Thẻ mô tả khi rê chuột), Icon + Chữ (mặc định), hoặc Chỉ Chữ (tối giản).",
-                null,
-                t -> Icons.displayMode(t.info.text(), 14),
-                t -> t.info,
-                () -> "Hiện tại: " + UiDisplayMode.current().label));
-
-        options.setIcon(Icons.themed(t -> Icons.withChevron(Icons.gear(t.fg), t.fg)));
-        options.setMargin(new Insets(0, 1, 0, 1));
-        options.setPreferredSize(new Dimension(Theme.current().scaled(26), h24));
-        options.setMaximumSize(new Dimension(Theme.current().scaled(26), h24));
-        options.addActionListener(Ui.safe(e -> optionsMenu()));
-        themythofcrawl.ui.kit.RichHoverCard.install(options, new themythofcrawl.ui.kit.RichHoverCard.Spec(
-                "Tùy chọn nhanh & Danh mục",
-                "Bật/tắt nhanh bộ lọc bắt, giữ chỗ, quản lý Loại Node & Icon, quản lý API Tag [REFRESH] và trợ giúp.",
-                null,
-                t -> Icons.gear(t.fg),
-                t -> t.neutral,
-                null));
-
-        detach.setIcon(Icons.themed(t -> Icons.window(t.fg)));
-        detach.setMargin(new Insets(0, 0, 0, 0));
-        detach.setPreferredSize(new Dimension(h24, h24));
-        detach.setMaximumSize(new Dimension(h24, h24));
-        detach.addActionListener(Ui.safe(e -> toggleDetach()));
-        themythofcrawl.ui.kit.RichHoverCard.install(detach, new themythofcrawl.ui.kit.RichHoverCard.Spec(
-                "Tách cửa sổ riêng",
-                "Mở toàn bộ theMythOf-JCrawl ra cửa sổ độc lập để xem toàn màn hình hoặc kéo sang màn hình thứ hai.",
-                null,
-                t -> Icons.window(t.fg),
-                t -> t.neutral,
-                () -> window != null ? "Đang mở ở cửa sổ riêng" : "Đang gắn trong tab Burp"));
-
-        workspace.setIcon(Icons.themed(t -> Icons.withChevron(Icons.folder(t.fg), t.fg)));
-        workspace.setHorizontalTextPosition(SwingConstants.LEADING);
-        workspace.setMargin(new Insets(0, 1, 0, 1));
-        workspace.setPreferredSize(new Dimension(Theme.current().scaled(70), h24));
-        workspace.setMaximumSize(new Dimension(Theme.current().scaled(96), h24));
-        workspace.addActionListener(Ui.safe(e -> workspaceMenu()));
-        themythofcrawl.ui.kit.RichHoverCard.install(workspace, new themythofcrawl.ui.kit.RichHoverCard.Spec(
-                "Workspace (Phiên làm việc)",
-                "Tạo mới, chuyển đổi hoặc mở thư mục lưu dữ liệu crawl & vai trò của dự án hiện tại.",
-                null,
-                t -> Icons.folder(t.info.text()),
-                t -> t.info,
-                () -> "Đang mở: " + engine.workspaceName()));
-
-        topChromeToggleBtn.setMargin(new Insets(0, 0, 0, 0));
-        topChromeToggleBtn.setPreferredSize(new Dimension(h24, h24));
-        topChromeToggleBtn.setMaximumSize(new Dimension(h24, h24));
-        topChromeToggleBtn.addActionListener(Ui.safe(e -> setTopCompact(!effectiveHeaderCompact)));
-        themythofcrawl.ui.kit.RichHoverCard.install(topChromeToggleBtn, new themythofcrawl.ui.kit.RichHoverCard.Spec(
-                "Thu gọn thanh trên",
-                "Thu gọn: chỉ giữ Capture, Crawl/Gửi và Chặn. Mọi thứ khác vào nút Menu. Bấm lại để mở rộng.",
-                null,
-                t -> effectiveHeaderCompact ? Icons.chevronDown(t.accent.text(), 12) : Icons.chevronUp(t.accent.text(), 12),
-                t -> t.accent,
-                () -> effectiveHeaderCompact ? "Đang ở chế độ thu gọn (bấm để mở rộng)" : "Đang hiện đầy đủ (bấm để thu gọn)"));
-
-        compactControlsBtn.setText("Menu");
-        compactControlsBtn.setIcon(Icons.themed(t -> Icons.withChevron(Icons.sliders(t.fg), t.fg)));
-        compactControlsBtn.setHorizontalTextPosition(SwingConstants.LEADING);
-        compactControlsBtn.setMargin(new Insets(0, 5, 0, 5));
-        compactControlsBtn.setPreferredSize(new Dimension(Theme.current().scaled(88), h24));
-        compactControlsBtn.setMaximumSize(new Dimension(Theme.current().scaled(96), h24));
-        compactControlsBtn.setToolTipText("Menu: Nhánh đang crawl, Trạng thái, Hàng đợi, Tìm, Chặn & gửi lại, Tùy chọn, Workspace");
-        compactControlsBtn.addActionListener(Ui.safe(e -> compactControlsMenu().show(compactControlsBtn, 0, compactControlsBtn.getHeight())));
-
-        // Strict single-row horizontal BoxLayout — NEVER wraps onto 2-3 broken lines on Burp!
-        headerLeftZone = new JPanel();
-        headerLeftZone.setLayout(new BoxLayout(headerLeftZone, BoxLayout.X_AXIS));
-        headerLeftZone.setOpaque(false);
-        captureToggle.setAlignmentY(Component.CENTER_ALIGNMENT);
-        sendModeToggle.setAlignmentY(Component.CENTER_ALIGNMENT);
-        queue.setAlignmentY(Component.CENTER_ALIGNMENT);
-        // V_15.12: each switch says what it switches (hidden on narrow screens, the tooltips stay)
-        captureCaption = caption("Bắt request");
-        sendCaption = caption("Gửi theo vai trò");
-        captureCaption.setVisible(false);   // shown by updateResponsiveChrome on wide windows
-        sendCaption.setVisible(false);
-        headerLeftZone.add(captureCaption);
-        headerLeftZone.add(captureToggle);
-        headerLeftZone.add(Box.createHorizontalStrut(6));
-        headerLeftZone.add(sendCaption);
-        headerLeftZone.add(sendModeToggle);
-        headerLeftZone.add(Box.createHorizontalStrut(2));
-        headerLeftZone.add(queue);
-
-        // Crisp 24px height-matched vertically centered Dich prefix aligned with Doi and Breadcrumb
-        JLabel destLabel = new JLabel("Nhánh", SwingConstants.CENTER) {
-            @Override
-            public void updateUI() {
-                super.updateUI();
-                Theme t = Theme.current();
-                setFont(t.smallBoldFont);
-                setForeground(t.accent.text());
-                setBackground(t.accent.fill());
-                setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(t.accent.border()),
-                        BorderFactory.createEmptyBorder(0, 4, 0, 4)));
-            }
-        };
-        destLabel.setOpaque(true);
-        destLabel.setFont(Theme.current().smallBoldFont);
-        destLabel.setForeground(Theme.current().accent.text());
-        destLabel.setBackground(Theme.current().accent.fill());
-        destLabel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Theme.current().accent.border()),
-                BorderFactory.createEmptyBorder(0, 4, 0, 4)));
-        destLabel.setPreferredSize(new Dimension(destLabel.getPreferredSize().width, h24));
-        destLabel.setMinimumSize(new Dimension(destLabel.getPreferredSize().width, h24));
-        destLabel.setMaximumSize(new Dimension(destLabel.getPreferredSize().width + 4, h24));
-        destLabel.setAlignmentY(Component.CENTER_ALIGNMENT);
-
-        JSeparator destSep = vSep();
-        destSep.setAlignmentY(Component.CENTER_ALIGNMENT);
-        JPanel destPrefix = new JPanel();
-        destPrefix.setLayout(new BoxLayout(destPrefix, BoxLayout.X_AXIS));
-        destPrefix.setOpaque(false);
-        destPrefix.setPreferredSize(new Dimension(destLabel.getPreferredSize().width + 5, h24));
-        destPrefix.add(destSep);
-        destPrefix.add(Box.createHorizontalStrut(2));
-        destPrefix.add(destLabel);
-        destPrefix.add(Box.createHorizontalStrut(2));
-
-        JPanel centerZone = new JPanel(new BorderLayout(0, 0));
-        headerCenterZone = centerZone;
-        centerZone.setOpaque(false);
-        centerZone.add(destPrefix, BorderLayout.WEST);
-        centerZone.add(dest, BorderLayout.CENTER);
-
-        spotlightBtn.setMaximumSize(new Dimension(h24, h24));
-        status.setAlignmentY(Component.CENTER_ALIGNMENT);
-        todo.setAlignmentY(Component.CENTER_ALIGNMENT);
-        spotlightBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
-        displayModeBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
-        options.setAlignmentY(Component.CENTER_ALIGNMENT);
-        detach.setAlignmentY(Component.CENTER_ALIGNMENT);
-        workspace.setAlignmentY(Component.CENTER_ALIGNMENT);
-
-        headerRightFull = new JPanel();
-        headerRightFull.setLayout(new BoxLayout(headerRightFull, BoxLayout.X_AXIS));
-        headerRightFull.setOpaque(false);
-        quietChip.setAlignmentY(Component.CENTER_ALIGNMENT);
-        quietChip.setPadding(1, 7, 1, 7);
-        quietChip.setVisible(false);
-        quietChip.setToolTipText("Mọi lần gửi của JCrawl đang đi thẳng tới site, ngoài Burp: Logger / Logger++ không ghi. Bấm để tắt Gửi riêng.");
-        quietChip.onClick(() -> {
-            Config nc = engine.config().copy();
-            nc.quietSend = false;
-            engine.applyConfig(nc);
-            syncHeader();
-            flash("Đã tắt Gửi riêng: từ giờ JCrawl gửi qua Burp (Logger++ thấy).");
-        });
-        roundChip.setAlignmentY(Component.CENTER_ALIGNMENT);
-        roundChip.setPadding(1, 7, 1, 7);
-        roundChip.setVisible(false);
-        roundChip.onClick(() -> selectTab(server.panel));
-        carryChip.setAlignmentY(Component.CENTER_ALIGNMENT);
-        carryChip.setPadding(1, 7, 1, 7);
-        carryChip.setVisible(false);
-        carryChip.onClick(this::carryMenu);
-        headerRightFull.add(carryChip);
-        headerRightFull.add(Box.createHorizontalStrut(2));
-        headerRightFull.add(roundChip);
-        headerRightFull.add(Box.createHorizontalStrut(2));
-        headerRightFull.add(quietChip);
-        headerRightFull.add(Box.createHorizontalStrut(2));
-        headerRightFull.add(status);
-        headerRightFull.add(Box.createHorizontalStrut(2));
-        headerRightFull.add(todo);
-        headerRightFull.add(Box.createHorizontalStrut(2));
-        JSeparator rSep = vSep();
-        rSep.setAlignmentY(Component.CENTER_ALIGNMENT);
-        headerRightFull.add(rSep);
-        headerRightFull.add(Box.createHorizontalStrut(2));
-        headerRightFull.add(spotlightBtn);
-        headerRightFull.add(Box.createHorizontalStrut(1));
-        headerRightFull.add(displayModeBtn);
-        headerRightFull.add(Box.createHorizontalStrut(1));
-        headerRightFull.add(options);
-        headerRightFull.add(Box.createHorizontalStrut(1));
-        headerRightFull.add(detach);
-        headerRightFull.add(Box.createHorizontalStrut(1));
-        headerRightFull.add(workspace);
-
-        headerRightCompact = new JPanel();
-        headerRightCompact.setLayout(new BoxLayout(headerRightCompact, BoxLayout.X_AXIS));
-        headerRightCompact.setOpaque(false);
-        compactControlsBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
-        headerRightCompact.add(compactControlsBtn);
-        headerRightCompact.setVisible(false);
-
-        rightWrapper = new JPanel();
-        rightWrapper.setLayout(new BoxLayout(rightWrapper, BoxLayout.X_AXIS));
-        rightWrapper.setOpaque(false);
-        actionControlBar.setAlignmentY(Component.CENTER_ALIGNMENT);
-        headerRightFull.setAlignmentY(Component.CENTER_ALIGNMENT);
-        headerRightCompact.setAlignmentY(Component.CENTER_ALIGNMENT);
-        topChromeToggleBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
-        rightWrapper.add(actionControlBar);
-        rightWrapper.add(Box.createHorizontalStrut(3));
-        rightWrapper.add(headerRightFull);
-        rightWrapper.add(headerRightCompact);
-        rightWrapper.add(Box.createHorizontalStrut(2));
-        rightWrapper.add(topChromeToggleBtn);
-
-        headerRow1 = new JPanel(new BorderLayout(2, 0));
-        headerRow1.setOpaque(false);
-        headerRow1.add(headerLeftZone, BorderLayout.WEST);
-        headerRow1.add(centerZone, BorderLayout.CENTER);
-        headerRow1.add(rightWrapper, BorderLayout.EAST);
-
-        headerDrawerRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
-        headerDrawerRow.setOpaque(false);
-        headerDrawerRow.setVisible(false);
-
-        JPanel top = new JPanel(new BorderLayout(0, 2)) {
-            @Override
-            public void updateUI() {
-                super.updateUI();
-                Theme t = Theme.current();
-                setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(0, 0, 1, 0, t.border),
-                        BorderFactory.createEmptyBorder(3, 4, 3, 4)));
-            }
-        };
-        top.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.current().border),
-                BorderFactory.createEmptyBorder(3, 4, 3, 4)));
-        top.add(headerRow1, BorderLayout.NORTH);
-        top.add(headerDrawerRow, BorderLayout.SOUTH);
-        return top;
-    }
-
-    private JPopupMenu compactControlsMenu() {
-        JPopupMenu m = new JPopupMenu();
-        Engine.Stats st = engine.stats();
-        SendDispatcher.Snapshot q = engine.queue();
-        int waiting = q.queued() + q.inFlight();
-        m.add(Ui.item("Nhánh đang crawl: " + engine.activeBranch().name() + "...", Icons::folder, this::destinationMenu));
-        m.add(Ui.item("Trạng thái: " + status.getText() + " · " + todo.getText()
-                + (waiting > 0 ? " · Đợi: " + waiting : ""), Icons::api, this::statusMenu));
-        if (st.pending() > 0) {
-            m.add(Ui.item("Việc chờ (" + st.pending() + ")", Icons::hourglass, this::todoMenu));
-        }
-        if (waiting > 0) {
-            m.add(Ui.item("Hủy hàng đợi (" + waiting + ")", Icons::stop, () -> engine.cancelPending("Đã hủy")));
-        }
-        m.addSeparator();
-        m.add(Ui.item("Tìm nhanh (Ctrl+K)", Icons::search, () -> spotlight.open()));
-        int pendingIntercept = engine.proxyQueue().pendingCount();
-        boolean waitOn = engine.actionEngine().isInterceptWaitEnabled();
-        String waitLabel = pendingIntercept > 0
-                ? "Hàng chặn (" + pendingIntercept + " đang chờ)..."
-                : (waitOn ? "Hàng chặn (bật)..." : "Hàng chặn (tắt)...");
-        m.add(Ui.item(waitLabel,
-                t -> Icons.strategyShield(pendingIntercept > 0 ? t.danger.text() : (waitOn ? t.success.text() : t.fg), 14),
-                () -> ProxyInterceptDialog.showFloating(this)));
-        int blockRules = engine.actionEngine().activeBlockRuleCount();
-        m.add(Ui.item("Chặn & gửi lại" + (blockRules > 0 ? " (" + blockRules + " bật)" : "") + "...",
-                Icons::workbench, () -> ActionWorkbenchDialog.show(root, engine,
-                        api != null ? api.currentGroup() : null, null, ActionWorkbenchDialog.TAB_STRATEGY, () -> {
-                            syncHeader();
-                            if (settings != null) settings.load();
-                        })));
-        m.add(Ui.item("Kiểu nút: " + UiDisplayMode.current().label, Icons::displayMode, () -> {
-            UiDisplayMode next = UiDisplayMode.cycle();
-            UiPrefs.setDisplayMode(uiPrefs, next);
-            if (settings != null) settings.load();
-            flash("Chế độ nút công cụ: " + next.label);
-        }));
-        m.add(Ui.item("Tùy chọn...", Icons::gear, this::optionsMenu));
-        m.add(Ui.item("Workspace: " + engine.workspaceName() + "...", Icons::folder, this::workspaceMenu));
-        m.add(Ui.item(window != null ? "Gắn lại vào tab Burp" : "Tách cửa sổ riêng", Icons::window, this::toggleDetach));
-        m.add(Ui.item("Nhật ký...", Icons::copy, this::openClaudeLog));
-        m.add(Ui.item("Báo lỗi... (Ctrl+Alt+E)", t -> Icons.alertMark(t.danger.text(), 13),
-                () -> ReportIssueDialog.open(root, "tab " + selectedTabTitle())));
-        m.addSeparator();
-        m.add(Ui.item(effectiveHeaderCompact ? "Mở rộng thanh trên" : "Thu gọn thanh trên",
-                t -> effectiveHeaderCompact ? Icons.chevronDown(t.fg, 12) : Icons.chevronUp(t.fg, 12),
-                () -> setTopCompact(!effectiveHeaderCompact)));
-        return m;
-    }
-
-    private boolean narrowExpanded;
-
     boolean isHeaderCompact() {
-        return effectiveHeaderCompact;
+        return top.compact();
     }
 
+    /** The user wants only the three switches and the menu on the first row; remembered. */
     void setTopCompact(boolean compact) {
-        int w = root.getWidth() > 0 ? root.getWidth() : lastChromeWidth;
-        if (w < 1140) {
-            this.narrowExpanded = !compact;
-        } else {
-            this.userTopCompact = compact;
-            UiPrefs.setTopCompact(uiPrefs, compact);
-        }
-        updateResponsiveChrome(w);
+        userTopCompact = compact;
+        UiPrefs.setTopCompact(uiPrefs, compact);
+        top.collapse(compact);
+        updateResponsiveChrome(root.getWidth() > 0 ? root.getWidth() : lastChromeWidth);
     }
 
+    /** The bars always are one row: at this width, what has no room goes into the menus. */
     void updateResponsiveChrome(int width) {
         if (width > 0) {
             lastChromeWidth = width;
         }
-        int w = width > 0 ? width : lastChromeWidth;
-        boolean narrow = w < 1140;
-        boolean compact = narrow ? !narrowExpanded : userTopCompact;
-        effectiveHeaderCompact = compact;
-
-        if (headerRightFull != null && headerRightCompact != null) {
-            if (!narrow && !userTopCompact) {
-                // Full wide mode: single guaranteed horizontal row (zero wrapping)
-                headerDrawerRow.setVisible(false);
-                if (queue.getParent() != headerLeftZone) {
-                    headerLeftZone.add(queue);
-                }
-                if (headerRightFull.getParent() == headerDrawerRow) {
-                    headerDrawerRow.remove(headerRightFull);
-                    rightWrapper.add(headerRightFull, 2);
-                }
-                headerRightFull.setVisible(true);
-                headerRightCompact.setVisible(false);
-                // V_15.12: readable branch names; the cells shrink to fit short names
-                dest.setMaxSegments(w >= 1400 ? 3 : 2);
-                dest.setCellWidth(Math.max(64, Math.min(150, (w - 1100) / 3)));
-            } else if (narrow && narrowExpanded) {
-                // Split-screen explicitly expanded: cleanly show drawer row 2 (zero collision!)
-                headerRightCompact.setVisible(false);
-                headerRightFull.setVisible(true);
-                if (queue.getParent() == headerLeftZone) {
-                    headerLeftZone.remove(queue);
-                }
-                if (headerRightFull.getParent() != headerDrawerRow) {
-                    if (headerRightFull.getParent() != null) {
-                        headerRightFull.getParent().remove(headerRightFull);
-                    }
-                    headerDrawerRow.removeAll();
-                    headerDrawerRow.add(queue);
-                    headerDrawerRow.add(headerRightFull);
-                }
-                headerDrawerRow.setVisible(true);
-                dest.setMaxSegments(1);
-                dest.setCellWidth(Math.max(48, Math.min(72, (w - 360) / 2)));
-            } else {
-                // V_8.2 collapsed bar: ONLY the live status controls stay (Capture, Crawl/Gửi, Chặn) + Menu + expand.
-                // Everything else (Đích, Hàng đợi, Trạng thái, Spotlight, Tùy chọn, Workspace...) folds into Menu.
-                headerDrawerRow.setVisible(false);
-                if (queue.getParent() == headerLeftZone) {
-                    headerLeftZone.remove(queue);
-                }
-                headerRightFull.setVisible(false);
-                headerRightCompact.setVisible(true);
-                if (headerCenterZone != null) {
-                    headerCenterZone.setVisible(false);
-                }
-                dest.setMaxSegments(narrow ? 1 : 2);
-                dest.setCellWidth(narrow ? 54 : 68);
-            }
-            boolean captions = !narrow && !userTopCompact && w >= 1440;
-        for (JLabel cap : new JLabel[] {captureCaption, sendCaption}) {
-            if (cap != null) {
-                cap.setVisible(captions);
-            }
-        }
-        if (headerCenterZone != null && !compact) {
-                headerCenterZone.setVisible(true);
-            }
-            topChromeToggleBtn.setIcon(Icons.themed(t -> effectiveHeaderCompact
-                    ? Icons.chevronDown(t.fg, 12) : Icons.chevronUp(t.fg, 12)));
-            headerPanel.revalidate();
-            headerPanel.repaint();
-        }
+        top.fit(lastChromeWidth);
         if (api != null) {
-            api.applyResponsiveChrome(effectiveHeaderCompact, w);
+            api.applyResponsiveChrome(lastChromeWidth);
         }
+    }
+
+    void setDisplayMode(UiDisplayMode m) {
+        UiPrefs.setDisplayMode(uiPrefs, m);
+        if (settings != null) {
+            settings.load();
+        }
+    }
+
+    String versionLine() {
+        return Diagnostics.VERSION + ", " + Diagnostics.lafName() + (Theme.current().dark ? " (tối)" : "");
     }
 
     void update(java.util.function.Consumer<Config> f) {
@@ -1397,7 +779,7 @@ public final class MainPanel {
         settings.load();
     }
 
-    private void setSendMode(boolean on) {
+    void setSendMode(boolean on) {
         if (on == engine.config().autoSend) {
             return;
         }
@@ -1410,217 +792,49 @@ public final class MainPanel {
         }
     }
 
-    void syncProxyInterceptButton() {
-        if (actionControlBar == null) {
-            return;
-        }
-        Theme th = Theme.current();
-        int h24 = th.scaled(24);
-        int pending = engine.proxyQueue().pendingCount();
-        boolean active = engine.isAnyActionControlActive();
-        String label = engine.proxyGateHeaderLabel();
-
-        actionStatusBtn.setText(label);
-        actionStatusBtn.setFont(th.smallBoldFont);
-
-        if (pending > 0) {
-            actionControlBar.setBackground(th.danger.fill());
-            actionControlBar.setBorder(BorderFactory.createLineBorder(th.danger.border()));
-            actionStatusBtn.setForeground(th.danger.text());
-            actionStatusBtn.setIcon(Icons.themed(t -> Icons.strategyShield(t.danger.text(), 12)));
-        } else if (active) {
-            actionControlBar.setBackground(th.warning.fill());
-            actionControlBar.setBorder(BorderFactory.createLineBorder(th.warning.border()));
-            actionStatusBtn.setForeground(th.warning.text());
-            actionStatusBtn.setIcon(Icons.themed(t -> Icons.strategyShield(t.warning.text(), 12)));
-        } else {
-            actionControlBar.setBackground(th.surfaceAlt);
-            actionControlBar.setBorder(BorderFactory.createLineBorder(th.border));
-            actionStatusBtn.setForeground(th.fg);
-            actionStatusBtn.setIcon(Icons.themed(t -> Icons.strategyShield(t.muted, 12)));
-        }
-
-        syncingActionSwitch = true;
-        try {
-            actionQuickSwitch.setSelected(active);
-            actionQuickSwitch.onToken(t -> pending > 0 ? t.danger : (active ? t.warning : t.accent));
-        } finally {
-            syncingActionSwitch = false;
-        }
-
-        // Compute exact compact natural width so text never clips AND header stays <= 1100px
-        actionStatusBtn.setPreferredSize(null);
-        Dimension btnPref = actionStatusBtn.getPreferredSize();
-        int btnW = Math.max(th.scaled(70), Math.min(th.scaled(124), btnPref.width + th.scaled(2)));
-        actionStatusBtn.setPreferredSize(new Dimension(btnW, h24 - 2));
-        actionStatusBtn.setMaximumSize(new Dimension(btnW, h24 - 2));
-        Dimension swPref = actionQuickSwitch.getPreferredSize();
-        int totalW = btnW + swPref.width + th.scaled(6);
-        actionControlBar.setPreferredSize(new Dimension(totalW, h24));
-        actionControlBar.setMinimumSize(new Dimension(totalW, h24));
-        actionControlBar.setMaximumSize(new Dimension(totalW, h24));
-        actionControlBar.revalidate();
-        actionControlBar.repaint();
+    void syncHeader() {
+        top.sync();
+        syncPicked();
+        ProxyInterceptDialog.refreshIfOpen(this);
     }
 
-    void syncHeader() {
-        Theme th = Theme.current();
-        Config c = engine.config();
-        captureToggle.setSelectedIndex(c.captureEnabled ? 1 : 0);
-        sendModeToggle.setSelectedIndex(c.autoSend ? 1 : 0);
-        syncProxyInterceptButton();
-        if (treeTab != null) {
-            treeTab.syncHeaderBreadcrumb();
+    /** V_16.15: the full path of what is picked stands in the status bar, not cut in the toolbar. */
+    void syncPicked() {
+        if (shell == null || treeTab == null || history == null || api == null) {
+            return;
         }
-        ProxyInterceptDialog.refreshIfOpen(this);
+        crawlRoles.forEach(CrawlRoleButton::sync);
+        if (shell.current() != Shell.Area.COLLECT) {
+            shell.picked("", "");
+            return;
+        }
+        if (collectView == VIEW_API) {
+            List<ApiGroup> gs = api.selectedGroups();
+            showPicked(gs.isEmpty() ? null : gs.size() == 1 ? "API " + gs.get(0).gid() : gs.size() + " API",
+                    gs.stream().map(ApiGroup::branch).toList());
+            return;
+        }
+        BranchTree t = collectView == VIEW_TIME ? history.tree : treeTab.tree;
+        int n = t.selectionCount();
+        Node one = n == 1 ? t.selectedNode() : null;
+        ApiGroup g = BranchTree.groupOf(one);
+        String what = n == 0 ? null : n > 1 ? n + " mục" : one.kind == Node.Kind.ROOT ? "tất cả API"
+                : BranchTree.heldOf(one) != null ? "request chờ duyệt" : g != null ? "API " + g.gid() : "";
+        showPicked(what, t.selectedBranches());
+    }
 
-        Branch b = engine.activeBranch();
-        String name = b.name();
-        if (!dest.path().equals(name)) {
-            dest.setPath(name);
-            dest.setToolTipText("Nhánh đang crawl: " + name + ". Request mới vào nhánh này. Bấm 1 cấp để chọn, mũi tên mở menu, + thêm nhánh con.");
-        } else {
-            dest.refresh();
+    private void showPicked(String what, List<String> branches) {
+        if (what == null) {
+            shell.picked("Chưa chọn mục nào", "");
+            return;
         }
-
-        Engine.Stats st = engine.stats();
-        todo.setText("Xử lý " + st.pending());
-        todo.setActive(st.pending() > 0);
-        todo.setTrailingDot(st.dupWaiting() > 0 ? t -> t.dup.base() : null);
-        todo.setToolTipText(st.pending() > 0
-                ? st.pending() + " API đang chờ xác nhận" + (st.dupWaiting() > 0 ? " (" + st.dupWaiting() + " API trùng)" : "")
-                : "Không có API chờ xác nhận");
-
-        SendDispatcher.Snapshot q = engine.queue();
-        int waiting = q.queued() + q.inFlight();
-        if (waiting > queuePeak) {
-            queuePeak = waiting;
-        } else if (waiting == 0) {
-            queuePeak = 0;
-        }
-        queue.setText(q.waitSeconds() > 0.5 ? String.format("Chờ gửi %d (%.0fs)", waiting, q.waitSeconds())
-                : "Chờ gửi " + waiting);
-        if (queue.isVisible() != (waiting > 0)) {
-            queue.setVisible(waiting > 0);   // V_9.3: only shown while something is waiting to be sent
-            if (headerPanel != null) {
-                headerPanel.revalidate();
-            }
-        }
-        queue.setEnabled(waiting > 0);
-        queue.setActive(waiting > 0);
-        queue.setToken(waiting > 0 ? (q.waitSeconds() > 0.5 ? t -> t.critical : t -> t.info) : t -> t.neutral);
-        queue.setIcon(waiting > 0 ? t -> Icons.bolt(q.waitSeconds() > 0.5 ? t.critical.text() : t.info.text())
-                : t -> Icons.clock(t.muted));
-        if (waiting > 0 && queuePeak > 0) {
-            double doneRatio = Math.max(0.08, Math.min(1.0, (double) Math.max(1, queuePeak - q.queued()) / queuePeak));
-            queue.setProgress(doneRatio);
-            queue.setToolTipText("Đang gửi " + q.inFlight() + ", chờ " + q.queued() + " — bấm để hủy hàng đợi");
-        } else {
-            queue.setProgress(-1);
-            queue.setToolTipText("Hàng đợi gửi đang trống");
-        }
-
-        String diag = Diagnostics.summary();
-        String wsName = engine.workspaceName();
-        // V_11.6: the button is the project ("Dự án"), with a dot when teammates changed something you have not seen
-        String prjName = project != null && project.ready() ? project.config().name : wsName;
-        String shown = prjName.length() <= 8 ? prjName : prjName.substring(0, 7) + "..";
-        int unseen = excel != null && excel.overview != null ? excel.overview.lastUnseen() : 0;
-        workspace.setText(unseen > 0 ? shown + " •" : shown);
-        workspace.setToolTipText("Dự án " + prjName + " · workspace (tài khoản web) " + wsName
-                + (unseen > 0 ? " · " + unseen + " thay đổi mới của nhóm" : "") + " | " + diag + " | " + engine.workspaceLocation());
-
-        quietChip.setVisible(engine.config().quietSend);
-        if (tracking != null) {
-            String rc = tracking.chip();
-            roundChip.setVisible(!rc.isEmpty());
-            if (!rc.isEmpty()) {
-                String shortRc = rc.length() > 34 ? "Round " + tracking.config().round() : rc;
-                roundChip.setText(shortRc);
-                roundChip.setToken(tracking.error() ? t -> t.danger : t -> t.info);
-                roundChip.setToolTipText(rc + " · " + tracking.status() + " · bấm để mở tab Server");
-            }
-        }
-        rolesChip.setText("Vai trò " + engine.roles().enabledCount() + "/" + engine.roles().count());
-        branchChip.setText("Nhánh " + st.branches());
-        status.setText("API " + st.apis() + " · " + st.branches() + " nhánh");
-        status.setToolTipText(st.apis() + " API · " + st.branches() + " nhánh · "
-                + engine.roles().enabledCount() + "/" + engine.roles().count()
-                + " Vai trò — Bấm để xem thống kê chi tiết & nhảy nhanh · " + diag);
-
-        infoChip.setVisible(st.info() > 0);
-        if (st.info() > 0) {
-            infoChip.setText(st.info() + " lệch");
-        }
-        hiddenChip.setVisible(st.hidden() > 0);
-        if (st.hidden() > 0) {
-            hiddenChip.setText(st.hidden() + " ẩn");
-        }
-        int sk = engine.skippedCount();
-        skippedChip.setVisible(sk > 0);
-        if (sk > 0) {
-            skippedChip.setText("Bỏ qua " + sk);
-            skippedChip.setToolTipText("Lý do gần nhất: " + engine.lastSkipReason());
-        }
-        boolean hasTargets = engine.targets() != null;
-        excelChip.setVisible(hasTargets);
-        if (hasTargets) {
-            int seen = engine.hits().rowsSeen();
-            int total = Math.max(1, engine.targets().size());
-            excelChip.setText("Excel " + seen + "/" + engine.targets().size());
-            excelChip.setProgress((double) seen / total);
-            excelChip.setToken(seen >= engine.targets().size() ? t -> t.success : t -> t.info);
-            excelChip.setIcon(seen >= engine.targets().size()
-                    ? t -> Icons.excel(t.success.text(), 12) : t -> Icons.excel(t.info.text(), 12));
-        }
-
-        diagBadge.setFont(th.smallFont);
-        diagBadge.setForeground(th.muted);
-        diagBadge.setText(Text.EXT_NAME + " " + Diagnostics.VERSION + " · " + Diagnostics.lafName() + (th.dark ? " (dark)" : ""));
-        diagBadge.setToolTipText(diag);
+        String at = branches.isEmpty() ? null : WorkBar.common(branches);
+        shell.picked(what.isEmpty() ? "Đang chọn:" : at == null ? "Đang chọn " + what : "Đang chọn " + what + " trong:",
+                at == null ? "" : at);
     }
 
     public void flash(String text) {
         toastPane.showToast(text);
-    }
-
-    private void destinationMenu() {
-        JPopupMenu m = new JPopupMenu();
-        m.add(Ui.item("Chọn đích từ danh sách...", Icons::folder, this::pickDestination));
-        m.add(Ui.item("Lấy nhánh đang chọn trong cây", Icons::branch, this::destinationFromTree));
-        m.add(Ui.item("Thêm mục con (Folder / Link / Button / Icon...)...", Icons::plus,
-                () -> addSubfolder(engine.activeBranch().name())));
-        m.add(Ui.item("Thêm mục cùng cấp (action / nút tiếp theo)...", Icons::plus, this::nextSibling));
-        m.add(Ui.item("Lên 1 cấp", Icons::arrowUp,
-                () -> setDestination(themythofcrawl.core.Hierarchy.parent(engine.activeBranch().name()))));
-        m.addSeparator();
-        m.add(Ui.item("Đổi loại & Icon của đích hiện tại...", Icons::sliders,
-                () -> editNodeTypeDialog(engine.activeBranch().name())));
-        m.add(Ui.item("Đổi tên / sửa đường dẫn đích...", Icons::edit, () -> {
-            Branch b = engine.activeBranch();
-            String n = ask("Sửa đường dẫn của đích (các API trong nhánh này đổi theo):", b.name());
-            if (n != null && !n.isBlank()) {
-                engine.renameBranch(b.id(), n);
-            }
-        }));
-        JMenu more = new JMenu("Khác");
-        more.add(Ui.item("Quản lý các cấp của đích (thêm / xóa / sửa / đổi thứ tự)...", Icons::gear,
-                () -> LevelsDialog.show(root, engine)));
-        more.add(Ui.item("Quản lý danh mục Loại Node & Icon...", Icons::sliders, this::openNodeTypeManager));
-        more.add(Ui.item("Xóa nhánh đích...", t -> Icons.trash(t.danger.text()),
-                () -> deleteBranchDialog(engine.activeBranch().name())));
-        m.add(more);
-        List<String> recent = new ArrayList<>(engine.recentDestinations());
-        recent.remove(engine.activeBranch().name());
-        if (!recent.isEmpty()) {
-            m.addSeparator();
-            m.add(Ui.item("Gần đây:", false, () -> { }));
-            for (String p : recent.subList(0, Math.min(8, recent.size()))) {
-                m.add(Ui.item("   " + p, t -> Icons.nodeIcon(engine.nodeTypeOf(p), t, 12), () -> setDestination(p)));
-            }
-        }
-        java.awt.Component anchor = dest.isShowing() ? dest : (compactControlsBtn.isShowing() ? compactControlsBtn : root);
-        m.show(anchor, 0, anchor.getHeight());
     }
 
     void setDestination(String path) {
@@ -1634,9 +848,31 @@ public final class MainPanel {
     }
 
     void pickDestination() {
-        String p = PathPicker.pick(root, "Chọn đích cho request mới", engine.knownPaths(), engine.activeBranch().name(),
-                "Mọi request mới sẽ vào đường dẫn này cho tới khi bạn chọn lại.");
-        setDestination(p);
+        BranchPicker.Ask ask = new BranchPicker.Ask("Chọn nhánh đích", "Request mới bắt được sẽ vào nhánh này, cho tới khi bạn chọn lại", "Đặt làm nhánh đích")
+                .now(Hierarchy.normalize(engine.activeBranch().name()), "đang là đích", "Nhánh này đang là nhánh đích.");
+        BranchPicker.open(this, ask, p -> {
+            setDestination(p.path());
+            typeOfNew(p);
+        });
+    }
+
+    /** The kind chosen for a branch that was just made. */
+    void typeOfNew(BranchPicker.Pick p) {
+        if (p.type() != null) {
+            engine.setPathNodeType(p.path(), p.type());
+            tick(true);
+        }
+    }
+
+    /** Branches picked in this session, the last first: offered again by the next {@link BranchPicker}. */
+    final java.util.Deque<String> pickedBranches = new java.util.ArrayDeque<>();
+
+    void pickedBranch(String path) {
+        pickedBranches.removeIf(p -> Hierarchy.same(p, path));
+        pickedBranches.addFirst(path);
+        while (pickedBranches.size() > 12) {
+            pickedBranches.removeLast();
+        }
     }
 
     void destinationFromTree() {
@@ -1664,224 +900,15 @@ public final class MainPanel {
         flash((res.setAsDestination() ? "Đích mới: " : "Đã tạo nhánh: ") + res.fullPath());
     }
 
-    private void todoMenu() {
-        List<ApiGroup> pending = engine.pendingGroups();
-        List<ApiGroup> dups = pending.stream().filter(ApiGroup::dupPending).toList();
-        int n = pending.size();
-        JPopupMenu m = new JPopupMenu();
-        m.add(Ui.item("Mở danh sách Cần xử lý (giải thích + nút cho từng API)...", Icons::compass, () -> showAudit(0)));
-        m.addSeparator();
-        m.add(Ui.item("Giữ chỗ hiện tại cho cả " + n + " API", t -> Icons.check(t.success.text()), n > 0,
-                () -> engine.confirm(engine.pendingGroups(), "xác nhận tất cả")));
-        m.add(Ui.item("Chuyển cả " + n + " API sang path khác...", Icons::move, n > 0, () -> moveDialog(engine.pendingGroups())));
-        m.add(Ui.item("Không giữ " + dups.size() + " API trùng (ẩn, vẫn lưu ở Audit)", Icons::hide, !dups.isEmpty(),
-                () -> engine.hide(engine.pendingGroups().stream().filter(ApiGroup::dupPending).toList(), "không giữ")));
-        m.add(Ui.item("Lọc bảng API: chỉ API đang chờ", Icons::search, n > 0, () -> {
-            selectTab(api.panel);
-            api.filterPending();
-        }));
-        m.addSeparator();
-        m.add(Ui.item("Xem API trùng & đang ẩn (" + engine.hiddenGroups().size() + " ẩn)", Icons::hide, () -> showAudit(2)));
-        m.add(Ui.item("Xóa " + n + " API đang chờ...", t -> Icons.trash(t.danger.text()), n > 0, () -> {
-            if (confirmDialog("Xóa " + engine.pendingGroups().size() + " API đang chờ xác nhận?")) {
-                engine.remove(engine.pendingGroups(), "bỏ API chờ xác nhận");
-            }
-        }));
-        m.show(todo, 0, todo.getHeight());
-    }
-
-    private void optionsMenu() {
-        Config c = engine.config();
-        JPopupMenu m = new JPopupMenu();
-        Object[][] toggles = {
-            {"In-Scope Only (Chỉ bắt API trong Target Scope)", c.inScopeOnly, (java.util.function.BiConsumer<Config, Boolean>) (x, v) -> x.inScopeOnly = v},
-            {"API Path Regex (Chỉ bắt URL khớp Regex API)", c.apiRegexEnabled, (java.util.function.BiConsumer<Config, Boolean>) (x, v) -> x.apiRegexEnabled = v},
-            null,
-            {"Cho phép Tự động Gửi ngầm (tự gửi mọi vai trò)", c.autoSend, (java.util.function.BiConsumer<Config, Boolean>) (x, v) -> x.autoSend = v},
-            {"Tự động đẩy sang Burp Repeater khi bắt", c.autoRepeater, (java.util.function.BiConsumer<Config, Boolean>) (x, v) -> x.autoRepeater = v},
-            null,
-            {"Hỏi xác nhận vị trí API mới (màu xám)", c.confirmNewApis, (java.util.function.BiConsumer<Config, Boolean>) (x, v) -> x.confirmNewApis = v},
-            {"API đã xóa quay về chỗ cũ (giữ chỗ)", c.restoreKnownPlace, (java.util.function.BiConsumer<Config, Boolean>) (x, v) -> x.restoreKnownPlace = v},
-            {"Gặp API trùng ở chỗ mới: hỏi giữ thêm bản (màu tím)", c.dupNewPlace, (java.util.function.BiConsumer<Config, Boolean>) (x, v) -> x.dupNewPlace = v},
-            {"Hiện API đã xóa (giữ chỗ) trong cây", c.showGhosts, (java.util.function.BiConsumer<Config, Boolean>) (x, v) -> x.showGhosts = v},
-            {"Tự phát hiện API GET-sau-hành-động (gợi ý Tag REFRESH)", c.autoDetectRefresh, (java.util.function.BiConsumer<Config, Boolean>) (x, v) -> x.autoDetectRefresh = v},
-        };
-        for (Object[] t : toggles) {
-            if (t == null) {
-                m.addSeparator();
-                continue;
-            }
-            JCheckBoxMenuItem it = new JCheckBoxMenuItem((String) t[0], (Boolean) t[1]);
-            @SuppressWarnings("unchecked")
-            java.util.function.BiConsumer<Config, Boolean> set = (java.util.function.BiConsumer<Config, Boolean>) t[2];
-            it.addActionListener(Ui.safe(e -> update(x -> set.accept(x, it.isSelected()))));
-            m.add(it);
-        }
-        m.addSeparator();
-        m.add(Ui.item("Quản lý Loại Node & Icon (Folder / Link / Button...)...", Icons::sliders, this::openNodeTypeManager));
-        m.add(Ui.item("Quản lý API Tag & Chính sách REFRESH...", Icons::tag, this::openTagManager));
-        JMenu helpMenu = new JMenu("Hướng dẫn & Trợ giúp");
-        helpMenu.add(Ui.item("Bắt & gửi", Icons::info, () -> Ui.popover(options, "Bắt & gửi", Help.CAPTURE)));
-        helpMenu.add(Ui.item("Đích của request mới (nhánh)", Icons::info, () -> Ui.popover(options, "Đích của request mới", Help.DEST)));
-        helpMenu.add(Ui.item("Cần xử lý & Giữ chỗ", Icons::info, () -> Ui.popover(options, "Cần xử lý", Help.TODO)));
-        helpMenu.add(Ui.item("Ý nghĩa Màu & Nhãn Audit", Icons::info, () -> Ui.popover(options, "Màu & nhãn", Help.COLORS)));
-        helpMenu.add(Ui.item("Workspace & Lưu trữ", Icons::info, () -> Ui.popover(options, "Workspace", Help.WORKSPACE)));
-        m.add(helpMenu);
-        m.add(Ui.item("Mở tab Cấu hình chi tiết...", Icons::gear, () -> selectTab(settings.panel)));
-        m.add(Ui.item("Reset Dedup Cache (Cho phép bắt lại API cũ)", Icons::refresh, engine::resetDedup));
-        m.add(Ui.item("Nhật ký...", Icons::copy, this::openClaudeLog));
-        m.add(Ui.item("Báo lỗi... (Ctrl+Alt+E)", t -> Icons.alertMark(t.danger.text(), 13),
-                () -> ReportIssueDialog.open(root, "Tùy chọn")));
-        m.addSeparator();
-        m.add(Ui.item(diagBadge.getText(), false, () -> { }));
-        m.show(options, 0, options.getHeight());
-    }
-
-    private void statusMenu() {
-        Engine.Stats st = engine.stats();
-        JPopupMenu m = new JPopupMenu();
-        m.add(Ui.item("Tổng API đã bắt: " + st.apis() + "  (mở Bảng API)", Icons::api, () -> selectTab(api.panel)));
-        m.add(Ui.item("Nhánh: " + st.branches() + "  (xem theo thời gian)", Icons::branch, () -> selectTab(history.panel)));
-        m.add(Ui.item("Vai trò đang bật: " + engine.roles().enabledCount() + "/" + engine.roles().count() + "  (mở tab vai trò)",
-                t -> Icons.role(t.fg, 12), () -> selectTab(roles.panel)));
-        if (st.info() > 0) {
-            m.add(Ui.item("API lệch / lỗi quyền: " + st.info() + "  (lọc bảng API)", t -> Icons.warn(t.warning.text(), 12), () -> {
-                selectTab(api.panel);
-                api.filterLevel(AuditLevel.INFO);
-            }));
-        }
-        if (st.hidden() > 0) {
-            m.add(Ui.item("API trùng đang ẩn: " + st.hidden() + "  (mở Cần xử lý > Lần bắt trùng)", t -> Icons.hide(t.muted, 12),
-                    () -> showAudit(2)));
-        }
-        int sk = engine.skippedCount();
-        if (sk > 0) {
-            m.add(Ui.item("Đã bỏ qua: " + sk + " (" + engine.lastSkipReason() + ")", t -> Icons.filter(t.muted, 12),
-                    () -> selectTab(log.panel)));
-        }
-        if (engine.targets() != null) {
-            int seen = engine.hits().rowsSeen();
-            m.add(Ui.item("Độ phủ Excel: " + seen + "/" + engine.targets().size() + "  (mở tab Excel)",
-                    t -> Icons.excel(t.info.text(), 12), () -> selectTab(excel.panel)));
-        }
-        m.addSeparator();
-        m.add(Ui.item("Bảng chú giải Màu & Nhãn Audit...", Icons::info, () -> Ui.popover(status, "Màu & nhãn", Help.COLORS)));
-        m.add(Ui.item(diagBadge.getText(), false, () -> { }));
-        m.show(status, 0, status.getHeight());
-    }
-
     // =================================================================== workspace
-    private void workspaceMenu() {
-        JPopupMenu m = new JPopupMenu();
-        java.nio.file.Path ws = java.nio.file.Path.of(engine.workspaceLocation());
-        java.nio.file.Path prjDir = themythofcrawl.project.ProjectStore.projectDirOf(ws);
-        String prjName = project.ready() ? project.config().name : prjDir.getFileName().toString();
-        m.add(Ui.item("Dự án: " + prjName + "  ·  đang mở: " + engine.workspaceName(), false, () -> { }));
-        m.addSeparator();
-        m.add(Ui.item("Dự án mới... (thư mục mới, tách hẳn dự án cũ)", Icons::plus, this::newProject));
-        m.add(Ui.item("Mở dự án...", Icons::folder, this::openProjectDialog));
-        m.add(Ui.item("Thêm workspace từ file...", t -> Icons.download(t.fg, 14), () -> CarryDialogs.add(this)));
-        m.add(Ui.item("Tìm workspace cũ trên máy...", Icons::folder, this::findOldWorkspaces));
-        JMenu recent = new JMenu("Dự án gần đây");
-        recent.setIcon(Icons.themed(t -> Icons.clock(t.fg)));
-        for (java.nio.file.Path p : workspaces.recentProjects()) {
-            if (!p.toAbsolutePath().normalize().equals(prjDir.toAbsolutePath().normalize())) {
-                recent.add(Ui.item(p.getFileName() + "   (" + p + ")", () -> openProject(p)));
-            }
+    /** The folder new workspaces are made in. */
+    void changeRootFolder() {
+        JFileChooser fc = Ask.fileChooser(workspaces.root().toFile());
+        fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if (fc.showOpenDialog(root) == JFileChooser.APPROVE_OPTION) {
+            workspaces.setRoot(fc.getSelectedFile().toPath());
+            openWorkspace(workspaces.start(projectId, host.projectName()));
         }
-        if (recent.getItemCount() == 0) {
-            recent.add(Ui.item("(chưa có)", false, () -> { }));
-        }
-        m.add(recent);
-        m.addSeparator();
-        JMenu mine = new JMenu("Workspace của dự án này (mỗi tài khoản web 1 workspace)");
-        mine.setIcon(Icons.themed(t -> Icons.folder(t.fg)));
-        for (Workspaces.Info i : Workspaces.inProject(prjDir)) {
-            boolean cur = i.dir().toAbsolutePath().normalize().equals(ws.toAbsolutePath().normalize());
-            mine.add(Ui.item((cur ? "Đang mở: " : "") + i.name() + "  (" + i.apis() + " API)", !cur, () -> openWorkspace(workspaces.open(i.dir()))));
-        }
-        mine.addSeparator();
-        mine.add(Ui.item("+ Tài khoản web tiếp theo (giữ cây nhánh + Excel)...", Icons::plus, () -> {
-            if (excel != null && excel.familyTab != null) {
-                excel.familyTab.createChild();
-            }
-        }));
-        mine.add(Ui.item("+ Workspace trống trong dự án này...", Icons::plus, () -> {
-            String n = ask("Tên workspace mới (tài khoản web, vd staff) trong dự án " + prjName + ":", "staff");
-            if (n != null && !n.isBlank()) {
-                openWorkspace(workspaces.createIn(prjDir, prjName, n.trim()));
-            }
-        }));
-        m.add(mine);
-        JMenu two = new JMenu("Làm trên hai máy");
-        two.setIcon(Icons.themed(t -> Icons.strategySwap(t.fg, 14)));
-        carryItems(two);
-        m.add(two);
-        m.add(Ui.item("Tổng quan dự án (việc cần làm, nhật ký nhóm)" + (excel != null && excel.overview != null
-                && excel.overview.lastUnseen() > 0 ? "   (" + excel.overview.lastUnseen() + " mới)" : ""), Icons::excel, () -> {
-            selectTab(excel.panel);
-            excel.showOverview();
-        }));
-        m.add(Ui.item("Làm chung (Google Sheet, PIC, thành viên)...", t -> Icons.users(t.fg, 13), () -> TeamWizard.open(this)));
-        m.add(Ui.item("Mở thư mục dự án", Icons::folder, () -> {
-            try {
-                Desktop.getDesktop().open(prjDir.toFile());
-            } catch (Exception e) {
-                Ui.copyToClipboard(prjDir.toString());
-                flash("Đã copy đường dẫn dự án: " + prjDir);
-            }
-        }));
-        m.add(Ui.item("Chuyển dự án sang OneDrive / thư mục khác...", Icons::move, () -> ProjectDialogs.moveProject(this)));
-        JMenu adv = new JMenu("Nâng cao");
-        adv.add(Ui.item("Mở workspace bất kỳ trong thư mục gốc...", Icons::folder, () -> {
-            List<Workspaces.Info> list = workspaces.list();
-            if (list.isEmpty()) {
-                info("Chưa có workspace nào trong " + workspaces.base());
-                return;
-            }
-            Object pick = Ask.showInputDialog(Ui.ownerWindow(root), "Mở workspace:", Text.EXT_NAME, JOptionPane.QUESTION_MESSAGE,
-                    null, list.stream().map(i -> i.project() + " / " + i.name() + "  (" + i.apis() + " API)").toArray(), null);
-            if (pick != null) {
-                Workspaces.Info i = list.stream().filter(x -> (x.project() + " / " + x.name() + "  (" + x.apis() + " API)").equals(pick))
-                        .findFirst().get();
-                openWorkspace(workspaces.open(i.dir()));
-            }
-        }));
-        adv.add(Ui.item("Mở thư mục workspace đang mở", Icons::folder, () -> {
-            try {
-                Desktop.getDesktop().open(new File(engine.workspaceLocation()));
-            } catch (Exception e) {
-                Ui.copyToClipboard(engine.workspaceLocation());
-                flash("Đã copy đường dẫn workspace: " + engine.workspaceLocation());
-            }
-        }));
-        adv.add(Ui.item("Đổi thư mục gốc (nơi tạo theMythOfCrawl_workspace)...", Icons::pin, () -> {
-            JFileChooser fc = Ask.fileChooser(workspaces.root().toFile());
-            fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-            if (fc.showOpenDialog(root) == JFileChooser.APPROVE_OPTION) {
-                workspaces.setRoot(fc.getSelectedFile().toPath());
-                openWorkspace(workspaces.start(projectId, host.projectName()));
-            }
-        }));
-        adv.add(Ui.item("Xóa một workspace khác...", t -> Icons.trash(t.danger.text()), () -> {
-            List<Workspaces.Info> list = workspaces.list().stream()
-                    .filter(i -> !i.dir().toAbsolutePath().toString().equals(engine.workspaceLocation())).toList();
-            if (list.isEmpty()) {
-                info("Không có workspace nào khác.");
-                return;
-            }
-            Object pick = Ask.showInputDialog(Ui.ownerWindow(root), "Xóa workspace (không xóa được workspace đang mở):", Text.EXT_NAME,
-                    JOptionPane.WARNING_MESSAGE, null, list.stream().map(i -> i.project() + " / " + i.name()).toArray(), null);
-            if (pick != null) {
-                Workspaces.Info i = list.stream().filter(x -> (x.project() + " / " + x.name()).equals(pick)).findFirst().get();
-                if (confirmDialog("Xóa vĩnh viễn workspace '" + pick + "' (" + i.apis() + " API)?")) {
-                    workspaces.delete(i.dir());
-                    flash("Đã xóa workspace " + pick);
-                }
-            }
-        }));
-        m.add(adv);
-        m.show(workspace, 0, workspace.getHeight());
     }
 
     /** V_11.6 "Dự án mới": a NEW folder (never inside the open project), its name, the first web account. */
@@ -2030,7 +1057,7 @@ public final class MainPanel {
         }.execute();
     }
 
-    private void openWorkspace(FileStorage st) {
+    void openWorkspace(FileStorage st) {
         engine.open(st);
         workspaceOpened(st);
     }
@@ -2046,10 +1073,16 @@ public final class MainPanel {
         }
         FamilyTab.applyReference(this);
         project.workspaceChanged();
+        pushListPage.follow();
         api.reloadAll();
         tick(true);
-        flash("Đang dùng workspace " + st.name() + " (" + engine.groups().size() + " API)"
-                + (engine.referenceLabel() != null ? " · so với tài khoản " + engine.referenceLabel() : ""));
+        inbox.resume.say("Đang dùng workspace " + st.name() + " (" + engine.groups().size() + " API)"
+                + (engine.referenceLabel() != null ? ", so với tài khoản " + engine.referenceLabel() : ""));
+    }
+
+    /** Where files for the user go when there is no project: the workspace, or a folder at home when it is only in memory. */
+    java.nio.file.Path outDir() {
+        return engine.savedOnDisk() ? java.nio.file.Path.of(engine.workspaceLocation()) : java.nio.file.Path.of(System.getProperty("user.home"), Text.EXT_NAME);
     }
 
     /** Looks for copies left beside the open workspace ("chưa lưu", "bản riêng"), off the EDT. */
@@ -2114,7 +1147,6 @@ public final class MainPanel {
         Theme.track(window);
         window.setSize(new Dimension(Math.max(1100, size.width), Math.max(760, size.height)));
         window.setLocationRelativeTo(null);
-        detach.setText("Gắn lại");
         window.setVisible(true);
     }
 
@@ -2130,7 +1162,6 @@ public final class MainPanel {
         root.add(toastPane, BorderLayout.CENTER);
         root.revalidate();
         root.repaint();
-        detach.setText("");
     }
 
     public boolean detached() {
@@ -2181,7 +1212,7 @@ public final class MainPanel {
             burpHistory.poke();             // reads only what is new, and not more often than every few seconds
         }
         shellTick(force);
-        boolean queueActive = queuePeak > 0 || engine.queue().queued() + engine.queue().inFlight() > 0;
+        boolean queueActive = top.sending() || engine.queue().queued() + engine.queue().inFlight() > 0;
         if (b.status() || b.structure() || force || !b.added().isEmpty()) {
             api.markStrip.refresh();
             treeTab.markStrip.refresh();
@@ -2189,15 +1220,6 @@ public final class MainPanel {
             roles.refreshCounts();
         } else if (queueActive) {
             syncHeader();
-        }
-        if (engine.config().captureEnabled) {
-            if (captureToggle.isShowing() && tickCount++ % 2 == 0) {
-                pulseDim = !pulseDim;
-                captureToggle.repaint();
-            }
-        } else if (pulseDim) {
-            pulseDim = false;
-            captureToggle.repaint();
         }
     }
 
@@ -2390,26 +1412,6 @@ public final class MainPanel {
         t.start();
     }
 
-    /** "Bản cũ" of an API: pick one to use it again. Sends nothing. Null when there is none. */
-    javax.swing.JMenu versionsMenu(ApiGroup g) {
-        List<themythofcrawl.model.ApiVersion> old = VersionsPane.old(g);
-        if (old.isEmpty()) {
-            return null;
-        }
-        javax.swing.JMenu m = new javax.swing.JMenu("Bản cũ (" + old.size() + ")");
-        m.setIcon(Icons.themed(t -> Icons.undo(t.fg)));
-        m.setToolTipText("Các bản đã bị thay. Bấm một bản để dùng lại, không gửi gì tới site");
-        for (themythofcrawl.model.ApiVersion v : old) {
-            String when = java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm").format(
-                    java.time.Instant.ofEpochMilli(v.replacedMs()).atZone(java.time.ZoneId.systemDefault()));
-            m.add(Ui.item("Dùng lại " + v.exchange().status() + " của " + (v.row() == null ? "tài khoản crawl" : v.row()) + ", " + when
-                    + ": " + Text.shortPath(v.why(), 60), t -> Icons.undo(t.fg), () -> background("restore-version",
-                            () -> engine.useVersion(g, v.id()),
-                            ok -> flash(ok ? "Đã dùng lại bản " + v.exchange().status() + ", không gửi gì" : "Không dùng lại được bản này"))));
-        }
-        return m;
-    }
-
     /** Push with the Repeater mode chosen in the 'Burp Repeater' menu. */
     void push(ApiGroup g) {
         if (g == null) {
@@ -2507,20 +1509,36 @@ public final class MainPanel {
         }
     }
 
-    int moveDialog(Collection<ApiGroup> gs) {
+    void moveDialog(Collection<ApiGroup> gs) {
+        moveDialog(gs, () -> { });
+    }
+
+    /** {@code after}: once something was moved, before the pages are drawn again. */
+    void moveDialog(Collection<ApiGroup> gs, Runnable after) {
         if (gs.isEmpty()) {
             info("Chọn API (bảng hoặc cây) trước.");
-            return 0;
+            return;
         }
-        ApiGroup first = gs.iterator().next();
-        String p = PathPicker.pick(root, "Chuyển " + gs.size() + " API sang đường dẫn khác", engine.knownPaths(), first.branch(),
-                gs.size() + " API sẽ được chuyển và xác nhận vị trí (ghi vào nhật ký, hoàn tác được).");
-        if (p == null) {
-            return 0;
-        }
-        int n = engine.moveToPath(gs, p, "");
-        flash("Đã chuyển " + n + " API sang " + p);
-        return n;
+        List<ApiGroup> all = List.copyOf(gs);
+        BranchPicker.open(this, BranchPicker.move(this, all), p -> {
+            List<ApiGroup> still = all.stream().filter(g -> engine.group(g.gid()) == g).toList();    // the window can stay open for long
+            PlaceMoves.Done d = engine.moves().move(still, p.path(), p.type(), "");
+            after.run();
+            moved(d);
+        });
+    }
+
+    /** Says what a move did, with the way back and the way there. */
+    private void moved(PlaceMoves.Done d) {
+        tick(true);
+        String leaf = Hierarchy.leaf(d.path);
+        String text = (d.moved > 0 ? "Đã chuyển " + d.moved + " API sang " + leaf : "API đã ở " + leaf + " từ trước, đã xác nhận vị trí")
+                + (d.added.isEmpty() ? "" : ", đã tạo " + d.added.size() + " nhánh mới");
+        toastPane.showUndoToast(text, "Hoàn tác", () -> {
+            int n = engine.moves().undo(d);
+            tick(true);
+            flash(n > 0 ? "Đã đưa " + n + " API về chỗ cũ" : "Đã hoàn tác");
+        }, "Mở nhánh", () -> jumpToTreeBranchOrApi(null, d.path, false));
     }
 
     void revert(Collection<ApiGroup> gs) {
@@ -2656,75 +1674,6 @@ public final class MainPanel {
         }
     }
 
-    JMenu clusterMenu(List<ApiGroup> gs) {
-        JMenu sub = new JMenu("Nhóm");
-        sub.setIcon(Icons.themed(Icons::cluster));
-        if (gs == null || gs.isEmpty()) {
-            sub.setEnabled(false);
-            return sub;
-        }
-        String branch = gs.get(0).branch();
-        sub.add(Ui.item("Gom " + gs.size() + " API vào Nhóm mới...", Icons::plus, () -> createClusterDialog(gs)));
-        List<themythofcrawl.model.GroupCluster> existing = engine.clustersInBranch(branch);
-        if (!existing.isEmpty()) {
-            sub.addSeparator();
-            for (themythofcrawl.model.GroupCluster cl : existing) {
-                sub.add(Ui.item("Thêm vào Nhóm [" + cl.name() + "] (" + cl.size() + " API)", Icons::cluster, () -> {
-                    if (engine.addToCluster(cl.id(), gs)) {
-                        tick(true);
-                        flash("Đã thêm vào Nhóm [" + cl.name() + "]");
-                    }
-                }));
-            }
-        }
-        boolean anyInCluster = gs.stream().anyMatch(g -> engine.clusterOf(g.gid()) != null);
-        sub.addSeparator();
-        sub.add(Ui.item("Tách khỏi Nhóm", Icons::undo, anyInCluster, () -> {
-            int n = engine.removeFromCluster(gs);
-            if (n > 0) {
-                tick(true);
-                flash("Đã tách " + n + " API khỏi Nhóm");
-            }
-        }));
-        return sub;
-    }
-
-    JMenu tagMenu(List<ApiGroup> gs) {
-        JMenu sub = new JMenu("Gắn Tag & REFRESH");
-        sub.setIcon(Icons.themed(Icons::tag));
-        if (gs == null || gs.isEmpty()) {
-            sub.setEnabled(false);
-            return sub;
-        }
-        for (themythofcrawl.model.ApiTagCatalog.TagDef def : engine.tagCatalog().all()) {
-            boolean allHave = gs.stream().allMatch(g -> g.hasTag(def.id()));
-            JCheckBoxMenuItem item = new JCheckBoxMenuItem(def.id() + " — " + def.label(), allHave);
-            item.addActionListener(Ui.safe(e -> {
-                boolean present = item.isSelected();
-                engine.setApiTag(gs, def.id(), present);
-                tick(true);
-                flash((present ? "Đã gắn" : "Đã gỡ") + " Tag [" + def.id() + "] cho " + gs.size() + " API");
-            }));
-            sub.add(item);
-        }
-        sub.addSeparator();
-        sub.add(Ui.item("Gắn Tag tùy chỉnh...", Icons::plus, () -> {
-            String raw = ask("Nhập mã Tag mới (VD: AUTH, PAYMENT, NOISE):", "");
-            if (raw != null && !raw.isBlank()) {
-                String id = themythofcrawl.model.ApiTagCatalog.normalizeId(raw);
-                if (engine.tagCatalog().byId(id) == null) {
-                    engine.tagCatalog().upsert(new themythofcrawl.model.ApiTagCatalog.TagDef(id, raw.trim(), "info", "", false));
-                    engine.saveTagCatalog();
-                }
-                engine.setApiTag(gs, id, true);
-                tick(true);
-                flash("Đã gắn Tag [" + id + "]");
-            }
-        }));
-        sub.add(Ui.item("Quản lý Tag & Chính sách REFRESH...", Icons::gear, this::openTagManager));
-        return sub;
-    }
-
     void renameBranchDialog(String prefix) {
         if (prefix == null || prefix.isBlank()) {
             return;
@@ -2755,17 +1704,7 @@ public final class MainPanel {
         if (gs == null || gs.isEmpty() || targetPath == null || targetPath.isBlank()) {
             return;
         }
-        int n = engine.moveToPath(gs, targetPath, "kéo thả");
-        if (n <= 0) {
-            return;
-        }
-        tick(true);
-        List<ApiGroup> moved = List.copyOf(gs);
-        toastPane.showUndoToast("Đã chuyển " + n + " API sang " + Hierarchy.normalize(targetPath),
-                "Hoàn tác", () -> {
-                    revert(moved);
-                    tick(true);
-                });
+        moved(engine.moves().move(List.copyOf(gs), targetPath, null, "kéo thả"));
     }
 
     void jumpToTreeBranchOrApi(ApiGroup g, String branchPath, boolean focusOnBranch) {
@@ -3096,19 +2035,6 @@ public final class MainPanel {
                 api.showGroup(g);
             }
             default -> { }
-        }
-    }
-
-    /** Confirm / move / revert / history items of placement menus. */
-    void placeItems(JPopupMenu m, List<ApiGroup> gs) {
-        List<ApiGroup> pending = gs.stream().filter(ApiGroup::pending).toList();
-        m.add(Ui.item("Xác nhận vị trí (" + pending.size() + " API đang chờ)", t -> Icons.check(t.success.text()),
-                !pending.isEmpty(), () -> engine.confirm(pending, "")));
-        m.add(Ui.item("Chuyển " + gs.size() + " API sang đường dẫn khác...", Icons::move, !gs.isEmpty(), () -> moveDialog(gs)));
-        m.add(Ui.item("Đưa " + gs.size() + " API về vị trí trước", Icons::undo,
-                gs.stream().anyMatch(g -> !g.placeHistory().isEmpty()), () -> revert(gs)));
-        if (gs.size() == 1) {
-            m.add(Ui.item("Lịch sử vị trí API #" + gs.get(0).gid(), Icons::compass, () -> showPlaceOf(gs.get(0).bookKey())));
         }
     }
 

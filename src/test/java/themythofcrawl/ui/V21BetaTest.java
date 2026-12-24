@@ -17,7 +17,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
 import javax.swing.Icon;
 import javax.swing.JButton;
-import javax.swing.JMenu;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
@@ -323,9 +322,10 @@ final class V21BetaTest {
 
             edt(() -> {
                 applyLaf(false);
-                JMenu m = ActionMenus.buildForApi(null, engine, delGroup, null, null);
-                assertTrue(m.getItemCount() <= 9, "Streamlined ActionMenus must be concise, got " + m.getItemCount());
-                assertTrue(m.getItem(2).getText().contains("Chặn & gửi lại"));
+                List<String> lines = java.util.Arrays.stream(ActionMenus.forApi(null, engine, delGroup, null, null).menu().getComponents())
+                        .filter(c -> c instanceof javax.swing.JMenuItem).map(c -> ((javax.swing.JMenuItem) c).getText()).toList();
+                assertTrue(lines.size() <= 11, "Streamlined ActionMenus must be concise, got " + lines);
+                assertTrue(lines.stream().anyMatch(x -> x.startsWith("Chặn và gửi lại")), lines.toString());
 
                 for (boolean dark : new boolean[] {false, true}) {
                     applyLaf(dark);

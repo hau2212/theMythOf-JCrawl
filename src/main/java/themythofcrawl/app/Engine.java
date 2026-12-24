@@ -194,6 +194,7 @@ public final class Engine {
     /** V_16.13 (P2): when and where the workspace is written lives in {@link Saver}. */
     private final Saver saver = new Saver(this);
     private final SameApi same = new SameApi(this);
+    private final PlaceMoves moves = new PlaceMoves(this);
     boolean stateDirty;
     volatile boolean closed;
 
@@ -910,6 +911,25 @@ public final class Engine {
         }
         changes.structure();
         log("Đã xóa nhánh '" + clean + "'.", null);
+    }
+
+    /** Takes a branch away that holds nothing and leads to nothing; the branch new requests go to stays. */
+    synchronized boolean dropEmptyBranch(String path) {
+        if (!groupsUnder(path).isEmpty() || hidden.values().stream().anyMatch(g -> Hierarchy.matchesPrefix(g.branch(), path))
+                || Hierarchy.matchesPrefix(activeBranch().name(), path)
+                || branches.stream().anyMatch(b -> Hierarchy.matchesPrefix(b.name(), path) && !Hierarchy.same(b.name(), path))
+                || !branches.removeIf(b -> Hierarchy.same(b.name(), path))) {
+            return false;
+        }
+        pathNodeTypes.remove(Hierarchy.key(path));
+        pathColors.remove(Hierarchy.key(path));
+        stateDirty = true;
+        return true;
+    }
+
+    /** V_16.15: moving APIs so that it can be taken back exactly. */
+    public PlaceMoves moves() {
+        return moves;
     }
 
     /** Every path that exists: branches, APIs, remembered places (with all their levels). */
@@ -2145,8 +2165,9 @@ public final class Engine {
         for (Message m : ms) {
             captureExec.execute(() -> safely(() -> process(m, "Manual", applyFilters, branchId)));
         }
-        log("Manual trigger: " + ms.size() + " message(s) queued -> Feature #" + branchId + " ("
-                + (applyFilters ? "capture filters applied" : "filters bypassed") + ").", null);
+        Branch b = branch(branchId);
+        log("Thêm từ Burp: " + ms.size() + " request vào " + (b == null ? "nhánh #" + branchId : b.name())
+                + (applyFilters ? ", lọc như khi bắt" : "") + ". Không gửi lại.", null);
     }
 
     void safely(Runnable r) {
@@ -2233,7 +2254,7 @@ public final class Engine {
                 skip(reason);
                 hit.accept(HitLog.Result.FILTERED, new Object[] {null, reason});
                 if ("Manual".equals(source)) {
-                    log("Skipped " + method + " " + url + " (" + reason + ")", null);
+                    log("Bỏ qua " + method + " " + url + " (" + reason + ")", null);
                 }
                 return null;
             }
@@ -2288,7 +2309,7 @@ public final class Engine {
                             book.noteRefresh(pkey, ra != null ? ra.label() : null, standing);
                         }
                         if ("Manual".equals(source)) {
-                            log("Skipped " + method + " " + url + " (duplicate endpoint)", null);
+                            log("Bỏ qua " + method + " " + url + " (đã có API này)", null);
                         }
                         return null;
                     }
@@ -2418,6 +2439,16 @@ public final class Engine {
             g.setDedupKey(key);
             synchronized (this) {
                 seenGid.put(key, gid);
+            }
+        } else if (c.dedup && ("Manual".equals(source) || BurpHistory.SOURCE.equals(source))) {
+            // V_16.15: added by hand, and known from now on: the browser asking for it again is no new API
+            String k = c.dedupPerBranch ? "F" + feat.id() + "|" + pkey : pkey;
+            synchronized (this) {
+                if (seenKeys.add(k)) {
+                    seenGid.put(k, gid);
+                    g.setDedupKey(k);
+                    stateDirty = true;
+                }
             }
         }
         hit.accept(HitLog.Result.NEW, new Object[] {gid, cps.isEmpty() ? "" : "bản trùng #" + g.dupNo()});

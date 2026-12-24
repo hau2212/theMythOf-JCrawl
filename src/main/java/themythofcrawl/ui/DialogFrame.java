@@ -300,6 +300,18 @@ final class DialogFrame {
         content.add(c, g);
     }
 
+    /** The part that takes the free height when the window is made larger. */
+    void fill(Component c, int below) {
+        GridBagConstraints g = new GridBagConstraints();
+        g.gridx = 0;
+        g.gridy = GridBagConstraints.RELATIVE;
+        g.weightx = 1;
+        g.weighty = 1;
+        g.fill = GridBagConstraints.BOTH;
+        g.insets = new Insets(0, 0, below, 0);
+        content.add(c, g);
+    }
+
     /** One field: its name above it, a hint below ("" = none). */
     void field(String name, JComponent c, String hint) {
         JLabel l = new JLabel(name);

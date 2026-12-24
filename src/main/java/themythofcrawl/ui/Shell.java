@@ -5,7 +5,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -15,7 +14,6 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
@@ -29,6 +27,8 @@ import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.plaf.basic.BasicTabbedPaneUI;
 
+import themythofcrawl.ui.kit.OneRow;
+import themythofcrawl.ui.kit.PathLine;
 import themythofcrawl.ui.kit.SegmentedToggle;
 import themythofcrawl.ui.theme.Theme;
 
@@ -105,12 +105,17 @@ final class Shell {
             applyColours();   // follows Burp's theme switch
         }
     };
-    final JPanel pageBar = new JPanel(new BorderLayout());
+    /** Things the status bar can say, in the order they stand; the last ones go first when there is no room. */
+    enum Slot { QUEUE, CARRY, ROUND, AUTO_PUSH, ROUTE, WEB, VERSION }
+
+    /** The pages of the area; not there when the area has only one (its name is on the rail already). */
+    final OneRow pageBar = new OneRow(Theme.BAR_PAGE);
     final JPanel statusBar = new JPanel(new BorderLayout());
-    private final JPanel pageBarLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, Theme.SPACE_2, 2));
     private final JLabel areaTitle = new JLabel();
-    private final JPanel statusLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, Theme.SPACE_3, 1));
-    private final JPanel statusRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, Theme.SPACE_3, 1));
+    final OneRow statusRow = new OneRow(Theme.BAR_STATUS);
+    final PathLine picked = new PathLine().small().whole();
+    private final StatusLink copyPicked = new StatusLink();
+    private final Map<Slot, StatusLink> slots = new EnumMap<>(Slot.class);
     /** V_16.13: something about saving needs the user; always the first thing in the status bar. */
     final JLabel alert = new JLabel();
     private Runnable alertClick;
@@ -141,14 +146,19 @@ final class Shell {
         rail.add(javax.swing.Box.createVerticalGlue());
         railToggle = new RailToggle();
         rail.add(railToggle);
-        areaTitle.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, Theme.SPACE_2));
-        pageBarLeft.setOpaque(false);
-        pageBarLeft.add(areaTitle);
-        pageBar.add(pageBarLeft, BorderLayout.WEST);
-        pageBar.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
-        statusLeft.setOpaque(false);
-        statusRight.setOpaque(false);
-        statusBar.add(statusLeft, BorderLayout.CENTER);
+        pageBar.left(areaTitle);
+        statusRow.middle(picked).right(copyPicked);
+        copyPicked.say("Chép đường dẫn", "Chép đường dẫn nhánh đầy đủ của mục đang chọn", this::copyPicked);
+        for (Slot sl : Slot.values()) {
+            StatusLink l = new StatusLink();
+            slots.put(sl, l);
+            statusRow.right(l);
+            statusRow.want(l, false);
+        }
+        for (int i = Slot.values().length - 1; i >= 0; i--) {
+            statusRow.fold(Slot.values()[i].name(), slots.get(Slot.values()[i]));
+        }
+        statusBar.add(statusRow, BorderLayout.CENTER);
         alert.setVisible(false);
         alert.setOpaque(true);
         alert.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -162,7 +172,6 @@ final class Shell {
             }
         });
         statusBar.add(alert, BorderLayout.WEST);
-        statusBar.add(statusRight, BorderLayout.EAST);
         applyColours();
     }
 
@@ -282,7 +291,7 @@ final class Shell {
 
     private void rebuildPageSwitch(Area a) {
         if (pageSwitch != null) {
-            pageBarLeft.remove(pageSwitch);
+            pageBar.remove(pageSwitch);
             pageSwitch = null;
         }
         pageSwitchArea = a;
@@ -293,10 +302,10 @@ final class Shell {
             for (Component p : ps) {
                 int i = ui.tabs.indexOfComponent(p);
                 opts.add(new SegmentedToggle.Option(titleOf(p), i < 0 ? null : ui.tabs.getToolTipTextAt(i), t -> t.accent,
-                        (t, s) -> null, false));
+                        null));
             }
             pageSwitch = new SegmentedToggle(opts.toArray(new SegmentedToggle.Option[0]));
-            pageSwitch.setFixedHeight(24);
+            pageSwitch.setFixedHeight(Theme.CONTROL);
             int idx = ps.indexOf(ui.tabs.getSelectedComponent());
             pageSwitch.setSelectedIndex(Math.max(0, idx));
             pageSwitch.onChange(i -> {
@@ -304,16 +313,81 @@ final class Shell {
                     ui.tabs.setSelectedComponent(ps.get(i));
                 }
             });
-            pageBarLeft.add(pageSwitch);
+            pageBar.left(pageSwitch);
         }
-        pageBarLeft.revalidate();
-        pageBarLeft.repaint();
+        pageBar.setVisible(ps.size() > 1);
+        pageBar.revalidate();
+        pageBar.repaint();
     }
 
-    /** Status bar parts: text + optional click. Rebuilt by {@link MainPanel#syncStatusBar()}. */
-    void setStatus(LinkedHashMap<String, Runnable> left, LinkedHashMap<String, Runnable> right) {
-        fill(statusLeft, left);
-        fill(statusRight, right);
+    /** One thing in the status bar; null = nothing to say about it. */
+    void status(Slot slot, String text, String tip, Runnable click) {
+        StatusLink l = slots.get(slot);
+        statusRow.want(l, text != null);
+        if (text != null) {
+            l.say(text, tip, click);
+        }
+    }
+
+    String statusText(Slot slot) {
+        StatusLink l = slots.get(slot);
+        return statusRow.wanted(l) ? l.getText() : null;
+    }
+
+    /** What is picked on the Thu thập page: the words ahead and the branch path (both empty on the other pages). */
+    void picked(String words, String path) {
+        picked.before(words);
+        picked.path(path);
+        picked.setToolTipText(path.isEmpty() ? null : path);
+        statusRow.want(copyPicked, !path.isEmpty());
+    }
+
+    private void copyPicked() {
+        Ui.copyToClipboard(picked.path());
+        ui.flash("Đã chép đường dẫn: " + picked.path());
+    }
+
+    /** Grey words in the status bar that do something when clicked. */
+    private static final class StatusLink extends JLabel {
+        private Runnable click;
+
+        StatusLink() {
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_1, 0, Theme.SPACE_1));
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    if (click != null && e.getButton() == MouseEvent.BUTTON1) {
+                        Ui.runSafe(StatusLink.this, click);
+                    }
+                }
+
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    setForeground(Theme.current().info.text());
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    setForeground(Theme.current().muted);
+                }
+            });
+        }
+
+        void say(String text, String tip, Runnable run) {
+            click = run;
+            if (!text.equals(getText())) {
+                setText(text);
+            }
+            setToolTipText(tip);
+        }
+
+        @Override
+        public void updateUI() {
+            super.updateUI();
+            setFont(Theme.current().smallFont);
+            setForeground(Theme.current().muted);
+        }
     }
 
     /** Null text = nothing to say. {@code serious} = data is not being saved (red), else something to look at (amber). */
@@ -334,43 +408,8 @@ final class Shell {
         alert.setBorder(BorderFactory.createEmptyBorder(1, Theme.SPACE_2, 1, Theme.SPACE_2));
     }
 
-    private void fill(JPanel p, LinkedHashMap<String, Runnable> parts) {
-        // reuse labels when the texts did not change (no flicker on every tick)
-        List<String> now = new ArrayList<>(parts.keySet());
-        List<String> before = new ArrayList<>();
-        for (Component c : p.getComponents()) {
-            if (c instanceof JLabel l) {
-                before.add(l.getText());
-            }
-        }
-        if (now.equals(before)) {
-            return;
-        }
-        p.removeAll();
-        Theme th = Theme.current();
-        for (Map.Entry<String, Runnable> e : parts.entrySet()) {
-            JLabel l = new JLabel(e.getKey());
-            l.setFont(th.smallFont);
-            l.setForeground(th.muted);
-            if (e.getValue() != null) {
-                Runnable r = e.getValue();
-                l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                l.setToolTipText("Bấm để mở");
-                l.addMouseListener(new MouseAdapter() {
-                    @Override
-                    public void mouseClicked(MouseEvent ev) {
-                        Ui.safe(x -> r.run()).actionPerformed(null);
-                    }
-                });
-            }
-            p.add(l);
-        }
-        p.revalidate();
-        p.repaint();
-    }
-
     void applyColours() {
-        if (rail == null || statusBar == null || statusLeft == null || statusRight == null || areaTitle == null || pageBar == null) {
+        if (rail == null || statusBar == null || areaTitle == null || pageBar == null) {
             return;   // called from the rail's constructor, before the fields exist
         }
         Theme th = Theme.current();
@@ -382,16 +421,12 @@ final class Shell {
         statusBar.setOpaque(true);
         statusBar.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, th.border));
         pageBar.setOpaque(false);
+        pageBar.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, th.border),
+                BorderFactory.createEmptyBorder(0, Theme.SPACE_3, 0, Theme.SPACE_3)));
         areaTitle.setFont(th.boldFont);
         areaTitle.setForeground(th.fg);
         if (alert != null) {
             colourAlert();
-        }
-        for (Component c : statusLeft.getComponents()) {
-            c.setForeground(th.muted);
-        }
-        for (Component c : statusRight.getComponents()) {
-            c.setForeground(th.muted);
         }
     }
 

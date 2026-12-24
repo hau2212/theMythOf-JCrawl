@@ -230,7 +230,7 @@ final class BugsTab {
         }
     }
 
-    private void exportExcel() {
+    void exportExcel() {
         File f = ui.save("JCrawl_loi.xlsx", "Excel", "xlsx");
         if (f == null) {
             return;
@@ -252,7 +252,7 @@ final class BugsTab {
         }
     }
 
-    private void exportJson() {
+    void exportJson() {
         File f = ui.save("JCrawl_loi.json", "JSON", "json");
         if (f == null) {
             return;

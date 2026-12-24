@@ -400,6 +400,15 @@ public final class Ui {
         return b;
     }
 
+    /** V_16.15: the button really sends something to the site under test; the only filled orange there is. */
+    public static JButton solidSend(String text, Function<Theme, Icon> iconFn, Runnable action) {
+        JButton b = styledSemanticButton(text, iconFn, t -> t.send, true);
+        if (action != null) {
+            b.addActionListener(e -> runSafe(e.getSource(), action));
+        }
+        return b;
+    }
+
     /** Solid/tonal danger button for destructive actions (Drop, Delete, Reset All). */
     public static JButton dangerBtn(String text, Function<Theme, Icon> iconFn) {
         return styledSemanticButton(text, iconFn, t -> t.danger, false);

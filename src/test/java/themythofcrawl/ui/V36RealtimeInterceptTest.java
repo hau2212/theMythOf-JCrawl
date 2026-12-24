@@ -163,8 +163,8 @@ final class V36RealtimeInterceptTest {
                 assertNotNull(checkoutFolder);
                 assertTrue(ui.treeTab.tree.tree.isExpanded(new TreePath(checkoutFolder.getPath())),
                         "Collapsed target branch must auto-expand when a held request arrives");
-                assertTrue(ui.treeTab.headerMetaText().contains("1 chờ duyệt"),
-                        "TreeTab headerMeta must update live with pending count, got: " + ui.treeTab.headerMetaText());
+                assertTrue(ui.top.gateState.isVisible() && ui.top.gateState.getText().contains("1"),
+                        "The top bar must say live how many requests wait, got: " + ui.top.gateState.getText());
 
                 // Select the held node in TreeTab so shownHeld is active
                 ui.treeTab.tree.tree.setSelectionPath(new TreePath(heldNode.getPath()));
@@ -179,8 +179,8 @@ final class V36RealtimeInterceptTest {
                 Node heldAfter = findHeldNode((DefaultMutableTreeNode) ui.treeTab.tree.model.getRoot(), pr.id());
                 assertNull(heldAfter, "Resolved HELD_PENDING node must disappear from TreeTab in real time");
                 assertNull(ui.treeTab.shownHeld(), "TreeTab shownHeld must clear automatically when resolved externally");
-                assertFalse(ui.treeTab.headerMetaText().contains("chờ duyệt"),
-                        "TreeTab headerMeta must clear pending count live, got: " + ui.treeTab.headerMetaText());
+                assertFalse(ui.top.gateState.getText().contains("chờ"),
+                        "The top bar must clear the waiting count live, got: " + ui.top.gateState.getText());
             });
         } finally {
             edt(() -> {

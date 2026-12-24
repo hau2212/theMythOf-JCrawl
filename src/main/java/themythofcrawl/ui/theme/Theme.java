@@ -44,6 +44,35 @@ public final class Theme {
     public static final int ROW_TABLE = 26;
     public static final int ROW_TREE = 24;
 
+    /** V_16.15: every button, field and switch of a bar is this high, so nothing on a row stands out by its size. */
+    public static final int CONTROL = 30;
+    public static final int BAR_TOP = 44;
+    public static final int BAR_PAGE = 46;
+    public static final int BAR_STATUS = 26;
+    /** Corners of a control, and of the small labels in rows. */
+    public static final int ROUND = 5;
+    public static final int ROUND_CHIP = 3;
+
+    /** What a button or a menu line is about; the same kind of work has the same colour everywhere ({@link #cluster}). */
+    public enum Cluster {
+        /** Look at something, pick the target branch. */
+        VIEW,
+        /** Really sends to the site under test. */
+        SEND,
+        /** Puts the tree in order: place, rename, add. */
+        ARRANGE,
+        /** To the tracking server, Logger++, Repeater. Never to the site. */
+        PUSH,
+        /** Roles, the gate, rules. */
+        ROLE,
+        /** Another version of an API takes its place. */
+        REPLACE,
+        /** Delete; capturing is on. */
+        DANGER,
+        /** Copy and other small things. */
+        MINOR
+    }
+
     /**
      * Semantic colour token:
      * <ul>
@@ -82,6 +111,8 @@ public final class Theme {
     public final Color border;
     public final Color grid;
     public final Color muted;
+    /** Words of something that can not be used now: clearly fainter than {@link #muted}, still readable (3:1). */
+    public final Color off;
     public final Color selectionBg;
     public final Color selectionFg;
     public final Color dotNone;
@@ -125,6 +156,8 @@ public final class Theme {
     public final Token emerald;
     public final Token amber;
     public final Token neutral;
+    /** V_16.15: the button that sends to the site; a darker orange so that its white text can be read (5:1). */
+    public final Token send;
 
     private final Map<String, Token> customHexTokens = new HashMap<>();
 
@@ -249,18 +282,18 @@ public final class Theme {
     /** Current theme built from active {@code UIManager} defaults. */
     public static Theme current() {
         return of(UIManager.getColor("Panel.background"), UIManager.getColor("Label.foreground"),
-                UIManager.getColor("Table.background"), UIManager.getColor("Component.accentColor"),
-                UIManager.getColor("Table.selectionBackground"), UIManager.getColor("Separator.foreground"),
+                UIManager.getColor("Table.background"), UIManager.getColor("Table.selectionBackground"),
+                UIManager.getColor("Separator.foreground"),
                 UIManager.getColor("Label.disabledForeground"));
     }
 
     /** Theme adapted to a specific surface background / foreground (e.g. a JTable or JTree). */
     public static Theme of(Color bg, Color fg) {
-        return of(bg, fg, bg, UIManager.getColor("Component.accentColor"), UIManager.getColor("Table.selectionBackground"),
+        return of(bg, fg, bg, UIManager.getColor("Table.selectionBackground"),
                 UIManager.getColor("Separator.foreground"), UIManager.getColor("Label.disabledForeground"));
     }
 
-    public static synchronized Theme of(Color panelBg, Color labelFg, Color tableBg, Color accentColor, Color selBg,
+    public static synchronized Theme of(Color panelBg, Color labelFg, Color tableBg, Color selBg,
                                         Color sepFg, Color disabledFg) {
         LookAndFeel laf = UIManager.getLookAndFeel();
         String lafId = laf != null ? laf.getClass().getName() : "none";
@@ -270,9 +303,7 @@ public final class Theme {
         Color f = labelFg != null ? labelFg : (isDark(b) ? new Color(226, 232, 240) : new Color(30, 30, 30));
         Color tb = tableBg != null ? tableBg : b;
         Color sb = selBg != null ? selBg : new Color(37, 99, 235);
-        Color ac = accentColor != null ? accentColor : sb;
-        String key = lafId + "|" + b.getRGB() + "|" + f.getRGB() + "|" + tb.getRGB() + "|" + ac.getRGB() + "|"
-                + sb.getRGB() + "|" + (sepFg != null ? sepFg.getRGB() : 0) + "|"
+        String key = lafId + "|" + b.getRGB() + "|" + f.getRGB() + "|" + tb.getRGB() + "|" + sb.getRGB() + "|" + (sepFg != null ? sepFg.getRGB() : 0) + "|"
                 + (disabledFg != null ? disabledFg.getRGB() : 0) + "|" + fontSz + "|" + fontScaleMultiplier
                 + "|" + FontManager.uiChoice().id + "|" + FontManager.monoChoice().id;
         Theme t = CACHE.get(key);
@@ -280,13 +311,13 @@ public final class Theme {
             if (CACHE.size() > 16) {
                 CACHE.clear();
             }
-            t = new Theme(b, f, tb, ac, sb, sepFg, disabledFg, uiFont);
+            t = new Theme(b, f, tb, sb, sepFg, disabledFg, uiFont);
             CACHE.put(key, t);
         }
         return t;
     }
 
-    private Theme(Color panelBg, Color labelFg, Color tableBg, Color accentColor, Color selBg, Color sepFg,
+    private Theme(Color panelBg, Color labelFg, Color tableBg, Color selBg, Color sepFg,
                   Color disabledFg, Font labelFont) {
         this.bg = panelBg;
         this.dark = isDark(panelBg);
@@ -303,6 +334,8 @@ public final class Theme {
         Color candMuted = disabledFg != null ? disabledFg : mix(fg, surface, dark ? 0.36 : 0.42);
         // V_16.13: 4.5:1 like every other text (WCAG AA); 3.3 was the one cause of nearly all the faint text
         this.muted = ensureContrastAll(candMuted, !dark, 4.5, surface, surfaceAlt, bg);
+
+        this.off = ensureContrastAll(mix(muted, surface, 0.32), !dark, 3.0, surface, surfaceAlt);
 
         this.selectionBg = selBg;
         Color uiSelFg = UIManager.getColor("Table.selectionForeground");
@@ -335,7 +368,7 @@ public final class Theme {
         this.pending = token(new Color(100, 116, 139));   // #64748B
         this.dup = token(new Color(147, 51, 234));        // #9333EA
         this.ghost = ghostToken();
-        this.accent = token(accentColor);
+        this.accent = info;       // V_16.15: not Burp's own accent: that is orange, and orange here means "sends to the site"
         this.orig = info;
         this.pink = token(new Color(219, 39, 119));       // #DB2777
         this.teal = token(new Color(13, 148, 136));       // #0D9488
@@ -350,6 +383,7 @@ public final class Theme {
         this.frame = dark ? new Color(148, 163, 184) : new Color(51, 65, 85);
         this.rowPickEdge = dark ? mix(info.base(), Color.WHITE, 0.25) : info.base();
         this.rowPick = mix(surface, info.base(), dark ? 0.30 : 0.15);
+        this.send = token(new Color(194, 65, 12));        // #C2410C
         this.neutral = new Token(dotNone, surfaceAlt, hover, border, this.fg, neuSolid, neuOnSolid);
 
         auditTokens.put(AuditLevel.OK, success);
@@ -409,6 +443,20 @@ public final class Theme {
 
     public int scaled(int px) {
         return Math.max(1, Math.round(px * scale));
+    }
+
+    /** The one place that says which colour a kind of work has. */
+    public Token cluster(Cluster c) {
+        return switch (c) {
+            case VIEW -> info;
+            case SEND -> send;
+            case ARRANGE -> success;
+            case PUSH -> teal;
+            case ROLE -> amber;
+            case REPLACE -> dup;
+            case DANGER -> danger;
+            case MINOR -> slate;
+        };
     }
 
     public Token level(int depth) {
@@ -515,7 +563,7 @@ public final class Theme {
             return info;
         }
         return switch (colorKey.trim().toLowerCase(Locale.ROOT)) {
-            case "accent", "orange" -> accent;
+            case "accent", "orange" -> orange;     // "Cam" in the menus: what a user painted orange stays orange
             case "warn", "warning" -> warning;
             case "amber" -> amber;
             case "purple", "dup" -> dup;

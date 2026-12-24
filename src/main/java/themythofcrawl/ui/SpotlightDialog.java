@@ -2,6 +2,7 @@ package themythofcrawl.ui;
 
 import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -13,13 +14,16 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.Supplier;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
-import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -41,6 +45,7 @@ import themythofcrawl.model.Role;
 import themythofcrawl.ui.kit.Card;
 import themythofcrawl.ui.kit.Pill;
 import themythofcrawl.ui.kit.SearchField;
+import themythofcrawl.ui.kit.EmptyState;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -50,7 +55,11 @@ import themythofcrawl.ui.theme.Theme;
 public final class SpotlightDialog extends JPanel {
     enum Kind { API, BRANCH, ROLE, COMMAND }
 
-    record Match(Kind kind, String title, String subtitle, String badge, AuditLevel audit, int rank, Runnable action) {
+    record Match(Kind kind, String title, String subtitle, String badge, AuditLevel audit, Runnable action) {
+    }
+
+    /** Something that was found; the row is only made for the ones that are shown. */
+    private record Hit(int rank, Supplier<Match> row) {
     }
 
     private static final int MAX_RESULTS = 45;
@@ -58,11 +67,15 @@ public final class SpotlightDialog extends JPanel {
     private final MainPanel ui;
     private final Engine engine;
     private final Card card = new Card(t -> t.accent, false);
-    private final SearchField search = new SearchField("Tìm API, nhánh, vai trò hoặc lệnh (vd: tự đẩy, server, cổng chặn)...", 32);
+    private final SearchField search = new SearchField("Tìm API, nhánh, vai trò hoặc lệnh (ví dụ: xuất, tự đẩy, cổng chặn)", 32);
     private final Pill shortcutPill = new Pill("Ctrl+K", t -> t.accent);
     private final DefaultListModel<Match> model = new DefaultListModel<>();
     private final JList<Match> list = new JList<>(model);
     private final JLabel countLabel = Ui.muted("0 kết quả");
+    private static final String NOTHING = "Thử ít chữ hơn, số API hoặc tên nhánh. Không cần gõ dấu.";
+    private final EmptyState nothing = new EmptyState(t -> Icons.search(t.muted, 28), "", NOTHING);
+    private String said = "";
+    private final JPanel found = new JPanel(new CardLayout());
     private Component previousFocus;
 
     SpotlightDialog(MainPanel ui) {
@@ -76,8 +89,6 @@ public final class SpotlightDialog extends JPanel {
 
         JPanel topRow = new JPanel(new BorderLayout(Theme.SPACE_2, 0));
         topRow.setOpaque(false);
-        JLabel searchIcon = new JLabel(Icons.themed(t -> Icons.search(t.accent.text(), 15)));
-        topRow.add(searchIcon, BorderLayout.WEST);
         topRow.add(search, BorderLayout.CENTER);
         topRow.add(shortcutPill, BorderLayout.EAST);
 
@@ -104,13 +115,17 @@ public final class SpotlightDialog extends JPanel {
         JPanel footer = new JPanel(new BorderLayout(Theme.SPACE_2, 0));
         footer.setOpaque(false);
         footer.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_1, 2, 0, 2));
-        footer.add(Ui.muted("Up/Down để chọn · Enter để nhảy tới · Esc để đóng"), BorderLayout.WEST);
+        footer.add(Ui.muted("Mũi tên để chọn, Enter để mở, Esc để đóng"), BorderLayout.WEST);
         footer.add(countLabel, BorderLayout.EAST);
+
+        found.setOpaque(false);
+        found.add(scroll, "list");
+        found.add(nothing, "nothing");
 
         JPanel inner = new JPanel(new BorderLayout(0, Theme.SPACE_2));
         inner.setOpaque(false);
         inner.add(topRow, BorderLayout.NORTH);
-        inner.add(scroll, BorderLayout.CENTER);
+        inner.add(found, BorderLayout.CENTER);
         inner.add(footer, BorderLayout.SOUTH);
 
         card.setPadding(Theme.SPACE_3, Theme.SPACE_3, Theme.SPACE_2, Theme.SPACE_3);
@@ -149,6 +164,7 @@ public final class SpotlightDialog extends JPanel {
         search.getActionMap().put("spotlight.go", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
+                OneEnter.taken();
                 executeSelected();
             }
         });
@@ -178,6 +194,7 @@ public final class SpotlightDialog extends JPanel {
 
     public void open() {
         previousFocus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        commands = null;        // the lists and buttons may have changed since the last time
         search.setText("");
         refreshResults("");
         setVisible(true);
@@ -225,40 +242,35 @@ public final class SpotlightDialog extends JPanel {
     }
 
     void refreshResults(String query) {
-        String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        String q = Commands.fold(query).trim().replaceAll("\\s+", " ");
         String digits = q.startsWith("#") ? q.substring(1) : (q.startsWith("g") && q.length() > 1 ? q.substring(1) : q);
         boolean numericQuery = !digits.isEmpty() && digits.chars().allMatch(Character::isDigit);
+        List<Hit> hits = new ArrayList<>();
 
-        List<Match> hits = new ArrayList<>();
-
-        // 1. APIs
+        Map<String, String> branches = new HashMap<>();
         for (ApiGroup g : engine.groups()) {
-            int rank = scoreApi(g, q, digits, numericQuery);
+            int rank = scoreApi(g, q, digits, numericQuery, branches);
             if (rank >= 0) {
-                String gidLbl = Text.groupId(g.gid());
-                String title = "#" + g.gid() + " " + g.method() + " " + g.path();
-                String excel = g.target() != null && !g.target().sttText().isBlank() ? " · Excel #" + g.target().sttText() : "";
-                String sub = g.branch() + excel + (g.origStatus() != null ? " · " + g.origStatus() : "");
-                AuditLevel lvl = Audit.display(g);
-                hits.add(new Match(Kind.API, title, sub, gidLbl, lvl, rank, () -> ui.jumpToGroup(g)));
+                hits.add(new Hit(rank, () -> {
+                    String excel = g.target() != null && !g.target().sttText().isBlank() ? " · Excel #" + g.target().sttText() : "";
+                    return new Match(Kind.API, "#" + g.gid() + " " + g.method() + " " + g.path(),
+                            g.branch() + excel + (g.origStatus() != null ? " · " + g.origStatus() : ""), Text.groupId(g.gid()), Audit.display(g),
+                            () -> ui.jumpToGroup(g));
+                }));
             }
         }
 
-        // 2. Branches
         for (Branch b : engine.branches()) {
             int rank = q.isEmpty() ? 20 : scoreText(b.name(), q);
             if (rank >= 0) {
-                int count = engine.groupsUnder(b.name()).size();
-                hits.add(new Match(Kind.BRANCH, b.name(), "Nhánh nhánh · " + count + " API",
-                        count + " API", AuditLevel.NONE, rank + 2, () -> ui.jumpToBranch(b.name())));
+                hits.add(new Hit(rank + 2, () -> new Match(Kind.BRANCH, b.name(), "Mở nhánh này trong cây", engine.groupsUnder(b.name()).size() + " API",
+                        AuditLevel.NONE, () -> ui.jumpToBranch(b.name()))));
             }
         }
 
-        // 3. Roles + API gốc profile
-        if (q.isEmpty() || "api gốc".contains(q) || "gốc".contains(q) || "original".contains(q)) {
-            hits.add(new Match(Kind.ROLE, "Tài khoản crawl (profile)", "Rule áp dụng riêng cho request gốc trước khi nhân bản",
-                    engine.originalProfile().enabled() ? "Bật" : "Tắt", AuditLevel.REDIRECT, q.isEmpty() ? 30 : 6,
-                    () -> ui.jumpToRole(-1)));
+        if (q.isEmpty() || "tai khoan crawl profile api goc original".contains(q)) {
+            hits.add(new Hit(q.isEmpty() ? 30 : 6, () -> new Match(Kind.ROLE, "Tài khoản crawl", "Luật áp riêng cho request gốc",
+                    engine.originalProfile().enabled() ? "Bật" : "Tắt", AuditLevel.REDIRECT, () -> ui.jumpToRole(-1))));
         }
         List<Role> allRoles = engine.roles().all();
         for (int i = 0; i < allRoles.size(); i++) {
@@ -266,75 +278,84 @@ public final class SpotlightDialog extends JPanel {
             int rank = scoreRole(role, q);
             if (rank >= 0) {
                 int idx = i;
-                String stateBadge = role.enabled() ? "Bật · " + role.rules().size() + " rule" : "Tắt";
-                hits.add(new Match(Kind.ROLE, role.name(), role.rulesSummary(), stateBadge,
-                        role.enabled() ? AuditLevel.OK : AuditLevel.PENDING, rank + 4, () -> ui.jumpToRole(idx)));
+                hits.add(new Hit(rank + 4, () -> new Match(Kind.ROLE, role.name(), role.rulesSummary(),
+                        role.enabled() ? "Bật · " + role.rules().size() + " luật" : "Tắt", role.enabled() ? AuditLevel.OK : AuditLevel.PENDING,
+                        () -> ui.jumpToRole(idx))));
             }
         }
 
-        // 4. V_14.10 commands (areas, old tab names, actions); listed after the data when the query is empty
+        // listed after the data when the query is empty
         for (Commands.Command c : commands()) {
             int rank = q.isEmpty() ? 40 : Commands.score(c, q);
             if (rank >= 0) {
-                hits.add(new Match(Kind.COMMAND, c.title(), c.hint(), c.keys() == null ? "" : c.keys(), AuditLevel.NONE, rank,
-                        c.run()));
+                hits.add(new Hit(rank, () -> new Match(Kind.COMMAND, c.title(), c.hint(), Commands.nz(c.keys()), AuditLevel.NONE, c.run())));
             }
         }
 
-        hits.sort((a, b) -> Integer.compare(a.rank(), b.rank()));
+        hits.sort(Comparator.comparingInt(Hit::rank));
         model.clear();
         int shown = Math.min(MAX_RESULTS, hits.size());
         for (int i = 0; i < shown; i++) {
-            model.addElement(hits.get(i));
+            model.addElement(hits.get(i).row().get());
         }
         if (shown > 0) {
             list.setSelectedIndex(0);
             list.ensureIndexIsVisible(0);
         }
+        said = "Không thấy \"" + Text.shortPath(Text.nz(query).trim(), 50) + "\"";
+        nothing.setMessage(said, NOTHING);
+        ((CardLayout) found.getLayout()).show(found, shown > 0 ? "list" : "nothing");
         countLabel.setText(hits.size() > shown ? shown + " / " + hits.size() + " kết quả" : hits.size() + " kết quả");
     }
 
-    private List<Commands.Command> commandCache;
-
-    private List<Commands.Command> commands() {
-        if (commandCache == null) {
-            commandCache = Commands.all(ui);
-        }
-        return commandCache;
+    /** What the search says instead of an empty list; "" while there is a list. */
+    String said() {
+        return model.isEmpty() ? said : "";
     }
 
-    private static int scoreApi(ApiGroup g, String q, String digits, boolean numericQuery) {
+    private List<Commands.Command> commands;
+
+    List<Commands.Command> commands() {
+        if (commands == null) {
+            commands = Commands.all(ui);
+        }
+        return commands;
+    }
+
+    private static int scoreApi(ApiGroup g, String q, String digits, boolean numericQuery, Map<String, String> branches) {
         if (q.isEmpty()) {
             return 10;
         }
-        String gidStr = String.valueOf(g.gid());
-        String grpId = Text.groupId(g.gid()).toLowerCase(Locale.ROOT);
-        if (numericQuery && gidStr.equals(digits)) {
+        String gid = String.valueOf(g.gid());
+        if (numericQuery && gid.equals(digits) || Text.groupId(g.gid()).toLowerCase(Locale.ROOT).equals(q)) {
             return 0;
         }
-        if (grpId.equals(q)) {
-            return 0;
-        }
-        if (numericQuery && gidStr.startsWith(digits)) {
+        if (numericQuery && gid.startsWith(digits)) {
             return 3;
         }
-        String path = Text.nz(g.path()).toLowerCase(Locale.ROOT);
-        String method = Text.nz(g.method()).toLowerCase(Locale.ROOT);
-        String branch = Text.nz(g.branch()).toLowerCase(Locale.ROOT);
-        String stt = g.target() != null ? Text.nz(g.target().sttText()).toLowerCase(Locale.ROOT) : "";
-        if (path.equals(q) || (!stt.isEmpty() && stt.equals(q))) {
+        String path = Commands.fold(g.path());
+        String stt = g.target() != null ? Commands.fold(g.target().sttText()) : "";
+        if (path.equals(q) || !stt.isEmpty() && stt.equals(q)) {
             return 1;
         }
         if (path.contains(q)) {
             return path.startsWith(q) ? 4 : 8;
         }
-        if ((method + " " + path).contains(q)) {
+        String line = Commands.fold(g.method()) + " " + path;
+        if (line.contains(q)) {
             return 9;
         }
-        if (branch.contains(q) || Text.nz(g.url()).toLowerCase(Locale.ROOT).contains(q) || (!stt.isEmpty() && stt.contains(q))) {
+        String branch = branches.computeIfAbsent(Text.nz(g.branch()), Commands::fold);
+        String url = Commands.fold(g.url());
+        if (branch.contains(q) || url.contains(q) || stt.contains(q)) {
             return 14;
         }
-        return -1;
+        for (String w : q.split(" ")) {
+            if (!line.contains(w) && !branch.contains(w) && !url.contains(w)) {
+                return -1;
+            }
+        }
+        return 15;
     }
 
     private static int scoreRole(Role r, String q) {
@@ -346,22 +367,16 @@ public final class SpotlightDialog extends JPanel {
             return nameScore;
         }
         for (HeaderRule hr : r.rules()) {
-            if (Text.nz(hr.name()).toLowerCase(Locale.ROOT).contains(q)
-                    || Text.nz(hr.value()).toLowerCase(Locale.ROOT).contains(q)) {
+            if (Commands.fold(hr.name()).contains(q) || Commands.fold(hr.value()).contains(q)) {
                 return 16;
             }
         }
         return -1;
     }
 
+    /** {@code q} is folded already. */
     private static int scoreText(String text, String q) {
-        if (q.isEmpty()) {
-            return 20;
-        }
-        if (text == null) {
-            return -1;
-        }
-        String low = text.toLowerCase(Locale.ROOT);
+        String low = Commands.fold(text);
         if (low.equals(q)) {
             return 2;
         }
@@ -371,7 +386,12 @@ public final class SpotlightDialog extends JPanel {
         if (low.contains(q)) {
             return 11;
         }
-        return -1;
+        for (String w : q.split(" ")) {
+            if (!low.contains(w)) {
+                return -1;
+            }
+        }
+        return 13;
     }
 
     @Override
@@ -486,6 +506,7 @@ public final class SpotlightDialog extends JPanel {
                     rightBadge.setToken(t -> t.neutral).setText(m.badge());
                 }
             }
+            rightBadge.setVisible(!m.badge().isBlank());
             title.setFont(m.kind() == Kind.API ? th.monoBoldFont : th.boldFont);
             title.setForeground(selected ? th.selectionFg : th.fg);
             title.setText(m.title());

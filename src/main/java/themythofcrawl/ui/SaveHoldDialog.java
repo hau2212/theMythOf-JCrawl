@@ -216,6 +216,9 @@ final class SaveHoldDialog {
                 }
                 ui.engine.log("Ngừng lưu: chọn \"" + ch.button() + "\". " + line, null);
                 Path now = ui.engine.savedOnDisk() ? Path.of(ui.engine.workspaceLocation()) : null;
+                if (!ui.engine.workspaceLocation().equals(before)) {
+                    ui.pushListPage.movedTo();
+                }
                 if (now != null && Files.isDirectory(now) && (!ui.engine.workspaceLocation().equals(before) || ui.engine.saveHold() == null)) {
                     ui.workspaceOpened(ui.workspaces.open(now));
                 }

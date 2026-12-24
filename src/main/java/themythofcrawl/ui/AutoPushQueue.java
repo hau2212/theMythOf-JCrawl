@@ -30,7 +30,7 @@ final class AutoPushQueue {
         this.ui = ui;
         JPanel top = new JPanel(new BorderLayout(0, 2));
         top.add(Ui.flow(FlowLayout.LEFT,
-                Ui.accent("Đẩy", t -> Icons.send(t.accent.onSolid()), t -> t.accent, () -> decide(true, false)),
+                Ui.accent("Đẩy", t -> Icons.upload(t.accent.onSolid(), 13), t -> t.accent, () -> decide(true, false)),
                 Ui.button("Bỏ", Icons::trash, () -> decide(false, false)),
                 Ui.button("Luôn đẩy API này", Icons::check, () -> decide(true, true)),
                 Ui.button("Không bao giờ đẩy API này", Icons::hide, () -> decide(false, true)),

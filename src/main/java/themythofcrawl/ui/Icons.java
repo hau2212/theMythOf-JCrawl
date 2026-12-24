@@ -18,6 +18,7 @@ import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -432,6 +433,21 @@ public final class Icons {
         });
     }
 
+    /** Of a menu line: a tick, in a box when it is a switch of its own. */
+    public static Icon tick(Color color, int size, boolean on, boolean boxed) {
+        return !boxed ? check(color, size) : grid16(on ? "tickOn" : "tickOff", color, size, (g, col) -> {
+            RoundRectangle2D box = new RoundRectangle2D.Double(1.5, 1.5, 13, 13, 3.5, 3.5);
+            if (on) {
+                wash(g, box);
+            }
+            g.draw(box);
+            if (on) {
+                g.setStroke(STROKE_BOLD);
+                g.draw(poly(false, 4.4, 8.3, 7, 10.8, 11.8, 5.4));
+            }
+        });
+    }
+
     public static Icon warn(Color color) { return warn(color, 14); }
 
     public static Icon warn(Color color, int size) {
@@ -749,6 +765,34 @@ public final class Icons {
             oval(g, 2.2, 2.2, 11.6, 11.6);
             oval(g, 5.2, 5.2, 5.6, 5.6);
             fillRect(g, 7.1, 7.1, 1.8, 1.8);
+        });
+    }
+
+    /** V_16.15: "where it lands": a ring with four ticks. */
+    public static Icon aim(Color color, int size) {
+        return grid16("aim", color, size, (g, col) -> {
+            oval(g, 5, 5, 6, 6);
+            line(g, 8, 1.5, 8, 5);
+            line(g, 8, 11, 8, 14.5);
+            line(g, 1.5, 8, 5, 8);
+            line(g, 11, 8, 14.5, 8);
+        });
+    }
+
+    /** V_16.15: open all / close all. */
+    public static Icon chevronsDown(Color color, int size) {
+        return grid16("chevsDown", color, size, (g, col) -> {
+            g.setStroke(STROKE_BOLD);
+            g.draw(poly(false, 4, 3.5, 8, 7, 12, 3.5));
+            g.draw(poly(false, 4, 9, 8, 12.5, 12, 9));
+        });
+    }
+
+    public static Icon chevronsUp(Color color, int size) {
+        return grid16("chevsUp", color, size, (g, col) -> {
+            g.setStroke(STROKE_BOLD);
+            g.draw(poly(false, 4, 7, 8, 3.5, 12, 7));
+            g.draw(poly(false, 4, 12.5, 8, 9, 12, 12.5));
         });
     }
 

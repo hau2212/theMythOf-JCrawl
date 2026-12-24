@@ -538,11 +538,33 @@ public final class BurpHistory {
         if (row != null && !row.original()) {
             x = new Exchange(x.service(), x.method(), x.path(), x.request(), x.response(), x.status(), x.length(), x.timeMs(), row.roleKey());
         }
-        List<themythofcrawl.model.CallSeen> more = more(g, l);
+        return put(g, row, x, more(g, l), l.shown != null ? "Thay bằng bản " + x.status() + " đã gửi lại" : "Thay từ Burp history #" + l.call.id);
+    }
+
+    /** V_16.15: the same with a message picked in Burp itself; when it is a row of the history, that row is what is used. */
+    public boolean use(ApiGroup g, RoleResult row, Exchange x) {
+        List<Row> all;
+        synchronized (rows) {
+            all = new ArrayList<>(rows.values());
+        }
+        Row r = all.stream().filter(o -> is(o.call, x)).min(Comparator.comparingLong(o -> Math.abs(o.call.timeMs - x.timeMs()))).orElse(null);
+        if (r != null) {
+            boolean mine = r.place.key().equals(g.bookKey()) || r.address.equals(SameApi.exact(g));
+            Line l = new Line(r.call, mine ? Kind.SAME : Kind.OTHER, Set.of(), 0, null, false);
+            Exchange there = whole(l);
+            if (there != null && java.util.Arrays.equals(Blob.bytesOf(there.request()), Blob.bytesOf(x.request()))) {
+                return use(g, row, l);
+            }
+        }
+        Exchange put = row == null || row.original() ? x : new Exchange(x.service(), x.method(), x.path(), x.request(), x.response(), x.status(), x.length(),
+                x.timeMs(), row.roleKey());
+        return put(g, row, put, List.of(), "Thay bằng bản chọn trong Burp");
+    }
+
+    private boolean put(ApiGroup g, RoleResult row, Exchange x, List<themythofcrawl.model.CallSeen> more, String from) {
         if (!more.isEmpty()) {
             same.learn(g, more, shown);
         }
-        String from = l.shown != null ? "Thay bằng bản " + x.status() + " đã gửi lại" : "Thay từ Burp history #" + l.call.id;
         if (!e.useExchange(g, row, x, from)) {
             return false;
         }

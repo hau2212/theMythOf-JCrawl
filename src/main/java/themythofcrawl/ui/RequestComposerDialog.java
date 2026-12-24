@@ -545,7 +545,7 @@ public final class RequestComposerDialog {
 
         JPanel leftActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         leftActions.setOpaque(false);
-        JButton sendBtn = Ui.solidPrimary("Gửi ngay (Ctrl+Enter)", t -> Icons.send(t.accent.onSolid()), null);
+        JButton sendBtn = Ui.solidSend("Gửi ngay (Ctrl+Enter)", t -> Icons.send(t.send.onSolid()), null);
         JButton saveOverwriteBtn = Ui.secondaryBtn("Lưu đè vào API này", t -> Icons.check(t.success.text()));
         JButton cloneApiBtn = Ui.secondaryBtn("Lưu thành API mới trong nhánh", t -> Icons.plus(t.accent.text()));
         JButton repeaterBtn = Ui.secondaryBtn("Đẩy sang Repeater", t -> Icons.repeater(t.fg));

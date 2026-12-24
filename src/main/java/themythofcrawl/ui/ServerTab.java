@@ -23,7 +23,6 @@ import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeModel;
 
 import themythofcrawl.core.Text;
-import themythofcrawl.excel.Xlsx;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.server.Reconcile;
 import themythofcrawl.server.RoundStore;
@@ -626,7 +625,7 @@ final class ServerTab {
         ProjectDialogs.background(ui, "Đang xuất Excel round " + cfg.round() + "...", () -> {
             byte[] x = RoundWorkbook.build(cfg, items, result, changes, ui.engine);
             String day = java.time.LocalDate.now().toString();
-            Path dir = inProject ? ui.project.store().folder("bao-cao", "server") : Path.of(ui.engine.workspaceLocation());
+            Path dir = inProject ? ui.project.store().folder("bao-cao", "server") : ui.outDir();
             Files.createDirectories(dir);
             Path f = dir.resolve("Round_" + cfg.round() + "_" + day + ".xlsx");
             Files.write(f, x);

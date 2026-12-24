@@ -3,6 +3,7 @@ package themythofcrawl.ui;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
@@ -30,11 +31,12 @@ final class PushPage {
     PushPage(MainPanel ui) {
         this.ui = ui;
         queueTitle.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_1, Theme.SPACE_2, 0, Theme.SPACE_2));
-        listTitle.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_1, Theme.SPACE_2, 0, Theme.SPACE_2));
         queueBox.add(queueTitle, BorderLayout.NORTH);
         queueBox.add(ui.autoPushQueue.panel, BorderLayout.CENTER);
         queueBox.setMinimumSize(new Dimension(200, 120));
-        listBox.add(listTitle, BorderLayout.NORTH);
+        JPanel about = Ui.flow(FlowLayout.LEFT, listTitle, ui.pushListPage.status);
+        about.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_1, Theme.SPACE_1, 0, Theme.SPACE_2));
+        listBox.add(about, BorderLayout.NORTH);
         listBox.add(ui.pushListPage.panel, BorderLayout.CENTER);
         ui.autoPush.addListener(this::sync);
         ui.pushList.addListener(() -> javax.swing.SwingUtilities.invokeLater(this::sync));
@@ -46,7 +48,7 @@ final class PushPage {
         return queueShown;
     }
 
-    /** Count shown next to the page name: requests in the push list plus requests Tự đẩy is asking about. */
+    /** Count shown next to the page name: requests ticked in the push list plus requests Tự đẩy is asking about. */
     int count() {
         return ui.pushListPage.count() + ui.autoPushQueue.count();
     }
@@ -68,9 +70,7 @@ final class PushPage {
                 + (on ? "" : ": Tự đẩy đang tắt"));
         queueTitle.setFont(th.smallBoldFont);
         queueTitle.setForeground(th.fg);
-        int n = ui.pushListPage.count();
-        listTitle.setText("Danh sách đẩy" + (n > 0 ? " (" + n + ")" : "")
-                + ": request đã xảy ra, gom từ Burp history (chuột phải > JCrawl: Thêm vào Danh sách đẩy)");
+        listTitle.setText(ui.pushListPage.title());
         listTitle.setFont(th.smallBoldFont);
         listTitle.setForeground(th.fg);
         if (show == queueShown && panel.getComponentCount() > 0) {
