@@ -1229,7 +1229,30 @@ public final class ProjectData {
             }
         }
         built.localCells.addAll(lc.values());
+        built.sign = built.signed();
         return built;
+    }
+
+    private long sign;
+
+    /** V_16.19: the project is read again and again; two readings with the same sign say the same. */
+    public long sign() {
+        return sign;
+    }
+
+    private long signed() {
+        long h = java.util.Objects.hash(cfg.name, accounts, hasList);
+        for (Row r : rows) {
+            h = 31 * h + java.util.Objects.hash(r.id, r.stt, r.found, r.method, r.path, r.host, r.hosts, r.branch, r.places, r.source, r.excluded, r.note, r.name, r.who, r.bac, r.look);
+            for (Map.Entry<String, Cell> e : r.cells.entrySet()) {
+                Cell c = e.getValue();
+                h = 31 * h + java.util.Objects.hash(e.getKey(), c.status, c.http, c.apis, c.manual, c.manualVia, c.note, c.by, c.at, c.doingBy, c.conflict, c.byMember, c.httpBy, c.tags, c.bugs, c.roles);
+            }
+        }
+        for (QaRef q : allQa()) {
+            h = 31 * h + java.util.Objects.hash(q.rowId(), q.letter(), q.member(), q.item());
+        }
+        return 31 * h + conflicts.size();
     }
 
     /** The line of the API a question was asked about. */

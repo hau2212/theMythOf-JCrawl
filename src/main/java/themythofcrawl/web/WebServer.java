@@ -27,9 +27,12 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class WebServer {
     /** URL path -> classpath resource. Nothing else is served. */
+    private static final int REST = 64 << 20;
+
     static final Map<String, String> FILES = Map.ofEntries(
             Map.entry("/", "/web/index.html"), Map.entry("/index.html", "/web/index.html"),
             Map.entry("/app.css", "/web/app.css"), Map.entry("/app.js", "/web/app.js"),
+            Map.entry("/bang", "/web/sheet.html"), Map.entry("/sheet.css", "/web/sheet.css"), Map.entry("/sheet.js", "/web/sheet.js"),
             Map.entry("/favicon.svg", "/web/favicon.svg"),
             Map.entry("/fonts/be-400.ttf", "/fonts/BeVietnamPro-Regular.ttf"),
             Map.entry("/fonts/be-500.ttf", "/fonts/BeVietnamPro-Medium.ttf"),
@@ -70,7 +73,7 @@ public final class WebServer {
         }
         HttpServer s = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 16);
         AtomicInteger n = new AtomicInteger();
-        ThreadPoolExecutor p = new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(64), r -> {
+        ThreadPoolExecutor p = new ThreadPoolExecutor(4, 4, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(64), r -> {
             Thread t = new Thread(r, "JCrawl-web-" + n.incrementAndGet());
             t.setDaemon(true);
             return t;
@@ -136,7 +139,8 @@ public final class WebServer {
             if ("GET".equals(method) && "/".equals(path) && k != null) {
                 if (WebGuard.same(k, secret)) {
                     ex.getResponseHeaders().add("Set-Cookie", WebGuard.setCookie(myPort, secret));
-                    ex.getResponseHeaders().set("Location", "/");
+                    String design = WebGuard.param(query, "bang");
+                    ex.getResponseHeaders().set("Location", design != null && design.matches("[A-Za-z0-9_-]{1,80}") ? "/bang#" + design : "/");
                     ex.sendResponseHeaders(303, -1);
                 } else {
                     text(ex, 401, "Khóa không đúng. Mở lại bản web từ Burp (WCrawl > Mở bản web).");
@@ -188,6 +192,8 @@ public final class WebServer {
                 Object v = model.read(what, q);
                 if (v == null) {
                     json(ex, 404, Map.of("error", "Không có"));
+                } else if (v instanceof WebModel.WebFile f) {
+                    file(ex, f);
                 } else {
                     json(ex, 200, v);
                 }
@@ -202,8 +208,13 @@ public final class WebServer {
                 json(ex, 403, Map.of("error", "Thiếu header của WCrawl hoặc sai nguồn"));
                 return;
             }
-            byte[] body = ex.getRequestBody().readNBytes(WebGuard.MAX_BODY + 1);
-            if (body.length > WebGuard.MAX_BODY) {
+            int most = model.most(what);
+            byte[] body = ex.getRequestBody().readNBytes(most + 1);
+            if (body.length > most) {
+                // the rest is read away first (not kept): a connection that is cut would look as if Burp were gone
+                byte[] away = new byte[1 << 16];
+                for (int n = 0, r; n < REST && (r = ex.getRequestBody().read(away)) >= 0; n += r) {
+                }
                 json(ex, 413, Map.of("error", "Dữ liệu quá lớn"));
                 return;
             }
@@ -249,6 +260,24 @@ public final class WebServer {
             return "font/ttf";
         }
         return "text/javascript; charset=utf-8";
+    }
+
+    private static void file(HttpExchange ex, WebModel.WebFile f) throws IOException {
+        if (!f.name().isEmpty()) {
+            ex.getResponseHeaders().set("Content-Disposition", "attachment; filename*=UTF-8''" + java.net.URLEncoder.encode(f.name(), StandardCharsets.UTF_8).replace("+", "%20"));
+        }
+        if (f.body() != null) {
+            send(ex, 200, f.type(), f.body());
+            return;
+        }
+        byte[] b;
+        try {
+            b = java.nio.file.Files.readAllBytes(f.file());          // before the answer begins: a file that is gone is said so
+        } catch (IOException e) {
+            json(ex, 404, Map.of("error", "File này không còn ở chỗ cũ"));
+            return;
+        }
+        send(ex, 200, f.type(), b);
     }
 
     private static void json(HttpExchange ex, int code, Object v) throws IOException {

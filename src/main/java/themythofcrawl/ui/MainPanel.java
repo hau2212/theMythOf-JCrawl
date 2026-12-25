@@ -744,6 +744,7 @@ public final class MainPanel {
         watching = false;
         carry.stop();
         engine.setScopeAsk(null);
+        web.sheets.stop();
         web.stop();
         project.shutdown();
         autoPush.close();

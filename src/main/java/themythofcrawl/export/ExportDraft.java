@@ -103,6 +103,11 @@ public final class ExportDraft {
         start = now;
     }
 
+    /** Nobody listens there any more. */
+    public void forget(Runnable listener) {
+        listeners.remove(listener);
+    }
+
     private void tell() {
         List.copyOf(listeners).forEach(Runnable::run);
     }
@@ -110,26 +115,22 @@ public final class ExportDraft {
     // ------------------------------------------------------------------ steps of more than one part
     /** A column of the user's own, right behind {@code after} (null = at the end). */
     public String addColumn(String sheet, String vi, String en, String text, boolean open, String after) {
+        return addColumn(sheet, vi, en, text, open, after, "");
+    }
+
+    /** @param before "" = where {@code after} says */
+    public String addColumn(String sheet, String vi, String en, String text, boolean open, String after, String before) {
         String id = Columns.OWN + next(now.spec.sheets().stream().flatMap(s -> s.cols().stream()).map(ExportSpec.Col::id).filter(c -> c.startsWith(Columns.OWN)).map(c -> c.substring(2)).toList());
-        look(sp -> sp.sheet(sheet, s -> {
-            List<ExportSpec.Col> l = new ArrayList<>(s.cols());
-            int at = after == null ? -1 : l.stream().map(ExportSpec.Col::id).toList().indexOf(after);
-            l.add(at < 0 ? l.size() : at + 1, new ExportSpec.Col(id, vi, en, 0, true, false, text, open));
-            return s.cols(l);
-        }));
+        look(sp -> {
+            ExportSpec x = sp.sheet(sheet, s -> s.plus(new ExportSpec.Col(id, vi, en, 0, true, false, text, open), after));
+            return before.isEmpty() ? x : x.move(sheet, id, before);
+        });
         return id;
     }
 
     /** What was typed into it goes too. */
     public void removeColumn(String sheet, String id) {
-        ExportSpec sp = now.spec.sheet(sheet, s -> s.cols(s.cols().stream().filter(c -> !c.id().equals(id)).toList()));
-        ExportEdits e = now.edits;
-        for (String k : now.edits.cells().keySet()) {
-            if (k.endsWith("\t" + id)) {
-                e = e.without(k.substring(0, k.indexOf('\t')), id);
-            }
-        }
-        set(new State(sp, e));
+        set(new State(now.spec.sheet(sheet, s -> s.minus(id)), now.edits.withoutColumn(id)));
     }
 
     public String addRow(String sheet) {

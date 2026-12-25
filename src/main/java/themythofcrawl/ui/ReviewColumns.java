@@ -186,6 +186,19 @@ final class ReviewColumns {
         shown = now;
         String was = picked() == null ? null : picked().col();
         Point top = pane.getViewport().getViewPosition();
+        List<Object> l = lines(sp, s);
+        model.clear();
+        model.addAll(l);
+        for (int i = 0; i < l.size() && was != null; i++) {
+            if (l.get(i) instanceof Line k && k.col().equals(was)) {
+                list.setSelectedIndex(i);
+            }
+        }
+        SwingUtilities.invokeLater(() -> pane.getViewport().setViewPosition(new Point(0, Math.min(top.y, Math.max(0, list.getHeight() - pane.getViewport().getHeight())))));
+    }
+
+    /** A {@link Group} and its {@link Line}s, one after another; {@code s} null = nothing. */
+    static List<Object> lines(ExportSpec sp, ExportSpec.Sheet s) {
         List<Object> l = new ArrayList<>();
         if (s != null) {
             for (Stand k : new Stand[] {Stand.IN, Stand.NEW, Stand.OUT, Stand.INTERNAL}) {
@@ -207,14 +220,7 @@ final class ReviewColumns {
                 }
             }
         }
-        model.clear();
-        model.addAll(l);
-        for (int i = 0; i < l.size() && was != null; i++) {
-            if (l.get(i) instanceof Line k && k.col().equals(was)) {
-                list.setSelectedIndex(i);
-            }
-        }
-        SwingUtilities.invokeLater(() -> pane.getViewport().setViewPosition(new Point(0, Math.min(top.y, Math.max(0, list.getHeight() - pane.getViewport().getHeight())))));
+        return l;
     }
 
     private static String hint(ExportSpec sp, ExportSpec.Col c, Stand k) {

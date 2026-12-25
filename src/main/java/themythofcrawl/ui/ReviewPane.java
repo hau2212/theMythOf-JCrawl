@@ -20,6 +20,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 
+import themythofcrawl.excel.Xlsx;
 import themythofcrawl.export.ExportDraft;
 import themythofcrawl.export.ExportEdits;
 import themythofcrawl.export.ExportOut;
@@ -341,8 +342,12 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
         last.want(newer, yes);
     }
 
-    /** The first thing that stops the file. */
     String why() {
+        return why(desk);
+    }
+
+    /** The first thing that stops the file. */
+    static String why(ExportDesk desk) {
         ExportRunner.Made m = desk.made();
         if (!desk.wrong().isEmpty()) {
             return desk.wrong();
@@ -355,16 +360,21 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
     }
 
     private void strips(ExportSpec.Sheet s) {
+        strip.show(strips(ui, files, desk, s, this::stale));
+    }
+
+    /** @param stale0 goes to a cell the project changed after the user did */
+    static List<Notes.Note> strips(MainPanel ui, ExportFiles files, ExportDesk desk, ExportSpec.Sheet s, Runnable stale0) {
         ExportRunner.Made m = desk.made();
         List<Notes.Note> l = new ArrayList<>(notes(ui, files, desk));
         for (ExportRunner.Problem p : m == null ? List.<ExportRunner.Problem>of() : m.problems()) {
-            boolean stale = p.stops() && !m.stale().isEmpty() && p.text().contains("chữ gốc");
-            l.add(new Notes.Note(p.text() + ".", p.stops() ? Notes.WRONG : Notes.CARE, stale ? "Xem ô đó" : "", this::stale));
+            boolean stale = !m.stale().isEmpty() && p.text().contains("chữ gốc");
+            l.add(new Notes.Note(p.text() + ".", p.stops() ? Notes.WRONG : Notes.CARE, stale ? "Xem ô đó" : "", stale0));
         }
         if (desk.tab() != null && s == null || s != null && Columns.of(s.type()).isEmpty()) {
             l.add(new Notes.Note("Sheet này JCrawl dựng từ các sheet kia, muốn đổi thì sửa ở sheet có dòng đó.", Notes.PLAIN, "", null));
         }
-        strip.show(l);
+        return l;
     }
 
     /** What is to be said about the file as a whole. */
@@ -505,6 +515,11 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
     static final int[] SIZES = {220, 320, 480, 800};
     static final String[] SIZE_NAMES = {"Ảnh nhỏ", "Ảnh vừa", "Ảnh lớn", "Ảnh rất lớn"};
 
+    /** Name and most pixels across, for the page in the browser. */
+    static List<Object> sizes() {
+        return java.util.stream.IntStream.range(0, SIZES.length).<Object>mapToObj(i -> List.of(SIZE_NAMES[i], SIZES[i])).toList();
+    }
+
     private JPopupMenu pictureMenu() {
         return pictureMenu(ui, desk.draft);
     }
@@ -587,12 +602,22 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
         if (c.width() > 0) {
             m.item("Về độ rộng có sẵn", Icons::undo, () -> desk.draft.look(x -> x.sheet(sheet, k -> k.col(k.col(col).width(0)))));
         }
+        if (stand == ExportSpec.Stand.IN) {
+            boolean last = frozen(sp, s, col);
+            m.check("Cố định tới cột này", last, on -> desk.draft.look(x -> x.sheet(sheet, k -> k.frozen(on ? col : null))));
+        }
         m.item("Thêm cột sau cột này...", Icons::plus, () -> ReviewParts.column(ui, host.frame(), desk, sheet, null, col));
         if (c.added()) {
             m.cluster(Theme.Cluster.DANGER);
             m.item("Xóa cột này", Icons::trash, () -> desk.draft.removeColumn(sheet, col));
         }
         return m.menu();
+    }
+
+    /** The last one of those that stay at the left when the file is scrolled. */
+    static boolean frozen(ExportSpec sp, ExportSpec.Sheet s, String col) {
+        List<ExportSpec.Col> l = sp.shown(s).stream().filter(c -> s.cols().indexOf(c) < s.frozen()).toList();
+        return !l.isEmpty() && l.get(l.size() - 1).id().equals(col);
     }
 
     // ------------------------------------------------------------------ a cell
@@ -627,6 +652,10 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
             long mine = cells.stream().filter(c -> e.cell(c.row(), c.col()) != null).count();
             if (mine > 0) {
                 m.item(mine > 1 ? "Về chữ gốc, " + mine + " ô" : "Về chữ gốc", Icons::undo, table::original);
+            }
+            List<String> dyed = table.dyed();
+            if (!dyed.isEmpty()) {
+                m.item(dyed.size() > 1 ? "Bỏ màu và chữ đậm, " + dyed.size() + " ô" : "Bỏ màu và chữ đậm", Icons::clean, () -> desk.draft.edit(x -> x.look(dyed, l -> Xlsx.Look.NONE)));
             }
             List<ExportRunner.Stale> old = desk.made() == null ? List.of() : desk.made().stale().stream().filter(x -> cells.contains(new ReviewTable.Spot(x.row(), x.col()))).toList();
             if (!old.isEmpty()) {

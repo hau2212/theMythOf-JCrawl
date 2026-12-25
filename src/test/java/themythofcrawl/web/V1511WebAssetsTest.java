@@ -32,7 +32,7 @@ class V1511WebAssetsTest {
     @Test
     void nothingIsLoadedFromTheInternet() throws Exception {
         Pattern url = Pattern.compile("https?://(?!www\\.w3\\.org/2000/svg)");
-        for (String p : new String[] {"/web/index.html", "/web/app.css", "/web/app.js", "/web/favicon.svg"}) {
+        for (String p : new String[] {"/web/index.html", "/web/app.css", "/web/app.js", "/web/favicon.svg", "/web/sheet.html", "/web/sheet.css", "/web/sheet.js"}) {
             String s = res(p).replace("xmlns=\"http://www.w3.org/2000/svg\"", "");
             assertFalse(url.matcher(s).find(), p + " must not reference an outside URL");
         }
@@ -40,22 +40,26 @@ class V1511WebAssetsTest {
 
     @Test
     void noInlineScriptStyleOrHandlersInThePage() throws Exception {
-        String html = res("/web/index.html");
-        assertFalse(html.contains(" style="), "inline style is blocked by the CSP");
-        assertFalse(Pattern.compile("<script(?![^>]*\\bsrc=)").matcher(html).find(), "inline script is blocked by the CSP");
-        assertFalse(Pattern.compile("\\son[a-z]+=").matcher(html).find(), "inline event handlers are blocked by the CSP");
+        for (String p : new String[] {"/web/index.html", "/web/sheet.html"}) {
+            String html = res(p);
+            assertFalse(html.contains(" style="), "inline style is blocked by the CSP");
+            assertFalse(Pattern.compile("<script(?![^>]*\\bsrc=)").matcher(html).find(), "inline script is blocked by the CSP");
+            assertFalse(Pattern.compile("\\son[a-z]+=").matcher(html).find(), "inline event handlers are blocked by the CSP");
+        }
     }
 
     @Test
     void scriptNeverWritesHtmlFromStrings() throws Exception {
-        String js = res("/web/app.js");
-        assertFalse(js.contains(".innerHTML"), "data from the tested site must go through textContent");
-        assertFalse(js.contains(".outerHTML"));
-        assertFalse(js.contains("insertAdjacentHTML"));
-        assertFalse(js.contains("document.write"));
-        assertFalse(Pattern.compile("\\beval\\(|new Function\\(").matcher(js).find());
-        assertFalse(js.contains("setAttribute('style'"), "style attributes are blocked by the CSP");
-        assertTrue(js.contains("'X-WCrawl': '1'"), "every POST carries the WCrawl header");
+        for (String p : new String[] {"/web/app.js", "/web/sheet.js"}) {
+            String js = res(p);
+            assertFalse(js.contains(".innerHTML"), "data from the tested site must go through textContent");
+            assertFalse(js.contains(".outerHTML"));
+            assertFalse(js.contains("insertAdjacentHTML"));
+            assertFalse(js.contains("document.write"));
+            assertFalse(Pattern.compile("\\beval\\(|new Function\\(").matcher(js).find());
+            assertFalse(js.contains("setAttribute('style'"), "style attributes are blocked by the CSP");
+            assertTrue(js.contains("'X-WCrawl': '1'"), "every POST carries the WCrawl header");
+        }
     }
 
     @Test

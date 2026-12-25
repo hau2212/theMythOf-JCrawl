@@ -133,14 +133,19 @@ public final class ProjectWorkbook {
      */
     public record Table(String name, SheetDef.Type type, List<String> header, List<List<Object>> rows, int[] widths,
                         Set<Integer> hidden, List<Xlsx.Picture> pictures, Xlsx.Chart chart, boolean headerRow,
-                        Map<Integer, Integer> heights, Map<Integer, String> editable, List<String> cols, boolean locked, List<Xlsx.Choice> choices) {
+                        Map<Integer, Integer> heights, Map<Integer, String> editable, List<String> cols, boolean locked, List<Xlsx.Choice> choices, int frozen) {
+        public Table(String name, SheetDef.Type type, List<String> header, List<List<Object>> rows, int[] widths, Set<Integer> hidden, List<Xlsx.Picture> pictures,
+                     Xlsx.Chart chart, boolean headerRow, Map<Integer, Integer> heights, Map<Integer, String> editable, List<String> cols, boolean locked, List<Xlsx.Choice> choices) {
+            this(name, type, header, rows, widths, hidden, pictures, chart, headerRow, heights, editable, cols, locked, choices, 0);
+        }
+
         public Table(String name, SheetDef.Type type, List<String> header, List<List<Object>> rows, int[] widths, Set<Integer> hidden, List<Xlsx.Picture> pictures,
                      Xlsx.Chart chart, boolean headerRow, Map<Integer, Integer> heights, Map<Integer, String> editable, List<String> cols) {
             this(name, type, header, rows, widths, hidden, pictures, chart, headerRow, heights, editable, cols, false, List.of());
         }
 
         public Xlsx.OutSheet out() {
-            return new Xlsx.OutSheet(name, header, rows, widths, new Xlsx.Layout(headerRow, hidden, heights, chart, locked, choices));
+            return new Xlsx.OutSheet(name, header, rows, widths, new Xlsx.Layout(headerRow, hidden, heights, chart, locked, choices, frozen));
         }
 
         /** The code of the API or the question a row is about, "" = it is none. */
@@ -516,7 +521,7 @@ public final class ProjectWorkbook {
             case Columns.ROLES -> 40;
             case Columns.NOTE -> 36;
             case Columns.TESTER -> 14;
-            case Columns.TESTED_AT -> 17;
+            case Columns.TESTED_AT -> 20;
             case Columns.SOURCE -> 20;
             default -> 14;
         };

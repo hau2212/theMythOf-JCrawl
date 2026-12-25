@@ -24,7 +24,6 @@ import themythofcrawl.export.ExportOut;
 import themythofcrawl.export.ExportRunner;
 import themythofcrawl.export.ExportSpec;
 import themythofcrawl.export.Labels;
-import themythofcrawl.project.Columns;
 import themythofcrawl.project.ProjectData;
 import themythofcrawl.project.ProjectStore;
 import themythofcrawl.project.ProjectSync;
@@ -44,7 +43,7 @@ import themythofcrawl.ui.theme.Theme;
 final class ExportForm implements ExportFiles.Asks {
     private static final String TO = "tmoc.export.to.";
     /** A question nobody has: "none of them", where an empty list means all. */
-    private static final List<String> NOBODY = List.of("-");
+    static final List<String> NOBODY = List.of("-");
 
     final JPanel panel = new JPanel(new BorderLayout());
     final ExportDesk desk;
@@ -182,20 +181,15 @@ final class ExportForm implements ExportFiles.Asks {
         opening = true;
         try {
             target = kept(id);
-            if (other) {
-                first(now.spec());
-            }
             desk.draft.open(now);
+            if (other) {
+                desk.showFirst();
+            }
         } finally {
             opening = false;
         }
         name();
         refresh();
-    }
-
-    /** The sheet with rows is what the user wants to see, not the one with words of ours. */
-    private void first(ExportSpec s) {
-        s.sheets().stream().filter(x -> x.on() && !Columns.of(x.type()).isEmpty()).findFirst().or(() -> s.sheets().stream().findFirst()).ifPresent(x -> desk.show(x.id()));
     }
 
     private void store() {

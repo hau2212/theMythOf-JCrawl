@@ -30,10 +30,16 @@ public record ExportSpec(String id, String name, Reader reader, String lang, Pro
 
     /**
      * @param vi   its name in a Vietnamese file, "" = the usual one
-     * @param cols all columns the user has seen for it: one that is missing here came with a later version and waits to be looked at
+     * @param cols   all columns the user has seen for it: one that is missing here came with a later version and waits to be looked at
+     * @param frozen V_16.19: so many of {@code cols}, those that are not shown among them, stay at the left
      */
-    public record Sheet(String id, SheetDef.Type type, String vi, String en, String account, String filter, boolean on, List<Col> cols) {
+    public record Sheet(String id, SheetDef.Type type, String vi, String en, String account, String filter, boolean on, List<Col> cols, int frozen) {
+        public Sheet(String id, SheetDef.Type type, String vi, String en, String account, String filter, boolean on, List<Col> cols) {
+            this(id, type, vi, en, account, filter, on, cols, 0);
+        }
+
         public Sheet {
+            frozen = Math.clamp(frozen, 0, cols.size());
             vi = Text.nz(vi).strip();
             en = Text.nz(en).strip();
             account = Text.nz(account);
@@ -54,15 +60,37 @@ public record ExportSpec(String id, String name, Reader reader, String lang, Pro
         }
 
         public Sheet on(boolean yes) {
-            return new Sheet(id, type, vi, en, account, filter, yes, cols);
+            return new Sheet(id, type, vi, en, account, filter, yes, cols, frozen);
         }
 
         public Sheet named(String v, String e) {
-            return new Sheet(id, type, v, e, account, filter, on, cols);
+            return new Sheet(id, type, v, e, account, filter, on, cols, frozen);
         }
 
         public Sheet cols(List<Col> c) {
-            return new Sheet(id, type, vi, en, account, filter, on, c);
+            return new Sheet(id, type, vi, en, account, filter, on, c, frozen);
+        }
+
+        /** @param upTo the last column that stays at the left, null = none does */
+        public Sheet frozen(String upTo) {
+            return new Sheet(id, type, vi, en, account, filter, on, cols, 1 + cols.stream().map(Col::id).toList().indexOf(upTo));
+        }
+
+        private Sheet frozen(int n) {
+            return new Sheet(id, type, vi, en, account, filter, on, cols, n);
+        }
+
+        /** One more column behind {@code after}, null = at the end. */
+        public Sheet plus(Col c, String after) {
+            List<Col> l = new ArrayList<>(cols);
+            int at = after == null ? -1 : l.stream().map(Col::id).toList().indexOf(after);
+            l.add(at < 0 ? l.size() : at + 1, c);
+            return cols(l).frozen(at >= 0 && at + 1 < frozen ? frozen + 1 : frozen);
+        }
+
+        public Sheet minus(String colId) {
+            int at = cols.stream().map(Col::id).toList().indexOf(colId);
+            return at < 0 ? this : cols(cols.stream().filter(c -> !c.id().equals(colId)).toList()).frozen(at < frozen ? frozen - 1 : frozen);
         }
 
         /** The same column, changed; one that was not here yet goes to the end. */
@@ -429,6 +457,9 @@ public record ExportSpec(String id, String name, Reader reader, String lang, Pro
                 cs.add(y);
             }
             x.put("cols", cs);
+            if (s.frozen() > 0) {
+                x.put("frozen", s.frozen());
+            }
             ss.add(x);
         }
         m.put("sheets", ss);
@@ -469,7 +500,8 @@ public record ExportSpec(String id, String name, Reader reader, String lang, Pro
                     }
                 }
             }
-            sheets.add(new Sheet(Json.str(x, "id", ""), t, Json.str(x, "vi", ""), Json.str(x, "en", ""), Json.str(x, "account", ""), Json.str(x, "filter", ""), Json.bool(x, "on", true), cols));
+            sheets.add(new Sheet(Json.str(x, "id", ""), t, Json.str(x, "vi", ""), Json.str(x, "en", ""), Json.str(x, "account", ""), Json.str(x, "filter", ""), Json.bool(x, "on", true), cols,
+                    (int) Json.num(x, "frozen", 0)));
         }
         List<String> letters = new ArrayList<>();
         Json.list(m, "letters").forEach(l -> letters.add(String.valueOf(l)));

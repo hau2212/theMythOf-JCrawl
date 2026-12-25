@@ -67,6 +67,10 @@ final class ExportFiles {
         listeners.add(r);
     }
 
+    void forget(Runnable r) {
+        listeners.remove(r);
+    }
+
     private void tell() {
         List.copyOf(listeners).forEach(Runnable::run);
     }
@@ -314,7 +318,45 @@ final class ExportFiles {
         return only.isEmpty() ? x : x.only(only);
     }
 
+    /**
+     * @param seen  the numbers of the project when it was read, null = there were none yet
+     * @param wrong why it could not be read, "" = it could
+     */
+    record Read(ProjectData d, ExportRunner.Extra x, ProjectData seen, String wrong) {
+        /** The project says something else by now. It is read again all the time, mostly with nothing new in it. */
+        boolean old(ProjectData now) {
+            return now != null && seen != null && now != seen && now.sign() != seen.sign() && (d == null || now.sign() != d.sign());
+        }
+    }
+
+    /** Reads the project as it is at this moment, in the background. */
+    void data(List<String> only, java.util.function.Consumer<Read> then) {
+        ProjectService ps = ui.project;
+        ProjectStore from = ps.store();
+        ProjectSync sync = ps.sync();
+        ProjectData seen = ps.seen();
+        ui.background("export-read", () -> {
+            try {
+                ProjectData d = ps.buildNow();
+                return d == null ? new Read(null, null, seen, "Workspace này chưa lưu trên đĩa.") : new Read(d, extra(from, sync, only), seen, "");
+            } catch (RuntimeException | OutOfMemoryError e) {
+                return new Read(null, null, seen, DialogFrame.message(e));
+            }
+        }, then);
+    }
+
     // ------------------------------------------------------------------ the file
+    /** Not for the EDT; a text = why there is no file. */
+    static Object tryWrite(ProjectService ps, ProjectStore store, ExportDraft.State s, ProjectData d, ExportRunner.Extra x, Target to) {
+        try {
+            return write(ps, store, s, d, x, to);
+        } catch (ExportOut.Refused e) {
+            return e.getMessage();
+        } catch (RuntimeException | OutOfMemoryError e) {
+            return "Không tạo được file: " + DialogFrame.message(e);
+        }
+    }
+
     /** Not for the EDT. */
     static Done write(ProjectService ps, ProjectStore store, ExportDraft.State s, ProjectData d, ExportRunner.Extra x, Target to) {
         ExportSpec sp = s.spec();
@@ -329,6 +371,7 @@ final class ExportFiles {
         ExportSpec sp = s.spec();
         ExportEdits e = sp.client() && ExportOut.asksOnly(sp) ? s.edits().nextRound() : s.edits();
         keep(new ExportDraft.State(sp, e), true);
+        ui.web.sheets.made(sp.id(), r);
         Path f = r.out.file();
         if (sp.client()) {
             ui.clientPage.made(r.out.round().dir().getFileName().toString());

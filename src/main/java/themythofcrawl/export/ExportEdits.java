@@ -10,6 +10,7 @@ import java.util.Set;
 
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
+import themythofcrawl.excel.Xlsx;
 
 /**
  * V_16.18: what the user changed by hand in one file: words of a cell, rows left out, rows added, their order, pictures left out. The project
@@ -20,11 +21,14 @@ import themythofcrawl.core.Text;
  * @param order   sheet to the codes of its rows; a row that is not named stays behind the one it stood behind
  * @param hidden  "code of the question/name of the picture"
  * @param allowed what looked like a secret and was looked at (see {@link SecretScan})
+ * @param looks   V_16.19: colour, bold and wrapping the user gave a cell, by {@link #at}; the same in a file of either language
  */
 public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row> added, Map<String, List<String>> order, Set<String> hidden, Map<String, String> captions,
-                          Set<String> allowed) {
-    public static final ExportEdits NONE = new ExportEdits(Map.of(), Set.of(), List.of(), Map.of(), Set.of(), Map.of(), Set.of());
+                          Set<String> allowed, Map<String, Xlsx.Look> looks) {
+    public static final ExportEdits NONE = new ExportEdits(Map.of(), Set.of(), List.of(), Map.of(), Set.of(), Map.of(), Set.of(), Map.of());
     /** Rows typed into one file; an answer to one of them belongs to no question of the project. */
+    /** So many signs fit into a cell of Excel. */
+    public static final int LONGEST = 32_767;
     public static final String ADDED = "them-";
 
     /** @param was what the project said when it was changed */
@@ -42,10 +46,21 @@ public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row
         hidden = Set.copyOf(hidden);
         captions = Map.copyOf(captions);
         allowed = Set.copyOf(allowed);
+        looks = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(looks));
     }
 
     public static String at(String row, String col) {
         return row + "\t" + col;
+    }
+
+    private static String row(String at) {
+        return at.substring(0, Math.max(0, at.indexOf('\t')));
+    }
+
+    private static <V> Map<String, V> of(Map<String, V> all, java.util.function.Predicate<String> stays) {
+        Map<String, V> m = new LinkedHashMap<>(all);
+        m.keySet().removeIf(stays.negate());
+        return m;
     }
 
     public boolean none() {
@@ -54,6 +69,14 @@ public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row
 
     public Cell cell(String row, String col) {
         return cells.get(at(row, col));
+    }
+
+    /** The rows with a cell that was changed. */
+    public Set<String> touched() {
+        Set<String> s = new java.util.HashSet<>();
+        cells.keySet().forEach(k -> s.add(row(k)));
+        looks.keySet().forEach(k -> s.add(row(k)));
+        return s;
     }
 
     public Set<String> addedIds() {
@@ -69,6 +92,29 @@ public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row
     }
 
     public record Change(String row, String col, String was, String now) {
+        public Change {
+            now = now == null || now.equals(was) ? now : fits(now);
+        }
+    }
+
+    /** What a cell of Excel holds of it: pasted words can have signs in them no file can have, and no cell has more than {@link #LONGEST}. */
+    public static String fits(String s) {
+        StringBuilder b = new StringBuilder(Math.min(s.length(), LONGEST));
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            boolean pair = Character.isHighSurrogate(c) && i + 1 < s.length() && Character.isLowSurrogate(s.charAt(i + 1));
+            if (b.length() + (pair ? 2 : 1) > LONGEST) {
+                break;
+            }
+            if (pair) {
+                b.append(c).append(s.charAt(++i));
+            } else if (c == '\r') {
+                b.append(i + 1 < s.length() && s.charAt(i + 1) == '\n' ? "" : "\n");
+            } else if ((c >= 0x20 || c == '\t' || c == '\n') && !Character.isSurrogate(c) && c != 0xFFFE && c != 0xFFFF) {
+                b.append(c);
+            }
+        }
+        return b.toString();
     }
 
     /** Many cells in one go. */
@@ -81,50 +127,67 @@ public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row
                 m.put(at(c.row(), c.col()), new Cell(Text.nz(c.was()), Text.nz(c.now())));
             }
         }
-        return new ExportEdits(m, dropped, added, order, hidden, captions, allowed);
+        return new ExportEdits(m, dropped, added, order, hidden, captions, allowed, looks);
     }
 
     /** @param at see {@link #at} */
     public ExportEdits without(Collection<String> at) {
         Map<String, Cell> m = new LinkedHashMap<>(cells);
         m.keySet().removeAll(new LinkedHashSet<>(at));
-        return new ExportEdits(m, dropped, added, order, hidden, captions, allowed);
+        return new ExportEdits(m, dropped, added, order, hidden, captions, allowed, looks);
     }
 
     public ExportEdits without(String row, String col) {
         Map<String, Cell> m = new LinkedHashMap<>(cells);
         m.remove(at(row, col));
-        return new ExportEdits(m, dropped, added, order, hidden, captions, allowed);
+        return new ExportEdits(m, dropped, added, order, hidden, captions, allowed, looks);
+    }
+
+    /** A column of the user's own is gone, with all that was done in it. */
+    public ExportEdits withoutColumn(String col) {
+        return new ExportEdits(of(cells, k -> !k.endsWith("\t" + col)), dropped, added, order, hidden, captions, allowed, of(looks, k -> !k.endsWith("\t" + col)));
+    }
+
+    public Xlsx.Look look(String row, String col) {
+        return looks.getOrDefault(at(row, col), Xlsx.Look.NONE);
+    }
+
+    /** @param at see {@link #at}; a cell that gets {@link Xlsx.Look#NONE} looks as JCrawl writes it */
+    public ExportEdits look(Collection<String> at, java.util.function.UnaryOperator<Xlsx.Look> change) {
+        Map<String, Xlsx.Look> m = new LinkedHashMap<>(looks);
+        for (String k : at) {
+            Xlsx.Look l = change.apply(m.getOrDefault(k, Xlsx.Look.NONE));
+            if (l.none()) {
+                m.remove(k);
+            } else {
+                m.put(k, l);
+            }
+        }
+        return new ExportEdits(cells, dropped, added, order, hidden, captions, allowed, m);
     }
 
     /** A row that was added is gone for good, any other one can come back. */
     public ExportEdits drop(Collection<String> rows) {
         Set<String> mine = addedIds(), d = new LinkedHashSet<>(dropped);
         List<Row> a = new ArrayList<>(added);
-        Map<String, Cell> m = new LinkedHashMap<>(cells);
+        Set<String> gone = new LinkedHashSet<>();
         for (String r : rows) {
-            if (mine.contains(r)) {
-                a.removeIf(x -> x.id().equals(r));
-                m.keySet().removeIf(k -> k.startsWith(r + "\t"));
-            } else {
-                d.add(r);
-            }
+            (mine.contains(r) ? gone : d).add(r);
         }
-        return new ExportEdits(m, d, a, order, hidden, captions, allowed);
+        a.removeIf(x -> gone.contains(x.id()));
+        return new ExportEdits(of(cells, k -> !gone.contains(row(k))), d, a, order, hidden, captions, allowed, of(looks, k -> !gone.contains(row(k))));
     }
 
     public ExportEdits back(Collection<String> rows) {
         Set<String> d = new LinkedHashSet<>(dropped);
         d.removeAll(rows);
-        return new ExportEdits(cells, d, added, order, hidden, captions, allowed);
+        return new ExportEdits(cells, d, added, order, hidden, captions, allowed, looks);
     }
 
     /** What was said about the rows of one round is over with that round; the words that were changed are kept. */
     public ExportEdits nextRound() {
         Set<String> mine = addedIds();
-        Map<String, Cell> m = new LinkedHashMap<>(cells);
-        m.keySet().removeIf(k -> mine.contains(k.substring(0, k.indexOf('\t'))));
-        return new ExportEdits(m, Set.of(), List.of(), Map.of(), hidden, captions, allowed);
+        return new ExportEdits(of(cells, k -> !mine.contains(row(k))), Set.of(), List.of(), Map.of(), hidden, captions, allowed, of(looks, k -> !mine.contains(row(k))));
     }
 
     /** The code for one more row. */
@@ -140,7 +203,13 @@ public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row
     public ExportEdits add(Row r) {
         List<Row> a = new ArrayList<>(added);
         a.add(r);
-        return new ExportEdits(cells, dropped, a, order, hidden, captions, allowed);
+        return new ExportEdits(cells, dropped, a, order, hidden, captions, allowed, looks);
+    }
+
+    public ExportEdits addAll(String sheet, List<String> ids) {
+        List<Row> a = new ArrayList<>(added);
+        ids.forEach(i -> a.add(new Row(i, sheet)));
+        return ids.isEmpty() ? this : new ExportEdits(cells, dropped, a, order, hidden, captions, allowed, looks);
     }
 
     public ExportEdits order(String sheet, List<String> rows) {
@@ -150,7 +219,7 @@ public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row
         } else {
             o.put(sheet, List.copyOf(rows));
         }
-        return new ExportEdits(cells, dropped, added, o, hidden, captions, allowed);
+        return new ExportEdits(cells, dropped, added, o, hidden, captions, allowed, looks);
     }
 
     public ExportEdits picture(String question, String name, boolean shown) {
@@ -160,7 +229,7 @@ public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row
         } else {
             h.add(question + "/" + name);
         }
-        return new ExportEdits(cells, dropped, added, order, h, captions, allowed);
+        return new ExportEdits(cells, dropped, added, order, h, captions, allowed, looks);
     }
 
     /** "" = the one it has in the project. */
@@ -171,7 +240,7 @@ public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row
         } else {
             c.put(question + "/" + name, words.strip());
         }
-        return new ExportEdits(cells, dropped, added, order, hidden, c, allowed);
+        return new ExportEdits(cells, dropped, added, order, hidden, c, allowed, looks);
     }
 
     public ExportEdits allow(Collection<String> secrets, boolean yes) {
@@ -181,7 +250,7 @@ public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row
         } else {
             a.removeAll(secrets);
         }
-        return new ExportEdits(cells, dropped, added, order, hidden, captions, a);
+        return new ExportEdits(cells, dropped, added, order, hidden, captions, a, looks);
     }
 
     /** The order the user gave, with the rows that came since then behind the one they follow. */
@@ -256,7 +325,20 @@ public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row
         m.put("hidden", new ArrayList<>(hidden));
         m.put("captions", captions);
         m.put("allowed", new ArrayList<>(allowed));
+        if (!looks.isEmpty()) {
+            Map<String, Object> l = new LinkedHashMap<>();
+            looks.forEach((k, v) -> l.put(k, List.of(v.tone() == null ? "" : v.tone().name(), said(v.bold()), said(v.wrap()))));
+            m.put("looks", l);
+        }
         return m;
+    }
+
+    private static String said(Boolean b) {
+        return b == null ? "" : b ? "1" : "0";
+    }
+
+    private static Boolean heard(Object o) {
+        return "1".equals(o) ? Boolean.TRUE : "0".equals(o) ? Boolean.FALSE : null;
     }
 
     public static ExportEdits fromMap(Map<String, Object> m) {
@@ -278,9 +360,19 @@ public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row
                 order.put(k, l.stream().map(String::valueOf).toList());
             }
         });
+        Map<String, Xlsx.Look> looks = new LinkedHashMap<>();
+        Json.obj(m, "looks").forEach((k, v) -> {
+            if (v instanceof List<?> l && l.size() == 3) {
+                Xlsx.CellTone tone = java.util.Arrays.stream(Xlsx.CellTone.values()).filter(t -> t.name().equals(l.get(0))).findFirst().orElse(null);
+                Xlsx.Look look = new Xlsx.Look(tone, heard(l.get(1)), heard(l.get(2)));
+                if (!look.none()) {
+                    looks.put(k, look);
+                }
+            }
+        });
         Map<String, String> captions = new LinkedHashMap<>();
         Json.obj(m, "captions").forEach((k, v) -> captions.put(k, String.valueOf(v)));
-        return new ExportEdits(cells, words(m, "dropped"), added, order, words(m, "hidden"), captions, words(m, "allowed"));
+        return new ExportEdits(cells, words(m, "dropped"), added, order, words(m, "hidden"), captions, words(m, "allowed"), looks);
     }
 
     private static Set<String> words(Map<String, Object> m, String key) {

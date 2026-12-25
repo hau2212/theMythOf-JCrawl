@@ -279,7 +279,7 @@ final class ReviewParts {
             ExportSpec.Sheet s = one.get();
             rows(ui, f, s.type(), s.account(), s.filter(), letters(desk), x -> desk.draft.look(sp -> sp.sheet(s.id(), k -> {
                 String was = takes(k, ExportFiles.config(ui));
-                ExportSpec.Sheet now = new ExportSpec.Sheet(k.id(), k.type(), k.vi(), k.en(), x[0], x[1], k.on(), k.cols());
+                ExportSpec.Sheet now = new ExportSpec.Sheet(k.id(), k.type(), k.vi(), k.en(), x[0], x[1], k.on(), k.cols(), k.frozen());
                 boolean named = !k.vi().isEmpty() && !was.replaceAll("[, \"]", "").startsWith(k.vi().replaceAll("[, \"]", ""));       // a name of the user's own stays
                 return named ? now : now.named(x[2], x[3]);
             })));
@@ -451,7 +451,8 @@ final class ReviewParts {
         f.show();
     }
 
-    private static byte[] picture(MainPanel ui, ProjectData.QaRef q, String name) {
+    /** Not for the EDT. */
+    static byte[] picture(MainPanel ui, ProjectData.QaRef q, String name) {
         byte[] b = q.images() == null ? null : q.images().image(name);
         var sync = b == null && ui.project.ready() ? ui.project.sync() : null;
         return sync == null ? b : sync.remoteImage(q, name);

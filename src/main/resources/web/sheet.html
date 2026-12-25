@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Bảng Excel, WCrawl</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/sheet.css">
+<script src="/sheet.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <a class="home" href="/" title="Về WCrawl" aria-label="Về WCrawl"><svg width="24" height="24" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="6" class="logo-bg"></rect><polyline points="6,8 9.5,18 13,11 16.5,18 20,8" class="logo-w"></polyline></svg></a>
+  <h1 id="name">Bảng Excel</h1>
+  <span class="mu nw wide-only" id="state" role="status"></span>
+  <span class="sp"></span>
+  <label class="nw wide-only" id="designBox">Mẫu <select id="design"></select></label>
+  <label class="nw wide-only">Ngôn ngữ <select id="lang"><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label>
+  <button id="more" aria-haspopup="menu">Thêm</button>
+  <button class="narrow-only" id="sideBtn" aria-expanded="false" aria-controls="side">Cột</button>
+  <button class="main" id="export">Duyệt và xuất file</button>
+</header>
+<div class="bar tools" id="tools" role="toolbar" aria-label="Công cụ">
+  <button id="undo" title="Hoàn tác (Ctrl+Z)">Hoàn tác</button><button id="redo" title="Làm lại (Ctrl+Y)">Làm lại</button><span class="sep"></span>
+  <button data-tone="b" class="sw" title="In đậm (Ctrl+B)" aria-label="In đậm"><b>B</b></button>
+  <button data-tone="ok" class="sw g-ok" title="Nền xanh lá" aria-label="Nền xanh lá">A</button>
+  <button data-tone="warn" class="sw g-warn" title="Nền vàng" aria-label="Nền vàng">A</button>
+  <button data-tone="bad" class="sw g-bad" title="Nền đỏ" aria-label="Nền đỏ">A</button>
+  <button data-tone="blue" class="sw g-blue" title="Nền xanh dương" aria-label="Nền xanh dương">A</button>
+  <button data-tone="" class="sw" title="Bỏ màu" aria-label="Bỏ màu"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"></path></svg></button>
+  <button id="wrap" title="Chữ dài xuống dòng trong ô">Xuống dòng</button><span class="sep"></span>
+  <button id="insR">Chèn dòng</button><button id="insC">Chèn cột</button><button id="delR" title="Dòng đã bỏ không vào file, đưa lại được">Bỏ dòng</button><button id="hideC">Ẩn cột</button><span class="sep"></span>
+  <button id="asc">Xếp A đến Z</button><button id="desc">Xếp Z đến A</button><button id="freeze">Cố định cột</button><span class="sep"></span>
+  <input type="search" id="find" placeholder="Tìm trong sheet" aria-label="Tìm trong sheet" title="Ctrl+F" autocomplete="off">
+</div>
+<div class="fx"><b id="ref"></b><textarea id="val" rows="1" aria-label="Nội dung ô" spellcheck="false"></textarea><span id="orig"></span></div>
+<div id="strips"></div>
+<main class="mid">
+  <div id="view" tabindex="0" role="grid" aria-label="Bảng tính"><div id="head" role="rowgroup"></div><div id="rows" role="rowgroup"></div><div id="drop"></div></div>
+  <div id="cover" hidden></div>
+  <aside id="side" aria-label="Cột và kiểm tra"></aside>
+</main>
+<footer class="tabs"><button class="tb" id="sheets" title="Ẩn hoặc hiện sheet" aria-haspopup="menu" hidden>Sheet...</button><div id="tabs" role="tablist" aria-label="Các sheet"></div><div class="st"><span id="stat"></span>
+  <select id="show" aria-label="Xem dòng nào"><option value="">Tất cả dòng</option><option value="e">Dòng đã sửa</option><option value="a">Dòng bạn thêm</option><option value="d">Dòng đã bỏ</option></select>
+  <select id="zoom" aria-label="Thu phóng"><option value="0.8">80%</option><option value="0.9">90%</option><option value="1" selected>100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></div></footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+</body>
+</html>

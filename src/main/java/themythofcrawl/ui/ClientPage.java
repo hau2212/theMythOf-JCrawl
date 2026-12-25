@@ -406,7 +406,7 @@ final class ClientPage {
 
     /** What has gone out before is known. */
     boolean ready() {
-        return project != null && !first && !stale;
+        return project != null && !first && !stale && !reading;
     }
 
     /** Questions that may go out now: not in a round that is still open, unless they were asked again since. */

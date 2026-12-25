@@ -44,6 +44,10 @@ final class ExportDesk {
     private final MainPanel ui;
     private final List<Runnable> listeners = new ArrayList<>();
     private final Timer soon = new Timer(SOON, e -> start());
+    private final Runnable changed = () -> {
+        tell();
+        later();
+    };
     private ProjectData data;
     private Extra extra = Extra.NONE;
     private Tab want;
@@ -60,10 +64,7 @@ final class ExportDesk {
         this.ui = ui;
         this.draft = draft;
         soon.setRepeats(false);
-        draft.onChange(() -> {
-            tell();
-            later();
-        });
+        draft.onChange(changed);
     }
 
     void onChange(Runnable r) {
@@ -81,6 +82,7 @@ final class ExportDesk {
     /** Nothing is worked out any more. */
     void close() {
         closed = true;
+        draft.forget(changed);                            // it may be open on the web as well
         soon.stop();
         listeners.clear();
     }
@@ -125,6 +127,12 @@ final class ExportDesk {
 
     void show(String sheet) {
         show(new Tab(sheet, 0, "", 0));
+    }
+
+    /** The sheet with rows is what the user wants to see, not the one with words of ours. */
+    void showFirst() {
+        ExportSpec s = draft.spec();
+        s.sheets().stream().filter(x -> x.on() && !themythofcrawl.project.Columns.of(x.type()).isEmpty()).findFirst().or(() -> s.sheets().stream().findFirst()).ifPresent(x -> show(x.id()));
     }
 
     // ------------------------------------------------------------------ what comes of it

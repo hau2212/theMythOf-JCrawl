@@ -12,12 +12,9 @@ import javax.swing.JOptionPane;
 import javax.swing.KeyStroke;
 
 import themythofcrawl.export.ExportDraft;
-import themythofcrawl.export.ExportOut;
 import themythofcrawl.export.ExportRunner;
-import themythofcrawl.export.ExportSpec;
 import themythofcrawl.project.ProjectData;
 import themythofcrawl.project.ProjectStore;
-import themythofcrawl.project.ProjectSync;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -31,23 +28,24 @@ final class ReviewDialog implements ReviewPane.Host {
     final JButton go;
     private final MainPanel ui;
     private final ExportFiles files;
-    private final ExportFiles.Target to;
-    private final List<String> only;
+    final ExportFiles.Target to;
+    final List<String> only;
     private final javax.swing.JLabel why = new javax.swing.JLabel();
     /** The rows of the project when the window last took them. */
-    private ProjectData taken;
+    private ExportFiles.Read taken;
     private boolean over;
 
     /**
-     * @param only the questions the file is about, empty = all
+     * @param draft may be open on the web as well: both work on the same one
+     * @param only  the questions the file is about, empty = all
      * @param done the window is gone
      */
-    ReviewDialog(MainPanel ui, ExportFiles files, ExportDraft.State k, List<String> only, ExportFiles.Target to, Runnable done) {
+    ReviewDialog(MainPanel ui, ExportFiles files, ExportDraft draft, List<String> only, ExportFiles.Target to, Runnable done) {
         this.ui = ui;
         this.files = files;
         this.only = only;
         this.to = to;
-        desk = new ExportDesk(ui, new ExportDraft(k.spec(), k.edits()));
+        desk = new ExportDesk(ui, draft);
         f = new DialogFrame(ui, "Duyệt trước khi xuất", "Bảng bên phải là đúng những gì sẽ nằm trong file. Bỏ dòng hay sửa chữ ở đây chỉ đổi file xuất, dữ liệu dự án còn nguyên.", 1240);
         go = Ui.solidPrimary("Duyệt và xuất file", t -> Icons.download(t.accent.onSolid(), 14), this::go);
         pane = new ReviewPane(ui, files, desk, this);
@@ -56,7 +54,7 @@ final class ReviewDialog implements ReviewPane.Host {
         pane.panel.setMinimumSize(new Dimension(100, Theme.current().scaled(220)));
         f.shrinks().fill(pane.panel, 0);
         why.setFont(Theme.current().baseFont);
-        f.left(Ui.secondaryBtn("Lưu thành mẫu", null, pane::saveAs), Ui.secondaryBtn("Về như ban đầu", null, pane::reset));
+        f.left(Ui.secondaryBtn("Lưu thành mẫu", null, pane::saveAs), Ui.secondaryBtn("Về như ban đầu", null, pane::reset), web());
         f.beside(why);
         f.right(f.closeButton("Hủy"), go);
         f.beforeClose(() -> over || pane.leave());
@@ -69,12 +67,19 @@ final class ReviewDialog implements ReviewPane.Host {
         key("ctrl Y", pane::redo);
         key("ctrl shift Z", pane::redo);
         key("ctrl F", () -> pane.find.requestFocusInWindow());
-        ExportSpec.Sheet first = k.spec().sheets().stream().filter(s -> s.on() && !themythofcrawl.project.Columns.of(s.type()).isEmpty()).findFirst().orElse(k.spec().sheets().isEmpty() ? null : k.spec().sheets().get(0));
-        if (first != null) {
-            desk.show(first.id());
-        }
+        desk.showFirst();
         pane.newer(false);
         read(() -> { });
+    }
+
+    /** The same draft in the browser, where there is room: what is done there is seen here at once, and the other way round. */
+    private JButton web() {
+        JButton b = Ui.secondaryBtn("Mở trên web", null, () -> {
+            pane.table.stopEdit();
+            ui.web.openSheet(desk.spec().id());
+        });
+        b.setToolTipText("Sửa bảng này trong trình duyệt, chỉ mở được trên máy này. Hai bên dùng chung một bản, mỗi thao tác lưu ngay.");
+        return b;
     }
 
     private void key(String stroke, Runnable run) {
@@ -86,32 +91,18 @@ final class ReviewDialog implements ReviewPane.Host {
     }
 
     // ------------------------------------------------------------------ the rows
-    private record Read(ProjectData d, ExportRunner.Extra x, String wrong) {
-    }
-
     private void read(Runnable then) {
-        ProjectService ps = ui.project;
-        ProjectStore store = ps.store();
-        ProjectSync sync = ps.sync();
-        ProjectData seen = ps.seen();
-        ui.background("export-read", () -> {
-            try {
-                ProjectData d = ps.buildNow();
-                return d == null ? new Read(null, null, "Workspace này chưa lưu trên đĩa.") : new Read(d, ExportFiles.extra(store, sync, only), "");
-            } catch (RuntimeException | OutOfMemoryError e) {
-                return new Read(null, null, DialogFrame.message(e));
-            }
-        }, r -> {
+        files.data(only, r -> {
             if (over) {
                 return;
             }
-            if (!r.wrong.isEmpty()) {
-                f.wrong("Không đọc được dự án: " + r.wrong);
+            if (!r.wrong().isEmpty()) {
+                f.wrong("Không đọc được dự án: " + r.wrong());
                 return;
             }
-            taken = seen;
+            taken = r;
             pane.newer(false);
-            desk.with(r.d, r.x);
+            desk.with(r.d(), r.x());
             then.run();
         });
     }
@@ -123,8 +114,8 @@ final class ReviewDialog implements ReviewPane.Host {
 
     /** Something in the project changed. */
     void changed() {
-        if (taken != null && ui.project.seen() != taken && files.here()) {
-            pane.newer(true);
+        if (taken != null && files.here()) {
+            pane.newer(taken.old(ui.project.seen()));
         }
     }
 
@@ -182,15 +173,7 @@ final class ReviewDialog implements ReviewPane.Host {
         }
         ProjectStore store = ps.store();
         hold(true);
-        f.work("Đang tạo file", () -> {
-            try {
-                return ExportFiles.write(ps, store, s, d, x, to);
-            } catch (ExportOut.Refused e) {
-                return e.getMessage();
-            } catch (RuntimeException | OutOfMemoryError e) {
-                return "Không tạo được file: " + DialogFrame.message(e);
-            }
-        }, r -> {
+        f.work("Đang tạo file", () -> ExportFiles.tryWrite(ps, store, s, d, x, to), r -> {
             hold(false);
             if (r instanceof ExportFiles.Done ok) {
                 over = true;
@@ -204,7 +187,7 @@ final class ReviewDialog implements ReviewPane.Host {
     }
 
     /** What is done to the file while it is written would not be in it. */
-    private void hold(boolean on) {
+    void hold(boolean on) {
         java.awt.Component g = f.dialog.getGlassPane();
         if (g.getMouseListeners().length == 0) {
             g.addMouseListener(new MouseAdapter() { });

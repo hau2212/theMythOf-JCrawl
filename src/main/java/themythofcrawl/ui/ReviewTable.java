@@ -46,6 +46,7 @@ import themythofcrawl.excel.Xlsx;
 import themythofcrawl.export.ExportEdits;
 import themythofcrawl.export.ExportRunner;
 import themythofcrawl.export.ExportSpec;
+import themythofcrawl.export.SheetCells;
 import themythofcrawl.model.QaItem;
 import themythofcrawl.project.Columns;
 import themythofcrawl.project.ProjectData;
@@ -111,6 +112,7 @@ final class ReviewTable {
     private final Map<String, ProjectData.QaRef> asked = new HashMap<>();
     private ProjectData askedOf;
     private Set<Spot> odd = Set.of(), secret = Set.of();
+    private Set<String> touched = Set.of();
     private Object marksOf;
 
     /** @param does null = only to look at */
@@ -347,6 +349,7 @@ final class ReviewTable {
     private void fill(Place keep) {
         stopEdit();
         List<Integer> l = new ArrayList<>();
+        touched = show == Show.EDITED ? desk.draft.edits().touched() : Set.of();
         int n = seen == null ? 0 : seen.table().rows().size();
         for (int r = 0; r < n; r++) {
             if (wanted(r)) {
@@ -390,7 +393,7 @@ final class ReviewTable {
         String k = seen.look() == null ? "" : seen.look().keys().get(r);
         boolean yes = switch (show) {
             case ALL -> true;
-            case EDITED -> !k.isEmpty() && desk.draft.edits().cells().keySet().stream().anyMatch(x -> x.startsWith(k + "\t"));
+            case EDITED -> touched.contains(k);
             case ADDED -> k.startsWith(ExportEdits.ADDED);
             case DROPPED -> gone(k);
             case ASKED -> odd.stream().anyMatch(s -> s.row().equals(k)) || !k.isEmpty() && secret.stream().anyMatch(s -> s.row().equals(k));
@@ -422,9 +425,12 @@ final class ReviewTable {
         return blocks() || c < 0 || c >= at.length ? "" : seen.table().cols().get(at[c]);
     }
 
-    /** What it is in the design: all accounts are one there, all pictures too. */
     static String group(String col) {
-        return col.startsWith(Columns.ACC_PREFIX) ? Columns.ACCOUNTS : col.startsWith(Columns.Q_IMG) ? Columns.Q_IMAGES : col;
+        return SheetCells.group(col);
+    }
+
+    private SheetCells cells() {
+        return new SheetCells(seen.table(), seen.look(), seen.shape().spec().labels(), desk.draft.edits());
     }
 
     private String in(String col) {
@@ -432,47 +438,19 @@ final class ReviewTable {
     }
 
     private boolean gone(String key) {
-        ExportEdits e = desk.draft.edits();
-        return !key.isEmpty() && (e.dropped().contains(key) || key.startsWith(ExportEdits.ADDED) && e.added().stream().noneMatch(a -> a.id().equals(key)));
+        return cells().gone(key);
     }
 
     private ExportEdits.Cell changed(String key, String col) {
-        ExportEdits e = desk.draft.edits();
-        ExportEdits.Cell c = e.cell(key, in(col));
-        return c == null && key.startsWith(ExportEdits.ADDED) ? e.cell(key, col) : c;
+        return cells().changed(key, col);
     }
 
-    /** What the file will say there; what was typed a moment ago is there before the file is worked out again. */
     private String says(int row, int c) {
-        List<Object> l = seen.table().rows().get(row);
-        String raw = c < l.size() ? ExportRunner.text(l.get(c)) : "";
-        if (seen.look() == null || blocks()) {
-            return raw;
-        }
-        String k = seen.look().keys().get(row), col = seen.table().cols().get(c);
-        if (k.isEmpty() || !ExportRunner.canChange(col)) {
-            return raw;
-        }
-        ExportEdits.Cell e = changed(k, col);
-        if (e != null) {
-            return e.now();
-        }
-        return seen.look().before().getOrDefault(ExportEdits.at(k, in(col)), raw);
-    }
-
-    /** What the project says there. */
-    private String was(int row, int c) {
-        String k = seen.look().keys().get(row), col = seen.table().cols().get(c);
-        if (k.startsWith(ExportEdits.ADDED)) {
-            return "";
-        }
-        List<Object> l = seen.table().rows().get(row);
-        return seen.look().before().getOrDefault(ExportEdits.at(k, in(col)), c < l.size() ? ExportRunner.text(l.get(c)) : "");
+        return cells().says(row, c);
     }
 
     private boolean canType(int view, int column) {
-        String col = col(column), k = key(view);
-        return open() && !col.isEmpty() && !k.isEmpty() && !gone(k) && ExportRunner.canChange(col);
+        return open() && !col(column).isEmpty() && view >= 0 && view < rows.length && cells().canType(rows[view], at[column - first()]);
     }
 
     // ------------------------------------------------------------------ what is picked
@@ -573,19 +551,28 @@ final class ReviewTable {
     }
 
     private ExportEdits.Change change(int row, int column, String now) {
-        return new ExportEdits.Change(key(row), in(col(column)), was(rows[row], at[column - first()]), now);
+        return cells().change(rows[row], at[column - first()], now);
     }
 
     /** What the project says is there again. */
     void original() {
         List<String> l = new ArrayList<>();
-        each((r, c) -> {
-            l.add(ExportEdits.at(key(r), in(col(c))));
-            if (key(r).startsWith(ExportEdits.ADDED)) {
-                l.add(ExportEdits.at(key(r), col(c)));
-            }
-        });
+        each((r, c) -> l.addAll(cells().at(rows[r], at[c - first()])));
         desk.draft.edit(e -> e.without(l));
+    }
+
+    /** The picked cells the user gave a colour or bold letters, by {@link ExportEdits#at}. */
+    List<String> dyed() {
+        List<String> l = new ArrayList<>();
+        for (int r : table.getSelectedRows()) {
+            for (int c : table.getSelectedColumns()) {
+                String at = ExportEdits.at(key(r), col(c));
+                if (desk.draft.edits().looks().containsKey(at)) {
+                    l.add(at);
+                }
+            }
+        }
+        return l;
     }
 
     void drop(Collection<String> keys, boolean out) {
@@ -1038,7 +1025,7 @@ final class ReviewTable {
             String col = col(c), k = key(r);
             if (!col.isEmpty() && !k.isEmpty()) {
                 if (odd.contains(new Spot(k, in(col)))) {
-                    return "Chữ gốc vừa đổi: " + BarButton.clip(was(rows[r], at[c - first()]), getFontMetrics(getFont()), 500) + ". Chuột phải để chọn bản nào";
+                    return "Chữ gốc vừa đổi: " + BarButton.clip(cells().was(rows[r], at[c - first()]), getFontMetrics(getFont()), 500) + ". Chuột phải để chọn bản nào";
                 }
                 ExportEdits.Cell x = changed(k, col);
                 if (x != null && !k.startsWith(ExportEdits.ADDED)) {
@@ -1236,7 +1223,7 @@ final class ReviewTable {
         if (!(cell instanceof Xlsx.StyledCell s)) {
             return cell instanceof Xlsx.Link ? t.accent : null;
         }
-        return switch (s.tone()) {
+        return switch (s.look().tone() == null ? s.tone() : s.look().tone()) {
             case DONE_GREEN -> t.success;
             case INFO_YELLOW -> t.warning;
             case MISSING_RED, ERROR_RED -> t.danger;
@@ -1321,6 +1308,11 @@ final class ReviewTable {
                 g.setColor(t.info.fill());                  // where the client writes
                 g.fillRect(0, 0, w, h);
             }
+            Xlsx.Look own = raw instanceof Xlsx.StyledCell x ? x.look() : Xlsx.Look.NONE;
+            if (!picked && !out && !bad && own.tone() != null && tone(t, raw) != null) {
+                g.setColor(tone(t, raw).fill());            // a colour the user gave
+                g.fillRect(0, 0, w, h);
+            }
             ProjectData.QaRef q = group(col).equals(Columns.Q_IMAGES) ? asked.get(k) : null;
             if (q != null) {
                 pictures(g, t, q, col, w, h, out);
@@ -1328,7 +1320,7 @@ final class ReviewTable {
                 CompareTable.chip(g, t.method(s.split("[ ,/]")[0]), t.smallBoldFont, s, PAD - 2, h, w - PAD - 2);
             } else {
                 Theme.Token tone = tone(t, raw);
-                Font f = col.equals(Columns.PATH) ? t.monoFont : t.baseFont;
+                Font f = Boolean.TRUE.equals(own.bold()) ? t.boldFont : col.equals(Columns.PATH) ? t.monoFont : t.baseFont;
                 FontMetrics fm = g.getFontMetrics(f);
                 g.setFont(f);
                 g.setColor(out ? t.muted : tone == null ? t.fg : tone == t.neutral ? t.muted : tone.text());

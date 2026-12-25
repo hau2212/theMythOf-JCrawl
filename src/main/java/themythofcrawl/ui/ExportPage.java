@@ -34,7 +34,6 @@ import javax.swing.ListSelectionModel;
 import themythofcrawl.app.Engine;
 import themythofcrawl.export.ExportDraft;
 import themythofcrawl.export.ExportEdits;
-import themythofcrawl.export.ExportOut;
 import themythofcrawl.export.ExportSpec;
 import themythofcrawl.export.ExportStore;
 import themythofcrawl.model.QaItem;
@@ -80,6 +79,7 @@ final class ExportPage {
     final JPanel panel = new JPanel(new BorderLayout());
     final BarButton design = new BarButton("Mẫu").glyph((c, s) -> Icons.sliders(c));
     final BarButton quick = new BarButton("Xuất nhanh như lần trước").glyph((c, s) -> Icons.refresh(c, s));
+    final BarButton web = new BarButton("Mở trên web").glyph(Icons::globe);
     final BarButton go = new BarButton("Duyệt và xuất file...").glyph((c, s) -> Icons.download(c, s)).look(BarButton.Look.SOLID, t -> t.accent);
     final ExportFiles designs;
     final ExportForm form;
@@ -176,11 +176,14 @@ final class ExportPage {
         design.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
         quick.addActionListener(Ui.safe(e -> quick()));
         go.addActionListener(Ui.safe(e -> review()));
+        web.setToolTipText("Sửa bảng của file này trong trình duyệt, chỉ mở được trên máy này");
+        web.addActionListener(Ui.safe(e -> ui.web.openSheet(picked().design())));
         designs.onChange(this::follows);
         ui.project.addListener(() -> {
             if (review != null) {
                 review.changed();
             }
+            ui.web.sheets.changed();
             if (panel.isShowing()) {
                 form.read(false);
                 if (picked() != null && picked().id().equals("total")) {
@@ -206,7 +209,7 @@ final class ExportPage {
     }
 
     Component[] tools() {
-        return new Component[] {design, quick, go};
+        return new Component[] {design, web, quick, go};
     }
 
     // ------------------------------------------------------------------ the kinds in the list
@@ -442,6 +445,20 @@ final class ExportPage {
         }
     }
 
+    /** The questions a file of this design is about, null = it is not known yet what has gone out before. */
+    List<String> about(String design) {
+        ExportSpec s = designs.state(design).spec();
+        if (s == null || !s.client() || !ExportFiles.nearest(s).equals(ExportSpec.ASK)) {
+            return List.of();
+        }
+        if (!ui.clientPage.ready()) {
+            ui.clientPage.wake();
+            return null;
+        }
+        List<String> l = ui.clientPage.candidates().stream().map(a -> a.item().id()).toList();
+        return l.isEmpty() ? ExportForm.NOBODY : l;
+    }
+
     /** What went out before is known now, or a question was written. */
     void asks() {
         if (panel.isShowing()) {
@@ -459,12 +476,14 @@ final class ExportPage {
         ExportStore.Kept d = mine ? designs.get(k.design()) : null;
         boolean busy = review != null || writing, client = d == null || d.spec().client();
         ui.shell.tool(design, mine);
+        ui.shell.tool(web, mine);
         ui.shell.tool(quick, mine && !client);
         ui.shell.tool(go, mine);
         form.enable(!busy);
         design.setEnabled(!busy);
         String none = form.desk.wrong().isEmpty() ? form.only().size() == 1 && form.only().get(0).equals("-") ? "Không còn câu nào chưa gửi" : "" : form.desk.wrong();
         go.setEnabled(mine && !writing && none.isEmpty());
+        web.setEnabled(mine && none.isEmpty());
         go.setToolTipText(none.isEmpty() ? review != null ? "Đang duyệt, bấm để tới cửa sổ đó" : "Xem và sửa từng ô, từng cột, rồi mới ra file" : none);
         quick.setEnabled(mine && !busy && d != null && d.used() > 0 && none.isEmpty());
         quick.setToolTipText(d == null || d.used() == 0 ? "Chưa xuất loại này lần nào" : "Lần trước: " + OverviewPage.when(d.used()).toLowerCase(Locale.ROOT) + ". Số liệu lấy lúc này, sheet và cột như lần đó.");
@@ -519,7 +538,8 @@ final class ExportPage {
         if (!sp.letters().isEmpty() && !sp.letters().containsAll(whose)) {
             sp = sp.letters(java.util.stream.Stream.concat(sp.letters().stream(), whose.stream()).distinct().toList());
         }
-        review = new ReviewDialog(ui, designs, new ExportDraft.State(sp, s.edits()), only, form.kept(design), () -> {
+        ExportDraft.State now = new ExportDraft.State(sp, s.edits());
+        review = new ReviewDialog(ui, designs, ui.web.sheets.join(now, only), only, form.kept(design), () -> {
             review = null;
             said = "";
             show();
@@ -566,11 +586,9 @@ final class ExportPage {
         ui.background("export-file", () -> {
             try {
                 ProjectData d = ps.buildNow();
-                return ExportFiles.write(ps, store, s, d, ExportFiles.extra(store, sync, List.of()), to);
-            } catch (ExportOut.Refused e) {
-                return e.getMessage();
+                return ExportFiles.tryWrite(ps, store, s, d, ExportFiles.extra(store, sync, List.of()), to);
             } catch (RuntimeException | OutOfMemoryError e) {
-                return "Không tạo được file: " + DialogFrame.message(e);
+                return "Không đọc được dự án: " + DialogFrame.message(e);
             }
         }, r -> {
             writing = false;
@@ -611,6 +629,7 @@ final class ExportPage {
         if (review != null) {
             review.leaveNow();
         }
+        ui.web.sheets.leave();
         lately = List.of();
         files();
         form.forget();

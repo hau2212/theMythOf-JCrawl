@@ -71,10 +71,32 @@ public final class Xlsx {
         }
     }
 
+    /**
+     * V_16.19: what the user did to the look of one cell, on top of how JCrawl writes it. Null = as it is.
+     *
+     * @param tone {@link CellTone#DEFAULT} = no colour
+     */
+    public record Look(CellTone tone, Boolean bold, Boolean wrap) {
+        public static final Look NONE = new Look(null, null, null);
+
+        public boolean none() {
+            return equals(NONE);
+        }
+    }
+
     /** Wrapper for a cell value with an explicit Excel fill/font style. */
-    public record StyledCell(Object value, CellTone tone) {
+    public record StyledCell(Object value, CellTone tone, Look look) {
+        public StyledCell {
+            tone = tone == null ? CellTone.DEFAULT : tone;
+            look = look == null ? Look.NONE : look;
+        }
+
         public static StyledCell of(Object value, CellTone tone) {
-            return new StyledCell(value, tone == null ? CellTone.DEFAULT : tone);
+            return new StyledCell(value, tone, Look.NONE);
+        }
+
+        public StyledCell with(Look l) {
+            return new StyledCell(value, tone, l);
         }
     }
 
@@ -102,8 +124,13 @@ public final class Xlsx {
      * heights, an optional chart.
      *
      * @param locked V_16.18: only {@link CellTone#ANSWER} cells can be changed; there is no password, it is against slips, not against people
+     * @param frozen V_16.19: so many columns that can be seen stay at the left while the others are scrolled
      */
-    public record Layout(boolean header, Set<Integer> hiddenCols, Map<Integer, Integer> rowHeightsPx, Chart chart, boolean locked, List<Choice> choices) {
+    public record Layout(boolean header, Set<Integer> hiddenCols, Map<Integer, Integer> rowHeightsPx, Chart chart, boolean locked, List<Choice> choices, int frozen) {
+        public Layout(boolean header, Set<Integer> hiddenCols, Map<Integer, Integer> rowHeightsPx, Chart chart, boolean locked, List<Choice> choices) {
+            this(header, hiddenCols, rowHeightsPx, chart, locked, choices, 0);
+        }
+
         public Layout(boolean header, Set<Integer> hiddenCols, Map<Integer, Integer> rowHeightsPx, Chart chart) {
             this(header, hiddenCols, rowHeightsPx, chart, false, List.of());
         }
@@ -647,11 +674,28 @@ public final class Xlsx {
         return sb.toString();
     }
 
-    private static String sheetXml(OutSheet s) {
-        return sheetXml(s, List.of());
+    /** How a cell will look in the file, nothing left open. */
+    public static Look shown(Object cell) {
+        return switch (cell) {
+            case StyledCell s when s.value() instanceof Link -> Styles.shown(CellTone.LINK, s.look());
+            case StyledCell s when s.value() instanceof Formula f && f.tone() != null && f.tone() != CellTone.DEFAULT -> Styles.shown(f.tone(), s.look());
+            case StyledCell s -> Styles.shown(s.tone(), s.look());
+            case Link l -> Styles.shown(CellTone.LINK, Look.NONE);
+            case Formula f when f.tone() != null -> Styles.shown(f.tone(), Look.NONE);
+            case null, default -> Styles.shown(CellTone.DEFAULT, Look.NONE);
+        };
     }
 
-    private static String sheetXml(OutSheet s, List<Picture> pics) {
+    /** The first column that can be seen. */
+    private static int first(OutSheet s) {
+        int c = 0;
+        while (s.layout().hiddenCols().contains(c)) {
+            c++;
+        }
+        return c;
+    }
+
+    private static String sheetXml(OutSheet s, List<Picture> pics, Styles styles) {
         boolean table = s.layout().header() && !s.header().isEmpty();
         java.util.Map<Integer, Integer> rowPx = new java.util.HashMap<>();
         int off = table ? 1 : 0;
@@ -663,8 +707,18 @@ public final class Xlsx {
         x.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
                 .append("<worksheet xmlns=\"").append(NS_MAIN).append("\" xmlns:r=\"").append(NS_REL).append("\">")
                 .append("<sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr>")
-                .append("<sheetViews><sheetView workbookViewId=\"0\">");
-        if (table) {
+                .append("<sheetViews><sheetView workbookViewId=\"0\"");
+        int first = first(s), from = first + s.layout().frozen();
+        boolean side = s.layout().frozen() > 0 && !s.header().isEmpty() && from < s.header().size();
+        if (side && first > 0) {
+            // "so many columns that can be seen": what stands hidden before them is no part of the pane, then there are no two ways to count
+            x.append(" topLeftCell=\"").append(column(first)).append("1\"");
+        }
+        x.append('>');
+        if (side) {
+            x.append("<pane xSplit=\"").append(from - first).append('"').append(table ? " ySplit=\"1\"" : "").append(" topLeftCell=\"").append(column(from)).append(table ? 2 : 1)
+                    .append("\" activePane=\"").append(table ? "bottomRight" : "topRight").append("\" state=\"frozen\"/>");
+        } else if (table) {
             x.append("<pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/>");
         }
         x.append("</sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\"/>");
@@ -700,23 +754,28 @@ public final class Xlsx {
                 if (raw == null) {
                     continue;
                 }
-                int styleIdx = headerRow ? CellTone.HEADER.styleIndex : CellTone.DEFAULT.styleIndex;
+                CellTone tone = headerRow ? CellTone.HEADER : CellTone.DEFAULT;
+                Look look = Look.NONE;
                 Object v = raw;
+                String ref = column(c) + (r + 1);
                 if (raw instanceof StyledCell sc) {
                     v = sc.value();
+                    tone = sc.tone();
+                    look = sc.look();
                     if (v == null) {
+                        if (!look.none()) {
+                            x.append("<c r=\"").append(ref).append("\" s=\"").append(styles.of(tone, look)).append("\"/>");
+                        }
                         continue;
                     }
-                    styleIdx = sc.tone().styleIndex;
                 }
-                String ref = column(c) + (r + 1);
                 if (v instanceof Link k) {
                     links.append("<hyperlink ref=\"").append(ref).append("\" location=\"").append(esc(k.location())).append("\" display=\"").append(esc(k.text())).append("\"/>");
                     v = k.text();
-                    styleIdx = CellTone.LINK.styleIndex;
+                    tone = CellTone.LINK;
                 }
                 if (v instanceof Formula f) {
-                    int st = f.tone() == null || f.tone() == CellTone.DEFAULT ? styleIdx : f.tone().styleIndex;
+                    int st = styles.of(f.tone() == null || f.tone() == CellTone.DEFAULT ? tone : f.tone(), look);
                     String style = st > 0 ? " s=\"" + st + "\"" : "";
                     Object cv = f.cached();
                     boolean num = cv instanceof Integer || cv instanceof Long || cv instanceof Double;
@@ -728,6 +787,7 @@ public final class Xlsx {
                     x.append("</c>");
                     continue;
                 }
+                int styleIdx = styles.of(tone, look);
                 String style = styleIdx > 0 ? " s=\"" + styleIdx + "\"" : "";
                 if (!headerRow && (v instanceof Integer || v instanceof Long || v instanceof Double)) {
                     x.append("<c r=\"").append(ref).append('"').append(style).append("><v>").append(v).append("</v></c>");
@@ -837,6 +897,122 @@ public final class Xlsx {
         return c.toString();
     }
 
+    /** The looks a cell can have: those of {@link CellTone} in their order, and behind them what the user made of them, only when there is some. */
+    private static final class Styles {
+        private static final List<String> FONTS = List.of(
+                "<font><sz val=\"11\"/><name val=\"Calibri\"/></font>",
+                "<font><b/><sz val=\"11\"/><color rgb=\"FFFFFFFF\"/><name val=\"Calibri\"/></font>",
+                "<font><b/><sz val=\"11\"/><color rgb=\"FF166534\"/><name val=\"Calibri\"/></font>",
+                "<font><b/><sz val=\"11\"/><color rgb=\"FF854D0E\"/><name val=\"Calibri\"/></font>",
+                "<font><b/><sz val=\"11\"/><color rgb=\"FF991B1B\"/><name val=\"Calibri\"/></font>",
+                "<font><b/><sz val=\"11\"/><color rgb=\"FF475569\"/><name val=\"Calibri\"/></font>",
+                "<font><b/><sz val=\"11\"/><color rgb=\"FF9A3412\"/><name val=\"Calibri\"/></font>",
+                "<font><b/><sz val=\"11\"/><color rgb=\"FF1E40AF\"/><name val=\"Calibri\"/></font>",
+                "<font><b/><sz val=\"11\"/><color rgb=\"FF334155\"/><name val=\"Calibri\"/></font>",
+                "<font><b/><sz val=\"11\"/><color rgb=\"FFB91C1C\"/><name val=\"Calibri\"/></font>",
+                "<font><b/><sz val=\"11\"/><color rgb=\"FF6D28D9\"/><name val=\"Calibri\"/></font>",
+                "<font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font>",
+                "<font><b/><sz val=\"15\"/><color rgb=\"FF1E3A8A\"/><name val=\"Calibri\"/></font>",
+                "<font><u/><sz val=\"11\"/><color rgb=\"FF2563EB\"/><name val=\"Calibri\"/></font>",
+                "<font><i/><sz val=\"10\"/><color rgb=\"FF64748B\"/><name val=\"Calibri\"/></font>");
+        private static final List<String> FILLS = List.of(
+                "<fill><patternFill patternType=\"none\"/></fill>",
+                "<fill><patternFill patternType=\"gray125\"/></fill>",
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF2563EB\"/><bgColor indexed=\"64\"/></patternFill></fill>",
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFDCFCE7\"/><bgColor indexed=\"64\"/></patternFill></fill>",
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFEF9C3\"/><bgColor indexed=\"64\"/></patternFill></fill>",
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFEE2E2\"/><bgColor indexed=\"64\"/></patternFill></fill>",
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFE2E8F0\"/><bgColor indexed=\"64\"/></patternFill></fill>",
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFEDD5\"/><bgColor indexed=\"64\"/></patternFill></fill>",
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFDBEAFE\"/><bgColor indexed=\"64\"/></patternFill></fill>",
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFCBD5E1\"/><bgColor indexed=\"64\"/></patternFill></fill>",
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFCA5A5\"/><bgColor indexed=\"64\"/></patternFill></fill>",
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFEDE9FE\"/><bgColor indexed=\"64\"/></patternFill></fill>",
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFF0F9FF\"/><bgColor indexed=\"64\"/></patternFill></fill>",
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFFBEB\"/><bgColor indexed=\"64\"/></patternFill></fill>");
+        private static final String TOP = "<alignment wrapText=\"1\" vertical=\"top\"/>", OPEN = "<protection locked=\"0\"/>";
+
+        /** @param inside what stands in the tag: how it wraps, whether it can be typed into on a locked sheet */
+        private record Xf(int number, int font, int fill, int border, String inside) {
+            String xml() {
+                return "<xf numFmtId=\"" + number + "\" fontId=\"" + font + "\" fillId=\"" + fill + "\" borderId=\"" + border + "\" xfId=\"0\""
+                        + (font > 0 ? " applyFont=\"1\"" : "") + (number > 0 ? " applyNumberFormat=\"1\"" : "") + (fill > 0 ? " applyFill=\"1\"" : "") + (border > 0 ? " applyBorder=\"1\"" : "")
+                        + (inside.contains("<alignment") ? " applyAlignment=\"1\"" : "") + (inside.contains("<protection") ? " applyProtection=\"1\"" : "")
+                        + (inside.isEmpty() ? "/>" : ">" + inside + "</xf>");
+            }
+        }
+
+        private static final List<Xf> USUAL = List.of(
+                new Xf(0, 0, 0, 0, ""),
+                new Xf(0, 1, 2, 0, ""),
+                new Xf(0, 2, 3, 0, ""),
+                new Xf(0, 3, 4, 0, ""),
+                new Xf(0, 4, 5, 0, ""),
+                new Xf(0, 5, 6, 0, ""),
+                new Xf(0, 6, 7, 0, ""),
+                new Xf(0, 7, 8, 0, ""),
+                new Xf(0, 8, 9, 0, ""),
+                new Xf(0, 9, 10, 0, ""),
+                new Xf(0, 10, 11, 0, ""),
+                new Xf(0, 11, 0, 0, ""),
+                new Xf(0, 0, 0, 0, TOP),
+                new Xf(0, 12, 0, 0, ""),
+                new Xf(9, 11, 0, 0, ""),
+                new Xf(0, 13, 0, 0, ""),
+                new Xf(0, 14, 0, 0, TOP),
+                new Xf(49, 0, 12, 1, TOP + OPEN),
+                new Xf(0, 0, 13, 0, TOP));
+        private final List<String> fonts = new ArrayList<>(FONTS);
+        private final List<Xf> xfs = new ArrayList<>(USUAL);
+
+        int of(CellTone tone, Look look) {
+            if (look.none()) {
+                return tone.styleIndex;
+            }
+            Xf was = USUAL.get(tone.styleIndex);
+            Xf dye = look.tone() == null ? was : USUAL.get(look.tone().styleIndex);
+            Look is = shown(tone, look);
+            Xf now = new Xf(was.number, font(FONTS.get(dye.font), is.bold()), dye.fill, was.border, (is.wrap() ? TOP : "") + (was.inside.contains(OPEN) ? OPEN : ""));
+            int at = xfs.indexOf(now);
+            if (at < 0) {
+                at = xfs.size();
+                xfs.add(now);
+            }
+            return at;
+        }
+
+        private static Look shown(CellTone tone, Look look) {
+            Xf was = USUAL.get(tone.styleIndex);
+            // a colour the user gives says nothing about bold; the words JCrawl colours itself are bold with it
+            boolean bold = look.bold() != null ? look.bold() : FONTS.get(was.font).contains("<b/>") && (look.tone() == null || tone == CellTone.BOLD || tone == CellTone.TITLE);
+            return new Look(look.tone() == null ? tone : look.tone(), bold, look.wrap() != null ? look.wrap() : was.inside.contains("<alignment"));
+        }
+
+        private int font(String like, boolean bold) {
+            String f = like.replace("<b/>", "");
+            f = bold ? f.replace("<font>", "<font><b/>") : f;
+            int at = fonts.indexOf(f);
+            if (at < 0) {
+                at = fonts.size();
+                fonts.add(f);
+            }
+            return at;
+        }
+
+        String xml() {
+            StringBuilder x = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><styleSheet xmlns=\"" + NS_MAIN + "\">");
+            x.append("<fonts count=\"").append(fonts.size()).append("\">").append(String.join("", fonts)).append("</fonts>");
+            x.append("<fills count=\"").append(FILLS.size()).append("\">").append(String.join("", FILLS)).append("</fills>");
+            x.append("<borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border>"
+                    + "<border><left style=\"thin\"><color rgb=\"FF7DD3FC\"/></left><right style=\"thin\"><color rgb=\"FF7DD3FC\"/></right>"
+                    + "<top style=\"thin\"><color rgb=\"FF7DD3FC\"/></top><bottom style=\"thin\"><color rgb=\"FF7DD3FC\"/></bottom><diagonal/></border></borders>"
+                    + "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>");
+            x.append("<cellXfs count=\"").append(xfs.size()).append("\">");
+            xfs.forEach(f -> x.append(f.xml()));
+            return x.append("</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>").toString();
+        }
+    }
+
     public static byte[] write(List<OutSheet> sheets) throws IOException {
         return write(sheets, List.of());
     }
@@ -847,6 +1023,7 @@ public final class Xlsx {
         int media = 0;
         int drawings = 0;
         int charts = 0;
+        Styles styles = new Styles();
         try (ZipOutputStream z = new ZipOutputStream(buf)) {
             StringBuilder overrides = new StringBuilder()
                     .append("<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/")
@@ -860,7 +1037,7 @@ public final class Xlsx {
                 OutSheet s = sheets.get(i);
                 String name = s.name().length() > 31 ? s.name().substring(0, 31) : s.name();
                 List<Picture> pics = i < pictures.size() && pictures.get(i) != null ? pictures.get(i) : List.of();
-                put(z, "xl/worksheets/sheet" + (i + 1) + ".xml", sheetXml(s, pics));
+                put(z, "xl/worksheets/sheet" + (i + 1) + ".xml", sheetXml(s, pics, styles));
                 Chart chart = s.layout().chart();
                 if (!pics.isEmpty() || chart != null) {
                     drawings++;
@@ -925,70 +1102,7 @@ public final class Xlsx {
                     + "<calcPr calcId=\"191029\" fullCalcOnLoad=\"1\"/></workbook>");
             put(z, "xl/_rels/workbook.xml.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
                     + "<Relationships xmlns=\"" + NS_PKG + "\">" + rels + "</Relationships>");
-            put(z, "xl/styles.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><styleSheet xmlns=\""
-                    + NS_MAIN + "\">"
-                    + "<fonts count=\"15\">"
-                    + "<font><sz val=\"11\"/><name val=\"Calibri\"/></font>"
-                    + "<font><b/><sz val=\"11\"/><color rgb=\"FFFFFFFF\"/><name val=\"Calibri\"/></font>"
-                    + "<font><b/><sz val=\"11\"/><color rgb=\"FF166534\"/><name val=\"Calibri\"/></font>"
-                    + "<font><b/><sz val=\"11\"/><color rgb=\"FF854D0E\"/><name val=\"Calibri\"/></font>"
-                    + "<font><b/><sz val=\"11\"/><color rgb=\"FF991B1B\"/><name val=\"Calibri\"/></font>"
-                    + "<font><b/><sz val=\"11\"/><color rgb=\"FF475569\"/><name val=\"Calibri\"/></font>"
-                    + "<font><b/><sz val=\"11\"/><color rgb=\"FF9A3412\"/><name val=\"Calibri\"/></font>"
-                    + "<font><b/><sz val=\"11\"/><color rgb=\"FF1E40AF\"/><name val=\"Calibri\"/></font>"
-                    + "<font><b/><sz val=\"11\"/><color rgb=\"FF334155\"/><name val=\"Calibri\"/></font>"
-                    + "<font><b/><sz val=\"11\"/><color rgb=\"FFB91C1C\"/><name val=\"Calibri\"/></font>"
-                    + "<font><b/><sz val=\"11\"/><color rgb=\"FF6D28D9\"/><name val=\"Calibri\"/></font>"
-                    + "<font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font>"
-                    + "<font><b/><sz val=\"15\"/><color rgb=\"FF1E3A8A\"/><name val=\"Calibri\"/></font>"
-                    + "<font><u/><sz val=\"11\"/><color rgb=\"FF2563EB\"/><name val=\"Calibri\"/></font>"
-                    + "<font><i/><sz val=\"10\"/><color rgb=\"FF64748B\"/><name val=\"Calibri\"/></font>"
-                    + "</fonts>"
-                    + "<fills count=\"14\">"
-                    + "<fill><patternFill patternType=\"none\"/></fill>"
-                    + "<fill><patternFill patternType=\"gray125\"/></fill>"
-                    + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF2563EB\"/><bgColor indexed=\"64\"/></patternFill></fill>"
-                    + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFDCFCE7\"/><bgColor indexed=\"64\"/></patternFill></fill>"
-                    + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFEF9C3\"/><bgColor indexed=\"64\"/></patternFill></fill>"
-                    + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFEE2E2\"/><bgColor indexed=\"64\"/></patternFill></fill>"
-                    + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFE2E8F0\"/><bgColor indexed=\"64\"/></patternFill></fill>"
-                    + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFEDD5\"/><bgColor indexed=\"64\"/></patternFill></fill>"
-                    + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFDBEAFE\"/><bgColor indexed=\"64\"/></patternFill></fill>"
-                    + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFCBD5E1\"/><bgColor indexed=\"64\"/></patternFill></fill>"
-                    + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFCA5A5\"/><bgColor indexed=\"64\"/></patternFill></fill>"
-                    + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFEDE9FE\"/><bgColor indexed=\"64\"/></patternFill></fill>"
-                    + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFF0F9FF\"/><bgColor indexed=\"64\"/></patternFill></fill>"
-                    + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFFBEB\"/><bgColor indexed=\"64\"/></patternFill></fill>"
-                    + "</fills>"
-                    + "<borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border>"
-                    + "<border><left style=\"thin\"><color rgb=\"FF7DD3FC\"/></left><right style=\"thin\"><color rgb=\"FF7DD3FC\"/></right>"
-                    + "<top style=\"thin\"><color rgb=\"FF7DD3FC\"/></top><bottom style=\"thin\"><color rgb=\"FF7DD3FC\"/></bottom><diagonal/></border></borders>"
-                    + "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>"
-                    + "<cellXfs count=\"19\">"
-                    + "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"
-                    + "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
-                    + "<xf numFmtId=\"0\" fontId=\"2\" fillId=\"3\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
-                    + "<xf numFmtId=\"0\" fontId=\"3\" fillId=\"4\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
-                    + "<xf numFmtId=\"0\" fontId=\"4\" fillId=\"5\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
-                    + "<xf numFmtId=\"0\" fontId=\"5\" fillId=\"6\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
-                    + "<xf numFmtId=\"0\" fontId=\"6\" fillId=\"7\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
-                    + "<xf numFmtId=\"0\" fontId=\"7\" fillId=\"8\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
-                    + "<xf numFmtId=\"0\" fontId=\"8\" fillId=\"9\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
-                    + "<xf numFmtId=\"0\" fontId=\"9\" fillId=\"10\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
-                    + "<xf numFmtId=\"0\" fontId=\"10\" fillId=\"11\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
-                    + "<xf numFmtId=\"0\" fontId=\"11\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>"
-                    + "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\">"
-                    + "<alignment wrapText=\"1\" vertical=\"top\"/></xf>"
-                    + "<xf numFmtId=\"0\" fontId=\"12\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>"
-                    + "<xf numFmtId=\"9\" fontId=\"11\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyNumberFormat=\"1\"/>"
-                    + "<xf numFmtId=\"0\" fontId=\"13\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>"
-                    + "<xf numFmtId=\"0\" fontId=\"14\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyAlignment=\"1\">"
-                    + "<alignment wrapText=\"1\" vertical=\"top\"/></xf>"
-                    + "<xf numFmtId=\"49\" fontId=\"0\" fillId=\"12\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\" "
-                    + "applyProtection=\"1\"><alignment wrapText=\"1\" vertical=\"top\"/><protection locked=\"0\"/></xf>"
-                    + "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"13\" borderId=\"0\" xfId=\"0\" applyFill=\"1\" applyAlignment=\"1\"><alignment wrapText=\"1\" vertical=\"top\"/></xf>"
-                    + "</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>"
-                    + "</styleSheet>");
+            put(z, "xl/styles.xml", styles.xml());
         }
         return buf.toByteArray();
     }

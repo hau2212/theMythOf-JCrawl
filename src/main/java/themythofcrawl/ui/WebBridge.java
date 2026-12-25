@@ -53,6 +53,8 @@ final class WebBridge implements WebModel {
     private static final int MAX_TEXT = 12_000;
 
     private final MainPanel ui;
+    /** V_16.19: the files that are open as a table in the browser. */
+    final WebSheets sheets;
     private WebServer server;
     private AccessMatrix matrixCache;
     private long matrixAt;
@@ -60,15 +62,25 @@ final class WebBridge implements WebModel {
 
     WebBridge(MainPanel ui) {
         this.ui = ui;
+        sheets = new WebSheets(ui);
     }
 
     // ------------------------------------------------------------------------------------------------ lifecycle
     /** "Mở bản web (beta)": start the server if needed (off the EDT), then open the browser. */
     void open() {
+        open("");
+    }
+
+    /** V_16.19: the table of one file, {@code design} as in the project. */
+    void openSheet(String design) {
+        open(design);
+    }
+
+    private void open(String design) {
         Thread t = new Thread(() -> {
             String url;
             try {
-                url = ensureStarted();
+                url = ensureStarted() + (design.isEmpty() ? "" : "&bang=" + design);
             } catch (Exception e) {
                 SwingUtilities.invokeLater(() -> ui.flash("Không mở được bản web: " + e.getMessage()));
                 return;
@@ -122,7 +134,15 @@ final class WebBridge implements WebModel {
 
     // ------------------------------------------------------------------------------------------------ WebModel
     @Override
+    public int most(String what) {
+        return WebSheets.most(what);
+    }
+
+    @Override
     public Object read(String what, Map<String, String> q) throws Exception {
+        if (what.startsWith(WebSheets.NAME)) {
+            return sheets.read(what, q);                    // most of it is done here, not on the EDT
+        }
         return onEdt(() -> switch (what) {
             case "summary" -> summary();
             case "apis" -> apis();
@@ -142,6 +162,9 @@ final class WebBridge implements WebModel {
 
     @Override
     public Map<String, Object> act(String what, Map<String, Object> body) throws Exception {
+        if (what.startsWith(WebSheets.NAME)) {
+            return sheets.act(what, body);
+        }
         return onEdt(() -> switch (what) {
             case "capture" -> capture(Json.bool(body, "on", false));
             case "held" -> held(Json.num(body, "id", -1), Json.str(body, "do", ""));

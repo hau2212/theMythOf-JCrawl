@@ -329,7 +329,7 @@ public final class ExportRunner implements ProjectWorkbook.Design {
                 List<Object> cells = new ArrayList<>();
                 for (Out o : outs) {
                     ExportEdits.Cell c = o.id.equals(Columns.KEY) ? null : take(a.id(), o.id, "");
-                    cells.add(o.id.equals(Columns.KEY) ? a.id() : StyledCell.of(c == null ? o.col == null ? "" : o.col.text() : c.now(), typed(o) ? CellTone.ANSWER : CellTone.WRAP));
+                    cells.add(o.id.equals(Columns.KEY) ? a.id() : looks(a.id(), o.id, StyledCell.of(c == null ? o.col == null ? "" : o.col.text() : c.now(), typed(o) ? CellTone.ANSWER : CellTone.WRAP)));
                 }
                 lines.add(new Line(a.id(), cells, -1));
             }
@@ -373,7 +373,7 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         });
         List<Xlsx.Choice> choices = t.choices().stream().filter(c -> colAt.containsKey(c.col())).map(c -> new Xlsx.Choice(colAt.get(c.col()), c.values())).toList();
         return new Table(t.name(), t.type(), outs.stream().map(Out::heading).toList(), in.stream().map(Line::cells).toList(), widths, hidden, pics, t.chart(), t.headerRow(), heights, editable,
-                outs.stream().map(Out::id).toList(), t.locked(), choices);
+                outs.stream().map(Out::id).toList(), t.locked(), choices, frozen(s, outs));
     }
 
     /** The hidden columns JCrawl needs come first, then what the user picked. No two have the same heading: that is how a file that comes back is read. */
@@ -406,6 +406,13 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         return l;
     }
 
+    /** How many of the columns stay at the left; one at least is there to be scrolled. */
+    private static int frozen(ExportSpec.Sheet s, List<Out> outs) {
+        List<String> ids = s.cols().stream().map(ExportSpec.Col::id).toList();
+        int n = (int) outs.stream().filter(o -> o.col != null && ids.indexOf(o.col.id()) < s.frozen()).count();
+        return Math.min(n, Math.max(0, (int) outs.stream().filter(o -> o.col != null).count() - 1));
+    }
+
     private static String heading(Set<String> taken, String h) {
         String n = h;
         for (int i = 2; !taken.add(Labels.plain(n).isEmpty() ? n : Labels.plain(n)); i++) {
@@ -429,7 +436,7 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         for (Out o : outs) {
             if (o.from < 0) {
                 ExportEdits.Cell c = take(key, o.id, o.col.text());
-                cells.add(StyledCell.of(c == null ? o.col.text() : c.now(), typed(o) ? CellTone.ANSWER : CellTone.WRAP));
+                cells.add(looks(key, o.id, StyledCell.of(c == null ? o.col.text() : c.now(), typed(o) ? CellTone.ANSWER : CellTone.WRAP)));
                 continue;
             }
             Object v = o.from < was.size() ? was.get(o.from) : "";
@@ -440,7 +447,7 @@ public final class ExportRunner implements ProjectWorkbook.Design {
                     results |= o.id.startsWith(Columns.ACC_PREFIX);
                 }
             }
-            cells.add(v);
+            cells.add(t.hidden().contains(o.from) ? v : looks(key, o.id, v));
         }
         int n = t.cols().indexOf(ProjectWorkbook.REACHED_N);
         if (results && n >= 0) {                 // the overview counts it
@@ -453,11 +460,21 @@ public final class ExportRunner implements ProjectWorkbook.Design {
             }
             for (int i = 0; i < outs.size(); i++) {
                 if (outs.get(i).from == n) {
-                    cells.set(i, done);
+                    cells.set(i, looks(key, outs.get(i).id, done));
                 }
             }
         }
         return cells;
+    }
+
+    /** The cell with the colour and the letters the user gave it. */
+    private Object looks(String row, String col, Object cell) {
+        Xlsx.Look l = edits.looks().get(ExportEdits.at(row, col));
+        if (l == null) {
+            return cell;
+        }
+        applied.add(ExportEdits.at(row, in(words, col)));
+        return (cell instanceof StyledCell s ? s : StyledCell.of(cell, CellTone.DEFAULT)).with(l);
     }
 
     /** Pictures and links are not words. */
@@ -468,7 +485,7 @@ public final class ExportRunner implements ProjectWorkbook.Design {
     /** The same look with other words; a number stays one, so that Excel can go on counting and sorting. */
     private static Object said(Object cell, String now) {
         if (cell instanceof StyledCell s) {
-            return StyledCell.of(said(s.value(), now), s.tone() == CellTone.OTHER_LANGUAGE ? CellTone.WRAP : s.tone());
+            return StyledCell.of(said(s.value(), now), s.tone() == CellTone.OTHER_LANGUAGE ? CellTone.WRAP : s.tone()).with(s.look());
         }
         if (cell instanceof Number && now.matches("-?\\d{1,9}")) {
             return Integer.valueOf(now);
@@ -598,6 +615,8 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         }
         if (spec.client() && !stale.isEmpty()) {
             l.add(new Problem(stale.size() + " ô bạn đã sửa có chữ gốc vừa đổi, chọn bản nào thì mới xuất được", true));
+        } else if (!stale.isEmpty()) {
+            l.add(new Problem(stale.size() + " ô bạn đã sửa có chữ gốc vừa đổi, file đang ghi chữ của bạn", false));
         }
         return l;
     }

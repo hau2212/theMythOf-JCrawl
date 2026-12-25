@@ -9,9 +9,23 @@ import java.util.Map;
  */
 public interface WebModel {
 
-    /** Read view {@code what} ("summary", "apis", "api", ...). Null = no such view (404). */
+    /**
+     * V_16.19: an answer that is no JSON.
+     *
+     * @param name what it is saved as, "" = it is shown in the page
+     * @param body the content; when null it is what is in {@code file}
+     */
+    record WebFile(String name, String type, byte[] body, java.nio.file.Path file) {
+    }
+
+    /** Read view {@code what} ("summary", "apis", "api", ...). Null = no such view (404). It may be a {@link WebFile}. */
     Object read(String what, Map<String, String> query) throws Exception;
 
     /** Run action {@code what} ("capture", "held", "push"). Returns {"ok":bool,"note":text}. Null = no such action. */
     Map<String, Object> act(String what, Map<String, Object> body) throws Exception;
+
+    /** V_16.19: how large the body of this action may be: many cells are pasted in one go. */
+    default int most(String what) {
+        return WebGuard.MAX_BODY;
+    }
 }
