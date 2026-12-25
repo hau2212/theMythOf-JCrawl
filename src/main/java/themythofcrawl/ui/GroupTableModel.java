@@ -106,7 +106,7 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
         if (machineFilter != null && !g.machines().contains(machineFilter)) {
             return false;
         }
-        if (!textFilter.isEmpty() && !matchesText(g, textFilter)) {
+        if (!textFilter.isEmpty() && !matchesText(engine, g, textFilter)) {
             return false;
         }
         if (auditFilters.isEmpty()) {
@@ -120,7 +120,8 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
         return false;
     }
 
-    private boolean matchesText(ApiGroup g, String q) {
+    /** {@code q} in lower case: number, path, branch, host, tag or STT. */
+    static boolean matchesText(Engine engine, ApiGroup g, String q) {
         String gidHash = "#" + g.gid();
         if (String.valueOf(g.gid()).contains(q)
                 || gidHash.contains(q)

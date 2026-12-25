@@ -23,7 +23,6 @@ import javax.imageio.ImageIO;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -152,9 +151,6 @@ final class V23BetaTest {
 
                 LineageDialog.View view = LineageDialog.buildView(ui, dup.bookKey(), dup, ui.root(), () -> { }, p -> { }, t -> { });
                 assertNoRawHtmlAnywhere(view.panel(), "LineageDialog");
-
-                JPopupMenu pop = DupPopup.show(ui, dup, ui.api.table, 0, 0);
-                assertNoRawHtmlAnywhere(pop, "DupPopup");
             } finally {
                 ui.dispose();
             }
@@ -214,7 +210,7 @@ final class V23BetaTest {
         assertTrue(lineageSrc.contains("dlg.setAlwaysOnTop"), "LineageDialog must support Pin on top");
         String mainSrc = Files.readString(Path.of("src/main/java/themythofcrawl/ui/MainPanel.java"), StandardCharsets.UTF_8);
         assertTrue(mainSrc.contains("LineageDialog.showFloating(this, g)"),
-                "Clicking DUP chip in MainPanel must open floating LineageDialog instead of frozen DupPopup");
+                "Clicking DUP chip in MainPanel must open floating LineageDialog instead of a popup that can not be moved");
 
         Prefs prefs = Prefs.memory();
         UiPrefs.setLineageSize(prefs, 1180, 680);
@@ -321,10 +317,6 @@ final class V23BetaTest {
                 // 7. Expanded LineageDialog Light (1280x700)
                 viewL.stretchForWidth().accept(1240);
                 savePng(outDir.resolve("07_lineage_expanded_light.png"), renderOffscreen(viewL.panel(), 1280, 700));
-
-                // 8. Backward-compat DupPopup Light
-                JPopupMenu pop = DupPopup.show(uiLight, dup, uiLight.api.table, 0, 0);
-                savePng(outDir.resolve("08_dup_popup_fixed_light.png"), renderOffscreen(pop.getComponent(0), 870, 440));
             } finally {
                 uiLight.dispose();
             }

@@ -112,7 +112,7 @@ public final class FilterChip extends JButton implements OneRow.Slim {
 
     @Override
     public Dimension getPreferredSize() {
-        return new Dimension(slim ? slimWidth() : fullWidth(), Theme.current().scaled(28));
+        return new Dimension(slim ? slimWidth() : fullWidth(), Theme.current().scaled(Theme.CONTROL));
     }
 
     @Override

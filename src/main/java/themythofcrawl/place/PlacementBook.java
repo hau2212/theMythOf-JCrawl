@@ -350,6 +350,12 @@ public final class PlacementBook {
         return entries.remove(key);
     }
 
+    /** What {@link #forget} took away; false = the API has been met again since. */
+    public synchronized boolean back(Record r) {
+        dirty = true;
+        return entries.putIfAbsent(r.key, r) == null;
+    }
+
     public synchronized int renamePrefix(String oldPrefix, String newPrefix) {
         int n = 0;
         for (Record r : entries.values()) {

@@ -71,8 +71,7 @@ final class TreeMenus {
             case GHOSTS -> {
                 m.head("API đã xóa", "Chỗ của chúng vẫn được giữ, bắt lại thì về đúng chỗ");
                 m.cluster(Theme.Cluster.VIEW).item("Xem trong Cần xử lý, Giữ chỗ", Icons::compass, () -> {
-                    ui.showPlaceOf(null);
-                    ui.audit.placeView(2);
+                    ui.showPlaces(PlacesPage.Part.KEPT, PlacesPage.Kept.GONE);
                 });
             }
             case GHOST -> ghost(m, ui, (PlacementBook.Record) n.payload);
@@ -307,7 +306,7 @@ final class TreeMenus {
     private static void ghost(ClusterMenu m, MainPanel ui, PlacementBook.Record r) {
         m.head("API đã xóa", "Giữ chỗ ở: " + (r.place == null ? "chưa có" : ClusterMenu.shortPath(r.place, 46))).full(r.place);
         m.cluster(Theme.Cluster.ARRANGE);
-        m.item("Sửa vị trí giữ chỗ...", Icons::edit, () -> ui.audit.editPlace(r));
+        m.item("Sửa vị trí giữ chỗ...", Icons::edit, () -> ui.places.editPlace(r));
         m.item("Cho phép bắt lại ngay", Icons::refresh, () -> ui.flash("Đã xóa " + ui.engine.allowRecapture(r.key) + " khóa chống trùng"));
         m.cluster(Theme.Cluster.VIEW);
         m.item("Lịch sử vị trí", Icons::compass, () -> ui.showPlaceOf(r.key));

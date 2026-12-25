@@ -191,7 +191,7 @@ final class AccessMatrixTab {
         String note = cell == null ? "" : "Vai trò " + cell.role() + " gọi " + g.method() + " " + g.path() + " được HTTP "
                 + cell.status() + (cell.similarity() >= 0 ? ", giống bản gốc " + Math.round(cell.similarity() * 100) + "%" : "")
                 + "; thấy trong UI bởi: " + (g.seenBy().isEmpty() ? "(chưa ai)" : String.join(", ", g.seenBy()));
-        BugsTab.BugMarkDialog.mark(ui, g, type, cell == null ? "" : cell.role(), note);
+        BugForm.mark(ui, g, type, cell == null ? "" : cell.role(), note);
     }
 
     private List<ApiGroup> selectedOrAll() {

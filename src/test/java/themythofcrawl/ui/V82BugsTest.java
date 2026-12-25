@@ -56,7 +56,7 @@ class V82BugsTest {
             try {
                 ui.selectTab(ui.bugs.panel);
                 ui.bugs.reload();
-                assertEquals(1, ui.bugs.table.getRowCount(), "default filter shows open bugs only");
+                assertEquals(1, ui.bugs.table.table.getRowCount(), "default filter shows open bugs only");
             } finally {
                 ui.dispose();
             }

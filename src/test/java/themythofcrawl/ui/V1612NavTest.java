@@ -92,7 +92,7 @@ class V1612NavTest {
                 assertSame(ui.pushPage.panel, ui.tabs.getSelectedComponent());
 
                 // Alt+1..9 and Alt+0 follow the rail order and the command list says so
-                java.awt.Component[] byAlt = {ui.treeViews, ui.matrix.panel, ui.roles.panel, ui.inbox.panel, ui.audit.panel,
+                java.awt.Component[] byAlt = {ui.treeViews, ui.matrix.panel, ui.roles.panel, ui.inbox.panel, ui.places.panel,
                     ui.bugs.panel, ui.listPage.panel, ui.server.panel, ui.pushPage.panel, ui.comparePage.panel};
                 for (int i = 0; i < byAlt.length; i++) {
                     assertTrue(ui.dispatchShortcut("alt " + (i + 1) % 10));

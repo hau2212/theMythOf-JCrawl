@@ -18,7 +18,6 @@ import javax.imageio.ImageIO;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JPanel;
-import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
@@ -381,10 +380,7 @@ final class V21BetaTest {
 
                     // 4. Audit Duplicate tab Light
                     UiDisplayMode.set(UiDisplayMode.ICON_AND_TEXT);
-                    mp.audit.show(2, null);
-                    mp.audit.reload();
-                    JTable decide = mp.audit.decideTable();
-                    assertEquals(JTable.AUTO_RESIZE_OFF, decide.getAutoResizeMode());
+                    mp.places.show(PlacesPage.Part.TWICE, null);
                     savePng(renderOffscreen(mp.root(), 1240, 720), outDir.resolve("04_audit_dup_light.png"));
 
                     // 5. Settings tab Light

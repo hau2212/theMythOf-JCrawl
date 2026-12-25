@@ -4298,6 +4298,9 @@ public final class Engine {
             for (ApiGroup g : gs) {
                 if (groups.remove(g.gid()) != null) {
                     g.setHidden(true);
+                    if (g.pending() && !g.dupPending() && g.bookKey() != null) {
+                        book.setPending(g.bookKey(), false);
+                    }
                     g.setDupPending(false);
                     g.setPending(false);
                     hidden.put(g.gid(), g);
@@ -4482,14 +4485,7 @@ public final class Engine {
     }
 
     public String addManualPlace(String method, String host, String path, String place, boolean secure) {
-        String m = Text.blank(method) ? "GET" : method.toUpperCase(java.util.Locale.ROOT);
-        Service s = new Service(host, secure ? 443 : 80, secure);
-        String key = placeKey(m, s, path);
-        book.ensure(key, m, host, path);
-        book.setPlace(key, Hierarchy.normalize(place));
-        book.event(PlacementBook.Action.MANUAL, key, null, m, path, null, Hierarchy.normalize(place), "");
-        changes.structure();
-        return key;
+        return moves.remember(method, new Service(host, secure ? 443 : 80, secure), path, place);
     }
 
     /** Drop the dedup memory of one endpoint so its next request is captured again. */

@@ -137,7 +137,7 @@ final class ApiMenus {
         }
         tags(m.sub("Nhãn", Icons::tag), ui, list);
         m.also(Theme.Cluster.DANGER).item("Đánh dấu lỗi...", Icons::alertMark, g.openBugCount() > 0 ? "đang có " + g.openBugCount() : null,
-                () -> BugsTab.BugMarkDialog.mark(ui, g, null, at.row() != null && !at.row().original() ? at.row().roleKey() : "", ""));
+                () -> BugForm.mark(ui, g, null, at.row() != null && !at.row().original() ? at.row().roleKey() : "", ""));
 
         m.cluster(Theme.Cluster.MINOR);
         m.item("Chép STT và đường dẫn", Icons::document, "Ctrl+Shift+C", () -> ui.copy(list));

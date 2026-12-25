@@ -103,7 +103,7 @@ final class Commands {
                 () -> ui.selectTab(ui.roles.panel)));
         l.add(new Command("Hộp việc: tổng hợp", "Mọi việc đang chờ bạn", "inbox viec tong hop", "Alt+4", () -> ui.selectTab(ui.inbox.panel)));
         l.add(new Command("Cần xử lý", "Hộp việc > Cần xử lý (xếp chỗ, giữ chỗ, trùng)", "audit xep cho giu cho trung", "Alt+5",
-                () -> ui.selectTab(ui.audit.panel)));
+                () -> ui.selectTab(ui.places.panel)));
         l.add(new Command("Lỗi", "Hộp việc > Lỗi (tab Lỗi cũ)", "bug loi vuln", "Alt+6", () -> ui.selectTab(ui.bugs.panel)));
         l.add(new Command("Danh sách API", "Dự án > Danh sách API: tiến độ, so với file chuẩn, phân quyền", "danh sach api so du an file excel chuan do phu tien do", "Alt+7",
                 () -> ui.selectTab(ui.listPage.panel)));

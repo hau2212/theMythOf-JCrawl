@@ -62,10 +62,10 @@ final class Inbox {
                 () -> ProxyInterceptDialog.showFloating(ui)));
         kinds.add(new Kind("API mới chờ xếp chỗ", "API vừa bắt chưa được xác nhận vị trí trên cây",
                 t -> Icons.compass(t.warning.text(), 16), () -> (int) e.pendingGroups().stream().filter(g -> !g.dupPending()).count(),
-                "Xếp chỗ", () -> ui.showAudit(0)));
+                "Xếp chỗ", () -> ui.showPlaces(PlacesPage.Part.WAITING, null)));
         kinds.add(new Kind("Lần bắt trùng", "API trùng ở chỗ mới: giữ thêm bản hay bỏ",
                 t -> Icons.dup(t.dup.text(), 16), () -> (int) e.pendingGroups().stream().filter(ApiGroup::dupPending).count(),
-                "Xem", () -> ui.showAudit(2)));
+                "Xem", () -> ui.showPlaces(PlacesPage.Part.WAITING, PlacesPage.Wait.AGAIN)));
         kinds.add(new Kind("Nhận diện API", "Chỗ trong đường dẫn có thể là phần thay đổi (session, tên, mã). Trả lời thì các đường dẫn đó thành một API",
                 t -> Icons.edit(t.dup.text(), 16), () -> e.sameApi().asked(), "Xem và quyết định", () -> MarkDialog.questions(ui)));
         kinds.add(new Kind("Còn bản 200", "API đang hiện lỗi vì đã gửi lại, bản 200 lúc bắt vẫn còn trong workspace",

@@ -126,22 +126,22 @@ public final class WrappedText extends JTextArea {
                 totalLines++;
                 continue;
             }
-            int lineWidth = 0;
+            double lineWidth = 0;                               // widths are fractions: whole numbers added up let a line look a pixel shorter than it is
             int paraLines = 1;
             String[] words = para.split("(?<=\\s)");
             for (String word : words) {
-                int ww = fm.stringWidth(word);
-                if (lineWidth > 0 && lineWidth + ww > width) {
+                double ww = width(fm, word), shown = word.endsWith(" ") ? width(fm, word.stripTrailing()) : ww;
+                if (lineWidth > 0 && lineWidth + shown > width - 1) {
                     paraLines++;
                     lineWidth = ww;
                 } else {
                     lineWidth += ww;
                 }
-                if (ww > width) {                            // a path longer than the line is broken where it ends
+                if (shown > width - 1) {                            // a path longer than the line is broken where it ends
                     lineWidth = 0;
                     for (int i = 0; i < word.length(); i++) {
-                        int cw = fm.charWidth(word.charAt(i));
-                        if (lineWidth + cw > width && lineWidth > 0) {
+                        double cw = width(fm, word.substring(i, i + 1));
+                        if (lineWidth + cw > width - 1 && lineWidth > 0) {
                             paraLines++;
                             lineWidth = 0;
                         }
@@ -152,5 +152,9 @@ public final class WrappedText extends JTextArea {
             totalLines += paraLines;
         }
         return Math.max(1, totalLines);
+    }
+
+    private static double width(FontMetrics fm, String s) {
+        return fm.getFont().getStringBounds(s, fm.getFontRenderContext()).getWidth();
     }
 }

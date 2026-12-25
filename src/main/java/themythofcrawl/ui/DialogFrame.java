@@ -479,7 +479,7 @@ final class DialogFrame {
         l.setFont(Theme.current().boldFont);
         l.setLabelFor(c);
         add(l, Theme.SPACE_1);
-        add(c, hint.isEmpty() ? Theme.SPACE_3 : 2);
+        add(c instanceof javax.swing.JTextField || c instanceof javax.swing.JComboBox<?> ? Ui.high(c) : c, hint.isEmpty() ? Theme.SPACE_3 : 2);
         if (!hint.isEmpty()) {
             add(WrappedText.muted(hint, 400));
         }

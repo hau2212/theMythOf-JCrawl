@@ -13,7 +13,7 @@ public final class Help {
             + "Mỗi cấp hiển thị thành 1 chip màu; bấm vào một cấp để chuyển nhanh tới cấp đó, hoặc bấm mũi tên để "
             + "mở menu (chọn từ danh sách, lấy nhánh đang chọn trong cây, tạo nhánh mới, đổi tên). Chọn xem nhánh khác "
             + "trong cây / bảng không làm đổi Đích.\n\n"
-            + "API đã từng xóa sẽ quay về chỗ cũ thay vì vào Đích (xem tab Audit).";
+            + "API đã từng xóa sẽ quay về chỗ cũ thay vì vào Đích (xem Hộp việc, Cần xử lý, Giữ chỗ).";
     public static final String TODO = "Việc cần bạn quyết định:\n\n"
             + "• API mới chờ xác nhận vị trí (màu xám).\n"
             + "• API đã xóa quay lại chỗ cũ (kể cả khi path cũ đã bị xóa).\n"
@@ -28,26 +28,18 @@ public final class Help {
             + "• Xám: chờ xác nhận vị trí\n"
             + "• Nhãn tím [#2/3]: API trùng (bản số 2 trong 3 bản) - bấm nhãn để xem nhanh các bản.\n\n"
             + "Ở Bảng API có dải chip lọc bật/tắt nhiều trạng thái cùng lúc.";
-    public static final String DECIDE = "Mỗi dòng là 1 API đang chờ bạn quyết định. Chọn 1 hoặc nhiều dòng rồi bấm nút trên thanh công cụ "
-            + "hoặc trong thẻ Chi tiết quyết định bên dưới:\n\n"
-            + "• Giữ chỗ hiện tại: xác nhận (với path cũ đã mất = khôi phục path cũ; với API trùng = giữ thêm bản ở chỗ mới).\n"
-            + "• Về nơi vừa gặp: chuyển API vào Đích lúc nó được bắt.\n"
-            + "• Path khác: chọn / tạo path rồi chuyển vào đó (gộp vào path có sẵn).\n"
-            + "• Không giữ: ẩn khỏi màn hình crawl, vẫn xem lại được ở Bảng API trùng & ẩn.\n"
-            + "• Xóa (vẫn giữ chỗ).";
-    public static final String PLACES = "Giữ chỗ: mỗi endpoint (method + host + path) nhớ vị trí cuối cùng của nó - vị trí đã xác "
-            + "nhận, hoặc nơi nó nằm lúc bị xóa. Nhớ cả khi xóa API, Xóa toàn bộ, xóa path, reset chống trùng, đóng / mở lại Burp. "
-            + "Lần sau bắt lại, API quay về đúng chỗ này.\n\n"
-            + "• Sửa: đổi chỗ sẽ quay về.\n"
-            + "• Thêm: giữ chỗ trước cho 1 endpoint chưa bắt.\n"
-            + "• Quên: lần sau vào Đích hiện tại.\n"
-            + "• Cho phép bắt lại: xóa bộ nhớ chống trùng của endpoint.";
-    public static final String DUPS = "API trùng: cùng một endpoint gặp ở nhiều chỗ khác nhau. Bản đầu là #1, các lần gặp ở chỗ mới "
-            + "là #2, #3 ... (số không bao giờ dùng lại).\n\nGặp lại ở chỗ đã có bản thì chỉ đếm (bỏ qua do trùng). Bản bị ẩn không "
-            + "hiện ở màn hình crawl nhưng vẫn ở đây; bấm Hiện để đưa lại.";
-    public static final String LOG = "Nhật ký mọi thay đổi vị trí: bắt mới, quay về chỗ cũ, gặp trùng, xác nhận, chuyển, hoàn tác, "
-            + "ẩn / hiện, xóa, đổi tên nhánh, sửa giữ chỗ. Dùng ô tìm kiếm hoặc chip lọc loại để tra cứu; chọn 1 dòng rồi bấm "
-            + "Hoàn tác để quay lại trạng thái trước dòng đó.";
+    public static final String DECIDE = "Mỗi dòng là một API vừa bắt, đang chờ bạn xác nhận nhánh. Cột Gợi ý nói API nên nằm ở đâu.\n\n"
+            + "Enter nhận gợi ý và sang API kế. Mũi tên xuống để qua. F2 chọn nhánh khác. Delete để xóa.\n\n"
+            + "Bôi nhiều dòng thì nút xanh nhận gợi ý cho cả nhóm. Việc nào cũng hoàn tác được ở thông báo vừa hiện.";
+    public static final String PLACES = "JCrawl nhớ nhánh của mỗi API, kể cả khi API đã xóa hay Burp đã đóng. Lần sau bắt lại, API về đúng nhánh này.\n\n"
+            + "Đổi nhánh giữ: chọn nhánh khác cho lần bắt sau.\n"
+            + "Quên chỗ: lần sau API vào nhánh đích lúc đó.\n"
+            + "Cho bắt lại: lần sau gặp thì bắt mới, không bỏ qua vì trùng.";
+    public static final String DUPS = "Một API gặp ở nhiều nhánh. Lần đầu là bản gốc, các lần sau so với bản gốc.\n\n"
+            + "Giữ thêm: lần này cũng ở lại Thu thập.\n"
+            + "Chỉ giữ bản gốc: ẩn các lần khác. Lần đang ẩn vẫn lưu, bấm Hiện lại để đưa ra.";
+    public static final String LOG = "Mọi lần API đổi nhánh, bị ẩn, bị xóa hay được hoàn tác, mới nhất ở trên.\n\n"
+            + "Bôi một dòng rồi bấm Hoàn tác dòng này để đưa API về như trước dòng đó.";
     public static final String COPY = "Chép & cấu hình cột bảng:\n\n"
             + "• Bấm biểu tượng chép ở đầu dòng hoặc Ctrl+Shift+C để chép 'STT. path'.\n"
             + "• Chuột phải lên tiêu đề cột bảng bất kỳ để ẩn / hiện cột hoặc Đặt lại mặc định (tự nhớ vào workspace).";

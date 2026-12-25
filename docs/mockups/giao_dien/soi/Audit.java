@@ -85,7 +85,7 @@ public class Audit {
         String t = txt(c); String tip = c instanceof JComponent j ? j.getToolTipText() : null;
         if (t != null && !t.isBlank()) texts.println(cur + "\t" + c.getClass().getSimpleName() + "\t" + t.replace("\n", "\\n") + (tip == null ? "" : "\ttip=" + tip.replace("\n", "\\n")));
         else if (tip != null) texts.println(cur + "\t" + c.getClass().getSimpleName() + "\t(không chữ)\ttip=" + tip.replace("\n", "\\n"));
-        if (t != null && !t.isBlank() && !t.startsWith("<html")) {
+        if (t != null && !t.isBlank() && !t.startsWith("<html") && !(c instanceof themythofcrawl.ui.kit.OneRow.Slim s && c.getWidth() <= s.slimWidth())) {
             Insets in = ((JComponent) c).getInsets(); FontMetrics fm = c.getFontMetrics(c.getFont()); Icon ic = c instanceof JLabel l ? l.getIcon() : ((AbstractButton) c).getIcon();
             int gap = c instanceof JLabel l ? l.getIconTextGap() : ((AbstractButton) c).getIconTextGap(), need = fm.stringWidth(t) + (ic == null ? 0 : ic.getIconWidth() + gap) + in.left + in.right;
             if (need > c.getWidth() && !(c instanceof JRadioButton) && !(c instanceof JCheckBox)) issues.println(cur + "\tCHU-BI-CAT\t" + t + "\tcần " + need + " có " + c.getWidth() + "\t" + at(c));

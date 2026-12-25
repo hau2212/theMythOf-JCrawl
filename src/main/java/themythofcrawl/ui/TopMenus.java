@@ -85,7 +85,7 @@ final class TopMenus {
         }
         m.cluster(Theme.Cluster.MINOR);
         if (st.hidden() > 0) {
-            m.item("API trùng đang ẩn", Icons::hide, st.hidden() + " API", () -> ui.showAudit(2));
+            m.item("API trùng đang ẩn", Icons::hide, st.hidden() + " API", () -> ui.showPlaces(PlacesPage.Part.TWICE, PlacesPage.Seen.HIDDEN));
         }
         int skipped = engine.skippedCount();
         if (skipped > 0) {

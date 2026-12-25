@@ -488,7 +488,7 @@ final class ReviewParts {
         return sync == null ? b : sync.remoteImage(q, name);
     }
 
-    private static final class Shot extends Drawn {
+    static final class Shot extends Drawn {
         private static final long serialVersionUID = 1L;
         private final transient Thumbs small;
         private final transient java.util.function.Supplier<byte[]> read;

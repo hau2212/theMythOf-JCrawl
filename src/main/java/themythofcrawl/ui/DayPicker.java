@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
@@ -32,21 +33,31 @@ final class DayPicker {
     private final LocalDate today;
     private final LocalDate was;
     private final Consumer<LocalDate> chosen;
+    private final Set<LocalDate> some;
     private final List<JButton> cells = new ArrayList<>();
     private LocalDate at;
 
     /** @param chosen gets null for "no date" */
     static DayPicker open(Component under, LocalDate now, LocalDate today, Consumer<LocalDate> chosen) {
-        DayPicker p = new DayPicker(now, today, chosen);
-        p.popup.show(under, 0, under.getHeight() + 2);
-        p.focus();
-        return p;
+        return new DayPicker(now, today, chosen, null).under(under);
     }
 
-    DayPicker(LocalDate now, LocalDate today, Consumer<LocalDate> chosen) {
+    private DayPicker under(Component c) {
+        popup.show(c, 0, c.getHeight() + 2);
+        focus();
+        return this;
+    }
+
+    /** V_16.21: only days that have something can be taken. {@code chosen} gets null for "every day". */
+    static DayPicker among(Component under, LocalDate now, LocalDate today, Set<LocalDate> some, Consumer<LocalDate> chosen) {
+        return new DayPicker(now, today, chosen, some).under(under);
+    }
+
+    DayPicker(LocalDate now, LocalDate today, Consumer<LocalDate> chosen, Set<LocalDate> some) {
         this.today = today;
         this.was = now;
         this.chosen = chosen;
+        this.some = some;
         at = now == null ? today : now;
         JPanel p = new JPanel(new BorderLayout(0, Theme.SPACE_2));
         p.setOpaque(false);
@@ -62,10 +73,12 @@ final class DayPicker {
         p.add(days, BorderLayout.CENTER);
         JPanel quick = Ui.flow(FlowLayout.LEFT);
         quick.setOpaque(false);
-        quick.add(soon("3 ngày nữa", 3));
-        quick.add(soon("1 tuần nữa", 7));
+        if (some == null) {
+            quick.add(soon("3 ngày nữa", 3));
+            quick.add(soon("1 tuần nữa", 7));
+        }
         if (now != null) {
-            BarButton none = new BarButton("Bỏ hạn");
+            BarButton none = new BarButton(some == null ? "Bỏ hạn" : "Mọi ngày");
             none.addActionListener(Ui.safe(e -> take(null)));
             none.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
             quick.add(none);
@@ -132,6 +145,7 @@ final class DayPicker {
             boolean mine = day.getMonth() == at.getMonth();
             b.look(day.equals(was) ? BarButton.Look.SOLID : day.equals(today) ? BarButton.Look.TINT : BarButton.Look.BARE, mine || day.equals(was) ? x -> x.accent : x -> x.neutral);
             b.setPreferredSize(new Dimension(t.scaled(34), t.scaled(28)));
+            b.setEnabled(some == null || some.contains(day));
             b.getAccessibleContext().setAccessibleName("Ngày " + day.getDayOfMonth() + " tháng " + day.getMonthValue());
             b.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
             b.addActionListener(Ui.safe(e -> take(day)));

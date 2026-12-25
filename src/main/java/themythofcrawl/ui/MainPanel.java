@@ -147,7 +147,7 @@ public final class MainPanel {
     final SpotlightDialog spotlight;
     final ApiTab api;
     final TreeTab treeTab;
-    final HistoryTab history;
+    final TimePage history;
     final RolesTab roles;
     final SettingsTab settings;
     final LogTab log;
@@ -160,9 +160,9 @@ public final class MainPanel {
     private OldTeam oldTeam;
     /** V_11.4: project of the open workspace (list x accounts, team sync, reports). */
     final ProjectService project;
-    final AuditTab audit;
+    final PlacesPage places;
     final AccessMatrixTab matrix;
-    final BugsTab bugs;
+    final BugsPage bugs;
     final TrackingService tracking;
     /** V_14.10 "Tự đẩy lên server". */
     /** V_14.10 for Burp's right-click menu: is "Đẩy lên server ngay" usable (Elastic configured)? */
@@ -274,14 +274,14 @@ public final class MainPanel {
         if (savedLayout != null && savedLayout.contains("header=0")) {
             top.panel.setVisible(false);
         }
-        history = new HistoryTab(this);
+        history = new TimePage(this);
         roles = new RolesTab(this);
         settings = new SettingsTab(this);
         log = new LogTab(this);
         treeTab = new TreeTab(this);
-        audit = new AuditTab(this);
+        places = new PlacesPage(this);
         matrix = new AccessMatrixTab(this);
-        bugs = new BugsTab(this);
+        bugs = new BugsPage(this);
         tracking = new TrackingService(this);
         autoPush = new AutoPushService(this);
         engine.setScopeAsk(this::askScope);
@@ -311,8 +311,8 @@ public final class MainPanel {
             {"Ma trận", matrix.panel, "Vai trò nào thấy / gọi được API nào: tìm lỗi phân quyền (Alt+2)"},
             {"Vai trò", roles.panel, "Tài khoản test: token / cookie / JWT của từng vai trò (Alt+3)"},
             {"Tổng hợp", inbox.panel, "Mọi việc đang chờ bạn, mỗi loại 1 nút chính (Alt+4)"},
-            {"Cần xử lý", audit.panel, "API mới chờ xác nhận chỗ, giữ chỗ, lần bắt trùng, hoạt động (Alt+5)"},
-            {"Lỗi", bugs.panel, "API đã đánh dấu lỗi: thống kê theo loại, mức độ, trạng thái; xuất báo cáo (Alt+6)"},
+            {"Cần xử lý", places.panel, "API chờ xếp chỗ, bắt trùng, chỗ đang giữ và lịch sử chỗ (Alt+5)"},
+            {"Lỗi", bugs.panel, "Lỗi đã đánh dấu, bằng chứng của từng lỗi, xuất báo cáo (Alt+6)"},
             {"Danh sách API", listPage.panel, "Mọi API của dự án: tiến độ từng tài khoản, so với file chuẩn, phân quyền (Alt+7)"},
             {"Server", server.panel, "Round trên server theo dõi: việc cần làm, danh sách, thay đổi, tên và ghi chú (Alt+8)"},
             {"Đẩy lên server", pushPage.panel,
@@ -330,7 +330,7 @@ public final class MainPanel {
         shell.place(Shell.Area.ACCESS, matrix.panel);
         shell.place(Shell.Area.ACCESS, roles.panel);
         shell.place(Shell.Area.INBOX, inbox.panel);
-        shell.place(Shell.Area.INBOX, audit.panel);
+        shell.place(Shell.Area.INBOX, places.panel);
         shell.place(Shell.Area.INBOX, bugs.panel);
         shell.place(Shell.Area.PROJECT, overviewPage.panel);
         shell.place(Shell.Area.PROJECT, listPage.panel);
@@ -344,6 +344,8 @@ public final class MainPanel {
         shell.badge(Shell.Area.INBOX, inbox::total);
         shell.tools(comparePage.panel, comparePage.readNew, comparePage.undo);
         shell.tools(server.panel, server.tools());
+        shell.tools(bugs.panel, bugs.tools());
+        shell.tools(places.panel, places.tools());
         shell.tools(overviewPage.panel, overviewPage.tools());
         shell.tools(listPage.panel, listPage.tools());
         shell.tools(qaPage.panel, qaPage.tools());
@@ -482,7 +484,7 @@ public final class MainPanel {
     SegmentedToggle newTreeViewSwitch() {
         SegmentedToggle sw = new SegmentedToggle(
                 new SegmentedToggle.Option("Theo nhánh", "Cây nhánh: API xếp theo nơi bạn crawl (Alt+1)", t -> t.accent, null),
-                new SegmentedToggle.Option("Theo thời gian", "Các nhánh theo thứ tự crawl, có thẻ tóm tắt và độ phủ Excel",
+                new SegmentedToggle.Option("Theo thời gian", "Mọi API theo thứ tự bắt được, mới nhất ở trên",
                         t -> t.accent, null),
                 new SegmentedToggle.Option("Bảng API", "Bảng API kiểu Burp HTTP history: lọc, gửi, Repeater, kết quả từng vai trò",
                         t -> t.accent, null));
@@ -870,7 +872,12 @@ public final class MainPanel {
                     gs.stream().map(ApiGroup::branch).toList());
             return;
         }
-        BranchTree t = collectView == VIEW_TIME ? history.tree : treeTab.tree;
+        if (collectView == VIEW_TIME) {
+            List<ApiGroup> gs = history.pickedApis();
+            showPicked(gs.isEmpty() ? null : gs.size() == 1 ? "API " + gs.get(0).gid() : gs.size() + " API", gs.stream().map(ApiGroup::branch).toList());
+            return;
+        }
+        BranchTree t = treeTab.tree;
         int n = t.selectionCount();
         Node one = n == 1 ? t.selectedNode() : null;
         ApiGroup g = BranchTree.groupOf(one);
@@ -1243,16 +1250,17 @@ public final class MainPanel {
             treeTab.stale = true;
             history.stale = true;
             qaPage.stale = true;
-            audit.stale = true;
+            places.stale = true;
             log.stale = true;
             matrix.stale = true;
             bugs.stale = true;
         }
         if (!b.dirty().isEmpty()) {
             treeTab.stale = true;
+            history.stale = true;
             treeTab.dirty(b.dirty());
             qaPage.stale = true;
-            audit.stale = true;
+            places.stale = true;
             matrix.stale = true;
             bugs.stale = true;
         }
@@ -1272,7 +1280,7 @@ public final class MainPanel {
         overviewPage.refreshIfVisible();
         exportPage.refreshIfVisible();
         qaPage.refreshIfVisible();
-        audit.refreshIfVisible();
+        places.refreshIfVisible();
         log.refreshIfVisible();
         matrix.refreshIfVisible();
         bugs.refreshIfVisible();
@@ -1310,6 +1318,10 @@ public final class MainPanel {
         if (!fromTable.isEmpty() && source == api.table) {
             return new Scope(fromTable, fromTable.size() > 1 ? fromTable.size() + " API đang chọn" : Text.apiLabel(fromTable.get(0).gid()));
         }
+        if (source == history.table.table) {
+            List<ApiGroup> gs = history.pickedApis();
+            return new Scope(gs, gs.isEmpty() ? "" : gs.size() > 1 ? gs.size() + " API đang chọn" : Text.apiLabel(gs.get(0).gid()));
+        }
         BranchTree t = source instanceof BranchTree bt ? bt : api.tree;
         if (t.selectionCount() > 1) {
             List<ApiGroup> many = t.selectedGroups();
@@ -1342,6 +1354,10 @@ public final class MainPanel {
     }
 
     String selectedBranch() {
+        if (source == history.table.table) {
+            List<String> of = history.pickedApis().stream().map(ApiGroup::branch).distinct().limit(2).toList();
+            return of.size() == 1 ? of.get(0) : null;
+        }
         BranchTree t = source instanceof BranchTree bt ? bt : api.tree;
         String b = t.selectedBranch();
         if (b == null) {
@@ -1889,14 +1905,15 @@ public final class MainPanel {
         oldTeam.open();
     }
 
-    void showAudit(int section) {
-        selectTab(audit.panel);
-        audit.show(section, null);
+    /** {@code kind} null = everything of that part. */
+    void showPlaces(PlacesPage.Part part, Enum<?> kind) {
+        selectTab(places.panel);
+        places.show(part, kind);
     }
 
     void showPlaceOf(String key) {
-        selectTab(audit.panel);
-        audit.show(1, key);
+        selectTab(places.panel);
+        places.kept(key);
     }
 
     // =================================================================== global shortcuts
@@ -2015,14 +2032,20 @@ public final class MainPanel {
         if (sel == api.panel) {
             return api.searchField();
         }
+        if (sel == history.panel) {
+            return history.search;
+        }
         if (sel == settings.panel) {
             return settings.searchField();
         }
         if (sel == log.panel) {
             return log.searchField();
         }
-        if (sel == audit.panel) {
-            return audit.activeSearchField();
+        if (sel == places.panel) {
+            return places.search;
+        }
+        if (sel == bugs.panel) {
+            return bugs.search;
         }
         if (sel == comparePage.panel) {
             return comparePage.search;
@@ -2056,8 +2079,7 @@ public final class MainPanel {
             return scope().groups();
         }
         if (sel == history.panel) {
-            useSource(history.tree);
-            return scope().groups();
+            return history.pickedApis();
         }
         if (sel == treeTab.panel) {
             useSource(treeTab.tree);

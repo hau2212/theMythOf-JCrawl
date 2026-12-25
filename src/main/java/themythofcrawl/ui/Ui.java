@@ -608,9 +608,11 @@ public final class Ui {
             @Override
             public void updateUI() {
                 super.updateUI();
+                setForeground(Theme.current().fg);
                 setFont(Theme.current().boldFont);
             }
         };
+        l.setForeground(Theme.current().fg);
         l.setFont(Theme.current().boldFont);
         return l;
     }

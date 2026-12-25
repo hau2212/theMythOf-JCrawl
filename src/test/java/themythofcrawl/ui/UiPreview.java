@@ -113,6 +113,7 @@ public final class UiPreview {
         private static Viewer viewer(boolean editable) {
             JTextArea t = new JTextArea();
             t.setEditable(editable);
+            t.setLineWrap(true);                                      // Burp's own message view wraps too
             JScrollPane s = new JScrollPane(t);
             return new Viewer() {
                 @Override
@@ -504,7 +505,7 @@ public final class UiPreview {
                         ui[0].treeTab.tree.expandFolders(true);
                         e.groups().stream().skip(4).findFirst().ifPresent(g -> {
                             ui[0].treeTab.tree.selectGroup(g);
-                            ui[0].history.tree.selectGroup(g);
+                            ui[0].history.pick(java.util.List.of(g));
                             ui[0].api.select(g, null);
                         });
                         ui[0].tick(true);
@@ -807,16 +808,16 @@ public final class UiPreview {
             }
         });
         step(fr[0], out, "11_audit_giu_cho", () -> {
-            m.selectTab(m.audit.panel);
-            m.audit.show(1, all.get(0).bookKey());
+            m.selectTab(m.places.panel);
+            m.places.kept(all.get(0).bookKey());
         });
         step(fr[0], out, "12_audit_nhat_ky", () -> {
-            m.selectTab(m.audit.panel);
-            m.audit.show(3, null);
+            m.selectTab(m.places.panel);
+            m.places.show(PlacesPage.Part.LOG, null);
         });
         step(fr[0], out, "13_audit_trung", () -> {
-            m.selectTab(m.audit.panel);
-            m.audit.show(2, null);
+            m.selectTab(m.places.panel);
+            m.places.show(PlacesPage.Part.TWICE, null);
         });
         step(fr[0], out, "14_cay_chon", () -> {
             m.selectTab(m.treeTab.panel);
@@ -828,14 +829,9 @@ public final class UiPreview {
             m.spotlight.open();
             m.spotlight.searchField().setText("api");
         });
-        step(fr[0], out, "16_history_matrix", () -> {
+        step(fr[0], out, "16_theo_thoi_gian", () -> {
             m.spotlight.close();
             m.selectTab(m.history.panel);
-            m.history.report.setViewMode(HistoryReportView.MODE_MATRIX);
-        });
-        step(fr[0], out, "17_history_text", () -> {
-            m.selectTab(m.history.panel);
-            m.history.report.setViewMode(HistoryReportView.MODE_TEXT);
         });
         step(fr[0], out, "18_settings_diag", () -> {
             m.selectTab(m.settings.panel);
@@ -844,10 +840,6 @@ public final class UiPreview {
         dialog(out, "20_dlg_role_scope", () -> m.roleScopeDialog(false, RoleScopes.Scope.BRANCH, List.of("Toppage > menu"), null, null));
         dialog(out, "21_dlg_push", () -> m.pushDialog(false, all, "Tất cả API"));
         dialog(out, "22_dlg_levels", () -> LevelsDialog.show(m.root(), e));
-        step(fr[0], out, "23_dup_popup", () -> {
-            m.tabs.setSelectedIndex(0);
-            DupPopup.show(m, all.get(1), m.api.table, 200, 60);
-        });
         step(fr[0], out, "24_narrow_1100", () -> {
             fr[0].setSize(new Dimension(1100, 820));
             m.tabs.setSelectedIndex(0);

@@ -19,7 +19,7 @@ class AuditList extends Audit {
         page("02a_matran", () -> { tab("Ma trận"); ui.matrix.rebuild(); });
         page("02b_vaitro", () -> { tab("Vai trò"); if (e.roles().count() > 3) ui.roles.selectRole(3); });
         page("03a_tonghop", () -> tab("Tổng hợp"));
-        for (int i = 0; i < 4; i++) { int k = i; page("03b_canxuly_" + i, () -> { tab("Cần xử lý"); ui.audit.show(k, null); }); }
+        for (int i = 0; i < 4; i++) { int k = i; page("03b_canxuly_" + i, () -> { tab("Cần xử lý"); ui.places.show(PlacesPage.Part.values()[k], null); }); }
         page("03c_loi", () -> tab("Lỗi"));
         page("04a_tongquan", () -> ui.selectTab(ui.overviewPage.panel));
         page("04b_danhsach_tiendo", () -> { ui.selectTab(ui.listPage.panel); ui.listPage.view(ApiList.View.PROGRESS); });
@@ -64,6 +64,5 @@ class AuditList extends Audit {
         dlg("D50_token", () -> call(ui.roles, "extractTokenDialog")); dlg("D51_ping", () -> call(ui.roles, "pingRolesDialog")); dlg("D52_sosanh", () -> call(ui.roles, "compareRolesDialog")); dlg("D53_jwt", () -> call(ui.roles, "setJwt"));
         dlg("D60_server_noi", () -> TrackingDialog.open(ui, ui.tracking)); dlg("D61_kieuten", () -> ServerEditor.manageStyles(ui)); dlg("D62_server_ten", () -> ServerEditor.nameMany(ui, ui.tracking.items())); dlg("D62_server_ghi", () -> ServerEditor.ask(ui, "Ghi lên server", "Sửa tên", ui.tracking.place(), ui.tracking.items().stream().map(i -> themythofcrawl.server.WriteLog.Want.of(i, Map.of("name", "Home > Giỏ hàng"))).toList(), "")); dlg("D62_server_thongke", () -> new ServerDialogs.Stats(ui, ui.tracking.items(), null, (a, b) -> { }).frame.show()); dlg("D63_tuday", () -> AutoPushDialog.open(ui)); dlg("D64_logger_xuat", () -> LoggerExportDialog.open(ui, LoggerExportDialog.fromGroups(g))); dlg("D66_bancon", () -> CarryDialogs.makeChild(ui)); dlg("D66_xuat_ws", () -> CarryDialogs.export(ui)); dlg("D66_cac_bancon", () -> CarryDialogs.children(ui)); dlg("D66_gop", () -> CarryDialogs.mergeOther(ui));
         dlg("D70_tukiemtra", () -> SelfCheckDialog.open(ui)); dlg("D71_baoloi", () -> ReportIssueDialog.open(ui.root(), "Thu thập")); dlg("D72_nhatky", () -> ClaudeLogDialog.show(ui.root(), e)); dlg("D73_duanmoi", () -> call(ui, "newProject"));
-        menu("M8_trung", () -> { tab("Thu thập"); ui.showView(2); return DupPopup.show(ui, first, ui.api.table, 200, 60); });
     }
 }

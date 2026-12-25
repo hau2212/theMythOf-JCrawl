@@ -78,12 +78,12 @@ class UiSmokeTest {
                 ui[0].tick(true);
             }
             for (int s = 0; s < 4; s++) {
-                ui[0].audit.show(s, null);
+                ui[0].places.show(PlacesPage.Part.values()[s], null);
             }
             ui[0].jumpToTarget(all.get(0).target());
             ui[0].jumpToGroup(all.get(1));
             ui[0].settings.load();
-            ui[0].history.tree.rebuild(true);
+            ui[0].history.reload();
             ui[0].treeTab.tree.rebuild(true);
             assertTrue(ui[0].top.apis.getText().contains("API"));
             ui[0].dispose();

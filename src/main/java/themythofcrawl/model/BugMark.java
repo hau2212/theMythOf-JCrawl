@@ -16,12 +16,12 @@ public record BugMark(String id, Type type, Severity severity, Status status, St
 
     /** Loại lỗi — short name for the table, OWASP code and one-line meaning for the hover card. */
     public enum Type {
-        IDOR("Dữ liệu người khác", "API1 · BOLA / IDOR", "Đổi ID là xem / sửa / xóa được đối tượng của người khác"),
-        PRIVILEGE("Vượt quyền", "API5 · BFLA", "Role thấp gọi được chức năng chỉ dành cho role cao (admin...)"),
-        FIELD("Trường cấm", "API3 · BOPLA", "Lộ trường nhạy cảm hoặc sửa được trường không được phép (role, giá...)"),
-        AUTH("Đăng nhập", "API2 · Broken Authentication", "Token / phiên yếu, không hết hạn, bỏ qua đăng nhập"),
+        IDOR("Dữ liệu người khác", "API1 · BOLA / IDOR", "Đổi ID là xem, sửa hoặc xóa được dữ liệu của người khác"),
+        PRIVILEGE("Vượt quyền", "API5 · BFLA", "Vai trò thấp gọi được chức năng chỉ dành cho vai trò cao, như admin"),
+        FIELD("Trường cấm", "API3 · BOPLA", "Lộ trường nhạy cảm, hoặc sửa được trường không được phép như role, giá"),
+        AUTH("Đăng nhập", "API2 · Broken Authentication", "Token hoặc phiên yếu, không hết hạn, bỏ qua được đăng nhập"),
         RATE("Không giới hạn", "API4 · Resource Consumption", "Gọi liên tục không bị chặn, không phân trang, tải nặng"),
-        FLOW("Nghiệp vụ", "API6 · Business Flow", "Lạm dụng luồng nghiệp vụ: mua giá 0, dùng mã nhiều lần..."),
+        FLOW("Nghiệp vụ", "API6 · Business Flow", "Lạm dụng luồng nghiệp vụ, như mua giá 0, dùng một mã nhiều lần"),
         SSRF("SSRF", "API7 · SSRF", "Server gọi tới URL do người dùng đưa vào"),
         CONFIG("Cấu hình", "API8 · Misconfiguration", "CORS, header bảo mật, lỗi lộ stack trace, debug bật"),
         LEAK("Lộ thông tin", "Information disclosure", "Lộ email, số điện thoại, token, phiên bản... không cần thiết"),

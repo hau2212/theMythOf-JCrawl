@@ -65,7 +65,7 @@ public class V1615MenuTest {
                 try {
                     ui.tick(true);
                     ui.treeTab.tree.rebuild(true);     // built only when on screen; here nothing is
-                    ui.history.tree.rebuild(true);
+                    ui.history.reload();
                     body.run(ui, e);
                 } catch (Throwable x) {
                     t[0] = x;
@@ -84,8 +84,8 @@ public class V1615MenuTest {
     /** Every list of the crawl pages and the top bar. */
     static Map<String, JPopupMenu> all(MainPanel ui, Engine e) {
         Map<String, JPopupMenu> out = new LinkedHashMap<>();
-        for (BranchTree tree : List.of(ui.treeTab.tree, ui.history.tree)) {
-            String of = tree == ui.treeTab.tree ? "Cây: " : "Theo thời gian: ";
+        for (BranchTree tree : List.of(ui.treeTab.tree)) {
+            String of = "Cây: ";
             tree.expandFolders(true);
             for (int r = 0; r < tree.tree.getRowCount(); r++) {
                 tree.tree.expandRow(r);
