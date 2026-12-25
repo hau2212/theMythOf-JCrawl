@@ -4,6 +4,51 @@ Mỗi bản có tag và GitHub Release riêng, không sửa bản cũ (xem [`VER
 `docs/V<major>_<minor>_PLAN.md`. Từ V_16.12 README chỉ còn hướng dẫn ngắn; phần "Điểm mới" của các bản trước chép nguyên
 về đây.
 
+## Điểm mới V_16.20_beta
+
+Mọi file Excel đều chọn được sheet, cột và ngôn ngữ; một nút ra nhiều file; tô phần mới so với lần xuất trước; báo cáo cuối ngày; mẫu dùng chung cho cả nhóm
+([`V16_13_PLAN.md`](V16_13_PLAN.md) mục A4, C, Q2, Q3).
+
+Bản này gồm cả V_16.13 đến V_16.19 (giữ bản 200, làm trên hai máy, nhận diện API, thanh trên và cây mới, Đối chiếu, trang Dự án, trang Server, duyệt trước khi
+xuất, bảng Excel trên trình duyệt), xem các mục bên dưới.
+
+![Nhiều file một lần](images/v16_20_nhieu_file.png)
+
+**Mọi file đều có mẫu**
+
+- Phân quyền, lỗi, API và file chuẩn, round trên server, Đối chiếu, Danh sách đẩy, bảng đang xem ở Danh sách API: đều duyệt, chọn cột, sửa ô, tiếng Việt hoặc tiếng Anh, mở trên web.
+- **Tất cả báo cáo**: một file, mỗi báo cáo một sheet, sheet đầu là **Mục lục** có liên kết tới từng sheet.
+- **Nhiều file một lần**: tích các file cần, bấm một nút, ra một thư mục. Lưu thành bộ để dùng lại, ví dụ "Gửi khách hằng tuần". File gửi khách vẫn được duyệt từng file.
+- Trang **Đối chiếu** có nút Xuất Excel. Ảnh có thể để cạnh file thay vì nằm trong file, file nhẹ hơn nhiều.
+- File không ai chỉnh thì giống bản trước từng ô.
+
+**Có gì mới**
+
+![Tô phần mới so với lần xuất trước](images/v16_20_phan_moi.png)
+
+- Bật **Phần mới**: dòng mới và ô đổi so với lần xuất trước được tô màu, có thêm sheet "Có gì mới" ghi ô nào đổi từ gì sang gì. Cả trên trang, màn duyệt, web và trong Excel.
+- **Báo cáo cuối ngày**: API mới, kết quả đổi, câu hỏi trong ngày, việc còn chờ. Chọn được hôm nay hoặc ngày trước.
+
+**Mẫu dùng chung và đi theo máy**
+
+- PIC và PIC phụ: Xuất file > **Mẫu** > **Cho cả nhóm dùng mẫu này**, kèm hoặc không kèm ô đã sửa. Giữ 5 bản trước để lấy lại, kể cả sheet và cột của báo cáo dự án.
+- Ai chưa sửa mẫu thì tự theo bản của nhóm. Ai đã sửa thì giữ bản của mình và được báo khi nhóm có bản mới. Ô giống token hoặc mật khẩu không bao giờ được chia sẻ.
+- Mẫu, bộ và cách điền file của khách đi theo file `.jcrawl` khi mang việc sang máy khác. Hai máy cùng sửa một mẫu thì giữ cả hai, bản kia có tên "(máy kia)".
+
+**Sửa**
+
+- **Nạp file chuẩn khác**: trạng thái và ghi chú của một dòng không còn dính sang API khác nằm ở đúng dòng đó trong file mới.
+- **Google Sheet của nhóm**: chữ bắt đầu bằng `=` (trong câu trả lời, ghi chú, đường dẫn) hiện đúng như đã viết, không chạy thành công thức. Chữ như `1/2` hay `007` không bị đổi thành ngày hay số.
+- Sheet "Nhật ký thay đổi" ghi bằng lời ai làm gì với API nào, thay cho dữ liệu thô. Các dòng cũ cũng đọc được.
+- Đang xuất mà dự án vừa đổi thì không còn báo lỗi.
+- Màn duyệt và bảng trên web: round, danh sách đẩy, Đối chiếu hay bảng Danh sách API vừa đổi thì được báo và lấy số mới; mẫu chưa có số liệu thì nói phải mở trang nào trước.
+- Màn duyệt: bảng đang đọc thì vẫn gõ được ngay vào ô tìm khi đọc xong.
+
+**Cần biết**
+
+- File `.jcrawl` có kèm mẫu thì JCrawl trước V_16.20 không mở được: cập nhật cả hai máy.
+- Mốc "lần xuất trước" và số liệu từng ngày nằm ở từng máy, không đi theo file `.jcrawl`.
+
 ## Điểm mới V_16.19_beta
 
 File Excel sắp xuất mở được ngay trên trình duyệt, nhìn và sửa như Excel; ảnh gửi khách cắt, khoanh, che được tại chỗ ([`WEB_SERVER_PLAN.md`](WEB_SERVER_PLAN.md) mục W1, W4).

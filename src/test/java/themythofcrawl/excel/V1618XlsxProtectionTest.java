@@ -109,7 +109,8 @@ class V1618XlsxProtectionTest {
             xf.add((Element) n);
         }
         assertEquals(xf.size(), Integer.parseInt(all(styles, "cellXfs").get(0).getAttribute("count")));
-        assertEquals(CellTone.values().length, xf.size());
+        long own = java.util.Arrays.stream(CellTone.values()).filter(t -> t != CellTone.CHANGED && t != CellTone.FRESH).count(); // those two only colour the ground of another
+        assertEquals(own, xf.size());
         assertEquals(all(styles, "fill").size(), Integer.parseInt(all(styles, "fills").get(0).getAttribute("count")));
         assertEquals(all(styles, "border").size(), Integer.parseInt(all(styles, "borders").get(0).getAttribute("count")));
         List<String> open = new ArrayList<>();

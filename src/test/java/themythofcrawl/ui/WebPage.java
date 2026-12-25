@@ -274,6 +274,11 @@ final class WebPage {
         return c < 26 ? String.valueOf((char) ('A' + c)) : letters(c / 26 - 1) + (char) ('A' + c % 26);
     }
 
+    /** The file says when it was made, the page when it was read: a minute can lie between them. */
+    private static String noClock(String s) {
+        return s.replaceFirst("^(Xuất lúc |Made at |)\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d(?= · |$)", "$1(lúc)");
+    }
+
     /** What the page shows is what is in the sheet {@code n} of the file: words, order, colours, bold, how lines break, what stays at the left. */
     void agrees(Path f, int n) throws Exception {
         String where = f.getFileName() + ", sheet " + n + " " + table.get("tab") + ": ";
@@ -312,7 +317,7 @@ final class WebPage {
                     String row = live.get(r), ref = letters(at.get(c)) + (r + off + 1), spot = where + ref + " " + row + ": ";
                     String xf = xfs.get(style.getOrDefault(ref, 0)), font = fonts.get(number(xf, "fontId", 0)), fill = fills.get(number(xf, "fillId", 0));
                     String said = number(xf, "numFmtId", 0) == 9 && v instanceof Number x ? Math.round(x.doubleValue() * 100) + "%" : ExportRunner.text(v);
-                    assertEquals(said, text(row, c).replace("\r\n", "\n"), spot + "words");
+                    assertEquals(noClock(said), noClock(text(row, c).replace("\r\n", "\n")), spot + "words");
                     Matcher m = Pattern.compile("fgColor rgb=\"(\\w+)\"").matcher(fill);
                     String tone = m.find() ? FILLS.get(m.group(1)) : "", mine = String.valueOf(java.util.Objects.requireNonNullElse(mark(row, c, "k"), ""));
                     assertEquals(tone, Set.of("title", "link", "hint").contains(mine) ? "" : mine, spot + "colour");

@@ -15,7 +15,6 @@ import java.util.Map;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
 import themythofcrawl.app.Engine;

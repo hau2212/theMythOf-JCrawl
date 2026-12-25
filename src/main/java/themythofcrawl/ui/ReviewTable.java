@@ -1073,7 +1073,8 @@ final class ReviewTable {
                 return "Xuất";
             }
             int i = at[c - first()];
-            return blocks() ? letter(c) : seen.table().header().get(i);
+            List<String> named = seen.table().header();
+            return i < named.size() ? named.get(i) : letter(c);
         }
 
         @Override

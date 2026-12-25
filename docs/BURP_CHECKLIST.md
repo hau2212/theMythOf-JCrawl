@@ -65,7 +65,13 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 51 | Trên trang: kéo một cột sang chỗ khác, ẩn một cột, tô xanh và in đậm vài ô, **Cố định cột** ở cột Path, dán 3 dòng chép từ Excel, rồi xuất. Mở bằng Excel | File giống hệt trang: thứ tự cột, màu, chữ đậm, cột bên trái đứng yên khi cuộn ngang. Excel không báo sửa lỗi | |
 | 52 | Hỏi đáp có ảnh chụp màn hình: trong file Hỏi đáp cho khách bấm vào ảnh > **Sửa ảnh**, che một chỗ, cắt bớt, lưu, rồi xuất | Ảnh trong file đã cắt và che; lưu ảnh từ Excel ra, chỗ che là màu đặc. Ảnh gốc trong Hỏi đáp của JCrawl còn nguyên | |
 | 53 | Đóng Burp rồi bấm lưu trên trang còn mở; chép địa chỉ trang sang máy khác | Trang báo mất kết nối với Burp và không nhận sửa thêm. Máy khác không mở được | |
-| 54 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
+| 54 | Dự án > Xuất file > **Mỗi báo cáo một file**, tích thêm Đối chiếu, bấm **Xuất ... file**; rồi mở **Tất cả báo cáo** bằng Excel | Ra một thư mục có đủ số file ghi trên nút. Trong file tổng, bấm từng dòng ở Mục lục thì tới đúng sheet | |
+| 55 | Xuất Báo cáo dự án; bắt thêm 1 API, đổi một ghi chú; bật **Phần mới**, xuất lần nữa, mở bằng Excel | Dòng mới và ô ghi chú được tô, sheet "Có gì mới" ghi đúng hai chỗ đó | |
+| 56 | Cuối buổi mở **Báo cáo cuối ngày**, hôm sau chọn lại ngày đó | Đúng những gì đã làm trong ngày; hôm sau xem lại vẫn như vậy | |
+| 57 | Dự án làm chung, hai máy: PIC đổi cột của Hỏi đáp nội bộ, Mẫu > **Cho cả nhóm dùng mẫu này**; máy kia chưa sửa mẫu, đợi đồng bộ | Máy kia thấy cột mới. PIC lấy lại bản trước thì cả hai trở lại. Người không phải PIC thấy mục này xám và có lý do | |
+| 58 | Trong Google Sheet của nhóm: trả lời một câu hỏi bằng chữ bắt đầu bằng dấu `=`, đợi đồng bộ | Sheet hiện đúng chữ đã viết, không có #ERROR! hay kết quả tính | |
+| 59 | Tạo mẫu riêng, tạo bản con `.jcrawl` mang sang máy khác, đổi mẫu ở đó, trả về | Mẫu có ở máy kia và quay về đúng bản đã đổi | |
+| 60 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
 
 Ghi chú
 

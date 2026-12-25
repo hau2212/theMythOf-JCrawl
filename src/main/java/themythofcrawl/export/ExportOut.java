@@ -194,7 +194,7 @@ public final class ExportOut {
             }
         }
         if (round == null) {
-            store.log(by, "export", dir.getFileName() == null ? dir.toString() : dir.getFileName().toString(), "Xuất " + (files.size() == 1 ? files.get(0).getFileName() : files.size() + " file"));
+            store.log(by, "export", to == null ? "" : dir.getFileName() == null ? dir.toString() : dir.getFileName().toString(), "Xuất " + (files.size() == 1 ? files.get(0).getFileName() : files.size() + " file"));
         }
         return new Out(files, round);
     }

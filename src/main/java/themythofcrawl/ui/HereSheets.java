@@ -96,6 +96,51 @@ final class HereSheets implements Given.Source {
         return day;
     }
 
+    /** What a sheet is made from besides the project: it may be another the next time although the project says the same. */
+    private enum From {
+        BUGS, TARGETS, SERVER, COMPARE, PUSH, LISTED, DAY;
+
+        static From of(Type t) {
+            return switch (t) {
+                case BUGS -> BUGS;
+                case COVERAGE, HITS, OUTSIDE, R_FILE -> TARGETS;
+                case R_OVER, R_LIST, R_PEOPLE, R_BRANCH, R_MISSING, R_ONLY, R_DIFF, R_VULN, R_UNNAMED, R_HISTORY, R_CHANGES -> SERVER;
+                case COMPARE -> COMPARE;
+                case PUSH -> PUSH;
+                case LISTED -> LISTED;
+                case DAY, DAY_NEW, DAY_RESULTS, DAY_ASKS, DAY_TODO -> DAY;
+                default -> null;
+            };
+        }
+
+        Object sign(MainPanel ui) {
+            return switch (this) {
+                case BUGS -> ui.engine.bugRows().hashCode();
+                case TARGETS -> System.identityHashCode(ui.engine.targets());
+                case SERVER -> List.of(System.identityHashCode(ui.tracking.items()), System.identityHashCode(ui.tracking.result()));
+                case COMPARE -> List.of(System.identityHashCode(ui.compare.view()), ui.comparePage.branches.hashCode());
+                case PUSH -> ui.pushList.items().hashCode();
+                case LISTED -> ui.listPage.sign();
+                case DAY -> List.of(ui.exportPage.day(), java.util.Arrays.hashCode(ui.inbox.counts()));
+            };
+        }
+    }
+
+    /** To be kept with a file that is open, for {@link #moved}. EDT. */
+    static Map<Object, Object> signs(MainPanel ui) {
+        Map<Object, Object> m = new HashMap<>();
+        for (From f : From.values()) {
+            m.put(f, f.sign(ui));
+        }
+        return m;
+    }
+
+    /** A sheet of this file would have other rows now than when these were taken. EDT. */
+    static boolean moved(MainPanel ui, Map<Object, Object> was, themythofcrawl.export.ExportSpec sp) {
+        return sp.sheets().stream().filter(themythofcrawl.export.ExportSpec.Sheet::on).map(s -> From.of(s.type())).filter(java.util.Objects::nonNull).distinct()
+                .anyMatch(f -> !f.sign(ui).equals(was.get(f)));
+    }
+
     /** What may be different the next time although the project says the same. EDT. */
     static List<Object> state(MainPanel ui) {
         return List.of(System.identityHashCode(ui.tracking.items()), System.identityHashCode(ui.tracking.result()), System.identityHashCode(ui.compare.view()),

@@ -43,6 +43,16 @@ class V1619WebBrowserTest {
         }
     }
 
+    /** V_16.20: every kind of file, every sheet of it, in both languages. */
+    @Test
+    void everyFileOpensAndIsWhatThePageShows() throws Exception {
+        Assumptions.assumeTrue(browser(), "no browser to try the page in");
+        ByteArrayOutputStream said = new ByteArrayOutputStream();
+        try (WebSheetRun x = new WebSheetRun(dir, -1, 0)) {
+            assertEquals(0, x.script(Path.of("src/test/js/moi_mau.js"), ExportSpec.TEAM, new PrintStream(said, true, StandardCharsets.UTF_8)), () -> said.toString(StandardCharsets.UTF_8));
+        }
+    }
+
     @Test
     @themythofcrawl.NoHiddenErrors.Expected                                // the page is told that Burp has gone in the end
     void everythingOnThePageDoesWhatItSays() throws Exception {

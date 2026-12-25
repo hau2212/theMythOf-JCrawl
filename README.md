@@ -1,4 +1,4 @@
-# theMythOf-JCrawl - V_16.19_beta
+# theMythOf-JCrawl - V_16.20_beta
 
 Extension cho Burp Suite (Java 21, Montoya API) để crawl một web app theo chức năng:
 
@@ -81,7 +81,7 @@ bản đang dùng, bản trước nằm ở tab **Bản cũ**. Xem hay thay đ�
 ## Xuất file Excel
 
 **Dự án > Xuất file**: chọn loại file, tài khoản, sheet, tiếng Việt hay tiếng Anh, rồi **Duyệt và xuất file**: bật tắt cột, sửa ô, bỏ dòng, thấy đúng những gì sẽ nằm trong file. Nút **Mở trên web** mở cùng
-bản đó trên trình duyệt, thao tác như Excel; ảnh gửi khách cắt, khoanh, che được ngay ở đó, ảnh gốc giữ nguyên.
+bản đó trên trình duyệt, thao tác như Excel; ảnh gửi khách cắt, khoanh, che được ngay ở đó, ảnh gốc giữ nguyên. **Nhiều file một lần** xuất cả bộ; **Phần mới** tô chỗ đổi so với lần trước.
 Khách đưa file riêng thì JCrawl điền kết quả vào một bản sao. Gõ thẳng vào **file tổng** cũng được: JCrawl hỏi rồi mới lấy vào dự án. File gửi khách luôn được dò token, mật khẩu trước.
 
 ![Bảng Excel trên trình duyệt](docs/images/v16_19_bang_excel.png)

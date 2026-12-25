@@ -408,6 +408,9 @@ final class ListPage {
             wanted = null;                             // show() may fill once more
             show(id);
         }
+        if (ui.exportPage != null) {
+            ui.exportPage.elsewhere();
+        }
     }
 
     private boolean noFile() {

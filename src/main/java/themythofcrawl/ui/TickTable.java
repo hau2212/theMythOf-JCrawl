@@ -504,10 +504,6 @@ final class TickTable<K> {
                 g.setColor(r.edge.apply(t).base());
                 g.fillRect(0, 0, t.scaled(4), h);
             }
-            if (most > 1) {
-                g.setColor(t.grid);
-                g.drawLine(0, h - 1, w, h - 1);
-            }
             g.dispose();
         }
     }

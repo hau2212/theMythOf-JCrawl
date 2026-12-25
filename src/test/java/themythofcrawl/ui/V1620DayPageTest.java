@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import themythofcrawl.export.DayBook;
-import themythofcrawl.export.ExportNews;
 import themythofcrawl.export.ExportRunner;
 import themythofcrawl.export.ExportSpec;
 import themythofcrawl.export.Labels;

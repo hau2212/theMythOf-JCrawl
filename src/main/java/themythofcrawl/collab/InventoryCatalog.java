@@ -18,7 +18,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.ActionEngine;
-import themythofcrawl.core.Audit;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
@@ -26,7 +25,6 @@ import themythofcrawl.excel.TargetEntry;
 import themythofcrawl.excel.TargetList;
 import themythofcrawl.excel.Xlsx;
 import themythofcrawl.model.ApiGroup;
-import themythofcrawl.model.RoleResult;
 
 /**
  * Unified API Inventory, Multi-Context Synthesizer (7 contexts), Status/Tag Tracker,

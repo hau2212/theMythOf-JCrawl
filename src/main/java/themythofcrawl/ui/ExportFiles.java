@@ -3,6 +3,7 @@ package themythofcrawl.ui;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -179,7 +180,7 @@ final class ExportFiles {
         if (store == null) {
             return;
         }
-        ExportDraft.State s = now.spec().equals(asOnPage) ? new ExportDraft.State(ExportStore.usual(ExportSpec.LISTED, config(ui)), now.edits()) : now;
+        ExportDraft.State s = onPage(now.spec()) ? new ExportDraft.State(ExportStore.usual(ExportSpec.LISTED, config(ui)), now.edits()) : now;
         List<Kept> l = new ArrayList<>(kept);
         boolean there = false;
         for (int i = 0; i < l.size(); i++) {
@@ -260,7 +261,13 @@ final class ExportFiles {
     }
 
     /** What {@link #state} said about the table of the page "Danh sách API". */
-    private ExportSpec asOnPage;
+    private final Set<ExportSpec> asOnPage = new LinkedHashSet<>();
+    private static final int LOOKS = 20;
+
+    /** Nobody chose these columns: they are those the page "Danh sách API" had when the file was opened. */
+    boolean onPage(ExportSpec s) {
+        return asOnPage.contains(s);
+    }
 
     /** A design nobody changed has the columns of the page in their order, and the others to choose from. */
     private ExportSpec listed(ExportSpec s) {
@@ -276,8 +283,13 @@ final class ExportFiles {
     ExportDraft.State state(String id) {
         Kept k = get(id);
         if (id.equals(ExportSpec.LISTED) && (k == null || k.spec().equals(ExportStore.usual(id, config(ui))))) {
-            asOnPage = listed(ExportStore.usual(id, config(ui)));
-            return new ExportDraft.State(asOnPage, k == null ? ExportEdits.NONE : k.edits());
+            ExportSpec s = listed(ExportStore.usual(id, config(ui)));
+            asOnPage.remove(s);
+            asOnPage.add(s);
+            if (asOnPage.size() > LOOKS) {
+                asOnPage.remove(asOnPage.iterator().next());
+            }
+            return new ExportDraft.State(s, k == null ? ExportEdits.NONE : k.edits());
         }
         return k == null ? new ExportDraft.State(ExportStore.usual(id, config(ui)), ExportEdits.NONE) : new ExportDraft.State(k.spec(), k.edits());
     }
@@ -619,10 +631,16 @@ final class ExportFiles {
     /**
      * @param seen  the numbers of the project when it was read, null = there were none yet
      * @param wrong why it could not be read, "" = it could
+     * @param here  what was open on this computer then
      */
-    record Read(ProjectData d, ExportRunner.Extra x, ProjectData seen, String wrong) {
+    record Read(ProjectData d, ExportRunner.Extra x, ProjectData seen, String wrong, Map<Object, Object> here) {
+        /** The rows of this file would be others by now. */
+        boolean old(MainPanel ui, ExportSpec s) {
+            return old(ui.project.seen()) || HereSheets.moved(ui, here, s);
+        }
+
         /** The project says something else by now. It is read again all the time, mostly with nothing new in it. */
-        boolean old(ProjectData now) {
+        private boolean old(ProjectData now) {
             return now != null && seen != null && now != seen && now.sign() != seen.sign() && (d == null || now.sign() != d.sign());
         }
     }
@@ -634,12 +652,13 @@ final class ExportFiles {
         ProjectSync sync = ps.sync();
         ProjectData seen = ps.seen();
         HereSheets here = new HereSheets(ui);
+        Map<Object, Object> signs = HereSheets.signs(ui);
         ui.background("export-read", () -> {
             try {
                 ProjectData d = ps.buildNow();
-                return d == null ? new Read(null, null, seen, "Workspace này chưa lưu trên đĩa.") : new Read(d, extra(from, sync, only, here), seen, "");
+                return d == null ? new Read(null, null, seen, "Workspace này chưa lưu trên đĩa.", signs) : new Read(d, extra(from, sync, only, here), seen, "", signs);
             } catch (RuntimeException | OutOfMemoryError e) {
-                return new Read(null, null, seen, DialogFrame.message(e));
+                return new Read(null, null, seen, DialogFrame.message(e), signs);
             }
         }, then);
     }

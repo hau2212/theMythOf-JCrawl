@@ -40,7 +40,6 @@ import themythofcrawl.app.Bridge;
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.Prefs;
 import themythofcrawl.burp.Extension;
-import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.ActionEngine.ActionMode;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.ProxyInterceptQueue;

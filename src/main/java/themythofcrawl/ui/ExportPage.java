@@ -30,6 +30,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.export.ExportDraft;
@@ -187,11 +188,11 @@ final class ExportPage {
         web.setToolTipText("Sửa bảng của file này trong trình duyệt, chỉ mở được trên máy này");
         web.addActionListener(Ui.safe(e -> ui.web.openSheet(picked().design())));
         designs.onChange(this::follows);
+        ui.tracking.addListener(this::elsewhere);
+        ui.compare.onChange(this::elsewhere);
+        ui.pushList.addListener(() -> SwingUtilities.invokeLater(this::elsewhere));
         ui.project.addListener(() -> {
-            if (review != null) {
-                review.changed();
-            }
-            ui.web.sheets.changed();
+            elsewhere();
             designs.again();
             if (panel.isShowing()) {
                 form.read(false);
@@ -209,6 +210,14 @@ final class ExportPage {
         pick(last != null && all().stream().anyMatch(k -> k.id().equals(last)) ? last : kinds.get(0).id());
         show();
         files();
+    }
+
+    /** Something a file that is open may be made from has changed. */
+    void elsewhere() {
+        if (review != null) {
+            review.changed();
+        }
+        ui.web.sheets.changed();
     }
 
     private void looks() {

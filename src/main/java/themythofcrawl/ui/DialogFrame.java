@@ -184,37 +184,61 @@ final class DialogFrame {
         fit();
         dialog.setLocationRelativeTo(over == null ? ui.root() : over.dialog);
         OPEN.add(this);
-        Component first = firstField(content);
         dialog.addWindowListener(new WindowAdapter() {
             @Override
             public void windowOpened(WindowEvent e) {
                 given = dialog.getSize();                    // what the desktop made of it is not the user's wish
+                Component first = firstField(content);
                 if (first != null) {
                     first.requestFocusInWindow();
-                } else {
-                    focusMain();                             // not the first button of the header
+                    return;
+                }
+                JButton at = focusMain();                    // not the first button of the header
+                if (firstField(content, false) instanceof Component later) {
+                    whenItOpens(later, at);
                 }
             }
         });
         dialog.setVisible(true);
     }
 
-    private void focusMain() {
+    /** The field that can only be typed in once something is read takes the focus then, unless the user went somewhere else. */
+    private void whenItOpens(Component field, JButton at) {
+        field.addPropertyChangeListener("enabled", new java.beans.PropertyChangeListener() {
+            @Override
+            public void propertyChange(java.beans.PropertyChangeEvent e) {
+                if (field.isEnabled()) {
+                    field.removePropertyChangeListener("enabled", this);
+                    Component now = dialog.getMostRecentFocusOwner();
+                    if (now == null || now == at || now == dialog) {
+                        field.requestFocusInWindow();
+                    }
+                }
+            }
+        });
+    }
+
+    private JButton focusMain() {
         for (int i = buttons.size() - 1; i >= 0 && main != null; i--) {
             JButton b = main.isEnabled() ? main : buttons.get(i);
             if (b.isEnabled()) {
                 b.requestFocusInWindow();
-                return;
+                return b;
             }
         }
+        return null;
     }
 
     static Component firstField(java.awt.Container in) {
+        return firstField(in, true);
+    }
+
+    private static Component firstField(java.awt.Container in, boolean open) {
         for (Component c : in.getComponents()) {
-            if (c instanceof javax.swing.text.JTextComponent t && t.isEditable() && t.isEnabled() && t.isFocusable()) {
+            if (c instanceof javax.swing.text.JTextComponent t && t.isEditable() && (t.isEnabled() || !open) && t.isFocusable()) {
                 return t;
             }
-            Component k = c instanceof java.awt.Container ct ? firstField(ct) : null;
+            Component k = c instanceof java.awt.Container ct ? firstField(ct, open) : null;
             if (k != null) {
                 return k;
             }

@@ -37,7 +37,7 @@ class V1620MasterWorkbookTest {
         return ExportRunner.make(d, s, ExportEdits.NONE, ExportRunner.Extra.NONE.here(here), true);
     }
 
-    private static void queue(ServerWorld w) throws Exception {
+    static void queue(ServerWorld w) throws Exception {
         byte[] rs = "HTTP/1.1 200 OK\r\n\r\n{}".getBytes();
         List<LoggerExportDialog.Row> l = new ArrayList<>();
         for (int i = 0; i < 4; i++) {

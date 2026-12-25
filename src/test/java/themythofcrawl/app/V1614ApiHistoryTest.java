@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import themythofcrawl.app.BurpHistory.Found;
-import themythofcrawl.app.BurpHistory.Kind;
 import themythofcrawl.app.BurpHistory.Line;
 import themythofcrawl.app.BurpHistory.State;
 import themythofcrawl.core.ApiMatch;

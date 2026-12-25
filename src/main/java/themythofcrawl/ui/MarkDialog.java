@@ -42,7 +42,6 @@ import javax.swing.table.TableCellRenderer;
 
 import themythofcrawl.app.Marking;
 import themythofcrawl.app.Marking.Where;
-import themythofcrawl.app.SameApi;
 import themythofcrawl.core.ApiIndex;
 import themythofcrawl.core.ApiMatch;
 import themythofcrawl.core.MarkDraft;

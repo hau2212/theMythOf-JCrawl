@@ -72,7 +72,7 @@ textarea{border:1px solid var(--field);border-radius:4px;background:var(--bg);pa
 .r{position:absolute;display:flex;left:0}
 .c{background:#fff;font:var(--cell);padding:4px;white-space:nowrap;text-overflow:ellipsis;position:relative;cursor:cell;touch-action:manipulation}
 .c.num{text-align:right}.c.wrap{white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip}
-.c.lock{cursor:default}
+.c.lock{cursor:default}.c.over{overflow:visible;z-index:1;border-right-color:transparent}
 .r.gone .c{color:#8b93a1;text-decoration:line-through;background-color:#f6f7f9}
 .fz{position:sticky;z-index:2}.l.fz,.t.fz{z-index:4}.lastfz{border-right:2px solid #8b94a3}
 .c.s{background-image:linear-gradient(rgba(37,99,235,.14),rgba(37,99,235,.14))}

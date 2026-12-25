@@ -23,7 +23,6 @@ import themythofcrawl.export.ExportOut;
 import themythofcrawl.export.ExportRunner;
 import themythofcrawl.export.ExportSpec;
 import themythofcrawl.export.LastExports;
-import themythofcrawl.model.QaItem;
 import themythofcrawl.project.ProjectWorkbook.Table;
 
 /** V_16.20 Q2: what is not as it was in the last file, coloured where it stands and told in a sheet of its own. */

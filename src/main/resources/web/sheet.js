@@ -569,6 +569,7 @@
       const x = cellOf(r, c), d = document.createElement('div');
       let k = 'c';
       if (x.n) k += ' num'; if (x.k) k += ' g-' + x.k; if (x.b) k += ' fw'; if (x.w) k += ' wrap'; if (x.e != null) k += ' e'; if (x.m) k += ' m' + x.m; if (!vc[c].can) k += ' lock';
+      if (x.k === 'title' && !x.w && c + 1 < vc.length && !cellOf(r, c + 1).t) k += ' over';                    // as in Excel: a heading runs on into the empty cell beside it
       if (marks.has(key(id) + '\n' + vc[c].id)) k += ' k';
       if (q && x.t && (bare ? plain(low(x.t)) : low(x.t)).includes(q)) k += ' hit';
       d.className = k; d.style.width = left[c + 1] - left[c] + 'px'; d.dataset.r = i; d.dataset.k = c; d.setAttribute('role', 'gridcell');
@@ -640,6 +641,7 @@
     if (now && j.state === 'run') cover('run', j.note);
     else if (now && j.state === 'done' && (s || card)) cover('done', '');
     else if (now && T) cover('', '');
+    else if (now && now.none && !now.busy) cover('none', now.none);
     else if (now) cover('wait', '');
     for (const id of ['design', 'lang', 'more', 'export']) $(id).disabled = !now || !!s || j.state === 'run';
   }
@@ -661,6 +663,7 @@
         el('div', { class: 'row' }, now.sealed ? btn('Làm file khác', () => { card = false; act('again'); }, 'main') : btn('Sửa tiếp', () => { card = false; frame(); focus(); }, 'main')));
     } else if (kind === 'run') b = el('div', { class: 'card' }, el('h2', { text: 'Đang tạo file' }), el('p', { text: 'File ra đúng như bảng bạn vừa thấy.' }));
     else if (kind === 'wait') b = el('div', { class: 'card' }, el('h2', { text: 'Đang đọc dự án trong Burp' }), el('p', { text: 'Xong là bảng hiện ở đây.' }));
+    else if (kind === 'none') b = el('div', { class: 'card' }, el('h2', { text: 'Mẫu này chưa có số liệu' }), el('p', { text }));
     else b = el('div', { class: 'card' }, el('h2', { text: kind === 'over' ? 'Bảng này đã đóng' : 'Chưa mở được bảng' }), el('p', { text: text || '' }), el('div', { class: 'row' }, btn('Mở lại', start, 'main')));
     c.replaceChildren(b);
     if (kind === 'done' || kind === 'over') b.querySelector('.main').focus({ preventScroll: true });
@@ -669,7 +672,7 @@
   let stateLater = 0;
   function state() {
     clearTimeout(stateLater);
-    const busy = waiting > 0 || !now || now.busy || !now.sealed && (!here() || T.rev < asOf), s = $('state');
+    const busy = waiting > 0 || !now || now.busy || !now.sealed && (T || !now.none) && (!here() || T.rev < asOf), s = $('state');
     $('view').setAttribute('aria-busy', String(busy));
     if (!now) { s.textContent = ''; return; }
     if (busy) stateLater = setTimeout(() => { s.textContent = waiting > 0 ? 'Đang lưu...' : 'Đang tính lại...'; }, 250);
@@ -748,7 +751,7 @@
     const section = (title, note) => { sec = el('section', null, el('h2', { text: title }), note ? el('p', { class: 'mu', text: note }) : null); out.push(sec); return sec; };
     section('Kiểm tra trước khi xuất');
     const kv = (a, b) => { if (b !== '') sec.append(el('div', { class: 'kv' }, el('span', { class: 'mu', text: a }), el('b', { text: b }))); };
-    kv('File', now.size); kv('Nặng khoảng', now.bytes); kv('Bạn đã sửa', now.changes); if (now.news) kv('So với lần trước', now.news);
+    const many = now.tabs.length > 1; kv(many ? 'Sheet này' : 'File', now.size); kv(many ? 'Cả file khoảng' : 'Nặng khoảng', now.bytes); kv('Bạn đã sửa', now.changes); if (now.news) kv('So với lần trước', now.news);
     if (now.bads) {
       const d = el('div', { class: 'box bad' }, el('div', { text: n0(now.bads) + ' chỗ giống email, token, IP hoặc mật khẩu' }));
       for (const f of now.bad.slice(0, 3)) d.append(el('div', { class: 'mu', text: f.kind + (f.head ? ', cột ' + f.head : '') + ': ' + f.says }));
@@ -1192,7 +1195,7 @@
       dialog('Chưa xuất được file' + (now.client ? ' gửi khách' : ''), [now.why + (/[.?!]$/.test(now.why) ? '' : '.'), ...(l ? now.bad.slice(0, 6).map((f) => el('div', { class: 'mu', text: f.kind + (f.head ? ', cột ' + f.head : '') + ': ' + f.says })) : [])], l ? [['Che hết', () => act('cover', { all: true })], ['Tới ô đầu tiên', () => { firstBad(); }]] : [], 'Đóng');
       return;
     }
-    dialog('Xuất ' + small(now.title || now.name) + '?', [now.size ? 'File có ' + now.size + (now.bytes ? ', nặng khoảng ' + now.bytes : '') + '.' : '', now.changes ? 'Bạn đã sửa: ' + now.changes + '.' : '', now.newer ? 'Dự án vừa có số liệu mới, file này vẫn theo số cũ.' : '',
+    dialog('Xuất ' + small(now.title || now.name) + '?', [now.size ? 'File có ' + (now.tabs.length > 1 ? now.tabs.length + ' sheet' : now.size) + (now.bytes ? ', nặng khoảng ' + now.bytes : '') + '.' : '', now.changes ? 'Bạn đã sửa: ' + now.changes + '.' : '', now.newer ? 'Dự án vừa có số liệu mới, file này vẫn theo số cũ.' : '',
       now.bads ? n0(now.bads) + ' chỗ giống email, token, IP hoặc mật khẩu còn nguyên trong file nội bộ này.' : '', 'File ghi vào thư mục báo cáo của dự án, chưa gửi đi đâu.'], [['Xuất file', async () => { const r = await act('export', {}, true); if (!r.ok) { say('Chưa xuất được file', r.note); return false; } card = true; now.job = { state: 'run', note: '', files: [] }; frame(); return true; }]], 'Xem lại');
   }
   function saveAs() {

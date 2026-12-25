@@ -17,7 +17,6 @@ import java.util.stream.LongStream;
 
 import org.junit.jupiter.api.Test;
 
-import themythofcrawl.core.ApiMatch.Rule;
 import themythofcrawl.core.MarkDraft.Look;
 import themythofcrawl.core.MarkDraft.Part;
 import themythofcrawl.core.MarkDraft.Row;

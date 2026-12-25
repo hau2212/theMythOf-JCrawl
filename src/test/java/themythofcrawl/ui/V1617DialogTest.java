@@ -327,6 +327,47 @@ class V1617DialogTest {
         }
     }
 
+    /** V_16.20: the review opens while its table is still read: the field to look for something opens later and takes the focus then, but never from the user. */
+    @Test
+    void aFieldThatOpensLaterIsReadyToTypeUnlessTheUserWentElsewhere(@TempDir Path dir) throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        try (ListWorld w = new ListWorld().open(dir)) {
+            for (boolean elsewhere : new boolean[] {false, true}) {
+                javax.swing.JTextField field = new javax.swing.JTextField(10);
+                JButton other = new JButton("Bảng khác");
+                FakeTracking.edt(() -> {
+                    JPanel p = new JPanel();
+                    p.add(other);
+                    p.add(field);
+                    field.setEnabled(false);
+                    DialogFrame f = new DialogFrame(w.t.ui, "Thử", "", 500);
+                    f.add(p);
+                    JButton run = new JButton("Duyệt");
+                    run.setEnabled(false);
+                    f.right(f.closeButton("Hủy"), run).enter(run);
+                    f.show();
+                });
+                JDialog d = wait(4000);
+                for (int i = 0; i < 100 && !ListWorld.get(() -> d.getMostRecentFocusOwner() instanceof JButton b && b.getText().equals("Hủy")); i++) {
+                    Thread.sleep(20);
+                }
+                if (elsewhere) {
+                    FakeTracking.edt(other::requestFocusInWindow);
+                    for (int i = 0; i < 100 && !ListWorld.get(() -> d.getMostRecentFocusOwner() == other); i++) {
+                        Thread.sleep(20);
+                    }
+                }
+                FakeTracking.edt(() -> field.setEnabled(true));
+                Component want = elsewhere ? other : field;
+                for (int i = 0; i < 100 && !ListWorld.get(() -> d.getMostRecentFocusOwner() == want); i++) {
+                    Thread.sleep(20);
+                }
+                assertTrue(ListWorld.get(() -> d.getMostRecentFocusOwner() == want), "elsewhere: " + elsewhere);
+                FakeTracking.edt(d::dispose);
+            }
+        }
+    }
+
     /** The user can type at once, when there is something to type in. */
     private static boolean ready(JDialog d) {
         Component field = DialogFrame.firstField(d.getContentPane());
@@ -344,7 +385,7 @@ class V1617DialogTest {
         }
         Component focus = d.getMostRecentFocusOwner();
         if (!ready(d)) {
-            bad.add(name + ": not ready to type, the focus is on " + (focus == null ? null : focus.getClass().getSimpleName()));
+            bad.add(name + ": not ready to type, the focus is on " + (focus == null ? null : focus.getClass().getName() + " \"" + focus.getAccessibleContext().getAccessibleName() + "\""));
         }
         if (d.getTitle().isBlank() || d.getTitle().matches(".*(V_\\d|v\\d+\\.\\d).*")) {
             bad.add(name + ": title \"" + d.getTitle() + "\"");

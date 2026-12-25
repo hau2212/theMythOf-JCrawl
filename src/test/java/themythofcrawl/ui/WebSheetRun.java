@@ -22,19 +22,43 @@ final class WebSheetRun implements AutoCloseable {
     final MainPanel ui;
     private final ExportDeskWorld small;
     private final ListWorld large;
+    /** V_16.20: with a round, findings, lines to push: something for every kind of file. */
+    private final ServerWorld whole;
 
-    /** @param rows 0 = the small project with questions and pictures */
+    /** @param rows 0 = the small project with questions and pictures; -1 = the one with something for every file */
     WebSheetRun(Path dir, int rows, int accounts) throws Exception {
-        small = rows > 0 ? null : new ExportDeskWorld(dir);
+        small = rows == 0 ? new ExportDeskWorld(dir) : null;
         large = rows > 0 ? new ListWorld().large(dir, rows, accounts) : null;
-        ui = rows > 0 ? large.t.ui : small.ui;
-        if (large != null) {
-            large.act(ui.exportPage::reload);
+        whole = rows < 0 ? V1620ExportSameTest.world(dir) : null;
+        ui = small != null ? small.ui : large != null ? large.t.ui : whole.t.ui;
+        if (whole != null) {
+            V1620MasterWorkbookTest.queue(whole);
+            for (int i = 0; i < 3; i++) {
+                var g = ui.engine.groups().get(i);
+                var q = themythofcrawl.model.QaItem.create(i == 2 ? themythofcrawl.model.QaItem.Kind.INFO : themythofcrawl.model.QaItem.Kind.QA, "Câu hỏi thử số " + (i + 1) + "?", List.of(), "A", "An");
+                act(() -> ui.engine.putQa(g, q));
+            }
+            act(() -> ui.selectTab(ui.listPage.panel));
+            for (int i = 0; i < 20 && ui.listPage.asShown() == null; i++) {
+                act(ui.listPage::read);                    // the project itself is read first
+                whole.idle();
+            }
+        }
+        if (small == null) {
+            act(ui.exportPage::reload);
         }
     }
 
     private ListWorld world() {
         return large == null ? small.w : large;
+    }
+
+    private void act(Runnable r) throws Exception {
+        if (whole != null) {
+            whole.act(r);
+        } else {
+            world().act(r);
+        }
     }
 
     String url(String design) throws Exception {
@@ -60,6 +84,14 @@ final class WebSheetRun implements AutoCloseable {
                     p.ok("tab", "sheet", m.get("sheet"), "nth", m.get("nth"), "name", m.get("name"));
                     p.agrees(newest(), Json.list(p.now, "tabs").indexOf(t));
                 }
+            }
+            case "news" -> {
+                // the file is made as it is, then one cell of it is another one: what is new is shown from now on
+                var s = ListWorld.get(() -> ui.exportPage.designs.state(a[1]));
+                var made = ExportFiles.write(ui.project, ui.project.store(), s, ui.project.buildNow(), ExportFiles.extra(ui.project.store(), ui.project.sync(), List.of(), ListWorld.get(() -> new HereSheets(ui))),
+                        ExportFiles.Target.USUAL);
+                act(() -> ui.exportPage.designs.made(s, made));
+                act(() -> ui.web.sheets.get(a[1]).draft.look(x -> x.news(true)));
             }
             case "cells" -> {
                 WebPage p = new WebPage(ui, a[1]).settle();
@@ -184,10 +216,10 @@ final class WebSheetRun implements AutoCloseable {
 
     @Override
     public void close() throws Exception {
-        if (small != null) {
-            small.close();
-        } else {
-            large.close();
+        for (AutoCloseable c : new AutoCloseable[] {small, large, whole}) {
+            if (c != null) {
+                c.close();
+            }
         }
     }
 

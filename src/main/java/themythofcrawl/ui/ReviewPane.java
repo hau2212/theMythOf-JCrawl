@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import javax.accessibility.AccessibleRole;
 import javax.swing.BorderFactory;
@@ -228,7 +229,7 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
             case ExportSpec.ASK, ExportSpec.TEAM_ASK -> "Hỏi đáp";
             case ExportSpec.REPORT -> "Báo cáo";
             case ExportSpec.TEAM -> "Báo cáo dự án";
-            default -> ExportOut.asksOnly(s) ? "Hỏi đáp" : "Báo cáo";
+            default -> s.name();
         };
     }
 
@@ -266,8 +267,11 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
     private void nothing(ExportDesk.Seen seen) {
         boolean some = table.shownRows() > 0;
         does.setVisible(!some && table.narrowed());
+        String no = some ? "" : none(desk);
         if (some) {
             // the table says it all
+        } else if (!no.isEmpty()) {
+            empty.setMessage("Mẫu này chưa có số liệu", no);
         } else if (seen == null || desk.data() == null) {
             empty.setMessage(desk.wrong().isEmpty() ? "Đang đọc dự án" : "Không dựng được bảng này", desk.wrong());
         } else if (table.narrowed()) {
@@ -278,6 +282,15 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
             empty.setMessage("Sheet này chưa có dòng nào", table.open() ? "Bấm Thêm dòng để tự ghi, hoặc chọn sheet khác." : "Chọn sheet khác ở hàng trên.");
         }
         cards.show(right, some ? "table" : "empty");
+    }
+
+    /** What to do before this file has a sheet at all, "" = it has one, or nobody knows yet. */
+    static String none(ExportDesk desk) {
+        if (desk.made() == null || !desk.tabs().isEmpty()) {
+            return "";
+        }
+        String why = desk.spec().sheets().stream().filter(ExportSpec.Sheet::on).map(s -> desk.extra().here().why(s.type())).filter(w -> !w.isEmpty()).distinct().collect(Collectors.joining(" "));
+        return why.isEmpty() ? "Sheet có dữ liệu thì bảng hiện ở đây." : why;
     }
 
     /** The sheet of the questions has none because each has gone to the client before. */

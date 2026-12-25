@@ -7,7 +7,6 @@ import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 
-import themythofcrawl.app.BurpHistory;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.ui.kit.SegmentedToggle;
 import themythofcrawl.ui.theme.Theme;

@@ -289,6 +289,7 @@ final class WebSheet {
             if (wrong.isEmpty()) {
                 taken = r;
                 newer = false;
+                follows();                                                 // the columns of the page "Danh sách API"
                 desk.with(r.d(), r.x());
             }
             publish();
@@ -320,7 +321,11 @@ final class WebSheet {
 
     /** Something in the project changed. */
     void changed() {
-        boolean now = files.here() && !sealed && (taken != null && taken.old(ui.project.seen()) || others());
+        boolean now = files.here() && !sealed && (taken != null && taken.old(ui, draft.spec()) || others());
+        if (now && !ReviewPane.none(desk).isEmpty()) {
+            read();                                                        // there is no table yet that the user could lose
+            return;
+        }
         if (now != newer) {
             newer = now;
             publish();
@@ -373,9 +378,9 @@ final class WebSheet {
             }
             return;
         }
-        ExportDraft.State s = new ExportDraft.State(k.spec(), k.edits());
+        ExportDraft.State s = files.state(k.spec().id());
         SharedDesigns.Version v = files.shared().now(draft.spec().id());
-        boolean others = !Objects.equals(v, team);
+        boolean others = !Objects.equals(v, team) || files.onPage(draft.spec()) && files.onPage(s.spec());      // the columns of the page are nobody's step
         team = v;
         if (!s.equals(draft.state())) {
             taking = true;
@@ -494,6 +499,7 @@ final class WebSheet {
         m.put("bads", made == null ? 0 : made.secrets().size());
         m.put("stale", made == null ? List.of() : made.stale().stream().limit(MARKS).map(o -> Map.of("row", o.row(), "col", o.col().replace("@en", ""), "now", o.now(), "mine", o.mine())).toList());
         m.put("sent", ReviewPane.allSent(desk));
+        m.put("none", ReviewPane.none(desk));
         m.put("notes", ReviewPane.strips(ui, files, desk, s, () -> { }).stream().map(n -> Map.of("text", n.text(), "tone", tone(n), "link", n.link().equals("Xem ô đó") ? "stale" : n.link())).toList());
         m.put("designs", files.kept().stream().filter(k -> k.spec().reader() == sp.reader()).map(k -> Map.of("id", k.spec().id(), "name", k.spec().name(), "own", k.own())).toList());
         m.put("say", List.of(said.nr, said.ok, said.text));
@@ -626,7 +632,7 @@ final class WebSheet {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("id", open ? col : "#" + i);
                 m.put("in", open ? SheetCells.group(col) : "");
-                m.put("name", open && i < t.header().size() ? t.header().get(i) : "");
+                m.put("name", i < t.header().size() ? t.header().get(i) : "");
                 m.put("w", i < t.widths().length ? t.widths()[i] : 12);
                 m.put("can", open && ExportRunner.canChange(col));
                 l.add(m);
