@@ -7,7 +7,6 @@ import themythofcrawl.model.*;
 import themythofcrawl.project.*;
 
 class AuditList extends Audit {
-    static JTabbedPane sub(JComponent c, int depth) { List<JTabbedPane> l = new ArrayList<>(); all(c, JTabbedPane.class, l); return l.get(Math.min(depth, l.size() - 1)); }
     static void run() throws Exception {
         List<ApiGroup> g = e.groups(); ApiGroup first = g.isEmpty() ? null : find("/api/v1/users/15"), pay = g.isEmpty() ? null : find("/api/v1/payments/cards");
         // pages
@@ -34,9 +33,10 @@ class AuditList extends Audit {
         page("06_doichieu", () -> ui.selectTab(ui.comparePage.panel));
         page("06a_daylen", () -> ui.selectTab(ui.pushPage.panel));
         if (!g.isEmpty()) page("06b_danhsachday", () -> { ui.addToPushList(LoggerExportDialog.fromGroups(g.subList(0, 6))); ui.openPushList(); });
-        page("07a_caidat", () -> { tab("Cài đặt"); });
-        page("07b_caidat_nangcao", () -> { tab("Cài đặt"); ui.settings.setAdvancedShown(true); });
-        page("07c_hoatdong", () -> { tab("Cài đặt"); sub((JComponent) ui.tabs.getSelectedComponent(), 0).setSelectedIndex(1); });
+        for (Setting.Part part : Setting.Part.values()) page("07a_caidat_" + part.name().toLowerCase(Locale.ROOT), () -> ui.settings.go(part));
+        for (Setting.Part part : Setting.Part.values()) if (!part.support()) page("07b_caidat_het_" + part.name().toLowerCase(Locale.ROOT), () -> { ui.settings.go(part); ui.settings.rare(true); });
+        page("07c_nhatky_api", () -> { ui.settings.go(Setting.Part.LOG); ui.settings.log.groups(true); }); page("07c_nhatky_chitiet", () -> { ui.settings.log.groups(false); ui.settings.log.table.pick(ui.settings.log.table.ids().get(0)); });
+        page("07d_tim", () -> { ui.settings.go(Setting.Part.CATCH); ui.settings.rare(false); ui.settings.search.setText("excel"); }); page("07d_tim_khong_co", () -> ui.settings.search.setText("xyzt")); edt(() -> ui.settings.search.setText(""));
         page("08a_timnhanh", () -> { tab("Thu thập"); ui.showView(0); ui.spotlight.open(); ui.spotlight.searchField().setText("xuất"); });
         // menus
         for (String m : List.of("destination", "todo", "status", "project")) menu("M1_" + m, () -> { tab("Thu thập"); return call(ui.top.menus, m); }); menu("M1_thugon", () -> call(ui.top, "menu"));
@@ -48,7 +48,7 @@ class AuditList extends Audit {
             edt(() -> ui.listPage.table.pick(ui.listPage.facts().data.rows().get(0).id));
             for (String m : List.of("moreMenu", "actionsMenu", "groupMenu")) menu("M4_" + m, () -> call(ui.listPage, m)); menu("M4_dong", () -> ui.listPage.menu(null)); menu("M4_tongquan", () -> ui.overviewPage.menu()); menu("M4_khach", () -> ui.clientPage.menu());
             edt(() -> { ui.selectTab(ui.server.panel); ui.server.tab(ServerPage.Tab.LIST); ui.server.table.pick("s:" + ui.tracking.items().get(0).id()); });
-            for (String m : List.of("groupMenu", "actionsMenu", "rowMenu")) menu("M5_" + m, () -> call(ui.server, m)); menu("M6_pageMenu", () -> call(ui.roles, "pageMenu")); menu("M6_roleMenu", () -> { ui.roles.selectRole(1); return call(ui.roles, "roleMenu"); }); menu("M7_logMenu", () -> call(ui.log, "logMenu")); }
+            for (String m : List.of("groupMenu", "actionsMenu", "rowMenu")) menu("M5_" + m, () -> call(ui.server, m)); menu("M6_pageMenu", () -> call(ui.roles, "pageMenu")); menu("M6_roleMenu", () -> { ui.roles.selectRole(1); return call(ui.roles, "roleMenu"); }); edt(() -> { ui.settings.go(Setting.Part.LOG); ui.settings.log.table.pick(ui.settings.log.table.ids().get(0)); }); menu("M7_nhatky", () -> ui.settings.log.menu()); menu("M7_nhatky_trang", () -> ui.settings.log.pageMenu()); menu("M7_macdinh", () -> call(ui.settings, "usualMenu")); }
         if (first == null) return;
         List<ApiGroup> sel = g.subList(0, 3);
         dlg("D01_duyet_khach", () -> ui.exportPage.openReview("client")); dlg("D02_duyet_du_an", () -> { ui.exportPage.review.leaveNow(); ui.exportPage.openReview("project"); }); dlg("D03_duyet_hoi_dap", () -> { ui.exportPage.review.leaveNow(); ui.exportPage.openReview("qa-client"); });
@@ -63,6 +63,6 @@ class AuditList extends Audit {
         page("09a_dangchan", () -> { tab("Thu thập"); ui.showView(0); ui.tick(true); }); dlg("D42_hangcho", () -> ProxyInterceptDialog.showFloating(ui));
         edt(() -> ui.roles.selectRole(1)); dlg("D50_token", () -> RoleDialogs.take(ui, ui.roles, ui.roles.form.shown())); dlg("D51_ping", () -> RoleCheck.open(ui, ui.roles, null)); dlg("D52_sosanh", () -> RoleDialogs.compare(ui, null)); dlg("D53_dan", () -> RoleDialogs.paste(ui, ui.roles, ui.roles.form.shown())); dlg("D54_themvaitro", () -> RoleDialogs.add(ui, ui.roles));
         dlg("D60_server_noi", () -> TrackingDialog.open(ui, ui.tracking)); dlg("D61_kieuten", () -> ServerEditor.manageStyles(ui)); dlg("D62_server_ten", () -> ServerEditor.nameMany(ui, ui.tracking.items())); dlg("D62_server_ghi", () -> ServerEditor.ask(ui, "Ghi lên server", "Sửa tên", ui.tracking.place(), ui.tracking.items().stream().map(i -> themythofcrawl.server.WriteLog.Want.of(i, Map.of("name", "Home > Giỏ hàng"))).toList(), "")); dlg("D62_server_thongke", () -> new ServerDialogs.Stats(ui, ui.tracking.items(), null, (a, b) -> { }).frame.show()); dlg("D63_tuday", () -> AutoPushDialog.open(ui)); dlg("D64_logger_xuat", () -> LoggerExportDialog.open(ui, LoggerExportDialog.fromGroups(g))); dlg("D66_bancon", () -> CarryDialogs.makeChild(ui)); dlg("D66_xuat_ws", () -> CarryDialogs.export(ui)); dlg("D66_cac_bancon", () -> CarryDialogs.children(ui)); dlg("D66_gop", () -> CarryDialogs.mergeOther(ui));
-        dlg("D70_tukiemtra", () -> SelfCheckDialog.open(ui)); dlg("D71_baoloi", () -> ReportIssueDialog.open(ui.root(), "Thu thập")); dlg("D72_nhatky", () -> ClaudeLogDialog.show(ui.root(), e)); dlg("D73_duanmoi", () -> call(ui, "newProject"));
+        dlg("D71_baoloi", () -> IssueForm.open(ui, ui.root(), "Thu thập")); dlg("D73_duanmoi", () -> call(ui, "newProject"));
     }
 }

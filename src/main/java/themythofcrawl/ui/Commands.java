@@ -127,10 +127,10 @@ final class Commands {
         }));
         l.add(new Command("Đẩy lên server", "Dự án > Đẩy lên server: Danh sách đẩy và Tự đẩy đang hỏi",
                 "day len server push list danh sach day logger", "Alt+9", () -> ui.selectTab(ui.pushPage.panel)));
-        l.add(new Command("Cấu hình", "Cài đặt > Cấu hình", "settings cau hinh", null, () -> ui.selectTab(ui.settings.panel)));
+        l.add(new Command("Cài đặt", "Mọi tùy chọn của JCrawl", "settings cau hinh cai dat tuy chon", "Ctrl+5", () -> ui.selectTab(ui.settings.panel)));
         l.add(new Command("Tự kiểm tra", "Kiểm cấu hình JCrawl trong Burp, mỗi dòng kèm cách sửa",
-                "tu kiem tra self check chan doan logger scope loi", null, () -> SelfCheckDialog.open(ui)));
-        l.add(new Command("Nhật ký", "Cài đặt > Hoạt động", "log hoat dong nhat ky", null, () -> ui.selectTab(ui.log.panel)));
+                "tu kiem tra self check chan doan logger scope loi", null, () -> ui.settings.go(Setting.Part.CHECK)));
+        l.add(new Command("Nhật ký", "Cài đặt > Nhật ký: việc đã làm, lần gửi, lỗi", "log hoat dong nhat ky lich su", null, () -> ui.settings.go(Setting.Part.LOG)));
         l.add(new Command("Mở bản web (beta)", "WCrawl trong trình duyệt (127.0.0.1, chỉ máy này)", "web wcrawl trinh duyet browser beta",
                 null, ui::openWeb));
         // capture / gate
@@ -175,8 +175,8 @@ final class Commands {
             ui.flash(ui.autoPush.statusLine());
         }));
         // misc
-        l.add(new Command("Báo lỗi JCrawl...", "Gửi mô tả lỗi kèm nhật ký (đã che dữ liệu)", "report bug bao loi", "Ctrl+Alt+E",
-                () -> ReportIssueDialog.open(ui.root(), "Ctrl+K")));
+        l.add(new Command("Báo lỗi JCrawl...", "Ghi vấn đề vào nhật ký trên máy này, kèm các bước vừa làm", "report bug bao loi", "Ctrl+Alt+E",
+                () -> IssueForm.open(ui, ui.root(), "trang " + ui.selectedTabTitle())));
         l.add(new Command("Ẩn / hiện đầu trang", "Thêm chỗ cho bảng", "header dau trang", "Ctrl+Alt+H", () -> ui.setHeaderVisible(!ui.headerVisible())));
         l.add(new Command("Thu gọn / mở rộng menu trái", "Menu trái chỉ còn icon, thêm chỗ cho bảng", "rail menu sidebar icon thu gon mo rong", "Ctrl+Alt+M",
                 () -> ui.shell.setRailCollapsed(!ui.shell.railCollapsed())));
@@ -185,7 +185,11 @@ final class Commands {
         }
         Set<String> seen = new HashSet<>(EXPORT_BUTTONS);
         l.forEach(c -> seen.add(plain(c.title())));
+        ui.settings.commands(l, seen, false);
         l.addAll(Reachable.all(ui, seen));
+        Set<String> titles = new HashSet<>();                       // not "seen": that has the names of branches and roles by now
+        l.forEach(c -> titles.add(plain(c.title())));
+        ui.settings.commands(l, titles, true);
         l.replaceAll(c -> OLD.containsKey(c.title()) ? new Command(c.title(), c.hint(), c.keywords() + " " + plain(OLD.get(c.title())), c.keys(), c.run()) : c);
         return l;
     }

@@ -19,7 +19,6 @@ import javax.swing.UIManager;
 import javax.swing.tree.TreeCellRenderer;
 
 import themythofcrawl.app.Engine;
-import themythofcrawl.app.Logbook;
 import themythofcrawl.core.Audit;
 import themythofcrawl.core.AuditLevel;
 import themythofcrawl.core.Hierarchy;
@@ -96,8 +95,6 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         Icon pinIcon;
         int pinX = -1;
 
-        Icon midIcon;
-        int midX = -1;
 
         String primaryText;
         Font primaryFont;
@@ -171,8 +168,6 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             copyIcon = null;
             pinIcon = null;
             pinX = -1;
-            midIcon = null;
-            midX = -1;
             leadIcon = null;
             primaryText = null;
             monoPathLen = 0;
@@ -303,7 +298,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         // V_12.8: the full path on hover (long names are shortened on the row)
         setToolTipText(n.kind == Node.Kind.FOLDER && n.payload instanceof String p ? p : null);
         this.currentText = nl.primaryText != null ? nl.primaryText : Icons.stripLeadingSymbol(n.label);
-        this.currentIcon = nl.leadIcon != null ? nl.leadIcon : nl.midIcon;
+        this.currentIcon = nl.leadIcon;
         return this;
     }
 
@@ -397,18 +392,15 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         int x = padL;
 
         switch (n.kind) {
-            case FOLDER, LOGBRANCH -> x = layoutFolder(n, th, nl, x, gap, look);
+            case FOLDER -> x = layoutFolder(n, th, nl, x, gap, look);
             case ROOT -> x = layoutRoot(n, th, nl, x, gap);
             case APIS -> x = layoutApis(n, th, nl, x, gap);
             case CLUSTER -> x = layoutCluster(n, th, nl, x, gap);
             case HELD_PENDING -> x = nl.grid ? layoutHeldGrid(n, th, nl, x, gap) : layoutHeldPending(n, th, nl, x, gap);
-            case LOGSYS -> x = layoutLogSys(n, th, nl, x, gap);
             case GROUP -> x = nl.grid ? layoutGroupGrid(n, th, nl, x, gap) : layoutGroup(n, th, nl, x, gap);
-            case LOGAPI -> x = layoutLogApi(n, th, nl, x, gap);
             case ORIG, ROLE -> x = nl.grid ? layoutRoleGrid(n, th, nl, x, gap) : layoutRole(n, th, nl, x, gap);
             case GHOST, GHOSTS, MISSING, MISSINGS -> x = layoutGhost(n, th, nl, x, gap);
             case PLACE -> x = layoutPlace(n, th, nl, x, gap);
-            case LOGLINE -> x = layoutLogLine(n, th, nl, x, gap);
             default -> x = layoutSimple(n, th, nl, x, gap);
         }
 
@@ -428,7 +420,6 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
     private static void grey(Theme th, NodeLayout nl, Color ink) {
         nl.leadIcon = Icons.grayed(nl.leadIcon, th.bg);
         nl.pinIcon = Icons.grayed(nl.pinIcon, th.bg);
-        nl.midIcon = Icons.grayed(nl.midIcon, th.bg);
         nl.primaryColor = ink;
         nl.statusColor = ink;
         nl.tailColor = ink;
@@ -517,13 +508,6 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         if (look != null && look.compact() && meta != null && n.kind == Node.Kind.FOLDER) {       // V_16.21: the number stands at the right edge
             Font f = look.rowOf(n) != themythofcrawl.core.TreeSpacing.Row.BRANCH ? th.boldFont : th.baseFont;
             return n.chain().size() > 1 ? addChain(nl, n.chain(), f, th.fg, x, 0) : addPrimary(nl, meta.name(), f, th.fg, x, 0);
-        }
-        if (meta == null && n.kind == Node.Kind.LOGBRANCH && n.payload instanceof List<?> gs) {
-            @SuppressWarnings("unchecked")
-            List<ApiGroup> groups = (List<ApiGroup>) gs;
-            Audit.Verdict v = Audit.branch(groups);
-            String path = groups.isEmpty() ? Icons.stripLeadingSymbol(n.label) : Hierarchy.leaf(groups.get(0).branch());
-            meta = new Node.FolderMeta(path, "C" + Math.max(1, n.depth), groups.size() + " API", v.summary(), null, null);
         }
 
         if (meta != null) {
@@ -697,14 +681,6 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             x = addChip(th, nl, compactVerdict(m.verdictChip()), th.smallBoldFont, at.fill(), at.border(),
                     at.text(), Icons.forAudit(n.level, at.text()), false, x, th.scaled(4));
         }
-        return x;
-    }
-
-    private int layoutLogSys(Node n, Theme th, NodeLayout nl, int x, int gap) {
-        nl.fill = th.surfaceAlt;
-        nl.edge = th.grid;
-        x = addLeadIcon(nl, Icons.dot(th.dotNone, true), x, gap);
-        x = addPrimary(nl, Icons.stripLeadingSymbol(n.label), th.boldFont, th.fg, x, th.scaled(4));
         return x;
     }
 
@@ -1161,42 +1137,6 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         return x;
     }
 
-    private int layoutLogApi(Node n, Theme th, NodeLayout nl, int x, int gap) {
-        nl.fill = th.tinted(n.level) ? th.rowBackground(n.level, 0) : th.surfaceAlt;
-        if (!(n.payload instanceof ApiGroup g)) {
-            x = addLeadIcon(nl, Icons.dot(th.dotNone, false), x, gap);
-            return addPrimary(nl, Icons.stripLeadingSymbol(n.label), th.boldFont, th.fg, x, th.scaled(4));
-        }
-        Color dotCol = n.level == AuditLevel.NONE ? th.dotNone : th.audit(n.level).base();
-        x = addLeadIcon(nl, Icons.dot(dotCol, false), x, gap);
-        x = addPrimary(nl, Text.apiLabel(g.gid()), th.boldFont, th.fg, x, gap);
-        Theme.Token mt = th.method(g.method());
-        x = addChip(th, nl, g.method(), th.smallBoldFont, mt.fill(), mt.border(), mt.text(), null, true, x, gap);
-        String shortP = Text.shortPath(g.shownPath(), 54);
-        if (!shortP.isEmpty()) {
-            nl.monoPathX = x;
-            nl.monoFont = th.monoFont;
-            nl.monoPath = shortP.toCharArray();
-            nl.monoPathLen = nl.monoPath.length;
-            x += getFontMetrics(th.monoFont).charsWidth(nl.monoPath, 0, nl.monoPathLen) + gap;
-        }
-        if (g.created() != null && !g.created().isEmpty()) {
-            nl.statusText = g.created();
-            nl.statusFont = th.monoSmallFont;
-            nl.statusColor = th.muted;
-            nl.statusX = x;
-            x += getFontMetrics(th.monoSmallFont).stringWidth(nl.statusText) + gap;
-        }
-        String summary = Audit.summary(g);
-        if (summary != null && !summary.isEmpty()) {
-            AuditLevel al = Audit.level(g);
-            Theme.Token at = th.audit(al);
-            x = addChip(th, nl, compactVerdict(summary), th.smallBoldFont, at.fill(), at.border(), at.text(),
-                    Icons.forAudit(al, at.text()), false, x, th.scaled(4));
-        }
-        return x;
-    }
-
     private int layoutRole(Node n, Theme th, NodeLayout nl, int x, int gap) {
         boolean isOrig = n.kind == Node.Kind.ORIG;
         if (!(n.payload instanceof Object[] arr) || arr.length < 2 || !(arr[0] instanceof ApiGroup g)
@@ -1258,36 +1198,6 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         Icon ic = isOld ? Icons.pin(th.orig.text(), 12) : Icons.plus(th.accent.text(), 12);
         x = addLeadIcon(nl, ic, x, gap);
         return addPrimary(nl, Icons.stripInlineSymbols(n.label), th.baseFont, th.muted, x, th.scaled(4));
-    }
-
-    private int layoutLogLine(Node n, Theme th, NodeLayout nl, int x, int gap) {
-        if (n.payload instanceof Logbook.Line l) {
-            LogTab.LogKind kind = LogTab.classify(l);
-            nl.statusText = l.time();
-            nl.statusFont = th.monoSmallFont;
-            nl.statusColor = th.muted;
-            nl.statusX = x;
-            x += getFontMetrics(th.monoSmallFont).stringWidth(l.time()) + gap;
-
-            Icon ic = switch (kind) {
-                case ERROR -> Icons.error(th.danger.text(), 12);
-                case CAPTURE -> Icons.bolt(th.info.text(), 12);
-                case SEND -> Icons.send(th.success.text(), 12);
-                case MOVE -> Icons.move(th.warning.text(), 12);
-                default -> Icons.gear(th.muted, 12);
-            };
-            nl.midIcon = ic;
-            nl.midX = x;
-            x += ic.getIconWidth() + gap;
-
-            String body = Icons.stripInlineSymbols(l.text());
-            if (kind == LogTab.LogKind.ERROR) {
-                nl.fill = th.danger.fill();
-            }
-            x = addPrimary(nl, body, th.baseFont, kind == LogTab.LogKind.ERROR ? th.danger.text() : th.fg, x, th.scaled(4));
-            return x;
-        }
-        return addPrimary(nl, Icons.stripInlineSymbols(n.label), th.baseFont, th.fg, x, th.scaled(4));
     }
 
     private int layoutSimple(Node n, Theme th, NodeLayout nl, int x, int gap) {
@@ -1396,9 +1306,6 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             if (nl.pinIcon != null) {
                 Icon pin = inverted ? Icons.pin(th.selectionFg, 12) : nl.pinIcon;
                 pin.paintIcon(this, g2, nl.pinX, (h - pin.getIconHeight()) / 2);
-            }
-            if (nl.midIcon != null) {
-                nl.midIcon.paintIcon(this, g2, nl.midX, (h - nl.midIcon.getIconHeight()) / 2);
             }
 
             if (nl.primaryText != null && !nl.primaryText.isEmpty()) {

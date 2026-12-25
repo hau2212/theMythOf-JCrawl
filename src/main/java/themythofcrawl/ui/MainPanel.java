@@ -91,6 +91,18 @@ public final class MainPanel {
         }
     }
 
+    /** The one that is open; for a window that does not know whose it is. */
+    static MainPanel open() {
+        synchronized (BY_ENGINE) {
+            for (var ref : BY_ENGINE.values()) {
+                if (ref.get() != null) {
+                    return ref.get();
+                }
+            }
+            return null;
+        }
+    }
+
     static void openInterceptQueue(Engine engine) {
         if (engine == null) {
             return;
@@ -127,7 +139,6 @@ public final class MainPanel {
     /** V_16.12 Dự án > Đẩy lên server: the push list and the "Tự đẩy đang hỏi" queue on one page. */
     PushPage pushPage;
     private final List<SegmentedToggle> viewSwitches = new ArrayList<>();
-    final JTabbedPane settingsTabs = new JTabbedPane();
     private final Timer timer;
     private JFrame window;
     private Predicate<String> confirmHook;
@@ -149,8 +160,7 @@ public final class MainPanel {
     final TreeTab treeTab;
     final TimePage history;
     final RolesPage roles;
-    final SettingsTab settings;
-    final LogTab log;
+    final SettingsPage settings;
     /** V_16.17: Dự án > Danh sách API. */
     final OverviewPage overviewPage;
     final ListPage listPage;
@@ -276,8 +286,7 @@ public final class MainPanel {
         }
         history = new TimePage(this);
         roles = new RolesPage(this);
-        settings = new SettingsTab(this);
-        log = new LogTab(this);
+        settings = new SettingsPage(this);
         treeTab = new TreeTab(this);
         places = new PlacesPage(this);
         matrix = new MatrixPage(this);
@@ -302,8 +311,6 @@ public final class MainPanel {
         qaPage = new QaPage(this);
         clientPage = new ClientPage(this);
         exportPage = new ExportPage(this);
-        settingsTabs.addTab("Cấu hình", null, settings.panel, "Bộ lọc bắt, tốc độ gửi, Excel, cách chép, workspace");
-        settingsTabs.addTab("Hoạt động", null, log.panel, "Hoạt động của app theo nhánh / API, xuất Excel");
         // V_16.12: the pages in rail order (Alt+1..9 follow this order; V_16.16: Đối chiếu is Alt+0, the others keep theirs). Cây, Theo thời gian and the API table are one
         // page (Thu thập) with one view switch; Danh sách đẩy and Chờ đẩy lên server are one page (Đẩy lên server).
         Object[][] t = {
@@ -320,7 +327,7 @@ public final class MainPanel {
             {"Đối chiếu", comparePage.panel, "API nào chỉ có trong Burp history, chỉ có ở JCrawl hoặc chỉ có trên server, và xử lý từng nhóm (Alt+0)"},
             {"Hỏi đáp", qaPage.panel, "Câu hỏi và ghi chú của từng API: viết, đính ảnh, xem như khách sẽ thấy"},
             {"Khách hàng", clientPage.panel, "Các vòng gửi khách hỏi: tạo file, đánh dấu đã gửi, nhận câu trả lời"},
-            {"Cài đặt", settingsTabs, "Cấu hình và hoạt động của app"},
+            {"Cài đặt", settings.panel, "Mọi tùy chọn của JCrawl, và Hỗ trợ: Tự kiểm tra, Nhật ký, Báo lỗi (Ctrl+5)"},
             {"Tổng quan", overviewPage.panel, "Cả dự án trên một trang: tài khoản web, file chuẩn, nhóm, máy khác, vừa thay đổi"},
             {"Xuất file", exportPage.panel, "Mọi loại file: gửi khách, nội bộ, cho công cụ khác; các file đã xuất gần đây"}};
         for (Object[] x : t) {
@@ -340,7 +347,7 @@ public final class MainPanel {
         shell.place(Shell.Area.PROJECT, server.panel);
         shell.place(Shell.Area.PROJECT, comparePage.panel);
         shell.place(Shell.Area.PROJECT, pushPage.panel);
-        shell.place(Shell.Area.SETTINGS, settingsTabs);
+        shell.place(Shell.Area.SETTINGS, settings.panel);
         shell.badge(Shell.Area.INBOX, inbox::total);
         shell.tools(comparePage.panel, comparePage.readNew, comparePage.undo);
         shell.tools(server.panel, server.tools());
@@ -369,7 +376,6 @@ public final class MainPanel {
         AccountAbove.read(this);
         project.workspaceChanged();
         reportTabs.addChangeListener(e -> tick(true));
-        settingsTabs.addChangeListener(e -> tick(true));
         JPanel content = new JPanel(new BorderLayout());
         content.setOpaque(false);
         content.add(shell.pageBar, BorderLayout.NORTH);
@@ -470,7 +476,7 @@ public final class MainPanel {
     /** The leaf tab on screen: the selected top tab, or the selected page of a grouped tab. */
     Component selectedTab() {
         Component sel = tabs.getSelectedComponent();
-        if (sel instanceof JTabbedPane sub && (sub == reportTabs || sub == settingsTabs)) {
+        if (sel instanceof JTabbedPane sub && sub == reportTabs) {
             return sub.getSelectedComponent();
         }
         if (sel == treeViews) {
@@ -643,10 +649,6 @@ public final class MainPanel {
         return i >= 0 ? tabs.getTitleAt(i) : "";
     }
 
-    void openClaudeLog() {
-        ClaudeLogDialog.show(root, engine);
-    }
-
     // =================================================================== V_14.10 shell
     /** Something the shell shows changed (counts, pending pushes): refresh rail + page bar now. EDT. */
     void shellChanged() {
@@ -677,7 +679,7 @@ public final class MainPanel {
         int q = engine.queue().queued() + engine.queue().inFlight();
         shell.status(Shell.Slot.QUEUE, q > 0 ? "Chờ gửi: " + q : null, "Bấm để hủy hàng đợi", () -> engine.cancelPending("Đã hủy"));
         shell.status(Shell.Slot.ROUTE, c.quietSend ? "Gửi riêng, Logger++ không thấy" : "Gửi qua Burp",
-                "Bấm để đổi đường gửi trong Cài đặt", () -> selectTab(settings.panel));
+                "Bấm để đổi đường gửi trong Cài đặt", () -> settings.show("quiet_send"));
         TrackingService tr = tracking;
         String sl = tr != null && tr.ready() ? tr.statusLine() : null;
         shell.status(Shell.Slot.ROUND, sl == null ? null : "Server round " + tr.config().round() + (sl.isEmpty() ? "" : ": " + sl),
@@ -693,7 +695,7 @@ public final class MainPanel {
         });
         shell.status(Shell.Slot.WEB, web.port() > 0 ? "Bản web (beta): đang chạy" : "Mở bản web (beta)", "Mở JCrawl trong trình duyệt",
                 this::openWeb);
-        shell.status(Shell.Slot.VERSION, Diagnostics.VERSION, "Bấm để mở nhật ký", () -> selectTab(log.panel));
+        shell.status(Shell.Slot.VERSION, Diagnostics.VERSION, "Bấm để mở nhật ký", () -> settings.go(Setting.Part.LOG));
         syncSaveAlert();
     }
 
@@ -1237,7 +1239,6 @@ public final class MainPanel {
     void tick(boolean force) {
         Changes.Batch b = engine.changes().drain();
         if (!b.log().isEmpty()) {
-            log.append(b.log());
         }
         if (!b.added().isEmpty() || b.structure()) {
             engine.numbers().look();
@@ -1253,7 +1254,6 @@ public final class MainPanel {
             history.stale = true;
             qaPage.stale = true;
             places.stale = true;
-            log.stale = true;
             matrix.stale = true;
             bugs.stale = true;
         }
@@ -1283,7 +1283,7 @@ public final class MainPanel {
         exportPage.refreshIfVisible();
         qaPage.refreshIfVisible();
         places.refreshIfVisible();
-        log.refreshIfVisible();
+        settings.log.refreshIfVisible();
         matrix.refreshIfVisible();
         bugs.refreshIfVisible();
         if (api.table.isShowing() || treeTab.callTabs.isShowing()) {
@@ -1679,12 +1679,7 @@ public final class MainPanel {
     }
 
     void roleScopeDialog(boolean enable, RoleScopes.Scope scope, List<String> branches, List<ApiGroup> apis, List<String> roleNames) {
-        RoleScopeDialog.Result r = RoleScopeDialog.show(root, engine, enable, scope, branches, apis, roleNames);
-        if (r != null) {
-            int changed = engine.applyRoleScope(r.roles(), r.enable(), r.scope(), r.targets(), r.applyExisting());
-            roles.reload();
-            flash((r.enable() ? "Bật " : "Tắt ") + r.roles().size() + " Vai trò · " + changed + " API cập nhật");
-        }
+        ScopeForm.open(this, enable, scope, branches, apis, roleNames);
     }
 
     void addSubfolder(String base) {
@@ -1958,7 +1953,7 @@ public final class MainPanel {
                 push(gs);
             }
         });
-        registerRootShortcut("ctrl alt E", "tmoc.report", () -> ReportIssueDialog.open(root, "tab " + selectedTabTitle()));
+        registerRootShortcut("ctrl alt E", "tmoc.report", () -> IssueForm.open(this, root, "trang " + selectedTabTitle()));
         registerRootShortcut("DELETE", "tmoc.delete", () -> {
             if (spotlight.isVisible() || isTextEditingFocus()) {
                 return;
@@ -2036,9 +2031,6 @@ public final class MainPanel {
         }
         if (sel == settings.panel) {
             return settings.searchField();
-        }
-        if (sel == log.panel) {
-            return log.searchField();
         }
         if (sel == places.panel) {
             return places.search;

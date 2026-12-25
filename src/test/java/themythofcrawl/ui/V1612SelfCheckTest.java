@@ -7,7 +7,6 @@ import java.util.Base64;
 import java.util.List;
 
 import javax.swing.AbstractButton;
-import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
@@ -148,31 +147,29 @@ class V1612SelfCheckTest {
         e.roles().setAll(List.of(new Role("admin", true, List.of(new HeaderRule("Authorization", "Bearer " + jwt, RuleMode.REPLACE))),
                 new Role("user", false, List.of(new HeaderRule("Authorization", "Bearer " + jwt, RuleMode.REPLACE)))));
         Workspaces wsf = ws;
-        SelfCheckDialog.Snapshot[] snap = new SelfCheckDialog.Snapshot[1];
+        CheckPage.Snapshot[] snap = new CheckPage.Snapshot[1];
         SwingUtilities.invokeAndWait(() -> {
             MainPanel ui = new MainPanel(e, wsf, new UiSmokeTest.HeadlessHost(), "p");
             try {
-                snap[0] = SelfCheckDialog.snapshot(ui);
+                snap[0] = CheckPage.snapshot(ui);
 
-                AbstractButton btn = find(ui.settings.panel, "Tự kiểm tra");
-                assertNotNull(btn, "Cài đặt has a Tự kiểm tra button");
                 assertTrue(Commands.all(ui).stream().anyMatch(c -> c.title().equals("Tự kiểm tra")), "Ctrl+K command");
-
-                JPanel list = new JPanel();
-                SelfCheckDialog.fill(list, SelfCheck.run(good()));
-                assertEquals(9, list.getComponentCount(), "one row per line");
+                CheckPage page = ui.settings.check;
+                page.show(SelfCheck.run(good()), "");
+                assertEquals(9, page.rows().size(), "one row per line");
+                assertTrue(page.rows().stream().allMatch(r -> r.does == null), "nothing to do when all is well");
             } finally {
                 ui.dispose();
             }
         });
-        SelfCheckDialog.Snapshot s = snap[0];
+        CheckPage.Snapshot s = snap[0];
         assertNull(s.burpVersion(), "the headless host is not Burp");
         assertEquals(List.of("https://api.example.test", "https://other.example.test:8443"), s.origins());
         assertEquals(List.of("admin"), s.rolesExpired(), "only enabled roles with an expired JWT");
         assertEquals(2, s.rolesTotal());
         assertEquals(1, s.rolesEnabled());
 
-        Facts f = SelfCheckDialog.finish(s, e);
+        Facts f = CheckPage.finish(s, e);
         assertEquals(List.of("https://other.example.test:8443"), f.hostsOutOfScope());
         assertTrue(f.workspaceWritable(), "temp workspace folder takes writes");
         List<Item> items = SelfCheck.run(f);
@@ -185,7 +182,7 @@ class V1612SelfCheckTest {
             assertTrue(files.noneMatch(p -> p.getFileName().toString().startsWith(".jcrawl-selfcheck-")),
                     "the write test leaves no file behind");
         }
-        assertFalse(SelfCheckDialog.writable(dir.resolve("missing")), "a missing folder is not writable");
+        assertFalse(CheckPage.writable(dir.resolve("missing")), "a missing folder is not writable");
         e.close();
     }
 

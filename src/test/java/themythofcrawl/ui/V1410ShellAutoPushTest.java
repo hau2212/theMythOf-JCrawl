@@ -69,7 +69,7 @@ class V1410ShellAutoPushTest {
                 assertEquals(Shell.Area.ACCESS, ui.shell.areaOf(ui.roles.panel));
                 assertEquals(Shell.Area.INBOX, ui.shell.areaOf(ui.places.panel));
                 assertEquals(Shell.Area.PROJECT, ui.shell.areaOf(ui.server.panel));
-                assertEquals(Shell.Area.SETTINGS, ui.shell.areaOf(ui.settingsTabs));
+                assertEquals(Shell.Area.SETTINGS, ui.shell.areaOf(ui.settings.panel));
 
                 assertTrue(ui.dispatchShortcut("ctrl 2"));
                 assertEquals(Shell.Area.ACCESS, ui.shell.current());

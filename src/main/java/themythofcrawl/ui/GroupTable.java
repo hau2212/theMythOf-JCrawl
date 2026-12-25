@@ -776,7 +776,7 @@ final class GroupTable {
             if (rows.get(r) instanceof Head h) {
                 Group look = heads == null || c > 0 ? null : heads.apply(h.name);
                 return c > 0 ? "" : look == null ? h.name + " (" + h.n + ")"
-                        : look.before + look.name + ", " + look.more + (look.chip.isEmpty() ? "" : ", " + look.chip);
+                        : look.before + look.name + (look.more.isEmpty() ? "" : ", " + look.more) + (look.chip.isEmpty() ? "" : ", " + look.chip);
             }
             Cell x = ((Line) rows.get(r)).cells.get(c);
             return x.more.isEmpty() ? x.text : x.text + " " + x.more;

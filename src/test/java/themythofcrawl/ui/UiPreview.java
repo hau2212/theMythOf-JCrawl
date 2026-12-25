@@ -407,7 +407,7 @@ public final class UiPreview {
         }
         if ("selfcheck".equals(only)) {
             // V_16.12 Tự kiểm tra window on the preview data (not in Burp, so the Burp line is "Cần xem")
-            SwingUtilities.invokeLater(() -> SelfCheckDialog.open(ui[0]));
+            SwingUtilities.invokeLater(() -> ui[0].settings.go(Setting.Part.CHECK));
             Thread.sleep(1800);
             for (java.awt.Window w : java.awt.Window.getWindows()) {
                 if (w instanceof javax.swing.JDialog d && d.isVisible()) {
@@ -759,7 +759,7 @@ public final class UiPreview {
                             ui[0].showView(Integer.getInteger("view"));
                         }
                         if (Boolean.getBoolean("advanced")) {
-                            ui[0].settings.setAdvancedShown(true);
+                            ui[0].settings.go(Setting.Part.SEND);
                         }
                         ui[0].tick(true);
                         ui[0].matrix.rebuild();
@@ -834,7 +834,7 @@ public final class UiPreview {
         });
         step(fr[0], out, "18_settings_diag", () -> {
             m.selectTab(m.settings.panel);
-            m.settings.searchField().setText("chẩn đoán");
+            m.settings.go(Setting.Part.REPORT);
         });
         dialog(out, "20_dlg_role_scope", () -> m.roleScopeDialog(false, RoleScopes.Scope.BRANCH, List.of("Toppage > menu"), null, null));
         dialog(out, "21_dlg_push", () -> m.pushDialog(false, all, "Tất cả API"));

@@ -120,3 +120,50 @@ Không chức năng nào bị bỏ mà không ghi lý do.
 | Import, export JSON, nạp 10 vai trò mẫu | "Thao tác" của trang; xuất được bản không kèm token và cookie |
 | Chưa có: tên trống hoặc trùng làm mất kết quả cũ | Báo ngay dưới ô, tên cũ giữ nguyên; đổi tên thì kết quả đã gửi đi theo |
 | Chưa có | Câu "Request vẫn mang ... của tài khoản crawl" khi vai trò chưa thay hết đăng nhập, kèm nút "Bỏ các thứ đó" |
+
+Hộp "Bật, tắt vai trò" (`ScopeForm` thay `RoleScopeDialog`), mở từ Vai trò, cây, Bảng API:
+
+| Trước | Bây giờ |
+|---|---|
+| Bốn nút tròn cho thao tác và phạm vi, tab Nhánh / API ở dưới | Hai hàng chọn "Tắt, Bật" và "Mọi API, Một số nhánh, Một số API"; bên phải chỉ hiện đúng danh sách cần chọn |
+| Tab "Ngoại lệ đã đặt" | Cột "Đặt riêng" ngay ở dòng của nhánh và API, có chữ "Bỏ" để xóa; nút lọc "Đặt riêng N" |
+| Mở từ Bảng API thì mọi vai trò đã chọn sẵn | Không chọn sẵn khi không biết vai trò nào; nút chính ghi đủ: "Tắt Khách ở 2 nhánh" |
+| Ô "Cập nhật luôn các API đã bắt" | Công tắc "Cả API đã bắt" |
+| Chưa có: tắt nhầm là mất kết quả của vai trò | Nút Hoàn tác trả lại cả kết quả đã có; trước khi bấm có ghi bao nhiêu dòng đã có kết quả |
+
+## Cài đặt (`SettingsPage`, `SettingLines`, `Setting`, `SettingRow` thay `SettingsTab`)
+
+| Trước | Bây giờ |
+|---|---|
+| Một trang dài, nút "Áp dụng" ở cuối | Tám mục ở bên trái; đổi là lưu ngay, "Hoàn tác" được 100 bước |
+| "Hiện tùy chọn nâng cao" | Dòng "Hiện thêm N tùy chọn ít dùng" ở cuối mỗi mục |
+| Tìm cài đặt | Ô "Tìm cài đặt" (Ctrl+F), tìm cả từ không dấu; mọi cài đặt cũng có trong Ctrl+K |
+| "Khôi phục mặc định" cho tất cả | Nút cùng tên, chọn một mục hoặc mọi mục, ghi rõ đổi mấy tùy chọn, hoàn tác được |
+| Bắt API, Trùng lặp & vị trí | Bắt API; Trùng và vị trí |
+| Regex sai vẫn lưu, JCrawl bắt mọi thứ | Báo ngay dưới ô và không lưu; Regex đúng thì ghi khớp mấy trong số API đã bắt |
+| Quản lý nhãn, Các mẫu đã đánh dấu | Trùng và vị trí |
+| Gửi request, Repeater (tên tab) | Gửi request |
+| Chặn & gửi lại, chế độ thao tác, chờ duyệt tối đa, cách gửi request đang giữ | Chặn |
+| File Excel đầu vào, Chép STT + path | File Excel |
+| Phông chữ, kiểu nút, cỡ chữ, hiệu ứng | Giao diện |
+| Khoảng cách dòng, màu trên cây, nhánh đang làm | Giao diện, phần đầu |
+| Phiên bản, Màu, Cỡ hiển thị (chỉ để xem) | Hỗ trợ, Báo lỗi, "Chép thông tin máy"; sáng hay tối vẫn ở Giao diện |
+| Nơi lưu workspace, Mở thư mục | Workspace |
+| Nút Tự kiểm tra, Nhật ký, Chép chẩn đoán | Ba trang riêng dưới chữ "Hỗ trợ" trong cùng menu |
+| Chưa có ở Cài đặt | Server theo dõi, Tự đẩy, kiểu tên; menu trái chỉ còn icon; bản web; bản lưu; mang sang máy khác |
+
+## Hỗ trợ (`CheckPage`, `LogPage`, `LogReport`, `IssueForm`, `ReportPage` thay `SelfCheckDialog`, `LogTab`, `ClaudeLogDialog`, `ReportIssueDialog`)
+
+| Trước | Bây giờ |
+|---|---|
+| Hộp Tự kiểm tra | Trang Tự kiểm tra: từng phần một dòng, chỗ sai có nút sửa ngay; tự chạy lại khi mở |
+| Tab Nhật ký chia theo API | Trang Nhật ký theo thời gian, nút "Theo API" để gộp |
+| Menu "Lọc: Tất cả" | Mỗi loại một nút có số dòng: Bắt, Gửi, Lỗi, Chuyển chỗ, Cài đặt, Hệ thống, Thao tác |
+| "Mở hết", "Thu hết" | "Mở mọi API", "Thu gọn mọi API" khi đang gộp theo API |
+| "Gửi lại với ID khác", "Chặn API này" trong nhật ký | Trong mục API của menu chuột phải, giống menu ở Bảng API |
+| "Xuất Excel (.xlsx)..." | "Lưu các dòng đang hiện...": Excel hoặc chữ |
+| "Xóa nhật ký hệ thống" | "Bắt đầu lại từ bây giờ": chỉ giấu dòng cũ, "Hiện hết" để xem lại |
+| Nhật ký cho máy đọc, JSONL | "Lưu toàn bộ cho máy đọc..." |
+| Hộp "Nhật ký" (báo cáo gửi người sửa) | Trang Báo lỗi: "Xem trước", "Chép báo cáo", "Lưu báo cáo ra file..." |
+| Nút "Báo lỗi" trên hộp thoại | Vẫn ở đó, mở hộp nhỏ "Báo lỗi"; mô tả gõ dở được giữ |
+| "Chép chẩn đoán" | "Chép thông tin máy" ở trang Báo lỗi |

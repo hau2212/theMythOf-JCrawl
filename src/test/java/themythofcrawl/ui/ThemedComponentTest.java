@@ -193,7 +193,7 @@ class ThemedComponentTest {
             burpLikeHost.applyTheme(ui[0].root());
 
             List<JTree> trees = collect(ui[0].root(), JTree.class);
-            assertTrue(trees.size() >= 2, "expected BranchTree + LogTab tree instances, found " + trees.size());
+            assertFalse(trees.isEmpty(), "expected the tree of Thu thập");
             for (JTree t : trees) {
                 assertInstanceOf(ThemedTree.class, t);
                 assertInstanceOf(ThemedTree.ExtensionRenderer.class, t.getCellRenderer(),
@@ -221,19 +221,15 @@ class ThemedComponentTest {
             assertTrue(summary.contains("font="), summary);
             assertTrue(ui[0].versionLine().startsWith(Diagnostics.VERSION), ui[0].versionLine());
 
-            // V_8.2: human-readable values on screen, raw keys kept in the hover tooltip.
+            // V_8.2: human-readable values on screen, never the raw keys
+            ui[0].settings.go(Setting.Part.REPORT);
             List<JLabel> diag = collect(ui[0].settings.panel, JLabel.class);
             List<String> labels = diag.stream().map(JLabel::getText).toList();
-            assertTrue(labels.stream().anyMatch(s -> s != null && (s.startsWith("Sáng") || s.startsWith("Tối"))),
-                    "Settings Section 8 should show Sáng / Tối");
-            assertTrue(labels.stream().anyMatch(s -> s != null && s.startsWith("Màn hình ")),
-                    "Settings Section 8 should show screen zoom & font");
+            assertTrue(labels.contains("Phiên bản") && labels.contains("Màn hình phóng to") && labels.contains("Giao diện Burp"), labels.toString());
             assertTrue(labels.stream().noneMatch(s -> s != null && s.contains("sun.java2d.uiScale=")),
                     "raw keys must not be shown as text");
-            assertTrue(diag.stream().anyMatch(l -> l.getToolTipText() != null && l.getToolTipText().contains("Panel.background=")),
-                    "raw theme colours stay available on hover");
-            assertTrue(diag.stream().anyMatch(l -> l.getToolTipText() != null && l.getToolTipText().contains("sun.java2d.uiScale=")),
-                    "raw scale stays available on hover");
+            assertTrue(Diagnostics.fullReport("x", null).contains("Panel.background: ") && Diagnostics.fullReport("x", null).contains("sun.java2d.uiScale: "),
+                    "the raw values go with what is copied");
 
             ui[0].dispose();
         });
@@ -527,52 +523,34 @@ class ThemedComponentTest {
                 g2.dispose();
             }
 
-            // 2. SettingsTab: 8 Cards, responsive 2-col vs 1-col, search filter + EmptyState, regex outline
-            assertEquals(8, ui.settings.sectionCount());
-            assertEquals(8, ui.settings.visibleSectionCount());
-            ui.settings.panel.setSize(1100, 720);
-            ui.settings.relayoutSections();
-            assertTrue(ui.settings.isTwoColumnLayout());
-            ui.settings.panel.setSize(760, 720);
-            ui.settings.relayoutSections();
-            assertFalse(ui.settings.isTwoColumnLayout());
-
-            ui.settings.searchField().setText("429");
-            assertEquals(1, ui.settings.visibleSectionCount());
-            ui.settings.searchField().setText("no_match_xyz_999");
-            assertEquals(0, ui.settings.visibleSectionCount());
+            // 2. Cài đặt: search, nothing found, a wrong pattern is said and not kept
+            ui.selectTab(ui.settings.panel);
+            ui.settings.search.setText("429");
+            List<String> found = ui.settings.rows().stream().filter(x -> x.control != null).map(x -> x.of.key).toList();
+            assertTrue(found.contains("max_retries") && found.size() < 5, found.toString());
+            ui.settings.search.setText("no_match_xyz_999");
+            assertTrue(ui.settings.rows().isEmpty());
             assertFalse(collect(ui.settings.panel, themythofcrawl.ui.kit.EmptyState.class).isEmpty());
-            ui.settings.searchField().setText("");
-            assertEquals(8, ui.settings.visibleSectionCount());
+            ui.settings.search.setText("");
+            assertFalse(ui.settings.rows().isEmpty());
+            javax.swing.JTextField rx = (javax.swing.JTextField) ui.settings.row("api_regex").control;
+            rx.setText("[unclosed");
+            assertFalse(ui.settings.row("api_regex").keepTyped());
+            assertEquals("error", rx.getClientProperty("JComponent.outline"));
+            rx.setText("^/api/.*");
+            assertTrue(ui.settings.row("api_regex").keepTyped());
+            assertNull(rx.getClientProperty("JComponent.outline"));
 
-            ui.settings.regexCheckBox().setSelected(true);
-            ui.settings.regexField().setText("[unclosed");
-            assertEquals("error", ui.settings.regexField().getClientProperty("JComponent.outline"));
-            ui.settings.regexField().setText("^/api/.*");
-            assertNull(ui.settings.regexField().getClientProperty("JComponent.outline"));
-
-            // 4. LogTab: lazy tree + filter pills + search + LOGLINE typed icons
-            ui.log.rebuild();
-            JTree logTree = ui.log.logTree();
-            assertTrue(logTree.getRowCount() >= 2);
-            ui.log.setFilter(LogTab.LogKind.ERROR);
-            assertEquals(LogTab.LogKind.ERROR, ui.log.activeKind());
-            logTree.expandRow(logTree.getRowCount() - 1); // Expand Hệ thống & thao tác lazily
-            assertTrue(logTree.getRowCount() >= 2);
-            TreeRenderer ltr = (TreeRenderer) logTree.getCellRenderer();
-            for (int r = 0; r < logTree.getRowCount(); r++) {
-                Node ln = (Node) logTree.getPathForRow(r).getLastPathComponent();
-                if (ln.kind == Node.Kind.LOGLINE) {
-                    ltr.getTreeCellRendererComponent(logTree, ln, false, false, true, r, false);
-                    assertNotNull(ltr.getIcon(), "LOGLINE must carry Java2D action icon");
-                }
-            }
-            ui.log.setFilter(LogTab.LogKind.ALL);
-            ui.log.searchField().setText("upstream");
-            assertTrue(logTree.getRowCount() >= 1);
-            ui.log.searchField().setText("");
+            // 4. Nhật ký: kinds and search
+            ui.settings.go(Setting.Part.LOG);
+            ui.settings.log.sort(themythofcrawl.core.LogSort.ERROR);
+            assertEquals(themythofcrawl.core.LogSort.ERROR, ui.settings.log.sort());
+            ui.settings.log.sort(null);
+            assertTrue(ui.settings.log.table.table.getRowCount() >= 1);
 
             // 5. TreeTab: Breadcrumb + detached window title tracking
+            ui.tabs.setSelectedIndex(0);
+            ui.showView(0);
             ui.treeTab.tree.rebuild(false);
             ui.treeTab.tree.selectBranchPath("Toppage > phase5");
             assertEquals("Toppage > phase5", ui.treeTab.currentBreadcrumbPath());
@@ -681,12 +659,11 @@ class ThemedComponentTest {
                     assertTrue(ui.tabs.getToolTipTextAt(7).contains("Alt+8"));
                     // V_16.12: Cài đặt is the 10th page (no Alt key); Ctrl+5 opens it
                     assertTrue(ui.dispatchShortcut("ctrl 5"));
-                    ui.settingsTabs.setSelectedComponent(ui.settings.panel);
                     assertSame(ui.settings.panel, ui.selectedTab());
                     assertSame(ui.settings.searchField(), ui.activeSearchField());
-                    ui.settingsTabs.setSelectedComponent(ui.log.panel);
-                    assertSame(ui.log.panel, ui.selectedTab());
-                    assertSame(ui.log.searchField(), ui.activeSearchField());
+                    ui.settings.go(Setting.Part.LOG);
+                    assertSame(ui.settings.panel, ui.selectedTab());
+                    assertSame(ui.settings.log.search, ui.activeSearchField());
                     assertTrue(ui.dispatchShortcut("alt 5"));
                     assertSame(ui.places.panel, ui.tabs.getSelectedComponent());
                     assertSame(ui.places.search, ui.activeSearchField());
@@ -832,21 +809,22 @@ class ThemedComponentTest {
                         ui2.dispose();
                     }
 
-                    // 8. Font scale (90% / 100% / 115%) & animations toggle in Settings Section 8
-                    assertEquals(8, ui.settings.sectionCount());
-                    ui.settings.animationsCheckBox().doClick();
+                    // 8. Font scale (90% / 100% / 115%) & animations in Cài đặt > Giao diện
+                    ui.settings.show("look:motion");
+                    themythofcrawl.ui.kit.ModernToggleSwitch motion = (themythofcrawl.ui.kit.ModernToggleSwitch) ui.settings.row("look:motion").control;
+                    motion.setOn(false, true);
                     assertFalse(UiPrefs.animationsEnabled(ui.uiPrefs));
                     assertFalse(themythofcrawl.ui.kit.ToastPane.animationsEnabled());
-                    ui.settings.animationsCheckBox().doClick();
+                    motion.setOn(true, true);
                     assertTrue(UiPrefs.animationsEnabled(ui.uiPrefs));
                     assertTrue(themythofcrawl.ui.kit.ToastPane.animationsEnabled());
 
-                    ui.settings.fontScaleBox().setSelectedItem("90%");
+                    assertNull(ui.settings.keep(ui.settings.setting("look:scale"), "90"));
                     float smallSize = themythofcrawl.ui.theme.Theme.current().baseFont.getSize2D();
                     assertEquals(90, UiPrefs.fontScalePercent(ui.uiPrefs));
                     assertEquals(0.90f, themythofcrawl.ui.theme.Theme.fontScaleMultiplier(), 0.01f);
 
-                    ui.settings.fontScaleBox().setSelectedItem("115%");
+                    assertNull(ui.settings.keep(ui.settings.setting("look:scale"), "115"));
                     float largeSize = themythofcrawl.ui.theme.Theme.current().baseFont.getSize2D();
                     assertEquals(115, UiPrefs.fontScalePercent(ui.uiPrefs));
                     assertEquals(1.15f, themythofcrawl.ui.theme.Theme.fontScaleMultiplier(), 0.01f);

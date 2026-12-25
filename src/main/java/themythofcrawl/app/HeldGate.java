@@ -134,7 +134,7 @@ final class HeldGate {
         e.recordGateAuditOutcome(auditSeq, (quietAll ? "Gửi riêng" : "Đã gửi tới site") + why + " " + via + ": " + result);
         e.log((quietAll ? "Đã gửi riêng " : "Đã gửi tới site ") + label + why + " " + via + ": " + result
                 + (sent.error() != null ? " (" + sent.error() + ")" : "")
-                + (sent.elapsedMs() > 0 ? " · " + sent.elapsedMs() + " ms" : "") + ".", null);
+                + (sent.elapsedMs() > 0 ? ", " + sent.elapsedMs() + " ms" : "") + ".", null);
         if (resp != null) {
             Engine.Message done = new Engine.Message(s, bytes, resp, url);
             e.onProxyMessage(done);
@@ -238,14 +238,14 @@ final class HeldGate {
             return false;
         }
         byte[] bytes = payload != null && payload.length > 0 ? payload : pr.originalRequest();
-        e.log("Request #" + pr.id() + " [" + pr.method() + " " + pr.path() + "] đã hết giờ chờ trước khi bấm Gửi, JCrawl gửi muộn.",
+        e.log("Request chờ duyệt " + pr.id() + " [" + pr.method() + " " + pr.path() + "] đã hết giờ chờ trước khi bấm Gửi, JCrawl gửi muộn.",
                 null);
         try {
             e.sendExec.execute(() -> e.safely(() -> sendReleased(pr.service(), bytes, pr.method(), pr.path(), pr.url(), 0L,
                     quiet, "gửi muộn sau khi hết giờ chờ")));
             return true;
         } catch (RuntimeException rejected) {
-            e.log("Không xếp được lượt gửi muộn #" + pr.id() + ": " + rejected, null);
+            e.log("Không xếp được lượt gửi muộn của request chờ duyệt " + pr.id() + ": " + rejected, null);
             return false;
         }
     }

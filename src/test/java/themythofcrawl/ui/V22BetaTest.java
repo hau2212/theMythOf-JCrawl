@@ -57,7 +57,7 @@ import themythofcrawl.ui.theme.Theme;
  * Comprehensive verification suite for V_2.2_beta covering all 7 deliverables:
  * 1) Strict immutable versioning metadata (version.properties + VERSIONING.md + CI guard)
  * 2) Proactive Proxy interception rules (branch/path/method matrix, BLOCK_SPOOF/BLOCK_DROP/ALLOW, priority, persistence)
- * 3) SettingsTab GridBagLayout anti-crushing fix at 900px, 1100px (2-col), and 1440px
+ * 3) the page Cài đặt is not crushed at 900px, 1100px, and 1440px
  * 4) Aligned Dich badge + collapsible & split-screen responsive top chrome (MainPanel + ApiTab)
  * 5) (V_16.21: the inspector bar is gone, see V1621ApiPageTest)
  * 6) Redesigned minimalist RolesTab (what each role logs in with)
@@ -203,14 +203,7 @@ final class V22BetaTest {
                     ui.selectTab(ui.settings.panel);
                     layoutTree(ui.root());
                     ui.settings.panel.setSize(w, 720);
-                    ui.settings.relayoutSections();
                     layoutTree(ui.settings.panel);
-
-                    if (w >= 1040) {
-                        assertTrue(ui.settings.isTwoColumnLayout(), "SettingsTab should be 2-column at " + w + "px");
-                    } else {
-                        assertFalse(ui.settings.isTwoColumnLayout(), "SettingsTab should be 1-column at " + w + "px");
-                    }
 
                     List<JTextField> fields = findAll(ui.settings.panel, JTextField.class);
                     assertFalse(fields.isEmpty());
@@ -412,18 +405,16 @@ final class V22BetaTest {
 
                 ui.updateResponsiveChrome(1280);
 
-                // 5 & 6. SettingsTab 1100px (2-col) and 900px (1-col)
+                // 5 & 6. Cài đặt at 1100px and 900px
                 ui.selectTab(ui.settings.panel);
                 ui.root().setSize(1100, 860);
                 layoutTree(ui.root());
                 ui.settings.panel.setSize(1100, 780);
-                ui.settings.relayoutSections();
                 savePng(outDir.resolve("05_settings_1100_2col.png"), renderOffscreen(ui.root(), 1100, 860));
 
                 ui.root().setSize(900, 860);
                 layoutTree(ui.root());
                 ui.settings.panel.setSize(900, 780);
-                ui.settings.relayoutSections();
                 savePng(outDir.resolve("06_settings_900_1col.png"), renderOffscreen(ui.root(), 900, 860));
 
                 // 7. RolesTab Light 1280

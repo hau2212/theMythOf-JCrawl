@@ -26,6 +26,7 @@ import themythofcrawl.core.ActionPolicyLedger;
 import themythofcrawl.core.Audit;
 import themythofcrawl.core.AuditLevel;
 import themythofcrawl.core.Config;
+import themythofcrawl.core.ConfigWords;
 import themythofcrawl.core.GateScope;
 import themythofcrawl.core.CopyFormat;
 import themythofcrawl.core.Hierarchy;
@@ -433,7 +434,7 @@ public final class Engine {
             actionEngine.setInterceptWaitEnabled(false);
         }
         changes.structure();
-        log("Chế độ Action toàn cục: " + target.shortTitle(), null);
+        log("Khi gặp API thao tác: " + target.shortTitle(), null);
     }
 
     /** Human-readable summary of HTTP methods currently intercepted by quick Mode #5. */
@@ -581,7 +582,7 @@ public final class Engine {
             return;
         }
         themythofcrawl.core.ActivityLog.add(themythofcrawl.core.ActivityLog.Kind.ENGINE,
-                (gid != null ? "[" + Text.apiLabel(gid) + "] " : "") + text, "");
+                (gid != null ? "[" + Text.apiLabel(gid) + "] " : "") + text, "", 0, gid, null);
         Logbook.Line l = logbook.add(text, gid);
         changes.log(l);
         try {
@@ -651,8 +652,9 @@ public final class Engine {
         StringBuilder sb = new StringBuilder();
         for (Map.Entry<String, Object> e : b.entrySet()) {
             if (!java.util.Objects.equals(String.valueOf(a.get(e.getKey())), String.valueOf(e.getValue()))) {
-                sb.append(sb.length() == 0 ? "" : " · ").append(e.getKey()).append(": ").append(Text.shortPath(String.valueOf(a.get(e.getKey())), 40))
-                        .append(" thành ").append(Text.shortPath(String.valueOf(e.getValue()), 40));
+                String k = e.getKey();
+                sb.append(sb.length() == 0 ? "" : "; ").append(ConfigWords.name(k)).append(": ").append(Text.shortPath(ConfigWords.value(k, a.get(k)), 40))
+                        .append(" thành ").append(Text.shortPath(ConfigWords.value(k, e.getValue()), 40));
             }
         }
         if (sb.length() > 0) {
@@ -794,7 +796,7 @@ public final class Engine {
                 recentDest.remove(recentDest.size() - 1);
             }
         }
-        log("➜ Đích cho request mới: " + b.name(), null);
+        log("Nhánh đích của request mới: " + b.name(), null);
         return b;
     }
 
@@ -833,7 +835,7 @@ public final class Engine {
             stateDirty = true;
         }
         changes.structure();
-        log("Đổi tên chức năng #" + id + " thành " + b.label(), null);
+        log("Đổi tên nhánh thành " + b.label(), null);
     }
 
     /** Rename a folder prefix everywhere (branches, APIs, remembered places), deeper levels kept. */
@@ -1104,8 +1106,8 @@ public final class Engine {
             stateDirty = true;
         }
         changes.structure();
-        log("Đã gom " + memberGids.size() + " API vào Cụm hiển thị [" + created.name() + "] tại " + targetBranch
-                + " (không thay đổi đường dẫn nhánh).", null);
+        log("Đã gom " + memberGids.size() + " API vào cụm " + created.name() + " ở " + targetBranch
+                + ", đường dẫn nhánh giữ nguyên.", null);
         return created;
     }
 
@@ -1223,7 +1225,7 @@ public final class Engine {
         }
         if (removed != null) {
             changes.structure();
-            log("Đã gỡ Cụm hiển thị [" + removed.name() + "], các API giữ nguyên trong nhánh " + removed.branchPath(), null);
+            log("Đã gỡ cụm " + removed.name() + ", các API vẫn ở nhánh " + removed.branchPath(), null);
         }
         return removed != null;
     }
@@ -1272,7 +1274,7 @@ public final class Engine {
         }
         g.putBug(b);
         syncBugTag(g);
-        log("Lỗi: " + b.shortText() + (b.role().isEmpty() ? "" : " (vai trò " + b.role() + ")") + ", " + g.method() + " "
+        log("Đánh dấu lỗi: " + b.shortText() + (b.role().isEmpty() ? "" : " (vai trò " + b.role() + ")") + ", " + g.method() + " "
                 + g.path(), g.gid());
     }
 
@@ -1908,17 +1910,17 @@ public final class Engine {
     public String quickReject(String method, String path, String host) {
         Config c = config;
         if (c.ignoreOptionsHead && ("OPTIONS".equals(method) || "HEAD".equals(method))) {
-            return "method " + method + " ignored";
+            return "không bắt " + method;
         }
         if (c.ignoreStatic && Text.isStaticPath(path, staticExts)) {
-            return "static extension";
+            return "file tĩnh";
         }
         if (c.targetOnly && targets != null) {
             return targetMatch(method, path, host) == null ? "không có trong danh sách Excel" : null;
         }
         Pattern rx = apiRegex;
         if (c.apiRegexEnabled && rx != null && !rx.matcher(Text.stripQuery(path)).find()) {
-            return "API path regex mismatch";
+            return "đường dẫn không khớp mẫu";
         }
         return null;
     }
@@ -2210,7 +2212,7 @@ public final class Engine {
             captureExec.execute(() -> safely(() -> process(m, "Manual", applyFilters, branchId)));
         }
         Branch b = branch(branchId);
-        log("Thêm từ Burp: " + ms.size() + " request vào " + (b == null ? "nhánh #" + branchId : b.name())
+        log("Thêm từ Burp: " + ms.size() + " request vào " + (b == null ? "một nhánh" : b.name())
                 + (applyFilters ? ", lọc như khi bắt" : "") + ". Không gửi lại.", null);
     }
 
@@ -2235,13 +2237,13 @@ public final class Engine {
     private String filterReason(Config c, String url, String method, String path, TargetEntry target) {
         boolean targetMode = c.targetOnly && targets != null;
         if (c.ignoreOptionsHead && ("OPTIONS".equals(method) || "HEAD".equals(method))) {
-            return "method " + method + " ignored";
+            return "không bắt " + method;
         }
         if (c.inScopeOnly && !bridge.inScope(url)) {
             return "out of scope";
         }
         if (c.ignoreStatic && Text.isStaticPath(path, staticExts)) {
-            return "static extension";
+            return "file tĩnh";
         }
         if (targetMode) {
             if (target == null) {
@@ -2250,7 +2252,7 @@ public final class Engine {
         } else {
             Pattern rx = apiRegex;
             if (c.apiRegexEnabled && rx != null && !rx.matcher(Text.stripQuery(path)).find()) {
-                return "API path regex mismatch";
+                return "đường dẫn không khớp mẫu";
             }
         }
         return null;
@@ -2360,11 +2362,11 @@ public final class Engine {
                                 stateDirty = true;
                             }
                             touch(known);
-                            log("Role " + crawlRole + " cũng thấy " + method + " " + Text.shortPath(path, 60)
-                                    + " (API #" + known.gid() + "), không tạo bản trùng.", known.gid());
+                            log("Vai trò " + crawlRole + " cũng gọi " + method + " " + Text.shortPath(path, 60)
+                                    + " (" + Text.apiLabel(known.gid()) + "), không tạo bản trùng.", known.gid());
                         }
                         same.keep(known, arrival.seen(), m.request(), m.response());
-                        skip("dedup");
+                        skip("đã có API này");
                         hit.accept(HitLog.Result.DUP, new Object[] {earlier, ""});
                         book.ensure(pkey, method, svc.host(), path);
                         book.seen(pkey, standing, true);
@@ -2397,7 +2399,7 @@ public final class Engine {
         // Chính sách REFRESH M2 (AUTO_SKIP_DUP): đã có API GỐC #1 -> bỏ qua bản lặp ở nhánh mới
         if (isTaggedRefresh && !cps.isEmpty() && c.refreshPolicy == Config.RefreshPolicy.AUTO_SKIP_DUP) {
             same.keep(originOf(pkey), arrival.seen(), m.request(), m.response());
-            skip("refresh-tag");
+            skip("API tải lại, đã có");
             book.noteRefresh(pkey, recentAct != null ? recentAct.label() : null, standing);
             book.seen(pkey, standing, true);
             ApiGroup origin = originOf(pkey);
@@ -2572,8 +2574,8 @@ public final class Engine {
         } else if (g.suspectedRefresh()) {
             note += " [có thể là tải lại sau " + g.triggeredByAction() + "]";
         }
-        log("Bắt từ " + source + " [" + crawlRole + "]: " + method + " " + url + ", còn 1 API gốc + " + g.results().size()
-                + " role" + note, gid);
+        log("Bắt từ " + source + " [" + crawlRole + "]: " + method + " " + url + ", có " + g.results().size()
+                + " vai trò" + note, gid);
         if (!autoHideRefresh && c.autoRepeater && !past) {
             toRepeater(g, defaultTargets(g, false), false);
         }
@@ -2876,7 +2878,7 @@ public final class Engine {
                 : (mode == ActionEngine.ActionMode.NONE ? null : mode.shortTitle()));
         touch(g);
         changes.structure();
-        log("Đặt chế độ xử lý Action cho API #" + g.gid() + " thành " + (mode == null ? "Theo mặc định" : mode.label), g.gid());
+        log("Cách xử lý của " + Text.apiLabel(g.gid()) + ": " + (mode == null ? "Theo mặc định" : mode.label), g.gid());
     }
 
     /**
@@ -2904,8 +2906,8 @@ public final class Engine {
         saveActionPolicies();
         touch(g);
         changes.structure();
-        log("API #" + g.gid() + " đi thẳng (không can thiệp)"
-                + (addExplicitAllowOverride ? ", thêm ngoại lệ Cho qua." : "."), g.gid());
+        log(Text.apiLabel(g.gid()) + " đi thẳng tới site"
+                + (addExplicitAllowOverride ? ", đã thêm luật Cho qua." : "."), g.gid());
     }
 
     /**
@@ -3011,7 +3013,7 @@ public final class Engine {
         actionEngine.setEndpointProxyHold(g.method(), g.path(), hold);
         g.setActiveIdNote(hold ? "Chặn ở Proxy (giữ ID trên site)" : null);
         touch(g);
-        log((hold ? "Bật" : "Tắt") + " Chặn tại Proxy (Phương pháp 1) cho endpoint " + g.method() + " "
+        log((hold ? "Bật" : "Tắt") + " giữ lại ở Proxy cho " + g.method() + " "
                 + actionEngine.template(g.path()), g.gid());
     }
 
@@ -3076,8 +3078,8 @@ public final class Engine {
         }
         Audit.recalc(g);
         touch(g);
-        log("Khóa 2xx (Cách 1A - Kế thừa 200 OK): Đã áp kết quả " + g.firstOkStatus() + " OK ban đầu cho " + rows.size()
-                + " dòng (không gửi lại ID đã xóa).", g.gid());
+        log("Dùng lại bản " + g.firstOkStatus() + " OK ban đầu cho " + rows.size()
+                + " dòng, không gửi lại.", g.gid());
         return true;
     }
 
@@ -3091,7 +3093,7 @@ public final class Engine {
         if (!exchanges.restoreFirstOk(g)) {
             return false;
         }
-        log("Đã khôi phục Response " + g.firstOkStatus() + " OK ban đầu cho API #" + g.gid(), g.gid());
+        log("Đã lấy lại response " + g.firstOkStatus() + " ban đầu cho " + Text.apiLabel(g.gid()), g.gid());
         return true;
     }
 
@@ -3102,7 +3104,7 @@ public final class Engine {
         if (g == null) return;
         g.setActiveIdNote("Gửi y nguyên");
         Collection<RoleResult> rows = (targets == null || targets.isEmpty()) ? defaultTargets(g, true) : targets;
-        log("Gửi y nguyên API #" + g.gid() + " (bằng chứng 200 cũ vẫn được giữ).", g.gid());
+        log("Gửi y nguyên " + Text.apiLabel(g.gid()) + ", bản 200 cũ vẫn được giữ.", g.gid());
         replayInternal(g, rows, true);
     }
 
@@ -3145,7 +3147,7 @@ public final class Engine {
         }
         g.setActiveIdNote("Đổi ID: " + targetOldId + " thành " + newId.trim());
         touch(g);
-        log("Phương pháp 3 (Đổi ID sống): Đã thay ID [" + targetOldId + "] thành [" + newId.trim() + "] cho API #" + g.gid() + " và gửi tới site.", g.gid());
+        log("Đổi ID: thay " + targetOldId + " thành " + newId.trim() + " cho " + Text.apiLabel(g.gid()) + " và gửi tới site.", g.gid());
         Collection<RoleResult> rows = (targets == null || targets.isEmpty()) ? defaultTargets(g, true) : targets;
         replayInternal(g, rows, true);
         return true;
@@ -3280,7 +3282,7 @@ public final class Engine {
         rows.sort(Comparator.comparing(RoleResult::original)); // roles first, crawl account (control) last
         PerRolePlan plan = perRolePlan(g, rows.size());
         if (!plan.hasId()) {
-            log("Mỗi vai trò 1 bản ghi: API #" + g.gid() + " không có ID, gửi bình thường.", g.gid());
+            log("Mỗi vai trò một bản ghi: " + Text.apiLabel(g.gid()) + " không có ID, gửi bình thường.", g.gid());
             replayInternal(g, rows, false);
             return;
         }
@@ -3333,7 +3335,7 @@ public final class Engine {
                 r.setState(r.status() != null ? ResultState.DONE : ResultState.NOT_SENT);
             }
             g.setActiveIdNote("Mỗi vai trò 1 bản ghi");
-            log("Mỗi vai trò 1 bản ghi: API #" + g.gid() + " " + g.method() + " " + g.path() + ": " + summary, g.gid());
+            log("Mỗi vai trò một bản ghi: " + Text.apiLabel(g.gid()) + " " + g.method() + " " + g.path() + ": " + summary, g.gid());
             submitWorks(g, works);
           } finally {
             if (activeSends.updateAndGet(n -> Math.max(0, n - 1)) == 0) {
@@ -3354,7 +3356,7 @@ public final class Engine {
         exchanges.writeOriginal(g, refreshed, null);
         g.setActiveIdNote("Đã đổi các trường không được trùng");
         touch(g);
-        log("Phương pháp 4: đã sinh giá trị mới cho các trường không được trùng (email, code, nonce...) của API #" + g.gid() + " và gửi.", g.gid());
+        log("Tạo trước: đã sinh giá trị mới cho các trường không được trùng (email, code, nonce...) của " + Text.apiLabel(g.gid()) + " và gửi.", g.gid());
         Collection<RoleResult> rows = (targets == null || targets.isEmpty()) ? defaultTargets(g, true) : targets;
         replayInternal(g, rows, true);
         return true;
@@ -3375,13 +3377,13 @@ public final class Engine {
                 }
                 actionEngine.harvest(producer.method(), producer.path(), freshProdReq, resp, st, producer.gid());
                 if (createdId != null) {
-                    log("Tạo mới rồi gửi: gọi API tạo mới #" + producer.gid() + " " + producer.method() + " " + producer.path()
+                    log("Tạo trước: gọi " + Text.apiLabel(producer.gid()) + " " + producer.method() + " " + producer.path()
                             + ", site trả ID mới [" + createdId + "] cho API #" + consumerGid, consumerGid);
                     return createdId;
                 }
             }
         } catch (RuntimeException e) {
-            log("Gọi API tạo #" + producer.gid() + " thất bại: " + e, consumerGid);
+            log("Tạo trước: gọi " + Text.apiLabel(producer.gid()) + " bị lỗi: " + e, consumerGid);
         }
         return null;
     }
@@ -3576,7 +3578,7 @@ public final class Engine {
             String nextId = actionEngine.nextLiveId(g.path(), deadId);
             if (nextId != null) {
                 g.setActiveIdNote("Auto-ID (" + statusCode + "): " + deadId + " thành " + nextId);
-                log("Action Auto-Heal (Giỏ ID sống): Gặp HTTP " + statusCode + " do ID [" + deadId
+                log("Đổi ID: gặp " + statusCode + " do ID [" + deadId
                         + "] đã bị xóa hoặc đã dùng, tự thay bằng ID còn sống [" + nextId + "] và gửi lại.", g.gid());
                 return ActionEngine.replaceIdInRequest(sentRequest, deadId, nextId);
             }
@@ -3888,11 +3890,11 @@ public final class Engine {
             // colours fall back to plain HTTP status
         }
         themythofcrawl.core.ActivityLog.add(themythofcrawl.core.ActivityLog.Kind.SEND,
-                Text.apiLabel(g.gid()) + " " + g.method() + " " + g.path() + " · " + (r.original() ? CRAWL_ACCOUNT : r.roleName())
+                Text.apiLabel(g.gid()) + " " + g.method() + " " + g.path() + ", " + (r.original() ? CRAWL_ACCOUNT : r.roleName())
                         + " thành " + (r.status() != null ? r.status() + " (" + r.length() + " B, " + r.elapsedMs() + " ms)" : r.state())
-                        + (Text.blank(r.sentNote()) ? "" : " · " + r.sentNote()) + (Text.blank(r.error()) ? "" : " · lỗi: " + r.error())
-                        + " · chế độ " + mode.label + (work.quiet() || config.quietSend ? " · gửi riêng" : ""),
-                "");
+                        + (Text.blank(r.sentNote()) ? "" : ", " + r.sentNote()) + (Text.blank(r.error()) ? "" : ", lỗi: " + r.error())
+                        + ", chế độ " + mode.label + (work.quiet() || config.quietSend ? ", gửi riêng" : ""),
+                "", r.elapsedMs() == null ? 0 : r.elapsedMs(), g.gid(), r.original() ? CRAWL_ACCOUNT : r.roleName());
         Audit.recalc(g);   // before done(): a retry of this row can only start after these colours are set
         boolean finished = dispatcher.done(job, status, retryAfter);
         if (finished && activeSends.updateAndGet(n -> Math.max(0, n - 1)) == 0) {
@@ -3986,6 +3988,11 @@ public final class Engine {
         return roleDesk.scope(roleNames, enable, scope, targets, applyExisting);
     }
 
+    /** V_16.21: takes back what is switched on or off from now on, see {@link RoleDesk#back}. */
+    public java.util.function.BooleanSupplier rolesBack() {
+        return roleDesk.back();
+    }
+
     public int removeBranchRule(String prefix, boolean applyExisting) {
         String clean = Hierarchy.normalize(prefix);
         branchRules = branchRules.stream().filter(r -> !r.prefix().equalsIgnoreCase(clean)).toList();
@@ -3998,7 +4005,7 @@ public final class Engine {
                 changed += syncRoles(g) ? 1 : 0;
             }
         }
-        log("Đã xóa quy tắc vai trò của nhánh '" + clean + "'; " + changed + " API cập nhật.", null);
+        log("Bỏ phần bật, tắt vai trò đặt riêng của nhánh " + clean + ", " + changed + " API đã bắt đổi theo.", null);
         return changed;
     }
 
@@ -4016,7 +4023,7 @@ public final class Engine {
             Audit.recalc(g);
             touch(g);
             changes.structure();
-            log("Dựng lại với 1 API gốc + " + g.results().size() + " vai trò hiện tại.", g.gid());
+            log("Dựng lại request của " + g.results().size() + " vai trò đang bật.", g.gid());
         }));
     }
 
@@ -4153,7 +4160,7 @@ public final class Engine {
                 "Đặt API #" + newOrigin.gid() + " làm bản gốc"
                         + (oldOrigin != null && oldOrigin.gid() != newOrigin.gid() ? " (thay API #" + oldOrigin.gid() + ")" : ""));
         changes.structure();
-        log("★ Đã đặt API #" + newOrigin.gid() + " (" + newOrigin.branch() + ") làm bản gốc.", newOrigin.gid());
+        log("Đã đặt " + Text.apiLabel(newOrigin.gid()) + " (" + newOrigin.branch() + ") làm bản gốc.", newOrigin.gid());
         return true;
     }
 
@@ -4518,7 +4525,7 @@ public final class Engine {
         skipped = 0;
         lastSkip = "";
         stateDirty = true;
-        log("Dedup cache reset (" + n + " endpoint key(s) forgotten).", null);
+        log("Cho phép bắt lại " + n + " API đã bắt.", null);
         changes.status();
         return n;
     }
@@ -4546,7 +4553,7 @@ public final class Engine {
         }
         logbook.clearAll();
         changes.structure();
-        log("All captured APIs, hierarchy history, and dedup cache reset.", null);
+        log("Đã xóa mọi API và lịch sử chỗ của workspace.", null);
     }
 
     // =================================================================== Excel list
@@ -4589,7 +4596,7 @@ public final class Engine {
             stateDirty = true;
         }
         retag();
-        log("Đã cập nhật mẫu đường dẫn Excel dòng #" + rowNo + " thành " + newPath.trim(), null);
+        log("Đã sửa mẫu đường dẫn của file chuẩn, dòng " + rowNo + " thành " + newPath.trim(), null);
         return true;
     }
 
@@ -4947,6 +4954,7 @@ public final class Engine {
             storage = next;
             saver.opened(Json.num(m, "save", 0), notes);
             if (!aside) {
+                themythofcrawl.core.ActivityLog.opened();
                 themythofcrawl.core.ActivityLog.add(themythofcrawl.core.ActivityLog.Kind.ENGINE, "Mở workspace: " + next.name(), "");
             }
             groups.clear();
@@ -5064,7 +5072,7 @@ public final class Engine {
             log(n, null);
         }
         changes.structure();
-        log("Đang dùng workspace " + next.name() + " (" + loaded.size() + " API) - " + next.location(), null);
+        log("Đang dùng workspace " + next.name() + ", " + loaded.size() + " API, lưu ở " + next.location(), null);
     }
 
     /** Kết quả Ping kiểm tra Session còn sống hay đã hết hạn cho 1 Role. */

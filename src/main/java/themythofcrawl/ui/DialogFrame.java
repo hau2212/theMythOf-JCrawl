@@ -57,6 +57,8 @@ final class DialogFrame {
     private static final String CLOSES = "jcrawl.closes";
     private Runnable onClose;
     private final DialogFrame over;
+    /** What it opens in the middle of. */
+    private final Component at;
     private java.util.function.BooleanSupplier leave = () -> true;
 
     /** The open ones, so that unloading the extension leaves no window behind. EDT. */
@@ -77,9 +79,15 @@ final class DialogFrame {
 
     /** @param over the window it belongs to: it stands above that one and closes with it; null = the page */
     DialogFrame(MainPanel ui, DialogFrame over, String title, String subtitle, int width) {
+        this(ui, over, over == null ? Ui.ownerWindow(ui.root()) : over.dialog, title, subtitle, width);
+    }
+
+    /** V_16.21 @param owner any window, also one that is not in this frame and keeps the others from being used */
+    DialogFrame(MainPanel ui, DialogFrame over, java.awt.Window owner, String title, String subtitle, int width) {
         this.ui = ui;
         this.over = over;
-        dialog = new JDialog(over == null ? Ui.ownerWindow(ui.root()) : over.dialog, title, java.awt.Dialog.ModalityType.MODELESS);
+        at = over == null && owner == Ui.ownerWindow(ui.root()) ? ui.root() : owner;
+        dialog = new JDialog(owner, title, java.awt.Dialog.ModalityType.MODELESS);
         JPanel root = new JPanel(new BorderLayout());
         root.add(Ui.dialogHeader(title, subtitle), BorderLayout.NORTH);
         content.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_1, Theme.SPACE_4, Theme.SPACE_3, Theme.SPACE_4));
@@ -182,7 +190,7 @@ final class DialogFrame {
     void show() {
         kept = WindowHabits.kept(name());
         fit();
-        dialog.setLocationRelativeTo(over == null ? ui.root() : over.dialog);
+        dialog.setLocationRelativeTo(at);
         OPEN.add(this);
         dialog.addWindowListener(new WindowAdapter() {
             @Override

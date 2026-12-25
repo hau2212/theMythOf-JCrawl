@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
 
-import javax.swing.JCheckBox;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
@@ -84,8 +83,9 @@ class V1612NavTest {
                 ui.selectTab(ui.autoPushQueue.panel);
                 assertSame(ui.pushPage.panel, ui.tabs.getSelectedComponent());
                 assertTrue(ui.pushPage.queueShown(), "opening Chờ đẩy shows the queue part even while Tự đẩy is off");
-                ui.selectTab(ui.log.panel);
-                assertSame(ui.log.panel, ui.selectedTab());
+                ui.settings.go(Setting.Part.LOG);
+                assertSame(ui.settings.panel, ui.selectedTab());
+                assertSame(Setting.Part.LOG, ui.settings.part());
                 ui.selectTab(ui.settings.panel);
                 assertSame(ui.settings.panel, ui.selectedTab());
                 ui.openPushList();
@@ -125,57 +125,33 @@ class V1612NavTest {
             try {
                 ui.root().setSize(1500, 900);
                 ui.selectTab(ui.settings.panel);
-                SettingsTab st = ui.settings;
-                st.setAdvancedShown(false);
-                JCheckBox quiet = find(st, "Gửi riêng");
-                JCheckBox options = find(st, "Bỏ qua OPTIONS");
-                JCheckBox scope = find(st, "Chỉ bắt API nằm trong Target Scope");
-                assertTrue(st.optionVisible(scope), "basic option shown");
-                assertTrue(st.optionVisible(quiet), "Gửi riêng stays basic: it decides whether Logger++ sees anything");
-                assertFalse(st.optionVisible(options), "advanced option hidden by default");
-                assertTrue(st.advancedCount() >= 20);
+                SettingsPage st = ui.settings;
+                assertNotNull(st.row("in_scope_only"), "a setting that is often used is there");
+                assertNull(st.row("ignore_options_head"), "a seldom one is behind \"Hiện thêm\"");
+                assertTrue(st.settings().stream().filter(x -> x.rare).count() >= 15);
 
-                st.searchField().setText("options");
-                st.relayoutSections();
-                assertTrue(st.optionVisible(options), "search finds advanced options");
-                st.searchField().setText("");
-                st.relayoutSections();
-                assertFalse(st.optionVisible(options));
+                st.search.setText("options");
+                assertNotNull(st.row("ignore_options_head"), "the search finds it all the same");
+                st.search.setText("");
+                assertNull(st.row("ignore_options_head"));
 
-                st.setAdvancedShown(true);
-                assertTrue(st.optionVisible(options));
-                assertEquals("true", ui.uiPrefs.get(SettingsTab.KEY_SHOW_ADVANCED), "remembered per machine");
-                st.setAdvancedShown(false);
+                st.more.doClick();
+                assertNotNull(st.row("ignore_options_head"));
+                assertEquals("true", ui.uiPrefs.get(SettingsPage.KEY_SHOW_ADVANCED), "remembered per machine");
+                st.more.doClick();
+                assertNull(st.row("ignore_options_head"));
 
-                // hiding rows never changes a value: load + apply round-trips the config
-                st.load();
-                st.apply();
+                st.open(Setting.Part.SEND);
+                assertNotNull(st.row("quiet_send"), "Gửi riêng is always shown: it decides whether Logger++ sees anything");
+                for (Setting.Part p : Setting.Part.values()) {
+                    st.open(p);
+                    st.load();
+                }
             } finally {
                 ui.dispose();
             }
         });
         assertEquals(before.toMap(), e.config().toMap(), "Cơ bản / Nâng cao only hides rows");
         e.close();
-    }
-
-    private static List<JCheckBox> boxes(java.awt.Component c, List<JCheckBox> out) {
-        if (c instanceof JCheckBox b) {
-            out.add(b);
-        }
-        if (c instanceof java.awt.Container k) {
-            for (java.awt.Component x : k.getComponents()) {
-                boxes(x, out);
-            }
-        }
-        return out;
-    }
-
-    private static JCheckBox find(SettingsTab st, String prefix) {
-        for (JCheckBox b : boxes(st.panel, new java.util.ArrayList<>())) {
-            if (b.getText() != null && b.getText().startsWith(prefix)) {
-                return b;
-            }
-        }
-        throw new AssertionError("no checkbox " + prefix);
     }
 }

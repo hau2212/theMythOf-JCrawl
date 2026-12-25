@@ -22,6 +22,7 @@ import themythofcrawl.app.Engine;
 import themythofcrawl.app.Prefs;
 import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.Config;
+import themythofcrawl.core.ConfigWords;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.HeaderRule;
@@ -69,65 +70,23 @@ public final class SharedSettings {
     public record Difference(Part part, Piece there, List<Line> lines) {
     }
 
-    private static final Map<String, String> FILTER_KEYS = names(
-            "in_scope_only", "Chỉ bắt trong Scope của Burp",
-            "ignore_static", "Bỏ qua file tĩnh",
-            "static_ext", "Đuôi file tĩnh",
-            "api_regex_enabled", "Lọc theo mẫu API",
-            "api_regex", "Mẫu API",
-            "ignore_options_head", "Bỏ qua OPTIONS, HEAD",
-            "dedup", "Gộp API trùng",
-            "dedup_normalize_ids", "Coi ID trong đường dẫn là một",
-            "dedup_per_feature", "Gộp trùng riêng từng nhánh",
-            "confirm_new_apis", "Hỏi vị trí khi có API mới",
-            "restore_known_place", "Trả API về vị trí đã xếp",
-            "dup_new_place", "Báo khi API trùng ở chỗ mới",
-            "refresh_policy", "API làm mới trang",
-            "auto_detect_refresh", "Tự nhận API làm mới trang",
-            "target_only", "Chỉ bắt API có trong Excel",
-            "target_use_position", "Xếp nhánh theo Excel",
-            "target_allow_prefix", "Khớp Excel theo phần đầu đường dẫn",
-            "target_ids_as_params", "Khớp ID với tham số trong Excel",
-            "target_query_mode", "Khớp phần sau dấu hỏi");
-    private static final Map<String, String> SENDING_KEYS = names(
-            "send_profile", "Tốc độ gửi",
-            "send_delay_ms", "Nghỉ giữa hai lần gửi (ms)",
-            "send_jitter_pct", "Dao động thời gian nghỉ (%)",
-            "host_concurrency", "Số request cùng lúc mỗi host",
-            "max_retries", "Số lần thử lại",
-            "threads", "Số luồng gửi",
-            "quiet_send", "Gửi riêng (Logger++ không thấy)",
-            "held_forward_via_proxy", "Request giữ lại: đi tiếp qua Proxy",
-            "held_push_direct", "Request giữ lại: gửi thẳng",
-            "held_wait_minutes", "Chờ duyệt tối đa (phút)");
-    private static final Map<String, String> BLOCK_KEYS = names(
-            "action_mode", "Cách xử lý request ghi, xóa",
-            "lock_2xx_strategy", "Cách giữ kết quả 200",
-            "hold_action_at_proxy", "Giữ mọi request ghi, xóa ở Proxy",
-            "gate_burp_scope", "Chỉ chặn trong Scope của Burp",
-            "gate_hosts", "Chỉ chặn các host",
-            "gate_exclude", "Không chặn các host",
-            "gate_paths", "Chỉ chặn các đường dẫn",
-            "gate_excel_only", "Chỉ chặn API có trong Excel");
-    private static final Map<String, String> NAME_KEYS = names(
-            "copy_format", "Kiểu chép",
-            "copy_stt_fallback", "STT khi không có trong Excel",
-            "excel_position_copy_format", "Chép theo vị trí trong Excel",
-            "number_roles_in_tab", "Đánh số vai trò trong tên tab Repeater",
-            "include_feature_in_tab", "Thêm nhánh vào tên tab Repeater");
+    private static final Map<String, String> FILTER_KEYS = ConfigWords.names(
+            "in_scope_only", "ignore_static", "static_ext", "api_regex_enabled", "api_regex", "ignore_options_head", "dedup", "dedup_normalize_ids",
+            "dedup_per_feature", "confirm_new_apis", "restore_known_place", "dup_new_place", "refresh_policy", "auto_detect_refresh", "target_only",
+            "target_use_position", "target_allow_prefix", "target_ids_as_params", "target_query_mode");
+    private static final Map<String, String> SENDING_KEYS = ConfigWords.names(
+            "send_profile", "send_delay_ms", "send_jitter_pct", "host_concurrency", "max_retries", "threads", "quiet_send", "held_forward_via_proxy",
+            "held_push_direct", "held_wait_minutes");
+    private static final Map<String, String> BLOCK_KEYS = ConfigWords.names(
+            "action_mode", "lock_2xx_strategy", "hold_action_at_proxy", "gate_burp_scope", "gate_hosts", "gate_exclude", "gate_paths",
+            "gate_excel_only");
+    private static final Map<String, String> NAME_KEYS = ConfigWords.names(
+            "copy_format", "copy_stt_fallback", "excel_position_copy_format", "number_roles_in_tab", "include_feature_in_tab");
 
     private static final Pattern LOGIN_NAME = Pattern.compile("(?i)auth|token|cookie|session|jwt|csrf|xsrf|secret|credential|passw|api-?key|(^|[-_])sid($|[-_])");
     private static final Pattern LOGIN_VALUE = Pattern.compile("(?i)^(bearer|basic|token|digest)\\s+\\S.*|.*eyJ[A-Za-z0-9_-]{8,}.*|[A-Za-z0-9+/_=.~-]{32,}");
 
     private final EnumMap<Part, Piece> parts = new EnumMap<>(Part.class);
-
-    private static Map<String, String> names(String... kv) {
-        Map<String, String> m = new LinkedHashMap<>();
-        for (int i = 0; i < kv.length; i += 2) {
-            m.put(kv[i], kv[i + 1]);
-        }
-        return m;
-    }
 
     public Piece get(Part p) {
         return parts.get(p);
@@ -392,25 +351,6 @@ public final class SharedSettings {
         return i < 0 ? s : s.substring(0, i);
     }
 
-    private static String value(String key, Object v) {
-        if (v instanceof Boolean b) {
-            return b ? "bật" : "tắt";
-        }
-        String s = Text.nz(v);
-        try {
-            switch (key) {
-                case "action_mode" -> s = ActionEngine.ActionMode.valueOf(s).shortTitle();
-                case "send_profile" -> s = Config.SendProfile.valueOf(s).label;
-                case "refresh_policy" -> s = Config.RefreshPolicy.valueOf(s).label;
-                case "lock_2xx_strategy" -> s = ActionEngine.Lock2xxStrategy.valueOf(s).label;
-                default -> { }
-            }
-        } catch (RuntimeException e) {
-            // an unknown value is shown as it is
-        }
-        return s.isBlank() ? "(trống)" : s;
-    }
-
     /** What of {@code there} is not the same here. Compared without login tokens when {@code there} has none. */
     public static List<Difference> compare(SharedSettings there, SharedSettings here) {
         List<Difference> out = new ArrayList<>();
@@ -432,7 +372,7 @@ public final class SharedSettings {
         List<Line> lines = new ArrayList<>();
         for (Map.Entry<String, String> k : single(p).entrySet()) {
             if (a.containsKey(k.getKey()) && !Objects.equals(sorted(a.get(k.getKey())), sorted(b.get(k.getKey())))) {
-                lines.add(new Line(k.getValue(), value(k.getKey(), a.get(k.getKey())), value(k.getKey(), b.get(k.getKey()))));
+                lines.add(new Line(k.getValue(), ConfigWords.value(k.getKey(), a.get(k.getKey())), ConfigWords.value(k.getKey(), b.get(k.getKey()))));
             }
         }
         if (p == Part.NAMES && a.containsKey("style") && !Objects.equals(a.get("style"), b.get("style"))) {

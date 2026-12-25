@@ -365,8 +365,8 @@ final class TopBar {
                 {"Cần xử lý và giữ chỗ", Help.TODO}, {"Màu và nhãn", Help.COLORS}, {"Workspace và nơi lưu", Help.WORKSPACE}}) {
             help.item(h[0], Icons::info, () -> Ui.popover(menu, h[0], h[1]));
         }
-        m.item("Nhật ký...", (c1, s1) -> Icons.document(c1, s1), ui::openClaudeLog);
-        m.item("Báo lỗi...", Icons::alertMark, "Ctrl+Alt+E", () -> ReportIssueDialog.open(ui.root(), "trang " + ui.selectedTabTitle()));
+        m.item("Nhật ký...", (c1, s1) -> Icons.document(c1, s1), () -> ui.settings.go(Setting.Part.LOG));
+        m.item("Báo lỗi...", Icons::alertMark, "Ctrl+Alt+E", () -> IssueForm.open(ui, ui.root(), "trang " + ui.selectedTabTitle()));
         return m;
     }
 

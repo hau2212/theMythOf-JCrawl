@@ -61,7 +61,7 @@ final class RequestComposer {
             if (rl != null && st != null) {
                 e.actionEngine.harvest(rl[0], rl[1], built, resp, st, sourceApi != null ? sourceApi.gid() : -1);
             }
-            e.log("Composer gửi [" + roleLabel + "] " + (rl != null ? rl[0] + " " + rl[1] : svc.hostLabel())
+            e.log("Gửi từ Soạn request bằng " + roleLabel + ": " + (rl != null ? rl[0] + " " + rl[1] : svc.hostLabel())
                     + ": HTTP " + (st != null ? st : "?") + " (" + elapsed + " ms, " + len + " B)",
                     sourceApi != null ? sourceApi.gid() : null);
             return new Engine.AdHocSendResult(roleLabel, svc, built, resp, st, len, elapsed, "");
@@ -142,8 +142,8 @@ final class RequestComposer {
         Audit.recalc(g);
         e.touch(g);
         e.changes.structure();
-        e.log("Đã lưu request đã sửa cho API #" + g.gid()
-                + (targetRow != null && !targetRow.original() ? " [" + targetRow.roleName() + "]"
+        e.log("Đã lưu request đã sửa cho " + Text.apiLabel(g.gid())
+                + (targetRow != null && !targetRow.original() ? ", vai trò " + targetRow.roleName()
                         : " (tài khoản crawl; mọi vai trò dựng lại từ request này; khôi phục được bản lúc bắt)"),
                 g.gid());
         return true;
@@ -174,7 +174,7 @@ final class RequestComposer {
         Audit.recalc(g);
         e.touch(g);
         e.changes.structure();
-        e.log("Đã khôi phục request lúc bắt cho API #" + g.gid() + " (tài khoản crawl).", g.gid());
+        e.log("Đã lấy lại request lúc bắt cho " + Text.apiLabel(g.gid()) + " (tài khoản crawl).", g.gid());
         return true;
     }
 
@@ -200,7 +200,7 @@ final class RequestComposer {
         String src = Text.blank(note) ? "Composer" : ("Composer (" + note.trim() + ")");
         ApiGroup created = e.process(new Engine.Message(svc, editedRequest, latestResponse, url), src, false, bid);
         if (created != null) {
-            e.log("Composer: Đã tạo API mới #" + created.gid() + " [" + created.method() + " " + created.path()
+            e.log("Soạn request: đã tạo " + Text.apiLabel(created.gid()) + " [" + created.method() + " " + created.path()
                     + "] trong nhánh '" + created.branch() + "'.", created.gid());
         }
         return created;
@@ -215,9 +215,9 @@ final class RequestComposer {
         e.captureExec.execute(() -> {
             try {
                 e.bridge.toRepeater(svc, rawRequest, title);
-                e.log("Composer: Đã đẩy request sang Burp Repeater (" + title + ").", null);
+                e.log("Soạn request: đã mở trong Repeater (" + title + ").", null);
             } catch (RuntimeException ex) {
-                e.log("Composer đẩy Repeater lỗi: " + ex, null);
+                e.log("Soạn request: mở trong Repeater bị lỗi: " + ex, null);
             }
         });
     }

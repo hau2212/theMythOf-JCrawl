@@ -60,9 +60,9 @@ class V82LogAndSendMenuTest {
             }
         });
         ActivityLog.error("Lỗi thử Authorization: Bearer SECRETSECRET123", new RuntimeException("boom"));
-        String report = ClaudeLogDialog.build(e, 500);
-        assertTrue(report.contains("## Môi trường"));
-        assertTrue(report.contains("## Trạng thái hiện tại"));
+        String report = LogReport.build(e, List.of(), 500);
+        assertTrue(report.contains("## Máy và phiên bản"));
+        assertTrue(report.contains("## Đang thế nào"));
         assertTrue(report.contains("## Lỗi gần đây"));
         assertTrue(report.contains("## Dòng thời gian"));
         assertTrue(report.contains("RuntimeException: boom"));

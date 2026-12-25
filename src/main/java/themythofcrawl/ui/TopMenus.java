@@ -88,7 +88,7 @@ final class TopMenus {
         }
         int skipped = engine.skippedCount();
         if (skipped > 0) {
-            m.item("Request đã bỏ qua", Icons::filter, String.valueOf(skipped), () -> ui.selectTab(ui.log.panel))
+            m.item("Request đã bỏ qua", Icons::filter, String.valueOf(skipped), () -> ui.settings.show("skipped"))
                     .setToolTipText("Lần gần nhất: " + engine.lastSkipReason());
         }
         m.item("Bảng chú giải màu và nhãn...", Icons::info, () -> Ui.popover(ui.top.menu, "Màu và nhãn", Help.COLORS));

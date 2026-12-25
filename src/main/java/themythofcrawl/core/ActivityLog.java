@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  * V_8.2 "Nhật ký thao tác": every click, menu, tab change, send, capture, setting change and error, in order,
  * so the user can hand ONE file to Claude (or a teammate) and it can replay what happened and why it broke.
  *
- * <p>Kept in memory (last {@value #MAX} events) and appended to {@code activity.jsonl} in the workspace folder
+ * <p>Kept in memory (last {@value #MAX} clicks and {@value #MAX_OTHER} other events) and appended to {@code activity.jsonl} in the workspace folder
  * when the workspace is closed / switched or the log is exported (rotated at 4 MB). Secrets are masked BEFORE anything is stored: Authorization / Cookie / Set-Cookie values,
  * Bearer tokens, JWTs, api keys, passwords. Never contains request / response bodies.
  */
@@ -31,10 +31,15 @@ public final class ActivityLog {
     /** REPORT = the user's own "Báo lỗi" note; STALL = the UI did not respond for a while; SLOW = a click took long. */
     public enum Kind { UI, TAB, SEND, CAPTURE, CONFIG, ENGINE, ERROR, REPORT, STALL, SLOW }
 
-    /** @param ms how long the action took (click handler, send...), 0 when not measured */
-    public record Event(long atMs, Kind kind, String text, String detail, long ms) {
+    /**
+     * @param ms how long the action took (click handler, send...), 0 when not measured
+     * @param no counts up, so it also says which event came first
+     * @param api number of the API it is about, null = none; it only means something in the workspace {@code world}
+     * @param who the role it was sent as, null = none
+     */
+    public record Event(long atMs, Kind kind, String text, String detail, long ms, long no, Integer api, String who, int world) {
         public Event(long atMs, Kind kind, String text, String detail) {
-            this(atMs, kind, text, detail, 0);
+            this(atMs, kind, text, detail, 0, 0, null, null, 0);
         }
 
         public String time() {
@@ -43,9 +48,17 @@ public final class ActivityLog {
     }
 
     static final int MAX = 4000;
+    /** V_16.21: many clicks do not push out what happened to the APIs, and a long crawl does not push out the clicks. */
+    static final int MAX_OTHER = 12000;
+    /** Everything that is kept. */
+    public static final int ALL = MAX + MAX_OTHER;
     private static final long ROTATE_BYTES = 4L * 1024 * 1024;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
-    private static final ArrayDeque<Event> RING = new ArrayDeque<>();
+    private static final ArrayDeque<Event> CLICKS = new ArrayDeque<>(), OTHERS = new ArrayDeque<>();
+    /** Guards the two above and the two below. */
+    private static final Object RING = new Object();
+    private static long last;
+    private static int world;
     private static final List<Event> UNSAVED = new ArrayList<>();   // written by persistTo() with the workspace
     private static volatile String lastUi = "";
     private static volatile long lastUiAt;
@@ -81,11 +94,20 @@ public final class ActivityLog {
     }
 
     public static void add(Kind kind, String text, String detail, long ms) {
-        Event e = new Event(System.currentTimeMillis(), kind, cut(redact(text), 600), cut(redact(detail), 6000), ms);
+        add(kind, text, detail, ms, null, null);
+    }
+
+    /** V_16.21: {@code api} and {@code who}: see {@link Event}. */
+    public static void add(Kind kind, String text, String detail, long ms, Integer api, String who) {
+        String t = cut(redact(text), 600), d = cut(redact(detail), 6000);
+        Event e;
         synchronized (RING) {
-            RING.addLast(e);
-            while (RING.size() > MAX) {
-                RING.removeFirst();
+            e = new Event(System.currentTimeMillis(), kind, t, d, ms, ++last, api, who, world);
+            boolean click = click(kind);
+            ArrayDeque<Event> in = click ? CLICKS : OTHERS;
+            in.addLast(e);
+            while (in.size() > (click ? MAX : MAX_OTHER)) {
+                in.removeFirst();
             }
         }
         synchronized (UNSAVED) {
@@ -93,6 +115,31 @@ public final class ActivityLog {
             if (UNSAVED.size() > MAX) {
                 UNSAVED.remove(0);
             }
+        }
+    }
+
+    /** What the user did, not what came of it. */
+    public static boolean click(Kind k) {
+        return k == Kind.UI || k == Kind.TAB;
+    }
+
+    /** Another workspace is open from here on: its API numbers mean other APIs. */
+    public static void opened() {
+        synchronized (RING) {
+            world++;
+        }
+    }
+
+    public static int world() {
+        synchronized (RING) {
+            return world;
+        }
+    }
+
+    /** The number of the newest event. */
+    public static long last() {
+        synchronized (RING) {
+            return last;
         }
     }
 
@@ -117,15 +164,22 @@ public final class ActivityLog {
     }
 
     public static List<Event> recent(int n) {
+        List<Event> a, b;
         synchronized (RING) {
-            List<Event> all = new ArrayList<>(RING);
-            return all.subList(Math.max(0, all.size() - Math.max(0, n)), all.size());
+            a = new ArrayList<>(CLICKS);
+            b = new ArrayList<>(OTHERS);
         }
+        List<Event> all = new ArrayList<>(a.size() + b.size());
+        int i = 0, j = 0;
+        while (i < a.size() || j < b.size()) {
+            all.add(j == b.size() || i < a.size() && a.get(i).no() < b.get(j).no() ? a.get(i++) : b.get(j++));
+        }
+        return all.subList(Math.max(0, all.size() - Math.max(0, n)), all.size());
     }
 
     public static List<Event> errors(int n) {
         List<Event> out = new ArrayList<>();
-        for (Event e : recent(MAX)) {
+        for (Event e : recent(ALL)) {
             if (e.kind() == Kind.ERROR) {
                 out.add(e);
             }
@@ -138,7 +192,7 @@ public final class ActivityLog {
         for (Kind k : Kind.values()) {
             m.put(k, 0);
         }
-        for (Event e : recent(MAX)) {
+        for (Event e : recent(ALL)) {
             m.merge(e.kind(), 1, Integer::sum);
         }
         return m;
@@ -150,25 +204,27 @@ public final class ActivityLog {
             add(Kind.SLOW, label + " (" + ms + " ms)", "", ms);
         }
         synchronized (RING) {
-            for (java.util.Iterator<Event> it = RING.descendingIterator(); it.hasNext(); ) {
-                Event e = it.next();
+            ArrayDeque<Event> newer = new ArrayDeque<>();
+            while (!CLICKS.isEmpty()) {
+                Event e = CLICKS.removeLast();
                 if (e.kind() == Kind.UI && label.startsWith(e.text().split(" \\[")[0])) {
-                    // attach the duration to the click event already recorded for this label
-                    RING.remove(e);
-                    RING.addLast(new Event(e.atMs(), e.kind(), e.text(), e.detail(), Math.max(1, ms)));
+                    // attach the duration to the click event already recorded for this label; it stays where it is in the order
+                    newer.addFirst(new Event(e.atMs(), e.kind(), e.text(), e.detail(), Math.max(1, ms), e.no(), e.api(), e.who(), e.world()));
                     break;
                 }
+                newer.addFirst(e);
                 if (System.currentTimeMillis() - e.atMs() > 5000) {
                     break;
                 }
             }
+            CLICKS.addAll(newer);
         }
     }
 
     /** Feature use: label -> [count, total ms, max ms]. */
     public static Map<String, long[]> usage() {
         Map<String, long[]> m = new LinkedHashMap<>();
-        for (Event e : recent(MAX)) {
+        for (Event e : recent(ALL)) {
             if (e.kind() != Kind.UI && e.kind() != Kind.TAB) {
                 continue;
             }
@@ -187,7 +243,7 @@ public final class ActivityLog {
      */
     public static List<Map.Entry<String, Integer>> habits(int top) {
         List<Event> ui = new ArrayList<>();
-        for (Event e : recent(MAX)) {
+        for (Event e : recent(ALL)) {
             if (e.kind() == Kind.UI || e.kind() == Kind.TAB) {
                 ui.add(e);
             }
@@ -229,6 +285,9 @@ public final class ActivityLog {
             m.put("t", e.atMs());
             m.put("k", e.kind().name());
             m.put("x", e.text());
+            if (e.api() != null) {
+                m.put("api", e.api());
+            }
             if (e.ms() > 0) {
                 m.put("ms", e.ms());
             }
@@ -242,7 +301,8 @@ public final class ActivityLog {
 
     public static void clear() {
         synchronized (RING) {
-            RING.clear();
+            CLICKS.clear();
+            OTHERS.clear();
         }
         synchronized (UNSAVED) {
             UNSAVED.clear();

@@ -108,6 +108,6 @@ public final class Diagnostics {
                 "sun.java2d.uiScale: " + uiScale(),
                 "Java: " + System.getProperty("java.version") + " (" + System.getProperty("java.vendor") + ")",
                 "OS: " + System.getProperty("os.name") + " " + System.getProperty("os.arch"),
-                "Workspace: " + Text.nz(workspaceName) + ", " + Text.nz(workspaceLocation));
+                "Workspace: " + Text.nz(workspaceName) + (Text.blank(workspaceLocation) ? "" : ", " + workspaceLocation));
     }
 }

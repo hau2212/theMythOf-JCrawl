@@ -102,6 +102,12 @@ public final class WrappedText extends JTextArea {
         return new Dimension(Math.min(wrapW + ins.left + ins.right, fallbackWidthPx + ins.left + ins.right), h);
     }
 
+    /** How high it is when it is this wide. */
+    public int heightAt(int width) {
+        FontMetrics fm = getFontMetrics(getFont());
+        return countWrappedLines(getText(), fm, width) * fm.getHeight() + 2;
+    }
+
     @Override
     public Dimension getMinimumSize() {
         Dimension pref = getPreferredSize();

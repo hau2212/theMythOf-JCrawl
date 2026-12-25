@@ -57,26 +57,16 @@ public final class Ui {
         if (l == null) {
             return null;
         }
-        return e -> {
-            String label = "Bấm: " + describe(e == null ? null : e.getSource());
-            long t0 = System.nanoTime();
-            try {
-                themythofcrawl.core.ActivityLog.ui(label);
-                l.actionPerformed(e);
-                themythofcrawl.core.ActivityLog.timed(label, (System.nanoTime() - t0) / 1_000_000);
-            } catch (VirtualMachineError fatal) {
-                throw fatal;
-            } catch (Throwable ex) {
-                reportClickError(e == null ? null : e.getSource(), ex);
-            }
-        };
+        return e -> runSafe(e == null ? null : e.getSource(), () -> l.actionPerformed(e));
     }
 
     static void runSafe(Object source, Runnable action) {
-        String label = (source instanceof javax.swing.JMenuItem ? "Menu: " : "Bấm: ") + describe(source);
+        String click = click(source), label = click != null ? click : "Tự cập nhật: " + describe(source);
         long t0 = System.nanoTime();
         try {
-            themythofcrawl.core.ActivityLog.ui(label);
+            if (click != null) {
+                themythofcrawl.core.ActivityLog.ui(click);
+            }
             action.run();
             themythofcrawl.core.ActivityLog.timed(label, (System.nanoTime() - t0) / 1_000_000);
         } catch (VirtualMachineError fatal) {
@@ -84,6 +74,20 @@ public final class Ui {
         } catch (Throwable ex) {
             reportClickError(source, ex);
         }
+    }
+
+    /** V_16.21: the line in the log for what the user did; null when nobody pressed anything: a timer, an answer that came in, a field that was left. */
+    private static String click(Object source) {
+        if (source instanceof AbstractButton) {
+            return (source instanceof javax.swing.JMenuItem ? "Menu: " : "Bấm: ") + describe(source);
+        }
+        String in = source instanceof javax.swing.text.JTextComponent || !(source instanceof Component) ? "" : name(source);
+        return in.isEmpty() ? null : "Bấm trong " + in;
+    }
+
+    private static String name(Object source) {
+        String n = source instanceof javax.accessibility.Accessible a && a.getAccessibleContext() != null ? a.getAccessibleContext().getAccessibleName() : null;
+        return n == null ? "" : n.trim();
     }
 
     /** V_8.2: a human label for a clicked component (button text, tooltip, accessible name). */
@@ -96,15 +100,16 @@ public final class Ui {
                 String tip = b.getToolTipText().trim();
                 return tip.length() > 80 ? tip.substring(0, 80) + "..." : tip;
             }
-            if (b.getAccessibleContext() != null && b.getAccessibleContext().getAccessibleName() != null) {
-                return b.getAccessibleContext().getAccessibleName();
-            }
         }
-        return source == null ? "" : source.getClass().getSimpleName();
+        if (source instanceof String s) {
+            return s;
+        }
+        String n = name(source);
+        return !n.isEmpty() ? n : source instanceof javax.swing.Timer || source == null ? "việc chạy theo giờ" : source.getClass().getSimpleName();
     }
 
     static void reportClickError(Object source, Throwable ex) {
-        themythofcrawl.core.ActivityLog.error("Lỗi khi bấm \"" + describe(source) + "\": "
+        themythofcrawl.core.ActivityLog.error((click(source) == null ? "Lỗi khi cập nhật \"" : "Lỗi khi bấm \"") + describe(source) + "\": "
                 + (ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName()), ex);
         String what = source instanceof AbstractButton b && b.getText() != null && !b.getText().isBlank()
                 ? "\"" + b.getText().trim() + "\"" : "thao tác này";
@@ -830,7 +835,12 @@ public final class Ui {
             report.setToolTipText("Ghi lại vấn đề ở cửa sổ này vào Nhật ký (Ctrl+Alt+E ở mọi nơi)");
             report.setMargin(new java.awt.Insets(0, 4, 0, 4));
             report.setFont(Theme.current().smallFont);
-            report.addActionListener(e -> ReportIssueDialog.open(report, title));
+            report.addActionListener(safe(e -> {
+                MainPanel ui = MainPanel.open();
+                if (ui != null) {
+                    IssueForm.open(ui, report, "cửa sổ " + title);
+                }
+            }));
             JPanel east = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, Theme.SPACE_2, 0));
             east.setOpaque(false);
             if (rightSlot != null) {

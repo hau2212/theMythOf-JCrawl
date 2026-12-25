@@ -148,9 +148,7 @@ class V1617DialogTest {
         m.put("ghi-server", () -> ServerEditor.ask(ui, "Ghi lên server", "Sửa tên", ui.tracking.place(),
                 ui.tracking.items().stream().map(i -> themythofcrawl.server.WriteLog.Want.of(i, Map.of("name", "Home > Giỏ hàng", "owner", "lan"))).toList(), ""));
         m.put("thong-ke-server", () -> new ServerDialogs.Stats(ui, ui.tracking.items(), null, (a, b) -> { }).frame.show());
-        m.put("tu-kiem-tra", () -> SelfCheckDialog.open(ui));
-        m.put("nhat-ky", () -> ClaudeLogDialog.show(at, ui.engine));
-        m.put("bao-loi", () -> ReportIssueDialog.open(at, "test"));
+        m.put("bao-loi", () -> IssueForm.open(ui, at, "test"));
         m.put("cac-cap", () -> LevelsDialog.show(at, ui.engine));
         m.put("them-nhanh", () -> NodeEditorDialog.showAdd(at, ui.engine, ListWorld.CART, false, false));
         m.put("loai-nhanh", () -> NodeEditorDialog.showEditType(at, ui.engine, ListWorld.CART));
@@ -160,7 +158,7 @@ class V1617DialogTest {
         m.put("gui-vai-tro", () -> PushDialog.show(at, List.of(g), "test", null, true));
         m.put("doi-ten-nhanh", () -> RenameBranchDialog.ask(ui, ListWorld.CART));
         m.put("soan-request", () -> RequestComposerDialog.open(at, ui.engine, g, null, ui));
-        m.put("pham-vi", () -> RoleScopeDialog.show(at, ui.engine, true, themythofcrawl.model.RoleScopes.Scope.BRANCH, List.of(ListWorld.CART), List.of(g), null));
+        m.put("pham-vi", () -> ScopeForm.open(ui, false, themythofcrawl.model.RoleScopes.Scope.BRANCH, List.of(ListWorld.CART), List.of(g), null));
         m.put("nhan", () -> TagManagerDialog.show(ui));
         m.put("dong-bo", () -> TeamCollabDialog.show(at, ui.engine, 0, () -> { }));
         m.put("nguon-goc", () -> LineageDialog.show(ui, g));

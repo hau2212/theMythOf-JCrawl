@@ -3,6 +3,7 @@ package themythofcrawl.model;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -90,7 +91,34 @@ public final class RoleScopes {
         return out;
     }
 
-    public record Preview(int changed, int added, int removed) {
+    /** Of the chosen branches those that say something: one inside another chosen branch follows it already, unless a rule of its own is against it. */
+    public static List<String> needed(List<Role> all, List<BranchRule> rules, Collection<String> roleNames, boolean enable, Collection<?> branches) {
+        List<String> paths = new ArrayList<>();
+        branches.forEach(b -> paths.add(Hierarchy.normalize(String.valueOf(b))));
+        paths.sort(Comparator.comparingInt((String b) -> Hierarchy.depth(b)));
+        List<BranchRule> rs = rules;
+        Set<String> chosen = new HashSet<>();
+        List<String> out = new ArrayList<>();
+        for (String b : paths) {
+            List<String> up = Hierarchy.levels(b);
+            boolean inside = up.subList(0, Math.max(0, up.size() - 1)).stream().anyMatch(x -> chosen.contains(Hierarchy.key(x)));
+            if (!chosen.add(Hierarchy.key(b))) {
+                continue;
+            }
+            if (inside) {
+                Map<String, Boolean> now = states(all, b, rs, null);
+                if (roleNames.stream().allMatch(n -> now.get(n) == null || now.get(n) == enable)) {
+                    continue;
+                }
+            }
+            rs = withRule(rs, b, roleNames, enable);
+            out.add(b);
+        }
+        return out;
+    }
+
+    /** {@code answered}: of the lines that go, those the site has answered already. */
+    public record Preview(int changed, int added, int removed, int answered) {
     }
 
     /** What applying a scope rule would change on the captured APIs (shown before applying). */
@@ -103,55 +131,59 @@ public final class RoleScopes {
             roles.add(scope == Scope.GLOBAL && names.contains(r.name()) ? r.withEnabled(enable) : r);
         }
         List<BranchRule> rs = new ArrayList<>(rules);
-        List<ApiGroup> affected = new ArrayList<>();
-        if (scope == Scope.GLOBAL) {
-            affected.addAll(groups);
-        } else if (scope == Scope.BRANCH) {
+        Collection<ApiGroup> affected = groups;
+        if (scope == Scope.BRANCH) {
+            Set<String> in = new HashSet<>();
             for (Object t : targets) {
                 rs = withRule(rs, String.valueOf(t), names, enable);
+                in.add(Hierarchy.key(String.valueOf(t)));
             }
-            for (ApiGroup g : groups) {
-                for (Object t : targets) {
-                    if (Hierarchy.matchesPrefix(g.branch(), String.valueOf(t))) {
-                        affected.add(g);
-                        break;
-                    }
-                }
-            }
-        } else {
-            for (Object t : targets) {
-                affected.add((ApiGroup) t);
-            }
+            Map<String, Boolean> inside = new HashMap<>();
+            affected = groups.stream().filter(g -> inside.computeIfAbsent(g.branch(),
+                    b -> Hierarchy.levels(b).stream().anyMatch(l -> in.contains(Hierarchy.key(l))))).toList();
+        } else if (scope == Scope.API) {
+            affected = targets.stream().map(t -> (ApiGroup) t).toList();
         }
         int changed = 0;
         int added = 0;
         int removed = 0;
+        int answered = 0;
+        Map<String, Map<String, Boolean>> at = new HashMap<>();
         for (ApiGroup g : affected) {
-            Map<String, Boolean> ov = new LinkedHashMap<>(g.roleOverrides());
+            Map<String, Boolean> state = at.get(g.branch());
+            if (state == null) {
+                state = states(roles, g.branch(), rs, null);
+                at.put(g.branch(), state);
+            }
+            Map<String, Boolean> own = g.roleOverrides();
             if (scope == Scope.API) {
-                for (String n : names) {
-                    ov.put(n, enable);
+                names.forEach(n -> own.put(n, enable));
+            }
+            Set<String> after = new HashSet<>();
+            for (Map.Entry<String, Boolean> e : state.entrySet()) {
+                if (own.getOrDefault(e.getKey(), e.getValue())) {
+                    after.add(e.getKey());
                 }
             }
             Set<String> before = new HashSet<>();
+            boolean other = false;
             for (RoleResult r : g.results()) {
                 before.add(r.roleKey());
+                if (!after.contains(r.roleKey())) {
+                    other = true;
+                    removed++;
+                    answered += r.status() != null ? 1 : 0;
+                }
             }
-            Set<String> after = new HashSet<>();
-            for (Indexed ir : effective(roles, g.branch(), rs, ov)) {
-                after.add(ir.role().name());
+            for (String n : after) {
+                if (!before.contains(n)) {
+                    other = true;
+                    added++;
+                }
             }
-            if (!before.equals(after)) {
-                changed++;
-                Set<String> a = new HashSet<>(after);
-                a.removeAll(before);
-                Set<String> b = new HashSet<>(before);
-                b.removeAll(after);
-                added += a.size();
-                removed += b.size();
-            }
+            changed += other ? 1 : 0;
         }
-        return new Preview(changed, added, removed);
+        return new Preview(changed, added, removed, answered);
     }
 
     /** [(branch, APIs inside)] for every branch level holding captured APIs, in tree order. */

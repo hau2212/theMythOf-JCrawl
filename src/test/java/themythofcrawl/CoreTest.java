@@ -285,7 +285,7 @@ class CoreTest {
         g1.setResults(List.of(new RoleResult("01_A", "A", 0, false, false, List.of()), new RoleResult("03_C", "C", 2, false, false, List.of())));
         RoleScopes.Preview p = RoleScopes.preview(roles, List.of(g1), List.of(), List.of("C"), false, RoleScopes.Scope.BRANCH,
                 List.of("/ > contact"));
-        assertEquals(new RoleScopes.Preview(1, 0, 1), p);
+        assertEquals(new RoleScopes.Preview(1, 0, 1, 0), p);
         assertEquals("/ > contact", RoleScopes.branchCounts(List.of(g1)).get(1).getKey());
     }
 

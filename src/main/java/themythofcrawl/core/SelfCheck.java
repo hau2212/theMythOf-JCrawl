@@ -94,7 +94,7 @@ public final class SelfCheck {
     private static Item storage(Facts f) {
         if (f.workspaceLocation() == null) {
             return new Item(STORAGE, Level.WARN, "Workspace không lưu ra đĩa: tắt Burp là mất API đã bắt.",
-                    "Mở hoặc tạo workspace có thư mục (Ctrl+K: Workspace).");
+                    "Mở hoặc tạo dự án: workspace của dự án lưu vào thư mục bạn chọn.");
         }
         if (!f.workspaceWritable()) {
             return new Item(STORAGE, Level.ERROR, "Không ghi được vào " + f.workspaceLocation() + ".",
@@ -106,7 +106,7 @@ public final class SelfCheck {
     private static Item capture(Facts f) {
         if (!f.captureEnabled()) {
             return new Item(CAPTURE, Level.WARN, "Bắt đang tắt: duyệt web sẽ không thêm API mới.",
-                    "Bật nút Bắt trên thanh đầu trang khi bắt đầu crawl.");
+                    "Bật Bắt khi bắt đầu crawl, ở đây hoặc ở thanh đầu trang.");
         }
         return new Item(CAPTURE, Level.OK, "Đang bắt request từ Proxy.", "");
     }
@@ -119,7 +119,7 @@ public final class SelfCheck {
         if (f.heldForwardViaProxy()) {
             return new Item(ROUTE, Level.WARN,
                     "\"Gửi tới site\" trả request về Proxy: Logger++ chỉ thấy nếu tích ghi Proxy.",
-                    "Tắt tùy chọn đó ở Cài đặt > Gửi request (Nâng cao) để JCrawl tự gửi qua Burp.");
+                    "Tắt \"Trả request về Proxy (cách cũ)\" ở Cài đặt > Chặn để JCrawl tự gửi qua Burp.");
         }
         return new Item(ROUTE, Level.OK, "JCrawl gửi qua Burp: Logger++ thấy nếu tích ghi Extensions.",
                 "Muốn chắc: gửi lại một API bất kỳ rồi tìm path của nó trong Logger++, cột Tool là Extensions.");
@@ -142,14 +142,14 @@ public final class SelfCheck {
             names.append(" và ").append(out.size() - 3).append(" host khác");
         }
         return new Item(SCOPE, Level.WARN, out.size() + "/" + f.capturedHosts() + " host ngoài Target Scope: " + names + ".",
-                "Logger++ bật \"In scope items only\" sẽ bỏ qua các host này. Thêm vào Target > Scope, hoặc tắt tùy chọn đó trong Logger++.");
+                "Nếu Logger++ bật \"In scope items only\" thì nó bỏ qua các host này. Thêm vào Target > Scope, hoặc tắt tùy chọn đó trong Logger++.");
     }
 
     private static Item gate(Facts f) {
         if (f.gatePending() > 0) {
             return new Item(GATE, Level.WARN, f.gatePending() + " request đang chờ duyệt; trình duyệt đợi tối đa "
                     + f.heldWaitMinutes() + " phút rồi JCrawl giữ request lại, không gửi.",
-                    "Mở Hàng chờ duyệt (Ctrl+K) và bấm Gửi tới site hoặc Hủy.");
+                    "Mở Hàng chờ duyệt rồi bấm Gửi tới site hoặc Hủy request.");
         }
         if (f.gateOn()) {
             return new Item(GATE, Level.OK, f.gateSentence(), "Chờ duyệt tối đa " + f.heldWaitMinutes() + " phút.");
@@ -161,7 +161,7 @@ public final class SelfCheck {
         if (!f.rolesExpired().isEmpty()) {
             return new Item(ROLES, Level.ERROR, "Token hết hạn: " + String.join(", ", f.rolesExpired())
                     + ". Gửi lại bằng vai trò này sẽ nhận 401, ma trận sai.",
-                    "Đăng nhập lại và dán token mới ở trang Vai trò.");
+                    "Đăng nhập lại rồi dán token mới ở trang Vai trò.");
         }
         if (f.rolesTotal() == 0) {
             return new Item(ROLES, Level.WARN, "Chưa có vai trò: chỉ gửi được bằng tài khoản đang crawl.",
@@ -172,7 +172,7 @@ public final class SelfCheck {
                     "Bật vai trò cần gửi lại ở trang Vai trò.");
         }
         return new Item(ROLES, Level.OK, f.rolesEnabled() + "/" + f.rolesTotal() + " vai trò đang bật, không token nào hết hạn.",
-                "Token không có hạn (exp) thì chỉ Ping ở trang Vai trò mới biết còn dùng được không.");
+                "Token không ghi hạn thì chỉ có Kiểm tra phiên ở trang Vai trò mới biết còn dùng được không.");
     }
 
     private static Item tracking(Facts f) {
@@ -181,7 +181,7 @@ public final class SelfCheck {
         }
         if (!f.trackingTokenPresent()) {
             return new Item(TRACKING, Level.WARN, "Đã chọn round " + f.trackingRound() + " nhưng chưa nhập token.",
-                    "Nhập token ở trang Server (token chỉ giữ trong máy, không ghi ra file).");
+                    "Nhập token ở phần kết nối server. Token chỉ giữ trong máy, không ghi ra file.");
         }
         return new Item(TRACKING, Level.OK, "Round " + f.trackingRound() + ", đã có token.", "");
     }

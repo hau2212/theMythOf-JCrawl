@@ -96,14 +96,89 @@ final class RoleDesk {
             }
         }
         String what = switch (scope) {
-            case GLOBAL -> "toàn bộ";
-            case BRANCH -> "nhánh: " + String.join(", ", targets.stream().map(String::valueOf).toList());
-            case API -> targets.size() + " API";
+            case GLOBAL -> "cho mọi API";
+            case BRANCH -> "ở nhánh " + String.join(", ", targets.stream().map(String::valueOf).toList());
+            case API -> "cho " + targets.size() + " API";
         };
-        e.log((enable ? "Bật " : "Tắt ") + roleNames.size() + " vai trò (" + String.join(", ", roleNames) + ") cho " + what + "; "
-                + changed + " API đã bắt được cập nhật.", null);
+        e.log((enable ? "Bật" : "Tắt") + " vai trò " + String.join(", ", roleNames) + " " + what + ", " + changed + " API đã bắt đổi theo.", null);
         e.changes.structure();
         return changed;
+    }
+
+    private record Kept(java.util.Map<String, Boolean> own, List<RoleResult> results) {
+    }
+
+    /**
+     * The way back to what is switched on now, with the answers of the roles that are switched off from here on. False = there is none any more:
+     * another workspace is open, or a role has got another name.
+     */
+    java.util.function.BooleanSupplier back() {
+        java.util.Map<String, Boolean> on = states();
+        List<BranchRule> rules = e.branchRules();
+        java.util.Map<ApiGroup, Kept> of = new java.util.IdentityHashMap<>();
+        for (ApiGroup g : e.allGroups()) {
+            of.put(g, new Kept(g.roleOverrides(), g.results()));
+        }
+        String place = e.workspaceLocation();
+        return () -> {
+            java.util.Map<String, Boolean> now = states();
+            if (!java.util.Objects.equals(place, e.workspaceLocation()) || !now.keySet().equals(on.keySet())) {
+                return false;
+            }
+            for (boolean b : new boolean[] {true, false}) {
+                List<String> names = on.entrySet().stream().filter(x -> x.getValue() == b && now.get(x.getKey()) != b).map(java.util.Map.Entry::getKey).toList();
+                if (!names.isEmpty()) {
+                    e.roles().setEnabledByName(names, b);
+                }
+            }
+            e.saveRoles();
+            e.branchRules(rules);
+            int n = 0;
+            for (ApiGroup g : e.allGroups()) {
+                n += back(g, of.get(g)) ? 1 : 0;
+            }
+            e.log("Hoàn tác bật, tắt vai trò, " + n + " API đổi lại như trước.", null);
+            e.changes.structure();
+            return true;
+        };
+    }
+
+    private java.util.Map<String, Boolean> states() {
+        java.util.Map<String, Boolean> m = new java.util.LinkedHashMap<>();
+        e.roles().all().forEach(r -> m.put(r.name(), r.enabled()));
+        return m;
+    }
+
+    /** What it had before comes back beside what it got since; {@code was} null = it was captured since. */
+    private boolean back(ApiGroup g, Kept was) {
+        boolean other = false;
+        if (was != null) {
+            synchronized (g) {
+                if (!g.roleOverrides().equals(was.own)) {
+                    g.clearRoleOverrides();
+                    was.own.forEach(g::setRoleOverride);
+                    other = true;
+                }
+                List<RoleResult> l = new ArrayList<>(g.results());
+                Set<String> have = new HashSet<>();
+                l.forEach(r -> have.add(r.roleKey()));
+                for (RoleResult r : was.results) {
+                    if (have.add(r.roleKey())) {
+                        l.add(r);
+                        other = true;
+                    }
+                }
+                if (other) {
+                    l.sort(java.util.Comparator.comparingInt(RoleResult::roleIndex));
+                    g.setResults(l);
+                }
+            }
+        }
+        if (!e.syncRoles(g) && other) {
+            Audit.recalc(g);
+            e.touch(g);
+        }
+        return other;
     }
 
     // ------------------------------------------------------------------ another name
