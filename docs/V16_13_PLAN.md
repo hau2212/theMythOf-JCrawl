@@ -1,6 +1,6 @@
 # V_16.13 trở đi: giao diện dễ nhìn hơn (cây, thanh trên, menu), tự chọn nội dung file xuất, file tổng, STT, thay API từ Burp history, chọn mục trong Danh sách đẩy
 
-> **V_16.13 đến V_16.18 đã làm xong trên nhánh làm việc; V_16.19 trở đi làm tiếp theo mục "Thứ tự làm".** Mỗi lần bổ sung ghi vào mục "Nhật ký bổ sung"
+> **V_16.13 đến V_16.19 đã làm xong trên nhánh làm việc; V_16.20 trở đi làm tiếp theo mục "Thứ tự làm".** Mỗi lần bổ sung ghi vào mục "Nhật ký bổ sung"
 > ở cuối file.
 
 Nền: V_16.12_beta. Đây là tính năng mới, nên theo `VERSIONING.md` tăng MINOR. Việc nhiều, đề xuất chia 9 bản

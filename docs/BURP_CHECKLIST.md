@@ -1,8 +1,8 @@
 # Kiểm tra trong Burp thật
 
 Test tự động (`./gradlew build`) chạy ngoài Burp với Burp giả. Chúng không chứng minh được những gì chỉ Burp thật làm: Proxy giữ
-request, Logger++ ghi hay không, menu chuột phải, nạp và gỡ extension. Danh sách này kiểm phần đó, khoảng 30 phút, mỗi khi có
-bản mới và trước khi dùng cho dự án thật.
+request, Logger++ ghi hay không, menu chuột phải, nạp và gỡ extension. Danh sách này kiểm phần đó, mỗi khi có
+bản mới và trước khi dùng cho dự án thật. Ít thời gian thì làm bước 1 đến 15 và bước cuối trước.
 
 **Dùng web thử của bạn hoặc một web lab, không dùng hệ thống của khách.** Mỗi bước ghi Đạt / Không đạt; bước không đạt thì
 chép kết quả Tự kiểm tra (bước 2) và dòng Nhật ký liên quan khi báo lỗi.
@@ -61,7 +61,11 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 47 | Lấy một file Excel có màu, công thức, macro; Dự án > Xuất file > **Điền vào file của khách** | Bản sao mở bằng Excel không báo sửa lỗi. Màu, công thức, macro còn nguyên, chỉ cột đã chọn có thêm kết quả | |
 | 48 | **Mở file tổng**, sửa một ghi chú và một trạng thái, thêm một sheet, lưu và đóng Excel trong lúc Burp đang chạy, đợi 1 phút | JCrawl báo có chỗ sửa tay. Lấy vào dự án thì hai chỗ đó đúng, sheet bạn thêm vẫn còn, bản sửa tay nằm trong `excel/ban-sua-tay` | |
 | 49 | Đang mở file tổng trong Excel, đổi trạng thái vài API ở JCrawl | Excel không bị báo lỗi, trang Xuất file ghi "File đang mở trong Excel". Đóng Excel thì file được ghi lại | |
-| 50 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
+| 50 | Dự án > **Xuất file** > Báo cáo dự án > **Mở trên web** | Trình duyệt mở đúng bản đang duyệt. Sửa một ô trên trang thì màn duyệt trong Burp đổi theo, và ngược lại. Burp vẫn thao tác bình thường | |
+| 51 | Trên trang: kéo một cột sang chỗ khác, ẩn một cột, tô xanh và in đậm vài ô, **Cố định cột** ở cột Path, dán 3 dòng chép từ Excel, rồi xuất. Mở bằng Excel | File giống hệt trang: thứ tự cột, màu, chữ đậm, cột bên trái đứng yên khi cuộn ngang. Excel không báo sửa lỗi | |
+| 52 | Hỏi đáp có ảnh chụp màn hình: trong file Hỏi đáp cho khách bấm vào ảnh > **Sửa ảnh**, che một chỗ, cắt bớt, lưu, rồi xuất | Ảnh trong file đã cắt và che; lưu ảnh từ Excel ra, chỗ che là màu đặc. Ảnh gốc trong Hỏi đáp của JCrawl còn nguyên | |
+| 53 | Đóng Burp rồi bấm lưu trên trang còn mở; chép địa chỉ trang sang máy khác | Trang báo mất kết nối với Burp và không nhận sửa thêm. Máy khác không mở được | |
+| 54 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
 
 Ghi chú
 

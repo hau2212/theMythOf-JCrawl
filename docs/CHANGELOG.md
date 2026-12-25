@@ -4,6 +4,45 @@ Mỗi bản có tag và GitHub Release riêng, không sửa bản cũ (xem [`VER
 `docs/V<major>_<minor>_PLAN.md`. Từ V_16.12 README chỉ còn hướng dẫn ngắn; phần "Điểm mới" của các bản trước chép nguyên
 về đây.
 
+## Điểm mới V_16.19_beta
+
+File Excel sắp xuất mở được ngay trên trình duyệt, nhìn và sửa như Excel; ảnh gửi khách cắt, khoanh, che được tại chỗ ([`WEB_SERVER_PLAN.md`](WEB_SERVER_PLAN.md) mục W1, W4).
+
+Bản này gồm cả V_16.13 đến V_16.18 (giữ bản 200, làm trên hai máy, nhận diện API, thanh trên và cây mới, Đối chiếu, trang Dự án, trang Server, chọn cột khi
+xuất), xem các mục bên dưới.
+
+![Bảng Excel trên trình duyệt](images/v16_19_bang_excel.png)
+
+**Bảng Excel trên trình duyệt**
+
+- Ở trang Xuất file hoặc màn duyệt, bấm **Mở trên web**. Trang này và màn duyệt trong Burp là một bản nháp: sửa bên nào bên kia thấy ngay, tắt trình duyệt không mất gì.
+- Cột: kéo đổi chỗ, kéo giãn, bấm đúp mép cho vừa chữ, ẩn, hiện, chèn, đổi tên, cố định. Dòng: kéo đổi chỗ, chèn, bỏ khỏi file.
+- Ô: gõ thẳng, in đậm, bốn màu, xuống dòng, về chữ gốc. Chép và dán nhiều ô qua lại với Excel thật.
+- Xếp A đến Z, lọc theo giá trị, tìm trong sheet, thu phóng, nền tối. Lọc chỉ để xem, dòng bị lọc vẫn có trong file.
+- Mọi bước hoàn tác và làm lại được. Phím tắt như Excel. Dữ liệu của dự án không đổi.
+- Thấy gì trên trang thì file ra đúng như vậy, kể cả màu, chữ đậm và cột cố định. Xuất xong có nút mở file và tải về.
+- Đo với 3.000 dòng, 6 tài khoản: mở trang 1 giây, tìm và xếp dưới 0,02 giây, cuộn mượt.
+
+**Sửa ảnh trước khi gửi khách**
+
+![Sửa ảnh](images/v16_19_sua_anh.png)
+
+- Bấm vào ảnh trong bảng, chọn **Sửa ảnh**: cắt, khoanh, mũi tên, ghi chữ, **che**. Làm được bằng chuột, bút, cảm ứng hoặc chỉ bàn phím.
+- Phần che là màu đặc vẽ hẳn vào ảnh mới, không gỡ ra được. Ảnh gửi khách không còn thông tin ẩn (nơi chụp, máy chụp, ghi chú trong file ảnh).
+- Sửa một lần, mọi file gửi khách có câu đó đều dùng ảnh đã sửa. File nội bộ và dự án vẫn giữ ảnh gốc. Phần sửa đi theo khi chép sang máy khác.
+- Ảnh không mở được hoặc đã đổi từ lúc sửa thì không vào file gửi khách, và JCrawl nói rõ ảnh nào.
+
+**An toàn**
+
+- Trang chỉ mở được từ máy này, có mã riêng, không tải gì từ mạng. Token của server, mật khẩu và header của vai trò không bao giờ lên trang.
+- File gửi khách còn token, cookie, email thì trang cũng chưa cho xuất, có nút tới từng ô và che hết.
+
+**Sửa**
+
+- File gửi khách không còn liên kết tới thư mục ảnh trên máy bạn: khách không mở được, mà lại lộ đường dẫn.
+- Khi mọi câu hỏi đã gửi, màn duyệt nói "Không còn câu nào chưa gửi" thay vì "Sheet này chưa có dòng nào".
+- Cột "Ngày test" rộng thêm để thấy đủ giờ, phút, giây.
+
 ## Điểm mới V_16.18_beta
 
 Mọi file Excel xuất ra đều được chọn cột, sửa nhanh và xem đúng như trong file **trước khi xuất** ([`V16_13_PLAN.md`](V16_13_PLAN.md) mục A, B, Q).

@@ -1,6 +1,6 @@
 # Kế hoạch: bản web mở rộng và chỉnh phần Server
 
-**Trạng thái: đang làm.** Phần Server (mục 5) đã xong trong V_16.17; bản web mở rộng (mục 3, 4) làm ở V_16.19 và V_16.21. Đi cùng [V16_13_PLAN.md](V16_13_PLAN.md) và
+**Trạng thái: đang làm.** Phần Server (mục 5) đã xong trong V_16.17, bảng Excel trên web (W1) và sửa ảnh (W4) trong V_16.19; W2, W3 và S18 làm ở V_16.21. Đi cùng [V16_13_PLAN.md](V16_13_PLAN.md) và
 [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md). Mọi dữ liệu trong hình và bản chạy thử đều là dữ liệu giả.
 
 Bản chạy thử bảng Excel trên web: mở `docs/mockups/giao_dien/web/excel.html` bằng trình duyệt, bấm kéo sửa được ngay.
@@ -67,7 +67,10 @@ thật: kéo cột xong bảng nhảy xuống cuối; đã sửa và có bước
 | Cuộn nhanh | 95% khung hình trong 19 ms (mắt thấy mượt) |
 
 Mượt là nhờ chỉ vẽ các hàng đang thấy (189 ô thay vì hơn 20.000). Trang cũng chạy được dưới đúng luật bảo mật hiện có của WCrawl, 0 vi phạm.
-**Chưa thử**: Firefox, Safari, bản nối với extension thật.
+**Chưa thử**: Firefox, Safari.
+
+Bản nối với extension (V_16.19) có hai bài bấm thử chạy cùng test: `src/test/js/bang_excel.js` (108 bước) và `src/test/js/anh_gui_khach.js` (51 bước). Đo với 3.000 dòng, 6 tài khoản:
+mở trang tới lúc thấy bảng 1 giây (tải về 1,3 MB trong máy), tìm và xếp dưới 20 ms, cuộn 95% khung hình trong 18 ms, hoàn tác một lần xếp cả bảng 0,2 giây.
 
 ### 3.4. Cách làm
 
@@ -210,7 +213,8 @@ Thêm một bản so với kế hoạch cũ, để bảng Excel trên web có b�
 - `V1619WebSafetyTest`: token, mật khẩu, header vai trò không có trong bất kỳ trả lời nào của web; chỉ tải được file vừa xuất.
 - `V1619ImageRedactTest`: điểm ảnh ở vùng che là màu đặc, không còn dữ liệu cũ, không còn thông tin ẩn.
 - `V1621RoleDiffTest`: thứ tự trường khác nhau không tính là khác; không gửi request.
-- Bài bấm thử `thu.js` chuyển thành test chạy với extension có dữ liệu giả.
+- `V1619WebBrowserTest`: bấm thử trang thật trong trình duyệt với extension có dữ liệu giả (bỏ qua khi máy không có trình duyệt).
+- `V1619PictureDeskTest`, `V1619CarryPicturesTest`: ảnh đã sửa dùng cho mọi file gửi khách, và theo cùng khi chép sang máy khác.
 
 ## 8. Rủi ro
 

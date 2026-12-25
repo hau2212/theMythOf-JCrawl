@@ -180,6 +180,9 @@ public class V1613KeepOkTest {
         Engine e = engine(site, null);
         ApiGroup g = capture(e, "POST", "/api/login", resp(302, "{}"));
         site.answer = r -> resp(200, "<form>sai mat khau</form>");
+        for (long at = System.currentTimeMillis(); System.currentTimeMillis() <= at;) {
+            Thread.onSpinWait();                                 // which of the two came first is told by the clock
+        }
         e.forceRawReplay(g, List.of(g.origResult()));
         waitSends(e);
         assertEquals(302, g.origStatus(), "302 is what the login really answered");
