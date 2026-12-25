@@ -271,7 +271,7 @@ final class Carry {
     Clones.Waiting waiting(boolean all) {
         return engine().whileStill(() -> {
             java.util.TreeSet<Integer> apis = new java.util.TreeSet<>();
-            boolean tree = false;
+            boolean tree = false, files = false;
             int added = 0;
             int deleted = 0;
             int branches = 0;
@@ -281,11 +281,12 @@ final class Carry {
                 int base = n++ * 1_000_000;                  // numbers of two workspaces may be the same
                 w.apis().forEach(g -> apis.add(base + g));
                 tree |= w.tree();
+                files |= w.files();
                 added += w.added();
                 deleted += w.deleted();
                 branches += w.branches();
             }
-            return new Clones.Waiting(apis, tree, added, deleted, branches);
+            return new Clones.Waiting(apis, tree, files, added, deleted, branches);
         });
     }
 

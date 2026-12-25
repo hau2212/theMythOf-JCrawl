@@ -22,6 +22,7 @@ import themythofcrawl.app.GroupCodec;
 import themythofcrawl.app.LineUp;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
+import themythofcrawl.export.CarriedDesigns;
 import themythofcrawl.project.CarriedLooks;
 import themythofcrawl.project.CarriedNumbers;
 import themythofcrawl.project.Numbers;
@@ -48,7 +49,7 @@ public final class Clones {
     private static final String EXCEL = "excel-chuan";
     private static final long MAX_EXTRA = 200L << 20;
     /** V_16.16: beside {@code goc-N}: the numbers (STT) at that time. In a return: those the child had when it was last the same as its parent. */
-    private static final String NUMBERS = "stt-", LOOKS = "anh-";
+    private static final String NUMBERS = "stt-", LOOKS = "anh-", DESIGNS = "mau-";
 
     /** One return that was merged into the parent. */
     public record Merged(String pack, int no, long at, int added, int updated) {
@@ -233,17 +234,18 @@ public final class Clones {
      *
      * @param apis    every API that is new, changed or deleted
      * @param tree    also the tree itself: branches, colours, groups, rules
+     * @param files   V_16.20: designs of files, sets of files
      * @param branches new branches
      */
-    public record Waiting(TreeSet<Integer> apis, boolean tree, int added, int deleted, int branches) {
-        public static final Waiting NONE = new Waiting(new TreeSet<>(), false, 0, 0, 0);
+    public record Waiting(TreeSet<Integer> apis, boolean tree, boolean files, int added, int deleted, int branches) {
+        public static final Waiting NONE = new Waiting(new TreeSet<>(), false, false, 0, 0, 0);
 
         public int changed() {
             return apis.size() - added - deleted;
         }
 
         public boolean nothing() {
-            return apis.isEmpty() && !tree;
+            return apis.isEmpty() && !tree && !files;
         }
     }
 
@@ -275,7 +277,8 @@ public final class Clones {
         boolean tree = !States.same(was.state(), now.state())
                 || CarriedNumbers.changed(CarriedNumbers.of(ProjectStore.projectDirOf(child), null), numbers(child, since))
                 || CarriedLooks.changed(ProjectStore.projectDirOf(child), child.resolve(PARENT).resolve(LOOKS + since + ".json"));
-        return new Waiting(apis, tree, added, deleted, branches.size());
+        boolean files = CarriedDesigns.changed(ProjectStore.projectDirOf(child), child.resolve(PARENT).resolve(DESIGNS + since + ".json"));
+        return new Waiting(apis, tree, files, added, deleted, branches.size());
     }
 
     private static TreeSet<Integer> changed(Snapshot was, Snapshot now) {
@@ -484,6 +487,7 @@ public final class Clones {
             ProjectStore.write(ws.resolve(PARENT).resolve("goc-" + no + ".json.gz"), nows.get(i).bytes());
             ProjectStore.write(ws.resolve(PARENT).resolve(NUMBERS + no + ".json"), CarriedNumbers.bytes(stt));
             ProjectStore.write(ws.resolve(PARENT).resolve(LOOKS + no + ".json"), CarriedLooks.with(null, ProjectStore.projectDirOf(ws)));
+            ProjectStore.write(ws.resolve(PARENT).resolve(DESIGNS + no + ".json"), CarriedDesigns.with(null, ProjectStore.projectDirOf(ws)));
             List<Return> l = new ArrayList<>(p.returns());
             l.add(new Return(no, System.currentTimeMillis(), sent.get(i).size()));
             ProjectStore.write(ws.resolve(PARENT_FILE), json(new Parent(p.cloneId(), p.workspaceId(), p.name(), p.project(), p.machine(), p.at(), l)
@@ -534,6 +538,11 @@ public final class Clones {
         byte[] looks = CarriedLooks.of(project, asked);
         if (looks != null) {                                 // a JCrawl before V_16.19 does not open a file with this in it
             out.add(CarriedLooks.FILE, looks);
+        }
+        byte[] designs = CarriedDesigns.of(project);
+        if (designs != null) {                               // nor one before V_16.20 with this
+            out.add(CarriedDesigns.FILE, designs);
+            CarriedDesigns.went(project, designs);
         }
         if (o.images()) {
             for (String id : asked.stream().map(ProjectStore::safe).distinct().toList()) {
@@ -634,6 +643,8 @@ public final class Clones {
             ProjectStore.write(from.resolve(PARENT).resolve(NUMBERS + "0.json"), CarriedNumbers.bytes(stt));
             Path looks = pack.dir().resolve(CarriedLooks.FILE);
             ProjectStore.write(from.resolve(PARENT).resolve(LOOKS + "0.json"), CarriedLooks.with(Files.isRegularFile(looks) ? Files.readAllBytes(looks) : null, proj));
+            Path designs = pack.dir().resolve(CarriedDesigns.FILE);
+            ProjectStore.write(from.resolve(PARENT).resolve(DESIGNS + "0.json"), CarriedDesigns.with(Files.isRegularFile(designs) ? Files.readAllBytes(designs) : null, proj));
         }
         if (pack.kind() != Pack.Kind.RETURN) {
             CarriedNumbers.put(proj, clone ? CarriedNumbers.Way.FROM_PARENT : CarriedNumbers.Way.OTHER, pack.machine(), stt, Map.of());
@@ -673,6 +684,10 @@ public final class Clones {
         if (Files.isRegularFile(looks)) {
             CarriedLooks.put(project, Files.readAllBytes(looks));
         }
+        Path designs = pack.dir().resolve(CarriedDesigns.FILE);
+        if (Files.isRegularFile(designs)) {
+            CarriedDesigns.put(project, Files.readAllBytes(designs), pack.kind() != Pack.Kind.WORKSPACE);
+        }
     }
 
     /** V_16.19: what is covered in the pictures of another project on this computer. */
@@ -688,6 +703,10 @@ public final class Clones {
             byte[] l = CarriedLooks.of(a, null);
             if (l != null) {
                 CarriedLooks.put(b, l);
+            }
+            byte[] designs = CarriedDesigns.of(a);
+            if (designs != null) {
+                CarriedDesigns.put(b, designs, false);
             }
         }
     }

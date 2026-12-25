@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import javax.swing.JMenuItem;
+
 import themythofcrawl.export.ExportDraft;
 import themythofcrawl.export.ExportEdits;
 import themythofcrawl.export.ExportOut;
@@ -17,11 +19,14 @@ import themythofcrawl.export.ExportSet;
 import themythofcrawl.export.ExportStore;
 import themythofcrawl.export.ExportStore.Kept;
 import themythofcrawl.export.Given;
+import themythofcrawl.export.SharedDesigns;
 import themythofcrawl.project.ProjectConfig;
 import themythofcrawl.project.ProjectData;
 import themythofcrawl.project.ProjectStore;
 import themythofcrawl.project.ProjectSync;
+import themythofcrawl.project.RowEdits;
 import themythofcrawl.project.SheetDef;
+import themythofcrawl.project.SyncRecord;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -58,8 +63,8 @@ final class ExportFiles {
         }
     }
 
-    /** What was read of the project: its designs, its sets of files. */
-    private record All(List<Kept> kept, List<ExportSet> sets) {
+    /** What was read of the project: its designs, its sets of files, what the team uses. */
+    private record All(List<Kept> kept, List<ExportSet> sets, SharedDesigns shared) {
     }
 
     private final MainPanel ui;
@@ -67,6 +72,7 @@ final class ExportFiles {
     private ProjectStore project;
     private List<Kept> kept = List.of();
     private List<ExportSet> sets = List.of();
+    private SharedDesigns shared = SharedDesigns.NONE;
     private final Map<String, Write> waiting = new LinkedHashMap<>();
     private final List<Runnable> listeners = new ArrayList<>();
     private boolean writing;
@@ -107,9 +113,10 @@ final class ExportFiles {
         ProjectStore now = ui.project.ready() ? ui.project.store() : null;
         if (now != project) {
             project = now;
-            store = now == null ? null : new ExportStore(now.dir());
+            store = now == null ? null : ExportStore.of(now);
             kept = List.of();
             sets = List.of();
+            shared = SharedDesigns.NONE;
             tell();
         }
         if (now == null) {
@@ -118,12 +125,18 @@ final class ExportFiles {
         }
         ExportStore from = store;
         ProjectConfig cfg = now.config();
+        readAt = now.revision();
         ui.background("export-designs", () -> all(from, cfg), l -> {
             if (from != store) {
                 return;
             }
             if (waiting.isEmpty() && !writing) {                                   // else what is on its way is newer
                 take(l);
+            }
+            themythofcrawl.export.CarriedDesigns.Came came = from.came();
+            if (came.taken() + came.both() > 0) {
+                ui.flash((came.taken() > 0 ? "Đã nhận " + came.taken() + " mẫu xuất file từ máy kia" : "")
+                        + (came.both() > 0 ? (came.taken() > 0 ? ". " : "") + came.both() + " mẫu hai máy cùng sửa, bản của máy kia để riêng" : ""));
             }
             String no = from.broken();
             if (!no.isEmpty() && !no.equals(told)) {
@@ -134,16 +147,27 @@ final class ExportFiles {
         });
     }
 
+    private long readAt = -1;
+
+    /** V_16.20: something came from the team; it may be a design. */
+    void again() {
+        if (here() && readAt != project.revision()) {
+            read(() -> { });
+        }
+    }
+
     private void take(All l) {
-        if (!l.equals(new All(kept, sets))) {
+        if (!l.equals(new All(kept, sets, shared))) {
             kept = l.kept;
             sets = l.sets;
+            shared = l.shared;
             tell();
         }
     }
 
     private static All all(ExportStore s, ProjectConfig cfg) {
-        return new All(s.all(cfg), s.sets());
+        List<Kept> l = s.all(cfg);
+        return new All(l, s.sets(), s.shared());
     }
 
     /**
@@ -258,6 +282,174 @@ final class ExportFiles {
         return k == null ? new ExportDraft.State(ExportStore.usual(id, config(ui)), ExportEdits.NONE) : new ExportDraft.State(k.spec(), k.edits());
     }
 
+    // ------------------------------------------------------------------ V_16.20: the designs of the team
+    /** What the team uses, as it was read last. */
+    SharedDesigns shared() {
+        return shared;
+    }
+
+    /** It is in the list because of the user or of the team, not because it comes with JCrawl. */
+    boolean more(Kept k) {
+        return k.own() || shared.now(k.spec().id()) != null && ExportStore.usual(k.spec().id(), config(ui)) == null;
+    }
+
+    /** Whose it is, in a few words. */
+    String whose(Kept k) {
+        SharedDesigns.Version v = shared.now(k.spec().id());
+        return v == null ? k.own() ? "mẫu của bạn" : "có sẵn" : ExportStore.mine(k) ? "của nhóm, bạn đã sửa" : "của nhóm";
+    }
+
+    /** The team uses another one by now, or the project has other sheets and columns: the user is asked, nothing is taken away. */
+    boolean behind(Kept k) {
+        return here() && ExportStore.behind(k, shared);
+    }
+
+    /** As it is without anything of the user: what the team uses, else what comes with JCrawl. */
+    ExportDraft.State begins(ExportSpec s) {
+        SharedDesigns.Version v = shared.now(s.id());
+        return v != null ? new ExportDraft.State(v.spec(), v.edits()) : new ExportDraft.State(usual(s), ExportEdits.NONE);
+    }
+
+    /** Why the user cannot set what the team uses, "" = it is possible. */
+    private String cannotShare() {
+        ProjectSync y = ui.project.sync();
+        return y == null || !y.hubOn() ? "Dự án chưa bật làm chung" : !ui.project.canManage() ? "Chỉ PIC và PIC phụ" : "";
+    }
+
+    private void write(List<SyncRecord> l, String what, Runnable after) {
+        if (l.isEmpty()) {
+            ui.flash("Nhóm đang dùng đúng bản này rồi");
+            return;
+        }
+        ProjectStore of = project;
+        RowEdits.Step step = ui.project.edit(l, what);
+        read(after);
+        ui.toastPane.showUndoToast(what, "Hoàn tác", () -> {
+            if (ui.project.ready() && ui.project.store() == of) {
+                int left = ui.project.undo(step);
+                read(() -> { });
+                ui.flash(left == 0 ? "Đã hoàn tác" : "Người khác đã đổi mẫu này sau đó, giữ bản của họ");
+            }
+        });
+    }
+
+    /** Everybody uses this one from now on. */
+    void share(ExportDraft d, Asks ask) {
+        ExportSpec s = d.spec();
+        ExportEdits e = SharedDesigns.own(s, d.edits());
+        int n = e.count();
+        boolean secret = n > 0 && SharedDesigns.secret(e);
+        String body = "Ai chưa sửa mẫu này thì lần sau mở ra là bản của bạn. Ai đã sửa thì giữ bản của mình và được báo là nhóm có bản mới.";
+        if (n > 0) {
+            body += secret ? " " + n + " chỗ bạn sửa tay không đi theo, vì có ô giống token hoặc mật khẩu." : " Mẫu này có " + n + " chỗ sửa tay (ô, dòng bỏ, dòng thêm).";
+        }
+        int a = n > 0 && !secret ? ask.ask("Cho cả nhóm dùng mẫu " + s.name() + "?", body, "Chỉ sheet và cột", "Kèm " + n + " chỗ sửa tay", "Hủy")
+                : ask.ask("Cho cả nhóm dùng mẫu " + s.name() + "?", body, "Cho cả nhóm dùng", "Hủy");
+        if (a < 0 || a > (n > 0 && !secret ? 1 : 0)) {
+            return;
+        }
+        ExportEdits with = a == 1 ? e : ExportEdits.NONE;
+        String no = SharedDesigns.why(s, with);
+        if (!no.isEmpty()) {
+            ui.error(no + ", không dùng chung được. Chọn chỉ sheet và cột.");
+            return;
+        }
+        write(shared.share(s, with, ui.project.me(), System.currentTimeMillis()), "Cả nhóm dùng mẫu " + s.name(), () -> {
+            keep(d.state(), false);
+            d.kept();
+        });
+    }
+
+    /** Nobody gets it any more. */
+    void stopSharing(ExportDraft d, Asks ask) {
+        ExportSpec s = d.spec();
+        boolean comes = ExportStore.usual(s.id(), config(ui)) != null;
+        if (ask.ask("Thôi dùng chung mẫu " + s.name() + "?", comes ? "Người khác mà chưa sửa mẫu này thì về như có sẵn, ai đã sửa thì giữ bản của mình. Trên máy bạn vẫn như đang có."
+                : "Mẫu này không còn ở máy những người chưa sửa nó. Trên máy bạn vẫn còn, thành mẫu của bạn.", "Thôi dùng chung", "Hủy") != 0) {
+            return;
+        }
+        ExportStore to = store;
+        ProjectConfig cfg = project.config();
+        List<SyncRecord> l = shared.stop(s.id(), ui.project.me(), System.currentTimeMillis());
+        ui.background("export-keep", () -> {
+            to.mine(s.id(), cfg);
+            return null;
+        }, x -> {
+            if (to == store) {
+                write(l, "Thôi dùng chung mẫu " + s.name(), () -> { });
+            }
+        });
+    }
+
+    /** One of before is used again by everybody. */
+    private void back(ExportDraft d, SharedDesigns.Version v, Asks ask) {
+        String by = v.by().isBlank() ? "" : " của " + v.by();
+        if (ask.ask("Dùng lại bản " + OverviewPage.when(v.at()).toLowerCase(java.util.Locale.ROOT) + by + " cho cả nhóm?",
+                "Bản đang dùng không mất, nó xuống mục Bản trước của nhóm.", "Dùng lại cho cả nhóm", "Hủy") != 0) {
+            return;
+        }
+        if (v.spec().id().equals(ExportSpec.TEAM)) {
+            project(v.spec(), "Lấy lại sheet và cột trước đây của báo cáo dự án");
+            d.open(new ExportDraft.State(ExportSpec.team(config(ui)), d.edits()));
+            keep(d.state(), false);
+            return;
+        }
+        write(shared.share(v.spec(), v.edits(), ui.project.me(), System.currentTimeMillis()), "Cả nhóm dùng lại bản trước của mẫu " + v.spec().name(), () -> { });
+    }
+
+    /** The sheets and columns become those of the project; PIC and PIC phụ keep what it was before for the team. */
+    private void project(ExportSpec s, String what) {
+        ProjectConfig cfg = config(ui);
+        ExportSpec was = ExportSpec.team(cfg);
+        s.into(cfg);
+        if (ui.project.canManage()) {
+            ProjectStore to = ui.project.store();
+            to.putAll(SharedDesigns.of(to.records().values()).project(was, ExportSpec.team(cfg), ui.project.me(), System.currentTimeMillis()), ui.project.me(), what);
+        }
+        ui.project.saveConfig(what);
+        ui.project.edited();
+        read(() -> { });
+    }
+
+    /** The lines of the menu that are about the team. */
+    private void team(ClusterMenu m, ExportDraft d, Asks ask) {
+        ExportSpec s = d.spec();
+        String id = s.id(), no = cannotShare();
+        if (id.equals(ExportSpec.LISTED)) {
+            return;                                                  // it is the table of the page as this user has it
+        }
+        SharedDesigns.Version v = shared.now(id);
+        List<SharedDesigns.Version> before = id.equals(ExportSpec.TEAM) ? shared.project(ExportSpec.team(config(ui))) : shared.before(id);
+        m.cluster(Theme.Cluster.PUSH);
+        if (v != null) {
+            m.note("Nhóm dùng bản " + (v.by().isBlank() ? "" : "của " + v.by() + ", ") + OverviewPage.when(v.at()).toLowerCase(java.util.Locale.ROOT));
+        }
+        if (!id.equals(ExportSpec.TEAM)) {
+            boolean same = v != null && v.spec().equals(s) && (v.edits().equals(d.edits()) || v.edits().none() && d.edits().none());
+            if (!no.isEmpty() || same) {
+                m.off("Cho cả nhóm dùng mẫu này...", Icons::users, same ? "đang dùng" : no);
+            } else {
+                m.item("Cho cả nhóm dùng mẫu này...", Icons::users, () -> share(d, ask));
+            }
+        }
+        if (!before.isEmpty()) {
+            ClusterMenu b = m.sub("Bản trước của nhóm", Icons::clock);
+            for (SharedDesigns.Version x : before) {
+                JMenuItem i = b.item(OverviewPage.when(x.at()) + (x.by().isBlank() ? "" : ", " + x.by()), Icons::undo, no.isEmpty() ? says(x) : no, () -> back(d, x, ask));
+                i.setEnabled(no.isEmpty());
+            }
+        }
+        if (v != null && no.isEmpty()) {
+            m.item("Thôi dùng chung mẫu này...", Icons::stop, () -> stopSharing(d, ask));
+        }
+    }
+
+    /** "6 sheet, English, 3 chỗ sửa tay" */
+    private static String says(SharedDesigns.Version v) {
+        int n = v.edits().count();
+        return v.spec().sheets().stream().filter(ExportSpec.Sheet::on).count() + " sheet, " + (v.spec().lang().equals("en") ? "English" : "tiếng Việt") + (n == 0 ? "" : ", " + n + " chỗ sửa tay");
+    }
+
     // ------------------------------------------------------------------ what can be done with a design
     /** The way it is without anything of the user: as it comes, for a design of the user's own as it was kept. */
     ExportSpec usual(ExportSpec s) {
@@ -348,9 +540,7 @@ final class ExportFiles {
         if (ask.ask("Dùng sheet và cột này cho cả dự án?", who + " Cột bạn tự thêm, dòng đã bỏ và ô đã sửa không đi theo.", "Dùng cho dự án", "Hủy") != 0) {
             return false;
         }
-        d.spec().into(config(ui));
-        ui.project.saveConfig("Sheet và cột của báo cáo dự án");
-        ui.project.edited();
+        project(d.spec(), "Sheet và cột của báo cáo dự án");
         keep(d.state(), false);
         d.kept();
         ui.flash("Báo cáo dự án và file tổng theo sheet và cột này");
@@ -369,7 +559,8 @@ final class ExportFiles {
         if (s.reader() == ExportSpec.Reader.TEAM && !ExportOut.asksOnly(s)) {
             m.item("Dùng sheet và cột này cho cả dự án...", Icons::check, () -> forProject(d, ask));
         }
-        if (k != null && k.own()) {
+        team(m, d, ask);
+        if (k != null && k.own() && shared.now(s.id()) == null) {
             m.cluster(Theme.Cluster.DANGER);
             m.item("Xóa mẫu này...", Icons::trash, () -> remove(d, ask));
         }

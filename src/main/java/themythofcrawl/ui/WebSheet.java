@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -24,6 +25,7 @@ import themythofcrawl.export.ExportEdits;
 import themythofcrawl.export.ExportRunner;
 import themythofcrawl.export.ExportSpec;
 import themythofcrawl.export.ExportStore;
+import themythofcrawl.export.SharedDesigns;
 import themythofcrawl.export.Labels;
 import themythofcrawl.export.SheetCells;
 import themythofcrawl.model.QaItem;
@@ -235,6 +237,8 @@ final class WebSheet {
     private final Deque<Rev> revs = new ArrayDeque<>();
     private long rev;
     private boolean taking, newer, sealed, covering;
+    /** What the team used when this was looked at last. */
+    private SharedDesigns.Version team;
     /** How often the project was asked for its rows, and the last one that has come. */
     private int reads, read;
     private String wrong = "", over = "";
@@ -263,6 +267,7 @@ final class WebSheet {
         note();
         draft.onChange(drafted);
         desk.onChange(publish);
+        team = files.shared().now(draft.spec().id());
         files.onChange(follows);
         keep();
         desk.showFirst();
@@ -364,15 +369,22 @@ final class WebSheet {
         ExportStore.Kept k = files.get(draft.spec().id());
         if (k == null) {
             if (!files.kept().isEmpty()) {
-                close("Mẫu này đã bị xóa trong Burp.");
+                close("Mẫu này không còn trong dự án.");
             }
             return;
         }
         ExportDraft.State s = new ExportDraft.State(k.spec(), k.edits());
+        SharedDesigns.Version v = files.shared().now(draft.spec().id());
+        boolean others = !Objects.equals(v, team);
+        team = v;
         if (!s.equals(draft.state())) {
             taking = true;
             try {
-                draft.set(s);
+                if (others) {
+                    draft.onto(s);
+                } else {
+                    draft.set(s);
+                }
                 draft.kept();
             } finally {
                 taking = false;
@@ -737,7 +749,7 @@ final class WebSheet {
             case "allow" -> draft.edit(e -> e.allow(words(b, "marks"), true));
             case "stale" -> stale(b);
             case "note" -> ReviewPane.strips(ui, files, desk, s, () -> { }).stream().filter(n -> n.text().equals(Json.str(b, "text", "")) && n.run() != null).findFirst().ifPresent(n -> n.run().run());
-            case "reset" -> draft.set(new ExportDraft.State(files.usual(draft.spec()), ExportEdits.NONE));
+            case "reset" -> draft.set(files.begins(draft.spec()));
             case "reread" -> {
                 List<String> l = chosen ? only : ui.exportPage.about(design);
                 if (l == null) {

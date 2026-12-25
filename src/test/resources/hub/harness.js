@@ -51,7 +51,7 @@ Range.prototype.getValues = function () {
     const o = [];
     for (let x = 0; x < this.nc; x++) {
       const v = row[this.c - 1 + x];
-      o.push(v === undefined || v === null ? '' : v);
+      o.push(v === undefined || v === null ? '' : typeof v === 'string' && v.startsWith('=') ? '#ERROR!' : v);      // as Google does: it is worked out
     }
     out.push(o);
   }
@@ -70,6 +70,11 @@ Range.prototype.setValues = function (vals) {
     for (let x = 0; x < this.nc; x++) {
       let v = vals[y][x];
       if (typeof v === 'string' && v.length > 50000) throw new Error('Your input contains more than the maximum of 50000 characters in a single cell.');
+      if (typeof v === 'string') {
+        // as Google does: a leading ' only says "text", half a sign is lost, what looks like a number is one
+        if (/^\s*\d+([.,]\d+)?\s*$/.test(v)) v = Number(v.replace(',', '.'));
+        else v = (v.startsWith("'") ? v.slice(1) : v).toWellFormed();
+      }
       row[this.c - 1 + x] = v;
     }
   }
@@ -120,9 +125,10 @@ vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), ctx, {filename: 'JCrawlSheetHub.gs'});
 
 const server = http.createServer((req, res) => {
-  let body = '';
-  req.on('data', d => { body += d; });
+  const parts = [];
+  req.on('data', d => { parts.push(d); });
   req.on('end', () => {
+    const body = Buffer.concat(parts).toString('utf8');
     let out;
     try {
       if (req.method === 'GET' && req.url.startsWith('/__sheet')) {

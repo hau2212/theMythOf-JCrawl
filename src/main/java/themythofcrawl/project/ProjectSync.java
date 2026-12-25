@@ -1015,7 +1015,8 @@ public final class ProjectSync implements AutoCloseable {
                 }
                 if (!(val instanceof Number) && !(val instanceof Boolean)) {
                     String s = String.valueOf(val);
-                    val = s.length() > 49000 ? s.substring(0, 49000) : s;
+                    s = s.length() > 49000 ? s.substring(0, 49000) : s;
+                    val = val instanceof String && !(v instanceof Xlsx.Formula) && !(v instanceof Xlsx.StyledCell x && x.value() instanceof Xlsx.Formula) ? asText(s) : s;
                 }
                 vr.add(val);
                 tr.add(tone);
@@ -1036,6 +1037,13 @@ public final class ProjectSync implements AutoCloseable {
         m.put("editable", ed);
         return m;
     }
+
+    /** What somebody wrote stays what they wrote: the sheet would work out "=..." and turn "1/2" into a day. */
+    static String asText(String s) {
+        return !s.isEmpty() && "=+-@'".indexOf(s.charAt(0)) >= 0 || LIKE_A_NUMBER.matcher(s).matches() ? "'" + s : s;
+    }
+
+    private static final java.util.regex.Pattern LIKE_A_NUMBER = java.util.regex.Pattern.compile("\\s*\\d[\\d\\s.,:/%-]*");
 
     static String toneCode(Xlsx.CellTone t) {
         if (t == null) {

@@ -24,7 +24,7 @@ public final class Lately {
 
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     /** Said by {@link TeamLog} already, or by the questions. */
-    private static final Set<String> TOLD = Set.of(SyncRecord.ACCT, SyncRecord.RENAME, SyncRecord.PATTERN, SyncRecord.APIMARK, SyncRecord.QANS, SyncRecord.QA,
+    private static final Set<String> TOLD = Set.of(SyncRecord.ACCT, SyncRecord.RENAME, SyncRecord.PATTERN, SyncRecord.APIMARK, SyncRecord.QANS, SyncRecord.QA, SyncRecord.DESIGN,
             SyncRecord.PRESENCE, SyncRecord.ROW, SyncRecord.CELL, SyncRecord.API, SyncRecord.CONFLICT);
     /** The same thing done many times in a row is one line. */
     private static final long TOGETHER_MS = 15L * 60_000;

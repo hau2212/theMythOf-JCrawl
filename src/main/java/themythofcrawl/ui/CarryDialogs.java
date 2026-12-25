@@ -433,6 +433,7 @@ final class CarryDialogs {
             counts.add(DialogFrame.count(t -> Icons.refresh(t.info.text()), "API đã đổi", "" + w.changed()));
             counts.add(DialogFrame.count(t -> Icons.trash(t.danger.text()), "API đã xóa", "" + w.deleted()));
             counts.add(DialogFrame.count(Icons::folder, "Nhánh mới trên cây", "" + w.branches()));
+            counts.add(DialogFrame.count(t -> Icons.save(t.info.text()), "Mẫu xuất file", w.files() ? "có thay đổi" : "không đổi"));
             counts.add(DialogFrame.count(t -> Icons.lock(t.muted, 14), "Token đăng nhập, token server", "không kèm"));
             go.setEnabled(!w.nothing());
             if (w.nothing()) {
@@ -490,7 +491,7 @@ final class CarryDialogs {
     }
 
     static String left(Clones.Waiting w) {
-        return w.apis().isEmpty() ? "thay đổi trên cây" : w.apis().size() + " API";
+        return !w.apis().isEmpty() ? w.apis().size() + " API" : w.tree() ? "thay đổi trên cây" : "mẫu xuất file";
     }
 
     // ------------------------------------------------------------------ 2 and 4. one door for every file

@@ -94,6 +94,27 @@ public final class ExportDraft {
         tell();
     }
 
+    /** Somebody else changed what this is made on: the user's own steps stay, on top of it, and theirs is none that could be taken back here. */
+    public void onto(State s) {
+        State was = now;
+        UnaryOperator<State> f = t -> new State(t.spec.equals(was.spec) ? s.spec : t.spec, t.edits.equals(was.edits) ? s.edits : t.edits);
+        start = f.apply(start);
+        now = s;
+        for (Deque<State> d : List.of(undo, redo)) {
+            List<State> l = new ArrayList<>(d);
+            d.clear();
+            State next = s;
+            for (State t : l) {
+                State n = f.apply(t);
+                if (!n.equals(next)) {
+                    d.addLast(n);
+                    next = n;
+                }
+            }
+        }
+        tell();
+    }
+
     /** Something here is not kept yet. */
     public boolean changed() {
         return !now.equals(start);

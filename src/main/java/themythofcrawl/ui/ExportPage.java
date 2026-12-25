@@ -33,7 +33,6 @@ import javax.swing.ListSelectionModel;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.export.ExportDraft;
-import themythofcrawl.export.ExportEdits;
 import themythofcrawl.export.ExportOut;
 import themythofcrawl.export.ExportSet;
 import themythofcrawl.export.ExportSpec;
@@ -193,6 +192,7 @@ final class ExportPage {
                 review.changed();
             }
             ui.web.sheets.changed();
+            designs.again();
             if (panel.isShowing()) {
                 form.read(false);
                 if (picked() != null && (picked().id().equals("total") || picked().group().equals(SETS))) {
@@ -232,8 +232,8 @@ final class ExportPage {
             kinds.stream().filter(k -> k.group().equals(g)).forEach(l::add);
             for (ExportStore.Kept k : designs.kept()) {
                 ExportSpec s = k.spec();
-                if (k.own() && g.equals(s.client() ? CLIENT : TEAM)) {
-                    l.add(own(s));
+                if (g.equals(s.client() ? CLIENT : TEAM) && designs.more(k)) {
+                    l.add(own(k));
                 }
             }
         }
@@ -259,9 +259,11 @@ final class ExportPage {
         }
     }
 
-    private Kind own(ExportSpec s) {
+    private Kind own(ExportStore.Kept k0) {
+        ExportSpec s = k0.spec();
+        String whose = designs.whose(k0);
         Kind from = kinds.stream().filter(k -> k.design().equals(ExportFiles.nearest(s))).findFirst().orElseThrow();
-        return new Kind(s.id(), s.id(), s.client() ? CLIENT : TEAM, s.name(), "Mẫu của bạn, " + from.name().toLowerCase(Locale.ROOT), from.what(), from.holds(), from.now(), from.no(), from.button(), from.run(), null, null);
+        return new Kind(s.id(), s.id(), s.client() ? CLIENT : TEAM, s.name(), (whose.startsWith("của") ? "Mẫu " + whose.replace(", bạn đã sửa", "") : "Mẫu của bạn") + ", " + from.name().toLowerCase(Locale.ROOT), from.what(), from.holds(), from.now(), from.no(), from.button(), from.run(), null, null);
     }
 
     private void fillKinds() {
@@ -566,7 +568,7 @@ final class ExportPage {
         quick.setText(writing ? "Đang xuất" : "Xuất nhanh như lần trước");
     }
 
-    private javax.swing.JPopupMenu designMenu() {
+    javax.swing.JPopupMenu designMenu() {
         ClusterMenu m = ClusterMenu.popup();
         if (designs.here() && set() != null) {
             return setMenu(m, set());
@@ -577,11 +579,13 @@ final class ExportPage {
         }
         ExportDraft d = form.desk.draft;
         designs.items(m, d, form);
-        ExportDraft.State usual = new ExportDraft.State(designs.usual(d.spec()), ExportEdits.NONE);
+        ExportDraft.State usual = designs.begins(d.spec());
         if (!usual.equals(d.state())) {
             m.cluster(Theme.Cluster.REPLACE);
-            m.item("Về như có sẵn...", Icons::undo, () -> {
-                if (form.ask("Đưa mẫu " + d.spec().name() + " về như có sẵn?", "Sheet, cột, ngôn ngữ, dòng đã bỏ và ô đã sửa của mẫu này mất hết.", "Đưa về như có sẵn", "Hủy") == 0) {
+            boolean team = designs.shared().now(d.spec().id()) != null;
+            String back = team ? "như bản của nhóm" : "như có sẵn";
+            m.item("Về " + back + "...", Icons::undo, () -> {
+                if (form.ask("Đưa mẫu " + d.spec().name() + " về " + back + "?", "Sheet, cột, ngôn ngữ, dòng đã bỏ và ô đã sửa của " + (team ? "riêng bạn" : "mẫu này") + " mất hết.", "Đưa về " + back, "Hủy") == 0) {
                     d.set(usual);
                 }
             });

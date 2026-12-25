@@ -26,9 +26,9 @@ import themythofcrawl.excel.Xlsx;
 public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row> added, Map<String, List<String>> order, Set<String> hidden, Map<String, String> captions,
                           Set<String> allowed, Map<String, Xlsx.Look> looks) {
     public static final ExportEdits NONE = new ExportEdits(Map.of(), Set.of(), List.of(), Map.of(), Set.of(), Map.of(), Set.of(), Map.of());
-    /** Rows typed into one file; an answer to one of them belongs to no question of the project. */
     /** So many signs fit into a cell of Excel. */
     public static final int LONGEST = 32_767;
+    /** Rows typed into one file; an answer to one of them belongs to no question of the project. */
     public static final String ADDED = "them-";
 
     /** @param was what the project said when it was changed */
@@ -314,6 +314,11 @@ public record ExportEdits(Map<String, Cell> cells, Set<String> dropped, List<Row
     }
 
     // ------------------------------------------------------------------ kept
+    /** So many things were changed by hand. */
+    public int count() {
+        return cells.size() + dropped.size() + added.size() + order.size() + hidden.size() + captions.size() + looks.size();
+    }
+
     public Map<String, Object> toMap() {
         Map<String, Object> m = new LinkedHashMap<>();
         Map<String, Object> c = new LinkedHashMap<>();

@@ -510,6 +510,7 @@ public final class ClientFill {
         m.put("cover", x.cover());
         m.put("lang", x.lang());
         m.put("words", w);
+        m.put("at", System.currentTimeMillis());
         all.remove(key(file, sheet));                        // the last one used stands last
         all.put(key(file, sheet), m);
         while (all.size() > KEPT) {

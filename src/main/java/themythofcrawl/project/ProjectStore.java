@@ -40,7 +40,7 @@ import themythofcrawl.core.Text;
  * </pre>
  */
 public final class ProjectStore {
-    static final String SYNC = ".jcrawl-sync";
+    public static final String SYNC = ".jcrawl-sync";
     public static final String CONFIG = "du-an.json";
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("yyyyMMdd-HH").withZone(ZoneId.systemDefault());
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyyMMdd").withZone(ZoneId.systemDefault());
@@ -146,7 +146,7 @@ public final class ProjectStore {
 
     // ------------------------------------------------------------------ records
     /** The records of a project as they are on the disk, for reading only. */
-    static Map<String, SyncRecord> stored(Path dir) {
+    public static Map<String, SyncRecord> stored(Path dir) {
         ProjectStore s = new ProjectStore(dir, new ProjectConfig());
         s.loadRecords();
         return s.records;
@@ -251,7 +251,7 @@ public final class ProjectStore {
         records.put(r.id(), withBase);
         pending.put(r.id(), withBase);
         revision++;
-        log(r.by(), r.type(), r.id(), Json.write(new LinkedHashMap<>(r.data())));
+        log(r.by(), r.type(), r.id(), Json.write(LogWords.shortened(r.data())));
         return withBase;
     }
 

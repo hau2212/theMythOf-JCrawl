@@ -18,6 +18,7 @@ import java.util.function.BiFunction;
 
 import javax.imageio.ImageIO;
 
+import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
 import themythofcrawl.excel.Xlsx;
 import themythofcrawl.excel.Xlsx.CellTone;
@@ -248,7 +249,7 @@ public final class ProjectWorkbook {
                     }
                 }
                 case QA_DETAIL -> ts.add(shaped(o, def, qaDetail(d, letters, unique(names, called), o)));
-                case LOG -> ts.add(shaped(o, def, log(unique(names, called), o)));
+                case LOG -> ts.add(shaped(o, def, log(d, unique(names, called), o)));
                 case BLANK -> ts.add(shaped(o, def, new Table(unique(names, called), def.type(), List.of(), List.of(), new int[] {20}, Set.of(),
                         List.of(), null, false, Map.of(), Map.of(), List.of())));
                 case CONTENTS, NEWS -> {
@@ -906,17 +907,18 @@ public final class ProjectWorkbook {
         return new Table(name, SheetDef.Type.BAC, header, rows, w, Set.of(0), List.of(), null, true, Map.of(), Map.of(), ids);
     }
 
-    private static Table log(String name, Options o) {
+    /** V_16.20: in words; the log itself holds what was written as data. */
+    private static Table log(ProjectData d, String name, Options o) {
+        LogWords words = new LogWords(d, o.labels());
         List<Map<String, Object>> log = o.log();
         List<String> ids = Columns.of(SheetDef.Type.LOG);
         List<List<Object>> rows = new ArrayList<>();
         for (int i = log.size() - 1; i >= 0; i--) {
             Map<String, Object> m = log.get(i);
-            rows.add(List.of(String.valueOf(m.getOrDefault("t", "")), String.valueOf(m.getOrDefault("by", "")),
-                    String.valueOf(m.getOrDefault("k", "")), String.valueOf(m.getOrDefault("id", "")),
-                    String.valueOf(m.getOrDefault("d", ""))));
+            LogWords.Said s = words.of(Json.str(m, "k", ""), Json.str(m, "id", ""), Json.str(m, "d", ""));
+            rows.add(List.of(Json.str(m, "t", ""), Json.str(m, "by", ""), s.kind(), s.about(), s.text()));
         }
-        return new Table(name, SheetDef.Type.LOG, ids.stream().map(i -> o.labels().t("col." + i)).toList(), rows, new int[] {19, 16, 10, 36, 80},
+        return new Table(name, SheetDef.Type.LOG, ids.stream().map(i -> o.labels().t("col." + i)).toList(), rows, new int[] {21, 16, 24, 46, 80},
                 Set.of(), List.of(), null, true, Map.of(), Map.of(), ids);
     }
 

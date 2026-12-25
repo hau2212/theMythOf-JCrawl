@@ -101,6 +101,35 @@ public final class SheetHub {
         return new Hello(Json.bool(m, "created", false), Json.str(m, "project", ""), Json.str(m, "name", ""), Json.num(m, "serverTime", 0));
     }
 
+    /** As much of one record as the script puts into one cell. */
+    static final int CELL = 45_000;
+
+    /**
+     * The script cuts long data into cells. A piece must not begin with what the sheet reads as a formula or takes away, nor end in the middle of a sign:
+     * those are written as numbers, which is the same data.
+     */
+    static String inCells(String json) {
+        if (json.length() <= CELL) {
+            return json;
+        }
+        StringBuilder sb = new StringBuilder(json.length() + 256);
+        boolean text = false;
+        for (int i = 0; i < json.length(); i++) {
+            char c = json.charAt(i);
+            int at = sb.length() % CELL;
+            boolean edge = at == 0 ? "=+-@' ".indexOf(c) >= 0 : at == CELL - 1 && c == ' ';
+            if (c == '\\' && text) {
+                sb.append(c).append(json.charAt(++i));
+            } else if (text && (edge || Character.isSurrogate(c))) {
+                sb.append(String.format("\\u%04x", (int) c));
+            } else {
+                text ^= c == '"';
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
     public record Pushed(List<SyncRecord> stamped, int conflicts) {
     }
 
@@ -113,7 +142,7 @@ public final class SheetHub {
             Map<String, SyncRecord> byId = new LinkedHashMap<>();
             for (SyncRecord r : part) {
                 Map<String, Object> m = r.toMap();
-                m.put("data", Json.write(new LinkedHashMap<>(r.data())));
+                m.put("data", inCells(Json.write(new LinkedHashMap<>(r.data()))));
                 list.add(m);
                 byId.put(r.id(), r);
             }

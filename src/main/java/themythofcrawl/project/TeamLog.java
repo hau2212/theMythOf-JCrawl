@@ -5,7 +5,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
+import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
+import themythofcrawl.export.ExportSpec;
+import themythofcrawl.export.SharedDesigns;
 
 /**
  * V_11.6 "Nhật ký nhóm": who changed what in the team, built from the shared records, so every machine (and the PIC)
@@ -15,7 +18,7 @@ import themythofcrawl.core.Text;
 public final class TeamLog {
     public enum Kind {
         ACCOUNT("Tài khoản web"), MERGE("Gộp / tách tài khoản"), RENAME("Đổi tên người"), PATTERN("Mẫu Cùng 1 API"),
-        SETTINGS("Cài đặt dự án");
+        SETTINGS("Cài đặt dự án"), DESIGN("Mẫu xuất file");
 
         public final String label;
 
@@ -70,6 +73,13 @@ public final class TeamLog {
                     if (!r.deleted()) {
                         out.add(new Entry(r.at(), cfg.canonical(r.str("updated_by").isEmpty() ? r.by() : r.str("updated_by")),
                                 Kind.SETTINGS, "cập nhật cài đặt dự án (thành viên, cột, Excel chuẩn...)", r.id()));
+                    }
+                }
+                case SyncRecord.DESIGN -> {
+                    Map<String, Object> spec = Json.obj(new java.util.LinkedHashMap<>(r.data()), "spec");
+                    if (!r.deleted() && !r.id().startsWith(SyncRecord.DESIGN + ":" + ExportSpec.TEAM + "/")) {      // that one goes with the settings
+                        out.add(new Entry(SharedDesigns.time(r), by, Kind.DESIGN, (Json.bool(new java.util.LinkedHashMap<>(r.data()), "off", false) ? "thôi dùng chung mẫu xuất file "
+                                : "đặt mẫu xuất file cho cả nhóm dùng: ") + Json.str(spec, "name", ""), r.id()));
                     }
                 }
                 default -> {

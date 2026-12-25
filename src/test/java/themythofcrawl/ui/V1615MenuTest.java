@@ -174,7 +174,7 @@ public class V1615MenuTest {
         });
     }
 
-    private static List<JPopupMenu> popups(JPopupMenu m) {
+    static List<JPopupMenu> popups(JPopupMenu m) {
         List<JPopupMenu> out = new ArrayList<>(List.of(m));
         for (Component c : m.getComponents()) {
             if (c instanceof JMenu k) {

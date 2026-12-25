@@ -114,9 +114,9 @@ H Mã | Câu | Mã Q&A | Loại | Tài khoản | STT | Method | Path | Nhánh | 
 0 | in-0000000003 |  | IN-IN0000 | Info | A · Quản lý | 4 | POST | /api/orders | Đơn hàng | [WRAP]Trả 500 khi giỏ trống | Trung bình | PIC |  | [QA_PURPLE]Mới | [WRAP] |  |  | [WRAP] | An | <lúc> | 
 ## Phân quyền | Phân quyền | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 22, 40] | cao {} | sửa được {}
 H Mã | STT | Method | Path | Nhánh | A · Quản lý | B · Nhân viên | Kết luận
-## Nhật ký thay đổi | Nhật ký thay đổi | tiêu đề true | ẩn [] | rộng [19, 16, 10, 36, 80] | cao {} | sửa được {}
+## Nhật ký thay đổi | Nhật ký thay đổi | tiêu đề true | ẩn [] | rộng [21, 16, 24, 46, 80] | cao {} | sửa được {}
 H Lúc | Ai | Loại | Mục | Chi tiết
-0 | <lúc> | An | mark | x|B | OOS
+0 | <lúc> | An | Trạng thái | x|B | OOS
 ## Còn thiếu của B | Lọc | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 22] | cao {} | sửa được {5=mark:A, 6=mark:B}
 H Mã | STT | Path | Method | Q&A | A · Quản lý | B · Nhân viên
 0 | R5 | 4 | /api/orders | POST |  | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing
@@ -159,7 +159,7 @@ xl/worksheets/_rels/sheet7.xml.rels ZcVbmmkwSN0av-Bp
 xl/worksheets/_rels/sheet8.xml.rels Q0tJom4uvu_6ncxC
 xl/worksheets/sheet1.xml 6tMuzOtaHx06bXMa
 xl/worksheets/sheet10.xml zdZI90zrQNECX3vf
-xl/worksheets/sheet11.xml MkpL8_cWqP8jCV4Y
+xl/worksheets/sheet11.xml HZfzuX_Y1wUFfIHC
 xl/worksheets/sheet12.xml G1fHkLWLr8G1GVDS
 xl/worksheets/sheet13.xml Si19FjUJWQHo_dS4
 xl/worksheets/sheet14.xml 1ZVVFxSwNl5-Qkfn
@@ -566,7 +566,7 @@ H
 H Mã | Câu | Mã Q&A | Loại | Tài khoản | STT | Method | Path | Nhánh | Ghi chú | Mức độ | Cần ai trả lời | Hạn | Trạng thái | Khách hàng trả lời | Người trả lời | Ngày trả lời | Trao đổi | Người hỏi | Ngày hỏi | Tài khoản khác gọi được
 ## Phân quyền | Phân quyền | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 40] | cao {} | sửa được {}
 H Mã | STT | Method | Path | Nhánh | B · Nhân viên | Kết luận
-## Nhật ký thay đổi | Nhật ký thay đổi | tiêu đề true | ẩn [] | rộng [19, 16, 10, 36, 80] | cao {} | sửa được {}
+## Nhật ký thay đổi | Nhật ký thay đổi | tiêu đề true | ẩn [] | rộng [21, 16, 24, 46, 80] | cao {} | sửa được {}
 H Lúc | Ai | Loại | Mục | Chi tiết
 ## Còn thiếu của B | Lọc | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22] | cao {} | sửa được {5=mark:B}
 H Mã | STT | Path | Method | Q&A | B · Nhân viên
@@ -599,7 +599,7 @@ xl/drawings/drawing1.xml N8r5rD_5SppRg6RV
 xl/workbook.xml yCZZjYRArnEQnQfd
 xl/worksheets/_rels/sheet1.xml.rels MnfxfkODyfYOPJ16
 xl/worksheets/sheet1.xml vDJABbnks8qg7AzJ
-xl/worksheets/sheet10.xml iX6uAuaCec_L8jT9
+xl/worksheets/sheet10.xml kbDmaWg5lJ6Zq2Gs
 xl/worksheets/sheet11.xml qZYAySLyCAvhGqCi
 xl/worksheets/sheet12.xml Si19FjUJWQHo_dS4
 xl/worksheets/sheet13.xml 1ZVVFxSwNl5-Qkfn
@@ -722,9 +722,9 @@ H Mã | Câu | Mã Q&A | Loại | Tài khoản | STT | Method | Path | Nhánh | 
 0 | in-0000000003 |  | IN-IN0000 | Info | A · Quản lý | 4 | POST | /api/orders | Đơn hàng | [WRAP]Trả 500 khi giỏ trống | Trung bình | PIC |  | [QA_PURPLE]Mới | [WRAP] |  |  | [WRAP] | An | <lúc> | 
 ## Phân quyền | Phân quyền | tiêu đề true | ẩn [0] | rộng [6, 7, 9, 46, 30, 22, 22, 40] | cao {} | sửa được {}
 H Mã | STT | Method | Path | Nhánh | A · Quản lý | B · Nhân viên | Kết luận
-## Nhật ký thay đổi | Nhật ký thay đổi | tiêu đề true | ẩn [] | rộng [19, 16, 10, 36, 80] | cao {} | sửa được {}
+## Nhật ký thay đổi | Nhật ký thay đổi | tiêu đề true | ẩn [] | rộng [21, 16, 24, 46, 80] | cao {} | sửa được {}
 H Lúc | Ai | Loại | Mục | Chi tiết
-0 | <lúc> | An | mark | x|B | OOS
+0 | <lúc> | An | Trạng thái | x|B | OOS
 ## Còn thiếu của B | Lọc | tiêu đề true | ẩn [0] | rộng [6, 7, 46, 9, 30, 22, 22] | cao {} | sửa được {5=mark:A, 6=mark:B}
 H Mã | STT | Path | Method | Q&A | A · Quản lý | B · Nhân viên
 0 | R5 | 4 | /api/orders | POST |  | [ERROR_RED]Error (An) 500 · Info | [MISSING_RED]Missing
@@ -757,7 +757,7 @@ xl/workbook.xml hHJ8HElt_qQ_IUeO
 xl/worksheets/_rels/sheet1.xml.rels MnfxfkODyfYOPJ16
 xl/worksheets/sheet1.xml 6tMuzOtaHx06bXMa
 xl/worksheets/sheet10.xml zdZI90zrQNECX3vf
-xl/worksheets/sheet11.xml MkpL8_cWqP8jCV4Y
+xl/worksheets/sheet11.xml HZfzuX_Y1wUFfIHC
 xl/worksheets/sheet12.xml G1fHkLWLr8G1GVDS
 xl/worksheets/sheet13.xml Si19FjUJWQHo_dS4
 xl/worksheets/sheet14.xml 1ZVVFxSwNl5-Qkfn

@@ -412,6 +412,9 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
         if (k != null && files.here() && ExportStore.behind(k, ExportFiles.config(ui))) {
             l.add(new Notes.Note("Sheet và cột của dự án đã đổi sau khi bạn chỉnh mẫu này.", Notes.NEWS, "Lấy theo dự án", () -> desk.draft.look(x -> files.usual(x).lang(x.lang()))));
         }
+        if (k != null && files.behind(k) && !desk.draft.state().equals(files.begins(desk.spec()))) {
+            l.add(new Notes.Note("Nhóm có bản mới của mẫu này, bạn đang giữ bản của mình.", Notes.NEWS, "Lấy bản của nhóm", () -> desk.draft.set(files.begins(desk.spec()))));
+        }
         return l;
     }
 
@@ -484,7 +487,7 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
     /** Everything as it comes, no change of the user; can be taken back like any other step. */
     void reset() {
         table.stopEdit();
-        desk.draft.set(new ExportDraft.State(files.usual(desk.spec()), ExportEdits.NONE));
+        desk.draft.set(files.begins(desk.spec()));
     }
 
     /** What was changed is kept, thrown away, or the user stays: false. */
@@ -507,7 +510,7 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
         ClusterMenu m = ClusterMenu.popup().cluster(Theme.Cluster.VIEW);
         for (ExportStore.Kept k : files.kept()) {
             if (k.spec().reader() == sp.reader() && ExportOut.asksOnly(k.spec()) == ExportOut.asksOnly(sp) || k.spec().id().equals(sp.id())) {
-                m.pick(k.spec().name(), k.own() ? "mẫu của bạn" : "có sẵn", k.spec().id().equals(sp.id()), () -> use(k.spec().id()));
+                m.pick(k.spec().name(), files.whose(k), k.spec().id().equals(sp.id()), () -> use(k.spec().id()));
             }
         }
         table.stopEdit();

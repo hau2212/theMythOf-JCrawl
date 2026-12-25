@@ -142,6 +142,88 @@ final class ExportShots {
         x.w.idle();
     }
 
+    /** Designs of the team: this user may decide for it, and somebody else did as well. */
+    private static void shared(ExportDeskWorld x, JFrame f, Path out) throws Exception {
+        MainPanel ui = x.ui;
+        long now = System.currentTimeMillis();
+        ExportSpec ask = ExportSpec.teamAsk(), own = new themythofcrawl.export.ExportStore(x.dir()).copy(ExportSpec.report(), "Nộp khách A");
+        x.w.act(() -> {
+            themythofcrawl.project.ProjectConfig c = ui.project.store().config();
+            c.sheetUrl = "http://127.0.0.1:9/exec";
+            c.syncOn = true;
+            c.putMember(new themythofcrawl.project.ProjectConfig.Member(ui.project.me(), themythofcrawl.project.ProjectConfig.Role.PIC, List.of("A"), ""));
+            c.putMember(new themythofcrawl.project.ProjectConfig.Member("Bình", themythofcrawl.project.ProjectConfig.Role.DEPUTY, List.of("B"), ""));
+            for (int i = 0; i < 4; i++) {
+                int n = i;
+                ExportSpec s = ask.sheet("qa", y -> y.named(n == 0 ? "" : "Câu hỏi " + n, ""));
+                ui.project.store().merge(themythofcrawl.export.SharedDesigns.of(ui.project.store().records().values()).share(s, themythofcrawl.export.ExportEdits.NONE, n % 2 == 0 ? "Bình" : "An", now - (4 - n) * 9_000_000L));
+            }
+            ui.project.store().putAll(themythofcrawl.export.SharedDesigns.of(ui.project.store().records().values()).share(own, themythofcrawl.export.ExportEdits.NONE, "Bình", now), "Bình", "Cả nhóm dùng mẫu Nộp khách A");
+            ui.exportPage.designs.again();
+        });
+        x.w.act(() -> ui.exportPage.open("qa"));
+        x.w.act(() -> ui.exportPage.form.desk.draft.look(s -> s.sheet("qa", y -> y.named("Của riêng tôi", ""))));
+        x.settle(ui.exportPage.form.desk);
+        x.w.act(() -> {
+            ui.project.store().merge(themythofcrawl.export.SharedDesigns.of(ui.project.store().records().values()).share(ask, themythofcrawl.export.ExportEdits.NONE, "Bình", now + 9));
+            ui.exportPage.designs.again();
+        });
+        x.settle(ui.exportPage.form.desk);
+        ListShots.shot(f, out, "chung_trang");
+        javax.swing.JPopupMenu[] m = new javax.swing.JPopupMenu[1];
+        FakeTracking.edt(() -> {
+            m[0] = ui.exportPage.designMenu();
+            m[0].show(ui.exportPage.design, 0, ui.exportPage.design.getHeight());
+            for (java.awt.Component c : m[0].getComponents()) {
+                if (c instanceof javax.swing.JMenu sub) {
+                    sub.getPopupMenu().show(sub, sub.getWidth(), 0);
+                }
+            }
+        });
+        Thread.sleep(400);
+        FakeTracking.edt(() -> {
+            int n = 0;
+            for (javax.swing.JPopupMenu p : V1615MenuTest.popups(m[0])) {
+                if (p.getWidth() > 0) {
+                    java.awt.image.BufferedImage i = new java.awt.image.BufferedImage(p.getWidth(), p.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+                    java.awt.Graphics2D g = i.createGraphics();
+                    p.paint(g);
+                    g.dispose();
+                    try {
+                        javax.imageio.ImageIO.write(i, "png", out.resolve("chung_menu" + n++ + ".png").toFile());
+                    } catch (java.io.IOException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+            }
+            m[0].setVisible(false);
+        });
+        x.w.act(() -> ui.exportPage.openReview("qa"));
+        x.settle(ui.exportPage.review.desk);
+        UiPreview.shotWindow(ui.exportPage.review.f.dialog, out.resolve("chung_duyet.png").toFile());
+        FakeTracking.edt(ui.exportPage.review::leaveNow);
+        x.w.act(() -> ui.exportPage.open(own.id()));
+        x.settle(ui.exportPage.form.desk);
+        ListShots.shot(f, out, "chung_cua_nhom");
+        x.w.act(() -> ui.exportPage.open("project"));
+        x.w.act(() -> ui.exportPage.form.desk.draft.look(s -> s.sheet(s.sheets().stream().filter(y -> y.type() == themythofcrawl.project.SheetDef.Type.LOG).findFirst().map(ExportSpec.Sheet::id).orElse(""), y -> y.on(true))));
+        x.w.act(() -> ui.exportPage.openReview("project"));
+        ExportDesk d = ui.exportPage.review.desk;
+        x.settle(d);
+        x.w.act(() -> d.tabs().stream().filter(t -> t.name().startsWith("Nhật ký")).findFirst().ifPresent(d::show));
+        x.settle(d);
+        UiPreview.shotWindow(ui.exportPage.review.f.dialog, out.resolve("chung_nhat_ky.png").toFile());
+        FakeTracking.edt(ui.exportPage.review::leaveNow);
+        FakeTracking.edt(() -> javax.swing.SwingUtilities.invokeLater(() -> ui.exportPage.designs.share(ui.exportPage.form.desk.draft, ui.exportPage.form)));
+        Thread.sleep(700);
+        for (java.awt.Window w : java.awt.Window.getWindows()) {
+            if (w instanceof javax.swing.JDialog j && j.isShowing()) {
+                UiPreview.shotWindow(j, out.resolve("chung_hoi.png").toFile());
+                FakeTracking.edt(j::dispose);
+            }
+        }
+    }
+
     private static void run(String[] args) throws Exception {
         Path out = Path.of(args[0]);
         Files.createDirectories(out);
@@ -206,6 +288,9 @@ final class ExportShots {
                 UiPreview.shotWindow(ui.exportPage.review.f.dialog, out.resolve("moi_sheet.png").toFile());
                 FakeTracking.edt(ui.exportPage.review::leaveNow);
                 x.w.idle();
+            }
+            if (what.contains("shared")) {
+                shared(x, f[0], out);
             }
             if (what.contains("day")) {
                 day(x, f[0], out);
