@@ -891,7 +891,8 @@ public final class ProjectWorkbook {
         return out;
     }
 
-    static byte[] imageBytes(ProjectData.QaRef q, String name, Options o) {
+    /** A client gets the picture as it was made ready for them, never the one in the project when something is covered in it. */
+    static byte[] imageBytes(ProjectData d, ProjectData.QaRef q, String name, Options o) {
         if (o.design() != null && o.design().quick()) {
             return null;
         }
@@ -899,7 +900,11 @@ public final class ProjectWorkbook {
         if (b == null && o.remoteImage() != null) {
             b = o.remoteImage().apply(q, name);
         }
-        return b;
+        if (b == null || !o.forClient()) {
+            return b;
+        }
+        PictureLook l = d.look(q.item().id(), name);
+        return l == null ? PictureBytes.clean(b) : l.paint(b);
     }
 
     /** Scales an image to fit maxW x maxH (display size), keeping the bytes unless they are huge (then re-encoded). */
@@ -908,7 +913,10 @@ public final class ProjectWorkbook {
             return null;
         }
         try {
-            java.awt.image.BufferedImage bi = ImageIO.read(new ByteArrayInputStream(img));
+            if (PictureBytes.orientation(img) != 1 || !PictureBytes.isPng(img) && !PictureBytes.isJpeg(img)) {
+                img = PictureBytes.clean(img);               // Excel shows it lying on its side, or knows no such kind
+            }
+            java.awt.image.BufferedImage bi = img == null ? null : ImageIO.read(new ByteArrayInputStream(img));
             if (bi == null) {
                 return null;
             }
@@ -1024,7 +1032,7 @@ public final class ProjectWorkbook {
                 rows.add(List.of("", StyledCell.of(words, CellTone.WRAP)));
                 // said here: a program that works it out itself has already put the picture below in its place
                 heights.put(rows.size() - 1, 6 + 20 * words.lines().mapToInt(x -> 1 + x.length() * 7 / max).sum());
-                Xlsx.Picture p = o.images() ? picture(imageBytes(q, im.name(), o), rows.size(), 1, max, max, 4) : null;
+                Xlsx.Picture p = o.images() ? picture(imageBytes(d, q, im.name(), o), rows.size(), 1, max, max, 4) : null;
                 if (p == null && o.images() && !(o.design() != null && o.design().quick())) {
                     rows.add(List.of("", StyledCell.of(lb.t("image.lost"), CellTone.HINT)));
                 } else {
@@ -1122,7 +1130,7 @@ public final class ProjectWorkbook {
                     case Columns.Q_BY -> it.by();
                     case Columns.Q_AT -> client ? day(it.atMs(), lb) : ProjectStore.time(it.atMs());
                     case Columns.Q_OTHERS -> others(d, q);
-                    default -> image(q, ims, Integer.parseInt(id.substring(Columns.Q_IMG.length())) - 1, rows.size(), firstImg, o, pics);
+                    default -> image(d, q, ims, Integer.parseInt(id.substring(Columns.Q_IMG.length())) - 1, rows.size(), firstImg, o, pics);
                 };
                 // a long question makes its row high: the other words of the row stand at its top as well
                 row.add(client && !id.equals(Columns.KEY) && !(v instanceof StyledCell) && !(v instanceof Xlsx.Link) && !(v instanceof Formula) ? StyledCell.of(v, CellTone.WRAP) : v);
@@ -1149,7 +1157,7 @@ public final class ProjectWorkbook {
     }
 
     /** What stands in the cell of the k-th picture; the picture itself goes to {@code pics}. */
-    private static Object image(ProjectData.QaRef q, List<QaItem.QaImage> ims, int k, int row, int firstImg, Options o, List<Xlsx.Picture> pics) {
+    private static Object image(ProjectData d, ProjectData.QaRef q, List<QaItem.QaImage> ims, int k, int row, int firstImg, Options o, List<Xlsx.Picture> pics) {
         if (k >= ims.size()) {
             return "";
         }
@@ -1159,7 +1167,7 @@ public final class ProjectWorkbook {
         if (link != null && !link.isEmpty()) {
             return new Formula("HYPERLINK(\"" + link.replace("\"", "") + "\",\"" + cap.replace("\"", "'") + "\")", cap, CellTone.LINK);
         }
-        Xlsx.Picture p = o.images() ? picture(imageBytes(q, im.name(), o), row, firstImg + k, o.maxImagePx(), o.maxImagePx() * 2 / 3, 34) : null;
+        Xlsx.Picture p = o.images() ? picture(imageBytes(d, q, im.name(), o), row, firstImg + k, o.maxImagePx(), o.maxImagePx() * 2 / 3, 34) : null;
         if (p != null) {
             pics.add(o.design() == null || !o.forClient() ? p : new Xlsx.Picture(p.row(), p.col(), p.data(), p.ext(), p.widthPx(), p.heightPx(), p.offsetYPx(), true));
         }
@@ -1203,7 +1211,7 @@ public final class ProjectWorkbook {
             if (o.images()) {
                 for (QaItem.QaImage im : it.orderedImages()) {
                     rows.add(List.of("", StyledCell.of(caption(im, lb), CellTone.BOLD), StyledCell.of(im.desc(), CellTone.WRAP)));
-                    Xlsx.Picture p = picture(imageBytes(q, im.name(), o), rows.size(), 2, imgW, imgW * 3 / 4, 4);
+                    Xlsx.Picture p = picture(imageBytes(d, q, im.name(), o), rows.size(), 2, imgW, imgW * 3 / 4, 4);
                     rows.add(List.of("", ""));
                     if (p != null) {
                         pics.add(new Xlsx.Picture(rows.size() - 1, 2, p.data(), p.ext(), p.widthPx(), p.heightPx(), 4));

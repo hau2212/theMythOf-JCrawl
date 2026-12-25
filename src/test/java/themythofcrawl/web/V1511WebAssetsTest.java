@@ -32,7 +32,7 @@ class V1511WebAssetsTest {
     @Test
     void nothingIsLoadedFromTheInternet() throws Exception {
         Pattern url = Pattern.compile("https?://(?!www\\.w3\\.org/2000/svg)");
-        for (String p : new String[] {"/web/index.html", "/web/app.css", "/web/app.js", "/web/favicon.svg", "/web/sheet.html", "/web/sheet.css", "/web/sheet.js"}) {
+        for (String p : new String[] {"/web/index.html", "/web/app.css", "/web/app.js", "/web/favicon.svg", "/web/sheet.html", "/web/sheet.css", "/web/sheet.js", "/web/picture.js"}) {
             String s = res(p).replace("xmlns=\"http://www.w3.org/2000/svg\"", "");
             assertFalse(url.matcher(s).find(), p + " must not reference an outside URL");
         }
@@ -50,7 +50,7 @@ class V1511WebAssetsTest {
 
     @Test
     void scriptNeverWritesHtmlFromStrings() throws Exception {
-        for (String p : new String[] {"/web/app.js", "/web/sheet.js"}) {
+        for (String p : new String[] {"/web/app.js", "/web/sheet.js", "/web/picture.js"}) {
             String js = res(p);
             assertFalse(js.contains(".innerHTML"), "data from the tested site must go through textContent");
             assertFalse(js.contains(".outerHTML"));
@@ -58,7 +58,7 @@ class V1511WebAssetsTest {
             assertFalse(js.contains("document.write"));
             assertFalse(Pattern.compile("\\beval\\(|new Function\\(").matcher(js).find());
             assertFalse(js.contains("setAttribute('style'"), "style attributes are blocked by the CSP");
-            assertTrue(js.contains("'X-WCrawl': '1'"), "every POST carries the WCrawl header");
+            assertTrue(js.contains("'X-WCrawl': '1'") || !js.contains("fetch("), "every POST carries the WCrawl header");
         }
     }
 

@@ -31,6 +31,7 @@ import themythofcrawl.export.Labels;
 import themythofcrawl.model.QaItem;
 import themythofcrawl.project.Columns;
 import themythofcrawl.project.ProjectConfig;
+import themythofcrawl.project.PictureLook;
 import themythofcrawl.project.ProjectData;
 import themythofcrawl.project.SheetDef;
 import themythofcrawl.ui.kit.BarButton;
@@ -415,6 +416,14 @@ final class ReviewParts {
         Thumbs small = new Thumbs(ui, 2 * w, 2 * h, all::repaint);
         Map<String, JCheckBox> on = new LinkedHashMap<>();
         Map<String, JTextField> words = new LinkedHashMap<>();
+        Runnable keep = () -> desk.draft.edit(e -> {
+            var x = e;
+            for (QaItem.QaImage i : q.item().imgs()) {
+                String c = words.get(i.name()).getText().strip();
+                x = x.picture(question, i.name(), on.get(i.name()).isSelected()).caption(question, i.name(), c.equals(Text.nz(i.title()).strip()) ? "" : c);
+            }
+            return x;
+        });
         for (QaItem.QaImage i : q.item().imgs()) {
             String key = question + "/" + i.name();
             JCheckBox b = box("Cho ảnh này vào file", !desk.draft.edits().hidden().contains(key));
@@ -426,29 +435,41 @@ final class ReviewParts {
             right.add(Ui.muted(i.role().label));
             right.add(b);
             right.add(SidePane.titled("Chú thích", c));
+            if (desk.draft.spec().client()) {
+                JButton b2 = Ui.secondaryBtn(look(desk, q, i.name()) == null ? "Sửa ảnh trên web" : "Sửa tiếp trên web", null, () -> {
+                    keep.run();
+                    f.close();
+                    ui.web.openPicture(desk.draft.spec().id(), question, i.name());
+                });
+                b2.setToolTipText("Cắt, khoanh, thêm mũi tên, ghi chữ hoặc che trước khi gửi khách. Ảnh gốc trong dự án không đổi.");
+                right.add(b2);
+            }
             JPanel top = new JPanel(new BorderLayout());
             top.setOpaque(false);
             top.add(right, BorderLayout.NORTH);
             JPanel line = new JPanel(new BorderLayout(Theme.SPACE_4, 0));
             line.setOpaque(false);
-            line.add(new Shot(small, key, () -> picture(ui, q, i.name()), w, h), BorderLayout.WEST);
+            PictureLook look = look(desk, q, i.name());
+            line.add(new Shot(small, look == null ? key : key + "#" + look.sign(), () -> painted(look, picture(ui, q, i.name())), w, h), BorderLayout.WEST);
             line.add(top, BorderLayout.CENTER);
             all.add(line);
         }
         f.add(all, 0);
         JButton go = Ui.solidPrimary("Lưu", null, () -> {
-            desk.draft.edit(e -> {
-                var x = e;
-                for (QaItem.QaImage i : q.item().imgs()) {
-                    String c = words.get(i.name()).getText().strip();
-                    x = x.picture(question, i.name(), on.get(i.name()).isSelected()).caption(question, i.name(), c.equals(Text.nz(i.title()).strip()) ? "" : c);
-                }
-                return x;
-            });
+            keep.run();
             f.close();
         });
         f.right(f.closeButton("Hủy"), go);
         f.show();
+    }
+
+    /** V_16.19: how this picture goes to the client, null = as it is, or the file is for the team. */
+    static PictureLook look(ExportDesk desk, ProjectData.QaRef q, String name) {
+        return desk.data() == null || !desk.draft.spec().client() ? null : desk.data().look(q.item().id(), name);
+    }
+
+    static byte[] painted(PictureLook look, byte[] picture) {
+        return look == null ? picture : look.paint(picture);
     }
 
     /** Not for the EDT. */

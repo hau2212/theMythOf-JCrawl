@@ -195,6 +195,18 @@ public final class ProjectStore {
         return revision;
     }
 
+    private Map<String, PictureLook> looks = Map.of();
+    private long looksAt = -1;
+
+    /** V_16.19: how the pictures go to the client, as it is at this moment; see {@link PictureLook#key}. */
+    public synchronized Map<String, PictureLook> looks() {
+        if (looksAt != revision) {
+            looks = Map.copyOf(PictureLook.of(records.values()));
+            looksAt = revision;
+        }
+        return looks;
+    }
+
     public synchronized Map<String, SyncRecord> records() {
         return new LinkedHashMap<>(records);
     }

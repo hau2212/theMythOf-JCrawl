@@ -116,6 +116,7 @@ final class ReviewDialog implements ReviewPane.Host {
     void changed() {
         if (taken != null && files.here()) {
             pane.newer(taken.old(ui.project.seen()));
+            pane.table.table.repaint();                      // a picture may have been covered on the web
         }
     }
 

@@ -73,14 +73,20 @@ final class WebBridge implements WebModel {
 
     /** V_16.19: the table of one file, {@code design} as in the project. */
     void openSheet(String design) {
-        open(design);
+        open(design.isEmpty() ? "" : "&bang=" + design);
     }
 
-    private void open(String design) {
+    /** V_16.19 (W4): one picture of a question, to be made ready for the client. */
+    void openPicture(String design, String question, String picture) {
+        open("&bang=" + design + "&anh=" + java.net.URLEncoder.encode(question + "/" + picture, java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** @param where what follows the key in the address, "" = the first page */
+    private void open(String where) {
         Thread t = new Thread(() -> {
             String url;
             try {
-                url = ensureStarted() + (design.isEmpty() ? "" : "&bang=" + design);
+                url = ensureStarted() + where;
             } catch (Exception e) {
                 SwingUtilities.invokeLater(() -> ui.flash("Không mở được bản web: " + e.getMessage()));
                 return;

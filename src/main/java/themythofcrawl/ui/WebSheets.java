@@ -12,6 +12,7 @@ import javax.swing.Timer;
 
 import themythofcrawl.core.Json;
 import themythofcrawl.export.ExportDraft;
+import themythofcrawl.project.PictureLook;
 import themythofcrawl.project.ProjectData;
 import themythofcrawl.web.WebGuard;
 import themythofcrawl.web.WebModel.WebFile;
@@ -157,24 +158,30 @@ final class WebSheets {
             case "sheet-rows" -> w.rows(number(q, "seq"), (int) number(q, "from"));
             case "sheet-file" -> w.file((int) number(q, "n"));
             case "sheet-pic" -> {
+                String n = q.getOrDefault("n", "");
                 ProjectData.QaRef a = WebBridge.onEdt(() -> w.question(q.getOrDefault("q", "")));
-                yield picture(a, q.getOrDefault("n", ""), (int) Math.clamp(number(q, "w"), 0, 4000));
+                PictureLook l = q.containsKey("raw") ? null : WebBridge.onEdt(() -> w.look(q.getOrDefault("q", ""), n));
+                yield picture(a, n, l, (int) Math.clamp(number(q, "w"), 0, 4000));
+            }
+            case "sheet-look" -> {
+                yield WebBridge.onEdt(() -> w.lookSaid(q.getOrDefault("q", ""), q.getOrDefault("n", "")));
             }
             default -> null;
         };
     }
 
     /** @param wide 0 = as it is */
-    private WebFile picture(ProjectData.QaRef a, String name, int wide) throws IOException {
+    private WebFile picture(ProjectData.QaRef a, String name, PictureLook look, int wide) throws IOException {
         if (a == null || a.item().imgs().stream().noneMatch(i -> i.name().equals(name))) {
             return null;
         }
         byte[] b = ReviewParts.picture(ui, a, name);
         String type = b == null ? "" : type(b);
-        if (b != null && wide == 0 && !type.isEmpty()) {
+        if (b != null && look == null && wide == 0 && !type.isEmpty()) {
             return new WebFile("", type, b, null);
         }
         BufferedImage i = QaPictures.decode(b);
+        i = look == null ? i : look.paint(i);
         if (i == null) {
             return null;
         }
@@ -198,6 +205,24 @@ final class WebSheets {
             ((Map<?, ?>) o).forEach((k, v) -> m.put("no".equals(k) ? "note" : String.valueOf(k), v));
             return m;
         }
+        if (Json.str(b, "do", "").equals(WebSheet.PICTURE) && b.get("look") != null) {
+            String no = fits(w, b);
+            if (!no.isEmpty()) {
+                return WebSheet.answer(false, no);
+            }
+        }
         return WebBridge.onEdt(() -> w.run(Json.str(b, "do", ""), b));
+    }
+
+    /** What was drawn is tried on the picture before it is kept, "" = it can be done. */
+    private String fits(WebSheet w, Map<String, Object> b) throws Exception {
+        String name = Json.str(b, "name", "");
+        ProjectData.QaRef a = WebBridge.onEdt(() -> w.lookSaid(Json.str(b, "q", ""), name).containsKey("no") ? null : w.question(Json.str(b, "q", "")));
+        BufferedImage i = a == null ? null : QaPictures.decode(ReviewParts.picture(ui, a, name));
+        try {
+            return a == null || PictureLook.of(Json.obj(b, "look")).paint(i) != null ? "" : i == null ? "Không mở được ảnh này nên chưa lưu. File ảnh có thể chưa đồng bộ về máy." : "Ảnh này đã khác ảnh lúc mở nên chưa lưu. Đóng lại rồi mở lần nữa.";
+        } catch (IllegalArgumentException e) {
+            return "Không đọc được phần sửa của ảnh này nên chưa lưu";
+        }
     }
 }

@@ -367,6 +367,23 @@ public final class ProjectData {
         }
     }
 
+    private java.util.function.Supplier<Map<String, PictureLook>> looks = Map::of;
+
+    /** V_16.19: how a picture goes to the client, null = as it is. */
+    public PictureLook look(String question, String picture) {
+        return looks.get().get(PictureLook.key(question, picture));
+    }
+
+    public Map<String, PictureLook> looks() {
+        return looks.get();
+    }
+
+    /** What is covered while a file is being looked through counts for it at once, though its rows were read before. */
+    public ProjectData looks(java.util.function.Supplier<Map<String, PictureLook>> now) {
+        looks = now;
+        return this;
+    }
+
     public ProjectConfig config() {
         return cfg;
     }
@@ -461,6 +478,7 @@ public final class ProjectData {
         d.localCells.addAll(localCells);
         d.numbers = numbers;
         d.hasList = hasList;
+        d.looks = looks;
         d.list = list;
         d.inList = inList;
         d.numbersKept = Questions.numbers(this);
@@ -1230,6 +1248,8 @@ public final class ProjectData {
         }
         built.localCells.addAll(lc.values());
         built.sign = built.signed();
+        Map<String, PictureLook> seen = PictureLook.of(recs.values());
+        built.looks = () -> seen;
         return built;
     }
 

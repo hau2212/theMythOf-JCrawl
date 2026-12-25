@@ -33,6 +33,7 @@ public final class WebServer {
             Map.entry("/", "/web/index.html"), Map.entry("/index.html", "/web/index.html"),
             Map.entry("/app.css", "/web/app.css"), Map.entry("/app.js", "/web/app.js"),
             Map.entry("/bang", "/web/sheet.html"), Map.entry("/sheet.css", "/web/sheet.css"), Map.entry("/sheet.js", "/web/sheet.js"),
+            Map.entry("/picture.js", "/web/picture.js"),
             Map.entry("/favicon.svg", "/web/favicon.svg"),
             Map.entry("/fonts/be-400.ttf", "/fonts/BeVietnamPro-Regular.ttf"),
             Map.entry("/fonts/be-500.ttf", "/fonts/BeVietnamPro-Medium.ttf"),
@@ -140,7 +141,9 @@ public final class WebServer {
                 if (WebGuard.same(k, secret)) {
                     ex.getResponseHeaders().add("Set-Cookie", WebGuard.setCookie(myPort, secret));
                     String design = WebGuard.param(query, "bang");
-                    ex.getResponseHeaders().set("Location", design != null && design.matches("[A-Za-z0-9_-]{1,80}") ? "/bang#" + design : "/");
+                    String picture = WebGuard.param(query, "anh");
+                    boolean table = design != null && design.matches("[A-Za-z0-9_-]{1,80}"), one = table && picture != null && picture.matches("[A-Za-z0-9_.-]{1,80}/[A-Za-z0-9_.-]{1,80}");
+                    ex.getResponseHeaders().set("Location", table ? "/bang#" + design + (one ? "&anh=" + picture : "") : "/");
                     ex.sendResponseHeaders(303, -1);
                 } else {
                     text(ex, 401, "Khóa không đúng. Mở lại bản web từ Burp (WCrawl > Mở bản web).");

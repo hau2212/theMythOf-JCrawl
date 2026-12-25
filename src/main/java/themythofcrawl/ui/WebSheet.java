@@ -28,8 +28,10 @@ import themythofcrawl.export.Labels;
 import themythofcrawl.export.SheetCells;
 import themythofcrawl.model.QaItem;
 import themythofcrawl.project.Columns;
+import themythofcrawl.project.PictureLook;
 import themythofcrawl.project.ProjectData;
 import themythofcrawl.project.ProjectWorkbook;
+import themythofcrawl.project.SyncRecord;
 import themythofcrawl.project.ProjectWorkbook.Table;
 import themythofcrawl.web.WebModel.WebFile;
 
@@ -66,9 +68,12 @@ final class WebSheet {
         final ExportDesk.Seen seen;
         private final ExportEdits edits;
         private final Map<String, ProjectData.QaRef> asked;
+        final Map<String, PictureLook> looks;
         private List<List<Object>> rows;
 
-        Snap(long rev, ExportDesk.Seen seen, Map<String, ProjectData.QaRef> asked) {
+        /** @param looks how pictures go to the client, empty for a file of the team */
+        Snap(long rev, ExportDesk.Seen seen, Map<String, ProjectData.QaRef> asked, Map<String, PictureLook> looks) {
+            this.looks = looks;
             seq = NUMBER.incrementAndGet();
             this.rev = rev;
             this.seen = seen;
@@ -133,7 +138,7 @@ final class WebSheet {
                 }
                 ProjectData.QaRef q = SheetCells.group(col).equals(Columns.Q_IMAGES) ? asked.get(key) : null;
                 if (q != null) {
-                    put(m, "p", pictures(q.item(), col, edits));
+                    put(m, "p", pictures(q.item(), col, edits, looks));
                 }
             }
             if (m.isEmpty()) {
@@ -143,14 +148,15 @@ final class WebSheet {
             return m;
         }
 
-        private static List<Object> pictures(QaItem q, String col, ExportEdits edits) {
+        private static List<Object> pictures(QaItem q, String col, ExportEdits edits, Map<String, PictureLook> looks) {
             List<QaItem.QaImage> l = q.imgs();
             if (col.startsWith(Columns.Q_IMG)) {
                 int n = Integer.parseInt(col.substring(Columns.Q_IMG.length())) - 1;
                 l = n < l.size() ? List.of(l.get(n)) : List.of();
             }
             return l.isEmpty() ? null : new ArrayList<>(l.stream().map(i -> List.of(i.name(), edits.hidden().contains(q.id() + "/" + i.name()) ? 0 : 1,
-                    edits.captions().getOrDefault(q.id() + "/" + i.name(), Text.nz(i.title())), i.role().label, Text.nz(i.title()))).toList());
+                    edits.captions().getOrDefault(q.id() + "/" + i.name(), Text.nz(i.title())), i.role().label, Text.nz(i.title()),
+                    looks.containsKey(q.id() + "/" + i.name()) ? looks.get(q.id() + "/" + i.name()).sign() : "")).toList());
         }
     }
 
@@ -308,7 +314,14 @@ final class WebSheet {
         if (now != newer) {
             newer = now;
             publish();
+        } else if (view.last() != null && !view.last().looks.equals(looks())) {
+            publish();
         }
+    }
+
+    /** What is covered in the pictures counts at once, though the rows were read before. */
+    private Map<String, PictureLook> looks() {
+        return desk.data() == null || !draft.spec().client() ? Map.of() : desk.data().looks();
     }
 
     private void note() {
@@ -384,9 +397,10 @@ final class WebSheet {
         synchronized (lock) {
             List<Snap> l = view.snaps;
             ExportDesk.Seen s = desk.seen();
-            if (s != null && s.tab().same(desk.tab()) && (l.isEmpty() || view.last().seen != s)) {
+            Map<String, PictureLook> looks = looks();
+            if (s != null && s.tab().same(desk.tab()) && (l.isEmpty() || view.last().seen != s || !view.last().looks.equals(looks))) {
                 l = new ArrayList<>(l);
-                l.add(new Snap(revOf(s.shape()), s, asked()));
+                l.add(new Snap(revOf(s.shape()), s, asked(), looks));
                 int rows = 0, from = l.size();
                 while (from > 0 && l.size() - from < KEEP && (from == l.size() || rows + l.get(from - 1).seen.table().rows().size() <= MANY_ROWS)) {
                     rows += l.get(--from).seen.table().rows().size();
@@ -461,6 +475,7 @@ final class WebSheet {
                 "says", f.hit().masked(), "mark", f.hit().mark())).toList());
         m.put("bads", made == null ? 0 : made.secrets().size());
         m.put("stale", made == null ? List.of() : made.stale().stream().limit(MARKS).map(o -> Map.of("row", o.row(), "col", o.col().replace("@en", ""), "now", o.now(), "mine", o.mine())).toList());
+        m.put("sent", ReviewPane.allSent(desk));
         m.put("notes", ReviewPane.strips(ui, files, desk, s, () -> { }).stream().map(n -> Map.of("text", n.text(), "tone", tone(n), "link", n.link().equals("Xem ô đó") ? "stale" : n.link())).toList());
         m.put("designs", files.kept().stream().filter(k -> k.spec().reader() == sp.reader()).map(k -> Map.of("id", k.spec().id(), "name", k.spec().name(), "own", k.own())).toList());
         m.put("say", List.of(said.nr, said.ok, said.text));
@@ -477,7 +492,7 @@ final class WebSheet {
         for (ProjectWorkbook.Pictures p : List.of(ProjectWorkbook.Pictures.OWN_SHEET, ProjectWorkbook.Pictures.IN_ROW, ProjectWorkbook.Pictures.NONE)) {
             l.add(List.of(p.name(), ReviewPane.says(p)));
         }
-        if (sp.pictures() == ProjectWorkbook.Pictures.LINK) {
+        if (sp.pictures() == ProjectWorkbook.Pictures.LINK) {          // only a file of the team can be so
             l.add(List.of(sp.pictures().name(), ReviewPane.says(sp.pictures())));
         }
         return l;
@@ -711,6 +726,9 @@ final class WebSheet {
             case "pictures" -> draft.look(x -> x.pictures(ProjectWorkbook.Pictures.valueOf(Json.str(b, "mode", x.pictures().name())), (int) Json.num(b, "px", x.px())));
             case "picture" -> draft.edit(e -> e.picture(Json.str(b, "q", ""), Json.str(b, "name", ""), Json.bool(b, "on", true)));
             case "caption" -> draft.edit(e -> e.caption(Json.str(b, "q", ""), Json.str(b, "name", ""), Json.str(b, "text", "")));
+            case PICTURE -> {
+                return look(b);
+            }
             case "allow" -> draft.edit(e -> e.allow(words(b, "marks"), true));
             case "stale" -> stale(b);
             case "note" -> ReviewPane.strips(ui, files, desk, s, () -> { }).stream().filter(n -> n.text().equals(Json.str(b, "text", "")) && n.run() != null).findFirst().ifPresent(n -> n.run().run());
@@ -1187,5 +1205,62 @@ final class WebSheet {
 
     ProjectData.QaRef question(String q) {
         return asked().get(q);
+    }
+
+    // ------------------------------------------------------------------ how a picture goes to the client
+    static final String PICTURE = "pic-look";
+
+    /** Null = as it is, or this is a file of the team: that one has the picture of the project. */
+    PictureLook look(String question, String picture) {
+        return looks().get(PictureLook.key(question, picture));
+    }
+
+    /** The picture is opened to be drawn on: what is on it already and the words under it in the file. */
+    Map<String, Object> lookSaid(String question, String name) {
+        ProjectData.QaRef a = question(question);
+        QaItem.QaImage i = a == null ? null : a.item().imgs().stream().filter(x -> x.name().equals(name)).findFirst().orElse(null);
+        if (i == null) {
+            return Map.of("no", "Ảnh này không còn trong câu hỏi");
+        }
+        PictureLook l = look(question, name);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("look", l == null || l == PictureLook.UNREADABLE ? null : l.toMap());
+        m.put("sign", l == null ? "" : l.sign());
+        m.put("words", draft.edits().captions().getOrDefault(PictureLook.key(question, name), Text.nz(i.title())));
+        return m;
+    }
+
+    /** {@code was} is what the page began with: somebody else may have covered something meanwhile. */
+    private Map<String, Object> look(Map<String, Object> b) {
+        String q = Json.str(b, "q", ""), name = Json.str(b, "name", "");
+        ProjectData.QaRef a = question(q);
+        if (!draft.spec().client()) {
+            return no("File nội bộ dùng ảnh gốc, chỉ ảnh gửi khách mới sửa được");
+        }
+        if (a == null || a.item().imgs().stream().noneMatch(i -> i.name().equals(name))) {
+            return no("Ảnh này không còn trong câu hỏi");
+        }
+        PictureLook is = look(q, name), now;
+        if (!Json.str(b, "was", "").equals(is == null ? "" : is.sign())) {
+            return no("Ảnh này vừa được sửa ở chỗ khác. Đóng lại rồi mở lần nữa để thấy bản mới.");
+        }
+        try {
+            now = b.get("look") == null ? null : PictureLook.of(Json.obj(b, "look"));
+        } catch (IllegalArgumentException e) {
+            return no("Không đọc được phần sửa của ảnh này nên chưa lưu");
+        }
+        boolean none = now == null || now.none();
+        if (none ? is != null : !now.equals(is)) {
+            String me = ui.project.me();
+            Integer n = themythofcrawl.project.Questions.numbers(desk.data()).get(q);
+            String of = n == null || n == 0 ? "một câu hỏi" : "câu " + n;
+            ui.project.edit(List.of(new SyncRecord(PictureLook.id(q, name), SyncRecord.PICTURE, me, "", none ? Map.of() : now.toMap(), System.currentTimeMillis(), me, none, 0L)),
+                    none ? "Dùng lại ảnh gốc của " + of + " cho file gửi khách" : "Sửa ảnh gửi khách của " + of);
+            note();                                          // the page waits for the table that shows it
+        }
+        publish();
+        Map<String, Object> m = done("");
+        m.put("look", none ? "" : now.sign());
+        return m;
     }
 }

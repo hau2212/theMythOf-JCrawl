@@ -98,6 +98,7 @@ public final class Lately {
             case SyncRecord.WHO -> "giao người làm";
             case SyncRecord.FN -> "đặt tên chức năng";
             case SyncRecord.STT -> "sửa STT";
+            case SyncRecord.PICTURE -> "sửa ảnh gửi khách";
             default -> "";
         };
     }

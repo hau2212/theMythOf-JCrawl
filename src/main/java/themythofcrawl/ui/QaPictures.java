@@ -20,7 +20,6 @@ import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -214,11 +213,7 @@ final class QaPictures {
     }
 
     static BufferedImage decode(byte[] b) {
-        try {
-            return b == null ? null : javax.imageio.ImageIO.read(new ByteArrayInputStream(b));
-        } catch (IOException | RuntimeException e) {
-            return null;
-        }
+        return themythofcrawl.project.PictureBytes.decode(b);
     }
 
     /** Halved until it is near the size asked for: small letters stay readable. Never made larger. */

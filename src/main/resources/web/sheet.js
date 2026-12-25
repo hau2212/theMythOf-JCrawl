@@ -48,6 +48,7 @@
   let over = new Map(), mine = null, nr = 0;          // rows and order as the user has just made them, until Burp answers with them
   let vc = [], vr = [], tops = [0], left = [NUM], num = new Map(), fz = 0, heads = true;
   let sel = { r: 0, c: 0, r2: 0, c2: 0, all: '' }, want = null, zoom = 1, ed = null, gen = 0;
+  let wantPic = '';                                  // Burp opened the page for this picture: question/name
   let expired = false, lost = false, card = false, waiting = 0, saidNr = null, asOf = 0;      // asOf: the change of the draft the last step made
   const views = new Map();                            // what is filtered and looked for, by sheet
   const NOVIEW = () => ({ off: {}, find: '', show: '', top: 0, left: 0, sel: null });
@@ -78,7 +79,8 @@
   function start() {
     let h = '';
     try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { /* not a name of ours */ }
-    design = h; turn++; ver = 0; now = null; T = null; vr = []; vc = []; mine = null; want = null; card = false; saidNr = null; asOf = 0; expired = false;
+    const [d, p] = h.split('&anh=');
+    design = d; wantPic = p && p.includes('/') ? p : ''; turn++; ver = 0; now = null; T = null; vr = []; vc = []; mine = null; want = null; card = false; saidNr = null; asOf = 0; expired = false;
     over.clear(); views.clear(); stopEdit(false); closePop();
     draw(true);
     loop(turn);
@@ -138,6 +140,7 @@
     ver = a.ver;
     if (t) put(t, rows);
     draw(true);
+    if (T && wantPic) { const p = wantPic, i = p.indexOf('/'); wantPic = ''; history.replaceState(null, '', '#' + encodeURIComponent(design)); pictureDraw(p.slice(0, i), p.slice(i + 1), focus); }
     if (now) {
       if (saidNr != null && saidNr !== now.say[0] && now.say[2]) toast(now.say[2], !now.say[1]);
       saidNr = now.say[0];
@@ -569,7 +572,7 @@
       if (marks.has(key(id) + '\n' + vc[c].id)) k += ' k';
       if (q && x.t && (bare ? plain(low(x.t)) : low(x.t)).includes(q)) k += ' hit';
       d.className = k; d.style.width = left[c + 1] - left[c] + 'px'; d.dataset.r = i; d.dataset.k = c; d.setAttribute('role', 'gridcell');
-      if (x.p && x.p.length) { d.classList.add('pics'); for (const [name, on, cap] of x.p.slice(0, PICS)) d.append(el('img', { src: '/api/sheet-pic?' + new URLSearchParams({ id: design, q: key(id), n: name, w: 192 }), alt: cap || name, class: on ? null : 'no', 'data-p': name, loading: 'lazy', draggable: 'false', title: on ? 'Bấm để xem' : 'Ảnh này không vào file' })); if (picWords(x)) d.append(el('span', { text: picWords(x) })); }
+      if (x.p && x.p.length) { d.classList.add('pics'); for (const [name, on, cap, , , look] of x.p.slice(0, PICS)) d.append(el('img', { src: '/api/sheet-pic?' + new URLSearchParams({ id: design, q: key(id), n: name, w: 192, v: look || '' }), alt: cap || name, class: on ? null : 'no', 'data-p': name, loading: 'lazy', draggable: 'false', title: on ? 'Bấm để xem' : 'Ảnh này không vào file' })); if (picWords(x)) d.append(el('span', { text: picWords(x) })); }
       else if (x.t) d.append(x.t.length > 4000 ? x.t.slice(0, 4000) : x.t);
       pin(d, c); e.append(d);
     }
@@ -594,7 +597,7 @@
     $('rows').append(out);
     if (!vr.length && !$('rows').querySelector('.none')) {
       const some = T.order.length > 0;
-      $('rows').append(el('div', { class: 'none' }, some ? 'Không có dòng nào khớp. ' : 'Sheet này chưa có dòng nào. ', some ? btn('Bỏ lọc', () => { unfilter(); draw(true); focus(); }, 'link') : T.open && !shut() ? btn('Thêm dòng', () => insRow(true), 'link') : null));
+      $('rows').append(el('div', { class: 'none' }, some ? 'Không có dòng nào khớp. ' : now.sent ? 'Không còn câu nào chưa gửi. ' : 'Sheet này chưa có dòng nào. ', some ? btn('Bỏ lọc', () => { unfilter(); draw(true); focus(); }, 'link') : T.open && !shut() ? btn('Thêm dòng', () => insRow(true), 'link') : null));
     }
     paintSel();
   }
@@ -880,7 +883,7 @@
   function undo(again) { if (now && !now.sealed && (again ? now.redo : now.undo) || waiting) act(again ? 'redo' : 'undo'); else toast(again ? 'Không còn bước nào để làm lại' : 'Không còn bước nào để hoàn tác'); }
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { closePop(); if (drag) { drag = null; $('drop').style.display = 'none'; draw(true); } }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && !$('dlg').open && T) { e.preventDefault(); stopEdit(true); $('find').focus(); $('find').select(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && !$('dlg').open && !$('pic').open && T) { e.preventDefault(); stopEdit(true); $('find').focus(); $('find').select(); }
   });
 
   // words typed in the bar above the table
@@ -1108,32 +1111,72 @@
   const say = (title, text) => dialog(title, [text]);
   let toastEnd = 0;
   function hideToast() { $('toast').className = ''; delete $('toast').dataset.undo; }
+  /** @param back true = the last step can be undone here; a function = this undoes it */
   function toast(text, bad, back) {
     const t = $('toast');
-    t.replaceChildren(el('span', { text }), back ? btn('Hoàn tác', () => { hideToast(); undo(false); focus(); }, 'link') : '');
+    t.replaceChildren(el('span', { text }), back ? btn('Hoàn tác', () => { hideToast(); if (back === true) undo(false); else back(); focus(); }, 'link') : '');
     if (back) t.dataset.undo = '1'; else delete t.dataset.undo;
     t.className = 'show' + (bad ? ' bad' : '');
     clearTimeout(toastEnd); toastEnd = setTimeout(hideToast, bad ? 6500 : 4500);
   }
 
   // ---------------------------------------------------------------- pictures
+  const picUrl = (q, name, more) => '/api/sheet-pic?' + new URLSearchParams({ id: design, q, n: name, ...more });
+  const drawer = window.WPicture(el, btn);
+  /** The picture as the table has it now: name, in the file, words under it, kind, words in the project, how it goes to the client. */
+  const picNow = (id, col, name) => (T && T.rows.has(id) && T.ci.has(col) ? (cellOf(rowOf(id), T.ci.get(col)).p || []).find((p) => p[0] === name) : null);
   function pictureBox(id, c, i) {
     const col = vc[c].id, q = key(id), l = cellOf(rowOf(id), c).p || [];
     if (!l.length) return;
-    const k = clamp(i, l.length), [name, on, cap, role] = l[k], inn = el('input', { type: 'checkbox', checked: !!on }), text = el('input', { type: 'text', value: cap || '', autocomplete: 'off' });
-    const img = el('img', { class: 'pic', alt: cap || role || 'Ảnh', src: '/api/sheet-pic?' + new URLSearchParams({ id: design, q, n: name, w: 0 }) }), wrong = el('div', { class: 'wrong' });
-    img.onerror = () => { img.hidden = true; wrong.textContent = 'Không mở được ảnh này. File ảnh có thể chưa đồng bộ về máy.'; };
+    const k = clamp(i, l.length), [name, on, cap, role, , look] = l[k], inn = el('input', { type: 'checkbox', checked: !!on }), text = el('input', { type: 'text', value: cap || '', autocomplete: 'off' });
+    const img = el('img', { class: 'pic', alt: cap || role || 'Ảnh', src: picUrl(q, name, look ? { w: 1600, v: look } : { w: 0 }) }), wrong = el('div', { class: 'wrong' });
+    img.onerror = () => { img.hidden = true; wrong.textContent = look ? 'Không vẽ lại được phần đã sửa trên ảnh này nên ảnh không vào file gửi khách. Bấm Sửa ảnh để làm lại.' : 'Không mở được ảnh này. File ảnh có thể chưa đồng bộ về máy.'; };
     const no = !!shut(), save = async () => {
       if (no) return true;
-      const x = rowOf(id) && T.ci.has(col) ? (cellOf(rowOf(id), T.ci.get(col)).p || []).find((p) => p[0] === name) || l[k] : l[k];
+      const x = picNow(id, col, name) || l[k];
       if (text.value.trim() !== (x[2] || '')) { const r = await act('caption', { q, name, text: text.value.trim() }); if (!r.ok) return false; }
       if (inn.checked !== !!x[1]) { const r = await act('picture', { q, name, on: inn.checked }); if (!r.ok) return false; }
       return true;
     };
     inn.disabled = text.disabled = no;
     const go = (n) => async () => { if (await save()) pictureBox(id, T.ci.get(col), n); };
-    dialog('Ảnh kèm câu hỏi' + (l.length > 1 ? ', ' + (k + 1) + ' trên ' + l.length : ''), [img, wrong, role ? el('div', { class: 'mu', text: 'Loại ảnh: ' + role }) : null, l.length > 1 ? el('div', { class: 'row' }, btn('Ảnh trước', go(k - 1), null, { disabled: k === 0 }), btn('Ảnh sau', go(k + 1), null, { disabled: k === l.length - 1 })) : null,
+    const toDraw = async () => { if (await save()) { $('dlg').close(); pictureDraw(q, name, () => { const n = T && T.rows.has(id) && T.ci.has(col) ? (cellOf(rowOf(id), T.ci.get(col)).p || []).findIndex((x) => x[0] === name) : -1; if (n >= 0) pictureBox(id, T.ci.get(col), n); }); } };
+    dialog('Ảnh kèm câu hỏi' + (l.length > 1 ? ', ' + (k + 1) + ' trên ' + l.length : ''), [img, wrong, look ? el('div', { class: 'box', text: 'Ảnh này đã sửa để gửi khách. Ảnh gốc vẫn còn trong dự án.' }) : null, role ? el('div', { class: 'mu', text: 'Loại ảnh: ' + role }) : null,
+      el('div', { class: 'row' }, l.length > 1 ? [btn('Ảnh trước', go(k - 1), null, { disabled: k === 0 }), btn('Ảnh sau', go(k + 1), null, { disabled: k === l.length - 1 })] : null, now.client ? btn('Sửa ảnh', toDraw, null, { disabled: no, title: 'Cắt, khoanh, thêm mũi tên, ghi chữ, che' }) : null, look ? btn('Về ảnh gốc...', () => pictureBare(q, name, look), null, { disabled: no }) : null),
       el('label', { class: 'fld' }, 'Chú thích trong file', text), el('label', { class: 'ck' }, inn, 'Đưa ảnh này vào file')], no ? [] : [['Lưu ảnh', save]], no ? 'Đóng' : 'Hủy', false, true);
+  }
+  /** The table shows it at once, until Burp sends the rows again; {@code r} what Burp answered. */
+  function picIs(q, name, r) {
+    if (!T) return;
+    const l = [];
+    for (const [id, row] of T.rows) if (key(id) === q) for (let c = 0; c < T.cols.length; c++) if ((cellOf(row, c).p || []).some((p) => p[0] === name)) l.push([id, c, (x) => { x.p = x.p.map((p) => (p[0] === name ? [...p.slice(0, 5), r.look] : p)); }]);
+    if (l.length) atOnce(l)(r);
+  }
+  const picLook = (q, name) => get('sheet-look', { id: design, q, n: name });
+  /** @param back what to do when the picture is closed again */
+  async function pictureDraw(q, name, back) {
+    if (!now || !now.client || shut()) { toast(now && !now.client ? 'File nội bộ dùng ảnh gốc, chỉ ảnh gửi khách mới sửa được' : 'Chưa sửa ảnh được lúc này', true); return; }
+    let had;
+    try { had = await picLook(q, name); } catch (e) { toast('Chưa mở được ảnh: ' + e.message, true); return; }
+    if (had.no) { toast(had.no, true); return; }
+    drawer.open({ title: 'Sửa ảnh gửi khách' + (had.words ? ': ' + had.words : ''), src: picUrl(q, name, { w: 0, raw: 1 }), look: had.look, caption: had.words, where: 'Mọi file gửi khách có câu này. File nội bộ vẫn dùng ảnh gốc, ảnh gốc trong dự án không đổi.', back,
+      save: async (look, words) => {
+        const r = await act('pic-look', { q, name, look, was: had.sign }, true);
+        if (!r.ok) return r;
+        had.sign = r.look;
+        picIs(q, name, r);
+        if (words !== (had.words || '')) { const s = await act('caption', { q, name, text: words }, true); if (!s.ok) return s; }
+        return r;
+      } });
+  }
+  function pictureBare(q, name, look) {
+    dialog('Dùng lại ảnh gốc cho file gửi khách?', ['Phần đã cắt, khoanh, ghi chữ và che trên ảnh này sẽ bỏ hết. Khách sẽ thấy nguyên ảnh gốc.'], [['Dùng lại ảnh gốc', async () => {
+      const had = await picLook(q, name).catch(() => ({})), r = await act('pic-look', { q, name, look: null, was: look });
+      if (!r.ok) return false;
+      picIs(q, name, r);
+      toast('Đã dùng lại ảnh gốc', false, had.look ? async () => { const b = await act('pic-look', { q, name, look: had.look, was: '' }); if (b.ok) { picIs(q, name, b); toast('Đã lấy lại ảnh đã sửa'); } } : null);
+      return true;
+    }]], 'Giữ ảnh đã sửa', true);
   }
 
   // ---------------------------------------------------------------- the file

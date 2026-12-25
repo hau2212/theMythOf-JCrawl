@@ -70,11 +70,72 @@ final class WebSheetRun implements AutoCloseable {
             case "edits" -> {
                 return Json.write(Map.of("n", ListWorld.get(() -> ui.exportPage.designs.state(a[1]).edits().cells().size())));
             }
+            case "shot" -> {
+                // a question with a picture as large as a screen, with somebody's data in it
+                var g = small.api("GET", "/api/v1/cart");
+                String name = ui.engine.addQaImage(g, screen());
+                var q = themythofcrawl.model.QaItem.create(themythofcrawl.model.QaItem.Kind.QA, a[1], List.of(), "A", "An")
+                        .withImages(List.of(new themythofcrawl.model.QaItem.QaImage(name, themythofcrawl.model.QaItem.QaImage.Role.STEP, 1, "Hồ sơ người dùng", "", "")));
+                world().act(() -> ui.engine.putQa(g, q));
+                world().read();
+                return q.id() + "/" + name;
+            }
+            case "looks" -> {
+                return Json.write(new java.util.TreeMap<>(ui.project.store().looks().entrySet().stream().collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, e -> e.getValue().toMap()))));
+            }
+            case "cover" -> {
+                // somebody else covers something in it, in Burp or on another computer
+                var l = themythofcrawl.project.PictureLook.of(Json.parseObject(a[3]));
+                world().act(() -> ui.project.edit(List.of(themythofcrawl.project.SyncRecord.of(themythofcrawl.project.PictureLook.id(a[1], a[2]), "", "", l.toMap(), "Bình")), "Sửa ảnh gửi khách"));
+                world().idle();
+            }
+            case "pictures" -> {
+                // the sizes of the pictures in the file that was just made, and the colours at some points of the first with that size
+                List<Object> l = new ArrayList<>();
+                try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(newest().toFile())) {
+                    for (var e : z.stream().filter(e -> e.getName().startsWith("xl/media/")).sorted(java.util.Comparator.comparing(java.util.zip.ZipEntry::getName)).toList()) {
+                        var i = javax.imageio.ImageIO.read(z.getInputStream(e));
+                        List<Object> one = new ArrayList<>(List.of((long) i.getWidth(), (long) i.getHeight()));
+                        for (int k = 1; k + 1 < a.length; k += 2) {
+                            int x = Integer.parseInt(a[k]), y = Integer.parseInt(a[k + 1]);
+                            one.add(x < i.getWidth() && y < i.getHeight() ? String.format("%06x", i.getRGB(x, y) & 0xFFFFFF) : "-");
+                        }
+                        l.add(one);
+                    }
+                }
+                return Json.write(l);
+            }
             case "leave" -> world().act(() -> ui.web.sheets.leave());
             case "stop" -> ui.web.stop();
             default -> throw new IOException("? " + a[0]);
         }
         return "ok";
+    }
+
+    /** Somebody's profile as a site shows it; made up. */
+    static byte[] screen() {
+        var i = new java.awt.image.BufferedImage(1440, 900, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var g = i.createGraphics();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setColor(java.awt.Color.WHITE);
+        g.fillRect(0, 0, 1440, 900);
+        g.setColor(new java.awt.Color(0x0F766E));
+        g.fillRect(0, 0, 1440, 76);
+        g.setColor(java.awt.Color.WHITE);
+        g.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 24));
+        g.drawString("Cửa hàng mẫu", 60, 47);
+        g.setColor(new java.awt.Color(0x1F2937));
+        g.drawString("Hồ sơ người dùng", 60, 150);
+        g.setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 20));
+        String[][] l = {{"Họ tên", "Trần Thị Mẫu"}, {"Điện thoại", "0900 000 001"}, {"Email", "mau@example.com"}, {"Địa chỉ", "12 đường Ví Dụ, phường Mẫu"}, {"Hạng", "Vàng"}};
+        for (int k = 0; k < l.length; k++) {
+            g.setColor(new java.awt.Color(0x64748B));
+            g.drawString(l[k][0], 60, 220 + 56 * k);
+            g.setColor(new java.awt.Color(0x111827));
+            g.drawString(l[k][1], 300, 220 + 56 * k);
+        }
+        g.dispose();
+        return themythofcrawl.project.PictureBytes.png(i);
     }
 
     Path newest() throws Exception {

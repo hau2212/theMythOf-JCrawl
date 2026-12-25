@@ -12,7 +12,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** V_16.18: a file that nobody has changed anything about is, to the letter, the file of V_16.17 (written down before the change). */
+/** V_16.18: a file that nobody has changed anything about is, to the letter, the file of V_16.17 (written down before the change).
+ * Since V_16.19 the column "Ngày test" is 20 wide instead of 17: the day has seconds. */
 class V1618ExportSameTest {
     /**
      * The two numbers V_16.17 wrote wrongly when only some of the accounts are in the file: it counted all accounts, the formula in the same cell

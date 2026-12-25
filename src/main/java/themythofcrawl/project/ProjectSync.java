@@ -283,6 +283,7 @@ public final class ProjectSync implements AutoCloseable {
         List<ProjectData.LocalAccount> locals = ws == null ? List.of() : ProjectData.loadLocal(ws);
         // after the APIs: a merge puts their numbers down first, so none that was just read is given another one
         CarriedNumbers.take(store, me).forEach(host::say);
+        CarriedLooks.take(store, me);
         ProjectConfig cfg = store.config();
         if (cfg.me.isEmpty()) {
             cfg.me = me;

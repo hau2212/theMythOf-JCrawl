@@ -14,6 +14,7 @@ import themythofcrawl.core.Text;
  * <li>{@code mark:<rowId>:<letter>}: a manual status / note (JCrawl, the sheet, or a client round) - wins over auto</li>
  * <li>{@code note:<rowId>}: the row's note</li>
  * <li>{@code qa:<qaId>}: a Q&A / Info item; {@code qans:<qaId>}: an answer written in the sheet / client file</li>
+ * <li>{@code pic:<qaId>/<picture>}: how a picture goes to the client, see {@link PictureLook}</li>
  * <li>{@code project}: the shared project settings (PIC / PIC phụ); {@code presence:<member>}: who is testing what</li>
  * <li>{@code conflict:...}: two people wrote different values; the PIC picks one</li>
  * </ul>
@@ -51,6 +52,8 @@ public record SyncRecord(String id, String type, String owner, String account, M
     public static final String FN = "fn";
     /** V_16.16: "stt:<METHOD path>" the number of one API in the order found, see {@link Numbers}. */
     public static final String STT = "stt";
+    /** V_16.19: "pic:<qaId>/<picture>" what is cut, covered and drawn before the client gets it, see {@link PictureLook}. */
+    public static final String PICTURE = "pic";
 
     public SyncRecord {
         id = Text.nz(id);

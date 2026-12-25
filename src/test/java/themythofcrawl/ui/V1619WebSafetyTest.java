@@ -123,6 +123,8 @@ class V1619WebSafetyTest {
             assertTrue(r.head.contains("/bang#" + ExportSpec.TEAM), r.head);
             assertFalse(raw("GET", "/?k=" + secret + "&bang=x%0d%0aSet-Cookie:%20a=b", Map.of(), new byte[0]).head.contains("a=b"), "nothing of ours is taken into a header");
             assertFalse(raw("GET", "/?k=" + secret + "&bang=//evil.test", Map.of(), new byte[0]).head.contains("evil"), "and no way to another site");
+            assertTrue(raw("GET", "/?k=" + secret + "&bang=" + ExportSpec.ASK + "&anh=q1-2%2Fanh.png", Map.of(), new byte[0]).head.contains("/bang#" + ExportSpec.ASK + "&anh=q1-2/anh.png"), "straight to a picture");
+            assertFalse(raw("GET", "/?k=" + secret + "&bang=" + ExportSpec.ASK + "&anh=a%0d%0aSet-Cookie:%20a=b/c", Map.of(), new byte[0]).head.contains("a=b"));
             assertEquals(401, raw("GET", "/?k=wrong&bang=doi", Map.of(), new byte[0]).code);
 
             now();

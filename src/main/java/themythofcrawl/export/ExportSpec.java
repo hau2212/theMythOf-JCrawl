@@ -172,6 +172,9 @@ public record ExportSpec(String id, String name, Reader reader, String lang, Pro
         sheets = List.copyOf(sheets);
         reader = reader == null ? Reader.TEAM : reader;
         pictures = pictures == null ? ProjectWorkbook.Pictures.IN_ROW : pictures;
+        if (reader == Reader.CLIENT && pictures == ProjectWorkbook.Pictures.LINK) {
+            pictures = ProjectWorkbook.Pictures.OWN_SHEET;       // V_16.19: a link leads to the picture as it was taken, with nothing covered
+        }
         px = Math.clamp(px, 80, 1600);
     }
 

@@ -49,6 +49,7 @@ import themythofcrawl.export.ExportSpec;
 import themythofcrawl.export.SheetCells;
 import themythofcrawl.model.QaItem;
 import themythofcrawl.project.Columns;
+import themythofcrawl.project.PictureLook;
 import themythofcrawl.project.ProjectData;
 import themythofcrawl.project.ProjectWorkbook;
 import themythofcrawl.project.SheetDef;
@@ -1350,13 +1351,15 @@ final class ReviewTable {
             }
             int tw = t.scaled(THUMB_W), th = Math.min(t.scaled(THUMB_H), h - 6), x = PAD, y = (h - th) / 2, more = 0;
             for (QaItem.QaImage i : l) {
-                String key = q.item().id() + "/" + i.name();
+                String key = q.item().id() + "/" + i.name(), in = key;
+                PictureLook look = ReviewParts.look(desk, q, i.name());
                 if (x + tw > w - (more > 0 || l.size() > 1 ? t.scaled(26) : 4) && x > PAD) {
                     more++;
                     continue;
                 }
-                boolean hidden = desk.draft.edits().hidden().contains(key);
-                Image p = thumbs.of(key, () -> q.images() == null ? null : q.images().image(i.name()));
+                boolean hidden = desk.draft.edits().hidden().contains(in);
+                key = look == null ? key : key + "#" + look.sign();
+                Image p = thumbs.of(key, () -> ReviewParts.painted(look, q.images() == null ? null : q.images().image(i.name())));
                 g.setColor(t.surfaceAlt);
                 g.fillRect(x, y, tw, th);
                 if (p != null && !hidden && !out) {

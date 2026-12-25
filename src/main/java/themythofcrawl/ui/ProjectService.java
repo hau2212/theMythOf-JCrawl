@@ -357,7 +357,9 @@ final class ProjectService {
             return null;
         }
         ui.engine.flush();
-        return ProjectData.build(store.config(), ProjectData.loadLocal(Path.of(ui.engine.workspaceLocation())), store.records(), me());
+        ProjectStore from = store;
+        themythofcrawl.project.CarriedLooks.take(from, me());
+        return ProjectData.build(from.config(), ProjectData.loadLocal(Path.of(ui.engine.workspaceLocation())), from.records(), me()).looks(from::looks);
     }
 
     void syncSoon() {

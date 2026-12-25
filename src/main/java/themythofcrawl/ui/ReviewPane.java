@@ -270,10 +270,18 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
             empty.setMessage(desk.wrong().isEmpty() ? "Đang đọc dự án" : "Không dựng được bảng này", desk.wrong());
         } else if (table.narrowed()) {
             empty.setMessage("Không có dòng nào khớp", "Sheet này có " + seen.table().rows().size() + " dòng.");
+        } else if (allSent(desk)) {
+            empty.setMessage("Không còn câu nào chưa gửi", "Câu hỏi mới viết ở trang Hỏi đáp hoặc trong chi tiết của từng API.");
         } else {
             empty.setMessage("Sheet này chưa có dòng nào", table.open() ? "Bấm Thêm dòng để tự ghi, hoặc chọn sheet khác." : "Chọn sheet khác ở hàng trên.");
         }
         cards.show(right, some ? "table" : "empty");
+    }
+
+    /** The sheet of the questions has none because each has gone to the client before. */
+    static boolean allSent(ExportDesk desk) {
+        return desk.extra() != null && desk.extra().only().equals(java.util.Set.copyOf(ExportForm.NOBODY)) && desk.tab() != null
+                && desk.spec().sheet(desk.tab().sheet()) != null && desk.spec().sheet(desk.tab().sheet()).type() == SheetDef.Type.QA;
     }
 
     private void unfilter() {
@@ -529,7 +537,9 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
         ClusterMenu m = ClusterMenu.popup().cluster(Theme.Cluster.VIEW);
         boolean hub = ui.project.ready() && ui.project.sync() != null && ui.project.sync().hubOn();
         for (Pictures p : List.of(Pictures.OWN_SHEET, Pictures.IN_ROW, Pictures.LINK, Pictures.NONE)) {
-            if (p == Pictures.LINK && !hub && sp.pictures() != p) {
+            if (p == Pictures.LINK && sp.client()) {
+                m.off(says(p), Icons::redirect, "Khách không mở được thư mục ảnh của nhóm");
+            } else if (p == Pictures.LINK && !hub && sp.pictures() != p) {
                 m.off(says(p), Icons::redirect, "Cần nối Google Sheet của nhóm: ảnh nằm trong thư mục chung của nhóm");
             } else {
                 m.pick(says(p), p == Pictures.OWN_SHEET ? "bấm trong bảng để tới ảnh" : "", sp.pictures() == p, () -> draft.look(x -> x.pictures(p, x.px())));
