@@ -42,7 +42,7 @@ import themythofcrawl.ui.theme.Theme;
  * 2. Focus Mode (exact branch vs recursive isolation)
  * 3. Visual Clusters (ZERO mutation of ApiGroup.branch, Copy STT+Path, PlacementBook)
  * 4. NodeTypeCatalog CRUD, custom icons & persistence
- * 5. Redesigned RolesTab (SquareStatusRenderer, Role.Tier, live probeRole)
+ * 5. Vai trò (Role.Tier, live probeRole)
  * 6. Duplicate Lineage, SmartAdvice, Promote to Origin #1, Keep Origin & Hide #2+, Move Copy
  * 7. API Tag System & REFRESH Auto-Detection + M1–M4 RefreshPolicy
  */
@@ -302,13 +302,12 @@ class V2BetaFeaturesTest {
         assertFalse(dead.alive());
         assertEquals(401, dead.status());
 
-        // RolesTab UI uses sharp SquareStatusRenderer on column 1 (no legacy rounded SwitchRenderer)
+        // the page has a switch for every role
         SwingUtilities.invokeAndWait(() -> {
             MainPanel ui = new MainPanel(e, ws, new UiSmokeTest.HeadlessHost(), "v2f5");
             ui.tick(true);
             try {
-                assertInstanceOf(RolesTab.SquareStatusRenderer.class,
-                        ui.roles.roleTable().getColumnModel().getColumn(1).getCellRenderer());
+                assertTrue(List.of("Bật", "Tắt").contains(ui.roles.roleTable().getValueAt(1, 1)));
             } finally {
                 ui.dispose();
             }

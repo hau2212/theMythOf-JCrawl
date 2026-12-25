@@ -96,3 +96,27 @@ Không chức năng nào bị bỏ mà không ghi lý do.
 | Cột "Thấy bởi" | Câu "Thấy khi crawl bằng ..." ở khung dưới; dưới tên vai trò ghi "thấy N API" |
 | Dòng tổng kết phía trên | Dòng cuối trang |
 | Cuộn ngang mất cột đường dẫn | Hai cột đầu đứng yên khi cuộn ngang |
+
+## Phân quyền, Vai trò (`RolesPage`, `RoleForm`, `RuleRows`, `RoleDialogs`, `RoleCheck` thay `RolesTab`)
+
+| Trước | Bây giờ |
+|---|---|
+| Nút "Lưu Profile" | Bỏ: rời ô hoặc Enter là lưu, Ctrl+Z hoàn tác được 50 bước, chân trang ghi giờ lưu |
+| Huy hiệu tầng quyền (ADM, MGR, STF...) | Chữ sau tên vai trò: Quản trị, Quản lý, Nhân viên, Người dùng, Chưa đăng nhập; màu ở mép trái |
+| Công tắc bật, tắt | Cột "Bật" (bấm vào, hoặc phím cách; bôi nhiều dòng thì đổi cùng lúc) |
+| Tóm tắt luật của vai trò | Cột "Đăng nhập bằng": Token, Cookie JSESSIONID, Bỏ token và cookie |
+| Cảnh báo token hết hạn ở ba ô tóm tắt | Cột "Phiên" của từng vai trò và câu "N phiên không dùng được" ở chân trang, bấm để tới đúng vai trò |
+| Bảng luật (tên, giá trị, Mode) | Mỗi dòng một header hoặc cookie, sửa tại chỗ; giá trị che bớt, nút con mắt để xem |
+| Thêm luật, thêm JWT, đặt cookie, strip header, strip cookie, paste headers, paste cookies | Một nút "Dán đăng nhập...": dán token, dòng header, cả request, câu trả lời hoặc lệnh cURL, trang tự nhận ra. Sửa lẻ thì "Thêm dòng" rồi chọn cách ở nút bên cạnh |
+| Trích token, cookie từ API đã bắt | "Lấy từ API đã bắt...": ghi rõ của tài khoản nào, còn hạn không, lấy từ API nào |
+| Bảng giải mã JWT | Khung "Phiên đăng nhập" ghi tài khoản, quyền, hạn; "Xem cả nội dung token" mở đủ |
+| Chú giải các chế độ (cột Mode) | Bỏ: mỗi cách có câu giải thích ngay trong menu |
+| Chuyển luật lên, xuống | Bỏ nút: các dòng áp dụng từ trên xuống, dòng nào cần đứng sau thì xóa rồi thêm lại ở cuối |
+| Kiểm tra phiên | Nút "Kiểm tra phiên..."; chọn được API và vai trò, có dòng đối chứng không đăng nhập, dừng được |
+| So sánh 2 vai trò | "Thao tác, So sánh hai vai trò..." |
+| Tài khoản crawl (nút riêng) | Dòng 00 trong cùng bảng; đổi xong hỏi áp dụng cho N API đã bắt |
+| Bật, tắt vai trò theo nhánh hoặc API | Chuột phải, "Bật hoặc tắt ở một số nhánh, API..." |
+| Nhân bản, xóa, đưa lên, đưa xuống | Chuột phải hoặc "Thao tác"; phím Delete, Alt+Lên, Alt+Xuống. Xóa làm ngay và có nút Hoàn tác |
+| Import, export JSON, nạp 10 vai trò mẫu | "Thao tác" của trang; xuất được bản không kèm token và cookie |
+| Chưa có: tên trống hoặc trùng làm mất kết quả cũ | Báo ngay dưới ô, tên cũ giữ nguyên; đổi tên thì kết quả đã gửi đi theo |
+| Chưa có | Câu "Request vẫn mang ... của tài khoản crawl" khi vai trò chưa thay hết đăng nhập, kèm nút "Bỏ các thứ đó" |

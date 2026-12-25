@@ -63,7 +63,7 @@ import themythofcrawl.ui.theme.Theme;
  * 2) Deliverable 1: Single-row Top Header Bar (<= 1100px) + live Action status + 1-click ON/OFF ModernToggleSwitch
  * 3) Deliverable 2: Tree-First live Proxy-held requests ([CHỜ DUYỆT · CHƯA GỬI] inside target Branch) + inline Raw HTTP edit + Format JSON
  * 4) Deliverable 3: Detailed Proxy Queue (8-col table with Nhánh đích & Host, Branch/Host filters, MethodChipBar, ModernToggleSwitch, autoOpenWindow=false)
- * 5) Deliverable 4: RolesTab unified UI (ModernToggleSwitch in header + table, Burp-LAF-proof buttons)
+ * 5) Deliverable 4: Vai trò with a switch for each role
  * 6) Deliverable 5 & 6: Streamlined 5-tab Action Workbench + Progressive CRUD Form (fixed Save button, auto-naming) + Integrated Guide & 5 Playbooks
  * 7) Headless Light & Dark PNG visual verification (V35_SCREENSHOTS=1)
  */
@@ -317,10 +317,11 @@ final class V35TreeFirstUxTest {
                         pqView.dispose().run();
                     }
 
-                    // 2. RolesTab unified UI
+                    // 2. Vai trò: a switch in the line of every role
                     assertNoHtmlStrings(ui.roles.panel);
-                    assertFalse(findAll(ui.roles.panel, ModernToggleSwitch.class).isEmpty(),
-                            "RolesTab must use ModernToggleSwitch");
+                    for (int r = 1; r < ui.roles.roleTable().getRowCount(); r++) {
+                        assertTrue(List.of("Bật", "Tắt").contains(ui.roles.roleTable().getValueAt(r, 1)));
+                    }
 
                     // 3. ActionWorkbenchDialog: 5 streamlined tabs + legacy TAB_CHAIN/TAB_POOL/TAB_LOCK200 routing
                     JPanel wbPanel = ActionWorkbenchDialog.buildWorkbenchPanel(
@@ -431,7 +432,7 @@ final class V35TreeFirstUxTest {
                         }
                         renderPng(ui.root(), 1260, 760, outDir.resolve("topbar_tree_" + suffix + ".png").toFile());
 
-                        // 2. RolesTab with ModernToggleSwitch
+                        // 2. Vai trò
                         ui.selectTab(ui.roles.panel);
                         ui.tick(true);
                         renderPng(ui.root(), 1260, 740, outDir.resolve("roles_" + suffix + ".png").toFile());

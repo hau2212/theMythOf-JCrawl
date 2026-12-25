@@ -42,7 +42,7 @@ import themythofcrawl.ui.theme.Theme;
  * may come at any time: what is picked and what is seen stay where they are.
  */
 final class GroupTable {
-    enum Look { PLAIN, MONO, PATH, CHIP, DOT }
+    enum Look { PLAIN, BOLD, MONO, PATH, CHIP, DOT, SWITCH }
 
     /** {@code more}: grey words behind it; {@code key}: what it is sorted by; {@code tip} null = the words that are cut. */
     record Cell(String text, Function<Theme, Theme.Token> tone, Look look, String more, Comparable<?> key, String tip) {
@@ -60,6 +60,16 @@ final class GroupTable {
 
         static Cell mono(String s) {
             return new Cell(s, null, Look.MONO, "", null);
+        }
+
+        /** V_16.21: a name, and grey words behind it. */
+        static Cell bold(String s, String more) {
+            return new Cell(s, null, Look.BOLD, more, null);
+        }
+
+        /** V_16.21: on or off; {@code words} is what it means, for the tip and for reading it out. */
+        static Cell flip(boolean on, String words) {
+            return new Cell(on ? "Bật" : "Tắt", null, Look.SWITCH, "", on ? 0 : 1, words);
         }
 
         /** The parts that change from call to call are grey. */

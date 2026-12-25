@@ -407,7 +407,9 @@ class CoreTest {
     void jwtPreview() {
         String tok = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbGljZSIsInJvbGUiOiJhZG1pbiJ9.sig";
         String p = Jwt.preview("Bearer " + tok);
-        assertTrue(p.startsWith("JWT #1 [sub=alice, role=admin]"), p);
-        assertNotNull(Jwt.preview("none"));
+        assertTrue(p.startsWith("Nội dung:\n{") && p.contains("\"sub\": \"alice\""), p);
+        assertTrue(p.contains("Cách ký:\n{") && p.contains("HS256"), p);
+        assertTrue(Jwt.preview(tok + " " + tok.replace("sig", "gis")).startsWith("Token 1\n"));
+        assertEquals("Vai trò này không có token đọc được.", Jwt.preview("none"));
     }
 }

@@ -125,9 +125,11 @@ final class RequestComposer {
                 // Also clear customRequest on origResult so e.requestOf() returns the updated origRequest
                 g.origResult().setCustomRequest(null);
             } else {
-                Blob customBlob = e.storage.put(g.gid(), GroupCodec.reqName(targetRow), editedRequest);
-                targetRow.setCustomRequest(customBlob);
+                e.exchanges.custom(g, targetRow, editedRequest);
                 if (latestResponse != null && latestResponse.length > 0) {
+                    targetRow.setSentRequest(null);                  // this answer came from what was typed
+                    targetRow.setEditedSince(false);
+                    targetRow.setAt(System.currentTimeMillis());
                     Blob respBlob = e.storage.put(g.gid(), GroupCodec.respName(targetRow), latestResponse);
                     targetRow.setResponse(respBlob);
                     targetRow.setStatus(HttpBytes.statusCode(latestResponse));

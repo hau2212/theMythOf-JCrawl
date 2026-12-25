@@ -501,26 +501,17 @@ class ThemedComponentTest {
             MainPanel ui = new MainPanel(e, ws, new UiSmokeTest.HeadlessHost(), "p5");
             ui.tick(true);
 
-            // 1. RolesTab: row height, initials, JWT syntax colors + exp badge, RuleChipsRenderer paint
-            assertEquals("AD", RolesTab.initialsOf("01_Admin"));
-            assertEquals("GU", RolesTab.initialsOf("Guest"));
+            // 1. Vai trò: what each logs in with, how long that lasts, and the role that is picked beside the table
             ThemedTable roleTable = ui.roles.roleTable();
-            assertEquals(themythofcrawl.ui.theme.Theme.current().scaled(36), roleTable.getRowHeight());
-            assertNotNull(ui.roles.originalProfileCard());
-            roleTable.setRowSelectionInterval(1, 1);   // V_9.3.1: row 0 = Tài khoản crawl, roles start at row 1
-            assertTrue(ui.roles.expBadge().isVisible());
-            assertTrue(ui.roles.expBadge().getText().contains("hết hạn"), ui.roles.expBadge().getText());
-            javax.swing.text.StyledDocument doc = ui.roles.jwtInspector().getStyledDocument();
-            assertTrue(doc.getLength() > 0);
-            java.util.Set<java.awt.Color> jwtColors = new java.util.HashSet<>();
-            for (int i = 0; i < doc.getLength(); i++) {
-                jwtColors.add(javax.swing.text.StyleConstants.getForeground(doc.getCharacterElement(i).getAttributes()));
-            }
-            assertTrue(jwtColors.size() >= 3, "JWT JSON syntax highlighter should produce >= 3 distinct token colors");
-
+            assertEquals(4, roleTable.getRowCount(), "row 0 = Tài khoản crawl, roles start at row 1");
+            assertEquals("Hết hạn", roleTable.getValueAt(1, 4));
+            assertTrue(String.valueOf(roleTable.getValueAt(2, 4)).startsWith("Còn "), "" + roleTable.getValueAt(2, 4));
+            assertEquals("01_Admin Quản trị", roleTable.getValueAt(1, 2));
+            roleTable.setRowSelectionInterval(1, 1);
+            assertEquals("Hết hạn", ui.roles.form.chip.getText());
+            assertEquals(5, ui.roles.form.rows.rows().size());
             roleTable.setRowSelectionInterval(2, 2);
-            assertTrue(ui.roles.expBadge().isVisible());
-            assertTrue(ui.roles.expBadge().getText().contains("còn hạn"), ui.roles.expBadge().getText());
+            assertTrue(ui.roles.form.chip.getText().startsWith("Còn "), ui.roles.form.chip.getText());
 
             java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(640, 120, java.awt.image.BufferedImage.TYPE_INT_ARGB);
             java.awt.Graphics2D g2 = img.createGraphics();

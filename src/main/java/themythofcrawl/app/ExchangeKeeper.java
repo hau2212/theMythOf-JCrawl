@@ -58,6 +58,9 @@ final class ExchangeKeeper {
                         g.setExchange(before.withBlobs(e.storage.put(g.gid(), GroupCodec.PAIR_REQ, old), before.response()));
                     }
                 }
+                if (!Arrays.equals(req, Blob.bytesOf(g.origRequest()))) {
+                    g.results().forEach(r -> pin(g, r));
+                }
                 newReq = e.storage.put(g.gid(), GroupCodec.ORIG_REQ, req);
             }
             Blob newResp = resp == null ? g.origResponse() : e.storage.put(g.gid(), GroupCodec.ORIG_RESP, resp);
@@ -135,6 +138,25 @@ final class ExchangeKeeper {
             }
             g.setExchange(now);
             g.setOrigMeta(status, length);
+        }
+    }
+
+    /** V_16.21: the request of this row changes now: its answer keeps the one it came from. */
+    void pin(ApiGroup g, RoleResult r) {
+        if (r.responseBlob() != null && r.sentRequest() == null) {
+            byte[] was = e.shownRequestOf(g, r);
+            if (was != null) {
+                r.setSentRequest(e.storage.put(g.gid(), GroupCodec.sentReqName(r), was));
+            }
+        }
+    }
+
+    /** What the user typed for this row; null = what the extension builds again. */
+    void custom(ApiGroup g, RoleResult r, byte[] request) {
+        synchronized (g) {
+            pin(g, r);
+            r.setCustomRequest(request == null ? null : e.storage.put(g.gid(), GroupCodec.reqName(r), request));
+            r.setEditedSince(request != null && r.responseBlob() != null);
         }
     }
 
@@ -255,6 +277,7 @@ final class ExchangeKeeper {
         RoleResult r = g.origResult();
         r.setSentRequest(null);
         r.setCustomRequest(null);
+        r.setEditedSince(false);
         fillRow(r, null, g.origStatus(), g.origLength(), note);
     }
 

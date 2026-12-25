@@ -5,18 +5,19 @@ import java.util.List;
 import themythofcrawl.core.AuditLevel;
 
 /**
- * One row of an API: its original request, or one role's variant. A role variant is virtual: it keeps
- * the role's rule snapshot and its request is built from the original when it is viewed / sent /
- * pushed (see RoleRequestBuilder), unless the user edited it by hand.
+ * One row of an API: its original request, or one role's variant. A role variant is virtual: its request is
+ * built from the original when it is viewed / sent / pushed (see RoleRequestBuilder), unless the user edited
+ * it by hand. V_16.21: what is sent uses the role as it is now; the rules kept here belong to the kept answer.
  */
 public final class RoleResult {
     private volatile String roleName;  // display name, may carry a 01_ prefix
-    private final String roleKey;      // the role's own name
+    private volatile String roleKey;   // the role's own name
     private final int roleIndex;       // position in the global role list (-1 for the original)
     private final boolean original;
-    private final boolean strippedAuth;
+    private volatile boolean strippedAuth;
     private volatile List<HeaderRule> rules;
     private volatile Blob customRequest;
+    private volatile boolean editedSince; // V_16.21: the request was edited after the answer that is kept
     private volatile Blob response;
     private volatile Integer status;
     private volatile Integer length;
@@ -49,13 +50,19 @@ public final class RoleResult {
     public String roleName() { return roleName; }
     public void setRoleName(String n) { roleName = n; }
     public String roleKey() { return roleKey; }
+    /** V_16.21: the role has another name now. */
+    public void rename(String key, String shown) { roleKey = key; roleName = shown; }
     public int roleIndex() { return roleIndex; }
     public boolean original() { return original; }
     public boolean strippedAuth() { return strippedAuth; }
+    public void setStrippedAuth(boolean on) { strippedAuth = on; }
+    /** What the answer of this line was got with; before the first answer, what the role had when the line was made. */
     public List<HeaderRule> rules() { return rules; }
     public void setRules(List<HeaderRule> r) { rules = r == null ? List.of() : List.copyOf(r); }
     public Blob customRequest() { return customRequest; }
     public void setCustomRequest(Blob b) { customRequest = b; }
+    public boolean editedSince() { return editedSince; }
+    public void setEditedSince(boolean on) { editedSince = on; }
     public Blob responseBlob() { return response; }
     public void setResponse(Blob b) { response = b; }
     public Integer status() { return status; }

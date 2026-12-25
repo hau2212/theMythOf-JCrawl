@@ -148,7 +148,7 @@ public final class MainPanel {
     final ApiTab api;
     final TreeTab treeTab;
     final TimePage history;
-    final RolesTab roles;
+    final RolesPage roles;
     final SettingsTab settings;
     final LogTab log;
     /** V_16.17: Dự án > Danh sách API. */
@@ -275,7 +275,7 @@ public final class MainPanel {
             top.panel.setVisible(false);
         }
         history = new TimePage(this);
-        roles = new RolesTab(this);
+        roles = new RolesPage(this);
         settings = new SettingsTab(this);
         log = new LogTab(this);
         treeTab = new TreeTab(this);
@@ -309,7 +309,7 @@ public final class MainPanel {
         Object[][] t = {
             {"Thu thập", treeViews, "Mọi API: theo nhánh, theo thời gian hoặc bảng API; kết quả từng vai trò (Alt+1)"},
             {"Ma trận", matrix.panel, "Vai trò nào thấy / gọi được API nào: tìm lỗi phân quyền (Alt+2)"},
-            {"Vai trò", roles.panel, "Tài khoản test: token / cookie / JWT của từng vai trò (Alt+3)"},
+            {"Vai trò", roles.panel, "Các tài khoản để thử quyền: đăng nhập bằng gì, phiên còn hạn không (Alt+3)"},
             {"Tổng hợp", inbox.panel, "Mọi việc đang chờ bạn, mỗi loại 1 nút chính (Alt+4)"},
             {"Cần xử lý", places.panel, "API chờ xếp chỗ, bắt trùng, chỗ đang giữ và lịch sử chỗ (Alt+5)"},
             {"Lỗi", bugs.panel, "Lỗi đã đánh dấu, bằng chứng của từng lỗi, xuất báo cáo (Alt+6)"},
@@ -345,6 +345,7 @@ public final class MainPanel {
         shell.tools(comparePage.panel, comparePage.readNew, comparePage.undo);
         shell.tools(server.panel, server.tools());
         shell.tools(matrix.panel, matrix.tools());
+        shell.tools(roles.panel, roles.tools());
         shell.tools(bugs.panel, bugs.tools());
         shell.tools(places.panel, places.tools());
         shell.tools(overviewPage.panel, overviewPage.tools());
@@ -1294,7 +1295,7 @@ public final class MainPanel {
             api.markStrip.refresh();
             treeTab.markStrip.refresh();
             syncHeader();
-            roles.refreshCounts();
+            roles.refreshIfVisible();
         } else if (queueActive) {
             syncHeader();
         }

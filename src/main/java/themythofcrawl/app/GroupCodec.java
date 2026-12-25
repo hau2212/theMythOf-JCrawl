@@ -187,6 +187,9 @@ public final class GroupCodec {
         m.put("tab", r.tabName());
         m.put("custom_req", r.customRequest() != null);
         m.put("sent_req", r.sentRequest() != null);
+        if (r.editedSince()) {
+            m.put("edited_since", true);
+        }
         m.put("sent_note", r.sentNote());
         m.put("resp", r.responseBlob() != null);
         return m;
@@ -390,6 +393,7 @@ public final class GroupCodec {
             r.setSentRequest(st.blob(gid, sentReqName(r)));
         }
         r.setSentNote(Json.str(m, "sent_note", ""));
+        r.setEditedSince(r.customRequest() != null && Json.bool(m, "edited_since", false));
     }
 
     @SuppressWarnings("unchecked")

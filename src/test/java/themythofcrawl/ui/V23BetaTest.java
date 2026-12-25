@@ -175,25 +175,14 @@ final class V23BetaTest {
             try {
                 ui.tick(true);
                 JTable tbl = ui.roles.roleTable();
-                assertEquals(Theme.current().scaled(36), tbl.getRowHeight());
-                assertInstanceOf(RolesTab.SquareStatusRenderer.class, tbl.getColumnModel().getColumn(1).getCellRenderer());
-                assertTrue(tbl.getColumnModel().getColumn(1).getPreferredWidth() >= 64,
-                        "Bật column must fit the switch + label");
+                assertEquals(Theme.current().scaled(30), tbl.getRowHeight());
+                assertEquals("Bật", tbl.getValueAt(1, 1));
+                assertEquals("Tắt", tbl.getValueAt(2, 1));
 
-                TableCellEditor ed = tbl.getColumnModel().getColumn(1).getCellEditor();
-                assertNotNull(ed, "Column 1 must use a custom TableCellEditor");
-                Component edComp = ed.getTableCellEditorComponent(tbl, Boolean.FALSE, true, 1, 1);
-                assertFalse(edComp instanceof JCheckBox,
-                        "Custom status editor must NEVER flash a default Swing JCheckBox");
-                assertInstanceOf(RolesTab.SquareStatusRenderer.class, edComp);
-
-                List<themythofcrawl.ui.kit.ModernToggleSwitch> toggles = findAll(ui.roles.panel, themythofcrawl.ui.kit.ModernToggleSwitch.class);
-                assertFalse(toggles.isEmpty(), "Profile editor header must use ModernToggleSwitch for BẬT / TẮT");
-
-                // Toggle row 1 ON via table model and verify sync
-                tbl.setValueAt(Boolean.TRUE, 2, 1);   // row 0 = Tài khoản crawl, role 1 is row 2
+                ui.roles.toggle(2);                                // row 0 = Tài khoản crawl, role 1 is row 2
                 assertTrue(e.roles().get(1).enabled());
-                tbl.setValueAt(Boolean.FALSE, 2, 1);
+                assertEquals("Bật", tbl.getValueAt(2, 1));
+                ui.roles.toggle(2);
                 assertFalse(e.roles().get(1).enabled());
             } finally {
                 ui.dispose();

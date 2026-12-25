@@ -532,18 +532,18 @@ final class TreeTab {
                 if (ui.confirmDialog("Khôi phục request lúc bắt cho " + Text.apiLabel(shownGroup.gid())
                         + "?\nBản đã sửa của tài khoản crawl sẽ bị thay bằng bản lúc bắt.")) {
                     engine.restoreCapturedRequest(shownGroup);
-                    req.show(shownGroup.service(), engine.shownRequestOf(shownGroup, r));
+                    req.show(shownGroup.service(), engine.editedRequestOf(shownGroup, r));
                     ui.flash("Đã khôi phục request lúc bắt của " + Text.apiLabel(shownGroup.gid()) + ".");
                 }
                 return;
             }
             if (!r.original() && r.customRequest() != null) {
                 engine.setCustomRequest(shownGroup, r, null);
-                req.show(shownGroup.service(), engine.shownRequestOf(shownGroup, r));
+                req.show(shownGroup.service(), engine.editedRequestOf(shownGroup, r));
                 ui.flash("Đã bỏ request sửa tay của " + r.roleName() + ".");
                 return;
             }
-            req.show(shownGroup.service(), engine.shownRequestOf(shownGroup, r));
+            req.show(shownGroup.service(), engine.editedRequestOf(shownGroup, r));
             ui.flash("Đã bỏ thay đổi chưa lưu.");
         } else {
             ui.flash("Chọn 1 API / vai trò trong cây trước rồi bấm Khôi phục.");
@@ -719,7 +719,7 @@ final class TreeTab {
         reqLabel.setText(g.bare() ? " Request: " + Engine.NO_REQUEST
                 : " Request [" + Text.groupId(g.gid()) + " | " + r.roleName() + ", sửa trực tiếp tại đây] " + g.endpoint());
         respLabel.setText(" Response [" + r.roleName() + " | Status: " + st + " | Length: " + (r.length() != null ? r.length() : "-") + "]");
-        req.show(g.service(), engine.shownRequestOf(g, r));
+        req.show(g.service(), engine.editedRequestOf(g, r));
         resp.show(g.service(), engine.responseOf(g, r));
         shownState = r.state() + "/" + r.responseBlob();
         syncQuickButtons();

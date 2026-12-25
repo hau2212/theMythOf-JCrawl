@@ -212,7 +212,7 @@ public final class ModernToggleSwitch extends JComponent {
 
     /**
      * Reusable pure-Java2D switch painter (also used directly inside table cell renderers/editors
-     * such as {@code RolesTab} for pixel-identical visuals across the entire Extension).
+     * as in Vai trò, to look the same everywhere).
      */
     public static void paintSwitch(
             Graphics g,

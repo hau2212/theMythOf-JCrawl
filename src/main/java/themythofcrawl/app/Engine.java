@@ -194,6 +194,7 @@ public final class Engine {
     /** V_16.13 (P2): when and where the workspace is written lives in {@link Saver}. */
     private final Saver saver = new Saver(this);
     private final SameApi same = new SameApi(this);
+    private final RoleDesk roleDesk = new RoleDesk(this);
     private final ApiNumbers numbers = new ApiNumbers(this);
     private final PlaceMoves moves = new PlaceMoves(this);
     private final themythofcrawl.core.Decisions decisions = new themythofcrawl.core.Decisions(this::keepState);
@@ -2656,8 +2657,12 @@ public final class Engine {
     }
 
     // =================================================================== requests
-    /** Bytes a row sends: hand-edited request, the original, or the role's variant built on demand. */
+    /** Bytes a row sends: hand-edited request, the original, or the variant of the role as it is now (V_16.21), built on demand. */
     public byte[] requestOf(ApiGroup g, RoleResult r) {
+        return requestOf(g, r, roleDesk.rules(r));
+    }
+
+    private byte[] requestOf(ApiGroup g, RoleResult r, List<HeaderRule> rules) {
         if (r.customRequest() != null) {
             return r.customRequest().bytes();
         }
@@ -2665,10 +2670,36 @@ public final class Engine {
         if (orig == null) {
             return null;
         }
-        if (r.original() && r.rules().isEmpty()) {
+        if (r.original() && rules.isEmpty()) {
             return orig;
         }
-        return builder.build(orig, r.rules());
+        return builder.build(orig, rules);
+    }
+
+    /** V_16.21: what the next request of this row is built with (the login of the role as it is now). */
+    public List<HeaderRule> rulesNow(RoleResult r) {
+        return roleDesk.rules(r);
+    }
+
+    /** V_16.21: null = a role can get this name; {@code but} = the role that is to get it. */
+    public String wrongRoleName(String name, String but) {
+        return roleDesk.wrongName(name, but);
+    }
+
+    /** V_16.21: the role and everything that was kept under its old name. */
+    public boolean renameRole(String from, String to) {
+        return roleDesk.rename(from, to);
+    }
+
+    /** V_16.21: what is left of a deleted role called {@code name} is kept under another name, which is returned; null = nothing is left. */
+    public String setRoleAside(String name) {
+        return roleDesk.setAside(name);
+    }
+
+    /** V_16.21: and back again. */
+    public void renameLeftRole(String from, String to) {
+        roleDesk.move(from, to);
+        changes.structure();
     }
 
     /** The request that produced the shown response: the one really sent if it differed, else the built one. */
@@ -2679,7 +2710,12 @@ public final class Engine {
                 return b;
             }
         }
-        return requestOf(g, r);
+        return r.responseBlob() != null ? requestOf(g, r, r.rules()) : requestOf(g, r);
+    }
+
+    /** V_16.21: what a request editor shows: what was typed since the last answer, else the request of that answer. */
+    public byte[] editedRequestOf(ApiGroup g, RoleResult r) {
+        return r.editedSince() && r.customRequest() != null ? r.customRequest().bytes() : shownRequestOf(g, r);
     }
 
     public byte[] responseOf(ApiGroup g, RoleResult r) {
@@ -2690,7 +2726,7 @@ public final class Engine {
     }
 
     public void setCustomRequest(ApiGroup g, RoleResult r, byte[] request) {
-        r.setCustomRequest(request == null ? null : storage.put(g.gid(), GroupCodec.reqName(r), request));
+        exchanges.custom(g, r, request);
         touch(g);
     }
 
@@ -3102,7 +3138,7 @@ public final class Engine {
                     byte[] cBytes = r.customRequest().bytes();
                     if (cBytes != null) {
                         byte[] newCustom = ActionEngine.replaceIdInRequest(cBytes, targetOldId, newId.trim());
-                        r.setCustomRequest(storage.put(g.gid(), GroupCodec.reqName(r), newCustom));
+                        exchanges.custom(g, r, newCustom);
                     }
                 }
             }
@@ -3743,7 +3779,9 @@ public final class Engine {
         boolean forceRaw = work.forceRaw() || work.override() != null;
         ActionEngine.ActionMode mode = effectiveActionMode(g);
         try {
-            byte[] baseReq = requestOf(g, r);
+            Role role = roleDesk.now(r);
+            List<HeaderRule> rules = role == null ? r.rules() : role.rules();
+            byte[] baseReq = requestOf(g, r, rules);
             if (baseReq == null || g.bare()) {
                 throw new IllegalStateException(g.bare() ? NO_REQUEST : "request could not be built");
             }
@@ -3785,6 +3823,7 @@ public final class Engine {
             String via = quiet ? ROUTE_QUIET : ROUTE_BURP;
             Integer answer = resp == null || resp.length == 0 ? null : HttpBytes.statusCode(resp);
             exchanges.beforeOverwrite(g, r, answer == null ? 0 : answer, null);   // before its files are written over
+            RoleDesk.sentWith(r, role, rules);
             if (java.util.Arrays.equals(request, baseReq)) {
                 r.setSentRequest(null);
                 r.setSentNote(withRoute(work.note(), via));
@@ -3918,7 +3957,7 @@ public final class Engine {
     /** V_16.16: rows that came without what their role adds to a request. */
     void rowsFollowRoles(ApiGroup g) {
         for (RoleResult r : g.results()) {
-            roles.all().stream().filter(x -> x.name().equals(r.roleKey())).findFirst().ifPresent(x -> r.setRules(x.rules()));
+            r.setRules(roleDesk.rules(r));
         }
         syncRoles(g);
         applyOriginalProfile(g);
@@ -3928,56 +3967,23 @@ public final class Engine {
         return branchRules;
     }
 
+    synchronized void branchRules(List<BranchRule> now) {
+        branchRules = now;
+        stateDirty = true;
+    }
+
+    /** After everything that is being captured now. */
+    void later(Runnable r) {
+        captureExec.execute(() -> safely(r));
+    }
+
     /**
      * Switch roles on / off: GLOBAL (the roles' own flag), BRANCH (targets = branch paths, also for later
      * captures) or API (targets = APIs). Returns how many captured APIs changed.
      */
     public int applyRoleScope(Collection<String> roleNames, boolean enable, RoleScopes.Scope scope, Collection<?> targets,
                               boolean applyExisting) {
-        List<ApiGroup> affected = new ArrayList<>();
-        if (scope == RoleScopes.Scope.GLOBAL) {
-            roles.setEnabledByName(roleNames, enable);
-            saveRoles();
-            if (applyExisting) {
-                affected.addAll(groups());
-            }
-        } else if (scope == RoleScopes.Scope.BRANCH) {
-            List<BranchRule> rs = branchRules;
-            for (Object t : targets) {
-                rs = RoleScopes.withRule(rs, String.valueOf(t), roleNames, enable);
-                if (applyExisting) {
-                    affected.addAll(groupsUnder(String.valueOf(t)));
-                }
-            }
-            branchRules = rs;
-            synchronized (this) {
-                stateDirty = true;
-            }
-        } else {
-            for (Object t : targets) {
-                ApiGroup g = (ApiGroup) t;
-                for (String n : roleNames) {
-                    g.setRoleOverride(n, enable);
-                }
-                affected.add(g);
-            }
-        }
-        int changed = 0;
-        Set<ApiGroup> done = new HashSet<>();
-        for (ApiGroup g : affected) {
-            if (done.add(g) && syncRoles(g)) {
-                changed++;
-            }
-        }
-        String what = switch (scope) {
-            case GLOBAL -> "toàn bộ";
-            case BRANCH -> "nhánh: " + String.join(", ", targets.stream().map(String::valueOf).toList());
-            case API -> targets.size() + " API";
-        };
-        log((enable ? "Bật " : "Tắt ") + roleNames.size() + " role (" + String.join(", ", roleNames) + ") cho " + what + "; "
-                + changed + " API đã bắt được cập nhật.", null);
-        changes.structure();
-        return changed;
+        return roleDesk.scope(roleNames, enable, scope, targets, applyExisting);
     }
 
     public int removeBranchRule(String prefix, boolean applyExisting) {
@@ -3992,7 +3998,7 @@ public final class Engine {
                 changed += syncRoles(g) ? 1 : 0;
             }
         }
-        log("Đã xóa quy tắc role của nhánh '" + clean + "'; " + changed + " API cập nhật.", null);
+        log("Đã xóa quy tắc vai trò của nhánh '" + clean + "'; " + changed + " API cập nhật.", null);
         return changed;
     }
 
@@ -4010,7 +4016,7 @@ public final class Engine {
             Audit.recalc(g);
             touch(g);
             changes.structure();
-            log("Dựng lại với 1 API gốc + " + g.results().size() + " role hiện tại.", g.gid());
+            log("Dựng lại với 1 API gốc + " + g.results().size() + " vai trò hiện tại.", g.gid());
         }));
     }
 

@@ -60,7 +60,7 @@ import themythofcrawl.ui.theme.Theme;
  * 3) SettingsTab GridBagLayout anti-crushing fix at 900px, 1100px (2-col), and 1440px
  * 4) Aligned Dich badge + collapsible & split-screen responsive top chrome (MainPanel + ApiTab)
  * 5) (V_16.21: the inspector bar is gone, see V1621ApiPageTest)
- * 6) Redesigned minimalist RolesTab (protected 36px rows, AUTO_RESIZE_OFF, full "Trang thai", SquareStatusRenderer)
+ * 6) Redesigned minimalist RolesTab (what each role logs in with)
  * 7) Excel custom {placeholder} catalog, segment replacement, and Live Match Verifier
  */
 final class V22BetaTest {
@@ -298,13 +298,9 @@ final class V22BetaTest {
             try {
                 ui.tick(true);
                 JTable roleTable = ui.roles.roleTable();
-                assertEquals(Theme.current().scaled(36), roleTable.getRowHeight());
-                // V_8.2: table fills the width (no empty gap on the right); "Bật" column is compact.
-                assertEquals(JTable.AUTO_RESIZE_LAST_COLUMN, roleTable.getAutoResizeMode());
-                assertTrue(roleTable.getColumnModel().getColumn(1).getPreferredWidth() >= 64,
-                        "Bật column width must fit the switch + label");
-                assertInstanceOf(RolesTab.SquareStatusRenderer.class,
-                        roleTable.getColumnModel().getColumn(1).getCellRenderer());
+                assertEquals(Theme.current().scaled(30), roleTable.getRowHeight());
+                assertEquals("Token", roleTable.getValueAt(1, 3));
+                assertEquals("Cookie SESSION", roleTable.getValueAt(2, 3));
             } finally {
                 ui.dispose();
             }

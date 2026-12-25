@@ -510,19 +510,21 @@ final class ApiPane {
             return;
         }
         ApiGroup g = api;
-        List<Object> now = signs(g, r, r.customRequest(), r.sentRequest(), r.original() ? g.origRequest() : null, r.responseBlob() == null);
+        List<Object> now = signs(g, r, r.customRequest(), r.sentRequest(), r.original() ? g.origRequest() : null, r.responseBlob() == null,
+                r.responseBlob() == null ? engine.rulesNow(r) : r.rules());
         boolean typed = !asked.isEmpty() && asked.get(0) == g && asked.get(1) == r && req.edited() != null;
         if (!same(now, asked) && !typed) {
             asked = now;
             written = true;
-            req.show(g.service(), engine.shownRequestOf(g, r));
+            req.show(g.service(), engine.editedRequestOf(g, r));
         }
         now = signs(g, r, r.responseBlob(), r.original() ? g.origResponse() : null, r.status(), r.at());
         if (!same(now, answered)) {
             answered = now;
             resp.show(g.service(), engine.responseOf(g, r));
         }
-        got.setText(g.bare() && r.original() ? Engine.NO_REQUEST : ApiLook.verdict(g, r) + (r.status() == null ? "" : ", " + r.status()) + (r.length() == null ? "" : ", " + r.length() + " byte")
+        got.setText(g.bare() && r.original() ? Engine.NO_REQUEST : (r.editedSince() ? "Request vừa sửa, chưa gửi. Lần gửi trước: " : "") + ApiLook.verdict(g, r)
+                + (r.status() == null ? "" : ", " + r.status()) + (r.length() == null ? "" : ", " + r.length() + " byte")
                 + (r.elapsedMs() == null || r.elapsedMs() <= 0 ? "" : ", " + r.elapsedMs() + " ms"));
         got.revalidate();
     }
@@ -603,7 +605,7 @@ final class ApiPane {
     }
 
     private void pretty() {
-        byte[] now = req.edited() != null ? req.edited() : held != null ? held.originalRequest() : api == null || shown == null ? null : engine.shownRequestOf(api, shown);
+        byte[] now = req.edited() != null ? req.edited() : held != null ? held.originalRequest() : api == null || shown == null ? null : engine.editedRequestOf(api, shown);
         String out = now == null ? null : RequestComposerDialog.formatJsonBodyInRawHttp(new String(now, StandardCharsets.ISO_8859_1));
         if (out == null) {
             ui.flash("Request này không có body JSON");

@@ -25,6 +25,7 @@ final class SideSplit {
     private boolean filled = true;
     /** The size of the whole when it was divided last, and where the divider was put then. */
     private int divided, put;
+    private int usual = 352, share = 32;
 
     /** {@code key}: under which it is remembered whether it is open, and how large. */
     SideSplit(Prefs prefs, String key, Component main, JComponent side) {
@@ -58,6 +59,14 @@ final class SideSplit {
             }
         });
         show();
+    }
+
+    /** V_16.21: the side is what is worked in: as wide as this, and up to this part of the whole in a narrow window. */
+    SideSplit wide(int usual, int share) {
+        this.usual = usual;
+        this.share = share;
+        divide();
+        return this;
     }
 
     private int size(Component c) {
@@ -102,8 +111,8 @@ final class SideSplit {
         Theme t = Theme.current();
         String own = prefs.get(key + "side.w");
         boolean has = own != null && own.matches("\\d{1,5}");
-        int least = t.scaled(below ? 160 : 240), usual = below ? w * 48 / 100 : t.scaled(352);
-        int size = Math.max(least, Math.min(has ? t.scaled(Integer.parseInt(own)) : usual, w * (has ? below ? 75 : 60 : below ? 48 : 32) / 100));
+        int least = t.scaled(below ? 160 : 240), std = below ? w * 48 / 100 : t.scaled(usual);
+        int size = Math.max(least, Math.min(has ? t.scaled(Integer.parseInt(own)) : std, w * (has ? below ? 75 : Math.max(60, share) : below ? 48 : share) / 100));
         divided = w;
         put = w - split.getDividerSize() - size;
         split.setDividerLocation(put);

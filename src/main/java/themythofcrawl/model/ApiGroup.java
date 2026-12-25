@@ -244,6 +244,12 @@ public final class ApiGroup {
         nextVersionId = Math.max(nextVersionId, v.id() + 1);
     }
 
+    /** V_16.21: the same ones in the same order, with another name on some of them. */
+    public synchronized void setVersions(List<ApiVersion> same) {
+        versions.clear();
+        versions.addAll(same);
+    }
+
     public synchronized boolean removeVersion(int id) {
         return versions.removeIf(v -> v.id() == id);
     }

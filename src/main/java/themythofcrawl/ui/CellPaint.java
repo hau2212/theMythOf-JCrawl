@@ -23,6 +23,7 @@ final class CellPaint {
         return switch (c.look()) {
             case MONO, PATH -> t.monoFont;
             case CHIP -> t.smallBoldFont;
+            case BOLD -> t.boldFont;
             default -> t.baseFont;
         };
     }
@@ -66,10 +67,15 @@ final class CellPaint {
                     text(g, t.muted, f, x.more(), end + 8, h, w - end - 12);
                 }
             }
+            case SWITCH -> {
+                if (!x.text().isEmpty()) {
+                    themythofcrawl.ui.kit.ModernToggleSwitch.paintSwitch(g, t, 0, 0, t.scaled(30) + 14, h, x.text().equals("Bật"), false, false, true);
+                }
+            }
             default -> {
                 int end = text(g, ink, f, x.text(), 7, h, w - 14);
                 if (!x.more().isEmpty()) {
-                    text(g, t.muted, f, x.more(), end + (x.text().isEmpty() ? 0 : 8), h, w - end - 12);
+                    text(g, t.muted, t.baseFont, x.more(), end + (x.text().isEmpty() ? 0 : 8), h, w - end - 12);
                 }
             }
         }
