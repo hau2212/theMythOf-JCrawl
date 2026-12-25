@@ -114,6 +114,14 @@ public final class TargetList {
         return t;
     }
 
+    /** V_16.20: the same rows, known by other numbers. */
+    TargetList numbered(List<TargetEntry> rows, Map<Integer, Integer> to, int next, String signature) {
+        TargetList t = with(rows, kept, edits.stream().map(e -> new Edit(to.getOrDefault(e.row(), e.row()), e.field(), e.path(), e.was(), e.now())).toList());
+        t.sign = signature;
+        t.nextRow = Math.max(t.nextRow, next);
+        return t;
+    }
+
     /** This file goes on where {@code before} stopped: its counters, what was put right in it, and the numbers of its rows. */
     public TargetList after(TargetList before, List<TargetEntry> rows, Collection<String> right, List<Edit> changed) {
         TargetList t = with(rows, right, changed);

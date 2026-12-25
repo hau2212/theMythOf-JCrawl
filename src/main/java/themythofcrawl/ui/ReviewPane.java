@@ -10,6 +10,7 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 
@@ -23,6 +24,7 @@ import javax.swing.JPopupMenu;
 import themythofcrawl.excel.Xlsx;
 import themythofcrawl.export.ExportDraft;
 import themythofcrawl.export.ExportEdits;
+import themythofcrawl.export.ExportNews;
 import themythofcrawl.export.ExportOut;
 import themythofcrawl.export.ExportRunner;
 import themythofcrawl.export.ExportSpec;
@@ -319,7 +321,11 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
             l.add(part(", cả file khoảng " + CarryDialogs.size(m.bytes())));
         }
         out.say(l);
-        changes.say(changes(m));
+        List<Words.Part> did = new ArrayList<>(changes(m));
+        if (m.news() != null && m.news().on() && m.news().since() > 0) {
+            did.add(part((did.isEmpty() ? "" : ". ") + "So với lần trước: " + news(m.news())));
+        }
+        changes.say(did);
         safe.say(safe(m));
         last.want(see, !m.secrets().isEmpty());
     }
@@ -331,6 +337,17 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
         many(c, "sửa ", m.edited(), " ô");
         many(c, "thêm ", m.added(), " dòng");
         return c;
+    }
+
+    /** "3 dòng mới, 12 ô đổi" */
+    static String news(ExportNews.Sum n) {
+        List<String> l = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : List.of(Map.entry(" dòng mới", n.fresh()), Map.entry(" ô đổi", n.changed()), Map.entry(" dòng không còn", n.gone()), Map.entry(" sheet mới", n.sheets()))) {
+            if (e.getValue() > 0) {
+                l.add(e.getValue() + e.getKey());
+            }
+        }
+        return l.isEmpty() ? "không có gì đổi" : String.join(", ", l);
     }
 
     static List<Words.Part> safe(ExportRunner.Made m) {
@@ -557,6 +574,9 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
     private JPopupMenu rowMenu() {
         ClusterMenu m = ClusterMenu.popup().cluster(Theme.Cluster.VIEW);
         for (ReviewTable.Show s : ReviewTable.Show.values()) {
+            if (s == ReviewTable.Show.NEWS && !desk.spec().news() && table.showing() != s) {
+                continue;
+            }
             m.pick(s.label, "", table.showing() == s, () -> {
                 table.show(s);
                 refresh();

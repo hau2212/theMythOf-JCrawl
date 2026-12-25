@@ -122,6 +122,9 @@ public final class Theme {
     /** V_16.15: a picked row of a tree: a light band with an edge, so the colours on the row stay readable. */
     public final Color rowPick;
     public final Color rowPickEdge;
+    /** V_16.20: a cell that is not as in the last file, a row that was not in it; in the light theme as in the file itself. */
+    public final Color changed;
+    public final Color fresh;
     public final Color[] zebra;
 
     public final Font baseFont;
@@ -385,6 +388,8 @@ public final class Theme {
         this.frame = dark ? new Color(148, 163, 184) : new Color(51, 65, 85);
         this.rowPickEdge = dark ? mix(info.base(), Color.WHITE, 0.25) : info.base();
         this.rowPick = mix(surface, info.base(), dark ? 0.30 : 0.15);
+        this.changed = dark ? mix(surface, amber.base(), 0.42) : new Color(253, 230, 138);
+        this.fresh = dark ? mix(surface, amber.base(), 0.20) : new Color(254, 246, 216);
         this.send = token(new Color(194, 65, 12));        // #C2410C
         this.neutral = new Token(dotNone, surfaceAlt, hover, border, this.fg, neuSolid, neuOnSolid);
 

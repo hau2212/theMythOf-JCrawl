@@ -534,7 +534,7 @@
     for (const id of orderOf()) {
       const r = rowOf(id), out = r[1] & 1;
       if (!out) num.set(id, ++n);
-      if (v.show === 'd' && !out || v.show === 'a' && !(r[1] & 2) || v.show === 'e' && !r.some((x, i) => i > 1 && x != null && x.e != null)) continue;
+      if (v.show === 'd' && !out || v.show === 'a' && !(r[1] & 2) || v.show === 'n' && !r.some((x, i) => i > 1 && x != null && x.m) || v.show === 'e' && !r.some((x, i) => i > 1 && x != null && x.e != null)) continue;
       if (f.length && f.some(([i, set]) => set.has(cellOf(r, i).t)) || q && !has(r, q, bare)) continue;
       vr.push(id); y += height(r); tops.push(y);
     }
@@ -568,7 +568,7 @@
     for (let c = 0; c < vc.length; c++) {
       const x = cellOf(r, c), d = document.createElement('div');
       let k = 'c';
-      if (x.n) k += ' num'; if (x.k) k += ' g-' + x.k; if (x.b) k += ' fw'; if (x.w) k += ' wrap'; if (x.e != null) k += ' e'; if (!vc[c].can) k += ' lock';
+      if (x.n) k += ' num'; if (x.k) k += ' g-' + x.k; if (x.b) k += ' fw'; if (x.w) k += ' wrap'; if (x.e != null) k += ' e'; if (x.m) k += ' m' + x.m; if (!vc[c].can) k += ' lock';
       if (marks.has(key(id) + '\n' + vc[c].id)) k += ' k';
       if (q && x.t && (bare ? plain(low(x.t)) : low(x.t)).includes(q)) k += ' hit';
       d.className = k; d.style.width = left[c + 1] - left[c] + 'px'; d.dataset.r = i; d.dataset.k = c; d.setAttribute('role', 'gridcell');
@@ -689,6 +689,7 @@
     const o = $('orig');
     o.replaceChildren();
     if (!T || !r || !c) return stats();
+    if (x.o != null) o.append(el('i', { text: 'Lần xuất trước: ' + (x.o ? brief(x.o) : 'để trống'), title: x.o }));
     if (x.e != null) o.append(el('i', { text: 'Chữ gốc: ' + brief(x.e), title: x.e }), btn('Về chữ gốc', () => { original(); focus(); }, 'link'));
     else if (r[1] & 1) o.append(el('i', { text: 'Dòng đã bỏ khỏi file' }), btn('Đưa lại', () => { dropRows(false); focus(); }, 'link'));
     else if (!T.open) o.append(el('i', { text: 'Trang JCrawl tự dựng, chỉ xem' }));
@@ -747,7 +748,7 @@
     const section = (title, note) => { sec = el('section', null, el('h2', { text: title }), note ? el('p', { class: 'mu', text: note }) : null); out.push(sec); return sec; };
     section('Kiểm tra trước khi xuất');
     const kv = (a, b) => { if (b !== '') sec.append(el('div', { class: 'kv' }, el('span', { class: 'mu', text: a }), el('b', { text: b }))); };
-    kv('File', now.size); kv('Nặng khoảng', now.bytes); kv('Bạn đã sửa', now.changes);
+    kv('File', now.size); kv('Nặng khoảng', now.bytes); kv('Bạn đã sửa', now.changes); if (now.news) kv('So với lần trước', now.news);
     if (now.bads) {
       const d = el('div', { class: 'box bad' }, el('div', { text: n0(now.bads) + ' chỗ giống email, token, IP hoặc mật khẩu' }));
       for (const f of now.bad.slice(0, 3)) d.append(el('div', { class: 'mu', text: f.kind + (f.head ? ', cột ' + f.head : '') + ': ' + f.says }));

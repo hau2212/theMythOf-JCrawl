@@ -420,7 +420,13 @@ final class BaselineDialog {
             });
             TargetList now = p.list().withFile(from.toString().equals(copy) && was != null && !was.file().isEmpty() ? was.file() : from.toAbsolutePath().toString(), copy, at)
                     .loadedAt(System.currentTimeMillis());
-            ui.listPage.use(now, "Đã nạp " + now.size() + " dòng từ " + now.source(), () -> ui.selectTab(ui.listPage.panel));
+            String what = "Đã nạp " + now.size() + " dòng từ " + now.source();
+            Runnable then = () -> ui.selectTab(ui.listPage.panel);
+            if (was == null || p.other()) {
+                ui.listPage.useOther(now, what, then);
+            } else {
+                ui.listPage.use(now, what, then);
+            }
         });
     }
 

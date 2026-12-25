@@ -30,8 +30,10 @@ public final class ExportRunner implements ProjectWorkbook.Design {
      * @param only the questions this file is about, empty = all
      * @param link to a picture in the shared folder of the team, null = there is none
      * @param here V_16.20: what is open on this computer
+     * @param last V_16.20: what the files before said, null = nothing is known of them
      */
-    public record Extra(List<Map<String, Object>> log, BiFunction<ProjectData.QaRef, String, byte[]> remoteImage, BiFunction<ProjectData.QaRef, String, String> link, Set<String> only, Given.Source here) {
+    public record Extra(List<Map<String, Object>> log, BiFunction<ProjectData.QaRef, String, byte[]> remoteImage, BiFunction<ProjectData.QaRef, String, String> link, Set<String> only, Given.Source here,
+                        LastExports last) {
         public static final Extra NONE = new Extra(List.of(), null, null, Set.of());
 
         public Extra {
@@ -39,15 +41,19 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         }
 
         public Extra(List<Map<String, Object>> log, BiFunction<ProjectData.QaRef, String, byte[]> remoteImage, BiFunction<ProjectData.QaRef, String, String> link, Set<String> only) {
-            this(log, remoteImage, link, only, null);
+            this(log, remoteImage, link, only, null, null);
         }
 
         public Extra only(java.util.Collection<String> questions) {
-            return new Extra(log, remoteImage, link, new LinkedHashSet<>(questions), here);
+            return new Extra(log, remoteImage, link, new LinkedHashSet<>(questions), here, last);
         }
 
         public Extra here(Given.Source s) {
-            return new Extra(log, remoteImage, link, only, s);
+            return new Extra(log, remoteImage, link, only, s, last);
+        }
+
+        public Extra last(LastExports l) {
+            return new Extra(log, remoteImage, link, only, here, l);
         }
     }
 
@@ -67,8 +73,13 @@ public final class ExportRunner implements ProjectWorkbook.Design {
     public record Size(String sheet, String name, int rows, int cols, int pictures) {
     }
 
-    /** @param bytes about how large the file will be */
-    public record Made(List<Table> tables, List<Size> sizes, int dropped, int edited, int added, List<Found> secrets, List<Stale> stale, List<Problem> problems, long bytes, Map<String, byte[]> beside) {
+    /**
+     * @param bytes about how large the file will be
+     * @param news  V_16.20: how much is not as in the last file, null = nothing is known of the files before
+     * @param said  what {@link LastExports} keeps of it
+     */
+    public record Made(List<Table> tables, List<Size> sizes, int dropped, int edited, int added, List<Found> secrets, List<Stale> stale, List<Problem> problems, long bytes, Map<String, byte[]> beside,
+                       ExportNews.Sum news, List<LastExports.Said> said) {
         public boolean stopped() {
             return problems.stream().anyMatch(Problem::stops);
         }
@@ -83,8 +94,9 @@ public final class ExportRunner implements ProjectWorkbook.Design {
      *
      * @param keys   the code of each row, "" = nothing can be done to it
      * @param before {@link ExportEdits#at} to what a changed cell says in the project
+     * @param last   V_16.20: {@link ExportEdits#at} to what a cell said in the last file, where that is something else
      */
-    public record Look(Table table, List<String> keys, Map<String, String> before) {
+    public record Look(Table table, List<String> keys, Map<String, String> before, Map<String, String> last) {
     }
 
     private final ExportSpec spec;
@@ -122,7 +134,15 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         d.visibleRows().forEach(k -> rows.add(k.id));
         d.allQa().stream().filter(q -> x.only().isEmpty() || x.only().contains(q.item().id())).forEach(q -> rows.add(q.item().id()));
         int dropped = (int) edits.dropped().stream().filter(k -> rows.contains(k) || k.startsWith(LINE)).count();
-        return new Made(tables, sizes, dropped, r.applied.size(), added, secrets, List.copyOf(r.stale.values()), problems, about, r.beside);
+        return new Made(tables, sizes, dropped, r.applied.size(), added, secrets, List.copyOf(r.stale.values()), problems, about, r.beside, r.sum(x), r.said);
+    }
+
+    private ExportNews.Sum sum(Extra x) {
+        if (news != null || x.last() == null) {
+            return news == null ? null : news.sum();
+        }
+        List<Long> l = x.last().list(spec);
+        return new ExportNews.Sum(false, x.last().which(spec, l), 0, 0, 0, 0, l);
     }
 
     /** One sheet to look at and to change, null = there is no such sheet in the file. */
@@ -136,11 +156,11 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         if (s == null) {
             return null;
         }
-        ExportRunner r = new ExportRunner(spec, edits, true);
+        ExportRunner r = new ExportRunner(spec, edits, s.type().group != SheetDef.Type.Group.FILE);
         // what is made of the rows has only those that are in the file; the rows themselves are all to be seen
         Set<String> gone = switch (s.type()) {
             case QA, INFO -> Set.of();
-            case OVERVIEW, QA_DETAIL -> edits.dropped();
+            case OVERVIEW, QA_DETAIL, CONTENTS, NEWS -> edits.dropped();
             default -> {
                 Set<String> asked = new LinkedHashSet<>();
                 d.allQa().forEach(q -> asked.add(q.item().id()));
@@ -159,7 +179,7 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         for (int i = 0; i < one.rows().size(); i++) {
             keys.add(r.row(one, i));
         }
-        return new Look(one, keys, r.before);
+        return new Look(one, keys, r.before, r.news == null ? Map.of() : r.news.were(one.name()));
     }
 
     /**
@@ -207,6 +227,13 @@ public final class ExportRunner implements ProjectWorkbook.Design {
     private ProjectWorkbook.Options options(ProjectData d, Extra x, boolean real) {
         here = x.here();
         project = d;
+        some = !x.only().isEmpty();
+        if (spec.news()) {
+            List<Long> l = x.last() == null ? List.of() : x.last().list(spec);
+            long since = x.last() == null ? 0 : x.last().which(spec, l);
+            Map<String, List<String>> once = d.withoutList();
+            news = new ExportNews(x.last() == null ? null : x.last().read(spec, since), since, l, k -> once.getOrDefault(k, List.of()));
+        }
         boolean with = spec.pictures() == ProjectWorkbook.Pictures.IN_ROW || spec.pictures() == ProjectWorkbook.Pictures.OWN_SHEET;
         quick = !real;
         return new ProjectWorkbook.Options(spec.letters(), "", with, spec.px(), spec.client(), x.log(), x.remoteImage(), d.config().name,
@@ -411,8 +438,15 @@ public final class ExportRunner implements ProjectWorkbook.Design {
             }
         });
         List<Xlsx.Choice> choices = t.choices().stream().filter(c -> colAt.containsKey(c.col())).map(c -> new Xlsx.Choice(colAt.get(c.col()), c.values())).toList();
-        return new Table(t.name(), t.type(), outs.stream().map(Out::heading).toList(), in.stream().map(Line::cells).toList(), widths, hidden, pics, t.chart(), t.headerRow(), heights, editable,
+        Table now = new Table(t.name(), t.type(), outs.stream().map(Out::heading).toList(), in.stream().map(Line::cells).toList(), widths, hidden, pics, t.chart(), t.headerRow(), heights, editable,
                 outs.stream().map(Out::id).toList(), t.locked(), choices, frozen(s, outs));
+        if (!ExportNews.compared(t.type())) {
+            return now;
+        }
+        String of = t.type() == SheetDef.Type.ACCOUNT ? def.id() + "/" + t.cols().stream().filter(c -> c.startsWith(Columns.ACC_PREFIX)).findFirst().orElse(t.name()) : def.id();
+        List<String> keys = codes.get(t.name());
+        said.add(new LastExports.Said(of, now, keys));
+        return news == null ? now : news.look(of, now, keys, some && (t.type() == SheetDef.Type.QA || t.type() == SheetDef.Type.INFO));
     }
 
     /** The hidden columns JCrawl needs come first, then what the user picked. No two have the same heading: that is how a file that comes back is read. */
@@ -555,6 +589,10 @@ public final class ExportRunner implements ProjectWorkbook.Design {
     }
 
     // ------------------------------------------------------------------ V_16.20: what is open here, and what is said about the file
+    private ExportNews news;
+    private final List<LastExports.Said> said = new ArrayList<>();
+    /** The file is about some of the questions only. */
+    private boolean some;
     private Given.Source here = Given.Source.NONE;
     private ProjectData project;
     /** The codes of the rows of a sheet that was given, by its name; "" = none. */
@@ -562,8 +600,17 @@ public final class ExportRunner implements ProjectWorkbook.Design {
 
     @Override
     public Table given(SheetDef def, String name, List<Table> made) {
-        Given g = def.type() == SheetDef.Type.PEOPLE ? ProjectSheets.people(project) : here.of(def.type(), words);
+        Given g = def.type() == SheetDef.Type.PEOPLE ? ProjectSheets.people(project) : def.type().group == SheetDef.Type.Group.DAY ? ofDay(def.type()) : here.of(def.type(), words);
         return g == null ? null : table(def, name, g, made);
+    }
+
+    private DaySheets day;
+
+    private Given ofDay(SheetDef.Type t) {
+        if (day == null && here.day() != null) {
+            day = new DaySheets(project, here.day(), spec.letters(), words);
+        }
+        return day == null ? null : day.of(t);
     }
 
     private Table table(SheetDef def, String name, Given g, List<Table> made) {
@@ -633,13 +680,17 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         return text(v).equalsIgnoreCase(want);
     }
 
-    private static String col(int i) {
+    static String col(int i) {
         return i < 26 ? String.valueOf((char) ('A' + i)) : col(i / 26 - 1) + (char) ('A' + i % 26);
     }
 
     @Override
     public Table about(SheetDef def, String name, List<Table> all) {
-        return def.type() == SheetDef.Type.CONTENTS ? contents(name, all) : null;
+        if (def.type() == SheetDef.Type.CONTENTS) {
+            return contents(name, all);
+        }
+        Given g = news == null ? null : news.given(all, words);
+        return g == null ? null : table(def, name, g, all);
     }
 
     /** Which sheets there are, how much is in them, and a way into each. */
@@ -651,6 +702,9 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         rows.add(List.of(StyledCell.of(words.t("contents.made"), CellTone.BOLD), java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))));
         rows.add(List.of(StyledCell.of(words.t("contents.design"), CellTone.BOLD), words.say(spec.name())));
         rows.add(List.of(StyledCell.of(words.t("contents.lang"), CellTone.BOLD), words.name));
+        if (news != null && news.sum().since() > 0) {
+            rows.add(List.of(StyledCell.of(words.t("contents.since"), CellTone.BOLD), LastExports.day(news.sum().since())));
+        }
         rows.add(List.of());
         List<Object> head = new ArrayList<>();
         for (String h : List.of("contents.sheet", "contents.rows", "contents.holds")) {
@@ -749,8 +803,14 @@ public final class ExportRunner implements ProjectWorkbook.Design {
             if (spec.client() && s.type().teamOnly()) {
                 l.add(new Problem("Sheet " + s.called(words) + " là của nội bộ nên không vào file gửi khách", false));
             }
+            if (s.type() == SheetDef.Type.NEWS && news != null && news.sum().since() == 0) {
+                l.add(new Problem("Chưa có lần xuất trước để so, file này là mốc cho lần sau", false));
+                continue;
+            }
             if (!s.type().shared() && !madeFor.containsValue(s.id()) && !(spec.client() && s.type().teamOnly())) {
-                none.add(s.called(words));
+                if (day == null || s.type().group != SheetDef.Type.Group.DAY || tables.isEmpty()) {              // a day without questions is nothing to warn of
+                    none.add(s.called(words));
+                }
                 continue;
             }
             String own = s.called(words);

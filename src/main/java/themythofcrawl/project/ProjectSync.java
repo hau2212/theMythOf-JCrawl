@@ -217,6 +217,7 @@ public final class ProjectSync implements AutoCloseable {
             }
         }
         saveState();
+        ofDay(data, true);
     }
 
     /** Runs one cycle soon on the sync thread (after a mark, a new Q&A...). */
@@ -269,6 +270,17 @@ public final class ProjectSync implements AutoCloseable {
             }
         }
         listeners.forEach(Runnable::run);
+    }
+
+    /** V_16.20: what is so today, for the report of a day. */
+    private void ofDay(ProjectData d, boolean last) {
+        try {
+            if (d != null) {
+                themythofcrawl.export.DayBook.of(store.dir()).note(d, System.currentTimeMillis(), last);
+            }
+        } catch (RuntimeException e) {
+            // the project goes on without it
+        }
     }
 
     /** One full cycle (also called directly by tests). */
@@ -331,6 +343,7 @@ public final class ProjectSync implements AutoCloseable {
         d = store.revision() == rev ? d : ProjectData.build(cfg, locals, store.records(), me);     // the user set something while this was running
         data = d;
         mirror(d);
+        ofDay(d, false);
         try {
             store.snapshot(false);
         } catch (RuntimeException ignored) {

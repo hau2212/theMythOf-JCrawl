@@ -80,7 +80,7 @@ final class ReviewTable {
 
     /** Which rows are shown. */
     enum Show {
-        ALL("Tất cả dòng"), EDITED("Dòng đã sửa"), ADDED("Dòng bạn thêm"), DROPPED("Dòng đã bỏ"), ASKED("Dòng cần xem lại");
+        ALL("Tất cả dòng"), EDITED("Dòng đã sửa"), ADDED("Dòng bạn thêm"), DROPPED("Dòng đã bỏ"), ASKED("Dòng cần xem lại"), NEWS("Dòng mới hoặc có ô đổi");
 
         final String label;
 
@@ -397,6 +397,7 @@ final class ReviewTable {
             case EDITED -> touched.contains(k);
             case ADDED -> k.startsWith(ExportEdits.ADDED);
             case DROPPED -> gone(k);
+            case NEWS -> seen.table().rows().get(r).stream().anyMatch(c -> Xlsx.mark(c) != null);
             case ASKED -> odd.stream().anyMatch(s -> s.row().equals(k)) || !k.isEmpty() && secret.stream().anyMatch(s -> s.row().equals(k));
         };
         if (!yes || search.length == 0) {
@@ -1034,6 +1035,11 @@ final class ReviewTable {
                 }
             }
             String s = says(rows[r], at[c - first()]);
+            Object raw = seen.table().rows().get(rows[r]).size() > at[c - first()] ? seen.table().rows().get(rows[r]).get(at[c - first()]) : "";
+            if (Xlsx.mark(raw) == Xlsx.CellTone.CHANGED && seen.look() != null) {
+                String was = seen.look().last().getOrDefault(ExportEdits.at(k, col), "");
+                return was.isEmpty() ? "Lần xuất trước ô này để trống" : "Lần xuất trước: " + BarButton.clip(was.replace('\n', ' '), getFontMetrics(getFont()), 600);
+            }
             return !s.isEmpty() && getFontMetrics(getFont()).stringWidth(s) > getColumnModel().getColumn(c).getWidth() - 2 * PAD ? BarButton.clip(s.replace('\n', ' '), getFontMetrics(getFont()), 700) : null;
         }
 
@@ -1224,7 +1230,7 @@ final class ReviewTable {
         if (!(cell instanceof Xlsx.StyledCell s)) {
             return cell instanceof Xlsx.Link ? t.accent : null;
         }
-        return switch (s.look().tone() == null ? s.tone() : s.look().tone()) {
+        return switch (s.look().tone() == null || Xlsx.mark(s) != null ? s.tone() : s.look().tone()) {
             case DONE_GREEN -> t.success;
             case INFO_YELLOW -> t.warning;
             case MISSING_RED, ERROR_RED -> t.danger;
@@ -1310,8 +1316,9 @@ final class ReviewTable {
                 g.fillRect(0, 0, w, h);
             }
             Xlsx.Look own = raw instanceof Xlsx.StyledCell x ? x.look() : Xlsx.Look.NONE;
-            if (!picked && !out && !bad && own.tone() != null && tone(t, raw) != null) {
-                g.setColor(tone(t, raw).fill());            // a colour the user gave
+            Xlsx.CellTone mark = Xlsx.mark(raw);
+            if (!picked && !out && !bad && (mark != null || own.tone() != null && tone(t, raw) != null)) {
+                g.setColor(mark == null ? tone(t, raw).fill() : mark == Xlsx.CellTone.CHANGED ? t.changed : t.fresh);            // a colour the user gave, else it is new
                 g.fillRect(0, 0, w, h);
             }
             ProjectData.QaRef q = group(col).equals(Columns.Q_IMAGES) ? asked.get(k) : null;
@@ -1324,7 +1331,8 @@ final class ReviewTable {
                 Font f = Boolean.TRUE.equals(own.bold()) ? t.boldFont : col.equals(Columns.PATH) ? t.monoFont : t.baseFont;
                 FontMetrics fm = g.getFontMetrics(f);
                 g.setFont(f);
-                g.setColor(out ? t.muted : tone == null ? t.fg : tone == t.neutral ? t.muted : tone.text());
+                java.awt.Color ink = out ? t.muted : tone == null ? t.fg : tone == t.neutral ? t.muted : tone.text();
+                g.setColor(mark == null || picked || out || bad ? ink : Theme.ensureContrast(ink, mark == Xlsx.CellTone.CHANGED ? t.changed : t.fresh, 4.5, !t.dark));
                 List<String> lines = fixed() || col.equals(Columns.PATH) ? List.of(col.equals(Columns.PATH) ? CompareTable.clipLeft(s, fm, w - 2 * PAD) : BarButton.clip(s.replace('\n', ' '), fm, w - 2 * PAD))
                         : TickTable.lines(s, fm, w - 2 * PAD, TALL);
                 int y = (h - lines.size() * fm.getHeight()) / 2 + fm.getAscent();

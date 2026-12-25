@@ -114,7 +114,7 @@ final class ServerWorld implements AutoCloseable {
                 }
                 busy[0] = !page().idle() || writes;
             });
-            busy[0] |= Thread.getAllStackTraces().keySet().stream().anyMatch(x -> x.isAlive() && List.of("JCrawl-server", "JCrawl-compare", "JCrawl-dialog").stream().anyMatch(x.getName()::startsWith)
+            busy[0] |= Thread.getAllStackTraces().keySet().stream().anyMatch(x -> x.isAlive() && List.of("JCrawl-server", "JCrawl-compare", "JCrawl-dialog", "JCrawl-export").stream().anyMatch(x.getName()::startsWith)
                     && x.getState() != Thread.State.WAITING && x.getState() != Thread.State.TIMED_WAITING);
             quiet = busy[0] ? 0 : quiet + 1;
             if (System.currentTimeMillis() > end) {

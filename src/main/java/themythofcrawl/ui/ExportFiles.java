@@ -420,7 +420,8 @@ final class ExportFiles {
      * @param here the sheets of what is open on this computer; that is to be looked at on the EDT, before
      */
     static ExportRunner.Extra extra(ProjectStore store, ProjectSync sync, List<String> only, Given.Source here) {
-        ExportRunner.Extra x = new ExportRunner.Extra(store.logTail(500), sync == null ? null : sync::remoteImage, sync == null ? null : sync::imageLink, java.util.Set.of()).here(here);
+        ExportRunner.Extra x = new ExportRunner.Extra(store.logTail(500), sync == null ? null : sync::remoteImage, sync == null ? null : sync::imageLink, java.util.Set.of()).here(here)
+                .last(themythofcrawl.export.LastExports.of(store.dir()));
         return only.isEmpty() ? x : x.only(only);
     }
 
@@ -467,7 +468,7 @@ final class ExportFiles {
     /** Not for the EDT. */
     static Done write(ProjectService ps, ProjectStore store, ExportDraft.State s, ProjectData d, ExportRunner.Extra x, Target to) {
         ExportSpec sp = s.spec();
-        String name = ExportOut.fileName(to.name(), ExportOut.name(sp, store.config(), sp.client() ? store.nextRound() : 0, x.here().round()));
+        String name = ExportOut.fileName(to.name(), ExportOut.name(sp, store.config(), sp.client() ? store.nextRound() : 0, x.here().round(), x.here().day() == null ? null : x.here().day().day()));
         name = ExportOut.unused(store, d, sp, name, to.dir(), to.each());
         ExportOut.Out o = ExportOut.write(store, d, sp, s.edits(), x, name, to.dir(), to.each(), ps.me());
         return new Done(o, sp.client() && ps.ready() && ps.store() == store && ps.lockNumbers("đã gửi khách hàng"));

@@ -806,7 +806,7 @@ public final class ProjectData {
     }
 
     /** The ids an API found for a row of the Excel list has when there is no list, by row. */
-    Map<String, List<String>> withoutList() {
+    public Map<String, List<String>> withoutList() {
         Map<String, List<String>> out = new LinkedHashMap<>();
         for (LocalAccount l : list == null ? List.<LocalAccount>of() : locals) {
             RowOf rowOf = new RowOf(list, l);

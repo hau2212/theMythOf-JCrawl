@@ -55,7 +55,12 @@ public final class ExportOut {
      * @param server the round of the server, "" = none
      */
     public static String name(ExportSpec s, ProjectConfig cfg, int round, String server) {
-        String project = ProjectStore.safe(cfg.name).replaceAll("\\s+", "_"), day = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+        return name(s, cfg, round, server, null);
+    }
+
+    /** @param of the day it is about when it is the report of a day, null = today */
+    public static String name(ExportSpec s, ProjectConfig cfg, int round, String server, LocalDate of) {
+        String project = ProjectStore.safe(cfg.name).replaceAll("\\s+", "_"), day = (of == null || !s.ofDay() ? LocalDate.now() : of).format(DateTimeFormatter.ofPattern("yyyyMMdd"));
         boolean en = s.labels() == Labels.EN, asks = asksOnly(s);
         if (s.client()) {
             return (asks ? en ? "Questions" : "HoiDap" : en ? "Report" : "BaoCao") + "_" + project + (en ? "_round" : "_vong") + round;
@@ -104,7 +109,7 @@ public final class ExportOut {
 
     /** The questions and nothing else. */
     public static boolean asksOnly(ExportSpec s) {
-        List<ExportSpec.Sheet> on = s.sheets().stream().filter(ExportSpec.Sheet::on).toList();
+        List<ExportSpec.Sheet> on = s.sheets().stream().filter(x -> x.on() && x.type().group != SheetDef.Type.Group.FILE).toList();
         return !on.isEmpty() && on.stream().allMatch(x -> x.type() == SheetDef.Type.QA || x.type() == SheetDef.Type.QA_DETAIL || x.type() == SheetDef.Type.INFO);
     }
 
@@ -179,17 +184,30 @@ public final class ExportOut {
                     copy(round.shared(), f);
                     files.add(f);
                 }
+                keep(x, s, m);
             } else {
                 Path f = dir.resolve(named(fileName, d, s, specs.size() == 1));
                 pictures(dir, m.beside());
                 put(f, b);
                 files.add(f);
+                keep(x, s, m);
             }
         }
         if (round == null) {
             store.log(by, "export", dir.getFileName() == null ? dir.toString() : dir.getFileName().toString(), "Xuất " + (files.size() == 1 ? files.get(0).getFileName() : files.size() + " file"));
         }
         return new Out(files, round);
+    }
+
+    /** The next file of this design can say what is new. The file is there already: it does not fail because of this. */
+    private static void keep(ExportRunner.Extra x, ExportSpec s, ExportRunner.Made m) {
+        if (x.last() != null) {
+            try {
+                x.last().keep(s, m.said());
+            } catch (UncheckedIOException e) {
+                // the next one is compared with the one before
+            }
+        }
     }
 
     /** The pictures the file links to. The same picture has the same name every time: files in one folder share them. */

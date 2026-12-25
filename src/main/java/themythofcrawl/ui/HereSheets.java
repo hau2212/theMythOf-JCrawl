@@ -44,6 +44,7 @@ final class HereSheets implements Given.Source {
     private final List<PushList.Item> push;
     private final String index;
     private final ListPage.Shown listed;
+    private final themythofcrawl.export.DaySheets.About day;
     private final Map<Type, Given> made = new HashMap<>();
     private final Map<Labels, Given> table = new HashMap<>();
     private Map<Type, Given> ofRound;
@@ -70,12 +71,36 @@ final class HereSheets implements Given.Source {
         push = ui.pushList.items();
         index = ui.autoPush.index();
         listed = ui.listPage.asShown();
+        day = ui.project.ready() ? day(ui) : null;
+    }
+
+    /** What the report of a day needs that is not in the project. */
+    private themythofcrawl.export.DaySheets.About day(MainPanel ui) {
+        java.time.LocalDate of = ui.exportPage.day();
+        java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+        long from = of.atStartOfDay(zone).toInstant().toEpochMilli(), to = of.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+        java.util.function.LongPredicate in = at -> at >= from && at < to;
+        Map<String, Integer> todo = new java.util.LinkedHashMap<>();
+        int[] n = ui.inbox.counts();
+        for (int i = 0; i < n.length; i++) {
+            todo.put(ui.inbox.kinds().get(i).title(), n[i]);
+        }
+        int marked = (int) bugs.stream().filter(b -> in.test(b.bug().atMs())).count();
+        int wrote = ui.tracking.writes.log().all().stream().filter(b -> b.of().isEmpty()).mapToInt(b -> (int) b.lines().stream().filter(l -> l.state() == themythofcrawl.server.WriteLog.State.DONE && in.test(l.at())).count()).sum();
+        int came = items.isEmpty() ? -1 : (int) items.stream().filter(i -> in.test(ServerFacts.ms(i.time()))).count();
+        return new themythofcrawl.export.DaySheets.About(of, themythofcrawl.export.DayBook.of(ui.project.store().dir()), todo, marked, wrote, came);
+    }
+
+    @Override
+    public themythofcrawl.export.DaySheets.About day() {
+        return day;
     }
 
     /** What may be different the next time although the project says the same. EDT. */
     static List<Object> state(MainPanel ui) {
         return List.of(System.identityHashCode(ui.tracking.items()), System.identityHashCode(ui.tracking.result()), System.identityHashCode(ui.compare.view()),
-                ui.pushList.items().hashCode(), ui.comparePage.branches.hashCode(), System.identityHashCode(ui.engine.targets()), ui.listPage.sign());
+                ui.pushList.items().hashCode(), ui.comparePage.branches.hashCode(), System.identityHashCode(ui.engine.targets()), ui.listPage.sign(),
+                ui.exportPage.day(), ui.exportPage.form.desk.spec().ofDay() ? java.util.Arrays.hashCode(ui.inbox.counts()) : 0);
     }
 
     @Override

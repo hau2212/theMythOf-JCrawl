@@ -33,6 +33,11 @@ public record Given(List<String> cols, List<String> heads, List<List<Object>> ro
             return "";
         }
 
+        /** V_16.20: the day the report of a day is about, null = there is no such report. */
+        default DaySheets.About day() {
+            return null;
+        }
+
         /** Why there is nothing, "" = there is. */
         default String why(SheetDef.Type t) {
             return "";

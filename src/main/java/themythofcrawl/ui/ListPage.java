@@ -940,21 +940,38 @@ final class ListPage {
      * the same APIs.
      */
     void use(TargetList now, String what, Runnable after) {
-        use(now, what, false, after);
+        use(now, what, false, false, after);
     }
 
-    /** @param share also for the rest of the team when they had no list until now */
-    private void use(TargetList now, String what, boolean share, Runnable after) {
+    /** V_16.20: a file that has nothing to do with the list until now. */
+    void useOther(TargetList now, String what, Runnable after) {
+        use(now, what, true, false, after);
+    }
+
+    /**
+     * @param other its rows are not known by the numbers of the list until now, see {@link themythofcrawl.project.ListsBefore}
+     * @param share also for the rest of the team when they had no list until now
+     */
+    private void use(TargetList file, String what, boolean other, boolean share, Runnable after) {
         TargetList before = engine.targets();
         Object of = ui.project.ready() ? ui.project.store() : null;
         ListUse was = of == null ? null : ListUse.of(ui.project.config());
         ProjectData d = facts == null ? null : facts.data;
         ui.background("list-file", () -> {
-            List<SyncRecord> said = now != null || d == null || !d.hasList() || of == null ? List.of() : RowEdits.withoutList(d, ui.project.store(), ui.project.me());
+            TargetList now = file;
+            if (of != null && other) {
+                now = themythofcrawl.project.ListsBefore.numbered(ui.project.store(), before, file);
+            }
+            if (of != null && (other || file == null)) {
+                themythofcrawl.project.ListsBefore.keep(ui.project.store(), before);
+            }
+            List<SyncRecord> said = d == null || !d.hasList() || of == null ? List.of() : RowEdits.withoutList(d, now, ui.project.store(), ui.project.me());
             RowEdits.Step kept = said.isEmpty() ? null : RowEdits.put(ui.project.store(), said, ui.project.me(), what);
             give(now, was == null ? null : was.with(now, ui.project.canManage(), share));
-            return java.util.Optional.ofNullable(kept);
-        }, kept -> {
+            return new Used(now, kept);
+        }, x -> {
+            TargetList now = x.list;
+            RowEdits.Step kept = x.kept;
             if (of == null || !ui.project.ready() || ui.project.store() != of) {
                 return;
             }
@@ -963,8 +980,8 @@ final class ListPage {
                     return "File chuẩn đã đổi từ lúc đó nên giữ nguyên";
                 }
                 ui.background("list-file", () -> {
-                    if (kept.isPresent()) {
-                        RowEdits.undo(ui.project.store(), kept.get(), ui.project.me());
+                    if (kept != null) {
+                        RowEdits.undo(ui.project.store(), kept, ui.project.me());
                     }
                     give(before, was);
                     return "";
@@ -976,6 +993,9 @@ final class ListPage {
                 after.run();
             }
         });
+    }
+
+    private record Used(TargetList list, RowEdits.Step kept) {
     }
 
     /** What the project says about its list: the shared one, since when there is none, and whether rows come from a file at all. */
@@ -1027,7 +1047,7 @@ final class ListPage {
             themythofcrawl.project.ProjectStore.write(to, ListMembers.asFile(d));
             ListFile f = ListFile.open(to, null);
             return f.plan(f.guess, null).raw().withFile(to.toString(), to.toString(), 0).loadedAt(System.currentTimeMillis());
-        }, t -> use(t, "Đã lấy " + t.size() + " API làm file chuẩn", true, null));
+        }, t -> use(t, "Đã lấy " + t.size() + " API làm file chuẩn", true, true, null));
     }
 
     void loadFile() {

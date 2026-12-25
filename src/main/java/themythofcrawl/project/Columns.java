@@ -146,6 +146,13 @@ public final class Columns {
     /** Words of JCrawl stand among names somebody typed: only those marked as {@link themythofcrawl.export.Given.Say} are put into the language of the file. */
     private static final Set<String> MIXED = Set.of("SRV_BRANCH", "ON_SRV", "BEFORE", "AFTER", "IN_EXT", "REMARKS", "PUSHED_BY", "STATE_FILE", QA, BAC, INFO, BUGS, ROLES);
 
+    /** V_16.20: times and running numbers. They change by themselves, so a new one is no news. */
+    private static final Set<String> PASSING = Set.of(TESTED_AT, FOUND, Q_NO, Q_AT, L_AT, "NO", "TIME", "MET", "MET_AT", "LAST_AT", "SENT_AT", "SEEN_N", "SENT_N", "FOUND_N", "SENDS", "MS", "LEN", "DELTA", "COPIED", "NTH");
+
+    public static boolean passing(String id) {
+        return PASSING.contains(id);
+    }
+
     public static boolean spoken(String id) {
         return SPOKEN.contains(id) || id.startsWith(ROLE_PREFIX);
     }

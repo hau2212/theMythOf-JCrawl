@@ -668,6 +668,7 @@ final class OverviewPage {
         ClusterMenu m = ClusterMenu.popup();
         boolean on = ui.project.ready();                     // the search asks before the page was ever open
         m.cluster(Theme.Cluster.VIEW);
+        m.item("Báo cáo cuối ngày...", Icons::excel, "", ui.project.ready(), () -> ui.exportPage.openReview("day"));
         m.item("Dự án mới...", Icons::plus, ui::newProject);
         m.item("Mở dự án khác...", Icons::folder, ui::openProjectDialog);
         if (on) {

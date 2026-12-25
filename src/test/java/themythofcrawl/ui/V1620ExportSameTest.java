@@ -177,7 +177,7 @@ class V1620ExportSameTest {
         for (ExportSpec s : ExportSpec.ofThisComputer()) {
             assertEquals(s, ExportStore.usual(s.id(), new ProjectConfig()));
             assertEquals(s, ExportSpec.fromMap(themythofcrawl.core.Json.parseObject(themythofcrawl.core.Json.write(s.toMap()))), s.id());
-            assertEquals(!s.id().equals(ExportSpec.ALL), s.ofMemory(), s.id());
+            assertEquals(!List.of(ExportSpec.ALL, ExportSpec.DAY).contains(s.id()), s.ofMemory(), s.id());
             assertEquals(s.id(), ExportFiles.nearest(s.named("x", "của tôi")));
         }
     }

@@ -13,7 +13,8 @@ const burp = (...a) => new Promise((ok, no) => { waiting.push((l) => (l.startsWi
   let bad = 0, n = 0;
   const errs = [];
   p.setDefaultTimeout(8000);
-  p.on('pageerror', (e) => errs.push(e.stack)); p.on('console', (m) => { if (m.type() === 'error' && !/ERR_CONNECTION_REFUSED|status of 404/.test(m.text())) errs.push(m.text()); });
+  let stopped = false;                                       // from then on the page asks a server that is gone
+  p.on('pageerror', (e) => errs.push(e.stack)); p.on('console', (m) => { if (m.type() === 'error' && !/status of 404/.test(m.text()) && !(stopped && /ERR_(CONNECTION_(REFUSED|RESET|CLOSED|ABORTED)|EMPTY_RESPONSE)/.test(m.text()))) errs.push(m.text()); });
   const ok = (name, v, w) => { n++; const y = JSON.stringify(v) === JSON.stringify(w); if (!y) { bad++; console.log('SAI  ' + name + ': có ' + JSON.stringify(v) + ', cần ' + JSON.stringify(w)); } else if (process.env.ALL) console.log('ok   ' + name); };
   const shot = async (name) => { if (pics) await p.screenshot({ path: path.join(pics, name + '.png') }); };
   const saved = () => p.waitForFunction(() => document.getElementById('view').getAttribute('aria-busy') === 'false');
@@ -165,7 +166,7 @@ const burp = (...a) => new Promise((ok, no) => { waiting.push((l) => (l.startsWi
 
     // ---- another workspace; then Burp goes
     await burp('leave'); await p.waitForSelector('.card:has-text("đã đóng")'); ok('nói vì sao đóng', (await p.textContent('.card p')).includes('Workspace trong Burp vừa đổi'), true); await p.click('.card .main'); await p.waitForSelector('.c'); await done(); ok('mở lại được', (await heads()).length, h0.length);
-    await burp('stop'); await p.waitForSelector('.strip.bad'); ok('mất kết nối thì báo', (await p.textContent('.strip.bad')).startsWith('Mất kết nối với Burp'), true); await cell(0, NOTE).click(); await p.keyboard.type('không được mất'); await p.keyboard.press('Enter'); await p.waitForFunction(() => document.getElementById('dlg').open); ok('chữ vừa gõ không mất, thử lại được', [await title(), await p.textContent('#dlg .main')], ['Chưa lưu được vào Burp', 'Thử lại']);
+    stopped = true; await burp('stop'); await p.waitForSelector('.strip.bad'); ok('mất kết nối thì báo', (await p.textContent('.strip.bad')).startsWith('Mất kết nối với Burp'), true); await cell(0, NOTE).click(); await p.keyboard.type('không được mất'); await p.keyboard.press('Enter'); await p.waitForFunction(() => document.getElementById('dlg').open); ok('chữ vừa gõ không mất, thử lại được', [await title(), await p.textContent('#dlg .main')], ['Chưa lưu được vào Burp', 'Thử lại']);
   } catch (e) {
     bad++; console.log('DỪNG ' + e.stack.split('\n').slice(0, 14).join('\n')); console.log('trang: ' + JSON.stringify(errs) + " " + JSON.stringify(await p.evaluate(() => ({ state: document.getElementById('state').textContent, toast: document.getElementById('toast').textContent, dlg: document.getElementById('dlg').open && document.getElementById('dlg').textContent, cover: document.getElementById('cover').textContent, strips: document.getElementById('strips').textContent })).catch(() => ''))); if (pics) await p.screenshot({ path: path.join(pics, 'loi.png') }).catch(() => {});
   }

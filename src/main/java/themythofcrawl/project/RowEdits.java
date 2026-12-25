@@ -90,13 +90,17 @@ public final class RowEdits {
     }
 
     /**
-     * The Excel list is taken away: what was said about its rows goes on for the same APIs without a list. {@code keys}: the APIs found
-     * for a row, by row id.
+     * The Excel list is taken away, or {@code now} has not all of its rows: what was said about those goes on for the same APIs without a list.
      */
-    public static List<SyncRecord> withoutList(ProjectData d, ProjectStore store, String by) {
-        return withoutList(d, d.withoutList(), store.records().values(), by);
+    public static List<SyncRecord> withoutList(ProjectData d, themythofcrawl.excel.TargetList now, ProjectStore store, String by) {
+        Map<String, List<String>> keys = new LinkedHashMap<>(d.withoutList());
+        if (now != null) {
+            now.entries().forEach(e -> keys.remove(ProjectData.stdRowId(e.rowNo())));
+        }
+        return withoutList(d, keys, store.records().values(), by);
     }
 
+    /** @param keys the APIs found for a row, by row id */
     static List<SyncRecord> withoutList(ProjectData d, Map<String, List<String>> keys, Collection<SyncRecord> all, String by) {
         List<SyncRecord> out = new ArrayList<>();
         long now = System.currentTimeMillis();

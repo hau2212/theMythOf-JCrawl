@@ -20,10 +20,12 @@ import javax.swing.JTextField;
 import themythofcrawl.core.Text;
 import themythofcrawl.export.ExportDraft;
 import themythofcrawl.export.ExportEdits;
+import themythofcrawl.export.ExportNews;
 import themythofcrawl.export.ExportOut;
 import themythofcrawl.export.ExportRunner;
 import themythofcrawl.export.ExportSpec;
 import themythofcrawl.export.Labels;
+import themythofcrawl.export.LastExports;
 import themythofcrawl.project.ProjectData;
 import themythofcrawl.project.ProjectStore;
 import themythofcrawl.project.ProjectSync;
@@ -56,6 +58,13 @@ final class ExportForm implements ExportFiles.Asks {
     final JTextField name = new JTextField();
     final JButton place = Ui.secondaryBtn("Đổi chỗ...", null, this::place);
     final ReviewPane.Words size = new ReviewPane.Words(), safe = new ReviewPane.Words(), changes = new ReviewPane.Words();
+    final ModernToggleSwitch news = new ModernToggleSwitch(false, true);
+    final BarButton since = new BarButton("").before("So với:");
+    final JLabel newsSays = new JLabel();
+    final OneRow newsRow = new OneRow(Theme.CONTROL);
+    final BarButton day = new BarButton("");
+    final JLabel daySays = new JLabel();
+    final Component newsLine, dayLine;
     final LinkButton see = new LinkButton("Xem từng chỗ", t -> t.danger, this::secrets);
     private final JLabel where = new JLabel();
     private final LinkButton home = new LinkButton("Về chỗ có sẵn", this::home);
@@ -115,6 +124,20 @@ final class ExportForm implements ExportFiles.Asks {
         OneRow l = new OneRow(Theme.CONTROL).left(lang, pictures);
         l.setBorder(BorderFactory.createEmptyBorder());
         rows.add(row("Ngôn ngữ", l));
+        news.labels("", "");
+        news.getAccessibleContext().setAccessibleName("Tô màu phần mới");
+        news.setToolTipText("Bật: tô màu dòng mới và ô đổi so với lần xuất trước, thêm sheet Có gì mới");
+        news.onChange(on -> desk.draft.look(s -> s.news(on)));
+        since.opens(this::sinceMenu);
+        since.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
+        newsRow.setBorder(BorderFactory.createEmptyBorder());
+        newsRow.left(news, since, newsSays);
+        newsLine = rows.add(row("Phần mới", newsRow));
+        day.opens(this::dayMenu);
+        day.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
+        OneRow of = new OneRow(Theme.CONTROL).left(day, daySays);
+        of.setBorder(BorderFactory.createEmptyBorder());
+        dayLine = rows.add(row("Ngày", of));
         name.setMinimumSize(new Dimension(Theme.current().scaled(220), Theme.current().scaled(Theme.CONTROL)));
         name.setPreferredSize(new Dimension(4000, Theme.current().scaled(Theme.CONTROL)));    // all that is left
         to = new OneRow(Theme.CONTROL).middle(name).right(where, home, Ui.tall(place)).fold("where", where);
@@ -275,7 +298,7 @@ final class ExportForm implements ExportFiles.Asks {
         ExportSpec s = desk.spec();
         ProjectStore st = ui.project.store();
         String was = usual;
-        usual = ExportOut.name(s, st.config(), s.client() ? ui.clientPage.next() : 0, ui.tracking.config().round()) + ".xlsx";
+        usual = ExportOut.name(s, st.config(), s.client() ? ui.clientPage.next() : 0, ui.tracking.config().round(), ui.exportPage.day()) + ".xlsx";
         String now = target.name().isEmpty() ? usual : target.name();
         opening = true;
         try {
@@ -292,6 +315,89 @@ final class ExportForm implements ExportFiles.Asks {
         place.setToolTipText("Đang lưu " + dir);                  // the words beside it go first when the window is narrow
         where.setForeground(Theme.current().muted);
         to.want(home, target.dir() != null);
+    }
+
+    // ------------------------------------------------------------------ beside the last file
+    /** V_16.20: which file of before it is compared with. */
+    javax.swing.JPopupMenu sinceMenu() {
+        ClusterMenu m = ClusterMenu.popup().cluster(Theme.Cluster.VIEW);
+        ExportNews.Sum n = desk.made() == null ? null : desk.made().news();
+        if (n == null || n.all().isEmpty() || !files.here()) {
+            m.off("Chưa có lần xuất nào", Icons::info, "");
+            return m.menu();
+        }
+        LastExports last = LastExports.of(ui.project.store().dir());
+        boolean own = last.picked(id()) != 0;
+        m.pick("Lần cuối trước hôm nay", "JCrawl tự chọn", !own, () -> since(last, 0));
+        m.cluster(Theme.Cluster.ARRANGE);
+        for (long at : n.all()) {
+            m.pick(OverviewPage.when(at), "", own && at == n.since(), () -> since(last, at));
+        }
+        return m.menu();
+    }
+
+    private void since(LastExports last, long at) {
+        last.pick(id(), at);
+        desk.later();
+    }
+
+    // ------------------------------------------------------------------ the report of a day
+    /** V_16.20: today, and the days before that JCrawl still knows something of. */
+    javax.swing.JPopupMenu dayMenu() {
+        ClusterMenu m = ClusterMenu.popup().cluster(Theme.Cluster.VIEW);
+        java.time.LocalDate now = java.time.LocalDate.now(), is = ui.exportPage.day();
+        m.pick("Hôm nay", dayText(now), is.equals(now), () -> ui.exportPage.day(null));
+        List<java.time.LocalDate> before = !ui.project.ready() ? List.of() : themythofcrawl.export.DayBook.of(ui.project.store().dir()).days().stream().filter(d -> d.isBefore(now)).limit(14).toList();
+        for (java.time.LocalDate d : before) {
+            m.pick(d.equals(now.minusDays(1)) ? "Hôm qua" : dayName(d), dayText(d), is.equals(d), () -> ui.exportPage.day(d));
+        }
+        if (before.isEmpty()) {
+            m.note("Từ mai chọn được cả ngày hôm nay");
+        }
+        return m.menu();
+    }
+
+    private static String dayText(java.time.LocalDate d) {
+        return java.time.format.DateTimeFormatter.ofPattern("dd/MM").format(d);
+    }
+
+    private static String dayName(java.time.LocalDate d) {
+        return d.getDayOfWeek() == java.time.DayOfWeek.SUNDAY ? "Chủ nhật" : "Thứ " + (d.getDayOfWeek().getValue() + 1);
+    }
+
+    /** The name of the file says the day as well. */
+    void dayChanged() {
+        name();
+        refresh();
+    }
+
+    private void days() {
+        ExportSpec s = desk.spec();
+        java.time.LocalDate now = java.time.LocalDate.now(), is = ui.exportPage.day();
+        newsLine.setVisible(s.canHaveNews() || s.news());
+        dayLine.setVisible(s.ofDay());
+        day.setText(is.equals(now) ? "Hôm nay, " + dayText(is) : is.equals(now.minusDays(1)) ? "Hôm qua, " + dayText(is) : dayName(is) + ", " + dayText(is));
+        daySays.setForeground(Theme.current().muted);
+        daySays.setText(is.equals(now) ? "Tính từ 0 giờ tới lúc này" : "Việc còn chờ là của lúc này");
+    }
+
+    private void news(ExportRunner.Made m) {
+        ExportNews.Sum n = m == null ? null : m.news();
+        boolean on = desk.spec().news(), before = n != null && !n.all().isEmpty();
+        if (news.isSelected() != on) {
+            news.setSelected(on);
+        }
+        newsRow.want(news, on || before);
+        newsRow.want(since, on && before);
+        since.setText(before && n.since() > 0 ? OverviewPage.when(n.since()) : "không đọc được");
+        newsSays.setForeground(Theme.current().muted);
+        newsSays.setText(n == null ? "" : !before ? "Lần sau xuất file này, bạn sẽ tô được phần mới so với lần này."
+                : !on ? "Tô màu dòng mới và ô đổi, thêm sheet Có gì mới. Lần trước: " + OverviewPage.when(n.all().get(0)).toLowerCase(java.util.Locale.ROOT)
+                : n.on() ? capital(ReviewPane.news(n)) : "");
+    }
+
+    private static String capital(String s) {
+        return s.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + s.substring(1);
     }
 
     // ------------------------------------------------------------------ the rows
@@ -363,7 +469,7 @@ final class ExportForm implements ExportFiles.Asks {
     void enable(boolean on) {
         if (on != usable) {
             usable = on;
-            for (Component c : List.of(accounts, sheets, lang, pictures, name, place, see, home)) {
+            for (Component c : List.of(accounts, sheets, lang, pictures, news, since, day, name, place, see, home)) {
                 c.setEnabled(on);
             }
         }
@@ -371,6 +477,7 @@ final class ExportForm implements ExportFiles.Asks {
 
     void refresh() {
         ExportSpec s = desk.spec();
+        days();
         ProjectData d = desk.data();
         List<String> letters = d == null ? List.of() : d.letters();
         accounts.show(letters.stream().map(l -> new TickLine.Item(l, d.config().accountDisplay(l), "", s.letters().isEmpty() || s.letters().contains(l))).toList());
@@ -409,6 +516,7 @@ final class ExportForm implements ExportFiles.Asks {
         size.say(m == null || z == null ? List.of() : List.of(ReviewPane.part(ReviewPane.size(z) + (desk.tabs().size() > 1 ? ", cả file khoảng " : ", khoảng ") + CarryDialogs.size(m.bytes()))));
         safe.say(m == null ? List.of() : ReviewPane.safe(m));
         changes.say(m == null ? List.of() : ReviewPane.changes(m));
+        news(m);
         said.want(see, m != null && !m.secrets().isEmpty());
         notes.show(ReviewPane.notes(ui, files, desk));
         changed.run();

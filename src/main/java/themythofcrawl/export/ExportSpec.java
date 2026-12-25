@@ -431,7 +431,7 @@ public record ExportSpec(String id, String name, Reader reader, String lang, Pro
 
     // ------------------------------------------------------------------ V_16.20: a design for every other file, all for the team
     public static final String FILES = "api-va-file-chuan", ACCESS = "phan-quyen", BUGS = "loi", ROUND = "round-server", COMPARE = "doi-chieu", PUSH = "danh-sach-day", LISTED = "danh-sach-dang-xem",
-            ALL = "tat-ca";
+            ALL = "tat-ca", DAY = "cuoi-ngay";
 
     private static ExportSpec own(String id, String name, List<Sheet> sheets) {
         return new ExportSpec(id, name, Reader.TEAM, "vi", ProjectWorkbook.Pictures.IN_ROW, 320, List.of(), sheets);
@@ -463,12 +463,38 @@ public record ExportSpec(String id, String name, Reader reader, String lang, Pro
         return List.of(own(ALL, "Tất cả báo cáo", all),
                 own(FILES, "API và file chuẩn", whole(SheetDef.Type.PLACES, SheetDef.Type.PLACE_LOG, SheetDef.Type.COVERAGE, SheetDef.Type.HITS, SheetDef.Type.OUTSIDE, SheetDef.Type.APIS, SheetDef.Type.ROLE)),
                 own(ACCESS, "Phân quyền", whole(SheetDef.Type.ACCESS, SheetDef.Type.MATRIX)), own(BUGS, "Lỗi đã đánh dấu", whole(SheetDef.Type.BUGS)), own(ROUND, "Round trên server", round),
-                own(COMPARE, "Đối chiếu", whole(SheetDef.Type.COMPARE)), own(PUSH, "Danh sách đẩy", whole(SheetDef.Type.PUSH)), own(LISTED, "Danh sách API đang xem", whole(SheetDef.Type.LISTED)));
+                own(COMPARE, "Đối chiếu", whole(SheetDef.Type.COMPARE)), own(PUSH, "Danh sách đẩy", whole(SheetDef.Type.PUSH)), own(LISTED, "Danh sách API đang xem", whole(SheetDef.Type.LISTED)),
+                own(DAY, "Báo cáo cuối ngày", whole(SheetDef.Type.DAY, SheetDef.Type.DAY_NEW, SheetDef.Type.DAY_RESULTS, SheetDef.Type.DAY_ASKS, SheetDef.Type.DAY_TODO)));
+    }
+
+    /** V_16.20: what is not as it was in the last file is shown. */
+    public boolean news() {
+        return sheets.stream().anyMatch(s -> s.on() && s.type() == SheetDef.Type.NEWS);
+    }
+
+    public ExportSpec news(boolean yes) {
+        Sheet own = whole(SheetDef.Type.NEWS, true);
+        if (yes && sheets.stream().noneMatch(s -> s.type() == SheetDef.Type.NEWS)) {
+            List<Sheet> l = new ArrayList<>(sheets);
+            l.add(!l.isEmpty() && l.get(0).type() == SheetDef.Type.CONTENTS ? 1 : 0, own);
+            return sheets(l);
+        }
+        return sheets(sheets.stream().filter(s -> yes || !s.on(true).equals(own)).map(s -> s.type() == SheetDef.Type.NEWS ? s.on(yes) : s).toList());
     }
 
     /** The web accounts one picks change something in it. */
     public boolean ofAccounts() {
-        return sheets.stream().anyMatch(s -> s.on() && s.type().shared());
+        return sheets.stream().anyMatch(s -> s.on() && (s.type().shared() || s.type().group == SheetDef.Type.Group.DAY));
+    }
+
+    /** V_16.20: it is the report of a day, see {@link DaySheets}. */
+    public boolean ofDay() {
+        return sheets.stream().anyMatch(s -> s.on() && s.type().group == SheetDef.Type.Group.DAY);
+    }
+
+    /** V_16.20: it has a sheet that says something else each time it is made, so that one can ask what is new in it. */
+    public boolean canHaveNews() {
+        return sheets.stream().anyMatch(s -> s.on() && ExportNews.compared(s.type()));
     }
 
     /** It needs nothing of a project: such a file can also be made of a workspace that is only in memory. */

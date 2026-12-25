@@ -123,9 +123,14 @@ final class WebSheet {
             List<Object> l = c.table().rows().get(r);
             Object raw = i < l.size() ? l.get(i) : "";
             String col = c.open() ? c.table().cols().get(i) : "", s = says(raw);
-            Xlsx.Look is = Xlsx.shown(raw);
+            Xlsx.Look is = Xlsx.shown(Xlsx.unmarked(raw));
+            Xlsx.CellTone mark = Xlsx.mark(raw);
             Map<String, Object> m = new LinkedHashMap<>();
             put(m, "k", code(is.tone()));
+            put(m, "m", mark == null ? null : mark == Xlsx.CellTone.CHANGED ? 1 : 2);
+            if (mark == Xlsx.CellTone.CHANGED) {
+                m.put("o", seen.look().last().getOrDefault(ExportEdits.at(key, col), ""));
+            }
             put(m, "b", is.bold() && is.tone() != Xlsx.CellTone.TITLE ? 1 : null);
             put(m, "w", is.wrap() ? 1 : null);
             put(m, "n", value(raw) instanceof Number ? 1 : null);
@@ -172,12 +177,12 @@ final class WebSheet {
 
     private static String says(Object cell) {
         Object v = value(cell);
-        return Xlsx.shown(cell).tone() == Xlsx.CellTone.PERCENT && v instanceof Number n ? Math.round(n.doubleValue() * 100) + "%" : ExportRunner.text(cell);
+        return Xlsx.shown(Xlsx.unmarked(cell)).tone() == Xlsx.CellTone.PERCENT && v instanceof Number n ? Math.round(n.doubleValue() * 100) + "%" : ExportRunner.text(cell);
     }
 
     private static String code(Xlsx.CellTone t) {
         return switch (t) {
-            case DEFAULT, BOLD, WRAP, PERCENT -> "";
+            case DEFAULT, BOLD, WRAP, PERCENT, CHANGED, FRESH -> "";
             case HEADER -> "head";
             case DONE_GREEN -> "ok";
             case INFO_YELLOW -> "warn";
@@ -469,6 +474,7 @@ final class WebSheet {
         m.put("size", made == null || z == null ? "" : ReviewPane.size(z));
         m.put("bytes", made == null ? "" : CarryDialogs.size(made.bytes()));
         m.put("changes", made == null ? "" : text(ReviewPane.changes(made)));
+        m.put("news", made == null || made.news() == null || !made.news().on() || made.news().since() == 0 ? "" : ReviewPane.news(made.news()));
         m.put("safe", made == null ? "" : text(ReviewPane.safe(made)));
         m.put("why", !wrong.isEmpty() ? wrong : sealed ? "File đã tạo rồi" : ReviewPane.why(desk));
         m.put("bad", made == null ? List.of() : made.secrets().stream().limit(MARKS).map(f -> Map.of("sheet", f.sheet(), "row", f.row(), "col", f.col(), "head", f.heading(), "kind", f.hit().kind().label,

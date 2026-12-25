@@ -97,6 +97,51 @@ final class ExportShots {
         }
     }
 
+    /** Two days of work: yesterday's end is known, today some more was done. */
+    private static void day(ExportDeskWorld x, JFrame f, Path out) throws Exception {
+        MainPanel ui = x.ui;
+        themythofcrawl.export.DayBook b = themythofcrawl.export.DayBook.of(ui.project.store().dir());
+        themythofcrawl.project.ProjectData d = ui.project.buildNow();
+        b.note(d, V1620DayPageTest.ago(2, 18), true);
+        b.note(d, V1620DayPageTest.ago(1, 18), true);
+        ListWorld.cap(ui.engine, ListWorld.CART, "PUT", "/api/v1/cart/items/9", 200);
+        ListWorld.cap(ui.engine, ListWorld.ORDER, "POST", "/api/v1/orders", 200);
+        ListWorld.cap(ui.engine, ListWorld.ORDER, "GET", "/api/v1/orders/history", 200);
+        ui.engine.awaitCaptures();
+        ui.engine.flush();
+        x.ask(x.api("GET", "/api/v1/users"), "Khách lẻ có xem được danh sách này không?", "", themythofcrawl.model.QaItem.Severity.MEDIUM);
+        x.w.read();
+        List<themythofcrawl.project.ProjectData.Row> gone = ui.project.buildNow().visibleRows().stream().filter(r -> r.cell("A").status == themythofcrawl.project.AccStatus.MISSING).toList();
+        ui.project.store().mark(gone.get(0).id, "A", themythofcrawl.project.AccStatus.OOS, "", "An", "JCrawl");
+        x.w.read();
+        x.w.act(() -> ui.exportPage.open("day"));
+        x.w.act(() -> ui.exportPage.form.read(true));
+        x.settle(ui.exportPage.form.desk);
+        ListShots.shot(f, out, "ngay_trang");
+        FakeTracking.edt(() -> f.setSize(1000, 700));
+        x.settle(ui.exportPage.form.desk);
+        ListShots.shot(f, out, "ngay_hep");
+        FakeTracking.edt(() -> f.setSize(1440, 860));
+        javax.swing.JPopupMenu[] m = new javax.swing.JPopupMenu[1];
+        FakeTracking.edt(() -> {
+            m[0] = ui.exportPage.form.dayMenu();
+            m[0].show(ui.exportPage.form.day, 0, ui.exportPage.form.day.getHeight());
+        });
+        Thread.sleep(300);
+        ListShots.shot(f, out, "ngay_menu");
+        FakeTracking.edt(() -> m[0].setVisible(false));
+        x.w.act(() -> ui.exportPage.openReview("day"));
+        ExportDesk k = ui.exportPage.review.desk;
+        x.settle(k);
+        for (var t : ListWorld.get(k::tabs)) {
+            x.w.act(() -> k.show(k.tabs().stream().filter(y -> y.name().equals(t.name())).findFirst().orElseThrow()));
+            x.settle(k);
+            UiPreview.shotWindow(ui.exportPage.review.f.dialog, out.resolve("ngay_" + ListWorld.get(k::tabs).indexOf(t) + ".png").toFile());
+        }
+        FakeTracking.edt(ui.exportPage.review::leaveNow);
+        x.w.idle();
+    }
+
     private static void run(String[] args) throws Exception {
         Path out = Path.of(args[0]);
         Files.createDirectories(out);
@@ -124,6 +169,46 @@ final class ExportShots {
                 FakeTracking.edt(() -> f[0].setSize(1000, 700));
                 x.settle(ui.exportPage.form.desk);
                 ListShots.shot(f[0], out, "trang_hep");
+            }
+            if (what.contains("news")) {
+                x.w.act(() -> ui.exportPage.open("project"));
+                x.settle(ui.exportPage.form.desk);
+                ListShots.shot(f[0], out, "moi_chua_co");
+                for (String k : List.of("project", "qa")) {
+                    V1620NewsPageTest.export(x, k.equals("qa") ? themythofcrawl.export.ExportSpec.TEAM_ASK : themythofcrawl.export.ExportSpec.TEAM);
+                }
+                themythofcrawl.project.ExportWorld.sleep(ui.project.store(), 3);
+                x.settle(ui.exportPage.form.desk);
+                ListShots.shot(f[0], out, "moi_tat");
+                x.ask(x.api("GET", "/api/v1/users"), "Khách lẻ có xem được danh sách này không?", "", themythofcrawl.model.QaItem.Severity.MEDIUM);
+                ListWorld.cap(ui.engine, ListWorld.CART, "PUT", "/api/v1/cart/items/9", 200);
+                ListWorld.cap(ui.engine, ListWorld.ORDER, "POST", "/api/v1/orders", 200);
+                ui.engine.awaitCaptures();
+                ui.engine.flush();
+                x.w.read();
+                String id = ui.project.buildNow().rows().stream().filter(r -> r.key.equals("GET /api/v1/orders/{id}")).findFirst().orElseThrow().id;
+                ui.project.store().rowNote(id, "Khách xác nhận chỉ chủ đơn được xem", "An");
+                x.w.read();
+                x.w.act(() -> ui.exportPage.form.news.setOn(true, true));
+                x.w.act(() -> ui.exportPage.form.read(true));
+                x.settle(ui.exportPage.form.desk);
+                ListShots.shot(f[0], out, "moi_bat");
+                FakeTracking.edt(() -> f[0].setSize(1000, 700));
+                x.settle(ui.exportPage.form.desk);
+                ListShots.shot(f[0], out, "moi_hep");
+                FakeTracking.edt(() -> f[0].setSize(1440, 860));
+                x.w.act(() -> ui.exportPage.openReview("project"));
+                ExportDesk d = ui.exportPage.review.desk;
+                x.settle(d);
+                UiPreview.shotWindow(ui.exportPage.review.f.dialog, out.resolve("moi_duyet.png").toFile());
+                x.w.act(() -> d.show(d.tabs().stream().filter(t -> t.name().equals("Có gì mới")).findFirst().orElseThrow()));
+                x.settle(d);
+                UiPreview.shotWindow(ui.exportPage.review.f.dialog, out.resolve("moi_sheet.png").toFile());
+                FakeTracking.edt(ui.exportPage.review::leaveNow);
+                x.w.idle();
+            }
+            if (what.contains("day")) {
+                day(x, f[0], out);
             }
             if (what.contains("fill")) {
                 x.w.act(() -> ui.exportPage.open("fill"));

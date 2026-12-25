@@ -28,10 +28,39 @@ public final class ExportWorld {
 
     public final ProjectData data;
     public final ProjectStore store;
+    /** The workspace of the first account, the one of the second. */
+    final Path admin, child;
 
-    private ExportWorld(ProjectData data, ProjectStore store) {
+    private ExportWorld(ProjectData data, ProjectStore store, Path admin, Path child) {
         this.data = data;
         this.store = store;
+        this.admin = admin;
+        this.child = child;
+    }
+
+    /** The project as it is by now. */
+    public ProjectData again() {
+        return ProjectData.build(store.config(), ProjectData.loadLocal(child), store.records(), "An");
+    }
+
+    /** V_16.20: the files made until now were made some days ago. */
+    public static void sleep(ProjectStore store, int days) throws Exception {
+        try (java.util.stream.Stream<Path> l = java.nio.file.Files.walk(store.dir().resolve(themythofcrawl.export.LastExports.DIR))) {
+            for (Path f : l.filter(java.nio.file.Files::isRegularFile).toList()) {
+                String n = f.getFileName().toString();
+                long at = Long.parseLong(n.replaceAll(".*_(\\d+)\\.json\\.gz", "$1"));
+                java.nio.file.Files.move(f, f.resolveSibling(n.replace("_" + at, "_" + (at - days * 24 * 3600_000L))));
+            }
+        }
+    }
+
+    /** One of the accounts does something more. */
+    static void more(Path workspace, java.util.function.Consumer<Engine> does) throws Exception {
+        Engine b = V110ProjectTest.engine();
+        b.open(new FileStorage(workspace, workspace.getFileName().toString()));
+        does.accept(b);
+        b.flush();
+        b.close();
     }
 
     /** Two accounts, a list of five APIs, an API of each kind outside it, questions of every state, notes, bugs, marks. */
@@ -88,7 +117,7 @@ public final class ExportWorld {
         ProjectData.Row del = d.rows().stream().filter(r -> r.method.equals("DELETE")).findFirst().orElseThrow();
         st.mark(del.id, "B", AccStatus.OOS, "không có quyền theo thiết kế", "An", "JCrawl");
         st.rowNote(del.id, "chỉ quản lý xóa được", "An");
-        return new ExportWorld(ProjectData.build(c, locals, st.records(), "An"), st);
+        return new ExportWorld(ProjectData.build(c, locals, st.records(), "An"), st, admin.dir(), child.dir());
     }
 
     /** Every kind of sheet, also those that are not there from the start. */

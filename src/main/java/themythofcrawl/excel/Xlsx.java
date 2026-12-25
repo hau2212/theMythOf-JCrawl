@@ -62,7 +62,9 @@ public final class Xlsx {
         /** V_16.18: where the client writes: tinted, framed, and the only kind of cell that can be typed into on a locked sheet. */
         ANSWER(17),
         /** V_16.18: said in the other language because nobody wrote it in the one of the file. */
-        OTHER_LANGUAGE(18);
+        OTHER_LANGUAGE(18),
+        /** V_16.20: not as it was in the last file, and a row that was not in it: only the ground is coloured, see {@link Xlsx#marked}. */
+        CHANGED(0), FRESH(0);
 
         final int styleIndex;
 
@@ -674,6 +676,25 @@ public final class Xlsx {
         return sb.toString();
     }
 
+    /** V_16.20: the cell on another ground; the colour and the weight of its letters stay. */
+    public static Object marked(Object cell, CellTone how) {
+        StyledCell s = cell instanceof StyledCell x ? x : StyledCell.of(cell, CellTone.DEFAULT);
+        Look is = shown(cell);
+        CellTone was = s.look.tone() == null || s.tone == CellTone.ANSWER || s.tone == CellTone.PERCENT ? s.tone : s.look.tone();        // it can still be typed into, it is still a percentage
+        return new StyledCell(s.value, was, new Look(how, was == s.tone ? s.look.bold() : (Boolean) is.bold(), was == s.tone ? s.look.wrap() : (Boolean) is.wrap()));
+    }
+
+    /** How it is marked, null = it is not. */
+    public static CellTone mark(Object cell) {
+        CellTone t = cell instanceof StyledCell s ? s.look.tone() == null ? s.tone : s.look.tone() : null;
+        return t == CellTone.CHANGED || t == CellTone.FRESH ? t : null;
+    }
+
+    /** The same cell without the mark. */
+    public static Object unmarked(Object cell) {
+        return cell instanceof StyledCell s && mark(s) != null ? new StyledCell(s.value, s.look.tone() == null ? CellTone.DEFAULT : s.tone, new Look(null, s.look.bold(), s.look.wrap())) : cell;
+    }
+
     /** How a cell will look in the file, nothing left open. */
     public static Look shown(Object cell) {
         return switch (cell) {
@@ -962,17 +983,21 @@ public final class Xlsx {
                 new Xf(0, 14, 0, 0, TOP),
                 new Xf(49, 0, 12, 1, TOP + OPEN),
                 new Xf(0, 0, 13, 0, TOP));
+        private static final Map<CellTone, String> MARKS = Map.of(CellTone.CHANGED, "FFFDE68A", CellTone.FRESH, "FFFEF6D8");
         private final List<String> fonts = new ArrayList<>(FONTS);
+        /** The marks come behind them, only when there are some. */
+        private final List<String> fills = new ArrayList<>(FILLS);
         private final List<Xf> xfs = new ArrayList<>(USUAL);
 
         int of(CellTone tone, Look look) {
-            if (look.none()) {
+            String mark = MARKS.get(look.tone() == null ? tone : look.tone());
+            if (look.none() && mark == null) {
                 return tone.styleIndex;
             }
             Xf was = USUAL.get(tone.styleIndex);
-            Xf dye = look.tone() == null ? was : USUAL.get(look.tone().styleIndex);
+            Xf dye = look.tone() == null || mark != null ? was : USUAL.get(look.tone().styleIndex);
             Look is = shown(tone, look);
-            Xf now = new Xf(was.number, font(FONTS.get(dye.font), is.bold()), dye.fill, was.border, (is.wrap() ? TOP : "") + (was.inside.contains(OPEN) ? OPEN : ""));
+            Xf now = new Xf(was.number, font(FONTS.get(dye.font), is.bold()), mark == null ? dye.fill : fill(mark), was.border, (is.wrap() ? TOP : "") + (was.inside.contains(OPEN) ? OPEN : ""));
             int at = xfs.indexOf(now);
             if (at < 0) {
                 at = xfs.size();
@@ -984,8 +1009,16 @@ public final class Xlsx {
         private static Look shown(CellTone tone, Look look) {
             Xf was = USUAL.get(tone.styleIndex);
             // a colour the user gives says nothing about bold; the words JCrawl colours itself are bold with it
-            boolean bold = look.bold() != null ? look.bold() : FONTS.get(was.font).contains("<b/>") && (look.tone() == null || tone == CellTone.BOLD || tone == CellTone.TITLE);
+            boolean bold = look.bold() != null ? look.bold() : FONTS.get(was.font).contains("<b/>") && (look.tone() == null || MARKS.containsKey(look.tone()) || tone == CellTone.BOLD || tone == CellTone.TITLE);
             return new Look(look.tone() == null ? tone : look.tone(), bold, look.wrap() != null ? look.wrap() : was.inside.contains("<alignment"));
+        }
+
+        private int fill(String rgb) {
+            String f = "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"" + rgb + "\"/><bgColor indexed=\"64\"/></patternFill></fill>";
+            if (!fills.contains(f)) {
+                fills.add(f);
+            }
+            return fills.indexOf(f);
         }
 
         private int font(String like, boolean bold) {
@@ -1002,7 +1035,7 @@ public final class Xlsx {
         String xml() {
             StringBuilder x = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><styleSheet xmlns=\"" + NS_MAIN + "\">");
             x.append("<fonts count=\"").append(fonts.size()).append("\">").append(String.join("", fonts)).append("</fonts>");
-            x.append("<fills count=\"").append(FILLS.size()).append("\">").append(String.join("", FILLS)).append("</fills>");
+            x.append("<fills count=\"").append(fills.size()).append("\">").append(String.join("", fills)).append("</fills>");
             x.append("<borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border>"
                     + "<border><left style=\"thin\"><color rgb=\"FF7DD3FC\"/></left><right style=\"thin\"><color rgb=\"FF7DD3FC\"/></right>"
                     + "<top style=\"thin\"><color rgb=\"FF7DD3FC\"/></top><bottom style=\"thin\"><color rgb=\"FF7DD3FC\"/></bottom><diagonal/></border></borders>"

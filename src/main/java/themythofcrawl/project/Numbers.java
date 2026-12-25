@@ -108,6 +108,11 @@ public final class Numbers {
         return ms > 0 ? Math.min(ms, 1L << 42) << 20 | no : gid > 0 ? gid : Long.MAX_VALUE;
     }
 
+    /** V_16.20: the time in {@link #when}, 0 = nobody kept it. */
+    public static long ms(long when) {
+        return when == Long.MAX_VALUE ? 0 : when >> 20;
+    }
+
     /** What is shown for an API that is not a row of the Excel list. */
     public static String text(Num n, boolean list) {
         int v = n == null ? 0 : list ? n.plus : n.n;

@@ -68,6 +68,46 @@ public final class ListReload {
         return new Result(now.after(was, out, was.kept(), used), added, List.copyOf(left), changed, used.size());
     }
 
+    /**
+     * V_16.20: another list: a row that stood in one of those of before is known by the number it had there, every other one by a number that was
+     * never used.
+     *
+     * @param before the last one first
+     * @param free   the first number that was never used, 1 = there was no list yet: then the numbers stay as they are in the file
+     */
+    public static TargetList numbered(TargetList now, List<TargetList> before, int free) {
+        if (free <= 1) {
+            return now;
+        }
+        TargetEntry[] of = new TargetEntry[now.entries().size()];
+        Set<Integer> used = new HashSet<>();
+        String sign = "";
+        for (TargetList was : before) {
+            TargetEntry[] had = of.clone();
+            Set<TargetEntry> left = new java.util.LinkedHashSet<>(was.entries());
+            left.removeIf(e -> used.contains(e.rowNo()));
+            pair(now.entries(), of, left, e -> e.methodLabel() + " " + e.path() + "|" + e.sttText());
+            pair(now.entries(), of, left, e -> e.methodLabel() + " " + e.path());
+            pair(now.entries(), of, left, ListReload::api);
+            for (int i = 0; i < of.length; i++) {
+                if (of[i] != had[i]) {
+                    used.add(of[i].rowNo());
+                    sign = sign.isEmpty() ? was.signature() : sign;
+                }
+            }
+        }
+        List<TargetEntry> out = new ArrayList<>();
+        Map<Integer, Integer> to = new HashMap<>();
+        int next = free;
+        for (int i = 0; i < of.length; i++) {
+            TargetEntry e = now.entries().get(i);
+            int no = of[i] != null ? of[i].rowNo() : next++;
+            to.put(e.rowNo(), no);
+            out.add(e.knownBy(no));
+        }
+        return now.numbered(out, to, next, sign.isEmpty() ? now.signature() + "#" + free : sign);
+    }
+
     private static String api(TargetEntry e) {
         StringBuilder sb = new StringBuilder(e.methodLabel()).append(' ').append(e.host()).append(e.norm().toLowerCase(Locale.ROOT));
         e.query().forEach(q -> sb.append('&').append(q[0]).append('=').append(q[1]));

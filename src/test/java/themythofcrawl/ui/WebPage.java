@@ -152,7 +152,13 @@ final class WebPage {
     /** It is done, and shown. */
     Map<String, Object> ok(String what, Object... kv) throws Exception {
         Map<String, Object> a = run(what, kv);
-        assertEquals(true, a.get("ok"), () -> what + ": " + a.get("note"));
+        for (int i = 0; i < 40 && Boolean.TRUE.equals(a.get("wait")); i++) {     // as the user would
+            Thread.sleep(100);
+            settle();
+            a = run(what, kv);
+        }
+        String said = what + ": " + a.get("note");
+        assertEquals(true, a.get("ok"), said);
         settle();
         return a;
     }

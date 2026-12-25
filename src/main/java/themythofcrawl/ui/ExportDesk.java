@@ -129,10 +129,15 @@ final class ExportDesk {
         show(new Tab(sheet, 0, "", 0));
     }
 
+    /** It has rows of the project, it is not about the file. */
+    private static boolean rows(ExportSpec.Sheet s) {
+        return !themythofcrawl.project.Columns.of(s.type()).isEmpty() && s.type().group != themythofcrawl.project.SheetDef.Type.Group.FILE;
+    }
+
     /** The sheet with rows is what the user wants to see, not the one with words of ours. */
     void showFirst() {
         ExportSpec s = draft.spec();
-        s.sheets().stream().filter(x -> x.on() && !themythofcrawl.project.Columns.of(x.type()).isEmpty()).findFirst().or(() -> s.sheets().stream().findFirst()).ifPresent(x -> show(x.id()));
+        s.sheets().stream().filter(x -> x.on() && rows(x)).findFirst().or(() -> s.sheets().stream().findFirst()).ifPresent(x -> show(x.id()));
     }
 
     // ------------------------------------------------------------------ what comes of it
@@ -280,7 +285,7 @@ final class ExportDesk {
         tabs = List.copyOf(l);
         Tab now = want;
         if (tabs.stream().noneMatch(t -> t.same(now)) && !tabs.isEmpty()) {      // the sheet that was shown is not in the file any more
-            want = tabs.stream().filter(t -> !t.sheet.isEmpty() && !Objects.requireNonNull(s.spec().sheet(t.sheet)).cols().isEmpty()).findFirst().orElse(tabs.get(0));
+            want = tabs.stream().filter(t -> !t.sheet.isEmpty() && !Objects.requireNonNull(s.spec().sheet(t.sheet)).cols().isEmpty() && s.spec().sheet(t.sheet).type().group != themythofcrawl.project.SheetDef.Type.Group.FILE).findFirst().orElse(tabs.get(0));
             again = !want.sheet.isEmpty();
         }
         if (want != null && want.sheet.isEmpty()) {

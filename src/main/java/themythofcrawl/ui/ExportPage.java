@@ -321,6 +321,8 @@ final class ExportPage {
                 () -> engine.targets() == null ? "" : "file chuẩn " + engine.targets().source(), disk, "Chọn cột và xuất...", () -> FillDialog.open(ui), null, null));
         l.add(new Kind("project", ExportSpec.TEAM, TEAM, "Báo cáo dự án", "Mọi tài khoản, chênh lệch, hỏi đáp", "Mọi tài khoản web, theo người, theo tài khoản. Gộp một file hoặc mỗi tài khoản một file.",
                 List.of("Tổng quan, danh sách API, từng tài khoản", "Câu hỏi có ảnh, lỗi, nhật ký"), this::project, disk, look, open, null, null));
+        l.add(new Kind("day", ExportSpec.DAY, TEAM, "Báo cáo cuối ngày", "Hôm nay làm gì, còn gì chờ", "Những gì đã làm trong một ngày, khỏi tự tổng hợp: API mới, kết quả đổi, câu hỏi, việc còn chờ.",
+                List.of("Số liệu của ngày và từng tài khoản", "API mới, kết quả nào đổi từ gì sang gì", "Câu mới hỏi, câu vừa có trả lời, việc còn chờ"), this::project, disk, look, open, null, null));
         l.add(new Kind("qa", ExportSpec.TEAM_ASK, TEAM, "Hỏi đáp nội bộ", "Có cả lời nội bộ, đừng gửi khách", "Câu hỏi, câu trả lời và ghi chú cho nhóm đọc, có cả lời nội bộ.",
                 List.of("Mỗi câu một dòng, ảnh đính kèm", "Chi tiết từng câu, nếu chọn"), () -> number(q -> true) + " câu và ghi chú", disk, look, open, null, null));
         l.add(new Kind("total", "", TEAM, "File tổng của nhóm", "Tự cập nhật khi dự án thay đổi", "Một file Excel JCrawl tự cập nhật mỗi khi dự án thay đổi, mở lúc nào cũng mới.",
@@ -709,6 +711,20 @@ final class ExportPage {
         ui.put(f, () -> ExportFiles.ofMemory(s, here), f.getName());
     }
 
+    /** V_16.20: the day the report of a day is about, null = today, whatever day that is. */
+    private java.time.LocalDate day;
+
+    java.time.LocalDate day() {
+        java.time.LocalDate now = java.time.LocalDate.now();
+        return day == null || day.isAfter(now) ? now : day;
+    }
+
+    void day(java.time.LocalDate of) {
+        day = of == null || of.equals(java.time.LocalDate.now()) ? null : of;
+        form.read(false);
+        form.dayChanged();
+    }
+
     /** For the export buttons elsewhere: the page at this file, and its review on top. */
     void openReview(String id) {
         open(id);
@@ -765,6 +781,9 @@ final class ExportPage {
 
     /** @param design what it was made with, "" = something else */
     void wrote(File f, String design) {
+        if (form != null && design.equals(form.id())) {
+            form.desk.later();                                                 // there is one more to compare with
+        }
         List<String> all = new ArrayList<>();
         all.add(f.getAbsolutePath() + (design.isEmpty() ? "" : "\t" + design));
         chosen().stream().filter(x -> !path(x).equals(f.getAbsolutePath())).forEach(all::add);

@@ -209,6 +209,9 @@ final class ReviewParts {
 
     /** Why there is nothing to put into such a sheet now, "" = there is. */
     static String none(ExportDesk desk, SheetDef.Type t) {
+        if (t == SheetDef.Type.NEWS && desk.made() != null && desk.made().news() != null && desk.made().news().all().isEmpty()) {
+            return "Chưa có lần xuất trước để so.";
+        }
         return t.shared() ? "" : desk.extra().here().why(t);
     }
 

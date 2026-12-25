@@ -119,7 +119,7 @@ final class ExportDeskWorld implements AutoCloseable {
         w.act(() -> {
             desk = new ExportDesk(ui, new ExportDraft(s.spec(), s.edits()));
             pane = new ReviewPane(ui, ui.exportPage.designs, desk, host);
-            desk.show(s.spec().sheets().stream().filter(k -> k.on() && !themythofcrawl.project.Columns.of(k.type()).isEmpty()).findFirst().orElseThrow().id());
+            desk.showFirst();
             desk.with(d, x);
         });
         settle();
