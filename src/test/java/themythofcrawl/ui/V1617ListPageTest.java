@@ -239,17 +239,14 @@ class V1617ListPageTest {
                 w.page().search.setText("users");
                 w.page().fill();
             });
+            w.act(() -> w.page().choose(ApiList.View.PROGRESS, List.of("acc:A", Columns.NOTE)));
             Path f = dir.resolve("ra.xlsx");
-            Files.write(f, ListWorld.<byte[]>get(() -> {
-                try {
-                    return ListPage.sheet(w.page().facts(), w.page().table.shown().all(), List.of(Columns.STT, Columns.METHOD, Columns.PATH, "acc:A", Columns.NOTE), ApiList.View.PROGRESS);
-                } catch (java.io.IOException e) {
-                    throw new java.io.UncheckedIOException(e);
-                }
-            }));
+            Files.write(f, ExportFiles.ofMemory(ListWorld.get(() -> w.t.ui.exportPage.designs.state(themythofcrawl.export.ExportSpec.LISTED)), ListWorld.get(() -> new HereSheets(w.t.ui))));
             var rows = Xlsx.read(f, 0).rows();
             assertEquals(shown(w).size() + 1, rows.size());
-            assertEquals("STT", rows.get(0).get(0));
+            assertEquals(List.of("STT", "Method", "Path"), rows.get(0).subList(0, 3));
+            assertEquals("Ghi chú", rows.get(0).get(4));
+            assertEquals(5, rows.get(0).size(), rows.get(0).toString());
             assertEquals("/api/v1/users", String.valueOf(rows.get(1).get(2)));
         }
     }

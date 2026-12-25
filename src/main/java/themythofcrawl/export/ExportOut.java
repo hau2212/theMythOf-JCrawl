@@ -48,14 +48,58 @@ public final class ExportOut {
     }
 
     // ------------------------------------------------------------------ where to
-    /** A name for the file, without the ending. */
-    public static String name(ExportSpec s, ProjectConfig cfg, int round) {
+    /**
+     * A name for the file, without the ending.
+     *
+     * @param round  of the client
+     * @param server the round of the server, "" = none
+     */
+    public static String name(ExportSpec s, ProjectConfig cfg, int round, String server) {
         String project = ProjectStore.safe(cfg.name).replaceAll("\\s+", "_"), day = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
         boolean en = s.labels() == Labels.EN, asks = asksOnly(s);
         if (s.client()) {
             return (asks ? en ? "Questions" : "HoiDap" : en ? "Report" : "BaoCao") + "_" + project + (en ? "_round" : "_vong") + round;
         }
-        return (asks ? "HoiDap_noi_bo" : "BaoCao") + "_" + project + "_" + day;
+        Team t = Team.of(s);
+        return t.begins + (Text.blank(server) || t != Team.ROUND && t != Team.COMPARE ? "" : "_" + ProjectStore.safe(server).replaceAll("\\s+", "_")) + "_" + project + "_" + day;
+    }
+
+    /** V_16.20: what a file for the team is about: its folder below bao-cao, and how its name begins. */
+    private enum Team {
+        ASKS("qa", "HoiDap_noi_bo"), REPORT("noi-bo", "BaoCao"), ALL("noi-bo", "TatCaBaoCao"), ROUND("server", "Round"), COMPARE("server", "DoiChieu"), PUSH("server", "DanhSachDay"),
+        ACCESS("loi-va-phan-quyen", "PhanQuyen"), BUGS("loi-va-phan-quyen", "Loi"), LISTED("api", "DanhSachAPI"), APIS("api", "API"), DAY("cuoi-ngay", "CuoiNgay");
+
+        final String folder, begins;
+
+        Team(String folder, String begins) {
+            this.folder = folder;
+            this.begins = begins;
+        }
+
+        static Team of(ExportSpec s) {
+            if (asksOnly(s)) {
+                return ASKS;
+            }
+            java.util.Set<SheetDef.Type> on = new java.util.HashSet<>();
+            java.util.Set<SheetDef.Type.Group> of = new java.util.HashSet<>();
+            s.sheets().stream().filter(x -> x.on() && x.type().group != SheetDef.Type.Group.FILE).forEach(x -> {
+                on.add(x.type());
+                of.add(x.type().group);
+            });
+            boolean one = on.size() == 1;
+            if (of.contains(SheetDef.Type.Group.DAY)) {
+                return DAY;
+            }
+            if (of.size() != 1) {
+                return of.contains(SheetDef.Type.Group.PROJECT) && of.size() > 2 ? ALL : of.contains(SheetDef.Type.Group.PROJECT) || of.isEmpty() ? REPORT : APIS;
+            }
+            return switch (of.iterator().next()) {
+                case ACCESS -> one && on.contains(SheetDef.Type.BUGS) ? BUGS : ACCESS;
+                case LIST -> one && on.contains(SheetDef.Type.LISTED) ? LISTED : APIS;
+                case SERVER -> one && on.contains(SheetDef.Type.COMPARE) ? COMPARE : one && on.contains(SheetDef.Type.PUSH) ? PUSH : ROUND;
+                default -> REPORT;
+            };
+        }
     }
 
     /** The questions and nothing else. */
@@ -66,7 +110,8 @@ public final class ExportOut {
 
     /** The folder below bao-cao a file for the team goes to. */
     public static String kind(ExportSpec s, boolean each) {
-        return s.client() ? "khach-hang" : asksOnly(s) ? "qa" : each || s.letters().size() == 1 ? "tung-tai-khoan" : "noi-bo";
+        String folder = Team.of(s).folder;
+        return s.client() ? "khach-hang" : folder.equals("noi-bo") && (each || s.letters().size() == 1) ? "tung-tai-khoan" : folder;
     }
 
     /** "x", "x.xlsx", " x.XLSX " are the same file. */
@@ -89,7 +134,7 @@ public final class ExportOut {
     }
 
     private static List<ExportSpec> parts(ProjectData d, ExportSpec s, boolean each) {
-        return each && !s.client() ? (s.letters().isEmpty() ? d.letters() : s.letters()).stream().map(l -> s.letters(List.of(l))).toList() : List.of(s);
+        return each && !s.client() && s.ofAccounts() ? (s.letters().isEmpty() ? d.letters() : s.letters()).stream().map(l -> s.letters(List.of(l))).toList() : List.of(s);
     }
 
     /** The same name, with a number behind it while there is such a file: one the user may have written in is never replaced. */

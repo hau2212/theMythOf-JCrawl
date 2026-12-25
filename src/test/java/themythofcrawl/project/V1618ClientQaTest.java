@@ -345,8 +345,8 @@ class V1618ClientQaTest {
                 .getMessage().contains("mo.xlsx"));
         assertEquals(List.of("a.xlsx", "a.xlsx", "a.xlsx", "Tên.xlsx", "a_b.xlsx"), List.of(ExportOut.fileName("a", "Tên"), ExportOut.fileName(" a.XLSX ", "Tên"), ExportOut.fileName("a.xlsx.xlsx", "Tên"),
                 ExportOut.fileName(" ", "Tên"), ExportOut.fileName("a/b", "Tên")));
-        assertEquals("HoiDap_Cửa_hàng_ABC_vong3", ExportOut.name(ExportSpec.ask(), w.store.config(), 3));
-        assertEquals("Report_Cửa_hàng_ABC_round1", ExportOut.name(ExportSpec.report().lang("en"), w.store.config(), 1));
+        assertEquals("HoiDap_Cửa_hàng_ABC_vong3", ExportOut.name(ExportSpec.ask(), w.store.config(), 3, ""));
+        assertEquals("Report_Cửa_hàng_ABC_round1", ExportOut.name(ExportSpec.report().lang("en"), w.store.config(), 1, ""));
         assertTrue(ExportOut.canAnswer(ExportSpec.ask()));
         assertFalse(ExportOut.canAnswer(ExportSpec.ask().sheet("qa", x -> x.col(x.col(Columns.Q_ANSWER).on(false)))));
     }

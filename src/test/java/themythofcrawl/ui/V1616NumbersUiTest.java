@@ -24,7 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import themythofcrawl.excel.TargetEntry;
 import themythofcrawl.excel.TargetList;
-import themythofcrawl.export.Reports;
+import themythofcrawl.export.AccountSheets;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.project.Columns;
 import themythofcrawl.project.Numbers;
@@ -149,7 +149,7 @@ class V1616NumbersUiTest {
             Object found = ProjectWorkbook.value(d, r, Columns.FOUND, d.letters());
             assertEquals(r.path.equals("/api/zebra") ? (Object) 1 : r.path.equals("/api/apple") ? (Object) 2 : "", found, "the order found has its own column: " + r.path);
         }
-        List<List<Object>> rows = Reports.apiRows(pc.engine.groups(), null, pc.engine.numbers()::of);
+        List<List<Object>> rows = AccountSheets.apis(pc.engine.groups(), null, pc.engine.numbers()::of).rows();
         assertEquals(Set.of("+1", 17), new HashSet<>(rows.stream().map(r -> r.get(0)).toList()));
         SwingUtilities.invokeAndWait(() -> pc.engine.setTargets(null));
         settle();

@@ -45,14 +45,14 @@ class V1617ExportPageTest {
                     p.show();
                 });
                 assertFalse(k.brief().isBlank(), k.name());
-                if (!k.design().isEmpty()) {                        // V_16.18: a file of the project shows itself instead, see V1618ExportPageTest
+                String no = ListWorld.get(() -> k.no().get());
+                if (!k.design().isEmpty() && no.isEmpty()) {                        // V_16.18: a file of the project shows itself instead, see V1618ExportPageTest
                     assertEquals(k.design(), ListWorld.get(() -> p.form.id()));
                     assertTrue(ListWorld.get(() -> p.form.panel.isVisible() && !p.card.getParent().getParent().getParent().isVisible()), k.name());
                     continue;
                 }
                 String s = card(w);
                 assertTrue(s.contains(k.what()) && s.contains(k.button()), s);
-                String no = ListWorld.get(() -> k.no().get());
                 assertEquals(no.isEmpty(), ListWorld.get(() -> V1617OverviewTest.button(p.card, k.button()).isEnabled()), k.name() + ": " + no);
                 if (!no.isEmpty()) {
                     assertTrue(s.contains(no), "a grey button says why: " + s);
@@ -117,14 +117,14 @@ class V1617ExportPageTest {
     void theWorkbookOfTheOpenAccountIsWholeWhenItIsWrittenAwayFromTheScreen() throws Exception {
         try (ListWorld w = new ListWorld().open(dir)) {
             var e = w.t.engine;
-            var sheets = ListWorld.get(() -> themythofcrawl.export.Reports.sheets(e.groups(), e.targets(), e.config().copyFormat, e.config().excelPositionCopyFormat, g -> e.copyLabel(g, false),
-                    e.hits(), e.book(), e.numbers()::of));
+            var s = ListWorld.get(() -> page(w).designs.state(themythofcrawl.export.ExportSpec.FILES));
+            var here = ListWorld.get(() -> new HereSheets(w.t.ui));
             ListWorld.cap(e, ListWorld.PROD, "GET", "/api/v1/later", 200);                  // something new while it is being written
             e.awaitCaptures();
-            byte[] x = Xlsx.write(sheets);
+            byte[] x = ExportFiles.ofMemory(s, here);
             Path f = Files.write(dir.resolve("ca.xlsx"), x);
             StringBuilder all = new StringBuilder();
-            for (int i = 0; i < sheets.size(); i++) {
+            for (int i = 0; i < Xlsx.sheetNames(f).size(); i++) {
                 all.append(Xlsx.read(f, i));
             }
             assertTrue(all.indexOf("/api/v1/orders/88/invoice") > 0);

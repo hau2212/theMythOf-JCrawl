@@ -92,11 +92,11 @@ class V1618ExportPageTest {
             }
             open(x, "project");
             assertTrue(ListWorld.get(() -> tool(p.quick)));
-            open(x, "bugs");
+            open(x, "text");
             assertFalse(ListWorld.get(() -> tool(p.go)), "a file that is not of the project has its own button");
             open(x, "qa-client");
             var s = ListWorld.get(() -> p.form.desk.draft.state());
-            ExportFiles.Done d = ExportFiles.write(x.ui.project, x.ui.project.store(), s, x.ui.project.buildNow(), ExportFiles.extra(x.ui.project.store(), x.ui.project.sync(), p.form.only()), ExportFiles.Target.USUAL);
+            ExportFiles.Done d = ExportFiles.write(x.ui.project, x.ui.project.store(), s, x.ui.project.buildNow(), ExportFiles.extra(x.ui.project.store(), x.ui.project.sync(), p.form.only(), themythofcrawl.export.Given.Source.NONE), ExportFiles.Target.USUAL);
             x.w.act(() -> p.designs.made(s, d));
             x.w.read();
             open(x, "qa-client");
@@ -202,7 +202,7 @@ class V1618ExportPageTest {
                 x.ui.exportPage.follow();
             });
             ExportStore s = new ExportStore(f.getParent());
-            assertEquals(4, s.all(new themythofcrawl.project.ProjectConfig()).size(), "those that come with JCrawl are there");
+            assertEquals(ExportStore.usual(new themythofcrawl.project.ProjectConfig()), s.all(new themythofcrawl.project.ProjectConfig()).stream().map(ExportStore.Kept::spec).toList(), "those that come with JCrawl are there");
             assertTrue(s.broken().startsWith("mau-xuat.hong-"), s.broken());
             assertEquals("{ hỏng", Files.readString(f.resolveSibling(s.broken())), "nothing of the user's is lost");
         }

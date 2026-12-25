@@ -78,11 +78,11 @@ class V1618BackgroundTest {
             File out = Files.createDirectories(dir.resolve("ra")).toFile();
             w.act(() -> ui.matrix.rebuild());
             Map<String, Runnable> all = new LinkedHashMap<>();
-            all.put("api.xlsx", () -> ui.exportExcel(new File(out, "api.xlsx")));
+            all.put("api.xlsx", () -> ui.exportPage.export("api-va-file-chuan", new File(out, "api.xlsx")));
             all.put("vai.json", () -> ui.exportMatrix(new File(out, "vai.json")));
             all.put("chu.md", () -> ui.exportHistory(new File(out, "chu.md")));
-            all.put("quyen.xlsx", () -> ui.matrix.exportExcel(new File(out, "quyen.xlsx")));
-            all.put("loi.xlsx", () -> ui.bugs.exportExcel(new File(out, "loi.xlsx")));
+            all.put("quyen.xlsx", () -> ui.exportPage.export("phan-quyen", new File(out, "quyen.xlsx")));
+            all.put("loi.xlsx", () -> ui.exportPage.export("loi", new File(out, "loi.xlsx")));
             var old = w.t.engine.inventoryCatalog();
             all.put("cu.xlsx", () -> ui.put(new File(out, "cu.xlsx"), () -> old.exportFinalColoredXlsx(w.t.engine), "cu.xlsx"));
             all.put("nhom.xlsx", () -> ui.put(new File(out, "nhom.xlsx"), () -> themythofcrawl.collab.TeamWorkbook.export(w.t.engine), "nhom.xlsx"));
@@ -135,13 +135,14 @@ class V1618BackgroundTest {
         Files.writeString(a, "x");
         assertEquals("Round_3_2026-12-24_2.xlsx", themythofcrawl.export.ExportOut.free(dir, "Round_3_2026-12-24", ".xlsx").getFileName().toString());
         try (ServerWorld w = new ServerWorld().open(dir)) {
+            ProjectService ps = w.t.ui.project;
             for (int i = 0; i < 2; i++) {
-                FakeTracking.edt(() -> w.t.ui.server.exportExcel());
-                w.idle();
+                var s = ListWorld.get(() -> w.t.ui.exportPage.designs.state(themythofcrawl.export.ExportSpec.ROUND));
+                HereSheets here = ListWorld.get(() -> new HereSheets(w.t.ui));
+                ExportFiles.write(ps, ps.store(), s, ps.buildNow(), ExportFiles.extra(ps.store(), ps.sync(), List.of(), here), ExportFiles.Target.USUAL);
             }
-            Path to = w.t.ui.project.ready() ? w.t.ui.project.store().folder("bao-cao", "server") : w.t.ui.outDir();
-            try (Stream<Path> s = Files.list(to)) {
-                assertEquals(2, s.filter(p -> p.getFileName().toString().matches("Round_.*\\.xlsx")).count());
+            try (Stream<Path> s = Files.list(ps.store().folder("bao-cao", "server"))) {
+                assertEquals(2, s.filter(p -> p.getFileName().toString().matches("Round_3_.*\\.xlsx")).count());
             }
         }
     }

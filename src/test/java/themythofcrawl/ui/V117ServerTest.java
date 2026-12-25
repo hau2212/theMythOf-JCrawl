@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import themythofcrawl.app.Engine;
-import themythofcrawl.app.MemoryStorage;
 import themythofcrawl.app.Prefs;
 import themythofcrawl.core.HttpBytes;
 import themythofcrawl.core.Json;
@@ -229,14 +228,16 @@ class V117ServerTest {
                     new String(HttpBytes.withoutHeader(marked, Engine.SKIP_HEADER), StandardCharsets.ISO_8859_1));
 
             // the round workbook
-            byte[] x = RoundWorkbook.build(cfg(), items, r, List.of(), e);
+            var round = RoundSheets.of(cfg(), items, r, List.of(), e);
+            byte[] x = ExportFiles.ofMemory(new themythofcrawl.export.ExportDraft.State(themythofcrawl.export.ExportStore.usual(themythofcrawl.export.ExportSpec.ROUND, new themythofcrawl.project.ProjectConfig()),
+                    themythofcrawl.export.ExportEdits.NONE), (t, words) -> round.get(t));
             Path f = dir.resolve("r.xlsx");
             Files.write(f, x);
             List<String> sheets = Xlsx.sheetNames(f);
             assertEquals("Tổng quan", sheets.get(0));
-            assertTrue(sheets.containsAll(List.of(RoundWorkbook.LIST, "Theo người", "Theo nhánh", "Chưa lên server", "Chỉ có trên server",
+            assertTrue(sheets.containsAll(List.of("Danh sách server", "Theo người", "Theo nhánh", "Chưa lên server", "Chỉ có trên server",
                     "Lệch", "Vulnerable", "Cần đặt tên", "Lịch sử", "Thay đổi")), sheets.toString());
-            assertEquals(5, Xlsx.read(f, sheets.indexOf(RoundWorkbook.LIST)).rows().size(), "header + 4 server lines");
+            assertEquals(5, Xlsx.read(f, sheets.indexOf("Danh sách server")).rows().size(), "header + 4 server lines");
         } finally {
             e.close();
         }

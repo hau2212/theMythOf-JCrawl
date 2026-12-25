@@ -34,6 +34,7 @@ import javax.swing.ListSelectionModel;
 import themythofcrawl.app.Engine;
 import themythofcrawl.export.ExportDraft;
 import themythofcrawl.export.ExportEdits;
+import themythofcrawl.export.ExportOut;
 import themythofcrawl.export.ExportSpec;
 import themythofcrawl.export.ExportStore;
 import themythofcrawl.model.QaItem;
@@ -57,7 +58,7 @@ import themythofcrawl.ui.theme.Theme;
 final class ExportPage {
     private static final String KEY = "tmoc.export.";
     private static final int KEPT = 30, SHOWN = 12, LINES = 3;
-    private static final String CLIENT = "Gửi khách", TEAM = "Nội bộ", TOOL = "Cho công cụ khác";
+    private static final String CLIENT = "Gửi khách", TEAM = "Nội bộ", HERE = "Từ từng trang", TOOL = "Cho công cụ khác";
 
     /**
      * @param id     kept as the last chosen one
@@ -78,6 +79,8 @@ final class ExportPage {
 
     final JPanel panel = new JPanel(new BorderLayout());
     final BarButton design = new BarButton("Mẫu").glyph((c, s) -> Icons.sliders(c));
+    /** What else can be done with the file that is picked: another format, or the page it is of. */
+    final BarButton also = new BarButton("");
     final BarButton quick = new BarButton("Xuất nhanh như lần trước").glyph((c, s) -> Icons.refresh(c, s));
     final BarButton web = new BarButton("Mở trên web").glyph(Icons::globe);
     final BarButton go = new BarButton("Duyệt và xuất file...").glyph((c, s) -> Icons.download(c, s)).look(BarButton.Look.SOLID, t -> t.accent);
@@ -174,6 +177,8 @@ final class ExportPage {
         design.setToolTipText("Lưu thành mẫu mới, dùng cho cả dự án, về như có sẵn");
         design.opens(this::designMenu);
         design.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
+        also.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
+        also.addActionListener(Ui.safe(e -> picked().otherRun().run()));
         quick.addActionListener(Ui.safe(e -> quick()));
         go.addActionListener(Ui.safe(e -> review()));
         web.setToolTipText("Sửa bảng của file này trong trình duyệt, chỉ mở được trên máy này");
@@ -209,14 +214,14 @@ final class ExportPage {
     }
 
     Component[] tools() {
-        return new Component[] {design, web, quick, go};
+        return new Component[] {also, design, web, quick, go};
     }
 
     // ------------------------------------------------------------------ the kinds in the list
     /** Every kind in its place: the user's own designs stand behind those of the same reader. */
     List<Kind> all() {
         List<Kind> l = new ArrayList<>();
-        for (String g : List.of(CLIENT, TEAM, TOOL)) {
+        for (String g : List.of(CLIENT, TEAM, HERE, TOOL)) {
             kinds.stream().filter(k -> k.group().equals(g)).forEach(l::add);
             for (ExportStore.Kept k : designs.kept()) {
                 ExportSpec s = k.spec();
@@ -230,7 +235,7 @@ final class ExportPage {
 
     private Kind own(ExportSpec s) {
         Kind from = kinds.stream().filter(k -> k.design().equals(ExportFiles.nearest(s))).findFirst().orElseThrow();
-        return new Kind(s.id(), s.id(), from.group(), s.name(), "Mẫu của bạn, " + from.name().toLowerCase(Locale.ROOT), from.what(), from.holds(), from.now(), from.no(), from.button(), from.run(), null, null);
+        return new Kind(s.id(), s.id(), s.client() ? CLIENT : TEAM, s.name(), "Mẫu của bạn, " + from.name().toLowerCase(Locale.ROOT), from.what(), from.holds(), from.now(), from.no(), from.button(), from.run(), null, null);
     }
 
     private void fillKinds() {
@@ -295,19 +300,29 @@ final class ExportPage {
         l.add(new Kind("total", "", TEAM, "File tổng của nhóm", "Tự cập nhật khi dự án thay đổi", "Một file Excel JCrawl tự cập nhật mỗi khi dự án thay đổi, mở lúc nào cũng mới.",
                 List.of("Sheet và cột chung của dự án, đổi ở Báo cáo dự án, nút Mẫu", "Gõ thẳng vào file được: trạng thái, ghi chú, câu trả lời. JCrawl hỏi rồi mới lấy vào dự án",
                         "Nằm trong thư mục excel của dự án"), this::whole, disk, "Mở file tổng", this::total, "Xem chỗ sửa tay...", () -> HandDialog.open(ui)));
-        l.add(new Kind("file", "", TEAM, "API và file chuẩn", "Dòng nào đã gặp, dòng nào chưa", "Các API của tài khoản đang mở, từng dòng file chuẩn đã gặp ở đâu, mấy lần.",
-                List.of("Danh sách API kèm kết quả từng vai trò", "Từng dòng của file chuẩn, đã gặp hay chưa", "Các lần gặp, thống kê theo nhánh"),
-                () -> engine.groups().size() + " API, " + (engine.targets() == null ? "chưa có file chuẩn" : ui.project.metText() + " đã gặp"), yes, "Xuất file Excel...", ui::exportExcel, null, null));
-        l.add(new Kind("access", "", TEAM, "Phân quyền", "Vai trò nào gọi được API nào", "Vai trò nào gọi được API nào, và các chỗ cần kiểm tra lại.",
+        l.add(new Kind("all", ExportSpec.ALL, TEAM, "Tất cả báo cáo", "Một file, mỗi báo cáo một sheet", "Gom mọi báo cáo vào một file, mỗi báo cáo một sheet, theo thứ tự bạn xếp. Sheet đầu là mục lục, bấm vào tên là tới sheet đó.",
+                List.of("Báo cáo dự án, phân quyền, lỗi, độ phủ, round trên server", "Báo cáo nào chưa có số liệu thì không có sheet"), this::project, disk, look, open, null, null));
+        l.add(here("file", ExportSpec.FILES, "API và file chuẩn", "Dòng nào đã gặp, dòng nào chưa", "Các API của tài khoản đang mở, từng dòng file chuẩn đã gặp ở đâu, mấy lần.",
+                List.of("Danh sách API kèm kết quả từng vai trò", "Từng dòng của file chuẩn, đã gặp hay chưa", "Các lần gặp, chỗ của từng API trên cây"),
+                () -> engine.groups().size() + " API, " + (engine.targets() == null ? "chưa có file chuẩn" : ui.project.metText() + " đã gặp"), yes, null, null));
+        l.add(here("listed", ExportSpec.LISTED, "Danh sách API đang xem", "Đúng dòng và cột trên trang đó", "Bảng của trang Danh sách API như đang mở: góc nhìn, bộ lọc, cột và thứ tự.",
+                List.of("Đúng các dòng đang thấy, theo thứ tự đang thấy", "Đúng các cột đang mở"), () -> ui.listPage.asShown() == null ? "" : ui.listPage.asShown().rows().size() + " dòng",
+                () -> ui.listPage.asShown() == null ? "Mở trang Danh sách API một lần để có bảng này." : "", "Mở Danh sách API", () -> ui.selectTab(ui.listPage.panel)));
+        l.add(here("access", ExportSpec.ACCESS, "Phân quyền", "Vai trò nào gọi được API nào", "Vai trò nào gọi được API nào, và các chỗ cần kiểm tra lại.",
                 List.of("Các chỗ nghi sai quyền, mỗi chỗ một dòng", "Bảng vai trò với API"), () -> engine.groups().size() + " API, " + engine.roles().count() + " vai trò",
-                yes, "Xuất file Excel...", () -> ui.matrix.exportExcel(), "Xuất JSON...", () -> ui.matrix.exportJson()));
-        l.add(new Kind("bugs", "", TEAM, "Lỗi đã đánh dấu", "Theo mức độ, ai đánh dấu", "Danh sách lỗi kèm mức độ, trạng thái, ai đánh dấu.", List.of("Mỗi lỗi một dòng: API, loại, mức độ, ghi chú"),
-                () -> engine.bugRows().size() + " lỗi", () -> engine.bugRows().isEmpty() ? "Chưa đánh dấu lỗi nào." : "", "Xuất file Excel...", () -> ui.bugs.exportExcel(),
-                "Xuất JSON...", () -> ui.bugs.exportJson()));
-        l.add(new Kind("round", "", TEAM, "Round trên server", "API đã lên, chưa lên", "Những gì đang có trên server theo dõi của round đang mở, so với JCrawl.",
+                yes, "Xuất JSON...", () -> ui.matrix.exportJson()));
+        l.add(here("bugs", ExportSpec.BUGS, "Lỗi đã đánh dấu", "Theo mức độ, ai đánh dấu", "Danh sách lỗi kèm mức độ, trạng thái, ai đánh dấu.", List.of("Mỗi lỗi một dòng: API, loại, mức độ, ghi chú"),
+                () -> engine.bugRows().size() + " lỗi", () -> engine.bugRows().isEmpty() ? "Chưa đánh dấu lỗi nào." : "", "Xuất JSON...", () -> ui.bugs.exportJson()));
+        l.add(here("round", ExportSpec.ROUND, "Round trên server", "API đã lên, chưa lên", "Những gì đang có trên server theo dõi của round đang mở, so với JCrawl.",
                 List.of("Mỗi dòng của round: tên, người làm, ghi chú", "Chỗ khác với JCrawl, thay đổi gần đây"), () -> ui.tracking.items().size() + " dòng",
-                () -> ui.tracking.items().isEmpty() ? "Chưa lấy round nào từ server." : "", "Xuất file Excel...", () -> ui.server.exportExcel(), "Mở trang Server", () -> ui.selectTab(ui.server.panel)));
-        l.add(new Kind("text", "", TEAM, "Báo cáo dạng chữ", "Nhánh và API theo thứ tự", "Nhánh và API theo thứ tự, mở bằng trình soạn thảo nào cũng được.", List.of("Từng nhánh, các API trong nhánh, kết quả"),
+                () -> ui.tracking.items().isEmpty() ? "Chưa lấy round nào từ server." : "", "Mở trang Server", () -> ui.selectTab(ui.server.panel)));
+        l.add(here("compare", ExportSpec.COMPARE, "Đối chiếu", "Burp history, extension, server", "Chỗ khác nhau giữa Burp history, extension và server, mỗi API một dòng.",
+                List.of("Nhóm nào, đã gọi mấy lần, đang ở nhánh nào", "Tên và người đẩy trên server"), () -> ui.compare.view() == null ? "" : ui.compare.view().apis() + " API, " + ui.compare.todo() + " việc",
+                () -> ui.compare.view() == null ? "Mở trang Đối chiếu một lần để có số liệu." : "", "Mở Đối chiếu", () -> ui.selectTab(ui.comparePage.panel)));
+        l.add(here("push", ExportSpec.PUSH, "Danh sách đẩy", "Các request đang chờ đẩy", "Các request đã gom vào Danh sách đẩy, để xem lại hoặc gửi người khác xem.",
+                List.of("Mỗi request một dòng: API, mã, giờ gốc, ghi chú", "Cái nào đã đẩy, lúc nào"), () -> ui.pushList.size() + " request",
+                () -> ui.pushList.size() == 0 ? "Danh sách đẩy đang trống." : "", "Mở Danh sách đẩy", ui::openPushList));
+        l.add(new Kind("text", "", HERE, "Báo cáo dạng chữ", "Nhánh và API theo thứ tự", "Nhánh và API theo thứ tự, mở bằng trình soạn thảo nào cũng được.", List.of("Từng nhánh, các API trong nhánh, kết quả"),
                 () -> engine.groups().size() + " API", yes, "Xuất file chữ...", ui::exportHistory, null, null));
         l.add(new Kind("logger", "", TOOL, "File cho Logger++", "Có lại đúng các lần gọi đã lưu", "Nạp vào Logger++ để có lại đúng các lần gọi đã lưu. Không gửi lại gì lên trang web.",
                 List.of("Request và response đã lưu của từng API", "Chọn được từng dòng trước khi xuất"), () -> engine.groups().size() + " API",
@@ -316,6 +331,11 @@ final class ExportPage {
         l.add(new Kind("json", "", TOOL, "JSON kết quả vai trò", "Mã trả về của từng vai trò", "Kết quả của từng vai trò với từng API, cho script hay công cụ khác đọc.",
                 List.of("Mỗi API một mục: method, path, nhánh, mã trả về theo vai trò"), () -> engine.groups().size() + " API", yes, "Xuất JSON...", ui::exportMatrix, null, null));
         return List.copyOf(l);
+    }
+
+    /** V_16.20: a file of what is open here; it can also be made of a workspace that is only in memory, then without looking through it. */
+    private Kind here(String id, String design, String name, String brief, String what, List<String> holds, Supplier<String> now, Supplier<String> no, String other, Runnable otherRun) {
+        return new Kind(id, design, HERE, name, brief, what, holds, now, no, "Duyệt và xuất file...", () -> export(design), other, otherRun);
     }
 
     private ProjectData counted;
@@ -405,11 +425,11 @@ final class ExportPage {
         }
         JButton go = Ui.solidPrimary(k.button(), null, () -> {
             k.run().run();
-            if (k.design().isEmpty()) {
+            if (k.design().isEmpty() || !designs.here()) {
                 reload();
             }
         });
-        Ui.tall(go).setEnabled(no.isEmpty() && (k.design().isEmpty() || designs.here()));
+        Ui.tall(go).setEnabled(no.isEmpty() && (k.design().isEmpty() || designs.here() || k.group().equals(HERE)));
         go.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);        // each kind has its own line in Ctrl+K
         JPanel does = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         does.setOpaque(false);
@@ -417,7 +437,7 @@ final class ExportPage {
         does.add(go);
         if (k.other() != null) {
             JButton other = Ui.secondaryBtn(k.other(), null, k.otherRun());
-            Ui.tall(other).setEnabled(no.isEmpty() || k.id().equals("round"));
+            Ui.tall(other).setEnabled(no.isEmpty() || !k.other().startsWith("Xuất"));
             JPanel gap = new JPanel(new BorderLayout());
             gap.setOpaque(false);
             gap.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, 0));
@@ -475,6 +495,10 @@ final class ExportPage {
         boolean mine = !k.design().isEmpty() && designs.here();
         ExportStore.Kept d = mine ? designs.get(k.design()) : null;
         boolean busy = review != null || writing, client = d == null || d.spec().client();
+        ui.shell.tool(also, mine && k.other() != null);
+        if (k.other() != null) {
+            also.setText(k.other());
+        }
         ui.shell.tool(design, mine);
         ui.shell.tool(web, mine);
         ui.shell.tool(quick, mine && !client);
@@ -542,6 +566,7 @@ final class ExportPage {
         review = new ReviewDialog(ui, designs, ui.web.sheets.join(now, only), only, form.kept(design), () -> {
             review = null;
             said = "";
+            ui.listPage.exported();
             show();
         });
         buttons();
@@ -552,6 +577,29 @@ final class ExportPage {
     void ask(List<Questions.Ask> l) {
         List<String> ids = l.stream().map(a -> a.item().id()).toList(), whose = l.stream().map(Questions.Ask::letter).distinct().toList();
         ready(() -> review(ExportSpec.ASK, ids, whose));
+    }
+
+    /** V_16.20: for the export buttons of the other pages: the review of their file; without a project on disk the file at once. */
+    void export(String design) {
+        Kind k = kinds.stream().filter(x -> x.design().equals(design)).findFirst().orElseThrow();
+        String no = k.no().get();
+        if (!no.isEmpty()) {
+            ui.info(no);
+        } else if (ui.project.ready()) {
+            openReview(k.id());
+        } else {
+            File f = ui.save(ExportOut.name(designs.state(design).spec(), ExportFiles.config(ui), 0, ui.tracking.config().round()) + ".xlsx", "Excel (.xlsx)", "xlsx");
+            if (f != null) {
+                export(design, f);
+            }
+        }
+    }
+
+    /** Makes the file of this design as things are now, however long the writing takes. */
+    void export(String design, File f) {
+        ExportDraft.State s = designs.state(design);
+        HereSheets here = new HereSheets(ui);
+        ui.put(f, () -> ExportFiles.ofMemory(s, here), f.getName());
     }
 
     /** For the export buttons elsewhere: the page at this file, and its review on top. */
@@ -581,12 +629,13 @@ final class ExportPage {
         ProjectStore store = ps.store();
         ProjectSync sync = ps.sync();
         ExportFiles.Target to = form.target();
+        HereSheets here = new HereSheets(ui);
         writing = true;
         buttons();
         ui.background("export-file", () -> {
             try {
                 ProjectData d = ps.buildNow();
-                return ExportFiles.tryWrite(ps, store, s, d, ExportFiles.extra(store, sync, List.of()), to);
+                return ExportFiles.tryWrite(ps, store, s, d, ExportFiles.extra(store, sync, List.of(), here), to);
             } catch (RuntimeException | OutOfMemoryError e) {
                 return "Không đọc được dự án: " + DialogFrame.message(e);
             }
@@ -823,7 +872,7 @@ final class ExportPage {
 
     // ------------------------------------------------------------------ the list at the left
     private static Theme.Token edge(Theme t, String group) {
-        return group.equals(CLIENT) ? t.accent : group.equals(TEAM) ? t.teal : t.indigo;
+        return group.equals(CLIENT) ? t.accent : group.equals(TEAM) ? t.teal : group.equals(HERE) ? t.slate : t.indigo;
     }
 
     /** A heading, or a name with what it is about below; the colour at the edge says who reads it. */

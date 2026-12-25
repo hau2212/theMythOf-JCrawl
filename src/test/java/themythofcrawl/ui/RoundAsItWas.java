@@ -16,11 +16,11 @@ import themythofcrawl.server.RoundStore;
 import themythofcrawl.server.ServerItem;
 import themythofcrawl.server.TrackingConfig;
 
-/** V_11.7: the Excel file of a round ("Round_4902_<day>.xlsx"): the server is the result that counts. */
-final class RoundWorkbook {
+/** The file of a round as V_16.19 made it, to the letter: {@code V1620ExportSameTest} compares with it. Never changed. */
+final class RoundAsItWas {
     static final String LIST = "Danh sách server";
 
-    private RoundWorkbook() {
+    private RoundAsItWas() {
     }
 
     static byte[] build(TrackingConfig c, List<ServerItem> items, Reconcile.Result r, List<RoundStore.Change> changes, Engine e)

@@ -47,10 +47,20 @@ public final class Labels {
     /** {0}, {1}... are put in; a key that is not there is shown as it is, so that a file still comes out. */
     public String t(String key, Object... in) {
         String s = words.getOrDefault(key, key);
-        for (int i = 0; i < in.length; i++) {
-            s = s.replace("{" + i + "}", String.valueOf(in[i]));
+        if (in.length == 0 || s.indexOf('{') < 0) {
+            return s;
         }
-        return s;
+        StringBuilder x = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {                          // once through: what is put in may have a {1} of its own
+            int n = s.charAt(i) == '{' && i + 2 < s.length() && s.charAt(i + 2) == '}' ? s.charAt(i + 1) - '0' : -1;
+            if (n >= 0 && n < in.length) {
+                x.append(in[n]);
+                i += 2;
+            } else {
+                x.append(s.charAt(i));
+            }
+        }
+        return x.toString();
     }
 
     public String of(Enum<?> e) {
@@ -75,6 +85,70 @@ public final class Labels {
             part[i] = VI.words.entrySet().stream().filter(e -> e.getKey().startsWith(start) && e.getValue().equals(word)).map(e -> t(e.getKey())).findFirst().orElse(word) + rest;
         }
         return String.join(" · ", part);
+    }
+
+    // ------------------------------------------------------------------ V_16.20: what the screens say
+    /** A sentence of the screens with the places where something is put in; {@code rank}: the one with more words of its own first. */
+    private record Saying(java.util.regex.Pattern is, String key, List<Integer> at, int rank) {
+    }
+
+    /** "Bị chặn (403)": what stands before the code is a word of its own. In every other gap stands something of somebody else. */
+    private static final String WITH_CODE = "say.v.status";
+    private static final Map<String, String> WHOLE = new java.util.HashMap<>();
+    private static final List<Saying> OPEN = new ArrayList<>();
+
+    static {
+        java.util.regex.Pattern hole = java.util.regex.Pattern.compile("\\{(\\d)}");
+        VI.words.forEach((k, v) -> {
+            if (!k.startsWith("say.") && !Character.isUpperCase(k.charAt(0))) {
+                return;
+            }
+            java.util.regex.Matcher m = hole.matcher(v);
+            StringBuilder x = new StringBuilder();
+            List<Integer> at = new ArrayList<>();
+            int from = 0;
+            while (m.find()) {
+                x.append(java.util.regex.Pattern.quote(v.substring(from, m.start()))).append("(.*)");
+                at.add(Integer.parseInt(m.group(1)));
+                from = m.end();
+            }
+            if (at.isEmpty()) {
+                WHOLE.putIfAbsent(v, k);
+            } else {
+                x.append(java.util.regex.Pattern.quote(v.substring(from)));
+                OPEN.add(new Saying(java.util.regex.Pattern.compile(x.toString(), java.util.regex.Pattern.DOTALL), k, at, v.length() - 3 * at.size()));
+            }
+        });
+        OPEN.sort(java.util.Comparator.comparingInt((Saying s) -> -s.rank).thenComparing(Saying::key));
+    }
+
+    /**
+     * What JCrawl says on its screens, in Vietnamese, in the words of this file. What it does not know stays: it may be from somebody else.
+     */
+    public String say(String said) {
+        if (this == VI || said.isEmpty() || said.chars().noneMatch(Character::isLetter)) {
+            return said;
+        }
+        String whole = WHOLE.get(said);
+        if (whole != null) {
+            return t(whole);
+        }
+        int code = said.lastIndexOf(" (");
+        if (code > 0 && said.substring(code).matches(" \\(\\d+\\)") && WHOLE.containsKey(said.substring(0, code))) {
+            return t(WITH_CODE, t(WHOLE.get(said.substring(0, code))), said.substring(code + 2, said.length() - 1));
+        }
+        for (Saying s : OPEN) {
+            java.util.regex.Matcher m = s.is.matcher(said);
+            if (m.matches() && !s.key.equals(WITH_CODE)) {
+                Object[] in = new Object[10];
+                java.util.Arrays.fill(in, "");
+                for (int i = 0; i < s.at.size(); i++) {
+                    in[s.at.get(i)] = m.group(i + 1);
+                }
+                return t(s.key, in);
+            }
+        }
+        return said;
     }
 
     /** The words of this key in both languages: what a file that comes back may say. */

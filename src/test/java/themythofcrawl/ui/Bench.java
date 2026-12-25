@@ -71,15 +71,18 @@ public final class Bench {
         System.out.printf("build UI: %d ms | tree rebuild: %d ms | API table reload: %d ms | tick: %d ms | history report: %d ms%n",
                 t[0] / 1_000_000, t[1] / 1_000_000, t[2] / 1_000_000, t[3] / 1_000_000, t[4] / 1_000_000);
 
+        HereSheets[] here = new HereSheets[1];
+        SwingUtilities.invokeAndWait(() -> here[0] = new HereSheets(ui[0]));
+        long now = System.nanoTime();
+        byte[] x = ExportFiles.ofMemory(new themythofcrawl.export.ExportDraft.State(themythofcrawl.export.ExportStore.usual(themythofcrawl.export.ExportSpec.FILES, new themythofcrawl.project.ProjectConfig()),
+                themythofcrawl.export.ExportEdits.NONE), here[0]);
+        System.out.printf("Excel export: %d ms (%d KB)%n", (System.nanoTime() - now) / 1_000_000, x.length / 1024);
+
         e.close();
         t0 = System.nanoTime();
         Engine e2 = new Engine(UiSmokeTest.BRIDGE, prefs, null);
         e2.open(ws.start("b", "Bench"));
         System.out.printf("reopen workspace (%d APIs): %d ms%n", e2.groups().size(), (System.nanoTime() - t0) / 1_000_000);
-        long a = System.nanoTime();
-        byte[] x = themythofcrawl.export.Reports.workbook(e2.groups(), e2.targets(), "{stt}. {path}", true, g -> e2.copyLabel(g, false),
-                e2.hits(), e2.book(), e2.numbers()::of);
-        System.out.printf("Excel export: %d ms (%d KB)%n", (System.nanoTime() - a) / 1_000_000, x.length / 1024);
         Runtime rt = Runtime.getRuntime();
         for (int i = 0; i < 3; i++) {
             System.gc();

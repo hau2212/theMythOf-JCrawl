@@ -10,8 +10,6 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -2137,21 +2135,7 @@ public final class MainPanel {
 
     // =================================================================== exports
     void exportExcel() {
-        File f = save(Text.EXT_NAME + "_API_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmm")) + ".xlsx",
-                "Excel (.xlsx)", "xlsx");
-        if (f != null) {
-            exportExcel(f);
-        }
-    }
-
-    /** Which APIs, which standard file and which settings: as they are now, however long the writing takes. */
-    void exportExcel(File f) {
-        List<ApiGroup> all = new ArrayList<>(engine.groups());
-        all.addAll(engine.hiddenGroups());
-        Config c = engine.config();
-        themythofcrawl.excel.TargetList list = engine.targets();
-        put(f, () -> themythofcrawl.excel.Xlsx.write(Reports.sheets(all, list, c.copyFormat, c.excelPositionCopyFormat,
-                g -> engine.copyLabel(g, false), engine.hits(), engine.book(), engine.numbers()::of)), f.getName());
+        exportPage.export(themythofcrawl.export.ExportSpec.FILES);
     }
 
     void exportMatrix() {

@@ -2,6 +2,7 @@ package themythofcrawl.project;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -63,12 +64,98 @@ public final class Columns {
             case QA, INFO -> QUESTIONS;
             case BAC -> List.of(STT, METHOD, PATH, BRANCH, ACCOUNTS, VERDICT);
             case LOG -> List.of(L_AT, L_BY, L_KIND, L_ID, L_TEXT);
-            case OVERVIEW, QA_DETAIL, BLANK -> List.of();
+            case OVERVIEW, QA_DETAIL, BLANK, R_OVER, CONTENTS -> List.of();
+            default -> HERE.get(t);
         };
     }
 
+    // ------------------------------------------------------------------ V_16.20: sheets of what is open on this computer
+    /** One column for each role, {@link #ROLE_PREFIX} and its name. */
+    public static final String BY_ROLE = "BY_ROLE", ROLE_PREFIX = "ROLE:";
+    /** What only the table of the page "Danh sách API" has beside {@link #ALL}. */
+    private static final List<String> OF_PAGE = List.of("F_PLACE", "STATE_FILE", "MET", "APIS_HERE");
+    private static final Map<SheetDef.Type, List<String>> HERE = here();
+
+    private static Map<SheetDef.Type, List<String>> here() {
+        Map<SheetDef.Type, List<String>> m = new java.util.EnumMap<>(SheetDef.Type.class);
+        for (String line : """
+                BUGS: API_NO METHOD HOST PATH BR KIND OWASP SEVERITY STATE ROLE_OF NOTE BY AT
+                ACCESS: CASE KIND API_NO METHOD HOST PATH BR ATTACKER SEEN_BY HTTP ALIKE PROOF STATE TESTER
+                MATRIX: API_NO METHOD HOST PATH BR SEEN_BY BY_ROLE
+                ROLE: STT API_NO METHOD PATH PLACE ROLE STATE CODE LEN DELTA MS JUDGED
+                COVERAGE: F_STT F_METHOD F_PATH F_PLACE STATE FOUND_N API_NO REAL_PATH PLACE JUDGED COPY COPIED HINT MEETS MET_AT
+                HITS: N_FILE M_FILE P_FILE NTH TIME RESULT API_NO METHOD REAL_PATH HOST STOOD FILED SOURCE NOTE
+                OUTSIDE: STT API_NO METHOD PATH PLACE HOST CODE0 COPY
+                APIS: STT METHOD PATH PLACE HOST URL CODE0 JUDGED SENT_N SOURCE TIME FILE_NO COPY COPIED
+                PLACES: METHOD PATH HOST HELD API_NOW STATE DELETED_N SEEN_N SKIPPED LAST_AT LAST_IN MOVED_N
+                PLACE_LOG: NO TIME DID API METHOD PATH FROM TO NOTE
+                INVENTORY: NO STATE METHOD HOST PATH TEMPLATE RESOURCE BR HTTP VARIANTS LABELS FOUND_BY NOTE
+                CRUD: RESOURCE N_API N_GET N_POST N_PUT N_PATCH N_DELETE NOT_SEEN
+                PEOPLE: PERSON WEB_ACCOUNTS N_TESTED N_DONE N_DENIED N_ERROR N_HAND N_ASKED
+                R_LIST: NO METHOD HOST PATH CODE PUSHED_BY SRV_NAME STATE VULN SENDS IN_JC TIME LINK SRV_ID
+                R_PEOPLE: PUSHED_BY N_API N_2XX N_4XX N_VULN N_UNNAMED
+                R_BRANCH: SRV_BRANCH N_BRANCH METHOD PATH CODE PUSHED_BY
+                R_FILE: STT METHOD P_EXCEL ON_SRV PUSHED_BY SRV_ROWS POSITION
+                R_MISSING: API METHOD HOST PATH JC_BRANCH
+                R_ONLY: METHOD HOST PATH CODE PUSHED_BY SRV_NAME
+                R_DIFF: API METHOD PATH DIFFERS SRV_N
+                R_VULN: METHOD PATH CODE PUSHED_BY SET_BY POSITION
+                R_UNNAMED: METHOD PATH PUSHED_BY SUGGEST
+                R_HISTORY: AT WHO_DID METHOD PATH FIELD OLD NEW
+                R_CHANGES: CHANGE METHOD PATH WHO_DID AT BEFORE AFTER
+                COMPARE: GROUP METHOD HOST PATH IN_HISTORY LAST_AT LAST_CODE IN_EXT ON_SRV TO_BRANCH SRV_NAME PUSHED_BY FILE_NO REMARKS
+                PUSH: PICKED NO STT METHOD HOST PATH CODE LEN SENT_AT SOURCE ON_SRV NOTE
+                DAY: WHAT MANY
+                DAY_NEW: AT ACCOUNT STT METHOD PATH BR CODE BY
+                DAY_RESULTS: AT ACCOUNT STT METHOD PATH BEFORE AFTER BY
+                DAY_ASKS: AT ACCOUNT KIND STT METHOD PATH QUESTION ANSWER BY
+                DAY_TODO: WHAT MANY
+                NEWS: SHEET CHANGE ROW_OF COLUMN BEFORE AFTER
+                """.strip().split("\n")) {
+            String[] x = line.split(": ");
+            m.put(SheetDef.Type.valueOf(x[0]), List.of(x[1].split(" ")));
+        }
+        List<String> l = new ArrayList<>(ALL);
+        l.addAll(OF_PAGE);
+        m.put(SheetDef.Type.LISTED, List.copyOf(l));
+        return m;
+    }
+
+    /** Several columns stand in the file for this one of the design: one for each account, each role, each picture. */
+    public static boolean covers(String col, String inFile) {
+        return inFile.equals(col) || col.equals(ACCOUNTS) && inFile.startsWith(ACC_PREFIX) || col.equals(BY_ROLE) && inFile.startsWith(ROLE_PREFIX) || col.equals(Q_IMAGES) && inFile.startsWith(Q_IMG);
+    }
+
+    /** Of the sheets of what is open here: a client may see these without a word of the user. */
+    private static final Set<String> HARMLESS = Set.of("API_NO", "BR", "KIND", "OWASP", "SEVERITY", "CASE", "HTTP", "PROOF", "F_STT", "F_METHOD", "F_PATH", "F_PLACE", "STATE", "PLACE", "REAL_PATH",
+            "SHEET", "CHANGE", "ROW_OF", "COLUMN", "BEFORE", "AFTER");
+    private static final Set<String> OF_TEAM = teamOnly();
+
+    private static Set<String> teamOnly() {
+        Set<String> s = new java.util.HashSet<>();
+        HERE.values().forEach(s::addAll);
+        s.removeAll(ALL);
+        s.removeAll(HARMLESS);
+        return Set.copyOf(s);
+    }
+
+    /** V_16.18: what JCrawl itself says there, or somebody wrote twice, is another text in a file of the other language. */
+    private static final Set<String> SPOKEN = Set.of(Q_QUESTION, Q_KIND, Q_ACCOUNT, Q_SEVERITY, Q_ASKTO, Q_DUE, Q_STATUS, Q_ANSWERED_AT, Q_STATE, Q_THREAD, Q_AT, VERDICT, REACHED, BAC, QA, INFO, SOURCE,
+            BUGS, ROLES, TESTED_AT,
+            "JUDGED", "COPIED", "STATE", "RESULT", "KIND", "SEVERITY", "PROOF", "BY_ROLE", "DID", "VULN", "IN_JC", "SRV_BRANCH", "ON_SRV", "CHANGE", "BEFORE", "AFTER", "GROUP", "IN_EXT", "PICKED", "WHAT", "REMARKS", "PUSHED_BY", "STATE_FILE");
+    /** Words of JCrawl stand among names somebody typed: only those marked as {@link themythofcrawl.export.Given.Say} are put into the language of the file. */
+    private static final Set<String> MIXED = Set.of("SRV_BRANCH", "ON_SRV", "BEFORE", "AFTER", "IN_EXT", "REMARKS", "PUSHED_BY", "STATE_FILE", QA, BAC, INFO, BUGS, ROLES);
+
+    public static boolean spoken(String id) {
+        return SPOKEN.contains(id) || id.startsWith(ROLE_PREFIX);
+    }
+
+    public static boolean mixed(String id) {
+        return MIXED.contains(id);
+    }
+
     public static boolean internal(String id) {
-        return INTERNAL.contains(id);
+        return INTERNAL.contains(id) || OF_TEAM.contains(id);
     }
 
     private Columns() {

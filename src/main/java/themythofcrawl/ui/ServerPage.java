@@ -8,7 +8,6 @@ import java.awt.FlowLayout;
 import java.awt.GridBagLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.nio.file.Path;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -1259,17 +1258,6 @@ final class ServerPage {
             ui.info("Chưa có dữ liệu round. Bấm Lấy lại ở trang Server trước.");
             return;
         }
-        // V_12.8: the workbook is built and written off the EDT
-        var cfg = svc.config();
-        var items = svc.items();
-        var result = svc.result();
-        var log = svc.changes();
-        boolean inProject = ui.project.ready();
-        String name = "Round_" + cfg.round() + "_" + java.time.LocalDate.now();
-        ui.put(new java.io.File(name + ".xlsx"), () -> {
-            byte[] x = RoundWorkbook.build(cfg, items, result, log, ui.engine);
-            Path f = themythofcrawl.export.ExportOut.free(inProject ? ui.project.store().folder("bao-cao", "server") : ui.outDir(), name, ".xlsx");
-            return new MainPanel.Made(x, f.getFileName().toString(), f.toFile());
-        });
+        ui.exportPage.export(themythofcrawl.export.ExportSpec.ROUND);
     }
 }

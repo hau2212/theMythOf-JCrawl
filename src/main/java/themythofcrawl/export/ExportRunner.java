@@ -29,12 +29,25 @@ public final class ExportRunner implements ProjectWorkbook.Design {
      *
      * @param only the questions this file is about, empty = all
      * @param link to a picture in the shared folder of the team, null = there is none
+     * @param here V_16.20: what is open on this computer
      */
-    public record Extra(List<Map<String, Object>> log, BiFunction<ProjectData.QaRef, String, byte[]> remoteImage, BiFunction<ProjectData.QaRef, String, String> link, Set<String> only) {
+    public record Extra(List<Map<String, Object>> log, BiFunction<ProjectData.QaRef, String, byte[]> remoteImage, BiFunction<ProjectData.QaRef, String, String> link, Set<String> only, Given.Source here) {
         public static final Extra NONE = new Extra(List.of(), null, null, Set.of());
 
+        public Extra {
+            here = here == null ? Given.Source.NONE : here;
+        }
+
+        public Extra(List<Map<String, Object>> log, BiFunction<ProjectData.QaRef, String, byte[]> remoteImage, BiFunction<ProjectData.QaRef, String, String> link, Set<String> only) {
+            this(log, remoteImage, link, only, null);
+        }
+
         public Extra only(java.util.Collection<String> questions) {
-            return new Extra(log, remoteImage, link, new LinkedHashSet<>(questions));
+            return new Extra(log, remoteImage, link, new LinkedHashSet<>(questions), here);
+        }
+
+        public Extra here(Given.Source s) {
+            return new Extra(log, remoteImage, link, only, s);
         }
     }
 
@@ -192,6 +205,8 @@ public final class ExportRunner implements ProjectWorkbook.Design {
     }
 
     private ProjectWorkbook.Options options(ProjectData d, Extra x, boolean real) {
+        here = x.here();
+        project = d;
         boolean with = spec.pictures() == ProjectWorkbook.Pictures.IN_ROW || spec.pictures() == ProjectWorkbook.Pictures.OWN_SHEET;
         quick = !real;
         return new ProjectWorkbook.Options(spec.letters(), "", with, spec.px(), spec.client(), x.log(), x.remoteImage(), d.config().name,
@@ -201,10 +216,11 @@ public final class ExportRunner implements ProjectWorkbook.Design {
     /** A sheet that shows numbers of another one brings that one along. */
     private List<SheetDef> defs(ExportSpec.Sheet one) {
         List<SheetDef> l = new ArrayList<>();
-        boolean counts = one != null && one.type() == SheetDef.Type.OVERVIEW;
+        SheetDef.Type counts = one == null ? null : one.type() == SheetDef.Type.OVERVIEW ? SheetDef.Type.SUMMARY : one.type() == SheetDef.Type.R_OVER ? SheetDef.Type.R_LIST : null;
+        boolean all = one == null || one.type().group == SheetDef.Type.Group.FILE;                    // what is said about the file needs the whole of it
         for (ExportSpec.Sheet s : spec.sheets()) {
             SheetDef def = s.def(words);
-            boolean on = one == null ? s.on() : s.id().equals(one.id()) || counts && s.type() == SheetDef.Type.SUMMARY && s.on();
+            boolean on = all && s.on() || one != null && s.id().equals(one.id()) || s.type() == counts && s.on();
             l.add(def.with(def.name(), def.type(), def.account(), def.filter(), "", on));
         }
         return l;
@@ -243,14 +259,9 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         });
     }
 
-    /** What JCrawl itself says, or somebody wrote twice, is another text in the other language: a change of one is none of the other. */
-    private static final Set<String> SPOKEN = Set.of(Columns.Q_QUESTION, Columns.Q_KIND, Columns.Q_ACCOUNT, Columns.Q_SEVERITY, Columns.Q_ASKTO, Columns.Q_DUE, Columns.Q_STATUS,
-            Columns.Q_ANSWERED_AT, Columns.Q_STATE, Columns.Q_THREAD, Columns.Q_AT, Columns.VERDICT, Columns.REACHED, Columns.BAC, Columns.QA, Columns.INFO, Columns.SOURCE, Columns.BUGS,
-            Columns.ROLES, Columns.TESTED_AT);
-
-    /** The name a change of this column has in {@link ExportEdits}, in a file of this language. */
+    /** The name a change of this column has in {@link ExportEdits}, in a file of this language: what is another text in the other one is changed there on its own. */
     public static String in(Labels l, String col) {
-        return l == Labels.EN && SPOKEN.contains(col) ? col + "@en" : col;
+        return l == Labels.EN && Columns.spoken(col) ? col + "@en" : col;
     }
 
     private ExportEdits.Cell take(String row, String col, String now) {
@@ -282,9 +293,13 @@ public final class ExportRunner implements ProjectWorkbook.Design {
     }
 
     /** The code of a row; a line of the log has none and is known by what it says. */
-    private static String code(Table t, int row) {
+    private String code(Table t, int row) {
         if (t.cols().get(0).equals(Columns.KEY)) {
             return t.key(row);
+        }
+        List<String> own = given.get(t.name());
+        if (own != null && !own.get(row).isEmpty()) {
+            return own.get(row);
         }
         StringBuilder x = new StringBuilder();
         t.rows().get(row).forEach(c -> x.append(text(c)).append('\t'));
@@ -394,12 +409,12 @@ public final class ExportRunner implements ProjectWorkbook.Design {
             List<Integer> at = new ArrayList<>();
             for (int i = 0; i < t.cols().size(); i++) {
                 String id = t.cols().get(i);
-                if (id.equals(c.id()) || c.id().equals(Columns.ACCOUNTS) && id.startsWith(Columns.ACC_PREFIX) || c.id().equals(Columns.Q_IMAGES) && id.startsWith(Columns.Q_IMG)) {
+                if (Columns.covers(c.id(), id)) {
                     at.add(i);
                 }
             }
             for (int i : at) {
-                String own = c.id().equals(Columns.ACCOUNTS) ? "" : c.own(words);
+                String own = c.id().equals(Columns.ACCOUNTS) || c.id().equals(Columns.BY_ROLE) ? "" : c.own(words);
                 l.add(new Out(i, t.cols().get(i), c, heading(taken, own.isEmpty() ? t.header().get(i) : at.size() == 1 ? own : own + " " + (at.indexOf(i) + 1))));
             }
         }
@@ -515,6 +530,117 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         return quick;
     }
 
+    // ------------------------------------------------------------------ V_16.20: what is open here, and what is said about the file
+    private Given.Source here = Given.Source.NONE;
+    private ProjectData project;
+    /** The codes of the rows of a sheet that was given, by its name; "" = none. */
+    private final Map<String, List<String>> given = new HashMap<>();
+
+    @Override
+    public Table given(SheetDef def, String name, List<Table> made) {
+        Given g = def.type() == SheetDef.Type.PEOPLE ? ProjectSheets.people(project) : here.of(def.type(), words);
+        return g == null ? null : table(def, name, g, made);
+    }
+
+    private Table table(SheetDef def, String name, Given g, List<Table> made) {
+        List<String> heads = new ArrayList<>();
+        for (int i = 0; i < g.cols().size(); i++) {
+            String id = g.cols().get(i);
+            heads.add(g.heads().get(i).isEmpty() ? words.t("col." + id) : g.heads().get(i).startsWith("@") ? words.t(g.heads().get(i).substring(1)) : g.heads().get(i));
+        }
+        List<List<Object>> rows = new ArrayList<>(g.rows().size());
+        for (List<Object> r : g.rows()) {
+            List<Object> l = new ArrayList<>(r.size());
+            for (int i = 0; i < r.size(); i++) {
+                Object v = r.get(i);
+                if (v instanceof Given.Say || g.cols().isEmpty() || Columns.spoken(g.cols().get(i)) && !Columns.mixed(g.cols().get(i))) {
+                    v = Given.said(v, words::say);
+                }
+                l.add(v instanceof Given.Count c ? counted(c, made) : v);
+            }
+            rows.add(l);
+        }
+        given.put(name, g.keys());
+        return new Table(name, def.type(), g.cols().isEmpty() ? g.heads().stream().map(words::say).toList() : heads, rows, g.widths().clone(), Set.of(), List.of(), null, true, Map.of(), Map.of(), g.cols());
+    }
+
+    private static Object counted(Given.Count c, List<Table> made) {
+        Table t = made.stream().filter(m -> m.type() == c.in()).findFirst().orElse(null);
+        List<Integer> at = new ArrayList<>();
+        for (int i = 0; t != null && i < c.tests().size(); i += 2) {
+            at.add(t.cols().indexOf(c.tests().get(i)));
+        }
+        if (t == null || at.contains(-1)) {
+            return c.now();
+        }
+        StringBuilder x = new StringBuilder();
+        List<java.util.function.Predicate<Object>> is = new ArrayList<>();
+        for (int i = 0; i < at.size(); i++) {
+            String col = col(at.get(i)), want = c.tests().get(2 * i + 1);
+            x.append(i == 0 ? "" : ",").append(ProjectWorkbook.q(t.name())).append('!').append(col).append("2:").append(col).append(t.rows().size() + 1);
+            if (want.equals(Given.Count.ANY)) {
+                is.add(v -> !text(v).isEmpty());
+            } else if (want.isEmpty()) {
+                is.add(v -> text(v).isEmpty());
+            } else {
+                x.append(",\"").append(want.replace("\"", "\"\"")).append('"');
+                is.add(v -> meets(v, want));
+            }
+        }
+        int n = 0;
+        for (List<Object> r : t.rows()) {
+            boolean yes = true;
+            for (int i = 0; i < at.size() && yes; i++) {
+                yes = is.get(i).test(at.get(i) < r.size() ? r.get(at.get(i)) : "");
+            }
+            n += yes ? 1 : 0;
+        }
+        String f = c.tests().get(1).equals(Given.Count.ANY) ? "COUNTA" : c.tests().get(1).isEmpty() ? "COUNTBLANK" : at.size() == 1 ? "COUNTIF" : "COUNTIFS";
+        return Xlsx.Formula.of(f + "(" + x + ")", n);
+    }
+
+    /** As Excel counts: "&gt;=200" of numbers only, a word whatever its case. */
+    private static boolean meets(Object v, String want) {
+        if (want.startsWith(">=") || want.startsWith("<")) {
+            Object n = v instanceof StyledCell s ? s.value() : v;
+            double to = Double.parseDouble(want.replaceFirst("^[<>=]+", ""));
+            return n instanceof Number k && (want.startsWith("<") ? k.doubleValue() < to : k.doubleValue() >= to);
+        }
+        return text(v).equalsIgnoreCase(want);
+    }
+
+    private static String col(int i) {
+        return i < 26 ? String.valueOf((char) ('A' + i)) : col(i / 26 - 1) + (char) ('A' + i % 26);
+    }
+
+    @Override
+    public Table about(SheetDef def, String name, List<Table> all) {
+        return def.type() == SheetDef.Type.CONTENTS ? contents(name, all) : null;
+    }
+
+    /** Which sheets there are, how much is in them, and a way into each. */
+    private Table contents(String name, List<Table> all) {
+        List<List<Object>> rows = new ArrayList<>();
+        Map<Integer, Integer> heights = new LinkedHashMap<>();
+        rows.add(List.of(StyledCell.of(project.config().name, CellTone.TITLE)));
+        heights.put(0, 28);
+        rows.add(List.of(StyledCell.of(words.t("contents.made"), CellTone.BOLD), java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))));
+        rows.add(List.of(StyledCell.of(words.t("contents.design"), CellTone.BOLD), words.say(spec.name())));
+        rows.add(List.of(StyledCell.of(words.t("contents.lang"), CellTone.BOLD), words.name));
+        rows.add(List.of());
+        List<Object> head = new ArrayList<>();
+        for (String h : List.of("contents.sheet", "contents.rows", "contents.holds")) {
+            head.add(StyledCell.of(words.t(h), CellTone.HEADER));
+        }
+        rows.add(head);
+        for (Table t : all) {
+            ExportSpec.Sheet s = spec.sheet(madeFor.getOrDefault(t.name(), ""));
+            String holds = s == null ? words.t("sheet.images") : words.t("holds." + s.type().name());
+            rows.add(java.util.Arrays.asList(new Xlsx.Link(t.name(), ProjectWorkbook.q(t.name()) + "!A1"), t.cols().isEmpty() ? null : (Object) t.rows().size(), StyledCell.of(holds, CellTone.WRAP)));
+        }
+        return new Table(name, SheetDef.Type.CONTENTS, List.of(), rows, new int[] {38, 14, 80}, Set.of(), List.of(), null, false, heights, Map.of(), List.of());
+    }
+
     // ------------------------------------------------------------------ what to know before it is written
     private static int visible(Table t) {
         return t.cols().isEmpty() ? t.rows().stream().mapToInt(List::size).max().orElse(0) : t.cols().size() - t.hidden().size();
@@ -585,6 +711,7 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         if (spec.sheets().stream().noneMatch(ExportSpec.Sheet::on)) {
             l.add(new Problem("Chưa chọn sheet nào", true));
         }
+        List<String> none = new ArrayList<>();
         for (ExportSpec.Sheet s : spec.sheets()) {
             if (!s.on()) {
                 continue;
@@ -595,8 +722,12 @@ public final class ExportRunner implements ProjectWorkbook.Design {
             if (spec.client() && s.type() == SheetDef.Type.QA && spec.shown(s).stream().noneMatch(c -> c.id().equals(Columns.Q_ANSWER))) {
                 l.add(new Problem("Sheet " + s.called(words) + " không có cột \"" + words.t("col.Q_ANSWER") + "\", khách không có chỗ ghi", false));
             }
-            if (spec.client() && (s.type() == SheetDef.Type.LOG || s.type() == SheetDef.Type.INFO)) {
+            if (spec.client() && s.type().teamOnly()) {
                 l.add(new Problem("Sheet " + s.called(words) + " là của nội bộ nên không vào file gửi khách", false));
+            }
+            if (!s.type().shared() && !madeFor.containsValue(s.id()) && !(spec.client() && s.type().teamOnly())) {
+                none.add(s.called(words));
+                continue;
             }
             String own = s.called(words);
             boolean named = s.type() != SheetDef.Type.ACCOUNT || !s.account().isEmpty() && !s.account().equals("*");
@@ -604,6 +735,10 @@ public final class ExportRunner implements ProjectWorkbook.Design {
             if (named && !is.equals(own)) {
                 l.add(new Problem("Tên sheet \"" + own + "\" bị trùng, quá dài hoặc có ký tự Excel không cho, trong file sẽ là \"" + is + "\"", false));
             }
+        }
+        if (!none.isEmpty()) {
+            l.add(new Problem((none.size() == 1 ? "Sheet " + none.get(0) + " chưa có số liệu nên không có trong file"
+                    : none.size() + " sheet chưa có số liệu nên không có trong file: " + String.join(", ", none)), tables.isEmpty()));
         }
         if (lost > 0) {
             l.add(new Problem(lost + " ảnh không còn trong dự án, trong file chỗ đó chỉ có chữ", false));

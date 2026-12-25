@@ -343,6 +343,9 @@ public record ExportSpec(String id, String name, Reader reader, String lang, Pro
         ProjectConfig.Profile usual = cfg.profile(cfg.activeProfile);
         List<Sheet> l = new ArrayList<>();
         for (SheetDef d : cfg.sheets) {
+            if (!d.type().shared()) {
+                continue;
+            }
             List<Col> cols = switch (d.type()) {
                 case SUMMARY, ACCOUNT, DIFF, ONLY, FILTER -> {
                     List<Col> c = new ArrayList<>(of(d.profile().isEmpty() ? usual : cfg.profile(d.profile())));
@@ -356,7 +359,7 @@ public record ExportSpec(String id, String name, Reader reader, String lang, Pro
                 }
                 case QA, INFO -> questions();
                 case BAC, LOG -> Columns.of(d.type()).stream().map(id -> Col.of(id, true)).toList();
-                case OVERVIEW, QA_DETAIL, BLANK -> List.of();
+                default -> List.of();
             };
             l.add(new Sheet(d.id(), d.type(), d.name(), d.name().equals(d.type().label) ? "" : d.name(), d.account(), d.filter(), d.enabled(), cols));
         }
@@ -368,7 +371,7 @@ public record ExportSpec(String id, String name, Reader reader, String lang, Pro
         Map<String, List<ProjectConfig.Col>> looks = new LinkedHashMap<>();
         Map<String, Integer> often = new LinkedHashMap<>();
         for (Sheet s : sheets) {
-            if (Columns.of(s.type()) == Columns.ALL) {
+            if (s.type().shared() && Columns.of(s.type()) == Columns.ALL) {
                 looks.put(s.id(), s.cols().stream().filter(c -> !c.added()).map(c -> new ProjectConfig.Col(c.id(), c.vi(), c.on())).toList());
                 often.merge(key(looks.get(s.id()), s.type()), 1, Integer::sum);
             }
@@ -377,6 +380,9 @@ public record ExportSpec(String id, String name, Reader reader, String lang, Pro
         List<SheetDef> defs = new ArrayList<>();
         Map<String, String> named = new LinkedHashMap<>();
         for (Sheet s : sheets) {
+            if (!s.type().shared()) {
+                continue;                                    // the others have no record of it
+            }
             List<ProjectConfig.Col> cols = looks.get(s.id());
             String profile = "";
             if (cols != null) {
@@ -418,6 +424,53 @@ public record ExportSpec(String id, String name, Reader reader, String lang, Pro
             }
         }
         cfg.profiles.add(p);
+    }
+
+    // ------------------------------------------------------------------ V_16.20: a design for every other file, all for the team
+    public static final String FILES = "api-va-file-chuan", ACCESS = "phan-quyen", BUGS = "loi", ROUND = "round-server", COMPARE = "doi-chieu", PUSH = "danh-sach-day", LISTED = "danh-sach-dang-xem",
+            ALL = "tat-ca";
+
+    private static ExportSpec own(String id, String name, List<Sheet> sheets) {
+        return new ExportSpec(id, name, Reader.TEAM, "vi", ProjectWorkbook.Pictures.IN_ROW, 320, List.of(), sheets);
+    }
+
+    private static Sheet whole(SheetDef.Type t, boolean on) {
+        return sheet(t, on, t == SheetDef.Type.QA || t == SheetDef.Type.INFO ? questions() : Columns.of(t) == Columns.ALL ? of(Columns.presets().get(0)) : Columns.of(t).stream().map(c -> Col.of(c, true)).toList());
+    }
+
+    private static List<Sheet> whole(SheetDef.Type... of) {
+        return java.util.Arrays.stream(of).map(t -> whole(t, true)).toList();
+    }
+
+    /** The files that were there before one could choose their columns, with the same sheets and columns as then; and the one with everything. */
+    public static List<ExportSpec> ofThisComputer() {
+        List<Sheet> round = new ArrayList<>(whole(SheetDef.Type.R_OVER, SheetDef.Type.R_LIST, SheetDef.Type.R_PEOPLE, SheetDef.Type.R_BRANCH, SheetDef.Type.R_FILE, SheetDef.Type.R_MISSING, SheetDef.Type.R_ONLY,
+                SheetDef.Type.R_DIFF, SheetDef.Type.R_VULN, SheetDef.Type.R_UNNAMED, SheetDef.Type.R_HISTORY, SheetDef.Type.R_CHANGES));
+        round.set(0, round.get(0).named("Tổng quan", "Overview"));
+        List<Sheet> all = new ArrayList<>();
+        Set<SheetDef.Type> off = Set.of(SheetDef.Type.BAC, SheetDef.Type.QA_DETAIL, SheetDef.Type.ROLE, SheetDef.Type.HITS, SheetDef.Type.OUTSIDE, SheetDef.Type.APIS, SheetDef.Type.PLACES, SheetDef.Type.PLACE_LOG,
+                SheetDef.Type.CRUD, SheetDef.Type.R_PEOPLE, SheetDef.Type.R_BRANCH, SheetDef.Type.R_FILE, SheetDef.Type.R_VULN, SheetDef.Type.R_UNNAMED, SheetDef.Type.R_HISTORY, SheetDef.Type.R_CHANGES);
+        for (SheetDef.Type t : List.of(SheetDef.Type.CONTENTS, SheetDef.Type.OVERVIEW, SheetDef.Type.SUMMARY, SheetDef.Type.ACCOUNT, SheetDef.Type.DIFF, SheetDef.Type.ONLY, SheetDef.Type.BAC, SheetDef.Type.ACCESS,
+                SheetDef.Type.MATRIX, SheetDef.Type.ROLE, SheetDef.Type.BUGS, SheetDef.Type.QA, SheetDef.Type.QA_DETAIL, SheetDef.Type.INFO, SheetDef.Type.COVERAGE, SheetDef.Type.HITS, SheetDef.Type.OUTSIDE,
+                SheetDef.Type.APIS, SheetDef.Type.PLACES, SheetDef.Type.PLACE_LOG, SheetDef.Type.INVENTORY, SheetDef.Type.CRUD, SheetDef.Type.R_OVER, SheetDef.Type.R_LIST, SheetDef.Type.R_MISSING,
+                SheetDef.Type.R_ONLY, SheetDef.Type.R_DIFF, SheetDef.Type.R_PEOPLE, SheetDef.Type.R_BRANCH, SheetDef.Type.R_FILE, SheetDef.Type.R_VULN, SheetDef.Type.R_UNNAMED, SheetDef.Type.R_HISTORY,
+                SheetDef.Type.R_CHANGES, SheetDef.Type.COMPARE, SheetDef.Type.PUSH, SheetDef.Type.PEOPLE, SheetDef.Type.LOG)) {
+            all.add(whole(t, !off.contains(t)));
+        }
+        return List.of(own(ALL, "Tất cả báo cáo", all),
+                own(FILES, "API và file chuẩn", whole(SheetDef.Type.PLACES, SheetDef.Type.PLACE_LOG, SheetDef.Type.COVERAGE, SheetDef.Type.HITS, SheetDef.Type.OUTSIDE, SheetDef.Type.APIS, SheetDef.Type.ROLE)),
+                own(ACCESS, "Phân quyền", whole(SheetDef.Type.ACCESS, SheetDef.Type.MATRIX)), own(BUGS, "Lỗi đã đánh dấu", whole(SheetDef.Type.BUGS)), own(ROUND, "Round trên server", round),
+                own(COMPARE, "Đối chiếu", whole(SheetDef.Type.COMPARE)), own(PUSH, "Danh sách đẩy", whole(SheetDef.Type.PUSH)), own(LISTED, "Danh sách API đang xem", whole(SheetDef.Type.LISTED)));
+    }
+
+    /** The web accounts one picks change something in it. */
+    public boolean ofAccounts() {
+        return sheets.stream().anyMatch(s -> s.on() && s.type().shared());
+    }
+
+    /** It needs nothing of a project: such a file can also be made of a workspace that is only in memory. */
+    public boolean ofMemory() {
+        return sheets.stream().noneMatch(s -> s.on() && (s.type().shared() || s.type() == SheetDef.Type.PEOPLE || s.type().group == SheetDef.Type.Group.DAY));
     }
 
     // ------------------------------------------------------------------ kept

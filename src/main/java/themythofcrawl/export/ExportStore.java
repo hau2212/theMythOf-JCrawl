@@ -41,8 +41,10 @@ public final class ExportStore {
         file = projectDir.resolve(FILE);
     }
 
-    private static List<ExportSpec> usual(ProjectConfig cfg) {
-        return List.of(ExportSpec.ask(), ExportSpec.report(), ExportSpec.team(cfg), ExportSpec.teamAsk());
+    public static List<ExportSpec> usual(ProjectConfig cfg) {
+        List<ExportSpec> l = new ArrayList<>(List.of(ExportSpec.ask(), ExportSpec.report(), ExportSpec.team(cfg), ExportSpec.teamAsk()));
+        l.addAll(ExportSpec.ofThisComputer());
+        return l;
     }
 
     /** The way a design is without anything the user did, null = it is the user's own. */

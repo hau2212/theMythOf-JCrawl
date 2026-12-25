@@ -75,6 +75,8 @@ final class ExportForm implements ExportFiles.Asks {
     /** What the rows were read from, and for which questions. */
     private ProjectData taken;
     private List<String> only = List.of(), took;
+    /** What was open here when it was read, see {@link HereSheets#state}. */
+    private List<Object> state = List.of();
 
     /** @param changed what can be done with the file may be different now */
     ExportForm(MainPanel ui, ExportFiles files, Runnable changed) {
@@ -273,7 +275,7 @@ final class ExportForm implements ExportFiles.Asks {
         ExportSpec s = desk.spec();
         ProjectStore st = ui.project.store();
         String was = usual;
-        usual = ExportOut.name(s, st.config(), s.client() ? ui.clientPage.next() : 0) + ".xlsx";
+        usual = ExportOut.name(s, st.config(), s.client() ? ui.clientPage.next() : 0, ui.tracking.config().round()) + ".xlsx";
         String now = target.name().isEmpty() ? usual : target.name();
         opening = true;
         try {
@@ -309,10 +311,11 @@ final class ExportForm implements ExportFiles.Asks {
         }
         ProjectData seen = ui.project.seen();
         if (reading) {
-            again |= always || seen != taken || !only.equals(took);
+            again |= always || seen != taken || !only.equals(took) || !HereSheets.state(ui).equals(state);
             return;
         }
-        if (!always && taken != null && seen == taken && only.equals(took)) {
+        List<Object> now = HereSheets.state(ui);
+        if (!always && taken != null && seen == taken && only.equals(took) && now.equals(state)) {
             return;
         }
         reading = true;
@@ -320,10 +323,11 @@ final class ExportForm implements ExportFiles.Asks {
         ProjectStore store = ps.store();
         ProjectSync sync = ps.sync();
         List<String> about = only;
+        HereSheets here = new HereSheets(ui);
         ui.background("export-read", () -> {
             try {
                 ProjectData d = seen != null ? seen : ps.buildNow();
-                return new Object[] {d, d == null ? null : ExportFiles.extra(store, sync, about), ""};
+                return new Object[] {d, d == null ? null : ExportFiles.extra(store, sync, about, here), ""};
             } catch (RuntimeException | OutOfMemoryError e) {
                 return new Object[] {null, null, DialogFrame.message(e)};
             }
@@ -332,6 +336,7 @@ final class ExportForm implements ExportFiles.Asks {
             if (ps.ready() && ps.store() == store && r[0] != null) {
                 taken = seen;
                 took = about;
+                state = now;
                 desk.with((ProjectData) r[0], (ExportRunner.Extra) r[1]);
             } else if (!((String) r[2]).isEmpty()) {
                 empty.setMessage("Không đọc được dự án", (String) r[2]);
@@ -369,7 +374,7 @@ final class ExportForm implements ExportFiles.Asks {
         ProjectData d = desk.data();
         List<String> letters = d == null ? List.of() : d.letters();
         accounts.show(letters.stream().map(l -> new TickLine.Item(l, d.config().accountDisplay(l), "", s.letters().isEmpty() || s.letters().contains(l))).toList());
-        boolean many = !s.client() && letters.size() > 1;
+        boolean many = !s.client() && letters.size() > 1 && s.ofAccounts();
         each.setVisible(many);
         eachSays.setVisible(many);
         eachSays.setForeground(Theme.current().muted);

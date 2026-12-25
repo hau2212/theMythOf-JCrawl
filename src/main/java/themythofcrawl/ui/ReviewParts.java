@@ -204,11 +204,12 @@ final class ReviewParts {
     // ------------------------------------------------------------------ the sheets
     /** The kinds of sheet a file of this reader can have. */
     static List<SheetDef.Type> kinds(ExportSpec sp) {
-        List<SheetDef.Type> l = new ArrayList<>(List.of(SheetDef.Type.values()));
-        if (sp.client()) {
-            l.removeAll(List.of(SheetDef.Type.LOG, SheetDef.Type.INFO));
-        }
-        return l;
+        return java.util.Arrays.stream(SheetDef.Type.values()).filter(t -> !sp.client() || !t.teamOnly()).toList();
+    }
+
+    /** Why there is nothing to put into such a sheet now, "" = there is. */
+    static String none(ExportDesk desk, SheetDef.Type t) {
+        return t.shared() ? "" : desk.extra().here().why(t);
     }
 
     static void sheets(MainPanel ui, DialogFrame over, ExportDesk desk) {
@@ -258,7 +259,7 @@ final class ReviewParts {
             for (ExportSpec.Sheet s : sp.sheets()) {
                 boolean table0 = !Columns.of(s.type()).isEmpty();
                 l.add(new TickTable.Row<>(s.id(), true, List.of(TickTable.Cell.of(s.called(sp.labels())), TickTable.Cell.in(Labels.VI.t("sheet." + s.type().name()), k -> k.neutral),
-                        TickTable.Cell.in(takes(s, ExportFiles.config(ui)), k -> k.neutral), TickTable.Cell.of(s.on() && table0 && many.containsKey(s.id()) ? String.valueOf(many.get(s.id())) : "")), null));
+                        none(desk, s.type()).isEmpty() ? TickTable.Cell.in(takes(s, ExportFiles.config(ui)), k -> k.neutral) : TickTable.Cell.in(none(desk, s.type()), k -> k.warning), TickTable.Cell.of(s.on() && table0 && many.containsKey(s.id()) ? String.valueOf(many.get(s.id())) : "")), null));
             }
             filling[0] = true;
             try {
@@ -288,8 +289,13 @@ final class ReviewParts {
         BarButton add = new BarButton("Thêm sheet").glyph(Icons::plus);
         add.opens(() -> {
             ClusterMenu m = ClusterMenu.popup();
+            Map<SheetDef.Type.Group, ClusterMenu> groups = new LinkedHashMap<>();
             for (SheetDef.Type k : kinds(desk.spec())) {
-                if (k == SheetDef.Type.FILTER || k == SheetDef.Type.ACCOUNT) {
+                if (!k.shared()) {
+                    ClusterMenu in = groups.computeIfAbsent(k.group, g -> m.sub(g.label, Icons::folder));
+                    String no = none(desk, k);
+                    in.item(Labels.VI.t("sheet." + k.name()), Icons::document, no.replaceFirst("\\.$", ""), () -> add(desk, k, new String[] {"", "", "", ""}));
+                } else if (k == SheetDef.Type.FILTER || k == SheetDef.Type.ACCOUNT) {
                     m.item(k == SheetDef.Type.FILTER ? "Theo bộ lọc..." : "Theo tài khoản...", Icons::filter, () -> rows(ui, f, k, "*", "", letters(desk), x -> add(desk, k, x)));
                 } else {
                     m.item(Labels.VI.t("sheet." + k.name()), Icons::document, () -> add(desk, k, new String[] {"", "", "", ""}));

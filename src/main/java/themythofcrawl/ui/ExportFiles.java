@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import themythofcrawl.export.ExportDraft;
 import themythofcrawl.export.ExportEdits;
@@ -14,10 +15,12 @@ import themythofcrawl.export.ExportRunner;
 import themythofcrawl.export.ExportSpec;
 import themythofcrawl.export.ExportStore;
 import themythofcrawl.export.ExportStore.Kept;
+import themythofcrawl.export.Given;
 import themythofcrawl.project.ProjectConfig;
 import themythofcrawl.project.ProjectData;
 import themythofcrawl.project.ProjectStore;
 import themythofcrawl.project.ProjectSync;
+import themythofcrawl.project.SheetDef;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -139,10 +142,11 @@ final class ExportFiles {
      *
      * @param used a file was just made with it
      */
-    void keep(ExportDraft.State s, boolean used) {
+    void keep(ExportDraft.State now, boolean used) {
         if (store == null) {
             return;
         }
+        ExportDraft.State s = now.spec().equals(asOnPage) ? new ExportDraft.State(ExportStore.usual(ExportSpec.LISTED, config(ui)), now.edits()) : now;
         List<Kept> l = new ArrayList<>(kept);
         boolean there = false;
         for (int i = 0; i < l.size(); i++) {
@@ -173,15 +177,33 @@ final class ExportFiles {
         return ui.project.ready() ? ui.project.config() : new ProjectConfig();
     }
 
+    /** What {@link #state} said about the table of the page "Danh sách API". */
+    private ExportSpec asOnPage;
+
+    /** A design nobody changed has the columns of the page in their order, and the others to choose from. */
+    private ExportSpec listed(ExportSpec s) {
+        ListPage.Shown p = ui.listPage.asShown();
+        if (p == null) {
+            return s;
+        }
+        List<String> on = p.ids();
+        return s.sheet(s.sheets().get(0).id(), x -> x.cols(java.util.stream.Stream.concat(on.stream().map(id -> ExportSpec.Col.of(id, true)),
+                x.cols().stream().filter(c -> !on.contains(c.id())).map(c -> c.on(false))).toList()));
+    }
+
     ExportDraft.State state(String id) {
         Kept k = get(id);
+        if (id.equals(ExportSpec.LISTED) && (k == null || k.spec().equals(ExportStore.usual(id, config(ui))))) {
+            asOnPage = listed(ExportStore.usual(id, config(ui)));
+            return new ExportDraft.State(asOnPage, k == null ? ExportEdits.NONE : k.edits());
+        }
         return k == null ? new ExportDraft.State(ExportStore.usual(id, config(ui)), ExportEdits.NONE) : new ExportDraft.State(k.spec(), k.edits());
     }
 
     // ------------------------------------------------------------------ what can be done with a design
     /** The way it is without anything of the user: as it comes, for a design of the user's own as it was kept. */
     ExportSpec usual(ExportSpec s) {
-        ExportSpec u = ExportStore.usual(s.id(), config(ui));
+        ExportSpec u = s.id().equals(ExportSpec.LISTED) ? listed(ExportStore.usual(s.id(), config(ui))) : ExportStore.usual(s.id(), config(ui));
         Kept k = get(s.id());
         return u != null ? u : k != null ? k.spec() : s;
     }
@@ -189,7 +211,30 @@ final class ExportFiles {
     /** The design from the start that is for the same reader and the same thing. */
     static String nearest(ExportSpec s) {
         boolean asks = ExportOut.asksOnly(s);
-        return s.client() ? asks ? ExportSpec.ASK : ExportSpec.REPORT : asks ? ExportSpec.TEAM_ASK : ExportSpec.TEAM;
+        if (s.client() || asks) {
+            return s.client() ? asks ? ExportSpec.ASK : ExportSpec.REPORT : ExportSpec.TEAM_ASK;
+        }
+        Set<SheetDef.Type> has = types(s);
+        String best = ExportSpec.TEAM;
+        double most = like(has, types(ExportSpec.team(new ProjectConfig())));
+        for (ExportSpec x : ExportSpec.ofThisComputer()) {
+            double n = like(has, types(x));
+            if (n > most) {
+                best = x.id();
+                most = n;
+            }
+        }
+        return best;
+    }
+
+    private static Set<SheetDef.Type> types(ExportSpec s) {
+        return s.sheets().stream().filter(ExportSpec.Sheet::on).map(ExportSpec.Sheet::type).collect(java.util.stream.Collectors.toSet());
+    }
+
+    /** How much two files have in common, 1 = the same sheets. */
+    private static double like(Set<SheetDef.Type> a, Set<SheetDef.Type> b) {
+        long both = a.stream().filter(b::contains).count();
+        return a.isEmpty() ? 0 : (double) both / (a.size() + b.size() - both);
     }
 
     private String free(String n, ExportSpec of) {
@@ -312,9 +357,13 @@ final class ExportFiles {
     }
 
     // ------------------------------------------------------------------ what a file is made of
-    /** The rest a file needs besides the rows. Not for the EDT: it reads the log. */
-    static ExportRunner.Extra extra(ProjectStore store, ProjectSync sync, List<String> only) {
-        ExportRunner.Extra x = new ExportRunner.Extra(store.logTail(500), sync == null ? null : sync::remoteImage, sync == null ? null : sync::imageLink, java.util.Set.of());
+    /**
+     * The rest a file needs besides the rows. Not for the EDT: it reads the log.
+     *
+     * @param here the sheets of what is open on this computer; that is to be looked at on the EDT, before
+     */
+    static ExportRunner.Extra extra(ProjectStore store, ProjectSync sync, List<String> only, Given.Source here) {
+        ExportRunner.Extra x = new ExportRunner.Extra(store.logTail(500), sync == null ? null : sync::remoteImage, sync == null ? null : sync::imageLink, java.util.Set.of()).here(here);
         return only.isEmpty() ? x : x.only(only);
     }
 
@@ -335,10 +384,11 @@ final class ExportFiles {
         ProjectStore from = ps.store();
         ProjectSync sync = ps.sync();
         ProjectData seen = ps.seen();
+        HereSheets here = new HereSheets(ui);
         ui.background("export-read", () -> {
             try {
                 ProjectData d = ps.buildNow();
-                return d == null ? new Read(null, null, seen, "Workspace này chưa lưu trên đĩa.") : new Read(d, extra(from, sync, only), seen, "");
+                return d == null ? new Read(null, null, seen, "Workspace này chưa lưu trên đĩa.") : new Read(d, extra(from, sync, only, here), seen, "");
             } catch (RuntimeException | OutOfMemoryError e) {
                 return new Read(null, null, seen, DialogFrame.message(e));
             }
@@ -360,10 +410,16 @@ final class ExportFiles {
     /** Not for the EDT. */
     static Done write(ProjectService ps, ProjectStore store, ExportDraft.State s, ProjectData d, ExportRunner.Extra x, Target to) {
         ExportSpec sp = s.spec();
-        String name = ExportOut.fileName(to.name(), ExportOut.name(sp, store.config(), sp.client() ? store.nextRound() : 0));
+        String name = ExportOut.fileName(to.name(), ExportOut.name(sp, store.config(), sp.client() ? store.nextRound() : 0, x.here().round()));
         name = ExportOut.unused(store, d, sp, name, to.dir(), to.each());
         ExportOut.Out o = ExportOut.write(store, d, sp, s.edits(), x, name, to.dir(), to.each(), ps.me());
         return new Done(o, sp.client() && ps.ready() && ps.store() == store && ps.lockNumbers("đã gửi khách hàng"));
+    }
+
+    /** Not for the EDT. The file of a design that needs no project, see {@link ExportSpec#ofMemory}. */
+    static byte[] ofMemory(ExportDraft.State s, Given.Source here) throws java.io.IOException {
+        ProjectData none = ProjectData.build(new ProjectConfig(), List.of(), Map.of(), "");
+        return themythofcrawl.project.ProjectWorkbook.xlsx(ExportRunner.make(none, s.spec(), s.edits(), ExportRunner.Extra.NONE.here(here), true).tables());
     }
 
     /** The file is there: what was used is kept, and the user is shown what comes next. */

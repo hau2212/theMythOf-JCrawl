@@ -134,6 +134,15 @@ public final class AccessMatrix {
     }
 
     public static AccessMatrix build(Engine engine, Collection<ApiGroup> groups) {
+        return build(engine, groups, true);
+    }
+
+    /** V_16.20: only to be read: the colours of the tree stay as they are. Not for the EDT with many APIs. */
+    public static AccessMatrix look(Engine engine, Collection<ApiGroup> groups) {
+        return build(engine, groups, false);
+    }
+
+    private static AccessMatrix build(Engine engine, Collection<ApiGroup> groups, boolean mark) {
         List<String> roleNames = new ArrayList<>();
         for (Role r : engine.roles().all()) {
             if (r.enabled()) {
@@ -155,14 +164,18 @@ public final class AccessMatrix {
                 }
                 Cell c = evaluate(engine, g, r, role, origResp, crawled, rule);
                 cells.put(role, c);
-                r.setAccessBadge(badgeOf(c.verdict(), c.status(), c.similarity()));
+                if (mark) {
+                    r.setAccessBadge(badgeOf(c.verdict(), c.status(), c.similarity()));
+                }
                 if (c.verdict().finding) {
                     findings.add(new Finding(g.gid(), g.method(), g.service().hostLabel(), g.path(), g.branch(), role,
                             g.seenBy(), c.status(), c.similarity(), c.verdict()));
                 }
             }
             rows.add(new Row(g, cells));
-            Audit.recalc(g);
+            if (mark) {
+                Audit.recalc(g);
+            }
         }
         return new AccessMatrix(List.copyOf(roleNames), rows, findings, crawled);
     }

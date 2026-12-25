@@ -115,7 +115,7 @@ final class ExportDeskWorld implements AutoCloseable {
     ExportDeskWorld review(String design) throws Exception {
         ExportDraft.State s = ListWorld.get(() -> ui.exportPage.designs.state(design));
         var d = ui.project.buildNow();
-        var x = ExportFiles.extra(ui.project.store(), ui.project.sync(), List.of());
+        var x = ExportFiles.extra(ui.project.store(), ui.project.sync(), List.of(), ListWorld.get(() -> new HereSheets(ui)));
         w.act(() -> {
             desk = new ExportDesk(ui, new ExportDraft(s.spec(), s.edits()));
             pane = new ReviewPane(ui, ui.exportPage.designs, desk, host);

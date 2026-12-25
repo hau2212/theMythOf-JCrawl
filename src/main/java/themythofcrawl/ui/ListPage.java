@@ -39,7 +39,8 @@ import themythofcrawl.excel.ListCheck;
 import themythofcrawl.excel.ListFile;
 import themythofcrawl.excel.TargetEntry;
 import themythofcrawl.excel.TargetList;
-import themythofcrawl.excel.Xlsx;
+import themythofcrawl.export.Given;
+import themythofcrawl.export.Labels;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.ResultState;
 import themythofcrawl.model.RoleResult;
@@ -1050,41 +1051,90 @@ final class ListPage {
         }
     }
 
-    /** The rows and columns as they stand, or only {@code of}, as an Excel file. */
-    void export(List<Row> of) {
-        if (facts == null) {
-            return;
+    /** V_16.20: the table as it stood at one moment. */
+    record Shown(ListFacts facts, List<Row> rows, List<String> cols, ApiList.View view) {
+        /** What the files call the columns the page shows, in its order. */
+        List<String> ids() {
+            return cols.stream().map(c -> ListCells.letter(c) != null ? Columns.ACCOUNTS : COLS.getOrDefault(c, c)).distinct().toList();
         }
-        List<Row> rows = of == null ? table.shown().all() : of;
+
+        /** Every column there is, those of the page first: the user can also take one the page does not show. Not for the EDT. */
+        Given given(Labels words) {
+            List<String> letters = facts.data.letters(), cols = new ArrayList<>(this.cols);
+            for (String c : Columns.ALL) {
+                if (!c.equals(Columns.ACCOUNTS) && !cols.contains(c)) {
+                    cols.add(c);
+                } else if (c.equals(Columns.ACCOUNTS) && cols.stream().noneMatch(x -> ListCells.letter(x) != null)) {
+                    letters.forEach(l -> cols.add(Columns.ACC_PREFIX + l));
+                }
+            }
+            COLS.keySet().stream().sorted().filter(c -> !cols.contains(c)).forEach(cols::add);
+            List<String> heads = cols.stream().map(c -> ListCells.letter(c) != null ? ListCells.header(c, facts.data, view)
+                    : c.equals(Columns.PATH) && view == ApiList.View.FILE ? "@list.FILE" : OWN.contains(c) ? "@list." + c : "").toList();
+            Given.Rows out = new Given.Rows();
+            for (Row r : rows) {
+                out.row(r.id, cells(facts, r, cols, letters, words));
+            }
+            return out.of(cols.stream().map(c -> COLS.getOrDefault(c, c)).toList(), heads, widths(cols));
+        }
+    }
+
+    /** The columns only this page has, as the files call them. */
+    private static final java.util.Map<String, String> COLS = java.util.Map.of(ListCells.POS, "F_PLACE", ListCells.STATE, "STATE_FILE", ApiList.MET, "MET", ListCells.APIS, "APIS_HERE");
+
+    /** Headings of this page that are other words than those of the reports. */
+    private static final Set<String> OWN = Set.of(Columns.QA, Columns.BUGS, Columns.BRANCH, Columns.TAGS, Columns.INFO, ListCells.APIS);
+
+    /** The rows the user picked for a file, empty = all that are shown. */
+    private Set<String> picked = Set.of();
+
+    /** Null = the page was not opened yet. */
+    Shown asShown() {
+        if (facts == null) {
+            return null;
+        }
+        List<Row> all = table.shown().all(), l = all.stream().filter(r -> picked.contains(r.id)).toList();
+        return new Shown(facts, l.isEmpty() ? List.copyOf(all) : l, columns(), ask.view());
+    }
+
+    /** Changes when {@link #asShown} does. */
+    Object sign() {
+        return facts == null ? "" : List.of(System.identityHashCode(facts), System.identityHashCode(table.shown()), columns(), ask.view(), picked);
+    }
+
+    /** The file with the picked rows is done, the next one has them all again. */
+    void exported() {
+        picked = Set.of();
+    }
+
+    private List<String> columns() {
         List<String> cols = new ArrayList<>(ListCells.FROZEN);
         if (ask.by() == ApiList.By.BRANCH && !table.columns().contains(Columns.BRANCH) && ask.view() != ApiList.View.FILE) {
             cols.add(Columns.BRANCH);
         }
         cols.addAll(table.columns());
-        ListFacts f = facts;
-        ApiList.View v = ask.view();
-        String name = "DanhSachAPI_" + themythofcrawl.project.ProjectStore.safe(f.data.config().name) + "_"
-                + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmm")) + ".xlsx";
-        File to = ui.save(name, "Excel (.xlsx)", "xlsx");
-        if (to == null) {
-            return;
-        }
-        ui.put(to, () -> sheet(f, rows, cols, v), rows.size() + " dòng ra " + to.getName());
+        return cols;
     }
 
-    static byte[] sheet(ListFacts f, List<Row> rows, List<String> cols, ApiList.View v) throws java.io.IOException {
-        List<String> head = cols.stream().map(c -> ListCells.header(c, f.data, v)).toList();
-        List<String> letters = f.data.letters();
-        List<List<Object>> body = new ArrayList<>();
-        for (Row r : rows) {
-            List<Object> line = new ArrayList<>();
-            for (String c : cols) {
-                line.add(ListCells.letter(c) != null || Columns.ALL.contains(c) && !c.equals(Columns.QA) ? ProjectWorkbook.value(f.data, r, c, letters) : ListCells.text(r, c, f));
-            }
-            body.add(line);
+    static List<Object> cells(ListFacts f, Row r, List<String> cols, List<String> letters, Labels words) {
+        List<Object> line = new ArrayList<>();
+        for (String c : cols) {
+            line.add(ListCells.letter(c) != null || Columns.ALL.contains(c) && !c.equals(Columns.QA) ? ProjectWorkbook.value(f.data, r, c, letters, words, false)
+                    : c.equals(ListCells.STATE) ? ListCells.said(r, f, words) : words.say(ListCells.text(r, c, f)));
         }
-        int[] w = cols.stream().mapToInt(c -> c.equals(Columns.PATH) ? 60 : Math.max(8, ListCells.width(c) / 7)).toArray();
-        return Xlsx.write(List.of(new Xlsx.OutSheet("Danh sách API", head, body, w)));
+        return line;
+    }
+
+    private static int[] widths(List<String> cols) {
+        return cols.stream().mapToInt(c -> c.equals(Columns.PATH) ? 60 : Math.max(8, ListCells.width(c) / 7)).toArray();
+    }
+
+    /** The rows and columns as they stand, or only {@code of}, as an Excel file. */
+    void export(List<Row> of) {
+        if (facts != null) {
+            picked = of == null ? Set.of() : of.stream().map(r -> r.id).collect(java.util.stream.Collectors.toSet());
+            ui.exportPage.export(themythofcrawl.export.ExportSpec.LISTED);
+        }
     }
 
     /** Branch colours and signs of the tree. */

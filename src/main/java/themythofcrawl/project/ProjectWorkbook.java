@@ -59,6 +59,20 @@ public final class ProjectWorkbook {
         default boolean quick() {
             return false;
         }
+
+        /**
+         * V_16.20: a sheet of what the project itself does not have, null = there is nothing for it.
+         *
+         * @param made the sheets that are there already, in no order: the list of a round before the numbers of it
+         */
+        default Table given(SheetDef def, String name, List<Table> made) {
+            return null;
+        }
+
+        /** V_16.20: a sheet about the file itself, when all the others are there in their order. */
+        default Table about(SheetDef def, String name, List<Table> all) {
+            return null;
+        }
     }
 
     public enum Pictures {
@@ -190,11 +204,13 @@ public final class ProjectWorkbook {
                 built.put(def, List.of(summary));
             }
         }
-        for (SheetDef def : enabled) {
+        List<SheetDef> about = new ArrayList<>(), now = new ArrayList<>(enabled);
+        now.sort(java.util.Comparator.comparingInt(def -> def.type() == SheetDef.Type.R_LIST ? 0 : 1));       // the numbers of a round point into it
+        for (SheetDef def : now) {
             if (built.containsKey(def)) {
                 continue;
             }
-            if (o.forClient() && (def.type() == SheetDef.Type.LOG || def.type() == SheetDef.Type.INFO)) {
+            if (o.forClient() && def.type().teamOnly()) {
                 continue;
             }
             ProjectConfig.Profile p = profileFor(d, def, prof, o);
@@ -235,10 +251,32 @@ public final class ProjectWorkbook {
                 case LOG -> ts.add(shaped(o, def, log(unique(names, called), o)));
                 case BLANK -> ts.add(shaped(o, def, new Table(unique(names, called), def.type(), List.of(), List.of(), new int[] {20}, Set.of(),
                         List.of(), null, false, Map.of(), Map.of(), List.of())));
+                case CONTENTS, NEWS -> {
+                    if (o.design() != null) {
+                        about.add(def);
+                    }
+                }
                 default -> {
+                    String nm = unique(names, called);
+                    Table t = o.design() == null ? null : o.design().given(def, nm, built.values().stream().flatMap(List::stream).toList());
+                    if (t == null) {
+                        names.remove(nm.toLowerCase(Locale.ROOT));                       // another sheet can have it
+                    } else {
+                        ts.add(shaped(o, def, t));
+                    }
                 }
             }
             built.put(def, ts);
+        }
+        about.sort(java.util.Comparator.comparingInt(def -> def.type() == SheetDef.Type.CONTENTS ? 1 : 0));    // it tells of what is new as well
+        for (SheetDef def : about) {
+            String nm = unique(names, name(def, o));
+            List<Table> all = new ArrayList<>();
+            enabled.forEach(x -> all.addAll(built.getOrDefault(x, List.of())));
+            Table t = o.design().about(def, nm, all);
+            if (t != null) {
+                built.put(def, List.of(shaped(o, def, t)));
+            }
         }
         for (SheetDef def : enabled) {
             out.addAll(built.getOrDefault(def, List.of()));
@@ -348,24 +386,30 @@ public final class ProjectWorkbook {
     }
 
     static String unique(Set<String> used, String name) {
-        String base = Text.nz(name).replaceAll("[\\\\/?*\\[\\]:]", "_").replaceAll("^['\\s]+|['\\s]+$", "");
+        String base = Text.nz(name).replaceAll("\\p{Cntrl}+", " ").replaceAll("[\\\\/?*\\[\\]:]", "_").replaceAll("^['\\s]+|['\\s]+$", "");
         if (base.isEmpty()) {
             base = "Sheet";
         }
         if (base.equalsIgnoreCase("History")) {      // Excel keeps this name for itself
             base = "History_";
         }
-        if (base.length() > 31) {
-            base = base.substring(0, 31);
-        }
+        base = cut(base, 31);
         String n = base;
         int k = 2;
         while (used.contains(n.toLowerCase(Locale.ROOT))) {
             String suffix = " (" + k++ + ")";
-            n = (base.length() + suffix.length() > 31 ? base.substring(0, 31 - suffix.length()) : base) + suffix;
+            n = cut(base, 31 - suffix.length()) + suffix;
         }
         used.add(n.toLowerCase(Locale.ROOT));
         return n;
+    }
+
+    /** What is left ends neither in half a letter nor in what Excel does not take at the end of a name. */
+    private static String cut(String s, int max) {
+        if (s.length() <= max) {
+            return s;
+        }
+        return s.substring(0, Character.isHighSurrogate(s.charAt(max - 1)) ? max - 1 : max).replaceAll("['\\s]+$", "");
     }
 
     // ------------------------------------------------------------------ row tables
@@ -596,7 +640,8 @@ public final class ProjectWorkbook {
     }
 
     // ------------------------------------------------------------------ overview
-    private static String q(String sheet) {
+    /** The name of a sheet as a formula or a link has it. */
+    public static String q(String sheet) {
         return "'" + sheet.replace("'", "''") + "'";
     }
 

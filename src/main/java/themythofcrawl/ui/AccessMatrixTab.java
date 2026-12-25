@@ -26,7 +26,6 @@ import javax.swing.table.DefaultTableCellRenderer;
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.AccessMatrix;
 import themythofcrawl.core.ExpectedAccess;
-import themythofcrawl.excel.Xlsx;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.Role;
 import themythofcrawl.ui.kit.ThemedTable;
@@ -247,37 +246,7 @@ final class AccessMatrixTab {
     }
 
     void exportExcel() {
-        if (matrix == null) {
-            rebuild();
-        }
-        File f = ui.save("JCrawl_BAC_testcases.xlsx", "Excel", "xlsx");
-        if (f != null) {
-            exportExcel(f);
-        }
-    }
-
-    void exportExcel(File f) {
-        AccessMatrix m = matrix;
-        ui.put(f, () -> Xlsx.write(List.of(
-                new Xlsx.OutSheet("Test case BAC", AccessMatrix.findingHeader(), m.findingRows(),
-                        new int[] {22, 18, 8, 8, 22, 44, 30, 18, 24, 8, 10, 60, 12, 14}),
-                new Xlsx.OutSheet("Ma trận vai trò", m.matrixHeader(), m.matrixRows(),
-                        matrixWidths(m.matrixHeader().size())))), m.findings().size() + " test case ra " + f.getName());
-    }
-
-    static int[] matrixWidths(int n) {
-        int[] w = new int[n];
-        for (int i = 0; i < n; i++) {
-            w[i] = switch (i) {
-                case 0, 1 -> 8;
-                case 3 -> 44;
-                case 4 -> 30;
-                case 5 -> 24;
-                case 2 -> 22;
-                default -> 22;
-            };
-        }
-        return w;
+        ui.exportPage.export(themythofcrawl.export.ExportSpec.ACCESS);
     }
 
     void exportJson() {

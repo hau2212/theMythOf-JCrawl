@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.zip.ZipInputStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -29,6 +28,7 @@ import themythofcrawl.excel.NearMissIndex;
 import themythofcrawl.excel.PathMatch;
 import themythofcrawl.excel.TargetList;
 import themythofcrawl.excel.Xlsx;
+import themythofcrawl.export.AccountSheets;
 import themythofcrawl.export.Reports;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.Blob;
@@ -356,7 +356,7 @@ class CoreTest {
         assertEquals(2, again.count(tl.entries().get(0)));
         again.load(h.toJson(), "other|S|1");
         assertEquals(0, again.count(tl.entries().get(0)));
-        assertEquals(2, Reports.hitRows(tl, h).size());
+        assertEquals(2, AccountSheets.hits(tl, h).rows().size());
     }
 
     @Test
@@ -388,23 +388,16 @@ class CoreTest {
         ApiGroup g1 = group(1, "POST", "/v1/transfer", "Toppage > menu");
         g1.setTarget(tl.entries().get(0));
         ApiGroup g2 = group(2, "POST", "/v1/outside", "Toppage");
-        List<List<Object>> cov = Reports.coverageRows(tl, List.of(g1, g2), "{stt}. {path}", true, null);
+        List<List<Object>> cov = AccountSheets.coverage(tl, List.of(g1, g2), "{stt}. {path}", true, null).rows();
         assertEquals("12. Toppage > menu", cov.get(0).get(3));
         assertEquals("Chưa bắt", cov.get(1).get(4));
-        assertEquals(1, Reports.outsideRows(List.of(g1, g2), null, g -> "").size());
+        assertEquals(1, AccountSheets.outside(List.of(g1, g2), null, g -> "").rows().size());
         PlacementBook book = new PlacementBook();
         book.ensure("k", "POST", "h", "/v1/transfer");
         book.event(PlacementBook.Action.CAPTURE, "k", 1, "POST", "/v1/transfer", null, "Toppage", "");
-        byte[] data = Reports.workbook(List.of(g1, g2), tl, "{stt}. {path}", true, g -> "x", new HitLog(), book, g -> "7");
-        int sheets = 0;
-        try (ZipInputStream z = new ZipInputStream(new java.io.ByteArrayInputStream(data))) {
-            for (var e = z.getNextEntry(); e != null; e = z.getNextEntry()) {
-                if (e.getName().startsWith("xl/worksheets/sheet")) {
-                    sheets++;
-                }
-            }
-        }
-        assertEquals(7, sheets);
+        assertEquals(1, AccountSheets.places(book, book.records()).rows().size());
+        assertEquals(1, AccountSheets.placeLog(book, book.log()).rows().size());
+        assertEquals(List.of(7, 7), AccountSheets.apis(List.of(g1, g2), g -> "x", g -> "7").rows().stream().map(r -> r.get(0)).toList());
         String hist = Reports.history(List.of(), List.of(g1));
         assertTrue(hist.contains("API 1 [G01]  POST /v1/transfer"), hist);
         assertTrue(Reports.matrixJson(List.of(g1), List.of()).contains("\"api_label\": \"API 1\""));

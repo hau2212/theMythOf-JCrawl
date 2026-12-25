@@ -16,6 +16,7 @@ import themythofcrawl.project.ProjectData;
 import themythofcrawl.project.ProjectData.Row;
 import themythofcrawl.project.ProjectWorkbook;
 import themythofcrawl.excel.Xlsx;
+import themythofcrawl.export.Labels;
 import themythofcrawl.ui.theme.Theme;
 
 /** V_16.17: what the table of the APIs says in each cell, without how it is drawn. */
@@ -256,6 +257,11 @@ final class ListCells {
     }
 
     // ------------------------------------------------------------------ as text
+    /** What the page says about the row, without what can be clicked. */
+    static String said(Row r, ListFacts f, Labels words) {
+        return state(r, f, false, null).stream().filter(p -> p.look() != Look.LINK).map(p -> words.say(p.text())).collect(Collectors.joining(". "));
+    }
+
     /** What a screen reader says, a copy holds and a test reads. */
     static String text(Row r, String col, ListFacts f) {
         String l = letter(col);
@@ -273,7 +279,7 @@ final class ListCells {
             case ApiList.MET -> f.met(r) == 0 ? "" : String.valueOf(f.met(r));
             case POS -> f.entry(r) == null ? "" : Text.nz(f.entry(r).position());
             case APIS -> f.apis(r).stream().map(g -> String.valueOf(g.gid())).collect(Collectors.joining(", "));
-            case STATE -> state(r, f, false, null).stream().filter(p -> p.look() != Look.LINK).map(Piece::text).collect(Collectors.joining(". "));
+            case STATE -> said(r, f, Labels.VI);
             case Columns.BRANCH -> f.list.shortBranch(r.branch);
             default -> {
                 Object v = ProjectWorkbook.value(f.data, r, col, f.data.letters());
