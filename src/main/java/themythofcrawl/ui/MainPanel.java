@@ -197,8 +197,9 @@ public final class MainPanel {
                 + (a.overLimit() > 0 ? ", " + a.overLimit() + " vượt giới hạn " + themythofcrawl.core.PushList.MAX : "")
                 + " (tổng " + pushList.size() + "). Không gửi gì tới web.", null);
         // V_16.13 (O1.4): the notice opens the page itself, no menu path to remember
-        toastPane.showUndoToast("Danh sách đẩy: +" + a.added() + (a.duplicates() > 0 ? " (" + a.duplicates() + " đã có)" : "")
-                + ", tổng " + pushList.size(), "Mở", this::openPushList);
+        toastPane.showUndoToast((a.added() == 0 ? "Không thêm request nào vào Danh sách đẩy" : "Đã thêm " + a.added() + " request vào Danh sách đẩy")
+                + (a.duplicates() > 0 ? ", " + a.duplicates() + " đã có sẵn" : "") + (a.twins() > 0 ? ", " + a.twins() + " trùng nên không chọn" : "")
+                + (a.overLimit() > 0 ? ", " + a.overLimit() + " quá tối đa " + themythofcrawl.core.PushList.MAX : ""), "Mở danh sách", this::openPushList);
     }
 
     public int pushListSize() {
@@ -229,15 +230,15 @@ public final class MainPanel {
 
     /** V_14.10 "Đẩy lên server ngay (không gửi lại)": asks, then writes the exchanges as they happened. EDT. */
     public void pushToServerNow(List<LoggerExportDialog.Row> rows) {
-        AutoPushDialog.pushNow(this, rows, autoPush::has, (r, round) -> { });
+        PushForm.open(this, rows, PushForm.Want.of(true, r -> true));
     }
 
     final AutoPushService autoPush;
     /** V_14.10 new shell: rail with 5 areas, page bar, status bar. */
     final Shell shell;
-    /** V_14.10 Hộp việc > Tổng hợp. */
+    /** V_14.10 Hộp việc > Đang chờ. */
     final Inbox inbox;
-    /** V_14.10 Hộp việc > Chờ đẩy lên server. */
+    /** V_14.10 Tự đẩy đang hỏi, on Dự án > Đẩy lên server. */
     final AutoPushQueue autoPushQueue;
     /** V_15.12 "Danh sách đẩy": exchanges picked from Burp history, edited, then exported / pushed. */
     final themythofcrawl.core.PushList pushList = new themythofcrawl.core.PushList();
@@ -317,13 +318,13 @@ public final class MainPanel {
             {"Thu thập", treeViews, "Mọi API: theo nhánh, theo thời gian hoặc bảng API; kết quả từng vai trò (Alt+1)"},
             {"Ma trận", matrix.panel, "Vai trò nào thấy / gọi được API nào: tìm lỗi phân quyền (Alt+2)"},
             {"Vai trò", roles.panel, "Các tài khoản để thử quyền: đăng nhập bằng gì, phiên còn hạn không (Alt+3)"},
-            {"Tổng hợp", inbox.panel, "Mọi việc đang chờ bạn, mỗi loại 1 nút chính (Alt+4)"},
+            {"Đang chờ", inbox.panel, "Mọi việc đang chờ bạn, việc gấp ở trên (Alt+4)"},
             {"Cần xử lý", places.panel, "API chờ xếp chỗ, bắt trùng, chỗ đang giữ và lịch sử chỗ (Alt+5)"},
             {"Lỗi", bugs.panel, "Lỗi đã đánh dấu, bằng chứng của từng lỗi, xuất báo cáo (Alt+6)"},
             {"Danh sách API", listPage.panel, "Mọi API của dự án: tiến độ từng tài khoản, so với file chuẩn, phân quyền (Alt+7)"},
             {"Server", server.panel, "Round trên server theo dõi: việc cần làm, danh sách, thay đổi, tên và ghi chú (Alt+8)"},
             {"Đẩy lên server", pushPage.panel,
-                "Danh sách đẩy (gom từ Burp history, xuất file cho Logger++) và Tự đẩy đang hỏi (Alt+9)"},
+                "Request đã gom từ Burp history: đẩy thẳng lên server hoặc tạo file cho Logger++, và Tự đẩy đang hỏi (Alt+9)"},
             {"Đối chiếu", comparePage.panel, "API nào chỉ có trong Burp history, chỉ có ở JCrawl hoặc chỉ có trên server, và xử lý từng nhóm (Alt+0)"},
             {"Hỏi đáp", qaPage.panel, "Câu hỏi và ghi chú của từng API: viết, đính ảnh, xem như khách sẽ thấy"},
             {"Khách hàng", clientPage.panel, "Các vòng gửi khách hỏi: tạo file, đánh dấu đã gửi, nhận câu trả lời"},
@@ -350,6 +351,7 @@ public final class MainPanel {
         shell.place(Shell.Area.SETTINGS, settings.panel);
         shell.badge(Shell.Area.INBOX, inbox::total);
         shell.tools(comparePage.panel, comparePage.readNew, comparePage.undo);
+        shell.tools(pushPage.panel, pushListPage.tools());
         shell.tools(server.panel, server.tools());
         shell.tools(matrix.panel, matrix.tools());
         shell.tools(roles.panel, roles.tools());
@@ -362,6 +364,7 @@ public final class MainPanel {
         shell.tools(exportPage.panel, exportPage.tools());
         shell.pageBar.fold("file", listPage.fileSays).squeeze("undo", listPage.undo, listPage.load).squeeze("folder", overviewPage.folder, exportPage.design, exportPage.quick);
         shell.foldPages();
+        tracking.addListener(pushListPage::serverChanged);
         compare.onChange(shell::sync);
         tabs.addChangeListener(e -> shell.sync());
         tabs.addChangeListener(e -> {

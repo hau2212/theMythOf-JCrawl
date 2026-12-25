@@ -1,7 +1,6 @@
 package themythofcrawl.ui;
 
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
 import java.util.Collection;
 import java.util.Comparator;

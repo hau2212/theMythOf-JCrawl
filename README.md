@@ -37,7 +37,7 @@ Thanh bên trái, `Ctrl+1..5`. Mỗi trang có phím `Alt+số` riêng. `Ctrl+K`
 |---|---|---|
 | **Thu thập** | Thu thập (`Alt+1`) | Mọi API đã bắt, 3 cách xem: Theo nhánh / Theo thời gian / Bảng API |
 | **Phân quyền** | Ma trận (`Alt+2`), Vai trò (`Alt+3`) | Vai trò x API: ai gọi được gì; tài khoản test và token |
-| **Hộp việc** | Tổng hợp (`Alt+4`), Cần xử lý (`Alt+5`), Lỗi (`Alt+6`) | Việc cần quyết: vị trí API mới, API trùng, lỗi đã đánh dấu |
+| **Hộp việc** | Đang chờ (`Alt+4`), Cần xử lý (`Alt+5`), Lỗi (`Alt+6`) | Việc cần quyết: vị trí API mới, API trùng, lỗi đã đánh dấu |
 | **Dự án** | Tổng quan, Danh sách API (`Alt+7`), Hỏi đáp, Khách hàng, Xuất file, Server (`Alt+8`), Đẩy lên server (`Alt+9`), Đối chiếu (`Alt+0`) | Tiến độ so với file của khách, câu hỏi, file xuất, round trên server theo dõi, API nào còn thiếu ở đâu |
 | **Cài đặt** | Cấu hình, Hoạt động | Tùy chọn (Cơ bản / Nâng cao), nhật ký, Tự kiểm tra |
 
@@ -118,7 +118,7 @@ Logger++ chỉ ghi request do extension gửi khi đủ các điều sau:
 Thử nhanh: gửi lại một API bất kỳ từ JCrawl rồi tìm path của nó trong Logger++ (cột Tool là Extensions).
 
 Không muốn phụ thuộc Logger++: chuột phải request trong Burp > Extensions > theMythOf-JCrawl > **Thêm vào Danh sách đẩy**, rồi ở **Dự án >
-Đẩy lên server** tích các dòng cần đẩy, chọn **Xuất file cho Logger++** hoặc **Đẩy lên server ngay**. Cả hai dùng đúng request đã xảy ra, không gửi lại tới web.
+Đẩy lên server** tích các dòng cần đẩy, chọn đường đi (đẩy thẳng hoặc file cho Logger++) rồi bấm một nút. Cả hai dùng đúng request đã xảy ra, không gửi lại tới web.
 
 ## Những điều JCrawl không làm
 

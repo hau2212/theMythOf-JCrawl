@@ -1,7 +1,5 @@
 package themythofcrawl.ui;
 
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,13 +12,6 @@ import java.util.Locale;
 import java.util.Set;
 
 import javax.swing.JButton;
-import javax.swing.JDialog;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.JTextArea;
-import javax.swing.SwingWorker;
-import javax.swing.table.AbstractTableModel;
 
 import themythofcrawl.core.Text;
 import themythofcrawl.export.LoggerPlusPlusJson;
@@ -29,16 +20,15 @@ import themythofcrawl.model.Blob;
 import themythofcrawl.model.Exchange;
 import themythofcrawl.model.Service;
 import themythofcrawl.server.ServerItem;
+import themythofcrawl.ui.kit.WrappedText;
 
 /**
- * "Đẩy lên server": the request + response that ALREADY happened (Burp history, or the exchange JCrawl keeps for an API,
- * the 2xx one when there is any) go to the tracking server with their original time: straight into the round when Tự đẩy is
- * set up, else through a Logger++ "Import Json" file (Options > Import Json, then Re Push). Nothing is sent to the tested
- * web site and nothing is added to any request.
+ * The request + response that ALREADY happened (Burp history, or the exchange JCrawl keeps for an API, the 2xx one when there is any) as
+ * they go to the tracking server, and the file for Logger++ (Options > Import Json, then Re Push). {@link PushForm} asks. Nothing is sent to the
+ * tested web site and nothing is added to any request.
  */
 public final class LoggerExportDialog {
     private static final DateTimeFormatter FILE_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
-    private static final DateTimeFormatter SHOW = DateTimeFormatter.ofPattern("dd/MM HH:mm:ss");
 
     /** One past exchange. Times in epoch ms (0 = unknown). */
     public record Row(Service service, byte[] request, byte[] response, long requestTimeMs, long responseTimeMs, String tool,
@@ -117,162 +107,41 @@ public final class LoggerExportDialog {
         });
     }
 
-    /** Opens the dialog (EDT). */
+    /** Asks which of them and which way (EDT). What never was 2xx is not ticked at the start. */
     public static void open(MainPanel ui, List<Row> rows) {
-        if (rows == null || rows.isEmpty()) {
-            ui.info("Chưa có bản nào có response để đẩy. Chọn dòng đã có response.");
-            return;
+        PushForm.open(ui, rows, PushForm.Want.of(null, r -> r.ok() || rows.size() == 1));
+    }
+
+    /** Null = written to {@code f}, else why not. */
+    static String write(List<Row> chosen, Path f) {
+        try {
+            List<LoggerPlusPlusJson.Pair> pairs = new ArrayList<>();
+            for (Row r : chosen) {
+                pairs.add(new LoggerPlusPlusJson.Pair(r.service(), r.request(), r.response(), r.requestTimeMs(), r.responseTimeMs(), r.tool()));
+            }
+            Files.createDirectories(f.getParent());
+            Files.writeString(f, LoggerPlusPlusJson.write(pairs), StandardCharsets.UTF_8);
+            return null;
+        } catch (Exception e) {
+            return DialogFrame.message(e);
         }
-        boolean known = ui.tracking != null && !ui.tracking.items().isEmpty();
-        Set<String> keys = serverKeys(known ? ui.tracking.items() : List.of());
-        boolean direct = ui.autoPush.ready();
-        boolean[] pick = new boolean[rows.size()];
-        String[][] cells = new String[rows.size()][];
-        int bad = 0;
-        for (int i = 0; i < rows.size(); i++) {
-            Row x = rows.get(i);
-            pick[i] = x.ok();
-            bad += x.ok() ? 0 : 1;
-            cells[i] = new String[] {x.method(), (x.service() == null ? "" : x.service().host()) + x.pathQuery(),
-                    x.status() == 0 ? "chưa có" : x.ok() ? String.valueOf(x.status()) : x.status() + " (lỗi)",
-                    x.requestTimeMs() > 0 ? LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(x.requestTimeMs()),
-                            java.time.ZoneId.systemDefault()).format(SHOW) : "không rõ, dùng giờ hiện tại",
-                    !known ? "chưa lấy round" : onServer(keys, x) ? "Đã có" : "Chưa có", x.source()};
-        }
-        JButton[] go = new JButton[2];
-        Runnable count = () -> {
-            int n = 0;
-            for (boolean p : pick) {
-                n += p ? 1 : 0;
-            }
-            if (go[0] != null) {
-                go[0].setText("Đẩy " + n + " bản lên server");
-                go[0].setEnabled(n > 0);
-            }
-            go[1].setText(direct ? "Xuất file" : "Xuất file " + n + " bản cho Logger++");
-            go[1].setEnabled(n > 0);
-        };
-        AbstractTableModel model = new AbstractTableModel() {
-            final String[] cols = {"Đẩy", "Method", "Host và đường dẫn", "Mã", "Giờ gốc", "Trên server", "Bản nào"};
-
-            @Override
-            public int getRowCount() {
-                return rows.size();
-            }
-
-            @Override
-            public int getColumnCount() {
-                return cols.length;
-            }
-
-            @Override
-            public String getColumnName(int c) {
-                return cols[c];
-            }
-
-            @Override
-            public Class<?> getColumnClass(int c) {
-                return c == 0 ? Boolean.class : String.class;
-            }
-
-            @Override
-            public boolean isCellEditable(int r, int c) {
-                return c == 0;
-            }
-
-            @Override
-            public void setValueAt(Object v, int r, int c) {
-                pick[r] = Boolean.TRUE.equals(v);
-                count.run();
-            }
-
-            @Override
-            public Object getValueAt(int r, int c) {
-                return c == 0 ? pick[r] : cells[r][c - 1];
-            }
-        };
-        JTable table = new JTable(model);
-        table.setFillsViewportHeight(true);
-        Ui.widths(table, 44, 70, 400, 130, 120, 100, 260);
-        JPanel body = new JPanel(new BorderLayout(0, themythofcrawl.ui.theme.Theme.SPACE_2));
-        JTextArea note = new JTextArea((direct ? "Đẩy đúng request và response đã lưu lên round " + ui.autoPush.index() + ", giữ giờ gốc."
-                : "Máy này chưa nối thẳng với server, nên xuất file: Logger++ > Options > Import Json, rồi Re Push.")
-                + " Không gửi gì tới site đang test, nên bản 200 vẫn là 200."
-                + (bad > 0 ? "\n" + bad + " dòng chưa từng có 2xx nên không tích sẵn." : "")
-                + "\nFile xuất có token và cookie của request gốc, nhập xong thì xóa.");
-        note.setEditable(false);
-        note.setOpaque(false);
-        note.setLineWrap(true);
-        note.setWrapStyleWord(true);
-        note.setFocusable(false);
-        body.add(note, BorderLayout.NORTH);
-        body.add(new JScrollPane(table), BorderLayout.CENTER);
-        JDialog[] ref = new JDialog[1];
-        java.util.function.Consumer<java.util.function.Consumer<List<Row>>> withChosen = use -> {
-            List<Row> chosen = new ArrayList<>();
-            for (int i = 0; i < rows.size(); i++) {
-                if (pick[i]) {
-                    chosen.add(rows.get(i));
-                }
-            }
-            ref[0].dispose();
-            use.accept(chosen);
-        };
-        Runnable toFile = () -> withChosen.accept(chosen -> write(ui, chosen));
-        JPanel buttons = Ui.flow(FlowLayout.RIGHT, Ui.secondaryBtn("Hủy", null, () -> ref[0].dispose()));
-        if (direct) {
-            go[1] = Ui.secondaryBtn("Xuất file", t -> Icons.save(t.fg), toFile);
-            go[0] = Ui.accent("Đẩy", t -> Icons.upload(t.accent.onSolid(), 13), t -> t.accent, () -> withChosen.accept(chosen -> {
-                ui.autoPush.pushNow(chosen);
-                ui.flash("Đang đẩy " + chosen.size() + " request lên server");
-            }));
-            buttons.add(go[1]);
-            buttons.add(go[0]);
-        } else {
-            buttons.add(Ui.secondaryBtn("Nối thẳng với server...", Icons::sliders, () -> {
-                ref[0].dispose();
-                AutoPushDialog.open(ui);
-            }));
-            go[1] = Ui.accent("Xuất file", t -> Icons.save(t.accent.onSolid()), t -> t.accent, toFile);
-            buttons.add(go[1]);
-        }
-        count.run();
-        body.add(buttons, BorderLayout.SOUTH);
-        ref[0] = ProjectDialogs.dialog(ui, "Đẩy lên server", rows.size() + " bản đã lưu, không gửi lại tới site", body, 1080, 520);
-        ref[0].setVisible(true);
     }
 
     static void write(MainPanel ui, List<Row> chosen) {
-        new SwingWorker<Path, Void>() {
-            @Override
-            protected Path doInBackground() throws Exception {
-                List<LoggerPlusPlusJson.Pair> pairs = new ArrayList<>();
-                for (Row r : chosen) {
-                    pairs.add(new LoggerPlusPlusJson.Pair(r.service(), r.request(), r.response(), r.requestTimeMs(),
-                            r.responseTimeMs(), r.tool()));
-                }
-                Path dir = folder(ui);
-                Files.createDirectories(dir);
-                Path f = dir.resolve("JCrawl-cho-LoggerPP_" + LocalDateTime.now().format(FILE_STAMP) + ".json");
-                Files.writeString(f, LoggerPlusPlusJson.write(pairs), StandardCharsets.UTF_8);
-                return f;
+        List<Row> all = List.copyOf(chosen);
+        Path[] to = {null};
+        ui.background("push-file", () -> {
+            to[0] = folder(ui).resolve("JCrawl-cho-LoggerPP_" + LocalDateTime.now().format(FILE_STAMP) + ".json");
+            return java.util.Optional.ofNullable(write(all, to[0]));
+        }, wrong -> {
+            if (wrong.isPresent()) {
+                ui.error("Không tạo được file cho Logger++: " + wrong.get());
+                return;
             }
-
-            @Override
-            protected void done() {
-                Path f;
-                try {
-                    f = get();
-                } catch (Exception e) {
-                    Throwable c = e.getCause() != null ? e.getCause() : e;
-                    ui.info("Không ghi được file: " + c.getMessage());
-                    return;
-                }
-                ui.engine.log("Đưa bản gốc sang Logger++: " + chosen.size() + " request, file " + f
-                        + " (Logger++ > Options > Import Json, rồi Re Push). Không gửi gì tới web.", null);
-                showSteps(ui, f, chosen.size());
-            }
-        }.execute();
+            Path f = to[0];
+            ui.engine.log("Tạo file cho Logger++: " + all.size() + " request, file " + f + ". Không gửi gì tới site.", null);
+            showSteps(ui, f, all.size());
+        });
     }
 
     static Path folder(MainPanel ui) {
@@ -282,40 +151,36 @@ public final class LoggerExportDialog {
         return ui.outDir().resolve("logger");
     }
 
+    /** What to do with the file. It holds tokens, so it can be thrown away right here once it was read. */
     private static void showSteps(MainPanel ui, Path f, int n) {
         Ui.copyToClipboard(f.toString());
-        JPanel body = new JPanel(new BorderLayout(0, themythofcrawl.ui.theme.Theme.SPACE_2));
-        JTextArea t = new JTextArea("Đã tạo file (" + n + " request), đường dẫn đã chép:\n" + f + "\n\n"
-                + "Trong Logger++:\n"
-                + "  1. Options > Import Json > dán đường dẫn / chọn file trên\n"
-                + "  2. Kiểm tra cột Exported: chỉ các dòng vừa nhập là chưa tích\n"
-                + "  3. Elastic Exporter > Re Push\n\n"
-                + "Xong bấm \"Lấy round\" để JCrawl kiểm tra API đã lên server chưa. Nhớ xóa file sau khi nhập (có token / cookie).");
-        t.setEditable(false);
-        t.setLineWrap(true);
-        t.setWrapStyleWord(true);
-        t.setOpaque(false);
-        body.add(t, BorderLayout.CENTER);
-        JDialog[] ref = new JDialog[1];
-        body.add(Ui.flow(FlowLayout.RIGHT,
-                Ui.secondaryBtn("Mở thư mục", Icons::folder, () -> {
-                    try {
-                        java.awt.Desktop.getDesktop().open(f.getParent().toFile());
-                    } catch (Exception e) {
-                        ui.flash("Không mở được thư mục, đường dẫn đã chép.");
-                    }
-                }),
-                Ui.secondaryBtn("Lấy round", null, () -> {
-                    if (ui.tracking != null && ui.tracking.ready()) {
-                        ui.tracking.refresh(false);
-                        ui.flash("Đang lấy lại round...");
-                    } else {
-                        ui.flash("Chưa cấu hình server theo dõi.");
-                    }
-                }),
-                Ui.accent("Xong", t2 -> Icons.check(t2.accent.onSolid()), t2 -> t2.accent, () -> ref[0].dispose())),
-                BorderLayout.SOUTH);
-        ref[0] = ProjectDialogs.dialog(ui, "Bước tiếp theo trong Logger++", "Import Json rồi Re Push", body, 720, 380);
-        ref[0].setVisible(true);
+        DialogFrame d = new DialogFrame(ui, "Đã tạo file cho Logger++", n + " request, đường dẫn của file đã chép", 640);
+        d.field("File", SidePane.text(f.toString(), t -> t.monoSmallFont, null), "");
+        d.field("Bước 1", WrappedText.body("Trong Logger++ mở Options > Import Json, dán đường dẫn này", 480), "");
+        d.field("Bước 2", WrappedText.body("Xem cột Exported: chỉ các dòng vừa nhập là chưa tích", 480), "");
+        d.field("Bước 3", WrappedText.body("Elastic Exporter > Re Push", 480), "");
+        d.field("Bước 4", WrappedText.body("Đọc lại round để biết API đã lên server chưa, rồi xóa file vì file có token và cookie", 480), "");
+        JButton read = Ui.solidPrimary("Đọc lại round", t -> Icons.refresh(t.accent.onSolid()), () -> {
+            if (ui.tracking != null && ui.tracking.ready()) {
+                ui.tracking.refresh(false);
+                d.say("Đang đọc lại round", null);
+            } else {
+                d.say("Chưa nối với server theo dõi, mở Cài đặt > Server để nối", t -> t.warning);
+            }
+        });
+        JButton[] gone = {null};
+        gone[0] = Ui.secondaryBtn("Xóa file", t -> Icons.trash(t.danger.text()), () -> ui.background("push-file-gone", () -> Files.deleteIfExists(f), was -> {
+            d.say(was ? "Đã xóa file" : "File không còn ở đó", t -> t.success);
+            gone[0].setEnabled(false);
+        }));
+        d.left(Ui.secondaryBtn("Mở thư mục", t -> Icons.folder(t.fg), () -> {
+            try {
+                java.awt.Desktop.getDesktop().open(f.getParent().toFile());
+            } catch (Exception e) {
+                d.say("Không mở được thư mục, đường dẫn của file đã chép", t -> t.warning);
+            }
+        }), gone[0]);
+        d.right(d.closeButton("Đóng"), read);
+        d.show();
     }
 }

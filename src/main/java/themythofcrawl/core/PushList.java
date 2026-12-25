@@ -86,25 +86,39 @@ public final class PushList {
             return pushedMs > 0 && pushedTo.equalsIgnoreCase(Text.nz(round));
         }
 
-        /** Same time, service, request and response bytes: the very same history entry added twice. */
-        String exact() {
-            return digest(timeMs + "|" + key(service) + "\n" + Base64.getEncoder().encodeToString(request) + "\n"
-                    + Base64.getEncoder().encodeToString(response));
+        public boolean ok() {
+            return status() >= 200 && status() < 300;
         }
 
-        /** Same method + host + path (no query) + body: one call of the same API with the same data. */
+        /** Same time, service, request and response bytes: the very same history entry added twice. */
+        String exact() {
+            return digest((timeMs + "|" + key(service) + "|" + request.length + "\n").getBytes(StandardCharsets.UTF_8), request, response);
+        }
+
+        /** Same method + host + path + query + body. V_16.21: the query counts, for it may say what is asked for (?action=...). */
         String sameCall() {
-            String pq = pathQuery();
-            int q = pq.indexOf('?');
             int off = HttpBytes.bodyOffset(request);
-            String body = off < 0 || off >= request.length ? ""
-                    : new String(request, off, request.length - off, StandardCharsets.ISO_8859_1);
-            return digest(method().toUpperCase(Locale.ROOT) + " " + key(service) + (q < 0 ? pq : pq.substring(0, q)) + "\n" + body);
+            byte[] body = off < 0 || off >= request.length ? new byte[0] : Arrays.copyOfRange(request, off, request.length);
+            return digest((method().toUpperCase(Locale.ROOT) + " " + key(service) + pathQuery() + "\n").getBytes(StandardCharsets.UTF_8), body);
         }
     }
 
-    /** What {@link #add} did. */
-    public record Added(int added, int duplicates, int overLimit) {
+    /**
+     * What {@link #add} did. {@code twins}: of the same call only one stays ticked (V_16.21), these are the ones that are not.
+     */
+    public record Added(int added, int duplicates, int overLimit, int twins) {
+    }
+
+    /** By id, for what an item holds never changes: reading all answers again for each click would be slow. */
+    private final Map<Long, String> exact = new HashMap<>();
+    private final Map<Long, String> calls = new HashMap<>();
+
+    private String exact(Item i) {
+        return exact.computeIfAbsent(i.id(), k -> i.exact());
+    }
+
+    private String call(Item i) {
+        return calls.computeIfAbsent(i.id(), k -> i.sameCall());
     }
 
     private final List<Item> items = new ArrayList<>();
@@ -137,6 +151,14 @@ public final class PushList {
     }
 
     private void fire() {
+        synchronized (this) {
+            if (exact.size() > 2 * MAX || calls.size() > 2 * MAX) {                  // what is long gone
+                Set<Long> now = new HashSet<>();
+                items.forEach(i -> now.add(i.id()));
+                exact.keySet().retainAll(now);
+                calls.keySet().retainAll(now);
+            }
+        }
         for (Runnable r : listeners) {
             try {
                 r.run();
@@ -146,15 +168,23 @@ public final class PushList {
         }
     }
 
-    /** Adds exchanges at the end; the very same exchange already in the list is skipped. */
+    /**
+     * Adds exchanges at the end; the very same exchange already in the list is skipped. V_16.21: the same call a second time comes in
+     * without its tick, unless it is the first one that was answered with 2xx: then that one is ticked and the one before is not.
+     */
     public Added add(Collection<Item> in) {
         int added = 0;
         int dup = 0;
         int over = 0;
+        int twins = 0;
         synchronized (this) {
             Set<String> have = new HashSet<>();
-            for (Item i : items) {
-                have.add(i.exact());
+            Map<String, Integer> ticked = new HashMap<>();
+            for (int k = 0; k < items.size(); k++) {
+                have.add(exact(items.get(k)));
+                if (items.get(k).included()) {
+                    ticked.putIfAbsent(call(items.get(k)), k);
+                }
             }
             for (Item i : in) {
                 if (i == null) {
@@ -168,14 +198,29 @@ public final class PushList {
                     over++;
                     continue;
                 }
-                items.add(i.withId(nextId++));
+                Item mine = i.withId(nextId++);
+                if (mine.included()) {
+                    Integer other = ticked.get(call(mine));
+                    if (other != null && mine.ok() && !items.get(other).ok()) {
+                        items.set(other, items.get(other).ticked(false));
+                        other = null;
+                        twins++;
+                    } else if (other != null) {
+                        mine = mine.ticked(false);
+                        twins++;
+                    }
+                    if (other == null) {
+                        ticked.put(call(mine), items.size());
+                    }
+                }
+                items.add(mine);
                 added++;
             }
         }
         if (added > 0) {
             fire();
         }
-        return new Added(added, dup, over);
+        return new Added(added, dup, over, twins);
     }
 
     /** Removes the given rows; returns how many went. */
@@ -295,15 +340,7 @@ public final class PushList {
     public int dedupe() {
         int n;
         synchronized (this) {
-            Map<String, Long> keep = new HashMap<>();
-            for (boolean ticked : new boolean[] {true, false}) {
-                for (Item i : items) {
-                    if (i.included() == ticked) {
-                        keep.putIfAbsent(i.sameCall(), i.id());
-                    }
-                }
-            }
-            Set<Long> stay = new HashSet<>(keep.values());
+            Set<Long> stay = new HashSet<>(keep().values());
             int before = items.size();
             items.removeIf(i -> !stay.contains(i.id()));
             n = before - items.size();
@@ -312,6 +349,34 @@ public final class PushList {
             fire();
         }
         return n;
+    }
+
+    /** Of each call the one that stays: the first that is ticked, else the first. */
+    private Map<String, Long> keep() {
+        Map<String, Long> keep = new HashMap<>();
+        for (boolean ticked : new boolean[] {true, false}) {
+            for (Item i : items) {
+                if (i.included() == ticked) {
+                    keep.putIfAbsent(call(i), i.id());
+                }
+            }
+        }
+        return keep;
+    }
+
+    /** V_16.21: the ones "Bỏ trùng" would take away, each with the one that stays. */
+    public synchronized Map<Long, Long> twins() {
+        Map<Long, Long> out = new HashMap<>();
+        if (items.size() > 1) {
+            Map<String, Long> keep = keep();
+            for (Item i : items) {
+                Long k = keep.get(call(i));
+                if (k != i.id()) {
+                    out.put(i.id(), k);
+                }
+            }
+        }
+        return out;
     }
 
     /** Undo of a removal: the list as it was, and at the end what has come in since. */
@@ -391,7 +456,7 @@ public final class PushList {
             for (Item i : stored) {
                 if (items.size() < MAX) {
                     items.add(i.withId(nextId++));
-                    have.add(i.exact());
+                    have.add(exact(items.get(items.size() - 1)));
                 }
             }
             for (Item i : early) {
@@ -434,12 +499,19 @@ public final class PushList {
         return s == null ? "" : s.host().toLowerCase(Locale.ROOT) + ":" + s.port();
     }
 
-    private static String digest(String s) {
+    private static String digest(byte[]... parts) {
         try {
-            byte[] d = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
-            return Base64.getEncoder().encodeToString(Arrays.copyOf(d, 18));
+            MessageDigest d = MessageDigest.getInstance("SHA-256");
+            for (byte[] p : parts) {
+                d.update(p);
+            }
+            return Base64.getEncoder().encodeToString(Arrays.copyOf(d.digest(), 18));
         } catch (NoSuchAlgorithmException e) {
-            return Integer.toHexString(s.hashCode());
+            int h = 7;
+            for (byte[] p : parts) {
+                h = h * 31 + Arrays.hashCode(p);
+            }
+            return Integer.toHexString(h);
         }
     }
 }

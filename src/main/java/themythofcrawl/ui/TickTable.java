@@ -74,6 +74,8 @@ final class TickTable<K> {
     /** The column that is typed in, -1 = none. */
     private int typed = -1;
     private java.util.function.BiConsumer<K, String> onType;
+    /** On a page a click picks the row, only the box ticks it. */
+    private boolean page;
 
     final ThemedTable table;
     private final Model model = new Model();
@@ -117,13 +119,17 @@ final class TickTable<K> {
             if (c == 0 || w < Theme.current().scaled(160)) {
                 col.setMaxWidth(w);
             }
+            // a code, a time, a method: narrower would only show dots, so the columns with words give way
+            int head = c == 0 ? 0 : table.getFontMetrics(Theme.current().boldFont).stringWidth(columns[c - 1]) + 16;
+            col.setMinWidth(c == 0 ? Theme.current().scaled(28) : w < Theme.current().scaled(120) ? w : Math.min(w, head));
         }
         table.addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
                 int r = table.rowAtPoint(e.getPoint());
-                if (typed >= 0 && table.columnAtPoint(e.getPoint()) == typed + 1) {
-                    return;                                      // that click types
+                int c = table.columnAtPoint(e.getPoint());
+                if (page ? c != 0 && linkAt(e) == null : typed >= 0 && c == typed + 1) {
+                    return;                                      // that click picks, or types
                 }
                 if (SwingUtilities.isLeftMouseButton(e) && r >= 0 && !e.isShiftDown() && !e.isControlDown()) {
                     if (linkAt(e) == null) {
@@ -226,6 +232,46 @@ final class TickTable<K> {
         return this;
     }
 
+    /** V_16.21: for a page: a click picks rows and shows them ({@code picked} hears of it), the box ticks, what is typed in needs a double click or F2. */
+    TickTable<K> page(Runnable picked) {
+        page = true;
+        table.setRowHeight(Theme.current().scaled(30));
+        table.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && !filling) {
+                picked.run();
+            }
+        });
+        if (typed >= 0 && table.getColumnModel().getColumn(typed + 1).getCellEditor() instanceof javax.swing.DefaultCellEditor e) {
+            e.setClickCountToStart(2);
+        }
+        return this;
+    }
+
+    private boolean filling;
+
+    /** The rows that are picked, as they stand. */
+    List<K> picked() {
+        List<K> l = new ArrayList<>();
+        for (int r : table.getSelectedRows()) {
+            l.add(rows.get(r).key);
+        }
+        return l;
+    }
+
+    void pick(java.util.Collection<K> keys) {
+        filling = true;
+        table.clearSelection();
+        for (int r = 0; r < rows.size(); r++) {
+            if (keys.contains(rows.get(r).key)) {
+                table.addRowSelectionInterval(r, r);
+            }
+        }
+        filling = false;
+        if (table.getSelectedRow() >= 0) {
+            table.scrollRectToVisible(table.getCellRect(table.getSelectedRow(), 0, true));
+        }
+    }
+
     /** What is still being typed counts. */
     void done() {
         if (table.isEditing()) {
@@ -318,12 +364,23 @@ final class TickTable<K> {
         for (int r : table.getSelectedRows()) {
             picked.add(rows.get(r).key);
         }
-        rows = now;
-        model.fireTableDataChanged();
-        for (int r = 0; r < now.size(); r++) {
-            if (picked.contains(now.get(r).key)) {
-                table.addRowSelectionInterval(r, r);
+        boolean same = page && now.size() == rows.size() && java.util.stream.IntStream.range(0, now.size()).allMatch(i -> now.get(i).key.equals(rows.get(i).key));
+        if (same) {                                              // what is picked and what is being typed stays
+            rows = now;
+            table.repaint();
+        } else {
+            if (page) {
+                done();                                          // goes to the row it was typed in
             }
+            filling = true;
+            rows = now;
+            model.fireTableDataChanged();
+            for (int r = 0; r < now.size(); r++) {
+                if (picked.contains(now.get(r).key)) {
+                    table.addRowSelectionInterval(r, r);
+                }
+            }
+            filling = false;
         }
         table.getTableHeader().repaint();
         heights();

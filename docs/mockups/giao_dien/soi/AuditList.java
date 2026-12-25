@@ -17,7 +17,7 @@ class AuditList extends Audit {
         if (first != null) page("01e_thuthap_bang_chon", () -> { tab("Thu thập"); ui.showView(2); ui.api.select(first, null); });
         page("02a_matran", () -> { tab("Ma trận"); ui.matrix.rebuild(); });
         page("02b_vaitro", () -> { tab("Vai trò"); if (e.roles().count() > 3) ui.roles.selectRole(3); });
-        page("03a_tonghop", () -> tab("Tổng hợp"));
+        page("03a_tonghop", () -> tab("Đang chờ"));
         for (int i = 0; i < 4; i++) { int k = i; page("03b_canxuly_" + i, () -> { tab("Cần xử lý"); ui.places.show(PlacesPage.Part.values()[k], null); }); }
         page("03c_loi", () -> tab("Lỗi"));
         page("04a_tongquan", () -> ui.selectTab(ui.overviewPage.panel));

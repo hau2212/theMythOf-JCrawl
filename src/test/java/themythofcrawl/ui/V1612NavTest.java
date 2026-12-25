@@ -46,7 +46,7 @@ class V1612NavTest {
                 for (int i = 0; i < ui.tabs.getTabCount(); i++) {
                     titles.add(ui.tabs.getTitleAt(i));
                 }
-                assertEquals(List.of("Thu thập", "Ma trận", "Vai trò", "Tổng hợp", "Cần xử lý", "Lỗi", "Danh sách API", "Server",
+                assertEquals(List.of("Thu thập", "Ma trận", "Vai trò", "Đang chờ", "Cần xử lý", "Lỗi", "Danh sách API", "Server",
                         "Đẩy lên server", "Đối chiếu", "Hỏi đáp", "Khách hàng", "Cài đặt", "Tổng quan", "Xuất file"), titles);
                 assertEquals(List.of("Tổng quan", "Danh sách API", "Hỏi đáp", "Khách hàng", "Xuất file", "Server", "Đối chiếu", "Đẩy lên server"),
                         ui.shell.pagesOf(Shell.Area.PROJECT).stream().map(p -> ui.tabs.getTitleAt(ui.tabs.indexOfComponent(p))).toList(), "the row of Dự án");

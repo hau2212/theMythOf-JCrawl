@@ -2,12 +2,9 @@ package themythofcrawl.ui;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.function.BiConsumer;
-import java.util.function.Predicate;
 
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
-import javax.swing.JOptionPane;
 import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
@@ -15,8 +12,6 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
 
-import themythofcrawl.core.HttpBytes;
-import themythofcrawl.core.Text;
 import themythofcrawl.server.AutoPush;
 import themythofcrawl.server.ElasticPush;
 
@@ -45,6 +40,8 @@ final class AutoPushDialog {
         JTextField methods = new JTextField(String.join(", ", s.methods()), 30);
         JCheckBox skipStatic = new JCheckBox("Bỏ file tĩnh, OPTIONS, HEAD", s.skipStatic());
         JComboBox<String> dup = choices(s.duplicate());
+        JTextArea always = area(List.copyOf(svc.always(true)));
+        JTextArea never = area(List.copyOf(svc.always(false)));
         JCheckBox capturing = new JCheckBox("Chỉ khi JCrawl đang Bắt", s.onlyWhenCapturing());
 
         JComboBox<String> proto = new JComboBox<>(new String[] {"https", "http"});
@@ -76,6 +73,8 @@ final class AutoPushDialog {
         f.row("API trùng", dup, "Trùng là server đã có API này, JCrawl đã đẩy, hoặc cùng một dòng của file chuẩn. Chọn Hỏi tôi thì request vẫn đi bình thường, "
                 + "còn dòng đó chờ bạn ở trang Dự án > Đẩy lên server. Bản y hệt đã đẩy thì không đẩy lại.");
         f.row("", capturing, null);
+        f.row("Luôn đẩy", new JScrollPane(always), "Các API bạn đã chọn Luôn đẩy, mỗi dòng một API, ví dụ GET api.shop.example:443/api/cart. Xóa dòng là hỏi lại.");
+        f.row("Không bao giờ đẩy", new JScrollPane(never), "Các API bạn đã chọn Không bao giờ đẩy. Xóa dòng là xét lại như API khác.");
         f.section("Kết nối Elastic, giống ô Elastic Exporter của Logger++");
         f.row("Giao thức", proto, null);
         f.row("Địa chỉ", host, "Ví dụ elastic.example.com.");
@@ -95,11 +94,13 @@ final class AutoPushDialog {
                     excel.isSelected(), AutoPush.Choice.values()[notInExcel.getSelectedIndex()],
                     AutoPush.StatusRule.values()[status.getSelectedIndex()], ms, skipStatic.isSelected(),
                     AutoPush.Choice.values()[dup.getSelectedIndex()], capturing.isSelected()));
+            svc.setAlways(true, lines(always));
+            svc.setAlways(false, lines(never));
             svc.setElastic(new ElasticPush.Config((String) proto.getSelectedItem(), host.getText(), (Integer) port.getValue(),
                     (String) auth.getSelectedItem(), user.getText(), keyId.getText(), proxy.getText()));
             String p = new String(pass.getPassword());
             if (!p.isBlank() || sessionOnly.isSelected() != svc.secret.sessionOnly()) {
-                svc.secret.set(p.isBlank() ? svc.secret.get() : p, sessionOnly.isSelected());
+                svc.setSecret(p.isBlank() ? svc.secret.get() : p, sessionOnly.isSelected());
             }
             pass.setText("");
         };
@@ -115,59 +116,6 @@ final class AutoPushDialog {
             d.close();
         }));
         d.show();
-    }
-
-    /**
-     * "Đẩy lên server ngay": asks first, then writes these exchanges as they happened. Nothing is sent to the web site.
-     * {@code had}: is in this round already; the server only adds, so those are left out unless the user wants a second copy.
-     * {@code there}: hears of each one that arrived.
-     */
-    static void pushNow(MainPanel ui, List<LoggerExportDialog.Row> rows, Predicate<LoggerExportDialog.Row> had,
-                        BiConsumer<LoggerExportDialog.Row, String> there) {
-        AutoPushService svc = ui.autoPush;
-        if (!svc.ready()) {
-            ui.flash("Chưa nối với server, nhập ở đây rồi đẩy lại");
-            open(ui);
-            return;
-        }
-        List<LoggerExportDialog.Row> fresh = rows.stream().filter(had.negate()).toList();
-        JTextArea t = new JTextArea(question(rows, svc.index(), rows.size() - fresh.size()), Math.min(18, rows.size() + 5), 76);
-        t.setEditable(false);
-        List<String> o = answers(rows.size(), fresh.size());
-        // "Hủy" has the focus: a stray Enter writes nothing
-        int r = Ask.showOptionDialog(Ui.ownerWindow(ui.root()), new JScrollPane(t), "Đẩy lên server", JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
-                null, o.toArray(), Ask.CANCEL);
-        if (r < 0 || r == o.size() - 1) {
-            return;
-        }
-        boolean again = r == 1 || fresh.isEmpty();
-        List<LoggerExportDialog.Row> go = again ? rows : fresh;
-        svc.pushNow(go, again, there);
-        ui.flash("Đang đẩy " + go.size() + " request lên server");
-    }
-
-    /** The buttons, "Hủy" last; the second one, when there are three, writes the ones the round has already once more. */
-    static List<String> answers(int all, int fresh) {
-        return fresh == all ? List.of("Đẩy " + all + " request", Ask.CANCEL)
-                : fresh == 0 ? List.of("Đẩy lại " + all + " request", Ask.CANCEL)
-                : List.of("Đẩy " + fresh + " request chưa đẩy", "Đẩy lại cả " + all, Ask.CANCEL);
-    }
-
-    static String question(List<LoggerExportDialog.Row> rows, String round, int twice) {
-        StringBuilder sb = new StringBuilder("Ghi lên round " + round + ", đúng bản đã xảy ra. Không gửi lại tới site.\n");
-        if (twice > 0) {
-            sb.append(twice).append(" request đã đẩy vào round này rồi. Server chỉ thêm bản ghi mới, đẩy lại là có 2 bản.\n");
-        }
-        sb.append('\n');
-        for (LoggerExportDialog.Row r : rows.subList(0, Math.min(15, rows.size()))) {
-            String[] rl = Text.requestLine(r.request());
-            Integer st = HttpBytes.statusCode(r.response());
-            sb.append(rl == null ? "?" : rl[0] + " " + Text.shortPath(rl[1], 80)).append(", trả ").append(st == null ? "?" : st).append('\n');
-        }
-        if (rows.size() > 15) {
-            sb.append("và ").append(rows.size() - 15).append(" request nữa\n");
-        }
-        return sb.toString();
     }
 
     private static JComboBox<String> choices(AutoPush.Choice sel) {

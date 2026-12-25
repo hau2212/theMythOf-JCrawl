@@ -114,6 +114,8 @@ class V1615PushListIncludedTest {
         PushList l = new PushList();
         l.add(List.of(item("POST", "/a", "{\"x\":1}", 200, 1), item("POST", "/a", "{\"x\":1}", 500, 2), item("POST", "/a", "{\"x\":2}", 200, 3),
                 item("POST", "/b", "", 200, 4), item("POST", "/b", "", 200, 5)));
+        assertEquals(List.of(1L, 3L, 4L), l.included().stream().map(PushList.Item::timeMs).toList(), "of the same call one is ticked");
+        l.includeAll(true);
         List<PushList.Item> i = l.items();
         l.include(List.of(i.get(0).id(), i.get(3).id(), i.get(4).id()), false);
         assertEquals(2, l.dedupe());
@@ -170,18 +172,6 @@ class V1615PushListIncludedTest {
         }
     }
 
-    // ------------------------------------------------------------------ the question
-    @Test
-    void theQuestionSaysHowManyAreThereAlready() {
-        List<LoggerExportDialog.Row> rows = PushListPage.toRows(gets(17));
-        String q = AutoPushDialog.question(rows, "4903", 0);
-        assertTrue(q.contains("round 4903") && q.contains("Không gửi lại tới site") && !q.contains("đẩy lại") && q.contains("và 2 request nữa"), q);
-        assertTrue(AutoPushDialog.question(rows, "4903", 3).contains("3 request đã đẩy vào round này rồi"));
-        assertEquals(List.of("Đẩy 17 request", "Hủy"), AutoPushDialog.answers(17, 17));
-        assertEquals(List.of("Đẩy 14 request chưa đẩy", "Đẩy lại cả 17", "Hủy"), AutoPushDialog.answers(17, 14));
-        assertEquals(List.of("Đẩy lại 17 request", "Hủy"), AutoPushDialog.answers(17, 0));
-    }
-
     // ------------------------------------------------------------------ the page
     /** What the made-up server does with a write: a status, or 0 = no network. */
     private static final class Server {
@@ -216,7 +206,7 @@ class V1615PushListIncludedTest {
         ui.tracking.setConfig(new TrackingConfig("https://tracking.example.test", "", "", "", round, "me", 0, 0, ""));
         ui.autoPush.elasticFactory = c -> server.make();
         ui.autoPush.setElastic(new ElasticPush.Config("https", "elastic.example.test", 443, "BASIC", "tester", "", ""));
-        ui.autoPush.secret.set("synthetic-pw", true);
+        ui.autoPush.setSecret("synthetic-pw", true);
     }
 
     /** Runs {@code r} on the EDT, then lets the push thread and what it said to the EDT finish. */
@@ -246,6 +236,10 @@ class V1615PushListIncludedTest {
         ui.autoPush.pushNow(rows, again, (r, round) -> ui.pushList.pushed(chosen.get(rows.indexOf(r)).id(), round, System.currentTimeMillis()));
     }
 
+    private static String state(PushListPage page, int row) {
+        return page.table.rows().get(row).cells().get(7).text();
+    }
+
     @Test
     void onlyTickedOnesGoUpAndAreUntickedAfter(@TempDir Path dir) throws Exception {
         V1615MenuTest.withUi(dir, (ui, e) -> {
@@ -253,24 +247,21 @@ class V1615PushListIncludedTest {
             connect(ui, server, "4903");
             settle(ui, () -> ui.pushList.add(gets(5)));
             PushListPage page = ui.pushListPage;
-            assertEquals("Danh sách đẩy (5)", page.title());
-            page.table.setRowSelectionInterval(4, 4);
+            assertEquals("5 request, chọn 5", page.count.getText());
+            page.table.table.setRowSelectionInterval(4, 4);
             settle(ui, () -> ui.pushList.include(List.of(id(ui.pushList, "/api/n/2"), id(ui.pushList, "/api/n/4")), false));
-            assertEquals("Danh sách đẩy (5, chọn 3)", page.title());
-            assertEquals("Đẩy 3 mục lên server", page.push.getText());
-            assertEquals("Xuất 3 mục cho Logger++", page.export.getText());
+            assertEquals("5 request, chọn 3", page.count.getText());
+            assertEquals("Đẩy 3 request...", page.push.getText());
             assertEquals(3, ui.pushPage.count());
             settle(ui, () -> push(ui, false));
             assertEquals(List.of("/api/n/1", "/api/n/3", "/api/n/5"), server.paths(), "the row that is picked does not decide");
             assertEquals(0, page.count());
             assertEquals("Đẩy lên server", page.push.getText());
             assertFalse(page.push.isEnabled());
-            assertFalse(page.export.isEnabled());
-            int col = page.table.getColumnModel().getColumnIndex("Trên server");
-            assertTrue(page.table.getValueAt(0, col).toString().startsWith("Đã đẩy "), page.table.getValueAt(0, col).toString());
-            assertFalse(page.table.getValueAt(0, col).toString().contains("round"), "it is the round that is open");
-            assertEquals("", page.table.getValueAt(1, col));
-            assertEquals(4, page.table.getSelectedRow(), "what was picked stays picked");
+            assertTrue(state(page, 0).startsWith("Đã đẩy "), state(page, 0));
+            assertFalse(state(page, 0).contains("round"), "it is the round that is open");
+            assertFalse(state(page, 1).startsWith("Đã đẩy"), state(page, 1));
+            assertEquals(4, page.table.table.getSelectedRow(), "what was picked stays picked");
 
             // ticked again: the same copy goes up only when the user wants a second one
             settle(ui, () -> ui.pushList.includeAll(true));
@@ -282,8 +273,8 @@ class V1615PushListIncludedTest {
 
             // another round has none of them
             connect(ui, server, "5000");
-            page.table.repaint();
-            assertTrue(page.table.getValueAt(0, col).toString().endsWith(", round 4903"), page.table.getValueAt(0, col).toString());
+            done(ui);
+            assertTrue(state(page, 0).endsWith(", round 4903"), state(page, 0));
             settle(ui, () -> ui.pushList.includeAll(true));
             settle(ui, () -> push(ui, false));
             assertEquals(15, server.posts.size(), "a new round starts empty");
@@ -315,24 +306,22 @@ class V1615PushListIncludedTest {
         V1615MenuTest.withUi(dir, (ui, e) -> {
             settle(ui, () -> ui.pushList.add(gets(5)));
             PushListPage page = ui.pushListPage;
-            page.table.setRowSelectionInterval(1, 3);
+            page.table.table.setRowSelectionInterval(1, 3);
             settle(ui, page::toggle);
             assertEquals(List.of("/api/n/1", "/api/n/5"), paths(ui.pushList.included()));
-            assertArrayEquals(new int[] {1, 2, 3}, page.table.getSelectedRows(), "still picked, so space works again");
-            settle(ui, () -> page.table.setValueAt(Boolean.TRUE, 2, 0));
+            assertArrayEquals(new int[] {1, 2, 3}, page.table.table.getSelectedRows(), "still picked, so space works again");
+            settle(ui, () -> page.table.flip(id(ui.pushList, "/api/n/3")));
             assertTrue(ui.pushList.items().get(2).included());
             settle(ui, page::toggle);
             assertEquals(5, ui.pushList.included().size(), "some were ticked, some not: all of them are now");
             settle(ui, page::toggle);
             assertEquals(2, ui.pushList.included().size());
-            assertTrue(page.all.isEnabled() && page.none.isEnabled());
-            settle(ui, () -> page.all.doClick());
-            assertFalse(page.all.isEnabled());
-            settle(ui, () -> page.none.doClick());
+            settle(ui, () -> page.table.flipAll());
+            assertEquals(5, page.count(), "the box in the header ticks all");
+            settle(ui, () -> page.table.flipAll());
             assertEquals(0, page.count());
-            assertFalse(page.none.isEnabled());
-            assertTrue(page.table.getActionMap().get("SPACE") != null, "the key is there");
-            page.table.clearSelection();
+            assertTrue(page.table.table.getActionMap().get("SPACE") != null, "the key is there");
+            page.table.table.clearSelection();
             page.toggle();                                         // nothing picked: only a hint
             assertEquals(0, page.count());
         });
@@ -343,16 +332,16 @@ class V1615PushListIncludedTest {
         V1615MenuTest.withUi(dir, (ui, e) -> {
             settle(ui, () -> ui.pushList.add(gets(4)));
             PushListPage page = ui.pushListPage;
-            int note = page.table.getColumnModel().getColumnIndex("Ghi chú");
-            assertTrue(page.table.editCellAt(2, note));
-            ((javax.swing.JTextField) page.table.getEditorComponent()).setText("của số 3");
+            int note = page.table.table.getColumnModel().getColumnIndex("Ghi chú");
+            assertTrue(page.table.table.editCellAt(2, note));
+            ((javax.swing.JTextField) page.table.table.getEditorComponent()).setText("của số 3");
             settle(ui, () -> ui.pushList.remove(List.of(id(ui.pushList, "/api/n/1"))));   // the rows move up while typing
             done(ui);
-            assertFalse(page.table.isEditing());
+            assertFalse(page.table.table.isEditing());
             assertEquals(List.of("", "của số 3", ""), ui.pushList.items().stream().map(PushList.Item::note).toList());
-            assertTrue(page.table.editCellAt(0, note));
+            assertTrue(page.table.table.editCellAt(0, note));
             settle(ui, () -> ui.pushList.include(List.of(id(ui.pushList, "/api/n/4")), false));
-            assertTrue(page.table.isEditing(), "a tick elsewhere does not stop the typing");
+            assertTrue(page.table.table.isEditing(), "a tick elsewhere does not stop the typing");
         });
     }
 

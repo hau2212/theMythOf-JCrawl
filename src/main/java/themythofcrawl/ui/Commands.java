@@ -103,7 +103,7 @@ final class Commands {
                 () -> CarryDialogs.settingsAgain(ui)));
         l.add(new Command("Vai trò", "Phân quyền > Vai trò: token / cookie / JWT", "role token cookie jwt tai khoan", "Alt+3",
                 () -> ui.selectTab(ui.roles.panel)));
-        l.add(new Command("Hộp việc: tổng hợp", "Mọi việc đang chờ bạn", "inbox viec tong hop", "Alt+4", () -> ui.selectTab(ui.inbox.panel)));
+        l.add(new Command("Hộp việc: đang chờ", "Mọi việc đang chờ bạn", "inbox viec tong hop", "Alt+4", () -> ui.selectTab(ui.inbox.panel)));
         l.add(new Command("Cần xử lý", "Hộp việc > Cần xử lý (xếp chỗ, giữ chỗ, trùng)", "audit xep cho giu cho trung", "Alt+5",
                 () -> ui.selectTab(ui.places.panel)));
         l.add(new Command("Lỗi", "Hộp việc > Lỗi (tab Lỗi cũ)", "bug loi vuln", "Alt+6", () -> ui.selectTab(ui.bugs.panel)));
@@ -181,7 +181,7 @@ final class Commands {
         l.add(new Command("Thu gọn / mở rộng menu trái", "Menu trái chỉ còn icon, thêm chỗ cho bảng", "rail menu sidebar icon thu gon mo rong", "Ctrl+Alt+M",
                 () -> ui.shell.setRailCollapsed(!ui.shell.railCollapsed())));
         for (Inbox.Kind k : ui.inbox.kinds()) {
-            l.add(new Command(k.title(), k.hint(), "hop viec can xu ly", null, k.open()));
+            l.add(new Command(k.title(), k.hint(), "hop viec can xu ly " + fold(k.old()), null, k.open()));
         }
         Set<String> seen = new HashSet<>(EXPORT_BUTTONS);
         l.forEach(c -> seen.add(plain(c.title())));
@@ -203,7 +203,8 @@ final class Commands {
             Map.entry("Đếm lại số lần gặp từ 0...", "Đặt lại bộ đếm lượt gặp"), Map.entry("Lấy danh sách này làm file chuẩn", "Lấy danh sách hiện tại làm Excel chuẩn"),
             Map.entry("Xuất hỏi đáp nội bộ...", "Xuất Q&A"), Map.entry("Mở thư mục báo cáo", "Mở thư mục báo cáo"), Map.entry("Vòng mới...", "Gửi khách hàng"),
             Map.entry("Làm chung kiểu cũ, phòng LAN...", "dong doi (cu) phong lan"), Map.entry("Đánh lại STT...", "Đánh STT"), Map.entry("Trang này đọc thế nào", "Hướng dẫn đối chiếu"),
-            Map.entry("Khách hàng", "Gửi khách hàng Nhập phản hồi"), Map.entry("Mở file tổng", "Mở Excel của tôi"), Map.entry("Xuất file", "Xuất báo cáo Xuất độ phủ Mở Excel của tôi"));
+            Map.entry("Khách hàng", "Gửi khách hàng Nhập phản hồi"),
+            Map.entry("Đẩy lên server", "Danh sách đẩy Xuất cho Logger++ Chọn hết Bỏ trùng Xóa dòng đang bôi Chờ đẩy lên server"), Map.entry("Mở file tổng", "Mở Excel của tôi"), Map.entry("Xuất file", "Xuất báo cáo Xuất độ phủ Mở Excel của tôi"));
 
     /** The buttons that do the same as a command of {@link #exports}. */
     private static final List<String> EXPORT_BUTTONS = List.of(Reachable.key("Ma trận", "Xuất test case Excel"), Reachable.key("Ma trận", "Xuất JSON"),

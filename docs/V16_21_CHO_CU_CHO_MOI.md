@@ -167,3 +167,28 @@ Hộp "Bật, tắt vai trò" (`ScopeForm` thay `RoleScopeDialog`), mở từ Va
 | Hộp "Nhật ký" (báo cáo gửi người sửa) | Trang Báo lỗi: "Xem trước", "Chép báo cáo", "Lưu báo cáo ra file..." |
 | Nút "Báo lỗi" trên hộp thoại | Vẫn ở đó, mở hộp nhỏ "Báo lỗi"; mô tả gõ dở được giữ |
 | "Chép chẩn đoán" | "Chép thông tin máy" ở trang Báo lỗi |
+
+## Hộp việc, Đang chờ (`Inbox`, `InboxRow`, `RestoreOkForm`; trước là "Tổng hợp")
+
+| Trước | Bây giờ |
+|---|---|
+| Mười mấy ô bằng nhau, ô nào cũng hiện dù là 0 | Chỉ hiện việc đang có, việc gấp ở trên; các việc không có gì ghi chung một câu ở cuối |
+| Số ở ô, nút mở ở góc | Mỗi việc một dòng: số, việc gì, vì sao, một nút; bấm vào dòng cũng như bấm nút |
+| "Làm tiếp" là một thẻ riêng | Dòng đầu tiên của cùng danh sách |
+| "Lấy lại bản 200" làm cho mọi API | Hộp chọn từng API, thấy mã đang hiện và mã lấy lại |
+| Việc của server, danh sách đẩy, đối chiếu | Dưới chữ "Để biết thêm", không tính vào số cần xử lý |
+
+## Dự án, Đẩy lên server (`PushListPage`, `PushPage`, `AutoPushQueue`, `PushForm`, `PushLook`)
+
+| Trước | Bây giờ |
+|---|---|
+| Hai nút "Đẩy lên server" và "Xuất cho Logger++" cạnh nhau | Chọn "Đường đi" trước, rồi một nút ghi đúng việc sẽ làm: "Đẩy 5 request...", "Tạo file 5 request" hoặc "Nối với server..." |
+| Hỏi bằng một câu, danh sách cắt sau 15 dòng | Hộp có đủ từng dòng, bỏ chọn được; bản đã có trong round thì không chọn sẵn; khi đẩy có tiến độ từng dòng và nút Dừng |
+| Cột "Trên server" chỉ có khi JCrawl tự đẩy | Cột "Tình trạng": Trùng dòng 3, Đã đẩy, Đã đẩy một bản khác, Server đã có API này, Server chưa có, Chưa đọc round |
+| "Chọn hết", "Bỏ hết" | Ô ở đầu cột đầu tiên; cũng có trong "Thao tác" |
+| Lên, xuống, bỏ trùng, xóa hết | Menu "Thao tác" và chuột phải; Alt+Lên, Alt+Xuống. Bỏ trùng và làm trống có Hoàn tác nên không hỏi |
+| "Xóa dòng đang bôi" | "Bỏ khỏi danh sách" ở góc phải, phím Delete, có Hoàn tác |
+| Cột Host, Nguồn | Host ghi trước đường dẫn khi danh sách có nhiều host; nguồn ở dòng dưới bảng khi bôi một dòng |
+| Cùng một lần gọi thêm hai lần thì cả hai đều được chọn | Bản sau không chọn sẵn; nếu bản trước lỗi mà bản sau 2xx thì chọn bản 2xx. Hai địa chỉ khác nhau phần sau dấu "?" không còn bị coi là trùng |
+| "Tự đẩy đang hỏi": năm nút, bôi dòng | Tích ô, "Đẩy", "Bỏ" (có Hoàn tác), "Khác" cho Luôn đẩy và Không bao giờ đẩy; hai danh sách đó xem và sửa được ở Thiết lập tự đẩy |
+| Hộp các bước cho Logger++ | Vẫn đủ bốn bước, thêm "Xóa file" vì file có token và cookie |

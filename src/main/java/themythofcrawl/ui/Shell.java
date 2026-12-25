@@ -46,7 +46,7 @@ final class Shell {
     enum Area {
         COLLECT("Thu thập", "Mọi API (theo nhánh, theo thời gian, bảng API): bắt, xếp nhánh, gửi theo vai trò", (t, s) -> Icons.branch(t, s)),
         ACCESS("Phân quyền", "Ma trận vai trò x API, tài khoản test (vai trò)", (t, s) -> Icons.role(t, s)),
-        INBOX("Hộp việc", "Mọi thứ đang chờ bạn: tổng hợp, xếp chỗ, lỗi", (t, s) -> Icons.hourglass(t, s)),
+        INBOX("Hộp việc", "Mọi việc đang chờ bạn: xếp chỗ, trùng, lỗi", (t, s) -> Icons.hourglass(t, s)),
         PROJECT("Dự án", "File Excel, server round, đối chiếu ba nơi, đẩy lên server", (t, s) -> Icons.document(t, s)),
         SETTINGS("Cài đặt", "Cấu hình, nhật ký", (t, s) -> Icons.gear(t, s));
 

@@ -158,6 +158,12 @@ final class AutoPushService {
         fire();
     }
 
+    /** The password or key; pages that say whether JCrawl is connected hear of it. */
+    void setSecret(String value, boolean sessionOnly) {
+        secret.set(value, sessionOnly);
+        fire();
+    }
+
     /** Ready to write: Elastic configured, a password / key, a round. */
     boolean ready() {
         return elastic.ready() && secret.present() && !Text.blank(index());
@@ -186,6 +192,10 @@ final class AutoPushService {
         listeners.addIfAbsent(r);
     }
 
+    void removeListener(Runnable r) {
+        listeners.remove(r);
+    }
+
     private void fire() {
         Runnable all = () -> listeners.forEach(r -> Ui.runSafe("Tự đẩy", r));
         if (SwingUtilities.isEventDispatchThread()) {
@@ -205,8 +215,8 @@ final class AutoPushService {
         if (!s.enabled()) {
             return "Tự đẩy: tắt";
         }
-        return "Tự đẩy: bật · đã đẩy " + pushed.get() + " · chờ quyết định " + pending.size() + (failed.get() > 0 ? " · lỗi " + failed.get() : "")
-                + (ready() ? "" : " · chưa cấu hình Elastic");
+        return "Tự đẩy: bật, đã đẩy " + pushed.get() + (pending.isEmpty() ? "" : ", đang hỏi " + pending.size()) + (failed.get() > 0 ? ", lỗi " + failed.get() : "")
+                + (ready() ? "" : ", chưa nối với server");
     }
 
     // ------------------------------------------------------------------ the tap (Proxy thread: just queue)
@@ -269,9 +279,7 @@ final class AutoPushService {
         if (t != null && here.rows.contains(rowKey(t)) && dup.isEmpty()) {
             dup.add("đã đẩy 1 API cùng dòng Excel " + t.line());
         }
-        Prefs p = prefs();
-        boolean always = p != null && lines(p.get(PREF_ALWAYS)).contains(key);
-        boolean never = p != null && lines(p.get(PREF_NEVER)).contains(key);
+        boolean always = always(true).contains(key), never = always(false).contains(key);
         AutoPush.Facts f = new AutoPush.Facts(method, s.host(), s.port(), pq, status, ui.engine.inBurpScope(m.url()),
                 ui.engine.isStaticPath(path), t != null, dup, ui.engine.pushes().has(index(), ElasticPush.fingerprint(s, m.request(), m.response())),
                 ui.engine.config().captureEnabled, always, never);
@@ -454,7 +462,7 @@ final class AutoPushService {
                 continue;
             }
             if (alwaysThisApi) {
-                remember(PREF_ALWAYS, p.apiKey());
+                remember(true, p.apiKey());
             }
             exec.execute(() -> push(p.service(), p.request(), p.response(), p.atMs(), p.method(), p.path(), "bạn chọn Đẩy"));
         }
@@ -465,12 +473,42 @@ final class AutoPushService {
         for (Pending p : items) {
             if (pending.remove(p)) {
                 if (neverThisApi) {
-                    remember(PREF_NEVER, p.apiKey());
+                    remember(false, p.apiKey());
                 }
                 ui.engine.log("Tự đẩy: bạn chọn không đẩy " + p.method() + " " + p.path(), null);
             }
         }
         fire();
+    }
+
+    /** Undo of {@link #reject}: they are asked about again. */
+    void askAgain(List<Pending> items, boolean neverThisApi) {
+        Set<String> never = always(false);
+        for (Pending p : items) {
+            if (!pending.contains(p)) {
+                pending.add(p);
+                if (neverThisApi) {
+                    never.remove(p.apiKey());
+                }
+            }
+        }
+        if (neverThisApi) {
+            setAlways(false, never);
+        }
+        pending.sort(java.util.Comparator.comparingLong(Pending::atMs));
+        fire();
+    }
+
+    /** V_16.21: the APIs that are always pushed, or ({@code push} false) never: "GET host:443/path". */
+    Set<String> always(boolean push) {
+        Prefs p = prefs();
+        return p == null ? new LinkedHashSet<>() : lines(p.get(push ? PREF_ALWAYS : PREF_NEVER));
+    }
+
+    void setAlways(boolean push, java.util.Collection<String> keys) {
+        if (prefs() != null) {
+            prefs().set(push ? PREF_ALWAYS : PREF_NEVER, String.join("\n", keys));
+        }
     }
 
     /** Why the last push did not go through; only on the push thread. */
@@ -634,14 +672,14 @@ final class AutoPushService {
         return new Sum(round, done, already, not.size() + rest.size(), rest.isEmpty() ? why : cut, !rest.isEmpty());
     }
 
-    private void remember(String key, String api) {
-        Prefs p = prefs();
-        if (p == null) {
-            return;
+    /** An API is in one of the two lists, the one that was chosen last. */
+    private void remember(boolean push, String api) {
+        Set<String> to = always(push), from = always(!push);
+        to.add(api);
+        setAlways(push, to);
+        if (from.remove(api)) {
+            setAlways(!push, from);
         }
-        Set<String> s = new LinkedHashSet<>(lines(p.get(key)));
-        s.add(api);
-        p.set(key, String.join("\n", s));
     }
 
     static Set<String> lines(String v) {
