@@ -181,6 +181,7 @@ public final class ExportOut {
                 }
             } else {
                 Path f = dir.resolve(named(fileName, d, s, specs.size() == 1));
+                pictures(dir, m.beside());
                 put(f, b);
                 files.add(f);
             }
@@ -189,6 +190,20 @@ public final class ExportOut {
             store.log(by, "export", dir.getFileName() == null ? dir.toString() : dir.getFileName().toString(), "Xuất " + (files.size() == 1 ? files.get(0).getFileName() : files.size() + " file"));
         }
         return new Out(files, round);
+    }
+
+    /** The pictures the file links to. The same picture has the same name every time: files in one folder share them. */
+    private static void pictures(Path dir, Map<String, byte[]> l) {
+        l.forEach((at, b) -> {
+            Path f = dir.resolve(at);
+            try {
+                if (!Files.isRegularFile(f) || Files.size(f) != b.length) {
+                    ProjectStore.write(f, b);
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
     }
 
     private static void check(ExportSpec s, ExportRunner.Made m) {

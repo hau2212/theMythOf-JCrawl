@@ -34,6 +34,8 @@ public final class ExportStore {
 
     private final Path file;
     private Map<String, Kept> kept;
+    /** V_16.20: sets of several files the user changed or made. */
+    private final Map<String, ExportSet> sets = new LinkedHashMap<>();
     /** The file was there and could not be read: it was put aside under this name. */
     private String broken = "";
 
@@ -105,6 +107,32 @@ public final class ExportStore {
         }
     }
 
+    // ------------------------------------------------------------------ V_16.20: several files at once
+    /** Those from the start first, then the user's own by name. */
+    public synchronized List<ExportSet> sets() {
+        read();
+        List<ExportSet> l = new ArrayList<>();
+        ExportSet.usual().forEach(s -> l.add(sets.getOrDefault(s.id(), s)));
+        sets.values().stream().filter(ExportSet::own).sorted(java.util.Comparator.comparing(ExportSet::name, String.CASE_INSENSITIVE_ORDER)).forEach(l::add);
+        return l;
+    }
+
+    /** One that is again as it was from the start is not written down. */
+    public synchronized void put(ExportSet s) {
+        read();
+        boolean usual = s.equals(ExportSet.usual(s.id()));
+        if (usual ? sets.remove(s.id()) != null : !s.equals(sets.put(s.id(), s))) {
+            write();
+        }
+    }
+
+    public synchronized void removeSet(String id) {
+        read();
+        if (sets.remove(id) != null) {
+            write();
+        }
+    }
+
     public synchronized String broken() {
         read();
         return broken;
@@ -126,6 +154,13 @@ public final class ExportStore {
                 ExportSpec s = ExportSpec.fromMap(Json.obj(x, "spec"));
                 if (s != null) {
                     kept.put(s.id(), new Kept(s, ExportEdits.fromMap(Json.obj(x, "edits")), Json.bool(x, "own", true), Json.str(x, "base", ""), Json.num(x, "used", 0)));
+                }
+            }
+            for (Object o : Json.list(m, "sets")) {
+                @SuppressWarnings("unchecked")
+                ExportSet s = o instanceof Map<?, ?> ? ExportSet.fromMap((Map<String, Object>) o) : null;
+                if (s != null) {
+                    sets.put(s.id(), s);
                 }
             }
         } catch (IOException | RuntimeException e) {
@@ -154,6 +189,9 @@ public final class ExportStore {
             x.put("used", k.used());
             l.add(x);
         }
-        ProjectStore.write(file, Json.pretty(Map.of("designs", l)).getBytes(StandardCharsets.UTF_8));
+        Map<String, Object> all = new LinkedHashMap<>();
+        all.put("designs", l);
+        all.put("sets", sets.values().stream().map(ExportSet::toMap).toList());
+        ProjectStore.write(file, Json.pretty(all).getBytes(StandardCharsets.UTF_8));
     }
 }

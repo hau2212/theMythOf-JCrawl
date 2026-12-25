@@ -262,14 +262,10 @@ public final class ProjectSync implements AutoCloseable {
     public void again() {
         for (int i = 0; data != null && i < 3; i++) {
             ProjectData was = data;
-            try {
-                ProjectData d = ProjectData.build(store.config(), was.locals(), store.records(), me());
-                if (data == was) {              // the cycle has read the accounts anew: from those then
-                    data = d;
-                    break;
-                }
-            } catch (java.util.ConcurrentModificationException e) {
-                // the cycle was putting an account in: once more
+            ProjectData d = ProjectData.build(store.config(), was.locals(), store.records(), me());
+            if (data == was) {                  // the cycle has read the accounts anew: from those then
+                data = d;
+                break;
             }
         }
         listeners.forEach(Runnable::run);

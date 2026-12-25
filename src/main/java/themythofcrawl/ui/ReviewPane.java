@@ -539,10 +539,9 @@ final class ReviewPane implements ReviewTable.Does, ReviewColumns.Does {
         for (Pictures p : List.of(Pictures.OWN_SHEET, Pictures.IN_ROW, Pictures.LINK, Pictures.NONE)) {
             if (p == Pictures.LINK && sp.client()) {
                 m.off(says(p), Icons::redirect, "Khách không mở được thư mục ảnh của nhóm");
-            } else if (p == Pictures.LINK && !hub && sp.pictures() != p) {
-                m.off(says(p), Icons::redirect, "Cần nối Google Sheet của nhóm: ảnh nằm trong thư mục chung của nhóm");
             } else {
-                m.pick(says(p), p == Pictures.OWN_SHEET ? "bấm trong bảng để tới ảnh" : "", sp.pictures() == p, () -> draft.look(x -> x.pictures(p, x.px())));
+                String hint = p == Pictures.OWN_SHEET ? "bấm trong bảng để tới ảnh" : p != Pictures.LINK ? "" : hub ? "file nhẹ, ảnh ở thư mục chung của nhóm" : "file nhẹ, ảnh ở thư mục " + ExportRunner.BESIDE + " cạnh file";
+                m.pick(says(p), hint, sp.pictures() == p, () -> draft.look(x -> x.pictures(p, x.px())));
             }
         }
         if (sp.pictures() == Pictures.OWN_SHEET || sp.pictures() == Pictures.IN_ROW) {

@@ -68,7 +68,7 @@ public final class ExportRunner implements ProjectWorkbook.Design {
     }
 
     /** @param bytes about how large the file will be */
-    public record Made(List<Table> tables, List<Size> sizes, int dropped, int edited, int added, List<Found> secrets, List<Stale> stale, List<Problem> problems, long bytes) {
+    public record Made(List<Table> tables, List<Size> sizes, int dropped, int edited, int added, List<Found> secrets, List<Stale> stale, List<Problem> problems, long bytes, Map<String, byte[]> beside) {
         public boolean stopped() {
             return problems.stream().anyMatch(Problem::stops);
         }
@@ -122,7 +122,7 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         d.visibleRows().forEach(k -> rows.add(k.id));
         d.allQa().stream().filter(q -> x.only().isEmpty() || x.only().contains(q.item().id())).forEach(q -> rows.add(q.item().id()));
         int dropped = (int) edits.dropped().stream().filter(k -> rows.contains(k) || k.startsWith(LINE)).count();
-        return new Made(tables, sizes, dropped, r.applied.size(), added, secrets, List.copyOf(r.stale.values()), problems, about);
+        return new Made(tables, sizes, dropped, r.applied.size(), added, secrets, List.copyOf(r.stale.values()), problems, about, r.beside);
     }
 
     /** One sheet to look at and to change, null = there is no such sheet in the file. */
@@ -210,7 +210,31 @@ public final class ExportRunner implements ProjectWorkbook.Design {
         boolean with = spec.pictures() == ProjectWorkbook.Pictures.IN_ROW || spec.pictures() == ProjectWorkbook.Pictures.OWN_SHEET;
         quick = !real;
         return new ProjectWorkbook.Options(spec.letters(), "", with, spec.px(), spec.client(), x.log(), x.remoteImage(), d.config().name,
-                spec.pictures() == ProjectWorkbook.Pictures.LINK ? x.link() : null, x.only(), words, this);
+                spec.pictures() == ProjectWorkbook.Pictures.LINK ? (q, name) -> link(q, name, x) : null, x.only(), words, this);
+    }
+
+    /** V_16.20: the folder beside the file for pictures the file only links to, when the team has no shared folder. */
+    public static final String BESIDE = "anh-hoi-dap";
+
+    /** Pictures that go into that folder, by their place from the file on. */
+    private final Map<String, byte[]> beside = new LinkedHashMap<>();
+
+    /** Where a picture is: in the shared folder of the team, else beside the file; "" = it is nowhere. */
+    private String link(ProjectData.QaRef q, String name, Extra x) {
+        String at = x.link() == null ? null : x.link().apply(q, name);
+        if (at != null && !at.isEmpty()) {
+            return at;
+        }
+        String f = BESIDE + "/" + themythofcrawl.project.ProjectStore.safe(q.item().id() + "_" + name).replaceAll("\\s+", "_");
+        if (!quick && !beside.containsKey(f)) {
+            byte[] b = q.images() == null ? null : q.images().image(name);
+            b = b == null && x.remoteImage() != null ? x.remoteImage().apply(q, name) : b;
+            if (b == null || b.length == 0) {
+                return "";
+            }
+            beside.put(f, b);
+        }
+        return quick && size(q, name) == 0 && x.remoteImage() == null ? "" : f;
     }
 
     /** A sheet that shows numbers of another one brings that one along. */

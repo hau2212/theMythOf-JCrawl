@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import themythofcrawl.core.Json;
+import themythofcrawl.core.SwapList;
 import themythofcrawl.core.Text;
 
 /**
@@ -159,7 +160,7 @@ public final class ProjectConfig {
     }
 
     /** Replace / add one account (keeps the A, B, C order). */
-    public void putAccount(Account a) {
+    public synchronized void putAccount(Account a) {
         for (int i = 0; i < accounts.size(); i++) {
             if (accounts.get(i).letter().equals(a.letter())) {
                 accounts.set(i, a);
@@ -172,7 +173,7 @@ public final class ProjectConfig {
     }
 
     /** V_11.5: the shared web account list ("acct:<letter>" records, anyone may edit) on top of the settings. */
-    public void applyAccountRecords(Map<String, SyncRecord> records) {
+    public synchronized void applyAccountRecords(Map<String, SyncRecord> records) {
         for (SyncRecord r : records.values()) {
             if (SyncRecord.ACCT.equals(r.type()) && !r.deleted()) {
                 Account a = Account.fromMap(new LinkedHashMap<>(r.data()));
@@ -249,15 +250,16 @@ public final class ProjectConfig {
     public String id = "prj-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
     public String name = "Dự án";
     public long created = System.currentTimeMillis();
-    public final List<Account> accounts = new ArrayList<>();
-    public final List<Member> members = new ArrayList<>();
+    /** V_16.20: these are read by the page, the sync and the exports at the same time, see {@link SwapList}. */
+    public final SwapList<Account> accounts = new SwapList<>();
+    public final SwapList<Member> members = new SwapList<>();
     public BaselineMode baseline = BaselineMode.BOTH;
     /** V_16.17: these two are read by the sync thread while the user changes them. */
     public final List<Added> added = new java.util.concurrent.CopyOnWriteArrayList<>();
     public final Set<String> excluded = new java.util.concurrent.CopyOnWriteArraySet<>();
-    public final List<Profile> profiles = new ArrayList<>();
+    public final SwapList<Profile> profiles = new SwapList<>();
     public String activeProfile = "Nội bộ";
-    public final List<SheetDef> sheets = new ArrayList<>();
+    public final SwapList<SheetDef> sheets = new SwapList<>();
     /** Excel list (TargetList json) shared with members who joined from another machine. */
     public String targetsJson;
     /** V_16.17: the list was dropped then: one that an account of this machine still has from before does not count. 0 = never. */
@@ -287,7 +289,7 @@ public final class ProjectConfig {
     /** V_16.16 (D): who locked them. */
     public String sttLockedBy = "";
     /** V_11.6: old name (lower case) -> new name, from the team's rename records (not saved: rebuilt from them). */
-    public final Map<String, String> renames = new LinkedHashMap<>();
+    private volatile Map<String, String> renames = Map.of();
 
     public ProjectConfig() {
         profiles.addAll(Columns.presets());
@@ -329,7 +331,7 @@ public final class ProjectConfig {
         return "Z" + accounts.size();
     }
 
-    public Account ensureAccount(String letter, String name) {
+    public synchronized Account ensureAccount(String letter, String name) {
         Account a = account(letter);
         if (a == null) {
             a = new Account(letter, name, "");
@@ -341,6 +343,14 @@ public final class ProjectConfig {
             a = account(letter);
         }
         return a;
+    }
+
+    /** An account nobody is named for yet is the one of {@code who}. */
+    public synchronized void own(Account a, String who) {
+        int i = accounts.indexOf(a);
+        if (i >= 0 && a.owner().isEmpty() && !who.isEmpty()) {
+            accounts.set(i, new Account(a.letter(), a.name(), who, a.aliases(), a.mergedInto(), a.fps(), a.createdBy().isEmpty() ? who : a.createdBy(), a.createdAt(), a.mergedBy()));
+        }
     }
 
     public Member member(String who) {
@@ -366,6 +376,11 @@ public final class ProjectConfig {
         return n;
     }
 
+    /** Somebody has another name now. */
+    public boolean renamed() {
+        return !renames.isEmpty();
+    }
+
     /** V_11.6: rebuilds {@link #renames} from the rename records (oldest first, so the last rename wins). */
     public void applyRenameRecords(Map<String, SyncRecord> records) {
         List<SyncRecord> rs = new ArrayList<>();
@@ -375,7 +390,7 @@ public final class ProjectConfig {
             }
         }
         rs.sort(java.util.Comparator.comparingLong(SyncRecord::at));
-        renames.clear();
+        Map<String, String> renames = new LinkedHashMap<>();
         for (SyncRecord r : rs) {
             String from = r.str("from").trim();
             String to = r.str("to").trim();
@@ -384,6 +399,7 @@ public final class ProjectConfig {
                 renames.put(from.toLowerCase(java.util.Locale.ROOT), to);
             }
         }
+        this.renames = renames;
     }
 
     /** V_11.6: may {@code who} rename {@code target}? */
@@ -422,7 +438,14 @@ public final class ProjectConfig {
         return "";
     }
 
-    public void putMember(Member m) {
+    /** These people and nobody else. Never without a PIC in between: whoever is asked about then would be one. */
+    public synchronized void members(List<Member> l) {
+        ProjectConfig c = new ProjectConfig();
+        l.forEach(c::putMember);
+        members.swap(c.members);
+    }
+
+    public synchronized void putMember(Member m) {
         Member old = member(m.name());
         if (old != null) {
             members.set(members.indexOf(old), m);
@@ -458,7 +481,7 @@ public final class ProjectConfig {
         return profiles.isEmpty() ? Columns.presets().get(0) : profiles.get(0);
     }
 
-    public void putProfile(Profile p) {
+    public synchronized void putProfile(Profile p) {
         for (int i = 0; i < profiles.size(); i++) {
             if (profiles.get(i).name().equalsIgnoreCase(p.name())) {
                 profiles.set(i, p);
@@ -570,17 +593,18 @@ public final class ProjectConfig {
 
     /** Replaces the shared part (accounts, members, list decisions, columns, sheets) with the team's version. */
     @SuppressWarnings("unchecked")
-    public void applyShared(Map<String, Object> m) {
+    public synchronized void applyShared(Map<String, Object> m) {
         id = Json.str(m, "id", id);
         name = Json.str(m, "name", name);
         created = Json.num(m, "created", created);
-        accounts.clear();
+        List<Account> accounts = new ArrayList<>();
         for (Object o : Json.list(m, "accounts")) {
             if (o instanceof Map<?, ?> am) {
                 accounts.add(Account.fromMap((Map<String, Object>) am));
             }
         }
-        members.clear();
+        this.accounts.swap(accounts);
+        List<Member> members = new ArrayList<>();
         for (Object o : Json.list(m, "members")) {
             if (o instanceof Map<?, ?> mm) {
                 Map<String, Object> x = (Map<String, Object>) mm;
@@ -597,6 +621,7 @@ public final class ProjectConfig {
                 members.add(new Member(Json.str(x, "name", ""), r, acc, Json.str(x, "note", "")));
             }
         }
+        this.members.swap(members);
         try {
             baseline = BaselineMode.valueOf(Json.str(m, "baseline", baseline.name()));
         } catch (RuntimeException ignored) {
@@ -616,7 +641,7 @@ public final class ProjectConfig {
         }
         List<Object> pf = Json.list(m, "profiles");
         if (!pf.isEmpty()) {
-            profiles.clear();
+            List<Profile> profiles = new ArrayList<>();
             for (Object o : pf) {
                 if (o instanceof Map<?, ?> pm) {
                     Map<String, Object> p = (Map<String, Object>) pm;
@@ -635,11 +660,12 @@ public final class ProjectConfig {
                     profiles.add(new Profile(Json.str(p, "name", "Mẫu"), cols));
                 }
             }
+            this.profiles.swap(profiles);
         }
         activeProfile = Json.str(m, "active_profile", activeProfile);
         List<Object> sh = Json.list(m, "sheets");
         if (!sh.isEmpty()) {
-            sheets.clear();
+            List<SheetDef> sheets = new ArrayList<>();
             for (Object o : sh) {
                 if (o instanceof Map<?, ?> sm) {
                     SheetDef d = SheetDef.fromMap((Map<String, Object>) sm);
@@ -648,6 +674,7 @@ public final class ProjectConfig {
                     }
                 }
             }
+            this.sheets.swap(sheets);
         }
         Object t = m.get("targets");
         if (t instanceof String ts && !ts.isBlank()) {

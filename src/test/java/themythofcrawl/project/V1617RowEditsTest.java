@@ -150,6 +150,6 @@ class V1617RowEditsTest {
         ProjectData d = data();
         assertEquals("Xem giỏ", ProjectWorkbook.value(d, d.row("K:GET /a"), Columns.FN, List.of("A")));
         assertEquals("Bình", ProjectWorkbook.value(d, d.row("K:GET /a"), Columns.WHO, List.of("A")));
-        assertEquals(Map.of(), new ProjectConfig().renames);
+        assertTrue(!new ProjectConfig().renamed());
     }
 }

@@ -217,6 +217,9 @@ final class Commands {
         l.add(new Command("Xuất báo cáo cho khách...", "Duyệt từng cột, từng dòng rồi tạo file", w + "khach hang gui customer bao cao report", null, () -> ui.exportPage.openReview("client")));
         l.add(new Command("Điền kết quả vào file của khách...", "Đúng cột của file khách đưa, xuất một bản sao", w + "khach hang customer dien ket qua file goc fill result", null, () -> FillDialog.open(ui)));
         l.add(new Command("Xem chỗ sửa tay trong file tổng...", "Bạn gõ thẳng vào file Excel tổng, chọn chỗ lấy vào dự án", "excel cua toi file tong sua tay go tay lay vao du an ghi de", null, () -> HandDialog.open(ui)));
+        l.add(new Command("Xuất Đối chiếu ra Excel...", "Chỗ khác nhau giữa Burp history, extension và server", w + "doi chieu compare chenh lech", null, () -> ui.exportPage.export(themythofcrawl.export.ExportSpec.COMPARE)));
+        l.add(new Command("Xuất Danh sách đẩy ra Excel...", "Các request đã gom để đẩy, cái nào đã đẩy", w + "danh sach day push list", null, () -> ui.exportPage.export(themythofcrawl.export.ExportSpec.PUSH)));
+        l.add(new Command("Xuất nhiều file một lần...", "Chọn sẵn một bộ file, một nút ra cả thư mục", w + "bo file nhieu file mot lan thu muc hang tuan", null, () -> ui.exportPage.open("set:" + themythofcrawl.export.ExportSet.EACH)));
         l.add(new Command("Chọn sheet và cột của báo cáo...", "Đổi tên, đổi thứ tự, thêm cột, chọn ngôn ngữ của file", w + "cot sheet ten cot tieng anh english so du an mau cot", null, () -> ui.exportPage.openReview("project")));
         l.add(new Command("Xuất hỏi đáp nội bộ...", "Câu hỏi, câu trả lời, ghi chú cho nhóm đọc", w + "hoi dap q&a info excel q&a", null, () -> ui.exportPage.openReview("qa")));
         l.add(new Command("Xuất round trên server ra Excel...", "Các item của round đang theo dõi", w + "server theo doi tracking", null, ui.server::exportExcel));

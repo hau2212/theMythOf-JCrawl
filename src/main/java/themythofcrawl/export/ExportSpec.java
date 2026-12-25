@@ -396,8 +396,7 @@ public record ExportSpec(String id, String name, Reader reader, String lang, Pro
             }
             defs.add(new SheetDef(s.id(), s.called(Labels.VI), s.type(), s.account(), s.filter(), profile, s.on()));
         }
-        cfg.sheets.clear();
-        cfg.sheets.addAll(defs);
+        cfg.sheets.swap(defs);
     }
 
     private static String key(List<ProjectConfig.Col> cols, SheetDef.Type t) {
@@ -417,13 +416,17 @@ public record ExportSpec(String id, String name, Reader reader, String lang, Pro
 
     private static void put(ProjectConfig cfg, String name, List<ProjectConfig.Col> cols) {
         ProjectConfig.Profile p = new ProjectConfig.Profile(name, cols);
-        for (int i = 0; i < cfg.profiles.size(); i++) {
-            if (cfg.profiles.get(i).name().equals(name)) {
-                cfg.profiles.set(i, p);
-                return;
-            }
+        List<ProjectConfig.Profile> l = new ArrayList<>(cfg.profiles);
+        int i = 0;
+        while (i < l.size() && !l.get(i).name().equals(name)) {
+            i++;
         }
-        cfg.profiles.add(p);
+        if (i < l.size()) {
+            l.set(i, p);
+        } else {
+            l.add(p);
+        }
+        cfg.profiles.swap(l);
     }
 
     // ------------------------------------------------------------------ V_16.20: a design for every other file, all for the team

@@ -384,10 +384,7 @@ final class TeamWizard {
                         }
                         list.add(new ProjectConfig.Member(n, role, letters, String.valueOf(mem.getValueAt(i, 3) == null ? "" : mem.getValueAt(i, 3))));
                     }
-                    cfg.members.clear();
-                    for (ProjectConfig.Member x : list) {
-                        cfg.putMember(x);
-                    }
+                    cfg.members(list);
                     ps.saveConfig("Thành viên & quyền: " + list.size() + " người");
                     ui.flash("Đã lưu " + list.size() + " người");
                 }))));

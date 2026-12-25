@@ -34,6 +34,8 @@ final class ReviewDialog implements ReviewPane.Host {
     /** The rows of the project when the window last took them. */
     private ExportFiles.Read taken;
     private boolean over;
+    /** The file is there. */
+    boolean made;
 
     /**
      * @param draft may be open on the web as well: both work on the same one
@@ -178,6 +180,7 @@ final class ReviewDialog implements ReviewPane.Host {
             hold(false);
             if (r instanceof ExportFiles.Done ok) {
                 over = true;
+                made = true;
                 f.close();
                 files.made(s, ok);
             } else {

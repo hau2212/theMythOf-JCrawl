@@ -35,6 +35,7 @@ import themythofcrawl.app.Engine;
 import themythofcrawl.export.ExportDraft;
 import themythofcrawl.export.ExportEdits;
 import themythofcrawl.export.ExportOut;
+import themythofcrawl.export.ExportSet;
 import themythofcrawl.export.ExportSpec;
 import themythofcrawl.export.ExportStore;
 import themythofcrawl.model.QaItem;
@@ -58,7 +59,7 @@ import themythofcrawl.ui.theme.Theme;
 final class ExportPage {
     private static final String KEY = "tmoc.export.";
     private static final int KEPT = 30, SHOWN = 12, LINES = 3;
-    private static final String CLIENT = "Gửi khách", TEAM = "Nội bộ", HERE = "Từ từng trang", TOOL = "Cho công cụ khác";
+    private static final String CLIENT = "Gửi khách", TEAM = "Nội bộ", SETS = "Nhiều file một lần", HERE = "Từ từng trang", TOOL = "Cho công cụ khác";
 
     /**
      * @param id     kept as the last chosen one
@@ -86,6 +87,7 @@ final class ExportPage {
     final BarButton go = new BarButton("Duyệt và xuất file...").glyph((c, s) -> Icons.download(c, s)).look(BarButton.Look.SOLID, t -> t.accent);
     final ExportFiles designs;
     final ExportForm form;
+    final SetForm sets;
     /** Those of JCrawl itself; the user's own designs come behind them, see {@link #all}. */
     final List<Kind> kinds;
     final DefaultListModel<Object> model = new DefaultListModel<>();
@@ -110,6 +112,7 @@ final class ExportPage {
         designs = new ExportFiles(ui);
         kinds = kinds();
         form = new ExportForm(ui, designs, this::buttons);
+        sets = new SetForm(ui, this);
         fillKinds();
         list.setCellRenderer(new KindLine());
         list.getAccessibleContext().setAccessibleName("Loại file");
@@ -146,7 +149,7 @@ final class ExportPage {
 
             private void menu(java.awt.event.MouseEvent e) {
                 int i = e.isPopupTrigger() ? list.locationToIndex(e.getPoint()) : -1;
-                if (i >= 0 && model.get(i) instanceof Kind k && !k.design().isEmpty() && designs.here()) {
+                if (i >= 0 && model.get(i) instanceof Kind k && (!k.design().isEmpty() || k.group().equals(SETS)) && designs.here()) {
                     list.setSelectedIndex(i);
                     designMenu().show(list, e.getX(), e.getY());
                 }
@@ -166,6 +169,7 @@ final class ExportPage {
         other.setBorder(BorderFactory.createEmptyBorder());
         other.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         right.add(form.panel, "form");
+        right.add(sets.panel, "sets");
         right.add(other, "other");
         band.add(files);
         JPanel main = new JPanel(new BorderLayout());
@@ -191,7 +195,7 @@ final class ExportPage {
             ui.web.sheets.changed();
             if (panel.isShowing()) {
                 form.read(false);
-                if (picked() != null && picked().id().equals("total")) {
+                if (picked() != null && (picked().id().equals("total") || picked().group().equals(SETS))) {
                     show();
                 }
             }
@@ -221,7 +225,10 @@ final class ExportPage {
     /** Every kind in its place: the user's own designs stand behind those of the same reader. */
     List<Kind> all() {
         List<Kind> l = new ArrayList<>();
-        for (String g : List.of(CLIENT, TEAM, HERE, TOOL)) {
+        for (String g : List.of(CLIENT, TEAM, SETS, HERE, TOOL)) {
+            if (g.equals(SETS)) {
+                (designs.sets().isEmpty() ? ExportSet.usual() : designs.sets()).forEach(s -> l.add(several(s)));
+            }
             kinds.stream().filter(k -> k.group().equals(g)).forEach(l::add);
             for (ExportStore.Kept k : designs.kept()) {
                 ExportSpec s = k.spec();
@@ -231,6 +238,25 @@ final class ExportPage {
             }
         }
         return l;
+    }
+
+    private Kind several(ExportSet s) {
+        long n = s.designs().stream().filter(d -> ExportStore.usual(d, ExportFiles.config(ui)) != null || designs.get(d) != null).count();
+        return new Kind("set:" + s.id(), "", SETS, s.name(), (n == 0 ? "Chưa chọn file nào" : n + " file") + (s.lang().isEmpty() ? "" : s.lang().equals("en") ? ", English" : ", tiếng Việt"),
+                "Bấm một lần ra mọi file bạn chọn, vào cùng một thư mục.", List.of("Số liệu của các file lấy cùng một lúc nên khớp nhau", "File gửi khách vẫn mở cửa sổ duyệt trước khi ra file"),
+                () -> "", () -> ui.project.ready() ? "" : "Workspace này chưa nằm trên đĩa.", "Xuất...", this::several, null, null);
+    }
+
+    /** The set that is picked, null = something else. */
+    private ExportSet set() {
+        Kind k = picked();
+        return k == null || !k.group().equals(SETS) ? null : designs.set(k.id().substring(4));
+    }
+
+    private void several() {
+        if (set() != null) {
+            sets.run();
+        }
     }
 
     private Kind own(ExportSpec s) {
@@ -250,7 +276,7 @@ final class ExportPage {
         }
         boolean same = l.size() == model.size();
         for (int i = 0; same && i < l.size(); i++) {
-            same = l.get(i) instanceof Kind k ? model.get(i) instanceof Kind m && k.id().equals(m.id()) && k.name().equals(m.name()) : l.get(i).equals(model.get(i));
+            same = l.get(i) instanceof Kind k ? model.get(i) instanceof Kind m && k.id().equals(m.id()) && k.name().equals(m.name()) && k.brief().equals(m.brief()) : l.get(i).equals(model.get(i));
         }
         if (same) {
             return;
@@ -396,7 +422,11 @@ final class ExportPage {
         }
         String no = k.no().get(), now = k.now().get(), all = k.id() + "|" + no + "|" + now + "|" + Theme.current().dark;
         boolean mine = !k.design().isEmpty() && no.isEmpty() && designs.here();
-        cards.show(right, mine ? "form" : "other");
+        ExportSet set = designs.here() ? set() : null;
+        cards.show(right, mine ? "form" : set != null ? "sets" : "other");
+        if (set != null) {
+            sets.open(set);
+        }
         if (mine) {
             about(k);
             form.open(k.design());
@@ -479,20 +509,40 @@ final class ExportPage {
         return l.isEmpty() ? ExportForm.NOBODY : l;
     }
 
+    /** How many questions and notes there are. */
+    int asks() {
+        return number(q -> true);
+    }
+
     /** What went out before is known now, or a question was written. */
-    void asks() {
+    void asked() {
         if (panel.isShowing()) {
             show();
         }
     }
 
     /** What the buttons of the page can do for the file that is picked. */
-    private void buttons() {
+    void buttons() {
         Kind k = picked();
         if (k == null || form == null || ui.shell == null) {
             return;
         }
         boolean mine = !k.design().isEmpty() && designs.here();
+        if (designs.here() && set() != null) {
+            for (Component c : new Component[] {also, web, quick}) {
+                ui.shell.tool(c, false);
+            }
+            ui.shell.tool(design, true);
+            ui.shell.tool(go, true);
+            design.setText("Bộ này");
+            design.setEnabled(!writing);
+            go.setText(sets.button());
+            go.setEnabled(review == null && !writing && !sets.can().isEmpty());
+            go.setToolTipText(sets.can().isEmpty() ? "Chưa có file nào xuất được" : null);
+            return;
+        }
+        design.setText("Mẫu");
+        go.setText("Duyệt và xuất file...");
         ExportStore.Kept d = mine ? designs.get(k.design()) : null;
         boolean busy = review != null || writing, client = d == null || d.spec().client();
         ui.shell.tool(also, mine && k.other() != null);
@@ -516,6 +566,9 @@ final class ExportPage {
 
     private javax.swing.JPopupMenu designMenu() {
         ClusterMenu m = ClusterMenu.popup();
+        if (designs.here() && set() != null) {
+            return setMenu(m, set());
+        }
         if (picked() == null || picked().design().isEmpty() || !designs.here()) {
             m.off("Workspace này chưa nằm trên đĩa", Icons::info, "");
             return m.menu();
@@ -534,8 +587,43 @@ final class ExportPage {
         return m.menu();
     }
 
+    private javax.swing.JPopupMenu setMenu(ClusterMenu m, ExportSet s) {
+        m.cluster(Theme.Cluster.ARRANGE);
+        m.item("Lưu thành bộ mới...", Icons::save, () -> {
+            String n = form.name("Tên bộ mới:", s.name() + " của tôi");
+            if (n != null && !n.isBlank()) {
+                ExportSet now = s.copy(designs.freeSet(n.strip(), ""));
+                designs.keep(now);
+                pick("set:" + now.id());
+            }
+        });
+        if (s.own()) {
+            m.item("Đổi tên bộ này...", Icons::edit, () -> {
+                String n = form.name("Tên mới của bộ này:", s.name());
+                if (n != null && !n.isBlank() && !n.strip().equals(s.name())) {
+                    designs.keep(s.named(designs.freeSet(n.strip(), s.id())));
+                }
+            });
+            m.cluster(Theme.Cluster.DANGER);
+            m.item("Xóa bộ này...", Icons::trash, () -> {
+                if (form.ask("Xóa bộ " + s.name() + "?", "Các mẫu và các file đã xuất còn nguyên.", "Xóa", "Hủy") == 0) {
+                    pick("set:" + ExportSet.INSIDE);
+                    designs.remove(s);
+                }
+            });
+        } else if (!s.equals(ExportSet.usual(s.id()))) {
+            m.cluster(Theme.Cluster.REPLACE);
+            m.item("Về như có sẵn", Icons::undo, () -> designs.keep(ExportSet.usual(s.id())));
+        }
+        return m.menu();
+    }
+
     /** The file is looked through before there is one. */
     void review() {
+        if (designs.here() && set() != null) {
+            several();
+            return;
+        }
         Kind k = picked();
         if (k == null || k.design().isEmpty() || !designs.here()) {
             return;
@@ -549,6 +637,16 @@ final class ExportPage {
      * @param whose the accounts they are of, which the file has then in any case
      */
     private void review(String design, List<String> only, List<String> whose) {
+        review(design, only, whose, form.kept(design), "", made -> { });
+    }
+
+    /** One file of several. {@code as}: the language of all of them, "" = its own; {@code then} hears whether there is a file now. */
+    void review(String design, String as, java.nio.file.Path dir, java.util.function.Consumer<Boolean> then) {
+        List<String> l = about(design);
+        review(design, l == null ? List.of() : l, List.of(), new ExportFiles.Target("", dir, false), as, then);
+    }
+
+    private void review(String design, List<String> only, List<String> whose, ExportFiles.Target to, String as, java.util.function.Consumer<Boolean> then) {
         if (review != null) {
             review.f.dialog.toFront();
             return;
@@ -562,12 +660,21 @@ final class ExportPage {
         if (!sp.letters().isEmpty() && !sp.letters().containsAll(whose)) {
             sp = sp.letters(java.util.stream.Stream.concat(sp.letters().stream(), whose.stream()).distinct().toList());
         }
-        ExportDraft.State now = new ExportDraft.State(sp, s.edits());
-        review = new ReviewDialog(ui, designs, ui.web.sheets.join(now, only), only, form.kept(design), () -> {
+        String own = sp.lang();
+        ExportDraft.State now = new ExportDraft.State(as.isEmpty() ? sp : sp.lang(as), s.edits());
+        review = new ReviewDialog(ui, designs, ui.web.sheets.join(now, only), only, to, () -> {
+            boolean made = review.made;
             review = null;
             said = "";
             ui.listPage.exported();
             show();
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                ExportDraft.State after = designs.state(design);
+                if (!as.isEmpty() && !as.equals(own) && after.spec().lang().equals(as)) {
+                    designs.keep(new ExportDraft.State(after.spec().lang(own), after.edits()), false);      // the language of the set is not the one of the design
+                }
+                then.accept(made);
+            });
         });
         buttons();
         review.show();
@@ -682,6 +789,7 @@ final class ExportPage {
         lately = List.of();
         files();
         form.forget();
+        sets.leave();
         stale = true;
         designs.read(() -> refreshIfVisible());
         said = "";
@@ -863,6 +971,19 @@ final class ExportPage {
         });
     }
 
+    /** V_16.20: several files are there. */
+    void done(Path dir, int n) {
+        engine.log("Đã xuất " + n + " file vào " + dir, null);
+        ui.toastPane.showUndoToast("Đã xuất " + n + " file vào " + dir.getFileName(), "Mở thư mục", () -> Ui.open(ui, dir));
+        reload();
+    }
+
+    /** Files are being written: nothing else is begun meanwhile. */
+    void writing(boolean on) {
+        writing = on;
+        buttons();
+    }
+
     /** After a file was written: the file can be opened from the message. */
     void done(File f, String what) {
         engine.log("Đã xuất " + f.getAbsolutePath(), null);
@@ -871,8 +992,8 @@ final class ExportPage {
     }
 
     // ------------------------------------------------------------------ the list at the left
-    private static Theme.Token edge(Theme t, String group) {
-        return group.equals(CLIENT) ? t.accent : group.equals(TEAM) ? t.teal : group.equals(HERE) ? t.slate : t.indigo;
+    static Theme.Token edge(Theme t, String group) {
+        return group.equals(CLIENT) ? t.accent : group.equals(TEAM) ? t.teal : group.equals(SETS) ? t.emerald : group.equals(HERE) ? t.slate : t.indigo;
     }
 
     /** A heading, or a name with what it is about below; the colour at the edge says who reads it. */

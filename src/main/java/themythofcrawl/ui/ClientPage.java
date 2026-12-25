@@ -449,7 +449,7 @@ final class ClientPage {
         filling = false;
         show(at < 0 ? null : items.get(at));
         if (ui.exportPage != null) {
-            ui.exportPage.asks();
+            ui.exportPage.asked();
         }
     }
 

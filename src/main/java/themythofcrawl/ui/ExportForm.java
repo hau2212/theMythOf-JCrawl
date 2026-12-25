@@ -152,7 +152,7 @@ final class ExportForm implements ExportFiles.Asks {
         });
     }
 
-    private static JPanel row(String title, Component c) {
+    static JPanel row(String title, Component c) {
         JPanel p = new JPanel(new BorderLayout());
         p.setOpaque(false);
         JLabel l = new JLabel(title);
@@ -217,7 +217,7 @@ final class ExportForm implements ExportFiles.Asks {
     }
 
     // ------------------------------------------------------------------ where it goes
-    private String key(String id) {
+    String key(String id) {
         return TO + Integer.toHexString(ui.project.store().dir().toAbsolutePath().normalize().toString().hashCode()) + "." + id;
     }
 

@@ -44,6 +44,59 @@ final class ExportShots {
         }
     }
 
+    /** V_16.20: several files at once, and the kinds that are made of what is open here; with a round and a standard file. */
+    private static void more(JFrame[] f, Path out, List<String> what) throws Exception {
+        try (ServerWorld x = V1620ExportSameTest.world(Files.createTempDirectory("tmoc-xf"))) {
+            MainPanel ui = x.t.ui;
+            FakeTracking.edt(() -> {
+                f[0] = new JFrame();
+                f[0].add(ui.root());
+                f[0].setSize(1440, 860);
+                f[0].setVisible(true);
+            });
+            if (what.contains("sets")) {
+                for (String k : List.of("set:bo-tung-file", "set:bo-gui-khach", "all", "access", "compare")) {
+                    x.act(() -> ui.exportPage.open(k));
+                    Thread.sleep(700);
+                    x.idle();
+                    ListShots.shot(f[0], out, "nhieu_" + k.replace(':', '_'));
+                }
+                FakeTracking.edt(() -> {
+                    ui.exportPage.open("set:bo-tung-file");
+                    f[0].setSize(1000, 700);
+                });
+                x.act(() -> ui.exportPage.go.doClick(0));
+                Thread.sleep(500);
+                x.idle();
+                ListShots.shot(f[0], out, "nhieu_hep");
+                FakeTracking.edt(() -> {
+                    ui.selectTab(ui.comparePage.panel);
+                    f[0].setSize(1366, 768);
+                });
+                Thread.sleep(500);
+                ListShots.shot(f[0], out, "doi_chieu");
+            }
+            if (what.contains("all")) {
+                for (String k : List.of("all", "round", "access")) {
+                    x.act(() -> ui.exportPage.openReview(k));
+                    Thread.sleep(1200);
+                    x.idle();
+                    ReviewDialog r = ui.exportPage.review;
+                    Thread.sleep(400);
+                    UiPreview.shotWindow(r.f.dialog, out.resolve("duyet_" + k + ".png").toFile());
+                    if (k.equals("all")) {
+                        FakeTracking.edt(() -> r.desk.show(r.desk.tabs().get(0)));
+                        Thread.sleep(900);
+                        UiPreview.shotWindow(r.f.dialog, out.resolve("duyet_muc_luc.png").toFile());
+                    }
+                    FakeTracking.edt(r::leaveNow);
+                    x.idle();
+                }
+            }
+            FakeTracking.edt(f[0]::dispose);
+        }
+    }
+
     private static void run(String[] args) throws Exception {
         Path out = Path.of(args[0]);
         Files.createDirectories(out);
@@ -51,6 +104,10 @@ final class ExportShots {
         Theme.onThemeChanged();
         List<String> what = List.of(System.getProperty("what", "page,ask,report").split(","));
         JFrame[] f = new JFrame[1];
+        if (what.contains("sets") || what.contains("all")) {
+            more(f, out, what);
+            return;
+        }
         try (ExportDeskWorld x = new ExportDeskWorld(Files.createTempDirectory("tmoc-xf"))) {
             MainPanel ui = x.ui;
             ListShots.frame(f, x.w, 1440, 860);

@@ -856,7 +856,7 @@ public final class ProjectData {
         // V_11.6: people who renamed themselves show under their current name everywhere (cells, stats, filters)
         cfg.applyRenameRecords(recs);
         String who = cfg.canonical(Text.nz(me));
-        if (!cfg.renames.isEmpty()) {
+        if (cfg.renamed()) {
             Map<String, SyncRecord> mapped = new LinkedHashMap<>();
             for (Map.Entry<String, SyncRecord> e : recs.entrySet()) {
                 SyncRecord r = e.getValue();
@@ -870,10 +870,7 @@ public final class ProjectData {
         // accounts: configured + local + seen in records (registered in the project settings)
         for (LocalAccount l : locals) {
             ProjectConfig.Account a = cfg.ensureAccount(l.letter(), l.name());
-            if (a.owner().isEmpty() && !who.isEmpty()) {
-                cfg.accounts.set(cfg.accounts.indexOf(a), new ProjectConfig.Account(a.letter(), a.name(), who, a.aliases(), a.mergedInto(),
-                        a.fps(), a.createdBy().isEmpty() ? who : a.createdBy(), a.createdAt(), a.mergedBy()));
-            }
+            cfg.own(a, who);
         }
         for (SyncRecord r : recs.values()) {
             if (SyncRecord.CELL.equals(r.type()) && !r.account().isEmpty()) {

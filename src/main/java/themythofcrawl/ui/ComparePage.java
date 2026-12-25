@@ -70,6 +70,7 @@ final class ComparePage {
     final CompareCards cards = new CompareCards(this::group);
     final CompareTable table = new CompareTable(this::bottom, this::picked);
     final CompareSide side;
+    final BarButton export = new BarButton("Xuất Excel...").glyph(Icons::excel);
     final OneRow bottom = new OneRow(Theme.BAR_PAGE);
     final BarButton main = new BarButton("").look(BarButton.Look.SOLID, t -> t.accent);
     final BarButton branch = new BarButton("Đưa vào nhánh...").glyph(Icons::branch);
@@ -201,13 +202,16 @@ final class ComparePage {
         server.addActionListener(Ui.safe(e -> TrackingDialog.open(ui, ui.tracking)));
         listed.setToolTipText("Chỉ hiện API có trong danh sách của file Excel đang dùng");
         listed.addActionListener(Ui.safe(e -> onlyListed()));
+        export.setToolTipText("Mọi nhóm của bảng này ra file Excel. Chọn cột, bỏ dòng trước khi ra file");
+        export.addActionListener(Ui.safe(e -> ui.exportPage.export(themythofcrawl.export.ExportSpec.COMPARE)));
+        export.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
         search.setToolTipText("Tìm trong nhóm đang xem (Ctrl+F)");
         search.setPreferredSize(new Dimension(Theme.current().scaled(280), Theme.current().scaled(Theme.CONTROL)));
         for (JLabel l : new JLabel[] {hereWords, serverWords}) {
             l.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_4, 0, 0));    // three places, not one sentence
         }
-        source.left(historyWords, hosts, fresh, historySays, hereWords, hereSays, serverWords, server, serverSays).right(listed, search);
-        source.squeeze("listed", listed).fold("server time", serverSays).fold("history time", historySays).fold("here", hereWords, hereSays);
+        source.left(historyWords, hosts, fresh, historySays, hereWords, hereSays, serverWords, server, serverSays).right(listed, export, search);
+        source.squeeze("listed", listed).squeeze("export", export).fold("server time", serverSays).fold("history time", historySays).fold("here", hereWords, hereSays);
 
         main.addActionListener(Ui.safe(e -> mainAction(table.ticked())));
         branch.setToolTipText("Chọn một nhánh cho mọi API đang chọn");

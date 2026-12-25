@@ -489,11 +489,10 @@ final class WebSheet {
 
     private static List<Object> modes(ExportSpec sp) {
         List<Object> l = new ArrayList<>();
-        for (ProjectWorkbook.Pictures p : List.of(ProjectWorkbook.Pictures.OWN_SHEET, ProjectWorkbook.Pictures.IN_ROW, ProjectWorkbook.Pictures.NONE)) {
-            l.add(List.of(p.name(), ReviewPane.says(p)));
-        }
-        if (sp.pictures() == ProjectWorkbook.Pictures.LINK) {          // only a file of the team can be so
-            l.add(List.of(sp.pictures().name(), ReviewPane.says(sp.pictures())));
+        for (ProjectWorkbook.Pictures p : List.of(ProjectWorkbook.Pictures.OWN_SHEET, ProjectWorkbook.Pictures.IN_ROW, ProjectWorkbook.Pictures.LINK, ProjectWorkbook.Pictures.NONE)) {
+            if (p != ProjectWorkbook.Pictures.LINK || !sp.client()) {
+                l.add(List.of(p.name(), ReviewPane.says(p)));
+            }
         }
         return l;
     }

@@ -13,6 +13,7 @@ import themythofcrawl.export.ExportEdits;
 import themythofcrawl.export.ExportOut;
 import themythofcrawl.export.ExportRunner;
 import themythofcrawl.export.ExportSpec;
+import themythofcrawl.export.ExportSet;
 import themythofcrawl.export.ExportStore;
 import themythofcrawl.export.ExportStore.Kept;
 import themythofcrawl.export.Given;
@@ -50,13 +51,22 @@ final class ExportFiles {
         String name(String question, String now);
     }
 
-    private record Write(ExportStore to, ProjectConfig cfg, String id, ExportDraft.State state, boolean used) {
+    /** @param set null = it is about a design, or a set that goes: then the id begins with "set " */
+    private record Write(ExportStore to, ProjectConfig cfg, String id, ExportDraft.State state, boolean used, ExportSet set) {
+        Write(ExportStore to, ProjectConfig cfg, String id, ExportDraft.State state, boolean used) {
+            this(to, cfg, id, state, used, null);
+        }
+    }
+
+    /** What was read of the project: its designs, its sets of files. */
+    private record All(List<Kept> kept, List<ExportSet> sets) {
     }
 
     private final MainPanel ui;
     private ExportStore store;
     private ProjectStore project;
     private List<Kept> kept = List.of();
+    private List<ExportSet> sets = List.of();
     private final Map<String, Write> waiting = new LinkedHashMap<>();
     private final List<Runnable> listeners = new ArrayList<>();
     private boolean writing;
@@ -99,6 +109,7 @@ final class ExportFiles {
             project = now;
             store = now == null ? null : new ExportStore(now.dir());
             kept = List.of();
+            sets = List.of();
             tell();
         }
         if (now == null) {
@@ -111,9 +122,8 @@ final class ExportFiles {
             if (from != store) {
                 return;
             }
-            if (waiting.isEmpty() && !writing && !l.equals(kept)) {                  // else what is on its way is newer
-                kept = l;
-                tell();
+            if (waiting.isEmpty() && !writing) {                                   // else what is on its way is newer
+                take(l);
             }
             String no = from.broken();
             if (!no.isEmpty() && !no.equals(told)) {
@@ -124,17 +134,16 @@ final class ExportFiles {
         });
     }
 
-    /** The settings of the project can change while they are read. */
-    private static List<Kept> all(ExportStore s, ProjectConfig cfg) {
-        for (int i = 0;; i++) {
-            try {
-                return s.all(cfg);
-            } catch (java.util.ConcurrentModificationException e) {
-                if (i == 5) {
-                    throw e;
-                }
-            }
+    private void take(All l) {
+        if (!l.equals(new All(kept, sets))) {
+            kept = l.kept;
+            sets = l.sets;
+            tell();
         }
+    }
+
+    private static All all(ExportStore s, ProjectConfig cfg) {
+        return new All(s.all(cfg), s.sets());
     }
 
     /**
@@ -169,6 +178,55 @@ final class ExportFiles {
             kept = kept.stream().filter(k -> !k.spec().id().equals(id)).toList();
             put(new Write(store, project.config(), id, null, false));
             tell();
+        }
+    }
+
+    // ------------------------------------------------------------------ V_16.20: several files at once
+    /** As they were read last, empty = no project, or not yet. */
+    List<ExportSet> sets() {
+        return sets;
+    }
+
+    ExportSet set(String id) {
+        return sets.stream().filter(s -> s.id().equals(id)).findFirst().orElse(null);
+    }
+
+    void keep(ExportSet s) {
+        if (store == null) {
+            return;
+        }
+        List<ExportSet> l = new ArrayList<>(sets);
+        int i = 0;
+        while (i < l.size() && !l.get(i).id().equals(s.id())) {
+            i++;
+        }
+        if (i < l.size()) {
+            l.set(i, s);
+        } else {
+            l.add(s);
+        }
+        sets = List.copyOf(l);
+        put(new Write(store, project.config(), "set " + s.id(), null, false, s));
+        tell();
+    }
+
+    void remove(ExportSet s) {
+        if (here() && s.own()) {
+            sets = sets.stream().filter(x -> !x.id().equals(s.id())).toList();
+            put(new Write(store, project.config(), "set " + s.id(), null, false, null));
+            tell();
+        }
+    }
+
+    /** That name, with a number behind it while another set has it. */
+    String freeSet(String n, String of) {
+        String s = n;
+        for (int i = 2;; i++) {
+            String now = s;
+            if (sets.stream().noneMatch(x -> !x.id().equals(of) && x.name().equalsIgnoreCase(now))) {
+                return s;
+            }
+            s = n + " " + i;
         }
     }
 
@@ -331,7 +389,11 @@ final class ExportFiles {
         writing = true;
         ui.background("export-keep", () -> {
             try {
-                if (w.state == null) {
+                if (w.set != null) {
+                    w.to.put(w.set);
+                } else if (w.id.startsWith("set ")) {
+                    w.to.removeSet(w.id.substring(4));
+                } else if (w.state == null) {
                     w.to.remove(w.id);
                 } else {
                     w.to.put(w.state.spec(), w.state.edits(), w.used, w.cfg);
@@ -345,12 +407,7 @@ final class ExportFiles {
             if (!((String) r[1]).isEmpty()) {
                 ui.flash("Không lưu được mẫu xuất file: " + r[1]);
             } else if (w.to == store && waiting.isEmpty()) {
-                @SuppressWarnings("unchecked")
-                List<Kept> l = (List<Kept>) r[0];
-                if (!l.equals(kept)) {
-                    kept = l;
-                    tell();
-                }
+                take((All) r[0]);
             }
             write();
         });
