@@ -161,7 +161,7 @@ public final class MainPanel {
     /** V_11.4: project of the open workspace (list x accounts, team sync, reports). */
     final ProjectService project;
     final PlacesPage places;
-    final AccessMatrixTab matrix;
+    final MatrixPage matrix;
     final BugsPage bugs;
     final TrackingService tracking;
     /** V_14.10 "Tự đẩy lên server". */
@@ -280,7 +280,7 @@ public final class MainPanel {
         log = new LogTab(this);
         treeTab = new TreeTab(this);
         places = new PlacesPage(this);
-        matrix = new AccessMatrixTab(this);
+        matrix = new MatrixPage(this);
         bugs = new BugsPage(this);
         tracking = new TrackingService(this);
         autoPush = new AutoPushService(this);
@@ -344,6 +344,7 @@ public final class MainPanel {
         shell.badge(Shell.Area.INBOX, inbox::total);
         shell.tools(comparePage.panel, comparePage.readNew, comparePage.undo);
         shell.tools(server.panel, server.tools());
+        shell.tools(matrix.panel, matrix.tools());
         shell.tools(bugs.panel, bugs.tools());
         shell.tools(places.panel, places.tools());
         shell.tools(overviewPage.panel, overviewPage.tools());
@@ -1284,7 +1285,7 @@ public final class MainPanel {
         log.refreshIfVisible();
         matrix.refreshIfVisible();
         bugs.refreshIfVisible();
-        if (api.table.isShowing() || api.callTabs.isShowing() || treeTab.callTabs.isShowing()) {
+        if (api.table.isShowing() || treeTab.callTabs.isShowing()) {
             burpHistory.poke();             // reads only what is new, and not more often than every few seconds
         }
         shellTick(force);
@@ -1360,11 +1361,9 @@ public final class MainPanel {
         }
         BranchTree t = source instanceof BranchTree bt ? bt : api.tree;
         String b = t.selectedBranch();
-        if (b == null) {
-            Branch br = api.selectedBranchRow();
-            if (br != null) {
-                return br.name();
-            }
+        if (b == null && t == api.tree) {
+            List<String> of = api.selectedGroups().stream().map(ApiGroup::branch).distinct().limit(2).toList();
+            return of.size() == 1 ? of.get(0) : null;
         }
         return b;
     }
@@ -1474,8 +1473,7 @@ public final class MainPanel {
 
     /** Burp's history was read again. */
     private void historyRead() {
-        api.groupModel.timesChanged();
-        api.callTabs.changed();
+        api.timesChanged();
         treeTab.callTabs.changed();
         compare.changed();
     }
@@ -2149,7 +2147,7 @@ public final class MainPanel {
             case VERDICT -> {
                 pushNav(g);
                 selectTab(api.panel);
-                api.showGroup(g);
+                api.select(g, null);
             }
             default -> { }
         }

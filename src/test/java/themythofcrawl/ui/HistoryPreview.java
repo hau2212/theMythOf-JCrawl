@@ -84,9 +84,9 @@ final class HistoryPreview {
             f[0].setVisible(true);
             ui[0].jumpToGroup(e.groups().stream().filter(g -> g.method().equals("PUT")).findFirst().orElseThrow());
         });
-        CallTabs t = ui[0].api.callTabs;
+        ApiPane t = ui[0].api.pane;
         shot(f[0], out, "1_request_response");
-        SwingUtilities.invokeAndWait(() -> t.open(CallTabs.HISTORY));
+        SwingUtilities.invokeAndWait(() -> t.open(ApiPane.View.HISTORY));
         Thread.sleep(1500);
         shot(f[0], out, "2_dung_api_nay");
         SwingUtilities.invokeAndWait(() -> {
@@ -108,7 +108,7 @@ final class HistoryPreview {
         Thread.sleep(500);
         SwingUtilities.invokeAndWait(() -> t.history.use.doClick());
         shot(f[0], out, "6_da_thay");
-        SwingUtilities.invokeAndWait(() -> t.open(CallTabs.OLD));
+        SwingUtilities.invokeAndWait(() -> t.open(ApiPane.View.OLD));
         shot(f[0], out, "7_ban_cu");
         SwingUtilities.invokeAndWait(() -> {
             ui[0].jumpToTreeBranchOrApi(e.groups().stream().filter(g -> g.method().equals("PUT")).findFirst().orElseThrow(), null, false);

@@ -1,8 +1,10 @@
 package themythofcrawl.core;
 
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -10,9 +12,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.function.ToDoubleFunction;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.model.ApiGroup;
+import themythofcrawl.model.Blob;
 import themythofcrawl.model.ResultState;
 import themythofcrawl.model.Role;
 import themythofcrawl.model.RoleResult;
@@ -133,16 +138,48 @@ public final class AccessMatrix {
         return crawledRoles;
     }
 
+    /**
+     * V_16.21: what the bodies that were compared before said. The matrix is worked out again whenever an answer comes in; only the
+     * answers that are other ones now are read again. Any thread.
+     */
+    public static final class Memory {
+        private record Known(WeakReference<Blob> crawl, WeakReference<Blob> own, double same) {
+        }
+
+        private final Map<RoleResult, Known> of = Collections.synchronizedMap(new WeakHashMap<>());
+
+        private double same(Blob crawl, Blob own, RoleResult r) {
+            Known k = of.get(r);
+            if (k != null && own != null && crawl != null && k.own.get() == own && k.crawl.get() == crawl) {
+                return k.same;
+            }
+            double d = similarity(Blob.bytesOf(crawl), Blob.bytesOf(own));
+            of.put(r, new Known(new WeakReference<>(crawl), new WeakReference<>(own), d));
+            return d;
+        }
+    }
+
+    /** The answer the others are compared with: the crawl account's latest 2xx, else the one it was captured with. */
+    public static Blob baseline(ApiGroup g) {
+        RoleResult r = g.origResult();
+        Integer st = r.status();
+        return r.responseBlob() != null && st != null && st >= 200 && st < 300 ? r.responseBlob() : g.origResponse();
+    }
+
     public static AccessMatrix build(Engine engine, Collection<ApiGroup> groups) {
-        return build(engine, groups, true);
+        return build(engine, groups, new Memory());
+    }
+
+    public static AccessMatrix build(Engine engine, Collection<ApiGroup> groups, Memory memory) {
+        return build(engine, groups, true, memory);
     }
 
     /** V_16.20: only to be read: the colours of the tree stay as they are. Not for the EDT with many APIs. */
     public static AccessMatrix look(Engine engine, Collection<ApiGroup> groups) {
-        return build(engine, groups, false);
+        return build(engine, groups, false, new Memory());
     }
 
-    private static AccessMatrix build(Engine engine, Collection<ApiGroup> groups, boolean mark) {
+    private static AccessMatrix build(Engine engine, Collection<ApiGroup> groups, boolean mark, Memory memory) {
         List<String> roleNames = new ArrayList<>();
         for (Role r : engine.roles().all()) {
             if (r.enabled()) {
@@ -154,7 +191,8 @@ public final class AccessMatrix {
         List<Row> rows = new ArrayList<>();
         List<Finding> findings = new ArrayList<>();
         for (ApiGroup g : groups) {
-            byte[] origResp = engine.baselineOf(g);
+            Blob crawl = baseline(g);
+            ToDoubleFunction<RoleResult> same = r -> memory.same(crawl, r.responseBlob() != null || !r.original() ? r.responseBlob() : g.origResponse(), r);
             Map<String, Cell> cells = new LinkedHashMap<>();
             ExpectedAccess.Rule rule = expected.match(g.branch());
             for (RoleResult r : g.results()) {
@@ -162,7 +200,7 @@ public final class AccessMatrix {
                 if (!roleNames.contains(role)) {
                     roleNames.add(role);
                 }
-                Cell c = evaluate(engine, g, r, role, origResp, crawled, rule);
+                Cell c = evaluate(engine, g, r, role, same, crawled, rule);
                 cells.put(role, c);
                 if (mark) {
                     r.setAccessBadge(badgeOf(c.verdict(), c.status(), c.similarity()));
@@ -180,7 +218,8 @@ public final class AccessMatrix {
         return new AccessMatrix(List.copyOf(roleNames), rows, findings, crawled);
     }
 
-    static Cell evaluate(Engine engine, ApiGroup g, RoleResult r, String role, byte[] origResp, Set<String> crawled,
+    /** {@code same}: how much the answer of a role is like the one of the crawl account. */
+    static Cell evaluate(Engine engine, ApiGroup g, RoleResult r, String role, ToDoubleFunction<RoleResult> same, Set<String> crawled,
                          ExpectedAccess.Rule rule) {
         Integer st = r.status();
         if (ResultState.ERROR.equals(r.state()) || (st != null && st >= 500)) {
@@ -194,15 +233,15 @@ public final class AccessMatrix {
             return new Cell(role, Verdict.STALE_ID, st, -1);
         }
         boolean seen = g.seenBy(role);
-        double sim = ok ? similarity(origResp, engine.responseOf(g, r)) : -1;
-        boolean same = sim >= SAME_CONTENT;
+        double sim = ok ? same.applyAsDouble(r) : -1;
+        boolean alike = sim >= SAME_CONTENT;
         Verdict v;
         if (rule != null) {
             boolean allowed = rule.allows(role);
             if (allowed) {
                 v = ok ? Verdict.SEEN_OK : Verdict.SEEN_DENIED;
             } else if (ok) {
-                v = same ? Verdict.VIOLATION : Verdict.DIFF;
+                v = alike ? Verdict.VIOLATION : Verdict.DIFF;
             } else {
                 v = Verdict.DENIED_OK;
             }
@@ -212,7 +251,7 @@ public final class AccessMatrix {
             } else if (!crawled.contains(role)) {
                 v = Verdict.UNKNOWN_OK;
             } else {
-                v = same ? Verdict.BAC : Verdict.DIFF;
+                v = alike ? Verdict.BAC : Verdict.DIFF;
             }
         } else {
             v = seen ? Verdict.SEEN_DENIED : Verdict.DENIED_OK;
@@ -273,7 +312,8 @@ public final class AccessMatrix {
 
     /** Re-evaluate every role row of one API (right after a send) so the Cây / API colours show the verdict. */
     public static void refreshBadges(Engine engine, ApiGroup g, RoleResult changed) {
-        byte[] origResp = engine.baselineOf(g);
+        byte[] crawl = Blob.bytesOf(baseline(g));
+        ToDoubleFunction<RoleResult> same = r -> similarity(crawl, engine.responseOf(g, r));
         Set<String> crawled = engine.crawledRoles();
         ExpectedAccess.Rule rule = engine.expectedAccess().match(g.branch());
         boolean all = changed == null || changed.original();
@@ -288,7 +328,7 @@ public final class AccessMatrix {
             if (!recheck) {
                 continue;
             }
-            Cell c = evaluate(engine, g, r, r.roleKey(), origResp, crawled, rule);
+            Cell c = evaluate(engine, g, r, r.roleKey(), same, crawled, rule);
             r.setAccessBadge(badgeOf(c.verdict(), c.status(), c.similarity()));
         }
     }

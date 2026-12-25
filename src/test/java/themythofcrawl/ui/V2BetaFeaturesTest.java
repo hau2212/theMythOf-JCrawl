@@ -143,7 +143,7 @@ class V2BetaFeaturesTest {
                 assertEquals(2, tm.getRowCount(), "Recursive Focus Mode must include child branch APIs");
 
                 // BranchTree Focus Mode toggling
-                BranchTree tree = ui.api.tree;
+                BranchTree tree = ui.treeTab.tree;
                 tree.setFocus("Toppage > Orders", false);
                 assertEquals("Toppage > Orders", tree.focusPath());
                 assertFalse(tree.focusRecursive());

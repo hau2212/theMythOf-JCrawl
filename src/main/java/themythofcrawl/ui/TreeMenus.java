@@ -98,22 +98,14 @@ final class TreeMenus {
 
         m.cluster(Theme.Cluster.VIEW);
         boolean only = tree.focusPath() != null && (!folder || Hierarchy.same(tree.focusPath(), path));
-        if (only) {
-            m.item("Hiện lại mọi nhánh", Icons::focus, () -> {
-                if (tree == ui.api.tree) {
-                    ui.api.clearFocusBranch();
-                } else {
-                    ui.treeTab.clearFocusBranch();
-                }
-            });
+        if (tree == ui.api.tree) {                                   // a click on a branch there is the filter already
+            if (!ui.api.branches().isEmpty()) {
+                m.item("Xem lại mọi nhánh", Icons::focus, ui.api::showAll);
+            }
+        } else if (only) {
+            m.item("Hiện lại mọi nhánh", Icons::focus, ui.treeTab::clearFocusBranch);
         } else if (folder) {
-            m.item("Chỉ hiện nhánh này", Icons::focus, () -> {
-                if (tree == ui.api.tree) {
-                    ui.api.setFocusBranch(path, true);
-                } else {
-                    ui.treeTab.setFocusBranch(path, true);
-                }
-            });
+            m.item("Chỉ hiện nhánh này", Icons::focus, () -> ui.treeTab.setFocusBranch(path, true));
         }
         if (folder) {
             boolean now = Hierarchy.same(engine.activeBranch().name(), path);

@@ -13,8 +13,8 @@ SCREEN = {
  'S17': 'Chuột phải trong Burp', 'S18': 'Bản web WCrawl (beta)', 'K': 'Linh kiện dùng chung, không phải màn'}
 FILES = {
  'S1': 'Shell MainPanel Commands SpotlightDialog kit/Breadcrumb Help', 'S2': 'TreeTab BranchTree TreeRenderer TreeColumns TreeMenus Node BranchColorPainter',
- 'S3': 'HistoryTab HistoryReportView', 'S4': 'ApiTab GroupTableModel BranchTableModel ResultTableModel RoleStripRenderer DupPopup LineageDialog',
- 'S5': 'AccessMatrixTab', 'S6': 'RolesTab RoleScopeDialog', 'S7': 'Inbox AutoPushQueue', 'S8': 'AuditTab AuditRenderer AuditRows', 'S9': 'BugsTab',
+ 'S3': 'TimePage HistoryReportView', 'S4': 'ApiTab ApiTabMenus ApiPane ApiCells ApiChips ApiPathLine GroupTableModel RoleStrip DupPopup LineageDialog',
+ 'S5': 'MatrixPage MatrixFoot ExpectedForm', 'S6': 'RolesTab RoleScopeDialog', 'S7': 'Inbox AutoPushQueue', 'S8': 'AuditTab AuditRenderer AuditRows', 'S9': 'BugsTab',
  'E1': 'ProjectOverview TeamWizard TeammateDialog TeamCollabDialog', 'E2': 'ExcelTab ProjectTab ProjectDialogs ProjectService ExcelPlaceholderDialog PathPatternDialog ExcelJump',
  'E3': 'QaTab QaDialog', 'E4': 'ClientRoundsPanel', 'E5': 'FamilyTab RoundWorkbook', 'S10': 'ServerTab ServerEditor TrackingDialog TrackingService',
  'S11': 'PushPage PushListPage LoggerExportDialog LoggerPushDialog AutoPushDialog AutoPushService', 'S12': 'SettingsTab UiPrefs UiDisplayMode',

@@ -41,7 +41,7 @@ class AuditList extends Audit {
         // menus
         for (String m : List.of("destination", "todo", "status", "project")) menu("M1_" + m, () -> { tab("Thu thập"); return call(ui.top.menus, m); }); menu("M1_thugon", () -> call(ui.top, "menu"));
         if (first != null) { edt(() -> { tab("Thu thập"); ui.showView(2); ui.api.select(first, null); });
-            for (String m : List.of("send", "gate", "repeater", "branch", "tools", "folded", "layout", "filter")) menu("M2_" + m, () -> call(ui.api.menus, m));
+            for (String m : List.of("page", "whole", "export", "layout", "columns", "filter", "detail")) menu("M2_" + m, () -> call(ui.api.menus, m));
             edt(() -> { ui.showView(0); ui.treeTab.tree.selectGroup(first); }); menu("M3_tree_api", () -> call(ui.treeTab, "menu"));
             edt(() -> { JTree t = UiPreview.find(ui.treeTab.panel, JTree.class); if (t != null) t.setSelectionRow(1); }); menu("M3_tree_nhanh", () -> call(ui.treeTab, "menu"));
             edt(() -> ui.selectTab(ui.listPage.panel)); for (int i = 0; i < 60 && ui.listPage.facts() == null; i++) Thread.sleep(50);

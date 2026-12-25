@@ -106,15 +106,21 @@ public class V1615MenuTest {
         out.put("nhiều vai trò", ApiMenus.forApis(ui, List.of(del), new ApiMenus.At(ui.root(), 0, 0, rows, null)).menu());
         out.put("Màu", TreeMenus.colours(ui, LONG).menu());
         ApiTabMenus t = ui.api.menus;
-        out.put("Gửi", t.send());
-        out.put("Chặn", t.gate());
-        out.put("Repeater", t.repeater());
-        out.put("Nhánh", t.branch());
-        out.put("Công cụ", t.tools());
-        out.put("Gập", t.folded());
+        out.put("Bảng API có chọn", t.page());
+        out.put("Bảng API cả trang", t.whole());
+        ui.api.setFocusBranch(LONG, true);
+        out.put("Bảng API một nhánh", t.whole());
+        ui.api.showAll();
+        ui.api.applyResponsiveChrome(700);
+        ui.api.setPaneVisible(ApiTab.Pane.TOOLBAR, false);
+        out.put("Bảng API hẹp", t.whole());
+        out.put("Bảng API hẹp có chọn", t.page());
+        ui.api.setPaneVisible(ApiTab.Pane.TOOLBAR, true);
+        ui.api.applyResponsiveChrome(1600);
+        out.put("Xuất", t.export());
         out.put("Bố cục", t.layout());
+        out.put("Cột", t.columns());
         out.put("Lọc", t.filter());
-        out.put("Vai trò đang xem", t.roles().menu());
         out.put("Chi tiết", t.detail().menu());
         out.put("Chặn API", ActionMenus.forApi(ui.root(), e, del, null, null).menu());
         out.put("Đang dùng tài khoản", new CrawlRoleButton(ui, true).menu().menu());
@@ -245,7 +251,7 @@ public class V1615MenuTest {
             List<String> all = words(ApiMenus.forApis(ui, List.of(del), new ApiMenus.At(ui.root(), 0, 0, List.of(r), null)).menu());
             for (String want : List.of("Gửi bằng mọi vai trò", "Gửi lại vai trò đang chọn", "Chỉ vai trò", "Chỉ tài khoản crawl", "Chỉ dòng lỗi hoặc nghi BAC",
                     "Mỗi vai trò 1 bản ghi riêng", "Gửi riêng, không qua Burp", "Sửa rồi gửi...", "Gửi với ID kế tiếp", "Đổi sang ID khác rồi gửi...",
-                    "Mở vai trò đang chọn trong Repeater", "Mở cả API trong Repeater", "Xem trong Bảng API", "Hỏi đáp...", "Các lần bắt...",
+                    "Mở vai trò đang chọn trong Repeater", "Mở trong Repeater", "Xem trong Bảng API", "Hỏi đáp...", "Các lần bắt...",
                     "Vì sao là API mới hoặc trùng", "Lịch sử vị trí", "Chuyển sang nhánh khác...", "Gom vào nhóm mới...", "Đánh dấu {id} trong đường dẫn...",
                     "Tạo lại các dòng vai trò", "Đẩy lên server bản đã lưu...", "Bật, tắt vai trò...", "Luật của API này...", "Nhãn mới...",
                     "Đánh dấu lỗi...", "Chép STT và đường dẫn", "Xóa...")) {
@@ -254,24 +260,58 @@ public class V1615MenuTest {
         });
     }
 
-    /** The lists of the row above the table hold what its old menus held, and all of it again in one list when there is no room. */
+    /** V_16.21: what the nine lists above the API table held is in "Thao tác", with and without a picked API, and what has no room comes along. */
     @Test
-    void foldedListHoldsEverythingOfTheRow(@TempDir Path dir) throws Exception {
+    void theListOfTheApiPageHoldsWhatItsNineListsHeld(@TempDir Path dir) throws Exception {
         withUi(dir, (ui, e) -> {
-            ui.api.select(e.groups().get(0), null);
             ApiTabMenus t = ui.api.menus;
-            List<String> folded = words(t.folded());
-            for (JPopupMenu m : List.of(t.send(), t.gate(), t.repeater(), t.branch(), t.tools())) {
-                for (String w : words(m)) {
-                    assertTrue(folded.contains(w), w + " is not in the folded list");
-                }
+            ui.api.showGroup(null);
+            List<String> whole = words(t.page());
+            assertEquals(whole, words(t.whole()));
+            for (String want : List.of("Gửi các request chưa gửi", "Gửi mọi API đã bắt", "Hủy hàng đợi gửi", "Chọn vai trò rồi mở...",
+                    "Thiết lập chặn...", "Hàng chờ duyệt...", "Chặn và gửi lại...", "Luật...", "Nhật ký chặn, thử luật...", "Giữ lại mọi API thao tác khi crawl",
+                    "Tắt mọi chặn, đặt lại từ đầu", "Kho ID...", "Tạo trước để lấy ID mới...", "Hướng dẫn và ví dụ...",
+                    "Chỉ xem nhánh này", "Thêm mục con...", "Thêm mục cùng cấp với nhánh đích...", "Đổi tên...", "Đổi loại và icon...", "Các cấp của nhánh đích...",
+                    "Chờ duyệt: request vào nhánh này phải đợi bấm Gửi", "Xóa nhánh...", "Cho phép bắt lại API đã bắt", "Quản lý nhãn và API tải lại...",
+                    "Loại node và icon...", "Các mẫu đã đánh dấu...", "Hướng dẫn chép và chọn nhiều...", "Xóa toàn bộ API và nhánh...")) {
+                assertTrue(whole.contains(want), want + " is gone: " + whole);
             }
-            List<String> tools = words(t.tools());
-            for (String want : List.of("Xuất Excel (.xlsx)...", "Xuất báo cáo (.txt, .md)...", "Xuất ma trận vai trò (.json)...", "Cho phép bắt lại API đã bắt",
-                    "Quản lý nhãn và API tải lại...", "Loại node và icon...", "Xóa toàn bộ API và nhánh...", "Các mẫu đã đánh dấu...")) {
-                assertTrue(tools.contains(want), want + ": " + tools);
+            for (String mode : MainPanel.REPEATER_MODES) {
+                assertTrue(whole.contains(mode), mode);
             }
+            assertEquals(List.of("Xuất Excel (.xlsx)...", "Xuất báo cáo (.txt, .md)...", "Xuất ma trận vai trò (.json)..."), words(t.export()));
+            ui.api.setFocusBranch(LONG, true);
+            assertTrue(words(t.whole()).containsAll(List.of("Xem lại mọi nhánh", "Đặt làm nhánh đích", "Gửi các API đang hiện")), words(t.whole()).toString());
+            ui.api.showAll();
+            ui.api.select(e.groups().get(0), null);
+            List<String> picked = words(t.page());
+            assertTrue(picked.containsAll(List.of("Gửi bằng mọi vai trò", "Cả trang", "Gửi mọi API đã bắt", "Xóa toàn bộ API và nhánh...")), picked.toString());
+            assertFalse(picked.contains("Xuất Excel (.xlsx)..."), "that has a button of its own");
+            ui.api.applyResponsiveChrome(700);
+            ui.api.setPaneVisible(ApiTab.Pane.TOOLBAR, false);
+            List<String> narrow = words(t.page());
+            assertTrue(narrow.containsAll(words(t.export())), narrow.toString());
+            assertTrue(narrow.containsAll(words(t.layout())), "the bar with Bố cục is hidden, so it is here: " + narrow);
         });
+    }
+
+    /** V_16.21: a list one can read at a glance. */
+    @Test
+    void theListOfAnApiIsShort(@TempDir Path dir) throws Exception {
+        withUi(dir, (ui, e) -> {
+            ApiGroup del = e.groups().stream().filter(g -> "DELETE".equals(g.method())).findFirst().orElseThrow();
+            for (List<ApiGroup> gs : List.of(List.of(del), e.groups())) {
+                List<String> outer = outer(ApiMenus.forApis(ui, gs, new ApiMenus.At(ui.root(), 0, 0, List.of(), null)).menu());
+                assertTrue(outer.size() <= 13, outer.size() + ": " + outer);
+            }
+            ui.api.showGroup(null);
+            List<String> page = outer(ui.api.menus.whole());
+            assertTrue(page.size() <= 12, page.size() + ": " + page);
+        });
+    }
+
+    private static List<String> outer(JPopupMenu m) {
+        return java.util.Arrays.stream(m.getComponents()).filter(c -> c instanceof JMenuItem && !(c instanceof ClusterMenu.Still)).map(c -> ((JMenuItem) c).getText()).toList();
     }
 
     /** "Thao tác" of a page is its right-click menu and what is about the whole tree. */

@@ -38,6 +38,7 @@ class ExtensionLoadTest {
         final Map<String, String> prefs = new ConcurrentHashMap<>();
         final List<Object> registered = new ArrayList<>();
         final List<String> outputs = new ArrayList<>();
+        final List<String> errors = new java.util.concurrent.CopyOnWriteArrayList<>();
         final String filename;
 
         Stub(String filename) {
@@ -66,6 +67,9 @@ class ExtensionLoadTest {
                     if (args != null && args.length > 0 && args[0] != null) {
                         outputs.add(args[0].toString());
                     }
+                    return null;
+                case "logToError":
+                    errors.add(String.valueOf(args[0]));
                     return null;
                 case "getString":
                     return prefs.get((String) args[0]);
@@ -134,7 +138,8 @@ class ExtensionLoadTest {
 
         ProxyResponseHandler handler = (ProxyResponseHandler) stub.registered.stream()
                 .filter(o -> o instanceof ProxyResponseHandler).findFirst().orElseThrow();
-        assertTrue(stub.registered.stream().anyMatch(o -> o instanceof Component), "suite tab registered");
+        assertTrue(stub.registered.stream().anyMatch(o -> o instanceof Component), "suite tab registered " + stub.errors);
+        assertTrue(stub.errors.isEmpty(), "" + stub.errors);
         Runnable unload = (Runnable) stub.registered.stream()
                 .filter(o -> o instanceof burp.api.montoya.extension.ExtensionUnloadingHandler).findFirst()
                 .map(h -> (Runnable) ((burp.api.montoya.extension.ExtensionUnloadingHandler) h)::extensionUnloaded).orElseThrow();

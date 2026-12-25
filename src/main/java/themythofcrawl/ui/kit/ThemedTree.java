@@ -29,6 +29,11 @@ public class ThemedTree extends JTree {
     public interface RowDecorator {
         void paintRow(Graphics2D g, ThemedTree tree, int row, TreePath path, Rectangle rowBounds);
 
+        /** V_16.21: how wide the cell of a row may be drawn; less than it wants when something stands at the right edge of the row. */
+        default int room(ThemedTree tree, TreePath path, Rectangle rowBounds) {
+            return rowBounds.width;
+        }
+
         /** Called once before the visible rows of a paint. */
         default void beginPaint(ThemedTree tree) {
         }
@@ -46,6 +51,7 @@ public class ThemedTree extends JTree {
 
     private java.util.function.Supplier<Lanes> lanes;
     private javax.swing.CellRendererPane cells;
+    private boolean fits;
 
     /**
      * Turns lanes on. The tree then paints its rows itself (decoration, then the cells), so a theme's lines, arrows and
@@ -74,6 +80,17 @@ public class ThemedTree extends JTree {
         putClientProperty("JTree.lineStyle", "None");
         setRowHeight(0);
         applyLanes();
+    }
+
+    /** V_16.21: never wider than what is seen of it: nothing to scroll sideways, long names are cut. */
+    public void setFits(boolean on) {
+        fits = on;
+        revalidate();
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportWidth() {
+        return fits || super.getScrollableTracksViewportWidth();
     }
 
     public boolean hasLanes() {
@@ -235,7 +252,7 @@ public class ThemedTree extends JTree {
                 Object node = p.getLastPathComponent();
                 boolean on = isRowSelected(r) || drop != null && drop.getChildIndex() == -1 && p.equals(drop.getPath());
                 Component c = cr.getTreeCellRendererComponent(this, node, on, isExpanded(r), getModel().isLeaf(node), r, r == leadRow);
-                cells.paintComponent(g2, c, this, b.x, b.y, b.width, b.height, true);
+                cells.paintComponent(g2, c, this, b.x, b.y, d == null ? b.width : Math.max(0, d.room(this, p, b)), b.height, true);
             }
         }
         cells.removeAll();

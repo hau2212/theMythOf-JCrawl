@@ -59,7 +59,7 @@ import themythofcrawl.ui.theme.Theme;
  * 2) Proactive Proxy interception rules (branch/path/method matrix, BLOCK_SPOOF/BLOCK_DROP/ALLOW, priority, persistence)
  * 3) SettingsTab GridBagLayout anti-crushing fix at 900px, 1100px (2-col), and 1440px
  * 4) Aligned Dich badge + collapsible & split-screen responsive top chrome (MainPanel + ApiTab)
- * 5) Ultra-slim 24px collapsible Request/Response Inspector Bar (default collapsed)
+ * 5) (V_16.21: the inspector bar is gone, see V1621ApiPageTest)
  * 6) Redesigned minimalist RolesTab (protected 36px rows, AUTO_RESIZE_OFF, full "Trang thai", SquareStatusRenderer)
  * 7) Excel custom {placeholder} catalog, segment replacement, and Live Match Verifier
  */
@@ -246,21 +246,10 @@ final class V22BetaTest {
                 assertTrue(ui.headerPanel().getPreferredSize().width <= 1100,
                         "Header preferred width must fit 1100px, was " + ui.headerPanel().getPreferredSize().width);
 
-                // Default Inspector Bar must be collapsed (ultra-slim <= 28px)
-                assertFalse(ui.api.isInspectorExpanded(), "Inspector bar must default to collapsed ultra-slim strip");
-                assertTrue(ui.api.inspectorBarHeight() <= 28,
-                        "Collapsed inspector bar height must be <= 28px, was " + ui.api.inspectorBarHeight());
-
-                // Expanding inspector bar shows full bar
-                ui.api.setInspectorExpanded(true);
-                assertTrue(ui.api.isInspectorExpanded());
-                ui.api.setInspectorExpanded(false);
-                assertFalse(ui.api.isInspectorExpanded());
-
                 // Wide mode -> not compact initially (V_16.15: by the real widths of the buttons)
                 ui.updateResponsiveChrome(1900);
                 assertFalse(ui.isHeaderCompact());
-                assertFalse(ui.api.isToolbarCompact());
+                assertFalse(ui.api.barRow.row.folded("export"));
 
                 // Manual collapse works in wide full-screen mode too!
                 ui.setTopCompact(true);
@@ -275,7 +264,7 @@ final class V22BetaTest {
                 ui.updateResponsiveChrome(600);
                 assertTrue(ui.isHeaderCompact(), "no room at 600px: the target branch is in the menu");
                 ui.updateResponsiveChrome(760);
-                assertTrue(ui.api.isToolbarCompact(), "Split-screen 760px must auto-collapse ApiTab toolbar");
+                assertTrue(ui.api.barRow.row.folded("export"), "at 760px Xuất is in Thao tác");
 
                 // V_16.15: there is no second row any more; what has no room is in the menu
                 assertTrue(ui.top.menu().menu().getComponentCount() > 8);
@@ -421,11 +410,6 @@ final class V22BetaTest {
                 ui.updateResponsiveChrome(1280);
                 savePng(outDir.resolve("01_main_light_1280.png"), renderOffscreen(ui.root(), 1280, 760));
 
-                // 11. Expanded Inspector Bar 1280
-                ui.api.setInspectorExpanded(true);
-                savePng(outDir.resolve("11_inspector_expanded_1280.png"), renderOffscreen(ui.root(), 1280, 760));
-                ui.api.setInspectorExpanded(false);
-
                 // 3. Split-screen 760px collapsed (auto-dropdowns, zero collision)
                 ui.updateResponsiveChrome(760);
                 savePng(outDir.resolve("03_split_760_collapsed.png"), renderOffscreen(ui.root(), 760, 760));
@@ -483,7 +467,6 @@ final class V22BetaTest {
 
         assertTrue(Files.exists(outDir.resolve("01_main_light_1280.png")));
         assertTrue(Files.exists(outDir.resolve("10_excel_placeholder_dialog.png")));
-        assertTrue(Files.exists(outDir.resolve("11_inspector_expanded_1280.png")));
     }
 
     // ------------------------------------------------------------------ Helpers

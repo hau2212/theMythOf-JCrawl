@@ -75,7 +75,7 @@ class V1615FindTest {
             Set<String> titles = new HashSet<>();
             all.forEach(c -> titles.add(Commands.plain(c.title())));
             int lines = 0;
-            for (ClusterMenu m : List.of(ui.top.menu(), ui.top.menus.project(), ui.top.menus.destination(), ui.api.menus.roles())) {
+            for (ClusterMenu m : List.of(ui.top.menu(), ui.top.menus.project(), ui.top.menus.destination(), ui.api.menus.detail())) {
                 for (Component c : m.menu().getComponents()) {
                     if (c instanceof JMenuItem i && !(c instanceof ClusterMenu.Still) && !(c instanceof javax.swing.JMenu)) {
                         assertTrue(titles.contains(Commands.plain(i.getText())), "not found: " + i.getText());

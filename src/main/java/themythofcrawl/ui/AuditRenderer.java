@@ -816,6 +816,18 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
         table.addMouseListener(ma);
     }
 
+    /** V_16.21: a table that is shown as two parts lights up as one row. */
+    static void sameHover(JTable from, JTable to) {
+        from.addPropertyChangeListener(HOVER_ROW_PROP, e -> {
+            Object was = to.getClientProperty(HOVER_ROW_PROP);
+            if (!java.util.Objects.equals(was, e.getNewValue())) {
+                to.putClientProperty(HOVER_ROW_PROP, e.getNewValue());
+                repaintRow(to, was instanceof Integer i ? i : -1);
+                repaintRow(to, e.getNewValue() instanceof Integer i ? i : -1);
+            }
+        });
+    }
+
     /** Returns true when {@code row} is currently hovered in a table instrumented with {@link #installHover}. */
     public static boolean isHovered(JTable table, int row) {
         if (table == null || row < 0) {

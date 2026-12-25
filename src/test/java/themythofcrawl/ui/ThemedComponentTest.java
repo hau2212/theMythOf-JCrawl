@@ -201,7 +201,7 @@ class ThemedComponentTest {
             }
 
             // API, Branch, Results, Audit, Excel tables must keep AuditRenderer
-            for (JTable table : List.of(ui[0].api.table, ui[0].api.branchTable, ui[0].api.results, ui[0].history.table.table, ui[0].bugs.table.table, ui[0].places.table.table)) {
+            for (JTable table : List.of(ui[0].api.table, ui[0].api.pane.roles.table, ui[0].history.table.table, ui[0].bugs.table.table, ui[0].places.table.table)) {
                 assertInstanceOf(ThemedTable.class, table);
                 for (int col = 0; col < table.getColumnCount(); col++) {
                     TableCellRenderer cr = table.getColumnModel().getColumn(col).getCellRenderer();
@@ -398,37 +398,28 @@ class ThemedComponentTest {
             panel.api.reloadAll();
             panel.api.tree.rebuild(true);
 
-            // Multi-select filter chips in ApiTab
+            // the chips of Bảng API: one at a time
             assertEquals(3, panel.api.groupModel.getRowCount());
-            panel.api.toggleAuditFilter(AuditLevel.PENDING);
+            panel.api.setKind(themythofcrawl.core.ApiLook.WAITING);
             assertEquals(1, panel.api.groupModel.getRowCount());
             assertSame(gDupOk, panel.api.groupModel.at(0));
-
-            panel.api.toggleAuditFilter(AuditLevel.WARN);
-            assertEquals(2, panel.api.groupModel.getRowCount());
-            panel.api.toggleAuditFilter(AuditLevel.PENDING);
+            panel.api.setKind(themythofcrawl.core.ApiLook.LOOK);
+            assertEquals(2, panel.api.groupModel.getRowCount(), "one role got further than it should, another met an error of the server");
+            panel.api.setKind(themythofcrawl.core.ApiLook.ACCESS);
             assertEquals(1, panel.api.groupModel.getRowCount());
             assertSame(gWarn, panel.api.groupModel.at(0));
-            panel.api.clearAuditFilters();
+            panel.api.setKind(themythofcrawl.core.ApiLook.BROKEN);
+            assertEquals(1, panel.api.groupModel.getRowCount());
+            assertSame(gOk, panel.api.groupModel.at(0));
+            panel.api.setKind(null);
             assertEquals(3, panel.api.groupModel.getRowCount());
 
-            // Result table sorting keeps GOC pinned at view row 0 in ASC and DESC
+            // the crawl stands first among the roles, whatever they are sorted by
             panel.api.showGroup(gOk);
-            JTable res = panel.api.results;
-            res.getRowSorter().toggleSortOrder(4); // Status ASC
-            assertEquals("Crawl", res.getValueAt(0, 0));
-            res.getRowSorter().toggleSortOrder(4); // Status DESC
-            assertEquals("Crawl", res.getValueAt(0, 0));
-            res.getRowSorter().toggleSortOrder(5); // Body Len ASC
-            assertEquals("Crawl", res.getValueAt(0, 0));
-            res.getRowSorter().toggleSortOrder(5); // Body Len DESC
-            assertEquals("Crawl", res.getValueAt(0, 0));
-            res.getRowSorter().toggleSortOrder(6); // Delta DESC
-            assertEquals("Crawl", res.getValueAt(0, 0));
+            assertEquals("crawl", panel.api.pane.roles.ids().get(0));
 
             // BranchTree chip hit testing (Copy, Excel, Dup badges)
-            BranchTree bt = panel.api.tree;
-            panel.api.setTreeShowsApis(true); // V_7.0: API rows in the tree are opt-in (legacy mode)
+            BranchTree bt = panel.treeTab.tree;
             bt.rebuild(false);
             bt.expandFolders(true);
             bt.tree.setSize(720, 480);
@@ -716,10 +707,10 @@ class ThemedComponentTest {
 
                     // 3. ApiTab inline search filter + Ctrl+F
                     assertTrue(ui.dispatchShortcut("ctrl F"));
-                    ui.api.searchField().setText("#" + gBeta.gid());
+                    ui.api.find("#" + gBeta.gid());
                     assertEquals(1, ui.api.groupModel.getRowCount());
                     assertSame(gBeta, ui.api.groupModel.at(0));
-                    ui.api.searchField().setText("");
+                    ui.api.find("");
                     assertEquals(3, ui.api.groupModel.getRowCount());
 
                     // 4. Ctrl+K Spotlight search (API #gid, Branch, Role, API gốc)
@@ -787,7 +778,7 @@ class ThemedComponentTest {
                     assertEquals(3, e.groups().size(), "declining Delete confirmation must keep APIs");
 
                     // 6. BranchTree Drag & Drop + Undo toast
-                    ui.api.setTreeShowsApis(true); // V_7.0: API rows in the tree are opt-in (legacy mode)
+                    ui.api.setTreeShowsApis(true); // API rows beside the table are opt-in
                     ui.api.tree.rebuild(false);
                     ui.api.tree.expandFolders(true);
                     ui.api.tree.selectGroup(gAlpha);
@@ -816,25 +807,25 @@ class ThemedComponentTest {
                     // 7. ColumnMemory save / restore across panels + popup menu + resetDefaults
                     ColumnMemory cm = ColumnMemory.of(ui.api.table);
                     assertNotNull(cm);
-                    int lastModelCol = ui.api.table.getModel().getColumnCount() - 1;
-                    int resizedModel = ui.api.table.convertColumnIndexToModel(1);
-                    ui.api.table.getColumnModel().getColumn(1).setPreferredWidth(213);
-                    ui.api.table.getColumnModel().getColumn(1).setWidth(213);
+                    int lengthCol = GroupTableModel.LENGTH_COL;
+                    int resizedModel = GroupTableModel.URL_COL, resized = ui.api.table.convertColumnIndexToView(resizedModel);
+                    ui.api.table.getColumnModel().getColumn(resized).setPreferredWidth(213);
+                    ui.api.table.getColumnModel().getColumn(resized).setWidth(213);
                     int movedModel = ui.api.table.convertColumnIndexToModel(2);
                     ui.api.table.getColumnModel().moveColumn(2, 1);
-                    cm.setColumnVisible(lastModelCol, false);
+                    cm.setColumnVisible(lengthCol, false);
                     cm.saveNow();
 
                     String colJson = ui.uiPrefs.get(UiPrefs.KEY_COLUMNS_PREFIX + ApiTab.API_COLUMNS_ID);
                     assertNotNull(colJson);
                     assertTrue(colJson.contains("213"));
-                    assertFalse(cm.isColumnVisible(lastModelCol));
+                    assertFalse(cm.isColumnVisible(lengthCol));
 
                     MainPanel ui2 = new MainPanel(e, ws, new UiSmokeTest.HeadlessHost(), "p6");
                     try {
                         ColumnMemory cm2 = ColumnMemory.of(ui2.api.table);
                         assertNotNull(cm2);
-                        assertFalse(cm2.isColumnVisible(lastModelCol), "hidden column must restore across instances");
+                        assertFalse(cm2.isColumnVisible(lengthCol), "hidden column must restore across instances");
                         assertEquals(movedModel, ui2.api.table.convertColumnIndexToModel(1),
                                 "column order must restore across instances");
                         int viewOfResized = ui2.api.table.convertColumnIndexToView(resizedModel);
@@ -842,9 +833,9 @@ class ThemedComponentTest {
                                 "column width must restore across instances");
 
                         javax.swing.JPopupMenu colMenu = cm2.buildColumnPopupMenu();
-                        assertTrue(colMenu.getComponentCount() >= lastModelCol);
+                        assertTrue(colMenu.getComponentCount() >= lengthCol);
                         cm2.resetDefaults();
-                        assertTrue(cm2.isColumnVisible(lastModelCol));
+                        assertTrue(cm2.isColumnVisible(lengthCol));
                         assertNull(ui2.uiPrefs.get(UiPrefs.KEY_COLUMNS_PREFIX + ApiTab.API_COLUMNS_ID));
                     } finally {
                         ui2.dispose();

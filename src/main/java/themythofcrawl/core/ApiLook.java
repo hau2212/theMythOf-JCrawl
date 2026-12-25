@@ -56,6 +56,72 @@ public enum ApiLook {
         return out;
     }
 
+    /** What one role got, in a word or two; how it is judged is in {@link #why}. */
+    public static String verdict(ApiGroup g, RoleResult r) {
+        Integer st = r.status();
+        if (ResultState.ERROR.equals(r.state())) {
+            return "Không gửi được";
+        }
+        if (st == null) {
+            return waits(r) ? "Đang gửi" : r.original() ? "Chưa có response" : "Chưa gửi";
+        }
+        if (st >= 500) {
+            return "Lỗi server";
+        }
+        if (Audit.level(g, r) == AuditLevel.WARN) {
+            return "Cần xem";
+        }
+        return st >= 200 && st < 300 ? "Gọi được" : st >= 300 && st < 400 ? "Chuyển hướng" : st == 401 || st == 403 ? "Bị chặn" : "Không gọi được";
+    }
+
+    private static boolean waits(RoleResult r) {
+        return ResultState.SENDING.equals(r.state()) || ResultState.QUEUED.equals(r.state()) || ResultState.RETRY.equals(r.state());
+    }
+
+    private static final java.util.regex.Pattern LIKE = java.util.regex.Pattern.compile("(\\d+)% giống");
+
+    /** One sentence about what one role got, "" = nothing to add. {@code crawled}: the roles the site was crawled with. */
+    public static String why(ApiGroup g, RoleResult r, Collection<String> crawled) {
+        Integer st = r.status();
+        if (r.original()) {
+            return st == null ? "" : g.originalEdited() ? "Bản gốc để so, request đã được sửa" : "Bản gốc để so";
+        }
+        if (ResultState.ERROR.equals(r.state())) {
+            return Text.blank(r.error()) ? "Không kết nối được, hoặc quá thời gian chờ" : r.error();
+        }
+        if (st == null) {
+            return r.customRequest() != null ? "Request đã được sửa, chưa gửi" : "";
+        }
+        String badge = Text.nz(r.accessBadge());
+        java.util.regex.Matcher like = LIKE.matcher(badge);
+        String same = like.find() ? ", nội dung giống bản gốc " + like.group(1) + "%" : "";
+        if (badge.startsWith("Nghi BAC")) {
+            return "Không thấy chức năng này khi crawl nhưng vẫn gọi được" + same;
+        }
+        if (badge.startsWith("Vi phạm")) {
+            return "Không được dùng nhánh này nhưng vẫn gọi được" + same;
+        }
+        if (badge.startsWith("Chưa kết luận")) {
+            return "Chưa kết luận được: ID này đã bị lần gửi trước xóa";
+        }
+        boolean mine = crawled.contains(Text.nz(r.roleKey())), seen = g.seenBy(r.roleKey());
+        if (st >= 200 && st < 300) {
+            if (r.strippedAuth()) {
+                return Audit.level(g, r) == AuditLevel.WARN ? "Không đăng nhập vẫn gọi được, trong khi vai trò khác bị chặn" : "Không đăng nhập vẫn gọi được";
+            }
+            Integer base = g.baseLength();
+            int more = base == null || r.length() == null ? 0 : r.length() - base;
+            return base == null || r.length() == null ? "" : more == 0 ? "Dài bằng lúc crawl" : (more > 0 ? "Dài hơn" : "Ngắn hơn") + " lúc crawl " + Math.abs(more) + " byte";
+        }
+        if (st == 401 || st == 403) {
+            return r.strippedAuth() ? "Không đăng nhập thì bị chặn là đúng" : seen ? "Thấy chức năng này khi crawl nhưng lại bị chặn"
+                    : mine ? "Không thấy chức năng này khi crawl, bị chặn là đúng"
+                    : st == 401 ? "Phiên đăng nhập có thể đã hết hạn" : "Chưa crawl bằng vai trò này nên chưa biết đúng hay sai";
+        }
+        return st >= 500 ? "Server báo lỗi khi xử lý" : st >= 400 ? st == 404 || st == 410 ? "Không có dữ liệu này, hoặc nó đã bị xóa" : "Server không nhận request này"
+                : st >= 300 ? "Có thể bị đưa về trang đăng nhập" : "";
+    }
+
     /** "03_User: Bị chặn 403, 10 B". */
     public static String roleWords(ApiGroup g, RoleResult r) {
         String how;

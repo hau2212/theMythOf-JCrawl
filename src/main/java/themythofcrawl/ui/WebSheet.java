@@ -324,6 +324,7 @@ final class WebSheet {
         boolean now = files.here() && !sealed && (taken != null && taken.old(ui, draft.spec()) || others());
         if (now && !ReviewPane.none(desk).isEmpty()) {
             read();                                                        // there is no table yet that the user could lose
+            publish();
             return;
         }
         if (now != newer) {
@@ -763,6 +764,7 @@ final class WebSheet {
                 }
                 only = l;
                 read();
+                publish();                                                 // the page says at once that it is being read
             }
             case "cover" -> {
                 return cover(b);

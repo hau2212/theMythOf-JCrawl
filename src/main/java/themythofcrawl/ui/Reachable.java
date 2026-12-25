@@ -56,7 +56,6 @@ final class Reachable {
         r.list("Menu", () -> top.menu().menu(), top.menu, null);
         r.list("Dự án và workspace", () -> top.menus.project(false).menu(), top.project, null);
         r.list("Nhánh đích", () -> top.menus.destination().menu(), top.menu, null);
-        r.list("Bảng API > Các vai trò", () -> ui.api.menus.roles().menu(), ui.api.panel, ui.api.panel);
         r.list("Bảng API > Khung chi tiết", () -> ui.api.menus.detail().menu(), ui.api.panel, ui.api.panel);
         for (Map.Entry<Component, String> p : pages(ui).entrySet()) {
             Component page = p.getKey();

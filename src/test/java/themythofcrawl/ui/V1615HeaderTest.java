@@ -176,7 +176,7 @@ class V1615HeaderTest {
                     for (int w = 760; w <= 2000; w += 40) {
                         oneRow(bar.row, w, Theme.BAR_PAGE, bar.send.getText() + " at " + w + " px");
                         assertTrue(bar.send.isVisible(), "Gửi stays at " + w + " px");
-                        assertEquals(bar != ui.api.barRow || bar.row.folded("tools"), bar.more.isVisible(), "Thao tác, or on the wide API page its lists one by one, at " + w + " px");
+                        assertTrue(bar.more.isVisible(), "Thao tác stays at " + w + " px");
                     }
                 }
             }

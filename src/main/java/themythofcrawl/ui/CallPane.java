@@ -4,11 +4,14 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -17,16 +20,20 @@ import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableCellRenderer;
+import javax.swing.table.TableColumn;
+import javax.swing.table.TableColumnModel;
 
 import themythofcrawl.core.ApiMatch;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.Exchange;
 import themythofcrawl.ui.kit.EmptyState;
+import themythofcrawl.ui.kit.OneRow;
 import themythofcrawl.ui.kit.ThemedTable;
 import themythofcrawl.ui.kit.ThemedTree;
 import themythofcrawl.ui.theme.Theme;
@@ -44,14 +51,17 @@ abstract class CallPane<R> extends JPanel {
     final transient Model model = new Model();
     final ThemedTable table = new ThemedTable(model);
     final ComparePane compare;
-    final JPanel top = new JPanel(new BorderLayout(Theme.SPACE_2, 0));
-    final JPanel actions = new JPanel(new WrapLayout(java.awt.FlowLayout.LEFT, Theme.SPACE_2, Theme.SPACE_1));
+    /** What narrows the list down, and what can be done with the picked row. */
+    final OneRow top = new OneRow(40), actions = new OneRow(44);
     final JLabel foot = Ui.muted("");
     final EmptyState empty = new EmptyState(t -> Icons.search(t.muted, 24), " ", " ");
     private final CardLayout cards = new CardLayout();
     private final JPanel middle = new JPanel(cards);
-    private final String[] columns;
+    private final transient GroupTable.Column[] columns;
     private final int pathColumn;
+    /** Every column; the table shows those there is room for. */
+    private final transient List<TableColumn> every = new ArrayList<>();
+    private final int[] first;
     transient ApiGroup api;
     /** The messages of the picked row, null while they are read. */
     transient Exchange picked;
@@ -59,21 +69,31 @@ abstract class CallPane<R> extends JPanel {
     private int turn;
     private boolean filling;
 
-    CallPane(MainPanel ui, String right, String[] columns, int pathColumn, int[] widths) {
+    /** {@code first}: the columns that go first when there is no room, in this order. */
+    CallPane(MainPanel ui, String right, GroupTable.Column[] columns, int pathColumn, int... first) {
         super(new BorderLayout());
         this.ui = ui;
         this.columns = columns;
         this.pathColumn = pathColumn;
+        this.first = first;
         compare = new ComparePane("Đang dùng", right);
         model.fireTableStructureChanged();
         Ui.style(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+        table.setRowHeight(Theme.current().scaled(30));
+        table.setExtensionHeaderRenderer(new ApiCells.Top());
         Cell cell = new Cell();
         for (int i = 0; i < columns.length; i++) {
-            table.getColumnModel().getColumn(i).setCellRenderer(cell);
+            TableColumn c = table.getColumnModel().getColumn(i);
+            c.setCellRenderer(cell);
+            c.setMinWidth(Theme.current().scaled(columns[i].least()));
+            if (columns[i].most() > 0) {
+                c.setMaxWidth(Theme.current().scaled(columns[i].most()));
+            }
+            c.setPreferredWidth(Theme.current().scaled(columns[i].width()));
+            every.add(c);
         }
-        Ui.widths(table, widths);
         AuditRenderer.installHover(table);
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && !filling) {
@@ -82,20 +102,26 @@ abstract class CallPane<R> extends JPanel {
         });
         Ui.onPopup(table, e -> menu(e.getComponent(), e.getX(), e.getY()));
 
-        top.setOpaque(false);
-        top.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_1, Theme.SPACE_1, Theme.SPACE_1, Theme.SPACE_2));
         foot.setBorder(BorderFactory.createEmptyBorder(2, Theme.SPACE_2, 2, Theme.SPACE_2));
-        middle.add(MainPanel.scroll(table), TABLE);
+        JScrollPane scroll = MainPanel.scroll(table);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                room(scroll.getViewport().getWidth());
+            }
+        });
+        middle.add(scroll, TABLE);
         middle.add(empty, EMPTY);
         JPanel left = new JPanel(new BorderLayout());
-        left.add(top, BorderLayout.NORTH);
+        bar = ListPage.framed(top, t -> t.surface);
+        left.add(bar, BorderLayout.NORTH);
         left.add(middle, BorderLayout.CENTER);
         left.add(foot, BorderLayout.SOUTH);
         left.setMinimumSize(new Dimension(260, 80));
         JPanel r = new JPanel(new BorderLayout());
         r.add(compare, BorderLayout.CENTER);
-        actions.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.current().border));
-        r.add(actions, BorderLayout.SOUTH);
+        r.add(ListPage.framed(actions, t -> t.surface), BorderLayout.SOUTH);
         r.setMinimumSize(new Dimension(260, 80));
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, r);
         split.setResizeWeight(0.55);
@@ -103,6 +129,35 @@ abstract class CallPane<R> extends JPanel {
         left.setPreferredSize(new Dimension(620, 200));
         r.setPreferredSize(new Dimension(540, 200));
         add(split, BorderLayout.CENTER);
+    }
+
+    /** The line with what narrows the list down. */
+    final JComponent bar;
+    private int wide;
+
+    /** Is this column worth its room now? */
+    boolean says(int column) {
+        return true;
+    }
+
+    /** Which columns there is room for; the others are said beside the messages too. */
+    private void room(int w) {
+        wide = w;
+        if (w <= 0) {
+            return;
+        }
+        List<TableColumn> show = new ArrayList<>(every);
+        show.removeIf(c -> !says(c.getModelIndex()));
+        for (int i = 0; i < first.length && show.stream().mapToInt(TableColumn::getMinWidth).sum() > w; i++) {
+            show.remove(every.get(first[i]));
+        }
+        TableColumnModel m = table.getColumnModel();
+        if (!show.equals(java.util.Collections.list(m.getColumns()))) {
+            for (TableColumn c : every) {
+                m.removeColumn(c);
+            }
+            show.forEach(m::addColumn);
+        }
     }
 
     // ------------------------------------------------------------------ what a kind of list fills in
@@ -183,6 +238,7 @@ abstract class CallPane<R> extends JPanel {
                 table.scrollRectToVisible(table.getCellRect(at, 0, true));
             }
             cards.show(middle, now.isEmpty() ? EMPTY : TABLE);
+            room(wide);
             if (kept && picked != null) {
                 act(selected());
                 compareAgain();
@@ -259,7 +315,7 @@ abstract class CallPane<R> extends JPanel {
 
         @Override
         public String getColumnName(int c) {
-            return columns[c];
+            return columns[c].name();
         }
 
         @Override
@@ -271,31 +327,30 @@ abstract class CallPane<R> extends JPanel {
     private final class Cell implements TableCellRenderer, ThemedTree.ExtensionRenderer {
         private final MarkField.Line line = new MarkField.Line();
         private final JLabel text = new JLabel();
+        private final javax.swing.border.Border pad = BorderFactory.createEmptyBorder(0, 7, 0, 7);
 
         @Override
         public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focused, int r, int c) {
             R row = r < model.rows.size() ? model.rows.get(r) : null;
             JComponent out = text;
-            Theme th = Theme.current();
+            c = t.convertColumnIndexToModel(c);
+            Theme th = Theme.of(t.getBackground(), t.getForeground());
             String s = v == null ? "" : String.valueOf(v);
             if (c == pathColumn && row != null) {
                 int q = s.indexOf('?');
-                line.show(ApiMatch.segments(s), marked(row)).tail(q < 0 ? "" : s.substring(q)).selected(sel);
+                line.show(ApiMatch.segments(s), marked(row)).tail(q < 0 ? "" : s.substring(q));
                 out = line;
             } else {
                 text.setText(s);
                 text.setFont(c == columns.length - 1 && row != null && notable(row) ? th.smallBoldFont : th.baseFont);
-                text.setBorder(th.cellPad);
-                text.setForeground(sel ? th.selectionFg : row != null && bad(row, c) ? th.danger.text()
+                text.setBorder(pad);
+                text.setForeground(row != null && bad(row, c) ? th.danger.text()
                         : c == columns.length - 1 && row != null && notable(row) ? th.warning.text() : th.fg);
             }
             String tip = row == null ? null : tip(row, c);
             out.setToolTipText(tip != null ? tip : s.isEmpty() ? null : s);
             out.setOpaque(true);
-            MarkDialog.paint(out, t, sel, r);
-            if (!sel && row != null && inUse(row)) {
-                out.setBackground(th.warning.fill());
-            }
+            out.setBackground(sel ? th.rowPick : row != null && inUse(row) ? th.warning.fill() : AuditRenderer.isHovered(t, r) ? th.hover : th.surface);
             return out;
         }
     }

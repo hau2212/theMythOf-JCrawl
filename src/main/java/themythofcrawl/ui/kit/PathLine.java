@@ -99,7 +99,7 @@ public final class PathLine extends JComponent implements OneRow.Elastic {
         String norm = p == null || p.isBlank() ? "" : Hierarchy.normalize(p);
         if (!norm.equals(path)) {
             path = norm;
-            parts = List.copyOf(Hierarchy.split(norm));
+            parts = norm.isEmpty() ? List.of() : List.copyOf(Hierarchy.split(norm));
             getAccessibleContext().setAccessibleName(norm);
             changed();
         }

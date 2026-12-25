@@ -99,7 +99,7 @@ final class ClientPage {
     final Steps steps = new Steps();
     final TickTable<Object> table;
     final EmptyState empty = new EmptyState(t -> Icons.chat(t.muted, 28), " ", " ");
-    final JButton emptyMain = Ui.secondaryBtn("Viết câu hỏi", null, this::emptyAction);
+    final JButton emptyMain = Ui.tall(Ui.secondaryBtn("Viết câu hỏi", null, this::emptyAction));
     private Runnable emptyRun = () -> { };
     private final PathLine fileSays = new PathLine().whole();
     private final javax.swing.JLabel odd = new javax.swing.JLabel();

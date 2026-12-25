@@ -10,7 +10,6 @@ import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 
 import themythofcrawl.app.Engine;
-import themythofcrawl.core.AuditLevel;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
@@ -80,7 +79,7 @@ final class TopMenus {
         if (st.info() > 0) {
             m.item("API lệch hoặc lỗi quyền", Icons::warn, st.info() + " API", () -> {
                 ui.selectTab(ui.api.panel);
-                ui.api.filterLevel(AuditLevel.INFO);
+                ui.api.setKind(themythofcrawl.core.ApiLook.LOOK);
             });
         }
         m.cluster(Theme.Cluster.MINOR);
@@ -121,7 +120,7 @@ final class TopMenus {
             m.item("Chuyển sang nhánh khác...", Icons::move, () -> ui.moveDialog(engine.pendingGroups()));
             m.item("Lọc trong Bảng API", Icons::filter, () -> {
                 ui.selectTab(ui.api.panel);
-                ui.api.filterPending();
+                ui.api.setKind(themythofcrawl.core.ApiLook.WAITING);
             });
             if (dups > 0) {
                 m.also(Theme.Cluster.REPLACE).item("Ẩn các API trùng, vẫn lưu", Icons::hide, dups + " API",

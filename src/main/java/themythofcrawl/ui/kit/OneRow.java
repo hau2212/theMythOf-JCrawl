@@ -40,7 +40,7 @@ public final class OneRow extends JPanel {
         void slim(boolean on);
     }
 
-    private record Fold(String name, List<Component> gone, List<Component> instead, List<Component> slim) {
+    private record Fold(String name, List<Component> gone, List<Component> instead, List<Component> slim, List<Component> back) {
     }
 
     private final int height;
@@ -84,19 +84,26 @@ public final class OneRow extends JPanel {
 
     /** The next thing to go when there is no room. */
     public OneRow fold(String name, Component... gone) {
-        folds.add(new Fold(name, List.of(gone), List.of(), List.of()));
+        folds.add(new Fold(name, List.of(gone), List.of(), List.of(), List.of()));
         return this;
     }
 
     /** The next thing to go; {@code instead} is shown while it is gone. */
     public OneRow foldInto(String name, Component instead, Component... gone) {
-        folds.add(new Fold(name, List.of(gone), List.of(instead), List.of()));
+        folds.add(new Fold(name, List.of(gone), List.of(instead), List.of(), List.of()));
         return this;
     }
 
     /** The next to give way, by dropping only the words of these {@link Slim} things. */
     public OneRow squeeze(String name, Component... slim) {
-        folds.add(new Fold(name, List.of(), List.of(), List.of(slim)));
+        folds.add(new Fold(name, List.of(), List.of(), List.of(slim), List.of()));
+        return this;
+    }
+
+    /** What went before comes back with the last thing that went: it made more room than was missing. */
+    public OneRow again(Component... back) {
+        Fold f = folds.remove(folds.size() - 1);
+        folds.add(new Fold(f.name(), f.gone(), f.instead(), f.slim(), List.of(back)));
         return this;
     }
 
@@ -142,17 +149,18 @@ public final class OneRow extends JPanel {
         }
         boolean stands = false;
         boolean isStandIn = false;
+        boolean gone = false;
         for (int i = 0; i < folds.size(); i++) {
             Fold f = folds.get(i);
-            if (i < n && f.gone().contains(c)) {
-                return false;
+            if (i < n) {
+                gone = (gone || f.gone().contains(c)) && !f.back().contains(c);
             }
             if (f.instead().contains(c)) {
                 isStandIn = true;
                 stands |= i < n;
             }
         }
-        return !isStandIn || stands;
+        return !gone && (!isStandIn || stands);
     }
 
     private int widthOf(int n) {

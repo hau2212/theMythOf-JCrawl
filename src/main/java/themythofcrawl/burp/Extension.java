@@ -113,8 +113,10 @@ public final class Extension implements BurpExtension {
         };
         try {
             SwingUtilities.invokeAndWait(build);
-        } catch (Exception e) {
-            api.logging().logToError(Text.EXT_NAME + ": lỗi dựng giao diện: " + e);
+        } catch (Exception e) {                                    // what really went wrong, and where: this line is all the user can send us
+            Throwable why = e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e;
+            api.logging().logToError(Text.EXT_NAME + ": lỗi dựng giao diện: " + why
+                    + java.util.Arrays.stream(why.getStackTrace()).limit(8).map(s -> "\n    " + s).collect(java.util.stream.Collectors.joining()));
         }
 
         // V_12.8: every handler is its own class; initialize() only wires them (composition root)

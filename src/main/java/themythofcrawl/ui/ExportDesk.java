@@ -44,9 +44,10 @@ final class ExportDesk {
     private final MainPanel ui;
     private final List<Runnable> listeners = new ArrayList<>();
     private final Timer soon = new Timer(SOON, e -> start());
+    /** First it is busy, then it says so: else a page that listens takes the table of before for the one of now. */
     private final Runnable changed = () -> {
-        tell();
         later();
+        tell();
     };
     private ProjectData data;
     private Extra extra = Extra.NONE;
@@ -120,8 +121,8 @@ final class ExportDesk {
     void show(Tab t) {
         if (t != null && !t.same(want)) {
             want = t;
-            tell();
             later();
+            tell();
         }
     }
 

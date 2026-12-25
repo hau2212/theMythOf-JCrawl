@@ -22,6 +22,7 @@ final class SideSplit {
     private final JComponent side;
     private final boolean below;
     private boolean on;
+    private boolean filled = true;
     /** The size of the whole when it was divided last, and where the divider was put then. */
     private int divided, put;
 
@@ -50,7 +51,7 @@ final class SideSplit {
             @Override
             public void componentResized(ComponentEvent e) {
                 int w = size(side), at = split.getDividerLocation();
-                if (on && w > 0 && size(split) == divided && at != put && at + split.getDividerSize() + w == divided) {
+                if (open() && w > 0 && size(split) == divided && at != put && at + split.getDividerSize() + w == divided) {
                     put = at;
                     prefs.set(key + "side.w", String.valueOf(Math.round(w / Theme.current().scale)));
                 }
@@ -67,6 +68,19 @@ final class SideSplit {
         return on;
     }
 
+    /** V_16.21: whether there is anything to show in it. Without that it takes no room, and it comes back by itself. */
+    void filled(boolean something) {
+        if (filled != something) {
+            filled = something;
+            show();
+        }
+    }
+
+    /** It is switched on, and there is something to show in it. */
+    boolean open() {
+        return on && filled;
+    }
+
     void open(boolean open) {
         on = open;
         prefs.set(key + "side", on ? "on" : "off");
@@ -74,15 +88,15 @@ final class SideSplit {
     }
 
     private void show() {
-        side.setVisible(on);
-        split.setDividerSize(on ? 6 : 0);
+        side.setVisible(open());
+        split.setDividerSize(open() ? 6 : 0);
         divide();
         split.revalidate();
     }
 
     private void divide() {
         int w = size(split);
-        if (w <= 0 || !on) {
+        if (w <= 0 || !open()) {
             return;
         }
         Theme t = Theme.current();

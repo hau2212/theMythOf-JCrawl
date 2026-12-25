@@ -25,7 +25,7 @@ final class CallTabs extends JPanel {
             new SegmentedToggle.Option("Request, response", "Nội dung đang lưu trong JCrawl", t -> t.accent, null),
             new SegmentedToggle.Option("Trong Burp history", "Các lần trình duyệt gọi API này trong Proxy history, chọn một bản để thay", t -> t.accent, null),
             new SegmentedToggle.Option("Bản cũ", "Các bản đã bị thay, dùng lại được", t -> t.accent, null));
-    final MarkField.Line template = new MarkField.Line();
+    final ApiPathLine template;
     private final CardLayout cards = new CardLayout();
     private final JPanel body = new JPanel(cards);
     private final JPanel bar = new JPanel(new BorderLayout(Theme.SPACE_2, 0)) {
@@ -42,13 +42,12 @@ final class CallTabs extends JPanel {
     HistoryPane history;
     VersionsPane versions;
     private transient ApiGroup api;
-    private int turn;
 
     CallTabs(MainPanel ui, JComponent messages) {
         super(new BorderLayout());
         this.ui = ui;
         toggle.setFixedHeight(22);
-        template.setOpaque(false);
+        template = new ApiPathLine(ui);
         bar.add(toggle, BorderLayout.WEST);
         bar.add(template, BorderLayout.CENTER);
         javax.swing.JButton mark = Ui.button("Đánh dấu {id}", t -> Icons.edit(t.dup.text()),
@@ -67,7 +66,6 @@ final class CallTabs extends JPanel {
 
     /** Null = nothing, or something that is no API (a held request): only the messages. EDT. */
     void show(ApiGroup g) {
-        boolean other = g != api;
         api = g;
         bar.setVisible(g != null);
         if (g == null) {
@@ -75,34 +73,14 @@ final class CallTabs extends JPanel {
             cards.show(body, CARDS[MESSAGES]);
             return;
         }
-        if (other) {
-            template.template(themythofcrawl.core.Text.stripQuery(g.path()));
-        }
         counts();
-        template();
+        template.show(g);
         if (history != null) {
             history.show(g);
         }
         if (versions != null) {
             versions.show(g);
         }
-    }
-
-    /** Which part of the path changes. Asked for on another thread: it waits while lines are put together. */
-    private void template() {
-        ApiGroup g = api;
-        int mine = ++turn;
-        Thread t = new Thread(() -> {
-            String now = ui.engine.sameApi().template(g);
-            javax.swing.SwingUtilities.invokeLater(() -> {
-                if (mine == turn) {
-                    template.template(now);
-                    template.setToolTipText(now.contains("{") ? "Phần tô tím là phần thay đổi: mọi giá trị ở đó là cùng một API" : null);
-                }
-            });
-        }, "JCrawl-template");
-        t.setDaemon(true);
-        t.start();
     }
 
     private void counts() {
@@ -132,7 +110,7 @@ final class CallTabs extends JPanel {
             return;
         }
         counts();
-        template();
+        template.changed();
         if (history != null) {
             history.changed();
         }

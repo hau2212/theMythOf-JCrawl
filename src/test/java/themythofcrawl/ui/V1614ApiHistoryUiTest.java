@@ -89,9 +89,9 @@ class V1614ApiHistoryUiTest {
     private HistoryPane history(ApiGroup g) throws Exception {
         on(() -> {
             ui.jumpToGroup(g);
-            ui.api.callTabs.open(CallTabs.HISTORY);
+            ui.api.pane.open(ApiPane.View.HISTORY);
         });
-        HistoryPane p = ui.api.callTabs.history;
+        HistoryPane p = ui.api.pane.history;
         until("đọc xong history", () -> p.model.getRowCount() > 0 && p.foot.getText().startsWith("Đã đọc"));
         return p;
     }
@@ -103,9 +103,9 @@ class V1614ApiHistoryUiTest {
         HistoryPane p = history(g);
         assertEquals(409, g.origStatus());
         on(() -> {
-            assertEquals("Trong Burp history 3", ui.api.callTabs.toggle.optionText(CallTabs.HISTORY));
-            assertEquals("Bản cũ 0", ui.api.callTabs.toggle.optionText(CallTabs.OLD));
-            assertEquals("/api/orders/{id}", themythofcrawl.core.ApiIndex.common(ui.api.callTabs.template.text()));
+            assertEquals("Burp history 3", ui.api.pane.toggle.optionText(ApiPane.View.HISTORY.ordinal()));
+            assertEquals("Bản cũ", ui.api.pane.toggle.optionText(ApiPane.View.OLD.ordinal()));
+            assertEquals("/api/orders/{id}", themythofcrawl.core.ApiIndex.common(ui.api.pane.template.text()));
             assertEquals(3, p.model.getRowCount(), "bản đang dùng (409) hiện dù chỉ xem 2xx");
             assertTrue(p.group.optionText(0).endsWith(" 3"));
         });
@@ -130,7 +130,7 @@ class V1614ApiHistoryUiTest {
         on(() -> p.use.doClick());
         until("thay xong", () -> Integer.valueOf(200).equals(g.origStatus()) && p.model.rows.stream().anyMatch(l -> l.now() && l.call().path().equals(path)));
         assertEquals(path, g.path());
-        until("bảng và tab theo kịp", () -> ui.api.callTabs.toggle.optionText(CallTabs.OLD).equals("Bản cũ 1"));
+        until("bảng và tab theo kịp", () -> ui.api.pane.toggle.optionText(ApiPane.View.OLD.ordinal()).equals("Bản cũ 1"));
         until("một bản đang dùng", () -> p.model.rows.stream().filter(l -> l.now()).count() == 1);
         on(() -> {
             int now = java.util.stream.IntStream.range(0, p.model.getRowCount()).filter(i -> p.model.rows.get(i).now()).findFirst().orElseThrow();
@@ -139,8 +139,8 @@ class V1614ApiHistoryUiTest {
         until("bản đang dùng không thay được bằng chính nó", () -> p.picked != null && !p.use.isEnabled());
         until("bên trái là bản đang dùng mới", () -> p.compare.said().equals("Hai bản giống nhau") && p.compare.leftText().contains("/1042"));
 
-        on(() -> ui.api.callTabs.open(CallTabs.OLD));
-        VersionsPane v = ui.api.callTabs.versions;
+        on(() -> ui.api.pane.open(ApiPane.View.OLD));
+        VersionsPane v = ui.api.pane.versions;
         until("bản cũ", () -> v.model.getRowCount() == 1 && v.picked != null);
         on(() -> {
             assertEquals(409, v.model.getValueAt(0, 2));
@@ -223,7 +223,7 @@ class V1614ApiHistoryUiTest {
         HistoryPane p = history(g);
         themythofcrawl.store.FileStorage other = ws.create("Khác", "admin");
         on(() -> ui.openWorkspaceAt(other.dir()));
-        until("không còn API của workspace trước", () -> ui.api.callTabs.shown() == null && ui.treeTab.callTabs.shown() == null);
+        until("không còn API của workspace trước", () -> ui.api.pane.shown() == null && ui.treeTab.callTabs.shown() == null);
         on(() -> assertEquals(0, ui.api.groupModel.getRowCount()));
         assertTrue(e.groups().isEmpty());
         until("bảng history cũng trống", () -> !p.isShowing());

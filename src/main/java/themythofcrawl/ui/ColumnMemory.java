@@ -40,6 +40,9 @@ public final class ColumnMemory {
     private final Map<Integer, Integer> defaultWidths = new LinkedHashMap<>();
     private final Set<Integer> hiddenModelCols = new LinkedHashSet<>();
     private final Set<Integer> defaultHidden = new LinkedHashSet<>();
+    /** V_16.21: columns the user has shown or hidden by hand; {@link #auto} leaves them alone. */
+    private final Set<Integer> chosen = new LinkedHashSet<>();
+    private Runnable onReset = () -> { };
     private final Timer saveTimer;
     private boolean restoring;
 
@@ -147,6 +150,11 @@ public final class ColumnMemory {
                     }
                 }
             }
+            for (Object o : Json.list(m, "chosen")) {
+                if (o instanceof Number n) {
+                    chosen.add(n.intValue());
+                }
+            }
             Map<String, Object> widths = Json.obj(m, "widths");
             applyLayout(order, widths, hidden);
         } catch (RuntimeException ignored) {
@@ -212,14 +220,37 @@ public final class ColumnMemory {
         return !hiddenModelCols.contains(modelIndex);
     }
 
+    /**
+     * V_16.21: a column that comes and goes with what the table shows (the host when there is more than one). It is not remembered, and
+     * a column the user has shown or hidden by hand stays as it is.
+     */
+    void auto(int modelIndex, boolean visible) {
+        if (!chosen.contains(modelIndex)) {
+            put(modelIndex, visible);
+        }
+    }
+
+    /** Runs after "Đặt lại cột mặc định". */
+    void onReset(Runnable r) {
+        onReset = r;
+    }
+
     public void setColumnVisible(int modelIndex, boolean visible) {
+        if (put(modelIndex, visible)) {
+            chosen.add(modelIndex);
+            saveNow();
+        }
+    }
+
+    /** False = it was so already. */
+    private boolean put(int modelIndex, boolean visible) {
         if (modelIndex < 0 || modelIndex >= canonicalByModel.size() || canonicalByModel.get(modelIndex) == null) {
-            return;
+            return false;
         }
         TableColumnModel cm = table.getColumnModel();
         if (!visible) {
             if (cm.getColumnCount() <= 1 || hiddenModelCols.contains(modelIndex)) {
-                return;
+                return false;
             }
             TableColumn tc = canonicalByModel.get(modelIndex);
             restoring = true;
@@ -231,7 +262,7 @@ public final class ColumnMemory {
             }
         } else {
             if (!hiddenModelCols.contains(modelIndex)) {
-                return;
+                return false;
             }
             TableColumn tc = canonicalByModel.get(modelIndex);
             restoring = true;
@@ -247,7 +278,7 @@ public final class ColumnMemory {
                 restoring = false;
             }
         }
-        saveNow();
+        return true;
     }
 
     private int desiredInsertPos(int modelIndex, TableColumnModel cm) {
@@ -270,6 +301,7 @@ public final class ColumnMemory {
         restoring = true;
         try {
             hiddenModelCols.clear();
+            chosen.clear();
             TableColumnModel cm = table.getColumnModel();
             while (cm.getColumnCount() > 0) {
                 cm.removeColumn(cm.getColumn(0));
@@ -296,6 +328,7 @@ public final class ColumnMemory {
             prefs.set(prefKey, null);
         }
         table.doLayout();
+        onReset.run();
     }
 
     public void saveNow() {
@@ -310,7 +343,8 @@ public final class ColumnMemory {
             TableColumn tc = cm.getColumn(v);
             int mi = tc.getModelIndex();
             order.add(mi);
-            int w = (table.getWidth() > 0 && tc.getWidth() > 0) ? tc.getWidth() : tc.getPreferredWidth();
+            // a table that fills its window: the width of the moment is the window's, the preferred one is the user's
+            int w = table.getAutoResizeMode() == JTable.AUTO_RESIZE_OFF && table.getWidth() > 0 && tc.getWidth() > 0 ? tc.getWidth() : tc.getPreferredWidth();
             widths.put(String.valueOf(mi), w > 0 ? w : tc.getPreferredWidth());
         }
         for (int mi : hiddenModelCols) {
@@ -326,6 +360,7 @@ public final class ColumnMemory {
         root.put("order", order);
         root.put("widths", widths);
         root.put("hidden", new ArrayList<>(hiddenModelCols));
+        root.put("chosen", new ArrayList<>(chosen));
         prefs.set(prefKey, Json.write(root));
     }
 
@@ -354,7 +389,8 @@ public final class ColumnMemory {
 
             @Override
             public void columnMarginChanged(ChangeEvent e) {
-                if (!restoring) {
+                boolean byHand = table.getAutoResizeMode() == JTable.AUTO_RESIZE_OFF || table.getTableHeader() != null && table.getTableHeader().getResizingColumn() != null;
+                if (!restoring && byHand) {
                     scheduleSave();
                 }
             }
@@ -366,7 +402,7 @@ public final class ColumnMemory {
 
         JTableHeader header = table.getTableHeader();
         if (header != null) {
-            header.setToolTipText("Kéo cạnh để đổi rộng · Kéo tiêu đề để đổi thứ tự · Chuột phải để ẩn/hiện hoặc đặt lại cột");
+            header.setToolTipText("Bấm để xếp, kéo cạnh để đổi rộng, kéo tên để đổi thứ tự, chuột phải để ẩn hoặc hiện cột");
             header.addMouseListener(new MouseAdapter() {
                 private void maybeMenu(MouseEvent e) {
                     if (e.isPopupTrigger() || (SwingUtilities.isRightMouseButton(e) && e.getID() == MouseEvent.MOUSE_PRESSED)) {
@@ -387,8 +423,25 @@ public final class ColumnMemory {
         }
     }
 
+    private java.util.function.Supplier<JPopupMenu> menu = this::buildColumnPopupMenu;
+
+    /** V_16.21: a table with a list of its own for the right click on its header. */
+    void menu(java.util.function.Supplier<JPopupMenu> own) {
+        menu = own;
+    }
+
+    /** Also when it is hidden. */
+    TableColumn column(int modelIndex) {
+        return canonicalByModel.get(modelIndex);
+    }
+
+    /** Every column, in the order they stand in at first. */
+    List<Integer> columns() {
+        return List.copyOf(defaultOrder);
+    }
+
     private void showColumnMenu(MouseEvent e) {
-        JPopupMenu menu = buildColumnPopupMenu();
+        JPopupMenu menu = this.menu.get();
         menu.show(e.getComponent(), e.getX(), e.getY());
     }
 

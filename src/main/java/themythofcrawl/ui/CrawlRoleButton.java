@@ -11,9 +11,11 @@ import themythofcrawl.ui.theme.Theme;
 final class CrawlRoleButton extends BarButton {
     private static final String AUTO = "Tự nhận diện";
     private final Engine engine;
+    private final transient MainPanel ui;
 
     CrawlRoleButton(MainPanel ui, boolean words) {
         super(AUTO);
+        this.ui = ui;
         engine = ui.engine;
         if (words) {
             before("Crawl bằng");
@@ -32,20 +34,26 @@ final class CrawlRoleButton extends BarButton {
     ClusterMenu menu() {
         ClusterMenu m = ClusterMenu.popup().head("Tài khoản bạn đang dùng để crawl",
                 "API vai trò khác đã thấy thì ghi thêm người thấy, không tạo bản trùng");
-        m.cluster(Theme.Cluster.VIEW);
-        pick(m, AUTO + " theo token, cookie", null);
-        m.cluster(Theme.Cluster.ROLE);
-        for (Role r : engine.roles().all()) {
-            pick(m, r.name(), r.name());
-        }
-        pick(m, Engine.CRAWL_ACCOUNT, Engine.CRAWL_ACCOUNT);
+        fill(m, ui);
         return m;
     }
 
-    private void pick(ClusterMenu m, String text, String role) {
-        m.pick(text, null, Objects.equals(role, engine.crawlRoleOverride()), () -> {
-            engine.setCrawlRoleOverride(role);
-            sync();
+    /** V_16.21: also as a part of another menu. */
+    static void fill(ClusterMenu m, MainPanel ui) {
+        Engine engine = ui.engine;
+        m.cluster(Theme.Cluster.VIEW);
+        pick(m, ui, AUTO + " theo token, cookie", null);
+        m.cluster(Theme.Cluster.ROLE);
+        for (Role r : engine.roles().all()) {
+            pick(m, ui, r.name(), r.name());
+        }
+        pick(m, ui, Engine.CRAWL_ACCOUNT, Engine.CRAWL_ACCOUNT);
+    }
+
+    private static void pick(ClusterMenu m, MainPanel ui, String text, String role) {
+        m.pick(text, null, Objects.equals(role, ui.engine.crawlRoleOverride()), () -> {
+            ui.engine.setCrawlRoleOverride(role);
+            ui.crawlRoles.forEach(CrawlRoleButton::sync);
         });
     }
 }

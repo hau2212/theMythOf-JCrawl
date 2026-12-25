@@ -2927,10 +2927,7 @@ public final class Engine {
 
     /** V_16.13: the crawl account's best answer, which role answers are compared with (never the error of a resend). */
     public byte[] baselineOf(ApiGroup g) {
-        RoleResult r = g.origResult();
-        Integer st = r.status();
-        return r.responseBlob() != null && st != null && st >= 200 && st < 300 ? r.responseBlob().bytes()
-                : Blob.bytesOf(g.origResponse());
+        return Blob.bytesOf(themythofcrawl.core.AccessMatrix.baseline(g));
     }
 
     /** V_16.12: see {@link RequestComposer#sendAdHocRequest}. */

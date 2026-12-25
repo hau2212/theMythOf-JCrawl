@@ -55,6 +55,9 @@ public class EmptyState extends JPanel {
         }
         if (cta != null) {
             cta.setAlignmentX(Component.CENTER_ALIGNMENT);
+            java.awt.Dimension d = cta.getPreferredSize();
+            cta.setPreferredSize(new java.awt.Dimension(d.width + 2 * Theme.SPACE_2, Theme.current().scaled(Theme.CONTROL)));
+            cta.setMaximumSize(cta.getPreferredSize());
             stack.add(Box.createVerticalStrut(Theme.SPACE_3));
             stack.add(cta);
         }

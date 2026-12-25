@@ -85,10 +85,10 @@ class V70BurpTableLayoutTest {
                 ui.tick(true);
                 TableColumnModel cm = ui.api.table.getColumnModel();
                 List<Integer> order = viewModelOrder(cm);
-                assertEquals(List.of(GroupTableModel.GID_COL, GroupTableModel.METHOD_COL, GroupTableModel.HOST_COL,
-                        GroupTableModel.URL_COL, GroupTableModel.STATUS_COL, GroupTableModel.LENGTH_COL,
-                        GroupTableModel.ROLES_COL), order.subList(0, 7), "Burp History column order");
-                for (int hidden : new int[] {GroupTableModel.COPY_COL, GroupTableModel.GROUP_COL,
+                assertEquals(List.of(GroupTableModel.GID_COL, GroupTableModel.METHOD_COL,
+                        GroupTableModel.URL_COL, GroupTableModel.STATUS_COL, GroupTableModel.LENGTH_COL, GroupTableModel.TIME_COL,
+                        GroupTableModel.AUDIT_COL), order, "Burp History column order; one host only, so no column for it");
+                for (int hidden : new int[] {GroupTableModel.COPY_COL, GroupTableModel.GROUP_COL, GroupTableModel.ROLES_COL,
                         GroupTableModel.SOURCE_COL, GroupTableModel.COPIED_COL}) {
                     assertFalse(order.contains(hidden), "column " + hidden + " must be hidden by default");
                 }
@@ -98,8 +98,9 @@ class V70BurpTableLayoutTest {
                 mem.resetDefaults();
                 assertFalse(viewModelOrder(cm).contains(GroupTableModel.SOURCE_COL), "reset brings back default hidden set");
 
+                mem.setColumnVisible(GroupTableModel.ROLES_COL, true);
                 int stripView = ui.api.table.convertColumnIndexToView(GroupTableModel.ROLES_COL);
-                assertTrue(ui.api.table.getCellRenderer(0, stripView) instanceof RoleStripRenderer);
+                assertTrue(ui.api.table.getCellRenderer(0, stripView) instanceof ApiCells.Paint);
                 assertFalse(String.valueOf(ui.api.groupModel.getValueAt(0, GroupTableModel.ROLES_COL)).isBlank());
 
                 // Branch-only tree: no API (GROUP) nodes by default

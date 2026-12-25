@@ -17,7 +17,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -141,7 +140,7 @@ final class PlacesPage {
     final GroupTable table;
     final PlacesSide side;
     final EmptyState empty = new EmptyState(t -> Icons.check(t.muted, 28), " ", " ");
-    final JButton emptyMain = Ui.solidPrimary("Bỏ lọc", null, () -> this.emptyRun.run());
+    final JButton emptyMain = Ui.tall(Ui.solidPrimary("Bỏ lọc", null, () -> this.emptyRun.run()));
     boolean stale = true;
 
     private final MainPanel ui;

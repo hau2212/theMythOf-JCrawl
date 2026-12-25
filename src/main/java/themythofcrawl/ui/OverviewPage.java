@@ -76,7 +76,7 @@ final class OverviewPage {
     private final CardLayout cards = new CardLayout();
     private final JPanel middle = new JPanel(cards);
     private final EmptyState empty = new EmptyState(t -> Icons.folder(t.muted, 28), " ", " ");
-    private final JButton emptyMain = Ui.secondaryBtn("Mở cài đặt lưu...", null, this::emptyAction);
+    private final JButton emptyMain = Ui.tall(Ui.secondaryBtn("Mở cài đặt lưu...", null, this::emptyAction));
     private Runnable emptyRun = () -> { };
 
     private final MainPanel ui;

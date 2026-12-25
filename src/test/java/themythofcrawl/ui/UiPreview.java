@@ -666,7 +666,7 @@ public final class UiPreview {
                 lists.add(TreeMenus.colours(ui[0], "Toppage > menu").menu());
                 ui[0].api.select(g, null);
                 ApiTabMenus t = ui[0].api.menus;
-                lists.addAll(List.of(t.folded(), t.filter(), t.layout(), t.detail().menu(), t.roles().menu()));
+                lists.addAll(List.of(t.page(), t.whole(), t.filter(), t.layout(), t.columns(), t.detail().menu()));
                 lists.add(ActionMenus.forApi(ui[0].root(), e, g, null, null).menu());
                 lists.add(new CrawlRoleButton(ui[0], true).menu().menu());
                 int i = 0;
@@ -776,7 +776,6 @@ public final class UiPreview {
                                 ui[0].treeTab.tree.selectGroup(g);
                                 ui[0].api.select(g, null);
                                 ui[0].treeTab.work.selectionChanged();
-                                ui[0].api.work.selectionChanged();
                             });
                         }
                     });

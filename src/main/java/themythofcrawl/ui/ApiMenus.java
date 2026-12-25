@@ -80,70 +80,86 @@ final class ApiMenus {
                 }
             });
         }
-        SendMenus.fill(m.sub("Gửi cách khác", Icons::sliders), ui, list, at.row());
-        m.item("Sửa rồi gửi...", Icons::edit, () -> RequestComposerDialog.showFloating(at.c(), engine, g, at.row(), at.after()));
-        if (one && (ActionEngine.isActionMethod(g.method()) || g.hasFirstOkSnapshot() || engine.actionEngine().detectIds(g.path(), new byte[0]).size() > 0)) {
-            ActionMenus.ids(m.sub("Gửi lại với ID khác", Icons::strategySwap), at.c(), engine, g, at.rows(), at.after());
-        }
+        ClusterMenu other = m.sub("Gửi cách khác", Icons::sliders);
+        other.item("Sửa rồi gửi...", Icons::edit, () -> RequestComposerDialog.showFloating(at.c(), engine, g, at.row(), at.after()));
+        SendMenus.fill(other, ui, list, at.row());
 
         m.cluster(Theme.Cluster.VIEW);
         if (!at.rows().isEmpty() && one) {
-            m.item("Mở vai trò đang chọn trong Repeater", Icons::repeater, () -> engine.toRepeater(g, List.copyOf(at.rows()), false));
-        }
-        m.item(one ? "Mở cả API trong Repeater" : "Mở trong Repeater", Icons::repeater, "Ctrl+R", () -> ui.push(list));
-        m.item("Xem trong Bảng API", Icons::api, () -> ui.jumpToGroup(g));
-        ClusterMenu more = m.sub("Xem thêm", Icons::info);
-        more.item("Hỏi đáp...", Icons::chat, g.qa().isEmpty() ? null : "đang có " + g.qa().size(), () -> ui.qaPage.of(g));
-        more.item("Các lần bắt...", Icons::dup, () -> ui.openLineage(g, at.c(), at.x(), at.y()));
-        more.item("Vì sao là API mới hoặc trùng", Icons::info, () -> MarkDialogs.why(ui, g));
-        more.item("Lịch sử vị trí", Icons::compass, () -> ui.showPlaceOf(g.bookKey()));
-        if (one && !engine.numbers().ofList(g)) {
-            String stt = engine.numbers().of(g);
-            more.item("Sửa STT...", Icons::edit, stt.isEmpty() ? "chưa có" : "đang là " + stt, () -> SttDialog.ask(ui, g));
-        }
-        if (one && g.target() != null) {
-            TargetEntry tg = g.target();
-            more.cluster(Theme.Cluster.VIEW).note("Excel dòng " + tg.line() + ", STT " + tg.sttText());
-            more.item("Mở file Excel tại dòng này", Icons::excel, () -> ExcelJump.open(ui, tg));
-            more.item("Xem dòng này trong Danh sách API", Icons::excel, () -> ui.jumpToTarget(tg));
-            more.item("Chép vị trí", Icons::document, ExcelJump.where(engine.targets(), tg), () -> Ui.copyToClipboard(ExcelJump.where(engine.targets(), tg)));
+            m.item(at.rows().size() == 1 ? "Mở vai trò đang chọn trong Repeater" : "Mở " + at.rows().size() + " vai trò đang chọn trong Repeater", Icons::repeater,
+                    () -> engine.toRepeater(g, List.copyOf(at.rows()), false));
+        } else {
+            m.item("Mở trong Repeater", Icons::repeater, "Ctrl+R", () -> ui.push(list));
         }
 
         m.cluster(Theme.Cluster.ARRANGE);
-        place(m, ui, list);
-        if (engine.clustersInBranch(g.branch()).isEmpty() && list.stream().allMatch(x -> engine.clusterOf(x.gid()) == null)) {
-            m.item("Gom vào nhóm mới...", Icons::cluster, () -> ui.createClusterDialog(list));
-        } else {
-            clusters(m.sub("Nhóm", Icons::cluster), ui, list);
+        List<ApiGroup> pending = list.stream().filter(ApiGroup::pending).toList();
+        if (!pending.isEmpty()) {
+            m.item("Xác nhận vị trí", Icons::check, pending.size() + " API", () -> engine.confirm(pending, ""));
         }
+        m.item("Chuyển sang nhánh khác...", Icons::move, one ? null : list.size() + " API", () -> ui.moveDialog(list));
+        ClusterMenu sorts = m.sub("Nhóm và nhãn", Icons::cluster);
+        if (list.stream().anyMatch(x -> !x.placeHistory().isEmpty())) {
+            sorts.item("Đưa về vị trí trước", Icons::undo, () -> ui.revert(list));
+        }
+        clusters(sorts, ui, list);
+        tags(sorts, ui, list);
 
-        m.cluster(Theme.Cluster.REPLACE);
-        m.item("Đánh dấu {id} trong đường dẫn...", Icons::edit, one ? null : list.size() + " API", () -> MarkDialog.open(ui, list));
+        ClusterMenu path = m.cluster(Theme.Cluster.REPLACE).sub("Đường dẫn và bản cũ", Icons::clock);
+        path.item("Đánh dấu {id} trong đường dẫn...", Icons::edit, one ? null : list.size() + " API", () -> MarkDialog.open(ui, list));
         long kept = list.stream().filter(ApiGroup::recoverableOk).count();
         if (kept > 0) {
-            m.item("Lấy lại bản 200", Icons::undo, "không gửi gì" + (kept > 1 ? ", " + kept + " API" : ""), () -> ui.restoreOk(list));
+            path.item("Lấy lại bản 200", Icons::undo, "không gửi gì" + (kept > 1 ? ", " + kept + " API" : ""), () -> ui.restoreOk(list));
         }
-        versions(m.sub("Bản cũ và request gốc", Icons::clock), ui, list, at);
+        versions(path, ui, list, at);
 
         m.cluster(Theme.Cluster.PUSH);
         m.item("Đẩy lên server bản đã lưu...", Icons::upload, one ? null : list.size() + " API", () -> LoggerExportDialog.openGroups(ui, list))
                 .setToolTipText("Đẩy request, response đang lưu lên server theo dõi. Không gửi lại tới site");
-
-        m.cluster(Theme.Cluster.ROLE);
-        ClusterMenu block = m.sub(one ? "Vai trò và chặn" : "Vai trò", Icons::strategyShield);
-        block.item("Bật, tắt vai trò...", Icons::role, () -> ui.roleScopeDialog(false, RoleScopes.Scope.API, null, list, null));
-        if (one) {
-            ActionMenus.gate(block, at.c(), engine, g, at.rows(), at.after());
-        }
-        tags(m.sub("Nhãn", Icons::tag), ui, list);
         m.also(Theme.Cluster.DANGER).item("Đánh dấu lỗi...", Icons::alertMark, g.openBugCount() > 0 ? "đang có " + g.openBugCount() : null,
                 () -> BugForm.mark(ui, g, null, at.row() != null && !at.row().original() ? at.row().roleKey() : "", ""));
 
+        m.cluster(Theme.Cluster.ROLE);
+        if (one) {
+            ClusterMenu block = m.sub("Vai trò, chặn, đổi ID", Icons::strategyShield);
+            block.item("Bật, tắt vai trò...", Icons::role, () -> ui.roleScopeDialog(false, RoleScopes.Scope.API, null, list, null));
+            ActionMenus.gate(block, at.c(), engine, g, at.rows(), at.after());
+            if (ActionEngine.isActionMethod(g.method()) || g.hasFirstOkSnapshot() || !engine.actionEngine().detectIds(g.path(), new byte[0]).isEmpty()) {
+                ActionMenus.ids(block, at.c(), engine, g, at.rows(), at.after());
+            }
+        } else {
+            m.item("Bật, tắt vai trò...", Icons::role, () -> ui.roleScopeDialog(false, RoleScopes.Scope.API, null, list, null));
+        }
         m.cluster(Theme.Cluster.MINOR);
+        more(m.sub("Xem thêm", Icons::info), ui, list, at);
         m.item("Chép STT và đường dẫn", Icons::document, "Ctrl+Shift+C", () -> ui.copy(list));
         m.cluster(Theme.Cluster.DANGER);
         boolean dup = one && !engine.isOrigin(g);
         m.item(dup ? "Xóa lần bắt trùng này" : "Xóa...", Icons::trash, one ? null : list.size() + " API", () -> ui.delete(list));
+    }
+
+    /** What is known about the API elsewhere. */
+    private static void more(ClusterMenu m, MainPanel ui, List<ApiGroup> list, At at) {
+        Engine engine = ui.engine;
+        ApiGroup g = list.get(0);
+        boolean one = list.size() == 1;
+        m.cluster(Theme.Cluster.VIEW);
+        m.item("Xem trong Bảng API", Icons::api, () -> ui.jumpToGroup(g));
+        m.item("Hỏi đáp...", Icons::chat, g.qa().isEmpty() ? null : "đang có " + g.qa().size(), () -> ui.qaPage.of(g));
+        m.item("Các lần bắt...", Icons::dup, () -> ui.openLineage(g, at.c(), at.x(), at.y()));
+        m.item("Vì sao là API mới hoặc trùng", Icons::info, () -> MarkDialogs.why(ui, g));
+        m.item("Lịch sử vị trí", Icons::compass, () -> ui.showPlaceOf(g.bookKey()));
+        if (one && !engine.numbers().ofList(g)) {
+            String stt = engine.numbers().of(g);
+            m.item("Sửa STT...", Icons::edit, stt.isEmpty() ? "chưa có" : "đang là " + stt, () -> SttDialog.ask(ui, g));
+        }
+        if (one && g.target() != null) {
+            TargetEntry tg = g.target();
+            m.cluster(Theme.Cluster.VIEW).note("Excel dòng " + tg.line() + ", STT " + tg.sttText());
+            m.item("Mở file Excel tại dòng này", Icons::excel, () -> ExcelJump.open(ui, tg));
+            m.item("Xem dòng này trong Danh sách API", Icons::excel, () -> ui.jumpToTarget(tg));
+            m.item("Chép vị trí", Icons::document, ExcelJump.where(engine.targets(), tg), () -> Ui.copyToClipboard(ExcelJump.where(engine.targets(), tg)));
+        }
     }
 
     // =================================================================== parts that other menus use too

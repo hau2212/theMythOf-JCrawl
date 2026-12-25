@@ -62,7 +62,7 @@ final class TimePage {
     final ApiChips chips = new ApiChips(this::fill);
     final GroupTable table = new GroupTable("API theo thời gian", this::picked).free().heads(this::head).grey(this::faint);
     final EmptyState empty = new EmptyState(t -> Icons.clock(t.muted, 28), " ", " ");
-    final JButton emptyMain = Ui.solidPrimary("Bỏ lọc", null, () -> this.emptyRun.run());
+    final JButton emptyMain = Ui.tall(Ui.solidPrimary("Bỏ lọc", null, () -> this.emptyRun.run()));
     boolean stale = true;
 
     private final MainPanel ui;

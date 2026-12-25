@@ -9,8 +9,8 @@ import java.util.stream.Collectors;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
-import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 
 import themythofcrawl.app.BurpHistory;
@@ -22,6 +22,7 @@ import themythofcrawl.model.ApiVersion;
 import themythofcrawl.model.Blob;
 import themythofcrawl.model.Exchange;
 import themythofcrawl.model.RoleResult;
+import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.SearchField;
 import themythofcrawl.ui.kit.SegmentedToggle;
 import themythofcrawl.ui.theme.Theme;
@@ -32,7 +33,9 @@ import themythofcrawl.ui.theme.Theme;
  */
 final class HistoryPane extends CallPane<Line> {
     private static final long serialVersionUID = 1L;
-    private static final String[] COLS = {"Giờ", "Method", "Đường dẫn thật", "Mã", "Độ dài", "Tài khoản", "Ghi chú"};
+    private static final GroupTable.Column[] COLS = {new GroupTable.Column("Giờ", 78, 74, 110), new GroupTable.Column("Method", 74, 70, 90),
+            new GroupTable.Column("Đường dẫn", 260, 130, 0), new GroupTable.Column("Mã", 50, 46, 64), new GroupTable.Column("Độ dài", 72, 66, 96),
+            new GroupTable.Column("Tài khoản", 104, 86, 180), new GroupTable.Column("Nhận xét", 170, 100, 0)};
     private static final String KEY_OK = "tmoc.ui.history.only2xx";
     private static final int FIND_MAX = 500;
 
@@ -44,14 +47,15 @@ final class HistoryPane extends CallPane<Line> {
     final JCheckBox only = new JCheckBox("Chỉ 2xx");
     final SearchField search = new SearchField("Tìm trong cả history", 12);
     final JComboBox<Object> target = new JComboBox<>();
-    final JButton use;
-    final JButton push;
-    final JButton repeater;
-    final JButton open;
-    final JButton add;
-    final JButton same;
-    final JButton replace;
-    private final JPanel instead;
+    final BarButton kind = new BarButton("Đúng API này");
+    final BarButton use = button("Dùng bản này", Icons::check, true, () -> replace(false));
+    final BarButton push = button("Đẩy bản này", Icons::arrowUp, false, () -> push(ui, selected() == null ? null : picked, "Burp history"));
+    final BarButton repeater = button("Mở trong Repeater", Icons::repeater, false, () -> repeater(ui, api, picked));
+    final BarButton open = button("Mở API đó", Icons::arrowRight, true, this::open);
+    final BarButton add = button("Thêm làm API riêng", Icons::plus, true, this::add);
+    final BarButton same = button("Là cùng API này...", Icons::edit, false, this::same);
+    final BarButton replace = button("Dùng bản này...", Icons::check, false, () -> replace(true));
+    private final JLabel instead = Ui.muted("Thay cho");
     private transient BurpHistory.Found found;
     private transient List<Line> hits = List.of();
     private int loads;
@@ -59,48 +63,40 @@ final class HistoryPane extends CallPane<Line> {
     private boolean stale = true;
 
     HistoryPane(MainPanel ui) {
-        super(ui, "Bản chọn", COLS, 2, new int[] {92, 66, 250, 44, 64, 90, 150});
+        super(ui, "Bản chọn", COLS, 2, 4, 5, 0);
         history = ui.burpHistory;
         only.setOpaque(false);
         only.setSelected(!"0".equals(ui.uiPrefs.get(KEY_OK)));
         only.setToolTipText("Ẩn các lần gọi không thành công. Bản đang dùng luôn hiện");
         search.setToolTipText("Tìm mọi request trong history theo method, host, đường dẫn, mã, tài khoản");
         search.getAccessibleContext().setAccessibleName("Tìm trong cả history của Burp");
-        group.setFixedHeight(22);
-        JButton again = Ui.secondaryBtn("Đọc lại", t -> Icons.refresh(t.fg, 13), history::again);
+        group.setFixedHeight(Theme.CONTROL);
+        BarButton again = button("Đọc lại", Icons::refresh, false, history::again);
         again.setToolTipText("Đọc lại toàn bộ history của Burp, dùng khi vừa xóa history hoặc vừa sửa vai trò");
-        JPanel bar = new JPanel(new WrapLayout(java.awt.FlowLayout.LEFT, Theme.SPACE_2, 2));
-        bar.setOpaque(false);
-        bar.add(group);
-        bar.add(only);
-        bar.add(search);
-        bar.add(again);
-        top.add(bar);
-
-        use = Ui.solidPrimary("Dùng bản này", t -> Icons.check(t.accent.onSolid()), () -> replace(false));
-        use.setToolTipText("Thay bản đang lưu trong JCrawl bằng bản chọn. Bản cũ vào tab \"Bản cũ\". Không gửi gì tới site");
-        push = Ui.secondaryBtn("Đẩy bản này", t -> Icons.arrowUp(t.fg), () -> push(ui, selected() == null ? null : picked, "Burp history"));
-        repeater = Ui.secondaryBtn("Repeater", t -> Icons.repeater(t.fg), () -> repeater(ui, api, picked));
-        repeater.setToolTipText("Mở trong Burp Repeater, chưa gửi gì");
-        open = Ui.solidPrimary("Mở API đó", t -> Icons.arrowRight(t.accent.onSolid()), () -> {
-            Line l = selected();
-            ApiGroup g = l == null ? null : ui.engine.group(l.gid());
-            if (g != null) {
-                ui.jumpToGroup(g);
+        kind.setToolTipText("Xem các lần gọi nào: đúng API này, khác method, hay đường dẫn gần giống");
+        kind.opens(() -> {
+            ClusterMenu m = ClusterMenu.popup();
+            for (int i = 0; i < 3; i++) {
+                int at = i;
+                m.pick(group.optionText(i), null, group.selectedIndex() == i, () -> group.setSelectedIndex(at, true));
             }
+            m.cluster(Theme.Cluster.MINOR).check(only.getText(), only.isSelected(), on -> only.doClick(0));
+            return m.menu();
         });
-        add = Ui.solidPrimary("Thêm làm API riêng", t -> Icons.plus(t.accent.onSolid()), this::add);
+        kind.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
+        top.left(group, kind, only).right(search, again).squeeze("again", again).foldInto("group", kind, group).fold("only", only);
+
+        use.setToolTipText("Thay bản đang lưu trong JCrawl bằng bản chọn. Bản cũ vào tab \"Bản cũ\". Không gửi gì tới site");
+        repeater.setToolTipText("Mở trong Burp Repeater, chưa gửi gì");
         add.setToolTipText("Thêm một dòng vào JCrawl từ bản này, ở cùng nhánh. Không gửi gì tới site");
-        same = Ui.secondaryBtn("Là cùng API này...", t -> Icons.edit(t.dup.text()), this::same);
         same.setToolTipText("Đánh dấu chỗ khác nhau là phần thay đổi {id}, xem trước rồi mới gộp");
-        replace = Ui.secondaryBtn("Dùng bản này...", null, () -> replace(true));
         replace.setToolTipText("Thay API đang xem bằng API khác này, hỏi trước khi thay");
         target.setToolTipText("Bản chọn thay cho bản gốc của API, hay cho kết quả của một vai trò");
         target.getAccessibleContext().setAccessibleName("Thay cho");
-        instead = Ui.flow(java.awt.FlowLayout.LEFT, Ui.muted("Thay cho"), target);
-        for (Component c : new Component[] {use, open, add, same, push, repeater, replace, instead}) {
-            actions.add(c);
-        }
+        target.setPrototypeDisplayValue("Bản gốc của");
+        Ui.high(target);
+        actions.left(instead, target, use, open, add, same, replace, push, repeater)
+                .squeeze("repeater", repeater).squeeze("push", push).squeeze("replace", replace).fold("instead", instead).squeeze("same", same);
         target.addActionListener(Ui.safe(e -> compareAgain()));
         group.onChange(i -> arrange());
         only.addActionListener(Ui.safe(e -> {
@@ -108,6 +104,8 @@ final class HistoryPane extends CallPane<Line> {
             arrange();
         }));
         search.onChange(q -> load());
+        Ui.key(search, "ESCAPE", () -> search.setText(""));
+        Ui.key(search, "DOWN", table::requestFocusInWindow);
         addHierarchyListener(e -> {
             if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
                 history.poke();
@@ -117,6 +115,30 @@ final class HistoryPane extends CallPane<Line> {
             }
         });
         act(null);
+    }
+
+    /** A button of the line under the messages: the page has the same words in its list already. */
+    static BarButton button(String text, java.util.function.BiFunction<java.awt.Color, Integer, javax.swing.Icon> icon, boolean main, Runnable run) {
+        BarButton b = new BarButton(text).glyph(icon);
+        if (main) {
+            b.look(BarButton.Look.SOLID, t -> t.accent);
+        }
+        b.addActionListener(Ui.safe(e -> run.run()));
+        return b;
+    }
+
+    private void open() {
+        Line l = selected();
+        ApiGroup g = l == null ? null : ui.engine.group(l.gid());
+        if (g != null) {
+            ui.jumpToGroup(g);
+        }
+    }
+
+    /** All of them have the same method, unless one looks at others. */
+    @Override
+    boolean says(int column) {
+        return column != 1 || model.rows.stream().anyMatch(l -> api == null || !l.call().method().equalsIgnoreCase(api.method()));
     }
 
     /** Another API, or the same one again. EDT. */
@@ -187,7 +209,8 @@ final class HistoryPane extends CallPane<Line> {
 
     private void arrange() {
         boolean finding = !search.getText().isBlank();
-        group.setVisible(!finding);       // the search looks at the whole history
+        top.want(group, !finding);        // the search looks at the whole history
+        top.want(kind, !finding);
         List<Line> all = finding ? hits : found == null ? List.of()
                 : switch (group.selectedIndex()) {
                     case 1 -> found.method();
@@ -200,6 +223,7 @@ final class HistoryPane extends CallPane<Line> {
             count(group, 1, "Khác method", ready ? found.method().size() : -1);
             count(group, 2, "Gần giống", ready ? found.near().size() : -1);
         }
+        kind.setText(group.optionText(group.selectedIndex()));
         List<Line> shown = only.isSelected() ? all.stream().filter(l -> l.call().ok() || l.now() || l.shown() != null).toList() : all;
         say(all, shown, finding);
         rows(shown);
@@ -236,7 +260,7 @@ final class HistoryPane extends CallPane<Line> {
         empty.setMessage(title, hint);
         String read = st == BurpHistory.State.READY ? "Đã đọc " + number(history.total()) + " request trong history lúc " + time(history.readAt()) + ". " : "";
         foot.setText((real == 0 && !shown.isEmpty() ? title + ". " : !finding || shown.isEmpty() ? "" : all.size() == FIND_MAX ? "Chỉ hiện " + FIND_MAX + " dòng mới nhất. " : "Tìm thấy " + shown.size() + " dòng. ") + read
-                + "Trang này không gửi gì tới site đang test");
+                + "Không gửi gì tới site");
         foot.setToolTipText(foot.getText());
     }
 
@@ -349,26 +373,27 @@ final class HistoryPane extends CallPane<Line> {
 
     @Override
     void act(Line l) {
-        if (use == null) {
+        if (use == null || instead == null) {
             return;     // while the base class is built
         }
         boolean mine = isSame(l), there = picked != null, whole = there && picked.response() != null;
-        use.setVisible(l == null || mine);
+        actions.want(use, l == null || mine);
         use.setEnabled(whole && !l.now());
-        push.setVisible(l == null || mine);
+        actions.want(push, l == null || mine);
         push.setEnabled(whole && picked.ok());
         push.setToolTipText(whole && !picked.ok() ? "Bản này là " + picked.status() + ", chỉ đẩy bản 2xx" : "Đẩy đúng bản này lên server theo dõi, không gửi gì tới site");
-        instead.setVisible(l == null || mine);
+        actions.want(instead, l == null || mine);
+        actions.want(target, l == null || mine);
         target.setEnabled(whole);
-        open.setVisible(l != null && !mine && l.gid() != 0);
+        actions.want(open, l != null && !mine && l.gid() != 0);
         if (l != null && l.gid() != 0) {
             open.setText("Mở " + Text.apiLabel(l.gid()));
         }
-        add.setVisible(l != null && !mine && l.gid() == 0);
+        actions.want(add, l != null && !mine && l.gid() == 0);
         add.setEnabled(there);
-        same.setVisible(l != null && !mine && api != null && l.call().method().equalsIgnoreCase(api.method())
+        actions.want(same, l != null && !mine && api != null && l.call().method().equalsIgnoreCase(api.method())
                 && l.call().op().equals(Text.nz(api.op())) && MarkDialog.sameLength(l.call().path(), api.path()));
-        replace.setVisible(l != null && !mine);
+        actions.want(replace, l != null && !mine);
         replace.setEnabled(whole);
         repeater.setEnabled(there);
         if (l != null && mine && l.call().id() != seen) {
@@ -394,7 +419,7 @@ final class HistoryPane extends CallPane<Line> {
         }
         JPopupMenu m = new JPopupMenu();
         for (JButton b : new JButton[] {use, open, add, same, push, repeater, replace}) {
-            if (b.isVisible() && b.isEnabled()) {
+            if (actions.wanted(b) && b.isEnabled()) {
                 m.add(Ui.item(b.getText(), b::doClick));
             }
         }

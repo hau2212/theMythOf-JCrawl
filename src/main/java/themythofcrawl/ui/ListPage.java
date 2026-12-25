@@ -111,7 +111,7 @@ final class ListPage {
     private final CardLayout cards = new CardLayout();
     private final JPanel middle = new JPanel(cards);
     final EmptyState empty = new EmptyState(t -> Icons.document(t.muted, 28), " ", " ");
-    final JButton emptyMain = Ui.secondaryBtn("Bỏ lọc", null, this::emptyAction);
+    final JButton emptyMain = Ui.tall(Ui.secondaryBtn("Bỏ lọc", null, this::emptyAction));
     private Runnable emptyRun = () -> { };
 
     private final MainPanel ui;

@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-import javax.swing.JButton;
+import themythofcrawl.ui.kit.BarButton;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.Text;
@@ -15,24 +15,21 @@ import themythofcrawl.model.Exchange;
 /** V_16.14 "Bản cũ": every exchange that was replaced, and the way back. Sends nothing. */
 final class VersionsPane extends CallPane<ApiVersion> {
     private static final long serialVersionUID = 1L;
-    private static final String[] COLS = {"Thay lúc", "Đường dẫn", "Mã", "Tài khoản", "Vì sao thay"};
+    private static final GroupTable.Column[] COLS = {new GroupTable.Column("Thay lúc", 84, 78, 110), new GroupTable.Column("Đường dẫn", 270, 130, 0),
+            new GroupTable.Column("Mã", 50, 46, 64), new GroupTable.Column("Tài khoản", 104, 86, 180), new GroupTable.Column("Vì sao thay", 230, 110, 0)};
 
-    final JButton use;
-    private final JButton push;
-    private final JButton repeater;
+    final BarButton use = HistoryPane.button("Dùng lại", Icons::undo, true, this::use);
+    private final BarButton push = HistoryPane.button("Đẩy bản này", Icons::arrowUp, false, () -> HistoryPane.push(ui, picked, "Bản cũ"));
+    private final BarButton repeater = HistoryPane.button("Mở trong Repeater", Icons::repeater, false, () -> HistoryPane.repeater(ui, api, picked));
 
     VersionsPane(MainPanel ui) {
-        super(ui, "Bản cũ", COLS, 1, new int[] {92, 270, 44, 100, 260});
+        super(ui, "Bản cũ", COLS, 1, 3, 0);
+        bar.setVisible(false);
         empty.setMessage("Chưa có bản cũ nào", "Mỗi khi một bản bị thay, bản trước nằm ở đây và dùng lại được");
-        use = Ui.solidPrimary("Dùng lại", t -> Icons.undo(t.accent.onSolid()), this::use);
         use.setToolTipText("Đưa bản này về làm bản đang dùng. Bản đang dùng vào danh sách này. Không gửi gì tới site");
-        push = Ui.secondaryBtn("Đẩy bản này", t -> Icons.arrowUp(t.fg), () -> HistoryPane.push(ui, picked, "Bản cũ"));
-        repeater = Ui.secondaryBtn("Repeater", t -> Icons.repeater(t.fg), () -> HistoryPane.repeater(ui, api, picked));
         repeater.setToolTipText("Mở trong Burp Repeater, chưa gửi gì");
-        actions.add(use);
-        actions.add(push);
-        actions.add(repeater);
-        foot.setText("Trang này không gửi gì tới site đang test");
+        actions.left(use, push, repeater).squeeze("repeater", repeater).squeeze("push", push);
+        foot.setText("Không gửi gì tới site");
         Ui.onDoubleClick(table, () -> {
             if (use.isEnabled()) {
                 use.doClick();
@@ -111,7 +108,7 @@ final class VersionsPane extends CallPane<ApiVersion> {
 
     @Override
     void act(ApiVersion v) {
-        if (use == null) {
+        if (repeater == null) {
             return;     // while the base class is built
         }
         use.setEnabled(v != null);

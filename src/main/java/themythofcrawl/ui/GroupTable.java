@@ -102,8 +102,7 @@ final class GroupTable {
     record Group(String before, String name, String more, String chip, Theme.Token tone, java.util.function.IntFunction<javax.swing.Icon> icon, boolean grey) {
     }
 
-    /** The edge at the left of a line that has a colour, and of a group row. */
-    private static final int LANE = 4;
+    private static final int LANE = CellPaint.LANE;
 
     private static final class Head {
         final String name;
@@ -127,7 +126,12 @@ final class GroupTable {
                 to = to < 0 ? next(row, -step) : to;
             }
             if (to >= 0) {
+                boolean asWhole = still != null && column == 0 && to != was && GroupTable.this.column() < 0
+                        && !(java.awt.EventQueue.getCurrentEvent() instanceof MouseEvent);          // up and down keep the row as a whole
                 super.changeSelection(to, column, toggle, extend);
+                if (asWhole) {
+                    whole();
+                }
                 if (to > 0 && rows.get(to - 1) instanceof Head) {
                     scrollRectToVisible(getCellRect(to - 1, column, true));
                     scrollRectToVisible(getCellRect(to, column, true));
@@ -137,7 +141,7 @@ final class GroupTable {
 
         @Override
         public String getToolTipText(MouseEvent e) {
-            return tip(rowAtPoint(e.getPoint()), columnAtPoint(e.getPoint()));
+            return tip(rowAtPoint(e.getPoint()), modelColumn(this, columnAtPoint(e.getPoint())));
         }
     };
     private List<Column> columns = List.of();
@@ -153,6 +157,10 @@ final class GroupTable {
     private Function<String, Group> heads;
     private java.util.function.Predicate<String> grey = id -> false;
     private boolean free;
+    /** V_16.21: the first columns, which stay where they are while the others move sideways; null = none do. */
+    private ThemedTable still;
+    private int frozen;
+    private java.util.function.IntFunction<String> under;
 
     /** {@code picked}: other rows are picked. */
     GroupTable(String name, Runnable picked) {
@@ -179,29 +187,181 @@ final class GroupTable {
                 }
             }
         });
-        table.getTableHeader().addMouseListener(new MouseAdapter() {
-            private int edge;
+        table.getTableHeader().addMouseListener(new Sorts(table));
+    }
 
-            @Override
-            public void mousePressed(MouseEvent e) {
-                edge = table.getTableHeader().getCursor().getType();
+    private final class Sorts extends MouseAdapter {
+        private final JTable of;
+        private int edge;
+
+        Sorts(JTable of) {
+            this.of = of;
+        }
+
+        @Override
+        public void mousePressed(MouseEvent e) {
+            edge = of.getTableHeader().getCursor().getType();
+        }
+
+        @Override
+        public void mouseReleased(MouseEvent e) {
+            if (edge == java.awt.Cursor.E_RESIZE_CURSOR) {
+                keep();
             }
+        }
 
-            @Override
-            public void mouseReleased(MouseEvent e) {
-                if (edge == java.awt.Cursor.E_RESIZE_CURSOR) {
-                    keep();
-                }
+        @Override
+        public void mouseClicked(MouseEvent e) {
+            int c = of.columnAtPoint(e.getPoint());
+            if (SwingUtilities.isLeftMouseButton(e) && c >= 0 && edge != java.awt.Cursor.E_RESIZE_CURSOR) {
+                sort(of.convertColumnIndexToModel(c));
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ columns that stay
+    /**
+     * V_16.21: the first {@code n} columns stay where they are while the others move sideways. They are a table of their own on the same
+     * rows with the same picked ones; the keyboard always works in {@link #table}. To be called before the columns are given.
+     */
+    GroupTable freeze(int n) {
+        frozen = n;
+        if (still != null) {
+            return this;
+        }
+        still = new ThemedTable(model, null, table.getSelectionModel()) {
+            private static final long serialVersionUID = 1L;
 
             @Override
-            public void mouseClicked(MouseEvent e) {
-                int c = table.columnAtPoint(e.getPoint());
-                if (SwingUtilities.isLeftMouseButton(e) && c >= 0 && edge != java.awt.Cursor.E_RESIZE_CURSOR) {
-                    sort(c);
+            public String getToolTipText(MouseEvent e) {
+                return tip(rowAtPoint(e.getPoint()), modelColumn(this, columnAtPoint(e.getPoint())));
+            }
+        };
+        Ui.style(still);
+        still.setRowHeight(table.getRowHeight());
+        still.setExtensionHeaderRenderer(new Top());
+        still.getTableHeader().setReorderingAllowed(false);
+        still.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        still.setFillsViewportHeight(true);
+        still.setFocusable(false);
+        still.getAccessibleContext().setAccessibleName(table.getAccessibleContext().getAccessibleName() + ", các cột đứng yên");
+        still.getTableHeader().addMouseListener(new Sorts(still));
+        still.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {                       // the row as a whole: no column of the other part
+                table.requestFocusInWindow();
+                whole();
+                picked.run();
+            }
+        });
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        table.getColumnModel().getSelectionModel().addListSelectionListener(e -> {
+            table.repaint();
+            if (!e.getValueIsAdjusting() && !filling) {
+                picked.run();
+            }
+        });
+        javax.swing.Action left = table.getActionMap().get("selectPreviousColumn");
+        table.getActionMap().put("selectPreviousColumn", new javax.swing.AbstractAction() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {               // left of the first one: the row as a whole
+                if (column() <= frozen) {
+                    whole();
+                } else {
+                    left.actionPerformed(e);
                 }
             }
         });
+        AuditRenderer.sameHover(table, still);
+        AuditRenderer.sameHover(still, table);
+        return this;
+    }
+
+    /** The picked rows as they are, and no column. */
+    private void whole() {
+        var sel = table.getColumnModel().getSelectionModel();
+        sel.clearSelection();
+        sel.setAnchorSelectionIndex(-1);
+        sel.setLeadSelectionIndex(-1);
+    }
+
+    /** Both parts in one frame. */
+    javax.swing.JScrollPane frame() {
+        javax.swing.JScrollPane s = MainPanel.scroll(table);
+        s.setRowHeaderView(still);
+        s.setCorner(javax.swing.ScrollPaneConstants.UPPER_LEADING_CORNER, still.getTableHeader());
+        s.getRowHeader().addChangeListener(e -> {                            // the wheel over the part that stays moves both
+            int y = s.getRowHeader().getViewPosition().y;
+            Point p = s.getViewport().getViewPosition();
+            if (p.y != y) {
+                s.getViewport().setViewPosition(new Point(p.x, y));
+            }
+        });
+        return s;
+    }
+
+    ThemedTable still() {
+        return still;
+    }
+
+    /** The width of every column, in the order they were given; the part that stays gets as wide as its columns. */
+    void widths(int[] w) {
+        int all = 0;
+        for (int c = 0; c < w.length; c++) {
+            TableColumn col = part(c).getColumnModel().getColumn(c < frozen ? c : c - frozen);
+            col.setPreferredWidth(w[c]);
+            col.setWidth(w[c]);
+            all += c < frozen ? w[c] : 0;
+        }
+        still.setPreferredScrollableViewportSize(new Dimension(all, 10));
+        still.revalidate();
+        table.revalidate();
+    }
+
+    private ThemedTable part(int column) {
+        return still != null && column < frozen ? still : table;
+    }
+
+    private static int modelColumn(JTable of, int view) {
+        return view < 0 ? -1 : of.convertColumnIndexToModel(view);
+    }
+
+    /** The column that is picked besides the row, -1 = the row as a whole. */
+    int column() {
+        int c = table.getColumnModel().getSelectionModel().getLeadSelectionIndex();
+        return c < 0 || c >= table.getColumnCount() ? -1 : table.convertColumnIndexToModel(c);
+    }
+
+    /** The columns are other ones now: this one is the picked one, without telling anybody; -1 = the row as a whole. */
+    void side(int column) {
+        filling = true;
+        try {
+            if (column < frozen) {
+                whole();
+            } else {
+                table.getColumnModel().getSelectionModel().setSelectionInterval(column - frozen, column - frozen);
+            }
+        } finally {
+            filling = false;
+        }
+    }
+
+    /** Picks a line and one of its columns; {@code column} -1 = the line as a whole. */
+    boolean pick(String id, int column) {
+        if (column < frozen) {
+            whole();
+        } else {
+            table.getColumnModel().getSelectionModel().setSelectionInterval(column - frozen, column - frozen);
+        }
+        return pick(id);
+    }
+
+    /** V_16.21: a second, grey line under the name of a column; null = none. A name that is too long takes both lines. */
+    GroupTable under(java.util.function.IntFunction<String> says) {
+        under = says;
+        return this;
     }
 
     GroupTable onSort(Runnable r) {
@@ -249,13 +409,19 @@ final class GroupTable {
             all = List.of();
             rows = List.of();
             model.fireTableStructureChanged();
+            if (still != null) {
+                for (int c = cs.size() - 1; c >= 0; c--) {
+                    ThemedTable other = part(c) == table ? still : table;
+                    other.getColumnModel().removeColumn(other.getColumnModel().getColumn(c));
+                }
+            }
         } finally {
             filling = false;
         }
         Paint cell = new Paint();
         Theme t = Theme.current();
         for (int c = 0; c < cs.size(); c++) {
-            TableColumn col = table.getColumnModel().getColumn(c);
+            TableColumn col = part(c).getColumnModel().getColumn(part(c) == table ? c - (still == null ? 0 : frozen) : c);
             Column of = cs.get(c);
             col.setCellRenderer(cell);
             col.setMinWidth(t.scaled(of.least));
@@ -274,7 +440,12 @@ final class GroupTable {
 
     /** The user dragged a border: the same columns come back like this. */
     private void keep() {
-        widths.put(columns, java.util.stream.IntStream.range(0, columns.size()).map(c -> table.getColumnModel().getColumn(c).getWidth()).toArray());
+        if (still == null) {
+            widths.put(columns, java.util.stream.IntStream.range(0, columns.size()).map(c -> table.getColumnModel().getColumn(c).getWidth()).toArray());
+        } else {
+            still.setPreferredScrollableViewportSize(new Dimension(still.getColumnModel().getTotalColumnWidth(), 10));
+            still.revalidate();
+        }
     }
 
     /** Up, down, and back to the order it came in. */
@@ -311,7 +482,10 @@ final class GroupTable {
                 List<Object> l = new ArrayList<>(rows);
                 l.set(r, now);
                 rows = l;
-                table.repaint(table.getCellRect(r, 0, true).union(table.getCellRect(r, columns.size() - 1, true)));
+                table.repaint(table.getCellRect(r, 0, true).union(table.getCellRect(r, table.getColumnCount() - 1, true)));
+                if (still != null) {
+                    still.repaint();
+                }
             }
         }
     }
@@ -394,10 +568,14 @@ final class GroupTable {
                 now.addAll(ls);
             }
         });
+        int side = column();
         filling = true;
         try {
             rows = now;
             model.fireTableDataChanged();
+            if (still != null && side >= frozen && side < columns.size()) {       // the picked column goes on being picked
+                table.getColumnModel().getSelectionModel().setSelectionInterval(side - frozen, side - frozen);
+            }
             Map<String, Integer> where = new HashMap<>();
             for (int r = 0; r < now.size(); r++) {
                 where.put(key(now.get(r)), r);
@@ -561,16 +739,7 @@ final class GroupTable {
         if (x.tip != null) {
             return x.tip;
         }
-        String s = x.text + (x.more.isEmpty() ? "" : " " + x.more);
-        return table.getFontMetrics(font(x, Theme.current())).stringWidth(s) > table.getCellRect(r, c, false).width - 14 ? s : null;
-    }
-
-    private static Font font(Cell c, Theme t) {
-        return switch (c.look) {
-            case MONO, PATH -> t.monoFont;
-            case CHIP -> t.smallBoldFont;
-            default -> t.baseFont;
-        };
+        return CellPaint.cut(part(c), x, r, part(c) == table && still != null ? c - frozen : c);
     }
 
     final class Model extends AbstractTableModel {
@@ -615,7 +784,7 @@ final class GroupTable {
         public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focused, int r, int c) {
             of = t;
             row = r;
-            column = c;
+            column = modelColumn(t, c);
             on = sel && !head(r);
             return this;
         }
@@ -633,8 +802,10 @@ final class GroupTable {
                 Theme t = Theme.of(of.getBackground(), of.getForeground());
                 int w = getWidth(), h = getHeight();
                 Group look = head(row) && heads != null ? heads.apply(((Head) rows.get(row)).name) : null;
-                g.setColor(head(row) ? t.surfaceAlt : on ? t.rowPick : AuditRenderer.isHovered(of, row) ? t.hover : t.surface);
-                g.fillRect(0, 0, w, h);
+                if (head(row)) {
+                    g.setColor(t.surfaceAlt);
+                    g.fillRect(0, 0, w, h);
+                }
                 if (look != null) {
                     band(g, t, ((Head) rows.get(row)).name, look);
                     return;
@@ -647,75 +818,15 @@ final class GroupTable {
                 if (l == null) {
                     return;
                 }
-                boolean faint = !on && grey.test(l.id);
-                Cell x = l.cells.get(column);
-                Theme.Token k = x.tone == null ? null : faint ? t.neutral : x.tone.apply(t);
-                Color ink = k == null ? faint ? t.muted : t.fg : k == t.neutral ? t.muted : k.text();
-                if (column == 0 && l.lane != null) {
-                    g.setColor((faint ? t.neutral : l.lane.apply(t)).base());
-                    g.fillRect(0, 0, LANE, h);
-                    g.translate(LANE, 0);
-                    w -= LANE;
-                }
-                Font f = font(x, t);
-                switch (x.look) {
-                    case CHIP -> CompareTable.chip(g, k == null ? t.neutral : k, f, x.text, 6, h, w - 8);
-                    case PATH -> path(g, ink, t.muted, f, x.text, w - 14);
-                    case MONO -> text(g, ink, f, CompareTable.clipLeft(x.text, g.getFontMetrics(f), w - 14), 7, w);
-                    case DOT -> {
-                        int d = t.scaled(8);
-                        g.setColor(k == null ? t.muted : k.base());
-                        g.fillOval(7, (h - d) / 2, d, d);
-                        int end = text(g, faint ? t.muted : t.fg, f, x.text, 7 + d + 7, w - d - 20);
-                        if (!x.more.isEmpty()) {
-                            text(g, t.muted, f, x.more, end + 8, w - end - 12);
-                        }
-                    }
-                    default -> {
-                        int end = text(g, ink, f, x.text, 7, w - 14);
-                        if (!x.more.isEmpty()) {
-                            text(g, t.muted, f, x.more, end + (x.text.isEmpty() ? 0 : 8), w - end - 12);
-                        }
-                    }
-                }
-                g.setColor(t.grid);
-                g.drawLine(0, h - 1, w, h - 1);
-                if (on) {
-                    g.setColor(t.rowPickEdge);
-                    g.drawLine(0, 0, w, 0);
-                    g.drawLine(0, h - 1, w, h - 1);
-                    if (column == 0 && l.lane == null) {
-                        g.fillRect(0, 0, 3, h);
-                    }
+                CellPaint.cell(g, of, t, w, h, l.cells.get(column), row, column, l.lane, on, !on && grey.test(l.id));
+                if (still != null && on && column == column() && row == table.getSelectionModel().getLeadSelectionIndex()) {
+                    g.setColor(t.accent.base());                          // the cell that what is said below is about
+                    g.drawRect(0, 0, w - 1, h - 1);
+                    g.drawRect(1, 1, w - 3, h - 3);
                 }
             } finally {
                 g.dispose();
             }
-        }
-
-        /** Without room the query goes first, then the beginning: the end tells the APIs apart. */
-        private void path(Graphics2D g, Color ink, Color soft, Font f, String s, int room) {
-            FontMetrics fm = g.getFontMetrics(f);
-            int q = s.indexOf('?');
-            if (q >= 0 && fm.stringWidth(s) > room) {
-                String cut = BarButton.clip(s, fm, room);
-                s = cut.length() > q + 1 ? cut : s.substring(0, q);
-            }
-            char[] c = CompareTable.clipLeft(s, fm, room).toCharArray();
-            g.setFont(f);
-            AuditRenderer.drawPathBuffer(g, fm, c, c.length, -1, 7, (getHeight() - fm.getHeight()) / 2 + fm.getAscent(), ink, soft);
-        }
-
-        private int text(Graphics2D g, Color c, Font f, String s, int x, int room) {
-            if (room < 8) {
-                return x;
-            }
-            FontMetrics fm = g.getFontMetrics(f);
-            g.setFont(f);
-            g.setColor(c);
-            String say = BarButton.clip(s, fm, room);
-            g.drawString(say, x, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
-            return x + fm.stringWidth(say);
         }
 
         /** The branch, as its row in the tree looks: its colour as ground, a line above and an edge at the left. */
@@ -774,8 +885,8 @@ final class GroupTable {
                 i.paintIcon(this, g, 6, (getHeight() - i.getIconHeight()) / 2);
             }
             int from = 6 + t.scaled(12) + 6 - me.x, room = of.getWidth() - t.scaled(80);
-            int x = text(g, t.fg, t.boldFont, h.name, from, Math.max(60, room));
-            text(g, t.muted, t.baseFont, String.valueOf(h.n), x + 10, Integer.MAX_VALUE);
+            int x = CellPaint.text(g, t.fg, t.boldFont, h.name, from, getHeight(), Math.max(60, room));
+            CellPaint.text(g, t.muted, t.baseFont, String.valueOf(h.n), x + 10, getHeight(), Integer.MAX_VALUE);
             g.setColor(t.border);
             g.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
         }
@@ -790,14 +901,15 @@ final class GroupTable {
         @Override
         public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focused, int r, int c) {
             of = t;
-            column = c;
-            setToolTipText("Bấm để xếp theo " + columns.get(c).name.toLowerCase(Locale.ROOT));
+            column = modelColumn(t, c);
+            String name = columns.get(column).name, more = under == null ? null : under.apply(column);
+            setToolTipText(more == null ? "Bấm để xếp theo " + name.toLowerCase(Locale.ROOT) : name + ", " + more + "\nBấm để xếp theo cột này");
             return this;
         }
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(40, Theme.current().scaled(28));
+            return new Dimension(40, Theme.current().scaled(under == null ? 28 : 44));
         }
 
         @Override
@@ -805,25 +917,8 @@ final class GroupTable {
             Graphics2D g = (Graphics2D) g0.create();
             CompareTable.quality(g);
             Theme t = Theme.of(of.getBackground(), of.getForeground());
-            int w = getWidth(), h = getHeight();
-            g.setColor(t.surfaceAlt);
-            g.fillRect(0, 0, w, h);
-            FontMetrics fm = g.getFontMetrics(t.boldFont);
-            g.setFont(t.boldFont);
-            g.setColor(t.fg);
-            boolean mine = sorted == column;
-            int arrow = mine ? t.scaled(14) : 0;
-            String s = BarButton.clip(columns.get(column).name, fm, w - 12 - arrow);
-            g.drawString(s, 7, (h - fm.getHeight()) / 2 + fm.getAscent());
-            if (mine) {
-                var i = down ? Icons.chevronDown(t.accent.text(), t.scaled(11)) : Icons.chevronUp(t.accent.text(), t.scaled(11));
-                i.paintIcon(this, g, 7 + fm.stringWidth(s) + 4, (h - i.getIconHeight()) / 2);
-            }
-            g.setColor(t.border);
-            g.drawLine(0, h - 1, w, h - 1);
-            if (column > 0) {
-                g.drawLine(0, 6, 0, h - 8);
-            }
+            CellPaint.head(g, this, t, getWidth(), getHeight(), columns.get(column).name, under == null ? null : under.apply(column), column,
+                    sorted != column ? 0 : down ? -1 : 1);
             g.dispose();
         }
     }

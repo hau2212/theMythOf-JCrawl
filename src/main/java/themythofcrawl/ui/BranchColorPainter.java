@@ -51,6 +51,8 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     private static final double GREY_TOP = 0.09;
 
     static final int FRAME_LEFT = 6;
+    /** Height of a row of the tree beside a table. */
+    private static final int COMPACT = 28;
     static final int FRAME_TOP = 4;
     static final int CLUSTER_LEFT = 5;
     static final int CLUSTER_TOP = 2;
@@ -73,6 +75,7 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     }
 
     private java.util.Set<String> quiet = java.util.Set.of();
+    private boolean compact;
 
     BranchColorPainter(Engine engine) {
         this.engine = engine;
@@ -81,7 +84,19 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     void install(ThemedTree tree) {
         tree.putClientProperty(KEY, this);
         tree.setRowDecorator(this);
-        tree.setLanes(() -> lanes(Theme.of(tree.getBackground(), tree.getForeground())));
+        tree.setLanes(() -> lanes(Theme.of(tree.getBackground(), tree.getForeground()), compact));
+    }
+
+    /**
+     * V_16.21: the tree beside a table, which only says what the table shows: low rows without a space between them, the name, and the
+     * number of APIs at the right edge.
+     */
+    void compact(boolean on) {
+        compact = on;
+    }
+
+    boolean compact() {
+        return compact;
     }
 
     /** The look of this tree, or null for a tree that is not a branch tree. */
@@ -90,7 +105,11 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     }
 
     static ThemedTree.Lanes lanes(Theme th) {
-        return new ThemedTree.Lanes(th.scaled(14), th.scaled(8), th.scaled(14));
+        return lanes(th, false);
+    }
+
+    private static ThemedTree.Lanes lanes(Theme th, boolean compact) {
+        return compact ? new ThemedTree.Lanes(th.scaled(11), th.scaled(6), th.scaled(12)) : new ThemedTree.Lanes(th.scaled(14), th.scaled(8), th.scaled(14));
     }
 
     // ------------------------------------------------------------------ data
@@ -143,13 +162,13 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     }
 
     int gap(Theme th, Node n) {
-        int g = spacing().gap(rowOf(n));
+        int g = compact ? 0 : spacing().gap(rowOf(n));
         return g == 0 ? 0 : th.scaled(g);
     }
 
     /** Height of the row including the space above it. */
     int height(Theme th, Node n) {
-        return gap(th, n) + th.scaled(spacing().height(rowOf(n)));
+        return compact ? th.scaled(COMPACT) : gap(th, n) + th.scaled(spacing().height(rowOf(n)));
     }
 
     // ------------------------------------------------------------------ colours
@@ -376,11 +395,12 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
 
     /** x of the lane of a branch at this tree level (1 = right below the root row). */
     static int laneX(JTree tree, Theme th, int level) {
-        return TreeColumns.nodeX(tree, level) - lanes(th).step();
+        BranchColorPainter look = of(tree);
+        return TreeColumns.nodeX(tree, level) - lanes(th, look != null && look.compact).step();
     }
 
-    static int laneWidth(Theme th, TreeSpacing.Row row) {
-        return th.scaled(row == TreeSpacing.Row.TOP ? FRAME_LEFT : row == TreeSpacing.Row.CLUSTER ? CLUSTER_LEFT : LANE);
+    private int laneWidth(Theme th, TreeSpacing.Row row) {
+        return compact ? th.scaled(CellPaint.LANE) : th.scaled(row == TreeSpacing.Row.TOP ? FRAME_LEFT : row == TreeSpacing.Row.CLUSTER ? CLUSTER_LEFT : LANE);
     }
 
     @Override
@@ -426,7 +446,13 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         if (branch) {
             g.setColor(grey ? greyLane(th) : lane(th, n));
             g.fillRect(own, top, laneWidth(th, kind), bottom - top);
-            if (kind != TreeSpacing.Row.BRANCH) {
+            if (compact) {
+                if (!picked) {
+                    g.setColor(th.bg);
+                    g.fillRect(own, bottom - 1, w - own, 1);
+                }
+                count(g, tree, th, n, top, bottom, picked, grey);
+            } else if (kind != TreeSpacing.Row.BRANCH) {
                 int edge = th.scaled(kind == TreeSpacing.Row.TOP ? FRAME_TOP : CLUSTER_TOP);
                 g.fillRect(own, top, w - own, edge);
             }
@@ -435,6 +461,34 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
             arrow(g, th, b.x - lanes(th).arrowToCell() + 1, (top + bottom) / 2, tree.isExpanded(row),
                     grey ? readable(th, th.muted, branch && !picked ? tint(th, n, true) : th.bg) : Theme.mix(th.bg, th.fg, 0.72));
         }
+    }
+
+    /** "18 API" at the right edge, where the eye can run down over all branches. */
+    private void count(Graphics2D g, JTree tree, Theme th, Node n, int top, int bottom, boolean picked, boolean grey) {
+        String s = countOf(n);
+        if (s.isEmpty()) {
+            return;
+        }
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setFont(th.smallFont);
+        java.awt.FontMetrics fm = g.getFontMetrics();
+        g.setColor(readable(th, th.muted, picked ? th.rowPick : tint(th, n, grey)));
+        g.drawString(s, tree.getWidth() - fm.stringWidth(s) - th.scaled(10), top + (bottom - top - fm.getHeight()) / 2 + fm.getAscent());
+    }
+
+    private static String countOf(Node n) {
+        return n.kind != Node.Kind.FOLDER || n.folderMeta == null || n.folderMeta.countChip() == null ? "" : n.folderMeta.countChip();
+    }
+
+    @Override
+    public int room(ThemedTree tree, TreePath path, Rectangle b) {
+        if (!compact || !(path.getLastPathComponent() instanceof Node n)) {
+            return b.width;
+        }
+        Theme th = Theme.of(tree.getBackground(), tree.getForeground());
+        String s = countOf(n);
+        int taken = s.isEmpty() ? th.scaled(4) : tree.getFontMetrics(th.smallFont).stringWidth(s) + th.scaled(18);
+        return Math.min(b.width, tree.getWidth() - b.x - taken);
     }
 
     private static boolean dropsOn(JTree tree, TreePath path) {

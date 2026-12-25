@@ -202,6 +202,29 @@ public final class BranchTree {
         return t;
     }
 
+    /**
+     * V_16.21: the tree beside the API table, which only says what the table shows: every branch on a low row of its own with its number
+     * of APIs at the right, nothing to scroll sideways. {@code apis}: every API on one row of its own too. The caller rebuilds.
+     */
+    void filterLook(boolean apis) {
+        look.compact(true);
+        showApis = apis;
+        tree.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 8, 0));
+        tree.setRootVisible(false);
+        tree.setShowsRootHandles(true);
+        ((ThemedTree) tree).setFits(true);
+        ((ThemedTree) tree).remeasure();
+    }
+
+    /** The accounts of an API are read when it is opened; beside the API table they stand below the table instead. */
+    private void later(Node api) {
+        if (look.compact()) {
+            api.loaded = true;
+        } else {
+            api.lazy();
+        }
+    }
+
     /** The tree component: knows which name was clicked on a row that stands for a chain of branches. */
     private final class Rows extends ThemedTree {
         Rows(DefaultTreeModel m, TreeRenderer r) {
@@ -735,7 +758,7 @@ public final class BranchTree {
                 }
             }
         }
-        if (engine.config().treeChains) {
+        if (engine.config().treeChains && !(look != null && look.compact())) {
             for (Map<Node, ?> rows : List.of(ghostRows, missingRows, serverRows)) {
                 rows.keySet().forEach(n -> own.add(String.valueOf(n.key).substring(1)));
             }
@@ -954,11 +977,11 @@ public final class BranchTree {
                         expand.add(clNode);
                     }
                     for (Node m : members) {
-                        if (clOpen && expanded.contains(m.key)) {
+                        if (clOpen && expanded.contains(m.key) && !look.compact()) {
                             fillGroup(m, nodes);
                             expand.add(m);
                         } else {
-                            m.lazy();
+                            later(m);
                         }
                         clNode.add(m);
                     }
@@ -971,11 +994,11 @@ public final class BranchTree {
                 continue;
             }
             if (n.kind == Node.Kind.GROUP) {
-                if (apisOpen && expanded.contains(n.key)) {
+                if (apisOpen && expanded.contains(n.key) && !look.compact()) {
                     fillGroup(n, nodes);
                     expand.add(n);
                 } else {
-                    n.lazy();
+                    later(n);
                 }
             }
             apiParent.add(n);
