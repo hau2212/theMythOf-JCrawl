@@ -8,6 +8,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.ActionGateAuditLog;
@@ -18,6 +19,7 @@ import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.OldRules;
 import themythofcrawl.core.ProxyGate;
 import themythofcrawl.core.Text;
+import themythofcrawl.excel.PathMatch;
 import themythofcrawl.model.ActionPolicy;
 import themythofcrawl.model.ActionPolicy.PathMatchType;
 import themythofcrawl.model.ActionPolicy.ProxyEffect;
@@ -196,22 +198,42 @@ public final class GateRules {
     }
 
     // ------------------------------------------------------------------ one API, one branch
-    /** The rule made for this API alone, null = it goes by the others. */
+    /** The rule made for this API, alone or with others of the same path; null = it goes by what is meant for more. */
     public ActionPolicy of(ApiGroup g) {
-        return g == null ? null : rules().all().stream().filter(p -> p.stage().appliesToProxy() && own(g, p)).findFirst().orElse(null);
+        return g == null ? null : rules().all().stream().filter(p -> p.stage().appliesToProxy() && takes(g, p)).findFirst().orElse(null);
+    }
+
+    /** {@link #own}, or made from a request before anybody knew more than that there is a number in its path: /orders/{id} for /orders/77. */
+    private boolean takes(ApiGroup g, ActionPolicy p) {
+        if (own(g, p)) {
+            return true;
+        }
+        if (!forOne(g.method(), g.host(), p) || PathMatch.segments(p.pathPattern()).size() != PathMatch.segments(Text.stripQuery(g.path())).size()) {
+            return false;
+        }
+        ActionPolicy.Known k = rules().known(g.host(), g.path());
+        return ActionPolicy.sameApi(g.path(), p.pathPattern(), k) && ActionPolicy.valuesOnly(g.path(), p.pathPattern(), k);
+    }
+
+    private static boolean forOne(String method, String host, ActionPolicy p) {
+        return p.scopeType() == ScopeType.API_EXACT && p.methods().size() == 1 && p.methods().contains(method.toUpperCase(Locale.ROOT))
+                && p.hostPattern().equalsIgnoreCase(host) && !p.pathPattern().isEmpty();
     }
 
     private boolean own(ApiGroup g, ActionPolicy p) {
-        if (p.scopeType() != ScopeType.API_EXACT || p.methods().size() != 1 || !p.methods().contains(g.method().toUpperCase(Locale.ROOT))
-                || !p.hostPattern().equalsIgnoreCase(g.host()) || p.pathPattern().isEmpty()) {
+        return own(g.method(), g.host(), g.path(), p);
+    }
+
+    private boolean own(String method, String host, String path, ActionPolicy p) {
+        if (!forOne(method, host, p)) {
             return false;
         }
-        ApiIndex.Named k = e.sameApi().known(g.host(), g.path());
+        ApiIndex.Named k = e.sameApi().known(host, path);
         if (k == null) {
-            return ActionEngine.normalizePathTemplate(p.pathPattern()).equalsIgnoreCase(ActionEngine.normalizePathTemplate(g.path()));
+            return ActionEngine.normalizePathTemplate(p.pathPattern()).equalsIgnoreCase(ActionEngine.normalizePathTemplate(path));
         }
         String mine = ApiIndex.common(k.template());
-        ApiIndex.Named then = e.sameApi().known(g.host(), p.pathPattern());
+        ApiIndex.Named then = e.sameApi().known(host, p.pathPattern());
         return ApiIndex.common(p.pathPattern()).equalsIgnoreCase(mine) || then != null && ApiIndex.common(then.template()).equalsIgnoreCase(mine);
     }
 
@@ -220,19 +242,43 @@ public final class GateRules {
         if (g == null) {
             return;
         }
-        List<String> mine = rules().all().stream().filter(p -> p.stage().appliesToProxy() && own(g, p)).map(ActionPolicy::id).toList();
-        rules().bulkDelete(mine, "Đổi luật của " + Text.apiLabel(g.gid()));
+        String called = Text.apiLabel(g.gid());
         if (effect != null) {
-            rules().place(rule(id(g), "", ScopeType.API_EXACT, List.of(), g.host(), PathMatchType.TEMPLATE, e.sameApi().template(g), g.gid(),
-                    List.of(g.method().toUpperCase(Locale.ROOT)), effect));
+            own(g.method(), g.host(), g.path(), e.sameApi().template(g), g.gid(), called, effect);
+            return;
         }
-        saved(Text.apiLabel(g.gid()) + ": " + (effect == null ? "theo thiết lập chung" : words(effect)) + ".", g.gid());
+        List<ActionPolicy> gone = rules().all().stream().filter(p -> p.stage().appliesToProxy() && takes(g, p)).toList();
+        List<ActionPolicy> shared = gone.stream().filter(p -> !own(g, p)).toList();
+        String also = shared.isEmpty() ? "" : e.groups().stream().filter(x -> x.gid() != g.gid() && shared.stream().anyMatch(p -> takes(x, p)))
+                .limit(5).map(x -> Text.apiLabel(x.gid())).collect(Collectors.joining(", "));
+        rules().bulkDelete(gone.stream().map(ActionPolicy::id).toList(), "Đổi luật của " + called);
+        saved(called + ": theo thiết lập chung" + (also.isEmpty() ? "." : ", cả " + also + " vì cùng một luật."), g.gid());
+    }
+
+    /**
+     * From now on every request like this one goes this way, on the tree or not yet: /orders/77 and /orders/78 as well. What a number may be
+     * the name of something in ({@code /step/1}) stays as it is.
+     */
+    public void call(String method, String host, String path, ProxyEffect effect) {
+        String clean = Text.stripQuery(path), all = e.sameApi().spread(host, clean);
+        own(method, host, clean, all, null, method.toUpperCase(Locale.ROOT) + " " + Text.shortPath(all, 60), effect);
+    }
+
+    private void own(String method, String host, String path, String template, Integer gid, String called, ProxyEffect effect) {
+        List<String> mine = rules().all().stream().filter(p -> p.stage().appliesToProxy()
+                && (own(method, host, path, p) || forOne(method, host, p) && p.pathPattern().equalsIgnoreCase(template))).map(ActionPolicy::id).toList();
+        rules().bulkDelete(mine, "Đổi luật của " + called);
+        if (effect != null) {
+            rules().place(rule(id(method, host, template), "", ScopeType.API_EXACT, List.of(), host, PathMatchType.TEMPLATE, template, gid,
+                    List.of(method.toUpperCase(Locale.ROOT)), effect));
+        }
+        saved(called + ": " + (effect == null ? "theo thiết lập chung" : words(effect)) + ".", gid);
     }
 
     /** The same rule on two computers has the same number, and a number of an API of another workspace is no other one's. */
-    private String id(ApiGroup g) {
+    private static String id(String method, String host, String template) {
         try {
-            byte[] of = MessageDigest.getInstance("SHA-256").digest((g.method() + " " + g.host() + " " + e.sameApi().template(g))
+            byte[] of = MessageDigest.getInstance("SHA-256").digest((method + " " + host + " " + template)
                     .toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
             return "api-" + HexFormat.of().formatHex(of, 0, 6);
         } catch (NoSuchAlgorithmException x) {

@@ -81,7 +81,7 @@ final class Inbox {
         resume = new Resume(ui);
         Engine e = ui.engine;
         add("Request chờ bạn duyệt", "Chờ duyệt (Cổng chặn)", "Request đang bị giữ ở Proxy: gửi tới site, giữ lại hoặc hủy", t -> t.danger,
-                () -> e.proxyQueue().pendingCount(), "Mở hàng chờ", () -> ProxyInterceptDialog.showFloating(ui), k -> k.says(this::waits));
+                () -> e.proxyQueue().pendingCount(), "Mở hàng chờ", () -> ui.queue.show(), k -> k.says(this::waits));
         add("Vai trò hết hạn đăng nhập", "", "Token hết hạn hoặc lần gửi thử bị trả 401. Đăng nhập lại rồi dán token mới, nếu không mọi lần gửi đều lỗi", t -> t.danger,
                 () -> ui.roles.expiredEnabledRoles().size(), "Mở Vai trò", () -> ui.roles.openExpired(), k -> k.opensPage().says(this::expired));
         add("Chờ đẩy lên server", "", "Tự đẩy đang hỏi bạn, ví dụ vì API trùng hoặc không có trong file. Request đã tới site", t -> t.teal,

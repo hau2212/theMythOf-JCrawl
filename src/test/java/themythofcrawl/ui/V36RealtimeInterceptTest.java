@@ -169,7 +169,7 @@ final class V36RealtimeInterceptTest {
                 assertNotNull(ui.treeTab.shownHeld());
             });
 
-            // Resolve externally (e.g., from ProxyInterceptDialog or another thread) — NO tick(), NO tab switch!
+            // Resolve externally (e.g., from the queue or another thread) — NO tick(), NO tab switch!
             assertTrue(e.proxyQueue().resolve(pr.id(), ResolutionKind.FORWARD, null));
 
             edt(() -> {

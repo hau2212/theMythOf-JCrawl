@@ -162,19 +162,11 @@ final class TreeMenus {
     }
 
     private static void sendBranch(MainPanel ui, List<ApiGroup> many, List<PendingRequest> held) {
-        int sent = 0;
-        for (PendingRequest pr : held) {
-            Engine.HeldRelease r = ui.engine.releaseHeld(pr, ResolutionKind.FORWARD, pr.originalRequest());
-            if (r == Engine.HeldRelease.RELEASED || r == Engine.HeldRelease.SENT_LATE) {
-                sent++;
-            }
+        if (!held.isEmpty() && HeldSend.go(ui, held, ResolutionKind.FORWARD).stopped()) {
+            return;
         }
         if (!many.isEmpty()) {
             ui.send(many);
-        }
-        if (sent > 0) {
-            ui.syncHeader();
-            ui.flash("Đã gửi tới site " + sent + " request chờ duyệt" + (many.isEmpty() ? "" : " và " + many.size() + " API"));
         }
     }
 
@@ -219,37 +211,29 @@ final class TreeMenus {
         Engine engine = ui.engine;
         m.head(pr.method() + " " + Text.shortPath(pr.path(), 44), engine.classifyHeld(pr)).full(pr.method() + " " + pr.path());
         m.cluster(Theme.Cluster.SEND);
-        m.item("Gửi tới site ngay", Icons::send, () -> release(ui, pr, ResolutionKind.FORWARD, "Đã gửi tới site: "));
-        m.item("Gửi riêng, không qua Burp", Icons::send, "Logger++ không thấy", () -> release(ui, pr, ResolutionKind.FORWARD_QUIET, "Đã gửi riêng: "));
-        m.item("Gửi và từ nay cho API này đi thẳng", Icons::check, () -> {
-            String host = pr.service() != null ? pr.service().host() : "";
-            engine.gate().change(rules -> rules.createAtTop(ActionPolicy.quickAllowPath(host, pr.path(), List.of(pr.method()), "Cây chính")),
-                    "từ nay cho " + pr.method() + " " + Text.stripQuery(pr.path()) + " đi thẳng.");
-            release(ui, pr, ResolutionKind.FORWARD, "Đã thêm luật cho đi thẳng và gửi tới site: ");
+        m.item("Gửi tới site ngay", Icons::send, () -> HeldSend.go(ui, List.of(pr), ResolutionKind.FORWARD));
+        m.item("Gửi riêng, không qua Burp", Icons::send, "Logger++ không thấy", () -> HeldSend.go(ui, List.of(pr), ResolutionKind.FORWARD_QUIET));
+        m.item("Gửi và từ nay cho đi thẳng", Icons::check, () -> {
+            HeldSend.always(ui, pr, ActionPolicy.ProxyEffect.ALLOW_EXPLICIT);
+            HeldSend.go(ui, List.of(pr), ResolutionKind.FORWARD);
         });
         int all = engine.proxyQueue().pendingCount();
         if (picked.size() > 1 || all > 1) {
             m.cluster(Theme.Cluster.SEND);
         }
         if (picked.size() > 1) {
-            m.item("Gửi các request đang chọn", Icons::sendAll, picked.size() + " request", () -> ui.forwardHeld(picked, false));
-            m.item("Gửi riêng các request đang chọn", Icons::sendAll, picked.size() + " request", () -> ui.forwardHeld(picked, true));
+            m.item("Gửi các request đang chọn", Icons::sendAll, picked.size() + " request", () -> HeldSend.go(ui, picked, ResolutionKind.FORWARD));
+            m.item("Gửi riêng các request đang chọn", Icons::sendAll, picked.size() + " request", () -> HeldSend.go(ui, picked, ResolutionKind.FORWARD_QUIET));
         }
         if (all > 1) {
-            m.item("Gửi tất cả request đang chờ", Icons::sendAll, all + " request", () -> ui.forwardHeld(engine.proxyQueue().pending(), false));
-            m.item("Gửi riêng tất cả request đang chờ", Icons::sendAll, all + " request", () -> ui.forwardHeld(engine.proxyQueue().pending(), true));
+            m.item("Gửi tất cả request đang chờ", Icons::sendAll, all + " request", () -> HeldSend.go(ui, engine.proxyQueue().pending(), ResolutionKind.FORWARD));
+            m.item("Gửi riêng tất cả request đang chờ", Icons::sendAll, all + " request", () -> HeldSend.go(ui, engine.proxyQueue().pending(), ResolutionKind.FORWARD_QUIET));
         }
         m.cluster(Theme.Cluster.ROLE);
-        m.item("Giữ lại, lưu nháp vào cây", Icons::strategyShield, "không gửi đi", () -> release(ui, pr, ResolutionKind.HOLD_AND_SPOOF, "Đã lưu nháp vào cây, không gửi tới site: "));
-        m.item("Mở hàng chờ duyệt...", Icons::hourglass, all + " request", () -> ProxyInterceptDialog.showFloating(ui));
+        m.item("Giữ trên cây", Icons::strategyShield, "không gửi đi", () -> HeldSend.go(ui, List.of(pr), ResolutionKind.HOLD_AND_SPOOF));
+        m.item("Mở hàng chờ duyệt...", Icons::hourglass, all + " request", () -> ui.queue.show());
         m.cluster(Theme.Cluster.DANGER);
-        m.item("Hủy request này", Icons::stop, "không gửi đi", () -> release(ui, pr, ResolutionKind.DROP, "Đã hủy: "));
-    }
-
-    private static void release(MainPanel ui, PendingRequest pr, ResolutionKind kind, String done) {
-        Engine.HeldRelease r = ui.engine.releaseHeld(pr, kind, kind == ResolutionKind.DROP ? null : pr.originalRequest());
-        ui.syncHeader();
-        ui.flash(r == Engine.HeldRelease.RELEASED ? done + pr.method() + " " + Text.shortPath(pr.path(), 40) : Engine.releaseNote(r, kind, pr));
+        m.item("Hủy request này", Icons::stop, "không gửi đi", () -> HeldSend.go(ui, List.of(pr), ResolutionKind.DROP));
     }
 
     // =================================================================== nhóm, chỗ, API đã xóa, API còn thiếu

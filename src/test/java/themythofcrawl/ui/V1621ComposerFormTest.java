@@ -48,7 +48,7 @@ class V1621ComposerFormTest {
         final List<String> tabs = new CopyOnWriteArrayList<>();
         volatile Function<String, String> answer = q -> "{\"ok\":\"" + Text.requestLine(q.getBytes(StandardCharsets.UTF_8))[1] + "\"}";
         volatile int status = 200;
-        volatile boolean dead;
+        volatile boolean dead, out;
         volatile Runnable before = () -> { };
 
         @Override
@@ -66,7 +66,7 @@ class V1621ComposerFormTest {
 
         @Override
         public boolean inScope(String url) {
-            return true;
+            return !out;
         }
 
         @Override

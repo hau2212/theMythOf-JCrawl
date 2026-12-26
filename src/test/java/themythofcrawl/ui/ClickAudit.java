@@ -135,7 +135,7 @@ public final class ClickAudit {
         dialog("Bảo vệ dữ liệu", () -> DataProtectionDialog.build(null, e, g, null));
         dialog("Action Workbench", () -> ActionWorkbenchDialog.buildWorkbenchPanel(null, e, g, null, 0, null, null));
         dialog("Nhóm", () -> new OldTeamForm(ui[0], V1621OldTeamTest.quiet()).panel);
-        dialog("Hàng chờ chặn", () -> ProxyInterceptDialog.buildView(e, ui[0], null, null).panel());
+        dialog("Hàng chờ chặn", () -> new QueuePane(ui[0], null).panel);
         dialog("Composer", () -> new ComposerForm(ui[0], g, null).panel);
         dialog("Các lần bắt", () -> {
             CopiesForm f = new CopiesForm(ui[0], x -> { }, () -> { });

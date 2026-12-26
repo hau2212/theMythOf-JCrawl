@@ -145,6 +145,11 @@ public final class ActionEngine {
     /**
      * Chuẩn hóa path thành dạng template tài nguyên, ví dụ "/api/v1/orders/78/cancel" -> "/api/v1/orders/{id}/cancel".
      */
+    /** A number or a code: taken for a value where nothing says that it is a name. */
+    static boolean idLike(String segment) {
+        return PATH_SEGMENT_ID.matcher(segment).matches();
+    }
+
     public static String normalizePathTemplate(String path) {
         if (path == null || path.isEmpty()) return "/";
         String clean = Text.stripQuery(path);

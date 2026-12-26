@@ -1,6 +1,5 @@
 package themythofcrawl.ui;
 
-import java.awt.Dimension;
 import java.lang.reflect.Field;
 import java.util.prefs.Preferences;
 
@@ -22,8 +21,6 @@ public final class UiPrefs {
     public static final String KEY_DISPLAY_MODE = "tmoc.ui.displayMode";
     public static final String KEY_RAIL_COLLAPSED = "tmoc.ui.railCollapsed";
     public static final String KEY_TOP_COMPACT = "tmoc.ui.topCompact";
-    public static final String KEY_INTERCEPT_W = "tmoc.ui.intercept.width";
-    public static final String KEY_INTERCEPT_H = "tmoc.ui.intercept.height";
     public static final String KEY_COLUMNS_PREFIX = "tmoc.ui.columns.";
 
     public static final int[] FONT_SCALE_CHOICES = {90, 100, 110, 115, 120};
@@ -209,37 +206,6 @@ public final class UiPrefs {
     public static void setTopCompact(Prefs prefs, boolean compact) {
         if (prefs != null) {
             prefs.set(KEY_TOP_COMPACT, Boolean.toString(compact));
-        }
-    }
-
-    public static Dimension interceptSize(Prefs prefs) {
-        int defW = 1060;
-        int defH = 640;
-        if (prefs == null) {
-            return new Dimension(defW, defH);
-        }
-        int w = parseClampedInt(prefs.get(KEY_INTERCEPT_W), defW, 860, 2400);
-        int h = parseClampedInt(prefs.get(KEY_INTERCEPT_H), defH, 520, 1400);
-        return new Dimension(w, h);
-    }
-
-    public static void setInterceptSize(Prefs prefs, int width, int height) {
-        if (prefs == null || width < 700 || height < 420) {
-            return;
-        }
-        prefs.set(KEY_INTERCEPT_W, Integer.toString(Math.max(860, Math.min(2400, width))));
-        prefs.set(KEY_INTERCEPT_H, Integer.toString(Math.max(520, Math.min(1400, height))));
-    }
-
-    private static int parseClampedInt(String raw, int fallback, int min, int max) {
-        if (raw == null || raw.isBlank()) {
-            return fallback;
-        }
-        try {
-            int v = Integer.parseInt(raw.trim());
-            return Math.max(min, Math.min(max, v));
-        } catch (NumberFormatException e) {
-            return fallback;
         }
     }
 

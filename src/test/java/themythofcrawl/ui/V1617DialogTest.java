@@ -153,7 +153,7 @@ class V1617DialogTest {
         m.put("loai-nhanh", () -> BranchForm.edit(ui, ListWorld.CART, true));
         m.put("quan-ly-loai", () -> KindsForm.open(ui));
         m.put("cong-chan", () -> ProxyGateDialog.show(ui));
-        m.put("hang-cho", () -> ProxyInterceptDialog.showFloating(ui));
+        m.put("hang-cho", () -> ui.queue.show());
         m.put("gui-vai-tro", () -> SendForm.choose(ui, List.of(g), "test", true));
         m.put("xoa-nhanh", () -> BranchDelete.ask(ui, ListWorld.CART));
         m.put("doi-ten-nhanh", () -> BranchForm.edit(ui, ListWorld.CART, false));

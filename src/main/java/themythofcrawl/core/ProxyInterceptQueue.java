@@ -30,8 +30,8 @@ public final class ProxyInterceptQueue {
         FORWARD("Gửi tới site"),
         /** V_10.4: JCrawl sends it itself outside Burp (Logger++ does not log the server call); the real response goes back to the browser. */
         FORWARD_QUIET("Gửi riêng (không qua Logger++)"),
-        HOLD_AND_SPOOF("Lưu vào bảng & Giữ (200 ảo)"),
-        DROP_AND_SAVE("Hủy & Lưu vào bảng"),
+        HOLD_AND_SPOOF("Giữ trên cây, trả 200 giả"),
+        DROP_AND_SAVE("Hết giờ chờ, giữ trên cây"),
         DROP("Hủy request");
 
         public final String label;
@@ -75,6 +75,9 @@ public final class ProxyInterceptQueue {
         private final String timeHms;
         private final CompletableFuture<Resolution> future = new CompletableFuture<>();
         private final java.util.concurrent.atomic.AtomicBoolean lateSendClaimed = new java.util.concurrent.atomic.AtomicBoolean();
+        /** Until when somebody waits for the answer, 0 = nobody does. */
+        private final long waitsUntilMs;
+        private volatile byte[] draft;
 
         PendingRequest(
                 long id,
@@ -85,7 +88,8 @@ public final class ProxyInterceptQueue {
                 String branchName,
                 String reason,
                 String spoofResponse,
-                byte[] originalRequest) {
+                byte[] originalRequest,
+                long waitMs) {
             this.id = id;
             this.service = service;
             this.method = method == null ? "GET" : method;
@@ -96,6 +100,7 @@ public final class ProxyInterceptQueue {
             this.spoofResponse = spoofResponse;
             this.originalRequest = originalRequest == null ? new byte[0] : Arrays.copyOf(originalRequest, originalRequest.length);
             this.createdAtMs = System.currentTimeMillis();
+            this.waitsUntilMs = waitMs > 0 ? createdAtMs + waitMs : 0;
             this.timeHms = Clock.hms();
         }
 
@@ -129,6 +134,33 @@ public final class ProxyInterceptQueue {
          */
         public boolean claimLateSend() {
             return timedOut() && lateSendClaimed.compareAndSet(false, true);
+        }
+
+        /** V_16.22: it was sent late already. */
+        public boolean lateSent() {
+            return lateSendClaimed.get();
+        }
+
+        /** V_16.22: how long the browser still waits; -1 = nobody waits for it. */
+        public long leftMs(long now) {
+            return waitsUntilMs == 0 ? -1 : Math.max(0, waitsUntilMs - now);
+        }
+
+        /** V_16.22: what the user made of the request before deciding, wherever that was; null = it is as the browser sent it. */
+        public byte[] draft() {
+            byte[] d = draft;
+            return d == null ? null : d.clone();
+        }
+
+        /** The same bytes as the browser sent, or none: not changed. */
+        public void draft(byte[] changed) {
+            draft = changed == null || changed.length == 0 || Arrays.equals(changed, originalRequest) ? null : changed.clone();
+        }
+
+        /** What goes out when it is sent: the changed one with a right Content-Length, else byte for byte what the browser sent. */
+        public byte[] payload() {
+            byte[] d = draft;
+            return d == null ? originalRequest() : RawHttp.length(d);
         }
 
         CompletableFuture<Resolution> future() {
@@ -182,8 +214,13 @@ public final class ProxyInterceptQueue {
             String reason,
             String spoofResponse,
             byte[] originalRequest) {
+        return enqueue(service, method, path, url, branchName, reason, spoofResponse, originalRequest, 0);
+    }
+
+    private PendingRequest enqueue(Service service, String method, String path, String url, String branchName, String reason, String spoofResponse,
+            byte[] originalRequest, long waitMs) {
         PendingRequest item = new PendingRequest(
-                seq.getAndIncrement(), service, method, path, url, branchName, reason, spoofResponse, originalRequest);
+                seq.getAndIncrement(), service, method, path, url, branchName, reason, spoofResponse, originalRequest, waitMs);
         items.add(item);
         notifyListeners();
         return item;
@@ -221,8 +258,8 @@ public final class ProxyInterceptQueue {
             byte[] originalRequest,
             long timeoutMs,
             ResolutionKind onTimeout) {
-        PendingRequest item = enqueue(service, method, path, url, branchName, reason, spoofResponse, originalRequest);
         long wait = timeoutMs > 0 ? timeoutMs : DEFAULT_TIMEOUT_MS;
+        PendingRequest item = enqueue(service, method, path, url, branchName, reason, spoofResponse, originalRequest, wait);
         ResolutionKind expired = onTimeout == ResolutionKind.DROP_AND_SAVE ? ResolutionKind.DROP_AND_SAVE : ResolutionKind.DROP;
         try {
             Resolution res = item.future().get(wait, TimeUnit.MILLISECONDS);

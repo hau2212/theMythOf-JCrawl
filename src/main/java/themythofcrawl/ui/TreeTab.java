@@ -60,7 +60,7 @@ final class TreeTab {
     private static final String NOTHING = " Request: chọn một API, một vai trò hoặc một request đang chờ duyệt trong cây";
     private final JLabel reqLabel = Ui.bold(NOTHING);
     private final JLabel respLabel = Ui.bold(" Response");
-    private final UiHost.Viewer req;
+    private final TypedViewer req;
     private final UiHost.Viewer resp;
 
     // Contextual inline action bar right above the Request/Response editors
@@ -154,7 +154,7 @@ final class TreeTab {
         this.topHeaderStack = topStack;
 
         // Editable Request viewer right inside TreeTab (Tree-First inline quick edit!)
-        req = ui.host.requestViewer(true);
+        req = new TypedViewer(ui.host.requestViewer(true));
         resp = ui.host.responseViewer();
 
         // ---- Card 1: Normal API / Role inline quick-edit & quick-send bar
@@ -229,7 +229,7 @@ final class TreeTab {
         heldForwardBtn.setToolTipText("Gửi ngay request này tới site, kèm mọi chỉnh sửa bên dưới");
         heldForwardBtn.addActionListener(Ui.safe(e -> resolveShownHeld(ResolutionKind.FORWARD)));
 
-        JButton heldSaveDraftBtn = Ui.tonalBtn("Lưu nháp",
+        JButton heldSaveDraftBtn = Ui.tonalBtn("Giữ trên cây",
                 t -> Icons.strategyShield(t.warning.text(), 12), t -> t.warning);
         heldSaveDraftBtn.setToolTipText("Lưu request vào Cây để xem/gửi sau, không gửi tới site ngay");
         heldSaveDraftBtn.addActionListener(Ui.safe(e -> resolveShownHeld(ResolutionKind.HOLD_AND_SPOOF)));
@@ -243,8 +243,8 @@ final class TreeTab {
         heldFmtBtn.addActionListener(Ui.safe(e -> formatCurrentRequestJson()));
 
         JButton heldQueueBtn = Ui.secondaryBtn("Hàng chờ...", t -> Icons.strategyShield(t.muted, 12));
-        heldQueueBtn.setToolTipText("Mở cửa sổ Hàng chờ Chặn Proxy chi tiết");
-        heldQueueBtn.addActionListener(Ui.safe(e -> ProxyInterceptDialog.showFloating(ui)));
+        heldQueueBtn.setToolTipText("Mở cửa sổ Hàng chờ");
+        heldQueueBtn.addActionListener(Ui.safe(e -> ui.queue.show()));
 
         JPanel heldQuickCard = new JPanel(new BorderLayout(8, 0)) {
             @Override
@@ -385,38 +385,19 @@ final class TreeTab {
         ui.useSource(tree);
         List<PendingRequest> heldSel = tree.selectedHeld();
         List<ApiGroup> groupSel = tree.selectedGroups();
-        int forwarded = 0;
-        String note = null;
         if (!heldSel.isEmpty()) {
-            PendingRequest activeShown = shownHeld;
-            for (PendingRequest pr : heldSel) {
-                byte[] payload = (activeShown != null && activeShown.id() == pr.id())
-                        ? currentEditorBytes(pr.originalRequest())
-                        : pr.originalRequest();
-                Engine.HeldRelease r = engine.releaseHeld(pr, ResolutionKind.FORWARD, payload);
-                boolean sent = r == Engine.HeldRelease.RELEASED || r == Engine.HeldRelease.SENT_LATE;
-                if (sent) {
-                    forwarded++;
-                }
-                if (r != Engine.HeldRelease.RELEASED) {
-                    note = Engine.releaseNote(r, ResolutionKind.FORWARD, pr);
-                }
-                if (activeShown != null && activeShown.id() == pr.id()) {
-                    shownHeld = null;
-                    inlineCardLayout.show(inlineActionBar, CARD_API);
-                    respLabel.setText(sent ? " Response: đang gửi tới site..." : " Response");
-                }
+            HeldSend.Result r = HeldSend.go(ui, heldSel, ResolutionKind.FORWARD, this::keepHeld);
+            if (r.stopped()) {
+                return;
             }
+            if (shownHeld != null && heldSel.contains(shownHeld)) {
+                heldGone(r.done() > 0);
+            }
+            tree.rebuild(engine.config().showGhosts);
         }
         if (!groupSel.isEmpty()) {
             ui.send(groupSel);
-        }
-        if (forwarded > 0 || note != null) {
-            ui.syncHeader();
-            tree.rebuild(engine.config().showGhosts);
-            ui.flash(note != null && forwarded <= 1 ? note : "Đã gửi tới site " + forwarded + " request chờ duyệt"
-                    + (!groupSel.isEmpty() ? " + " + groupSel.size() + " API" : "") + ".");
-        } else if (groupSel.isEmpty()) {
+        } else if (heldSel.isEmpty()) {
             ui.flash("Chọn ít nhất một API, một nhánh hoặc một request đang chờ duyệt trong cây rồi bấm Gửi.");
         }
     }
@@ -426,17 +407,25 @@ final class TreeTab {
         if (pr == null) {
             return;
         }
-        byte[] payload = (kind == ResolutionKind.DROP) ? null : currentEditorBytes(pr.originalRequest());
-        // V_12.8: a card left open after the wait ran out is no longer silently ignored
-        Engine.HeldRelease r = engine.releaseHeld(pr, kind, payload);
+        HeldSend.Result r = HeldSend.go(ui, List.of(pr), kind, this::keepHeld);
+        if (!r.stopped()) {
+            heldGone(r.done() > 0 && HeldSend.sends(kind));
+            tree.rebuild(engine.config().showGhosts);
+        }
+    }
+
+    /** What was typed into a held request stays with it, whatever is looked at next. */
+    void keepHeld() {
+        byte[] b = shownHeld == null ? null : req.edited();
+        if (b != null) {
+            shownHeld.draft(b);
+        }
+    }
+
+    private void heldGone(boolean sent) {
         shownHeld = null;
         inlineCardLayout.show(inlineActionBar, CARD_API);
-        if (r == Engine.HeldRelease.RELEASED && kind == ResolutionKind.FORWARD || r == Engine.HeldRelease.SENT_LATE) {
-            respLabel.setText(" Response: đang gửi tới site...");
-        }
-        ui.syncHeader();
-        tree.rebuild(engine.config().showGhosts);
-        ui.flash(Engine.releaseNote(r, kind, pr));
+        respLabel.setText(sent ? " Response: đang gửi tới site..." : " Response");
     }
 
     private void quickSendCurrent() {
@@ -505,7 +494,7 @@ final class TreeTab {
             ui.flash("Request này không có body JSON");
             return;
         }
-        req.show(to, out);
+        req.put(to, out);
     }
 
     private void formatCurrentRequestJson() {
@@ -523,6 +512,7 @@ final class TreeTab {
 
     private void restoreOriginalRequest() {
         if (shownHeld != null) {
+            shownHeld.draft(null);
             req.show(shownHeld.service(), shownHeld.originalRequest());
             ui.flash("Đã khôi phục Request gốc đang chờ duyệt.");
         } else if (shownGroup != null) {
@@ -604,6 +594,7 @@ final class TreeTab {
     }
 
     private void showHeldEntry(PendingRequest pr) {
+        keepHeld();
         shownHeld = pr;
         shownGroup = null;
         shown = null;
@@ -617,6 +608,9 @@ final class TreeTab {
         reqLabel.setText(" Request đang giữ, sửa ở đây được rồi bấm Gửi tới site: " + pr.url());
         respLabel.setText(" Response: chưa có, request chưa được gửi tới site");
         req.show(pr.service(), pr.originalRequest());
+        if (pr.draft() != null) {
+            req.put(pr.service(), pr.draft());
+        }
         resp.show(pr.service(), heldPreviewBytes(pr));
         syncQuickButtons();
     }
@@ -745,7 +739,7 @@ final class TreeTab {
         boolean grew = curCount > lastKnownHeldCount;
         lastKnownHeldCount = curCount;
 
-        // If currently displayed held request was resolved externally (e.g. from ProxyInterceptDialog), clear it live
+        // If currently displayed held request was resolved externally (from the queue), clear it live
         if (shownHeld != null) {
             long id = shownHeld.id();
             boolean stillPending = pending.stream().anyMatch(p -> p.id() == id);

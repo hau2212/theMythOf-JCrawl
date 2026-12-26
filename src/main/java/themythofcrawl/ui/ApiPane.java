@@ -87,7 +87,8 @@ final class ApiPane {
     private final JPanel body = new JPanel(cards), right = new JPanel(rightCards);
     private final JSplitPane beside;
     private final OneRow edits = new OneRow(36);
-    private final UiHost.Viewer req, resp;
+    private final TypedViewer req;
+    private final UiHost.Viewer resp;
     private final Map<String, RoleResult> lines = new HashMap<>();
     private ApiGroup api;
     private PendingRequest held;
@@ -103,7 +104,7 @@ final class ApiPane {
         this.ui = ui;
         this.engine = ui.engine;
         this.close = close;
-        req = ui.host.requestViewer(true);
+        req = new TypedViewer(ui.host.requestViewer(true));
         resp = ui.host.responseViewer();
         template = new ApiPathLine(ui);
         toggle.setFixedHeight(Theme.CONTROL);
@@ -127,14 +128,14 @@ final class ApiPane {
 
         BarButton go = new BarButton("Gửi tới site").glyph(Icons::send).look(BarButton.Look.SOLID, t -> t.send);
         go.addActionListener(Ui.safe(e -> resolve(ResolutionKind.FORWARD)));
-        BarButton draft = new BarButton("Lưu nháp").glyph(Icons::save).look(BarButton.Look.TINT, t -> t.warning);
-        draft.setToolTipText("Giữ request này trong cây, không gửi đi");
+        BarButton draft = new BarButton("Giữ trên cây").glyph(Icons::strategyShield).look(BarButton.Look.TINT, t -> t.warning);
+        draft.setToolTipText("Site không nhận gì. Request nằm lại trên cây, trình duyệt nhận 200 giả");
         draft.addActionListener(Ui.safe(e -> resolve(ResolutionKind.HOLD_AND_SPOOF)));
         BarButton drop = new BarButton("Hủy request").glyph(Icons::stop).look(BarButton.Look.TINT, t -> t.danger);
         drop.addActionListener(Ui.safe(e -> resolve(ResolutionKind.DROP)));
         BarButton queue = new BarButton("Hàng chờ...").glyph(Icons::hourglass);
         queue.setToolTipText("Mở danh sách mọi request đang chờ duyệt");
-        queue.addActionListener(Ui.safe(e -> ProxyInterceptDialog.showFloating(ui)));
+        queue.addActionListener(Ui.safe(e -> ui.queue.show()));
         BarButton pretty = new BarButton("Định dạng JSON").glyph(Icons::codeBraces);
         pretty.addActionListener(Ui.safe(e -> pretty()));
         BarButton hx = BarButton.icon(ListSide::x, "Đóng, request vẫn chờ duyệt");
@@ -605,13 +606,13 @@ final class ApiPane {
     }
 
     private void pretty() {
-        byte[] now = req.edited() != null ? req.edited() : held != null ? held.originalRequest() : api == null || shown == null ? null : engine.editedRequestOf(api, shown);
+        byte[] now = req.edited() != null ? req.edited() : held != null ? held.payload() : api == null || shown == null ? null : engine.editedRequestOf(api, shown);
         byte[] out = RawHttp.pretty(now);
         if (out == null) {
             ui.flash("Request này không có body JSON");
             return;
         }
-        req.show(held != null ? held.service() : api.service(), RawHttp.wire(out));
+        req.put(held != null ? held.service() : api.service(), RawHttp.wire(out));
     }
 
     // ------------------------------------------------------------------ sending
@@ -655,6 +656,7 @@ final class ApiPane {
         if (pr == null && held == null) {
             return;
         }
+        keepHeld();
         held = pr;
         asked = List.of();
         answered = List.of();
@@ -666,6 +668,9 @@ final class ApiPane {
             written = true;
             heldPath.setToolTipText((host.isEmpty() ? "" : host + "\n") + pr.path() + "\n" + pr.branchName() + (Text.blank(pr.reason()) ? "" : "\n" + pr.reason()));
             req.show(pr.service(), pr.originalRequest());
+            if (pr.draft() != null) {
+                req.put(pr.service(), pr.draft());
+            }
             resp.show(pr.service(), TreeTab.heldPreviewBytes(pr));
             got.setText("Chưa gửi tới site");
         }
@@ -678,18 +683,17 @@ final class ApiPane {
         if (pr == null) {
             return;
         }
-        byte[] payload = typed() == null ? pr.originalRequest() : typed();
-        held(null);
-        // V_12.8: say what really happened (a card left open after the wait ran out used to report a send that never went)
-        Engine.HeldRelease r = engine.releaseHeld(pr, kind, payload);
-        ui.syncHeader();
-        String what = pr.method() + " " + Text.shortPath(pr.path(), 60);
-        ui.flash(r != Engine.HeldRelease.RELEASED ? Engine.releaseNote(r, kind, pr) : switch (kind) {
-            case FORWARD -> "Đã gửi " + what + " tới site";
-            case HOLD_AND_SPOOF -> "Đã lưu nháp " + what + " vào cây, không gửi đi";
-            case DROP -> "Đã hủy " + what;
-            default -> "Đã xử lý " + what;
-        });
+        if (!HeldSend.go(ui, List.of(pr), kind, this::keepHeld).stopped()) {
+            held(null);
+        }
+    }
+
+    /** What was typed into a held request stays with it, whatever is looked at next. */
+    void keepHeld() {
+        byte[] b = held == null ? null : req.edited();
+        if (b != null) {
+            held.draft(b);
+        }
     }
 
     // ------------------------------------------------------------------ for tests

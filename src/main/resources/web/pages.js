@@ -190,8 +190,8 @@
       el('div', { class: 'why', text: [h.host, h.branch ? 'nhánh ' + h.branch : '', h.time ? 'lúc ' + h.time : ''].filter(Boolean).join(', ') + (h.reason ? '. ' + h.reason : '') }),
       h.timedOut ? el('div', { class: 'why', text: 'Trình duyệt đã thôi chờ. Gửi bây giờ thì request vẫn tới site, nhưng web không nhận được trả lời.' }) : null,
       el('div', { class: 'btns' }, b('pass', 'Gửi tới site', 'send', 'Gửi nguyên bản request này tới site'), b('pass-quiet', 'Gửi riêng', null, 'Gửi tới site bằng đường riêng, Logger++ không thấy'),
-        b('later', 'Lưu nháp', null, 'Giữ request này trong cây, không gửi đi'), b('cancel', 'Hủy request', 'danger', 'Không gửi và không giữ lại')),
-      el('details', { 'data-k': 'held:' + h.id }, el('summary', { text: 'Xem request' }), el('pre', { class: 'code', 'data-s': 'held' + h.id, tabindex: '0', text: h.request })));
+        b('later', 'Giữ trên cây', null, 'Site không nhận gì, trình duyệt nhận 200 giả'), b('cancel', 'Hủy request', 'danger', 'Không gửi và không giữ lại')),
+      el('details', { 'data-k': 'held:' + h.id }, el('summary', { text: h.edited ? 'Xem request, bạn đã sửa trong Burp' : 'Xem request' }), el('pre', { class: 'code', 'data-s': 'held' + h.id, tabindex: '0', text: h.request })));
   }
   function inbox({ inbox: d }) {
     const rest = d.work.filter((k) => !['Request chờ bạn duyệt', 'Chờ đẩy lên server', 'API mới chờ xếp chỗ', 'API bắt trùng'].includes(k.title));

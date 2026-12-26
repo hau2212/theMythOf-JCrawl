@@ -164,7 +164,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
         String branchName = engine.activeBranch().name();
         long waitMs = holdWaitMs();
         engine.log("Chặn chờ duyệt [" + method + " " + path + "] (" + outcome.reason()
-                + "), mở Hàng chờ Chặn để bấm Gửi tới site hoặc Hủy (chờ tối đa " + minutes(waitMs) + ").", null);
+                + "), mở Hàng chờ để bấm Gửi tới site hoặc Hủy (chờ tối đa " + minutes(waitMs) + ").", null);
         ProxyInterceptQueue.Resolution res = engine.proxyQueue().enqueueAndAwait(
                 service, method, path, url, branchName, outcome.reason(),
                 outcome.spoofResponse(), raw, waitMs, ProxyInterceptQueue.ResolutionKind.DROP_AND_SAVE);
@@ -207,7 +207,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
             }
             case DROP -> {
                 engine.recordGateAuditOutcome(outcome.auditSeq(), "Đã hủy");
-                engine.log("Đã hủy " + label + " từ Hàng chờ Chặn.", null);
+                engine.log("Đã hủy " + label + " từ hàng chờ.", null);
                 stage[0] = Stage.RELEASED;
                 return actions.drop();
             }
@@ -231,7 +231,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
         // reaches the server and Logger++ (tool Extensions), even when the browser already gave up on the held
         // connection. V_12.8: on a JCrawl thread, never on the Proxy thread.
         byte[] toSend = Arrays.copyOf(finalBytes, finalBytes.length);
-        String trigger = "từ Hàng chờ Chặn" + (wasEdited ? ", đã sửa" : "");
+        String trigger = "từ hàng chờ" + (wasEdited ? ", đã sửa" : "");
         Future<Engine.ReleasedSend> job = sendPool.submit(
                 () -> engine.sendReleased(service, toSend, method, path, url, seq, quiet, trigger));
         stage[0] = Stage.RELEASED; // from here on the request is on its way: an error must not keep a second copy

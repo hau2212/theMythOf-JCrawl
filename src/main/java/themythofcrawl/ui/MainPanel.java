@@ -113,10 +113,12 @@ public final class MainPanel {
             mp = ref != null ? ref.get() : null;
         }
         if (mp != null) {
-            ProxyInterceptDialog.showFloating(mp);
+            mp.queue.show();
         }
     }
 
+    /** V_16.22: the requests that wait at the Proxy. */
+    final QueueWindow queue;
     private Runnable proxyQueueListener;
     private Runnable policyLedgerListener;
     private boolean userTopCompact;
@@ -272,6 +274,7 @@ public final class MainPanel {
         this.host = host;
         this.projectId = projectId;
         this.uiPrefs = UiPrefs.resolve(workspaces, engine);
+        queue = new QueueWindow(this);
         WindowHabits.sizes(uiPrefs::get, uiPrefs::set);
         Ask.folder(() -> uiPrefs.get("tmoc.folder"), x -> uiPrefs.set("tmoc.folder", x));
         UiPrefs.applyStartup(this.uiPrefs);
@@ -429,19 +432,14 @@ public final class MainPanel {
             boolean apiActive = selectedTab() == api.panel;
             treeTab.onProxyQueueChanged(treeActive);
             api.onProxyQueueChanged(apiActive);
-            ProxyInterceptDialog.refreshIfOpen(this);
-            if (engine.proxyQueue().pendingCount() > 0
-                    && engine.proxyQueue().isAutoOpenWindow()
-                    && !java.awt.GraphicsEnvironment.isHeadless()) {
-                ProxyInterceptDialog.showFloating(this);
-            }
+            queue.changed();
         });
         engine.proxyQueue().addListener(proxyQueueListener);
 
         policyLedgerListener = () -> javax.swing.SwingUtilities.invokeLater(() -> {
             top.syncGate();
             treeTab.syncPicked();
-            ProxyInterceptDialog.refreshIfOpen(this);
+            queue.changed();
         });
         engine.actionEngine().policyLedger().addListener(policyLedgerListener);
 
@@ -787,7 +785,7 @@ public final class MainPanel {
         }
         DialogFrame.closeFor(this);
         WindowHabits.closeAll();
-        ProxyInterceptDialog.closeFor(this);
+        queue.close();
         synchronized (BY_ENGINE) {
             var ref = BY_ENGINE.get(engine);
             if (ref != null && ref.get() == this) {
@@ -866,7 +864,7 @@ public final class MainPanel {
     void syncHeader() {
         top.sync();
         syncPicked();
-        ProxyInterceptDialog.refreshIfOpen(this);
+        queue.changed();
     }
 
     /** V_16.15: the full path of what is picked stands in the status bar, not cut in the toolbar. */
@@ -1328,26 +1326,6 @@ public final class MainPanel {
         String blind = engine.loggerBlindReason(pr.url(), false);
         return "Đã gửi " + what + " " + via + (blind != null ? ". Lưu ý: " + blind : "")
                 + (c.heldPushDirect ? ". Đẩy luôn lên server theo dõi: bật" : "") + ".";
-    }
-
-    /** V_10.4: release many held requests at once (normally, or "Gửi riêng" outside Burp / Logger++). */
-    void forwardHeld(Collection<themythofcrawl.core.ProxyInterceptQueue.PendingRequest> held, boolean quiet) {
-        int n = 0;
-        int late = 0;
-        var kind = quiet ? themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET
-                : themythofcrawl.core.ProxyInterceptQueue.ResolutionKind.FORWARD;
-        for (var pr : new ArrayList<>(held)) {
-            Engine.HeldRelease r = engine.releaseHeld(pr, kind, pr.originalRequest());
-            if (r == Engine.HeldRelease.RELEASED) {
-                n++;
-            } else if (r == Engine.HeldRelease.SENT_LATE) {
-                late++;
-            }
-        }
-        syncHeader();
-        tick(true);
-        flash(n + late == 0 ? "Không còn request nào đang chờ" : (quiet ? "Đã gửi riêng " : "Đã gửi ") + (n + late)
-                + " request đang chờ" + (late > 0 ? " (" + late + " đã hết giờ chờ, JCrawl gửi muộn)" : ""));
     }
 
     private SiteSend.Plan unsent() {

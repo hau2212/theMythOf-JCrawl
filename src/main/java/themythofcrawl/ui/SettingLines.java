@@ -156,7 +156,7 @@ final class SettingLines {
         act(p, "held", "Hàng chờ duyệt", "Mở hàng chờ...", () -> {
             int n = engine.proxyQueue().pendingCount();
             return n == 0 ? "Không có request nào đang chờ" : n + " request đang chờ bạn quyết định";
-        }, () -> ProxyInterceptDialog.showFloating(ui)).find("giữ chờ duyệt");
+        }, () -> ui.queue.show()).find("giữ chờ duyệt");
         of(p, "held_wait_minutes");
         of(p, "held_push_direct");
         act(p, "again", "Cách gửi lại API thao tác", "Chặn và gửi lại...", () -> "Luật cho từng API, kho ID, kiểm tra trước khi gửi",

@@ -152,7 +152,7 @@ final class Commands {
         l.add(new Command("Cổng chặn Proxy...", "Chặn request nào, làm gì với request bị chặn", "gate chan intercept proxy", null,
                 () -> ProxyGateDialog.show(ui)));
         l.add(new Command("Hàng chờ duyệt", "Request đang bị giữ ở Proxy", "held cho duyet chan queue", null,
-                () -> ProxyInterceptDialog.showFloating(ui)));
+                () -> ui.queue.show()));
         exports(ui, l);
         // server tracking
         l.add(new Command("Lấy round ngay", "Đọc lại round từ server theo dõi (chỉ đọc)", "fetch refresh server", null,

@@ -190,8 +190,8 @@ final class WebBridge implements WebModel {
         if (pr == null) {
             return result(false, "Request này không còn trong hàng chờ");
         }
-        // the original bytes, unchanged: the web page never edits a held request
-        Engine.HeldRelease r = ui.engine.releaseHeld(pr, kind, pr.originalRequest(), false);
+        HeldSend.keep(ui);      // the web page never edits a held request, but what was typed in Burp is what it shows and sends
+        Engine.HeldRelease r = ui.engine.releaseHeld(pr, kind, kind == ProxyInterceptQueue.ResolutionKind.DROP ? null : pr.payload(), false);
         ui.syncHeader();
         String of = pr.method() + " " + ActivityLog.redact(Text.shortPath(pr.path(), 60));
         ui.engine.log("Bản web: " + WebNames.held(kind) + ", " + of, null);

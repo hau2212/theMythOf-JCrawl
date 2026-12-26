@@ -147,7 +147,8 @@ public final class ProxyGate {
 
     private static final List<String> ORDER = List.of("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS");
 
-    static List<String> ordered(Set<String> ms) {
+    /** In the order they are always shown. */
+    public static List<String> ordered(Set<String> ms) {
         List<String> out = new java.util.ArrayList<>();
         for (String m : ORDER) {
             if (ms.contains(m)) {

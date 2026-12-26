@@ -19,7 +19,7 @@ class V1511WebNamesTest {
         assertEquals(4, WebNames.HELD_ACTIONS.size());
         assertEquals("Gửi tới site", WebNames.held(ResolutionKind.FORWARD));
         assertEquals("Gửi riêng", WebNames.held(ResolutionKind.FORWARD_QUIET));
-        assertEquals("Lưu nháp", WebNames.held(ResolutionKind.HOLD_AND_SPOOF));
+        assertEquals("Giữ trên cây", WebNames.held(ResolutionKind.HOLD_AND_SPOOF));
         assertEquals("Hủy request", WebNames.held(ResolutionKind.DROP));
     }
 

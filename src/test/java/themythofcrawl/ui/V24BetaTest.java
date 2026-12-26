@@ -305,7 +305,7 @@ final class V24BetaTest {
                 + "Content-Length: 5\n"
                 + "\n"
                 + "{\"name\":\"updated-value-123\"}";
-        byte[] wire = ProxyInterceptDialog.normalizeRawHttpRequest(edited);
+        byte[] wire = themythofcrawl.core.RawHttp.wire(edited.getBytes(StandardCharsets.ISO_8859_1));
         String asText = new String(wire, StandardCharsets.ISO_8859_1);
         int expectedLen = "{\"name\":\"updated-value-123\"}".length();
         assertTrue(asText.contains("Content-Length: " + expectedLen + "\r\n"),
@@ -349,18 +349,11 @@ final class V24BetaTest {
                 assertTrue(headerPrefW <= 1120,
                         "MainPanel header preferred width with intercept badge must stay <= 1120px (got " + headerPrefW + ")");
 
-                ProxyInterceptDialog.View viewL = ProxyInterceptDialog.buildView(e, uiLight, () -> { }, pinned -> { });
-                try {
-                    assertEquals(2, viewL.queueTable().getRowCount());
-                    assertTrue(viewL.requestEditor().getText().contains("/api/v1/profile/save"));
-                    assertNoRawHtmlAnywhere(viewL.panel(), "ProxyInterceptDialog Light");
-
-                    if (saveShots) {
-                        savePng(outDir.resolve("01_intercept_dialog_light.png"),
-                                renderOffscreen(viewL.panel(), 1060, 640));
-                    }
-                } finally {
-                    viewL.dispose().run();
+                QueuePane viewL = new QueuePane(uiLight, pinned -> { });
+                assertEquals(2, viewL.list.model.size());
+                assertNoRawHtmlAnywhere(viewL.panel, "QueuePane Light");
+                if (saveShots) {
+                    savePng(outDir.resolve("01_intercept_dialog_light.png"), renderOffscreen(viewL.panel, 1060, 640));
                 }
 
                 ApiGroup focus = e.groups().get(0);
@@ -382,13 +375,7 @@ final class V24BetaTest {
                 MainPanel uiDark = new MainPanel(e, ws, new UiSmokeTest.HeadlessHost(), "v24-dark");
                 try {
                     uiDark.tick(true);
-                    ProxyInterceptDialog.View viewD = ProxyInterceptDialog.buildView(e, uiDark, () -> { }, pinned -> { });
-                    try {
-                        savePng(outDir.resolve("02_intercept_dialog_dark.png"),
-                                renderOffscreen(viewD.panel(), 1060, 640));
-                    } finally {
-                        viewD.dispose().run();
-                    }
+                    savePng(outDir.resolve("02_intercept_dialog_dark.png"), renderOffscreen(new QueuePane(uiDark, pinned -> { }).panel, 1060, 640));
                 } finally {
                     uiDark.dispose();
                 }

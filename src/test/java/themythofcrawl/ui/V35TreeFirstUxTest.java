@@ -26,7 +26,6 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
-import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -298,27 +297,8 @@ final class V35TreeFirstUxTest {
                 try {
                     ui.tick(true);
 
-                    // 1. Detailed Proxy Queue dialog view: 8 columns including Nhánh đích & Host, MethodChipBar, ModernToggleSwitch
-                    ProxyInterceptDialog.View pqView = ProxyInterceptDialog.buildView(e, ui, () -> { }, pin -> { });
-                    try {
-                        JPanel pqPanel = pqView.panel();
-                        assertNoHtmlStrings(pqPanel);
-                        List<JTable> tables = findAll(pqPanel, JTable.class);
-                        assertFalse(tables.isEmpty());
-                        JTable qTable = tables.get(0);
-                        assertEquals(8, qTable.getColumnCount(), "Proxy Queue table must have 8 context columns");
-                        List<String> cols = new ArrayList<>();
-                        for (int i = 0; i < qTable.getColumnCount(); i++) {
-                            cols.add(String.valueOf(qTable.getColumnName(i)));
-                        }
-                        assertTrue(cols.contains("Nhánh đích"), "Columns must include Nhánh đích: " + cols);
-                        assertTrue(cols.contains("Host"), "Columns must include Host: " + cols);
-                        assertTrue(cols.contains("Loại"), "Columns must include Loại (API mới / Trùng): " + cols);
-                        assertFalse(findAll(pqPanel, MethodChipBar.class).isEmpty(), "Proxy Queue must use MethodChipBar");
-                        assertFalse(findAll(pqPanel, ModernToggleSwitch.class).isEmpty(), "Proxy Queue must use ModernToggleSwitch");
-                    } finally {
-                        pqView.dispose().run();
-                    }
+                    // 1. The queue: branch and host of a request, what is held said in words, a switch
+                    assertNoHtmlStrings(new QueuePane(ui, on -> { }).panel);
 
                     // 2. Vai trò: a switch in the line of every role
                     assertNoHtmlStrings(ui.roles.panel);
@@ -441,12 +421,7 @@ final class V35TreeFirstUxTest {
                         renderPng(ui.root(), 1260, 740, outDir.resolve("roles_" + suffix + ".png").toFile());
 
                         // 3. Detailed Proxy Queue Dialog
-                        ProxyInterceptDialog.View pqView = ProxyInterceptDialog.buildView(e, ui, () -> { }, pin -> { });
-                        try {
-                            renderPng(pqView.panel(), 1160, 720, outDir.resolve("proxy_queue_" + suffix + ".png").toFile());
-                        } finally {
-                            pqView.dispose().run();
-                        }
+                        renderPng(new QueuePane(ui, on -> { }).panel, 1160, 720, outDir.resolve("proxy_queue_" + suffix + ".png").toFile());
 
                         // 4. Action Workbench Tab 2: Progressive CRUD Form
                         JPanel wbCrud = ActionWorkbenchDialog.buildWorkbenchPanel(

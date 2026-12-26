@@ -152,7 +152,7 @@ final class CheckPage {
                 Ui.copyToClipboard(String.join("\n", out));
                 ui.flash("Đã chép " + out.size() + " host ngoài Target Scope");
             });
-            case SelfCheck.GATE -> ok ? null : button("Mở hàng chờ", () -> ProxyInterceptDialog.showFloating(ui));
+            case SelfCheck.GATE -> ok ? null : button("Mở hàng chờ", () -> ui.queue.show());
             case SelfCheck.ROLES -> ok ? null : button("Mở Vai trò", () -> ui.selectTab(ui.roles.panel));
             case SelfCheck.TRACKING -> ok ? null : button("Kết nối server...", () -> TrackingDialog.open(ui, ui.tracking));
             default -> null;

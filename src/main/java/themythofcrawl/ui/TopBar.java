@@ -86,7 +86,7 @@ final class TopBar {
         gateSwitch.onChange(this::gate);
         gateState.addActionListener(Ui.safe(e -> {
             if (engine.proxyQueue().pendingCount() > 0) {
-                ProxyInterceptDialog.showFloating(ui);
+                ui.queue.show();
             } else {
                 ProxyGateDialog.show(ui);
             }
@@ -317,7 +317,7 @@ final class TopBar {
         }
         m.cluster(Theme.Cluster.ROLE);
         m.item("Thiết lập chặn...", Icons::strategyShield, engine.gate().on() ? "đang bật" : "đang tắt", () -> ProxyGateDialog.show(ui));
-        m.item("Hàng chờ duyệt...", Icons::hourglass, held > 0 ? held + " request" : "trống", () -> ProxyInterceptDialog.showFloating(ui));
+        m.item("Hàng chờ duyệt...", Icons::hourglass, held > 0 ? held + " request" : "trống", () -> ui.queue.show());
         int rules = engine.actionPolicyLedger().activeBlockingCount();
         m.item("Chặn và gửi lại...", Icons::workbench, rules > 0 ? rules + " luật đang bật" : null,
                 () -> ActionWorkbenchDialog.show(ui.root(), engine, ui.api != null ? ui.api.currentGroup() : null, null,

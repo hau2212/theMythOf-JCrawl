@@ -463,9 +463,12 @@ final class WebReads {
         Engine e = ui.engine;
         List<Object> held = new ArrayList<>();
         int wait = e.config().heldWaitMinutes;
+        long now = System.currentTimeMillis();
+        HeldSend.keep(ui);
         for (ProxyInterceptQueue.PendingRequest pr : e.proxyQueue().pending()) {
             held.add(map("id", pr.id(), "method", pr.method(), "path", clean(pr.path()), "host", pr.service() == null ? "" : pr.service().host(), "branch", Text.nz(pr.branchName()),
-                    "reason", Text.nz(pr.reason()), "time", Text.nz(pr.timeHms()), "timedOut", pr.timedOut(), "until", pr.createdAtMs() + wait * 60_000L, "request", text(pr.originalRequest())));
+                    "reason", Text.nz(pr.reason()), "time", Text.nz(pr.timeHms()), "timedOut", pr.timedOut(), "until", pr.leftMs(now) < 0 ? pr.createdAtMs() + wait * 60_000L : now + pr.leftMs(now),
+                    "edited", pr.draft() != null, "request", text(pr.payload())));
         }
         List<Object> push = new ArrayList<>();
         for (AutoPushService.Pending p : ui.autoPush.pending()) {

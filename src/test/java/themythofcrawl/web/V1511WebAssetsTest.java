@@ -66,7 +66,7 @@ class V1511WebAssetsTest {
     @Test
     void thePageSpeaksLikeTheExtension() throws Exception {
         String js = res("/web/app.js") + res("/web/pages.js") + res("/web/compare.js") + res("/web/names.js") + res("/web/index.html");
-        for (String n : new String[] {"Bảng API", "Theo nhánh", "Ma trận", "Vai trò", "Hộp việc", "Đang chờ", "Lỗi", "Danh sách API", "Nhật ký", "Cài đặt", "Gửi tới site", "Gửi riêng", "Lưu nháp", "Hủy request", "Mở trong Burp",
+        for (String n : new String[] {"Bảng API", "Theo nhánh", "Ma trận", "Vai trò", "Hộp việc", "Đang chờ", "Lỗi", "Danh sách API", "Nhật ký", "Cài đặt", "Gửi tới site", "Gửi riêng", "Giữ trên cây", "Hủy request", "Mở trong Burp",
             "'Mã'", "'Đường dẫn'", "'Nhánh'", "'Người làm'", "'Tình trạng'"}) {
             assertTrue(js.contains(n), "missing name " + n);
         }

@@ -396,7 +396,7 @@ class V1621ApiPageTest {
             w.act(() -> w.t.ui.tick(true));
             assertEquals(pr.id(), ListWorld.get(p.pane::held).id(), "what comes in meanwhile does not take it away");
             List<String> said = ListWorld.get(() -> ListWorld.texts(p.pane.panel));
-            for (String s : List.of("Chờ duyệt, chưa gửi", "Gửi tới site", "Lưu nháp", "Hủy request", "Hàng chờ...")) {
+            for (String s : List.of("Chờ duyệt, chưa gửi", "Gửi tới site", "Giữ trên cây", "Hủy request", "Hàng chờ...")) {
                 assertTrue(said.contains(s), s + " in " + said);
             }
             assertFalse(said.contains("Gửi lại mọi vai trò"), "one row of buttons at a time");

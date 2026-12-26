@@ -70,7 +70,7 @@ require('./chung')(async ({ p, ok, burp, now, to, again, look, shot, everySize }
   const press = async (i, label) => { await p.locator('.held', { hasText: '/hold/' + i }).getByRole('button', { name: label, exact: true }).click(); await p.waitForFunction((t) => ![...document.querySelectorAll('.held')].some((e) => e.textContent.includes(t)), '/hold/' + i); };
   await press(1, 'Gửi tới site'); ok('phần đang mở còn mở', await p.locator('.held', { hasText: '/hold/2' }).locator('details').evaluate((e) => e.open), true);
   ok('nói đã làm gì', (await p.textContent('#toast')).startsWith('Đã gửi POST /api/v1/hold/1 tới site'), true);
-  await press(2, 'Gửi riêng'); await press(3, 'Lưu nháp'); await press(4, 'Hủy request'); ok('không còn request nào chờ', (await now()).held, 0);
+  await press(2, 'Gửi riêng'); await press(3, 'Giữ trên cây'); await press(4, 'Hủy request'); ok('không còn request nào chờ', (await now()).held, 0);
 
   // what "Tự đẩy" asks
   await burp('ask', 'GET', '/api/v1/hoi/1'); await burp('ask', 'GET', '/api/v1/hoi/2'); await again();

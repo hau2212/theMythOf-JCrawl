@@ -335,6 +335,11 @@ public final class SameApi {
         return ActionEngine.normalizePathTemplate(k == null ? path : ApiIndex.common(k.template()));
     }
 
+    /** See {@link ApiIndex#spread}. */
+    public String spread(String host, String path) {
+        return index.spread(host, Text.stripQuery(path));
+    }
+
     /** The path of a line with its variables: what is sure, no more. */
     public String template(ApiGroup g) {
         ApiIndex.Named k = g.service() == null ? null : known(g.host(), g.path());

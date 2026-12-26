@@ -28,7 +28,7 @@ public final class WebNames {
         return switch (k) {
             case FORWARD -> "Gửi tới site";
             case FORWARD_QUIET -> "Gửi riêng";
-            case HOLD_AND_SPOOF, DROP_AND_SAVE -> "Lưu nháp";
+            case HOLD_AND_SPOOF, DROP_AND_SAVE -> "Giữ trên cây";
             case DROP -> "Hủy request";
         };
     }
@@ -38,7 +38,7 @@ public final class WebNames {
         return switch (k) {
             case FORWARD -> "Đã gửi " + what + " tới site";
             case FORWARD_QUIET -> "Đã gửi riêng " + what + ", Logger++ không thấy";
-            case HOLD_AND_SPOOF, DROP_AND_SAVE -> "Đã lưu nháp " + what + " vào cây, không gửi đi";
+            case HOLD_AND_SPOOF, DROP_AND_SAVE -> "Đã giữ " + what + " trên cây, không gửi đi";
             case DROP -> "Đã hủy " + what;
         };
     }

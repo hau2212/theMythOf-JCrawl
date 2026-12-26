@@ -791,7 +791,7 @@ public final class ActionPolicyLedger {
     }
 
     /** Asked for once per request, and only when a rule needs it. */
-    ActionPolicy.Known known(String host, String rawPath) {
+    public ActionPolicy.Known known(String host, String rawPath) {
         String at = Text.blank(host) ? null : host;
         return new ActionPolicy.Known() {
             private ApiIndex.Named got;

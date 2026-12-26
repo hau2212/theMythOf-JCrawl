@@ -1087,13 +1087,17 @@ public final class ApiMatch {
      *
      * @param template the path with its variables; a value nobody could tell stays as it is
      * @param unseen the template in front of the first value never seen before, null = every piece was seen
+     * @param names  where a number or a code (0 = the first piece) is known to be the name of something: marked so by the user, or several
+     *               of them were seen there and each one is an API of its own
+     * @param risky  where one may be the name of something by the word in front of it (/step/1)
      */
-    public record Place(String host, String template, String unseen) {
+    public record Place(String host, String template, String unseen, Set<Integer> names, Set<Integer> risky) {
     }
 
     Place place(Call c) {
         Item it = Item.of(c, 0);
         String h = host(c.host), at = "", parent = "", unseen = null;
+        Set<Integer> names = new HashSet<>(), risky = new HashSet<>();
         for (int d = 0; d < it.segs.size(); d++) {
             Node n = nodes.getOrDefault(h + " " + at, Node.NONE);
             String v = it.segs.get(d), seg = n.to.get(v);
@@ -1101,10 +1105,18 @@ public final class ApiMatch {
                 unseen = unseen == null ? at : unseen;
                 seg = guess(n, h, at, parent, it, d);
             }
+            if (seg.indexOf('{') < 0 && ActionEngine.idLike(v)) {
+                if (n.to.entrySet().stream().filter(x -> x.getValue().indexOf('{') < 0 && ActionEngine.idLike(x.getKey())).limit(2).count() > 1
+                        || rulesAt(h, at).stream().anyMatch(r -> r.keep.contains(v))) {
+                    names.add(d);
+                } else if (doubtful(at, parent, v)) {
+                    risky.add(d);
+                }
+            }
             at += "/" + seg;
             parent = seg;
         }
-        return new Place(h, at.isEmpty() ? "/" : at, unseen);
+        return new Place(h, at.isEmpty() ? "/" : at, unseen, names, risky);
     }
 
     /** The same answers as {@link #node} would give to one more call without a reply; when in doubt the value stays as it is. */

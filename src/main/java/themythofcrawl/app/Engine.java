@@ -1443,23 +1443,35 @@ public final class Engine {
         return themythofcrawl.core.AccessMatrix.build(this, gs);
     }
 
-    /** V_10.4: what a held request is, before the user decides: new API, another capture of API n, or a deleted place. */
-    public String classifyHeld(themythofcrawl.core.ProxyInterceptQueue.PendingRequest pr) {
+    /**
+     * V_16.22: what is known of a held request before the user decides.
+     *
+     * @param api   it is on the tree as this one, null = it is not
+     * @param times how often it was caught
+     * @param was   where it stood when the user removed it, "" = it never did
+     */
+    public record HeldKnown(ApiGroup api, int times, String was) {
+    }
+
+    public HeldKnown heldKnown(themythofcrawl.core.ProxyInterceptQueue.PendingRequest pr) {
         if (pr == null || pr.service() == null) {
-            return "API mới";
+            return new HeldKnown(null, 0, "");
         }
         String key = same.key(pr.method(), pr.service(), pr.path(), pr.originalRequest());
         List<ApiGroup> cps = copiesOf(key);
         if (!cps.isEmpty()) {
             ApiGroup o = originOf(key);
-            return "Trùng " + Text.apiLabel(o != null ? o.gid() : cps.get(0).gid()) + " · " + cps.size() + " lần bắt"
-                    + (o != null && !Text.blank(o.branch()) ? " · " + o.branch() : "");
+            return new HeldKnown(o != null ? o : cps.get(0), cps.size(), "");
         }
         themythofcrawl.place.PlacementBook.Record rec = book.get(key);
-        if (rec != null && !Text.blank(rec.place)) {
-            return "Đã xóa trước đây · chỗ cũ " + rec.place;
-        }
-        return "API mới";
+        return new HeldKnown(null, 0, rec == null || Text.blank(rec.place) ? "" : rec.place);
+    }
+
+    /** V_10.4: {@link #heldKnown} in a few words: new API, another capture of API n, or a deleted place. */
+    public String classifyHeld(themythofcrawl.core.ProxyInterceptQueue.PendingRequest pr) {
+        HeldKnown k = heldKnown(pr);
+        return k.api() != null ? "Trùng " + Text.apiLabel(k.api().gid()) + " · " + k.times() + " lần bắt" + (Text.blank(k.api().branch()) ? "" : " · " + k.api().branch())
+                : k.was().isEmpty() ? "API mới" : "Đã xóa trước đây · chỗ cũ " + k.was();
     }
 
     // =================================================================== capture

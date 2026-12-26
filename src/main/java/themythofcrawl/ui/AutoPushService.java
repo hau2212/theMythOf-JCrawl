@@ -110,7 +110,7 @@ final class AutoPushService {
             return;
         }
         pushNow(List.of(new LoggerExportDialog.Row(m.service(), m.request(), m.response(), atMs, atMs, "EXTENSIONS",
-                "Hàng chờ Chặn")));
+                "Hàng chờ")));
     }
 
     private Prefs prefs() {

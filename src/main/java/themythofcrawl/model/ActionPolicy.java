@@ -107,7 +107,7 @@ public final class ActionPolicy {
     public enum ProxyEffect {
         PASS_NONE("Đi thẳng", "Cho request đi thẳng tới site bình thường, không chặn hay giả lập"),
         ALLOW_EXPLICIT("Cho qua luôn", "Cho phép đi thẳng tới site ngay lập tức, cắt ngang mọi luật chặn bên dưới"),
-        INTERCEPT_WAIT("Chặn chờ duyệt (Đợi tôi bấm Gửi)", "Dừng request tại Proxy và đưa vào Hàng chờ Chặn để bạn xem/sửa rồi bấm Gửi hoặc Hủy"),
+        INTERCEPT_WAIT("Chặn chờ duyệt (Đợi tôi bấm Gửi)", "Dừng request tại Proxy và đưa vào hàng chờ để bạn xem/sửa rồi bấm Gửi hoặc Hủy"),
         HOLD_SPOOF("Giữ ở Proxy (Trả 200 ảo)", "Chặn trước khi tới Server, lưu vào Extension và trả 200 ảo về trình duyệt"),
         BLOCK_DROP("Chặn, ngắt kết nối", "Chặn và ngắt kết nối ngay tại Proxy, vẫn ghi nhận request vào Extension");
 
@@ -381,37 +381,6 @@ public final class ActionPolicy {
                 0L, "", 0);
     }
 
-    public static ActionPolicy quickAllowPath(String hostPattern, String path, Collection<String> methods, String createdFrom) {
-        long now = System.currentTimeMillis();
-        String cleanPath = Text.stripQuery(Text.nz(path));
-        String tpl = cleanPath.contains("{") ? cleanPath : ActionEngine.normalizePathTemplate(cleanPath);
-        Collection<String> ms = (methods == null || methods.isEmpty()) ? List.of() : methods;
-        return new ActionPolicy(
-                null,
-                "Cho qua luôn " + (ms.isEmpty() ? "ALL" : String.join("/", ms)) + " " + tpl,
-                "Ngoại lệ Cho qua tạo nhanh",
-                true,
-                5,
-                ScopeType.PATH_PATTERN,
-                List.of(),
-                true,
-                Text.nz(hostPattern).trim(),
-                PathMatchType.TEMPLATE,
-                tpl,
-                null,
-                ms,
-                Stage.PROXY_GATE,
-                ProxyEffect.ALLOW_EXPLICIT,
-                ActionEngine.ActionMode.NONE,
-                200,
-                DEFAULT_SPOOF_BODY,
-                null,
-                "",
-                now, now,
-                createdFrom,
-                0L, "", 0);
-    }
-
     // ---- Getters & Mutators
     public String id() { return id; }
     public String name() { return name.isEmpty() ? defaultDisplayName() : name; }
@@ -669,7 +638,7 @@ public final class ActionPolicy {
      * At each variable of the pattern the request has a word known to be a value, or a number or a code that is not known to be the
      * name of something: /users/{id} is not /users/export.
      */
-    static boolean valuesOnly(String rawPath, String pattern, Known known) {
+    public static boolean valuesOnly(String rawPath, String pattern, Known known) {
         List<String> want = PathMatch.segments(pattern), have = PathMatch.segments(Text.stripQuery(Text.nz(rawPath)));
         if (want.size() != have.size()) {
             return true;    // not compared piece by piece

@@ -90,7 +90,7 @@ class V71ButtonAuditTest {
                                 "Workbench tab " + tab, dead, seen);
                     }
                     collectDead(new OldTeamForm(ui, V1621OldTeamTest.quiet()).panel, "Làm chung kiểu cũ", dead, seen);
-                    collectDead(ProxyInterceptDialog.buildView(e, ui, null, null).panel(), "Hàng chờ chặn", dead, seen);
+                    collectDead(new QueuePane(ui, null).panel, "Hàng chờ chặn", dead, seen);
                     collectDead(new ComposerForm(ui, g, null).panel, "Soạn request", dead, seen);
                     CopiesForm copies = new CopiesForm(ui, x -> { }, () -> { });
                     copies.show(g);

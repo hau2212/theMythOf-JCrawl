@@ -73,6 +73,71 @@ final class V1622GateRulesTest {
         e.setProxyGate(new ProxyGate.Settings(true, ProxyGate.Scope.ALL_HOSTS, "", "", "", Set.of(methods), ProxyGate.Effect.ASK));
     }
 
+    // ------------------------------------------------------------------ a rule made from a request
+    /** "Từ nay cho đi thẳng" on a held request is for the next ones of its sort too, and goes on working when that request comes onto the tree. */
+    @Test
+    void aRuleOfARequestIsForAllLikeIt() {
+        Engine e = engine(Prefs.memory());
+        hold(e, "POST");
+        e.gate().call("POST", SHOP.host(), "/orders/77/cancel?x=1", ProxyEffect.ALLOW_EXPLICIT);
+        for (String p : List.of("/orders/77/cancel", "/orders/78/cancel?y=2", "/orders/1/cancel")) {
+            assertEquals(ProxyEffect.ALLOW_EXPLICIT, at(e, "POST", p), p);
+        }
+        for (String p : List.of("/orders/export/cancel", "/orders/77", "/orders/77/cancel/now", "/users/77/cancel")) {
+            assertEquals(ProxyEffect.INTERCEPT_WAIT, at(e, "POST", p), p);
+        }
+        ApiGroup g = crawl(e, SHOP, "POST", "/orders/77/cancel");
+        assertEquals(ProxyEffect.ALLOW_EXPLICIT, at(e, "POST", "/orders/77/cancel"), "one number alone is not known to be a name");
+        assertEquals(ProxyEffect.ALLOW_EXPLICIT, at(e, "POST", "/orders/78/cancel"));
+        assertEquals(ProxyEffect.ALLOW_EXPLICIT, e.gate().of(g).proxyEffect(), "and the menu of the API shows it");
+        crawl(e, SHOP, "POST", "/orders/export/cancel");
+        assertEquals(ProxyEffect.ALLOW_EXPLICIT, at(e, "POST", "/orders/77/cancel"), "a word beside it changes nothing");
+        assertEquals(ProxyEffect.INTERCEPT_WAIT, at(e, "POST", "/orders/export/cancel"));
+        e.gate().api(g, null);
+        assertEquals(ProxyEffect.INTERCEPT_WAIT, at(e, "POST", "/orders/77/cancel"));
+        assertTrue(e.actionPolicyLedger().all().stream().noneMatch(p -> p.pathPattern().contains("orders")));
+        e.close();
+    }
+
+    /** /step/1 and /step/2 are two functions: letting one pass says nothing about the other, also when none of them was ever seen. */
+    @Test
+    void aNumberThatNamesAFunctionIsNotSpread() {
+        Engine e = engine(Prefs.memory());
+        hold(e, "POST");
+        for (String p : List.of("/wizard/step/1", "/func/1045", "/7/save")) {
+            assertEquals(p, e.sameApi().spread(SHOP.host(), p));
+            e.gate().call("POST", SHOP.host(), p, ProxyEffect.ALLOW_EXPLICIT);
+            assertEquals(ProxyEffect.ALLOW_EXPLICIT, at(e, "POST", p), p);
+            assertEquals(ProxyEffect.INTERCEPT_WAIT, at(e, "POST", p.replaceAll("[0-9]+", "2")), p);
+            crawl(e, SHOP, "POST", p);
+            assertEquals(ProxyEffect.ALLOW_EXPLICIT, at(e, "POST", p), p + " on the tree");
+            assertEquals(ProxyEffect.INTERCEPT_WAIT, at(e, "POST", p.replaceAll("[0-9]+", "2")), p + " on the tree");
+        }
+        assertEquals("/a/{id}/b/{id}/step/3", e.sameApi().spread(SHOP.host(), "/a/12345/b/550e8400-e29b-41d4-a716-446655440000/step/3?q=9"));
+        assertEquals("/a/{id}", e.sameApi().spread("never.seen.test", "/a/12345"));
+        assertEquals("/a/bc", e.sameApi().spread(null, "/a/bc"));
+        e.close();
+    }
+
+    /** One API of several that share a rule can go another way, and leaving the rule is said for all of them. */
+    @Test
+    void oneOfSeveralUnderOneRule() {
+        Engine e = engine(Prefs.memory());
+        hold(e, "DELETE");
+        e.gate().call("DELETE", SHOP.host(), "/lists/a1/items/5", ProxyEffect.ALLOW_EXPLICIT);
+        ApiGroup g = crawl(e, SHOP, "DELETE", "/lists/a1/items/5");
+        e.gate().api(g, ProxyEffect.BLOCK_DROP);
+        assertEquals(ProxyEffect.BLOCK_DROP, at(e, "DELETE", "/lists/a1/items/5"), "what was said last counts");
+        assertEquals(ProxyEffect.BLOCK_DROP, e.gate().of(g).proxyEffect());
+        e.gate().call("DELETE", SHOP.host(), "/lists/a1/items/9", ProxyEffect.HOLD_SPOOF);
+        assertEquals(ProxyEffect.HOLD_SPOOF, at(e, "DELETE", "/lists/a1/items/5"));
+        assertEquals(1, e.actionPolicyLedger().all().stream().filter(p -> p.pathPattern().equals("/lists/a1/items/{id}")).count());
+        e.gate().api(g, null);
+        assertEquals(ProxyEffect.INTERCEPT_WAIT, at(e, "DELETE", "/lists/a1/items/5"));
+        assertEquals(1, e.actionPolicyLedger().size(), "only the general gate is left");
+        e.close();
+    }
+
     // ------------------------------------------------------------------ on and off
     /** "Chặn" off in the top bar was the end of every rule. Now they rest, also over a new start, and come back as they were. */
     @Test

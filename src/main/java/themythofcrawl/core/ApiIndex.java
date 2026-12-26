@@ -292,18 +292,49 @@ public final class ApiIndex {
         return blank;
     }
 
-    /** A path with its variables. {@code sure} false: a piece of it was never seen, and nobody can tell whether it is a value. */
-    public record Named(String template, boolean sure) {
-        /** At this piece (0 = the first) it is known that the word is the name of something, not a value. */
+    /**
+     * A path with its variables.
+     *
+     * @param sure  false: a piece of it was never seen, and nobody can tell whether it is a value
+     * @param names where a number or a code is known to be the name of something, see {@link ApiMatch.Place}
+     */
+    public record Named(String template, boolean sure, Set<Integer> names) {
+        /** At this piece (0 = the first) it is known that the number or the code is the name of something, not a value. One alone says nothing. */
         public boolean fixed(int at) {
-            String[] t = template.split("/", -1);
-            return sure && at + 1 < t.length && !t[at + 1].contains("{");
+            return names.contains(at);
         }
 
         public boolean value(int at) {
             String[] t = template.split("/", -1);
             return at + 1 < t.length && t[at + 1].contains("{");
         }
+    }
+
+    /**
+     * The path for a rule that is meant for every request like this one: each value is {id}, also a number or a code that was seen only
+     * once or never, but not one that is, or may be, the name of something (/step/1).
+     */
+    public synchronized String spread(String bareHost, String path) {
+        ApiMatch.Place p = null;
+        for (Host h : hosts.values()) {
+            if (bareHost == null || h.name.regionMatches(true, h.name.indexOf("://") + 3, bareHost + ":", 0, bareHost.length() + 1)) {
+                ApiMatch.Place x = marks(h).place(new ApiMatch.Call("GET", h.name, path, "", ApiMatch.Shape.NONE, Set.of(), Map.of()));
+                p = p == null || x.unseen() == null || p.unseen() != null && x.template().contains("{") ? x : p;
+                if (x.unseen() == null) {
+                    break;
+                }
+            }
+        }
+        if (p == null) {
+            p = marks(null).place(new ApiMatch.Call("GET", "https://" + (bareHost == null ? "x" : bareHost) + ":443", path, "", ApiMatch.Shape.NONE, Set.of(), Map.of()));
+        }
+        String[] t = common(p.template()).split("/", -1);
+        for (int i = 1; i < t.length; i++) {
+            if (ActionEngine.idLike(t[i]) && !p.names().contains(i - 1) && !p.risky().contains(i - 1)) {
+                t[i] = "{id}";
+            }
+        }
+        return String.join("/", t);
     }
 
     /** For whoever knows only the name of the host ({@code null} = any). Null = nothing was captured there. */
@@ -317,9 +348,9 @@ public final class ApiIndex {
             c = c == null ? new ApiMatch.Call("GET", h.name, path, "", ApiMatch.Shape.NONE, Set.of(), Map.of()) : new ApiMatch.Call("GET", h.name, path, "", c.shape(), Set.of(), Map.of());
             ApiMatch.Place p = marks(h).place(c);
             if (p.unseen() == null) {
-                return new Named(p.template(), true);
+                return new Named(p.template(), true, p.names());
             }
-            best = best == null || p.template().contains("{") ? new Named(p.template(), false) : best;
+            best = best == null || p.template().contains("{") ? new Named(p.template(), false, p.names()) : best;
         }
         return best;
     }

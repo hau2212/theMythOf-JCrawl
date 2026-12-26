@@ -127,7 +127,7 @@ final class HeldGate {
         }
         String blind = quietAll ? null : loggerBlindReason(url, false);
         if (blind != null) {
-            e.log("Cảnh báo Logger++ " + label + ": " + blind + ". Thêm host vào Scope (Hàng chờ Chặn hỏi trước khi gửi)"
+            e.log("Cảnh báo Logger++ " + label + ": " + blind + ". Thêm host vào Scope (hàng chờ hỏi trước khi gửi)"
                     + " hoặc bật \"Gửi tới site xong thì đẩy luôn lên server theo dõi\".", null);
         }
         String result = resp != null ? "HTTP " + st : "Không có phản hồi";
@@ -212,14 +212,14 @@ final class HeldGate {
     /** V_12.8: the sentence shown after {@link #releaseHeld}. */
     static String releaseNote(Engine.HeldRelease r, ProxyInterceptQueue.ResolutionKind kind,
                                      ProxyInterceptQueue.PendingRequest pr) {
-        String what = "#" + pr.id() + " " + pr.method() + " " + Text.shortPath(pr.path(), 42);
+        String what = pr.method() + " " + Text.shortPath(pr.path(), 42);
         return switch (r) {
             case RELEASED -> kind.label + ": " + what;
             case SENT_LATE -> "Request " + what + " đã hết giờ chờ (trình duyệt đã bỏ kết nối), JCrawl gửi muộn"
                     + (kind == ProxyInterceptQueue.ResolutionKind.FORWARD_QUIET ? " (gửi riêng)." : " qua Burp (Logger++ thấy).")
                     + " Xem kết quả trong Nhật ký.";
             case KEPT_ON_TREE -> "Request " + what + " đã hết giờ chờ trước đó: nó đang được giữ trên cây (chưa gửi), không cần làm gì thêm.";
-            case CANCELLED -> "Chưa gửi " + what + ": vẫn đang chờ trong Hàng chờ Chặn.";
+            case CANCELLED -> "Chưa gửi " + what + ": vẫn đang nằm trong hàng chờ.";
             case ALREADY_HANDLED -> {
                 ProxyInterceptQueue.Resolution done = pr.resolution();
                 yield "Request " + what + " đã được xử lý trước đó"
