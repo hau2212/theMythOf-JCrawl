@@ -186,6 +186,14 @@ final class DialogFrame {
         return this;
     }
 
+    /** V_16.21: where the user begins, when that is not the first field. */
+    DialogFrame begin(Component c) {
+        begin = c;
+        return this;
+    }
+
+    private Component begin;
+
     /** As high as its content, never larger than the screen. */
     void show() {
         kept = WindowHabits.kept(name());
@@ -196,6 +204,11 @@ final class DialogFrame {
             @Override
             public void windowOpened(WindowEvent e) {
                 given = dialog.getSize();                    // what the desktop made of it is not the user's wish
+                if (begin != null) {
+                    Component in = begin instanceof java.awt.Container c ? firstField(c) : null;
+                    (in == null ? begin : in).requestFocusInWindow();
+                    return;
+                }
                 Component first = firstField(content);
                 if (first != null) {
                     first.requestFocusInWindow();

@@ -394,7 +394,7 @@ final class ActionProtocolAuditTabBuilder {
             if (r >= 0 && r < displayedSim.size()) {
                 ApiGroup g = engine.group(displayedSim.get(r).gid());
                 if (g != null) {
-                    RequestComposerDialog.open(dialogParent, engine, g, null, null);
+                    ComposerForm.open(dialogParent, engine, g, null, null);
                 }
             }
         }));

@@ -479,7 +479,7 @@ final class ActionLedgerTabBuilder {
         if (focusGroup != null) {
             JButton releaseApiBtn = Ui.secondaryBtn("Cho API này đi thẳng", t -> Icons.undo(t.fg));
             JButton allowApiBtn = Ui.secondaryBtn("Cho qua luôn", t -> Icons.check(t.success.text()));
-            JButton composerBtn = Ui.secondaryBtn("Sửa & Gửi lại Request", t -> Icons.edit(t.accent.text()));
+            JButton composerBtn = Ui.secondaryBtn("Soạn request...", t -> Icons.edit(t.accent.text()));
             explainerBtns.add(releaseApiBtn);
             explainerBtns.add(allowApiBtn);
             explainerBtns.add(composerBtn);
@@ -497,7 +497,7 @@ final class ActionLedgerTabBuilder {
                 if (refreshBanner != null) refreshBanner.run();
                 if (onAfterAction != null) onAfterAction.run();
             }));
-            composerBtn.addActionListener(Ui.safe(e -> RequestComposerDialog.open(dialogParent, engine, focusGroup, null, null)));
+            composerBtn.addActionListener(Ui.safe(e -> ComposerForm.open(dialogParent, engine, focusGroup, null, onAfterAction)));
         }
 
         // ---- Refresh Logic

@@ -330,7 +330,7 @@ public final class UiPreview {
             shot(fr[0], out.resolve("keep200_inbox.png").toFile());
             String[] names = {"push", "send", "pushdirect"};
             Runnable[] open = {() -> LoggerExportDialog.open(ui[0], LoggerExportDialog.fromGroups(e.groups())),
-                () -> SiteSend.ok(ui[0].root(), e.groups(), 34),
+                () -> SiteSend.ask(ui[0], SiteSend.Plan.of(e.groups(), g -> e.defaultTargets(g, true)), p -> { }),
                 () -> {
                     ui[0].autoPush.setElastic(new themythofcrawl.server.ElasticPush.Config("https", "elastic.example.test", 443, "BASIC",
                             "tester", "", ""));

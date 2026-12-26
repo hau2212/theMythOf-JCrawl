@@ -639,17 +639,16 @@ final class MatrixPage {
     private void sendPicked() {
         AccessMatrix.Row r = current();
         RoleResult of = r == null ? null : result(r.group(), pickedRole());
-        if (of != null && SiteSend.ok(panel, List.of(r.group()), 1)) {
-            engine.replay(r.group(), List.of(of));
-            ui.flash("Đang gửi " + Text.apiLabel(r.group().gid()) + " bằng " + of.roleName());
+        if (of != null) {
+            SiteSend.ask(ui, SiteSend.Plan.of(r.group(), List.of(of)), p -> {
+                p.rows().forEach(engine::replay);
+                ui.flash("Đang gửi " + Text.apiLabel(r.group().gid()) + " bằng " + of.roleName());
+            });
         }
     }
 
     private void sendRest() {
-        int n = ui.sendUnsent();
-        if (n > 0) {
-            ui.flash("Đã xếp hàng " + n + " request của vai trò chưa gửi");
-        }
+        ui.sendUnsent();
     }
 
     // ------------------------------------------------------------------ menus

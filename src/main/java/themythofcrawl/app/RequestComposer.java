@@ -35,10 +35,10 @@ final class RequestComposer {
             ApiGroup sourceApi,
             ActionEngine.ActionMode sendActionMode) {
         if (svc == null || rawRequest == null || rawRequest.length == 0) {
-            return new Engine.AdHocSendResult(applyRole != null ? applyRole.name() : "Raw",
-                    svc, rawRequest, null, null, 0, 0L, "Request trống hoặc thiếu đích Host/Port.");
+            return new Engine.AdHocSendResult(applyRole != null ? applyRole.name() : "bản đang soạn",
+                    svc, rawRequest, null, null, 0, 0L, "Request trống hoặc thiếu địa chỉ gửi tới.");
         }
-        String roleLabel = applyRole != null ? applyRole.name() : "Raw (Vừa sửa)";
+        String roleLabel = applyRole != null ? applyRole.name() : "bản đang soạn";
         byte[] built = (applyRole != null && !applyRole.rules().isEmpty())
                 ? e.builder.build(rawRequest, applyRole.rules())
                 : rawRequest;
@@ -53,7 +53,7 @@ final class RequestComposer {
             byte[] resp = sent.response();
             if (resp == null || resp.length == 0) {
                 return new Engine.AdHocSendResult(roleLabel, svc, built, null, null, 0, elapsed,
-                        sent.error() != null ? sent.error() : "Không có phản hồi (timeout / lỗi kết nối)");
+                        sent.error() != null ? sent.error() : "Không có phản hồi");
             }
             Integer st = HttpBytes.statusCode(resp);
             int len = HttpBytes.bodyLength(resp);
@@ -97,7 +97,7 @@ final class RequestComposer {
                 }
                 boolean answered = latestResponse != null && latestResponse.length > 0;
                 if (answered) {
-                    e.exchanges.archive(g, null, before, "Trước khi lưu request đã sửa");
+                    e.exchanges.archive(g, null, before, BEFORE);
                 }
                 e.exchanges.writeOriginal(g, editedRequest, answered ? latestResponse : null);   // before path / host change
                 if (newService != null) {
@@ -125,6 +125,9 @@ final class RequestComposer {
                 // Also clear customRequest on origResult so e.requestOf() returns the updated origRequest
                 g.origResult().setCustomRequest(null);
             } else {
+                if (latestResponse != null && latestResponse.length > 0) {
+                    e.exchanges.beforeOverwrite(g, targetRow, 0, BEFORE);     // V_16.21: the role's old answer is kept, as the API's own is
+                }
                 e.exchanges.custom(g, targetRow, editedRequest);
                 if (latestResponse != null && latestResponse.length > 0) {
                     targetRow.setSentRequest(null);                  // this answer came from what was typed
@@ -147,6 +150,74 @@ final class RequestComposer {
                         : " (tài khoản crawl; mọi vai trò dựng lại từ request này; khôi phục được bản lúc bắt)"),
                 g.gid());
         return true;
+    }
+
+    private static final String BEFORE = "Trước khi lưu request đã sửa";
+
+    /**
+     * V_16.21: {@link #updateApiRequestFromComposer} with the way back, null = nothing was kept. Going back brings the request, the address,
+     * the answer and what was typed for the row as they were; the answer that came with the save goes to "Bản cũ".
+     */
+    Runnable save(ApiGroup g, RoleResult row, Service to, byte[] request, byte[] answer) {
+        if (g == null) {
+            return null;
+        }
+        RoleResult r = row == null ? g.origResult() : row;
+        boolean crawl = r.original(), edited = g.originalEdited(), since = r.editedSince(), answered = answer != null && answer.length > 0;
+        Service was = g.service();
+        byte[] req = Blob.bytesOf(g.origRequest()), custom = r.customRequest() == null ? null : r.customRequest().bytes();
+        Exchange x = crawl ? g.exchange() : new Exchange(was, g.method(), g.path(), Blob.of(e.shownRequestOf(g, r)), r.responseBlob(), r.status(), r.length(), r.at(), null);
+        byte[] oldReq = Blob.bytesOf(x.request()), oldResp = Blob.bytesOf(x.response());
+        long at = r.at();
+        String note = r.sentNote();
+        int last = g.versions().stream().mapToInt(themythofcrawl.model.ApiVersion::id).max().orElse(0);
+        if (!updateApiRequestFromComposer(g, r, to, request, answer)) {
+            return null;
+        }
+        return () -> {
+            if (e.group(g.gid()) != g) {
+                return;                                          // deleted meanwhile, or another workspace
+            }
+            synchronized (g) {
+                if (answered && oldResp != null && oldReq != null) {
+                    e.exchanges.use(g, crawl ? null : r, x.withBlobs(Blob.of(oldReq), Blob.of(oldResp)), "Trước khi hoàn tác");
+                    g.versions().stream().filter(v -> v.id() > last && BEFORE.equals(v.why())).toList().forEach(v -> e.exchanges.dropVersion(g, v.id()));
+                    r.setAt(at);
+                    r.setSentNote(note);
+                } else if (answered) {
+                    noAnswer(g, r);
+                }
+                if (!crawl) {
+                    e.exchanges.custom(g, r, custom);
+                    r.setEditedSince(since);
+                } else if (edited) {
+                    updateApiRequestFromComposer(g, null, was, req, null);
+                } else {
+                    restoreCapturedRequest(g);
+                }
+            }
+            Audit.recalc(g);
+            e.touch(g);
+            e.changes.structure();
+            e.log("Đã hoàn tác lần lưu request của " + Text.apiLabel(g.gid()) + (crawl ? "" : ", vai trò " + r.roleName()) + ".", g.gid());
+        };
+    }
+
+    /** It had none before. */
+    private void noAnswer(ApiGroup g, RoleResult r) {
+        if (r.original()) {
+            g.setOriginal(g.origRequest(), null);
+            g.setExchange(null);
+            g.setOrigMeta(null, null);
+            e.storage.drop(g.gid(), GroupCodec.ORIG_RESP);
+        } else {
+            e.storage.drop(g.gid(), GroupCodec.respName(r));
+        }
+        r.setResponse(null);
+        r.setSentRequest(null);
+        r.setStatus(null);
+        r.setLength(null);
+        r.setState(ResultState.NOT_SENT);
     }
 
     /** V_9.3.1: put the crawl account's request back exactly as first captured (method, path, host, headers, body). */
@@ -197,7 +268,7 @@ final class RequestComposer {
         }
         String url = svc.protocol() + "://" + svc.hostLabel() + rl[1];
         int bid = targetBranchId != null ? targetBranchId : e.activeBranch().id();
-        String src = Text.blank(note) ? "Composer" : ("Composer (" + note.trim() + ")");
+        String src = Text.blank(note) ? "Soạn request" : ("Soạn request (" + note.trim() + ")");
         ApiGroup created = e.process(new Engine.Message(svc, editedRequest, latestResponse, url), src, false, bid);
         if (created != null) {
             e.log("Soạn request: đã tạo " + Text.apiLabel(created.gid()) + " [" + created.method() + " " + created.path()
@@ -211,7 +282,7 @@ final class RequestComposer {
         if (svc == null || rawRequest == null || rawRequest.length == 0) {
             return;
         }
-        String title = Text.blank(tabName) ? "JCrawl Composer" : tabName;
+        String title = Text.blank(tabName) ? "Soạn request" : tabName;
         e.captureExec.execute(() -> {
             try {
                 e.bridge.toRepeater(svc, rawRequest, title);

@@ -114,7 +114,7 @@ final class RoleCheck {
     }
 
     void start() {
-        if (running || sample == null || !SiteSend.ok(ui.root(), List.of(sample), table.ticked().size())) {
+        if (running || sample == null) {                             // a GET: nothing to ask
             return;
         }
         Set<String> on = table.ticked();

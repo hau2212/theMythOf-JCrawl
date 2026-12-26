@@ -267,7 +267,7 @@
       d.bugList.length ? [el('h2', { text: 'Lỗi đã ghi' }), el('div', { class: 'list' }, d.bugList.map((b) => el('div', { class: 'li' },
         el('div', { class: 'grow' }, el('div', { text: b.type + (b.role ? ' (' + b.role + ')' : '') }), el('div', { class: 'mut', text: b.note })),
         badge({ label: b.status, tone: b.open ? 'ri' : 'no' }))))] : null,
-      el('p', { class: 'note', text: 'Test lại, Sửa & gửi và Ghi lỗi làm trong Burp. Bản web beta chỉ xem chi tiết API.' }),
+      el('p', { class: 'note', text: 'Test lại, Soạn request và Ghi lỗi làm trong Burp. Bản web beta chỉ xem chi tiết API.' }),
       el('h2', { text: 'Request' }), el('pre', { class: 'code', text: d.request || '(không có)' }),
       el('h2', { text: 'Response' }), el('pre', { class: 'code', text: d.response || '(không có)' }),
       d.log.length ? [el('h2', { text: 'Nhật ký API' }), el('div', { class: 'list' }, d.log.slice(-30).reverse().map((l) =>

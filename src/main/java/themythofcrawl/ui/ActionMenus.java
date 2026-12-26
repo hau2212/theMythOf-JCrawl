@@ -68,10 +68,10 @@ public final class ActionMenus {
         m.cluster(Theme.Cluster.SEND);
         if (current != null && !live.isEmpty()) {
             m.item("Gửi với ID kế tiếp", Icons::strategySwap, live.get(0), () -> {
-                if (SiteSend.ok(parent, List.of(g), targets.size())) {
-                    engine.sendWithNextLiveId(g, targets);
+                SiteSend.ask(MainPanel.forEngine(engine), SiteSend.Plan.of(g, targets).note("Đổi sang ID " + live.get(0) + " rồi gửi"), p -> {
+                    p.rows().forEach(engine::sendWithNextLiveId);
                     after(onAfterAction);
-                }
+                });
             });
         } else {
             m.off("Gửi với ID kế tiếp", Icons::strategySwap, current == null ? "không có ID" : "Kho ID trống");

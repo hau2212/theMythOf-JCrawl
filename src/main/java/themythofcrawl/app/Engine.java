@@ -119,7 +119,7 @@ public final class Engine {
         }
     }
 
-    /** Result of a live Ad-Hoc send executed from RequestComposerDialog. */
+    /** Result of a live Ad-Hoc send executed from "Soạn request". */
     public record AdHocSendResult(
             String roleLabel,
             Service service,
@@ -2986,6 +2986,11 @@ public final class Engine {
             byte[] editedRequest,
             byte[] latestResponse) {
         return composer.updateApiRequestFromComposer(g, targetRow, newService, editedRequest, latestResponse);
+    }
+
+    /** V_16.21: see {@link RequestComposer#save}. */
+    public Runnable saveComposed(ApiGroup g, RoleResult row, Service to, byte[] request, byte[] answer) {
+        return composer.save(g, row, to, request, answer);
     }
 
     /** V_16.12: see {@link RequestComposer#restoreCapturedRequest}. */

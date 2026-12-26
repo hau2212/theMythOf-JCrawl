@@ -68,6 +68,15 @@ public final class WrappedText extends JTextArea {
         }
     }
 
+    /** The colour can depend on what is said. */
+    @Override
+    public void setText(String t) {
+        super.setText(t);
+        if (colorFn != null) {                                          // null = the text is set while this is being made
+            setForeground(colorFn.apply(Theme.current()));
+        }
+    }
+
     @Override
     public void updateUI() {
         super.updateUI();

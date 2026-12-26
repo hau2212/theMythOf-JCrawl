@@ -705,10 +705,13 @@ final class ListPage {
         Map<ApiGroup, List<RoleResult>> plan = unsent();
         if (plan.isEmpty()) {
             ui.info("Mọi API trong file đã gửi đủ các vai trò.");
-        } else if (SiteSend.ok(panel, plan.keySet(), plan.values().stream().mapToInt(List::size).sum())) {
-            plan.forEach(engine::replay);
-            engine.log("Xếp hàng gửi " + plan.size() + " API có trong file chuẩn.", null);
+            return;
         }
+        SiteSend.ask(ui, new SiteSend.Plan(plan, ""), p -> {
+            p.rows().forEach(engine::replay);
+            engine.log("Xếp hàng gửi " + p.rows().size() + " API có trong file chuẩn.", null);
+            ui.flash("Đã xếp hàng gửi " + p.requests() + " request của " + p.rows().size() + " API trong file");
+        });
     }
 
     private void countAgain() {

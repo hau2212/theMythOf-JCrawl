@@ -55,7 +55,7 @@ class V1621MatrixPageTest {
     @AfterEach
     void asksAgain() {
         SiteSend.askAgain();
-        SiteSend.asker = (p, t) -> SiteSend.Answer.CANCEL;
+        SiteSend.asker = p -> SiteSend.Answer.CANCEL;
     }
 
     // ------------------------------------------------------------------ a small site
@@ -384,18 +384,20 @@ class V1621MatrixPageTest {
         try {
             MatrixPage p = w.t.ui.matrix;
             ApiGroup orders = api(w.t.engine, "POST", "/api/v1/cart/items");
-            AtomicReference<String> asked = new AtomicReference<>();
-            SiteSend.asker = (c, t) -> {
-                asked.set(t);
+            AtomicReference<SiteSend.Plan> asked = new AtomicReference<>();
+            SiteSend.asker = p1 -> {
+                asked.set(p1);
                 return SiteSend.Answer.CANCEL;
             };
             w.act(() -> {
                 p.pick(orders, OTHER);
                 p.foot.send.doClick(0);
             });
-            assertNotNull(asked.get());
+            assertEquals(1, asked.get().requests());
+            assertEquals(List.of(orders), List.copyOf(asked.get().rows().keySet()));
+            assertEquals(List.of(of(orders, OTHER)), asked.get().rows().get(orders));
             assertEquals(0, of(orders, OTHER).sentCount());
-            SiteSend.asker = (c, t) -> SiteSend.Answer.SEND;
+            SiteSend.asker = p1 -> SiteSend.Answer.SEND;
             Map<String, Integer> was = sent(w.t.engine);
             w.act(() -> p.foot.send.doClick(0));
             themythofcrawl.ui.V70MultiRoleTeamTest.waitSends(w.t.engine);

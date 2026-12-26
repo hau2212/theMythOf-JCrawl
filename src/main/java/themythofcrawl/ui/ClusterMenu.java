@@ -139,6 +139,12 @@ final class ClusterMenu {
         return tick(text, hint, on, true, v -> choose.run());
     }
 
+    /** V_16.21: the menu stays open when this box is clicked: several can be ticked one after the other. */
+    static JMenuItem stays(JMenuItem box) {
+        box.putClientProperty("CheckBoxMenuItem.doNotCloseOnMouseClick", Boolean.TRUE);
+        return box;
+    }
+
     private JMenuItem tick(String text, String hint, boolean on, boolean single, Consumer<Boolean> change) {
         Tick l = new Tick(text, hint, on, single, colour);
         l.addActionListener(e -> Ui.runSafe(e.getSource(), () -> change.accept(l.isSelected())));

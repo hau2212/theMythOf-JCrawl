@@ -250,7 +250,7 @@ public class V1615MenuTest {
             RoleResult r = del.entries().stream().filter(x -> !x.original()).findFirst().orElseThrow();
             List<String> all = words(ApiMenus.forApis(ui, List.of(del), new ApiMenus.At(ui.root(), 0, 0, List.of(r), null)).menu());
             for (String want : List.of("Gửi bằng mọi vai trò", "Gửi lại vai trò đang chọn", "Chỉ vai trò", "Chỉ tài khoản crawl", "Chỉ dòng lỗi hoặc nghi BAC",
-                    "Mỗi vai trò 1 bản ghi riêng", "Gửi riêng, không qua Burp", "Sửa rồi gửi...", "Gửi với ID kế tiếp", "Đổi sang ID khác rồi gửi...",
+                    "Mỗi vai trò 1 bản ghi riêng", "Gửi riêng, không qua Burp", "Soạn request...", "Gửi với ID kế tiếp", "Đổi sang ID khác rồi gửi...",
                     "Mở vai trò đang chọn trong Repeater", "Mở trong Repeater", "Xem trong Bảng API", "Hỏi đáp...", "Các lần bắt...",
                     "Vì sao là API mới hoặc trùng", "Lịch sử vị trí", "Chuyển sang nhánh khác...", "Gom vào nhóm mới...", "Đánh dấu {id} trong đường dẫn...",
                     "Tạo lại các dòng vai trò", "Đẩy lên server bản đã lưu...", "Bật, tắt vai trò...", "Luật của API này...", "Nhãn mới...",

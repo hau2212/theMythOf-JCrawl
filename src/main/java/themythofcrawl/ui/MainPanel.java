@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -152,7 +153,10 @@ public final class MainPanel {
         }
     };
     int repeaterMode;
-    PushDialog.Choice pushMemory;
+    /** What was chosen the last time in the window "Gửi"; until Burp is closed. */
+    SendForm.Choice sendChoice;
+    /** What is being written in "Soạn request", for each API and account; until Burp is closed. */
+    final Map<ApiGroup, Map<String, ComposerForm.Desk>> composing = new java.util.WeakHashMap<>();
     Object source;   // the JTable or BranchTree used last (what "selected" means)
 
     final SpotlightDialog spotlight;
@@ -850,8 +854,10 @@ public final class MainPanel {
         }
         update(c -> c.autoSend = on);
         if (on) {
-            int n = sendUnsent();
-            engine.log("Bật gửi: bắt xong gửi luôn" + (n > 0 ? "; xếp hàng " + n + " request chưa gửi." : "."), null);
+            engine.log("Bật gửi: bắt xong gửi luôn.", null);
+            if (!unsent().rows().isEmpty()) {
+                sendUnsent();
+            }
         } else {
             engine.log("Chỉ crawl: chỉ ghi lại API, không gửi.", null);
         }
@@ -1374,17 +1380,11 @@ public final class MainPanel {
 
     // =================================================================== shared actions
     void send(Collection<ApiGroup> gs) {
-        if (!SiteSend.ok(root, gs, gs.stream().mapToInt(g -> engine.defaultTargets(g, false).size()).sum())) {
+        if (gs.isEmpty()) {
+            flash("Không có API nào để gửi. Chọn API (bảng / cây) hoặc 1 nhánh trước.");
             return;
         }
-        for (ApiGroup g : gs) {
-            engine.replay(g, engine.defaultTargets(g, false));
-        }
-        if (!gs.isEmpty()) {
-            flash("Xếp hàng gửi " + gs.size() + " API");
-        } else {
-            flash("Không có API nào để gửi. Chọn API (bảng / cây) hoặc 1 nhánh trước.");
-        }
+        SiteSend.send(this, SiteSend.Plan.of(gs, g -> engine.defaultTargets(g, false)));
     }
 
     /**
@@ -1444,19 +1444,18 @@ public final class MainPanel {
                 + " request đang chờ" + (late > 0 ? " (" + late + " đã hết giờ chờ, JCrawl gửi muộn)" : ""));
     }
 
-    /** Every role row never sent; asks first when some may change data. Returns how many were queued. */
-    int sendUnsent() {
-        List<ApiGroup> gs = new ArrayList<>();
-        int rows = 0;
-        for (ApiGroup g : engine.groups()) {
-            int n = (int) engine.defaultTargets(g, false).stream()
-                    .filter(r -> themythofcrawl.model.ResultState.NOT_SENT.equals(r.state())).count();
-            if (n > 0) {
-                gs.add(g);
-                rows += n;
-            }
+    private SiteSend.Plan unsent() {
+        return SiteSend.Plan.of(engine.groups(), g -> engine.defaultTargets(g, false).stream().filter(r -> themythofcrawl.model.ResultState.NOT_SENT.equals(r.state())).toList());
+    }
+
+    /** Every role row never sent; asks first when some may change data. */
+    void sendUnsent() {
+        SiteSend.Plan p = unsent();
+        if (p.rows().isEmpty()) {
+            flash("Mọi vai trò đều đã gửi");
+            return;
         }
-        return SiteSend.ok(root, gs, rows) ? engine.sendAllUnsent() : 0;
+        SiteSend.send(this, p);
     }
 
     /** "Lấy lại bản 200": the kept 2xx back as the current one, off the EDT. Sends nothing. */
@@ -1547,44 +1546,7 @@ public final class MainPanel {
             info("Chọn API (bảng) hoặc nhánh / API (cây) trước.");
             return;
         }
-        PushDialog.Choice c = PushDialog.show(root, gs, label, pushMemory, send);
-        if (c == null) {
-            return;
-        }
-        pushMemory = c;
-        if (c.send()) {
-            List<ApiGroup> going = gs.stream()
-                    .filter(g -> !Engine.selectTargets(g, c.original(), c.roles(), c.onlyFlagged()).isEmpty()).toList();
-            if (!SiteSend.ok(root, going, going.stream()
-                    .mapToInt(g -> Engine.selectTargets(g, c.original(), c.roles(), c.onlyFlagged()).size()).sum())) {
-                return;
-            }
-        }
-        int total = 0;
-        int apis = 0;
-        for (ApiGroup g : gs) {
-            List<RoleResult> t = Engine.selectTargets(g, c.original(), c.roles(), c.onlyFlagged());
-            if (t.isEmpty()) {
-                continue;
-            }
-            apis++;
-            total += t.size();
-            if (c.send()) {
-                engine.replay(g, t);
-            } else {
-                String title = engine.toRepeater(g, t, c.compact());
-                if (c.compact() && gs.size() == 1) {
-                    Ui.copyToClipboard(title);
-                }
-            }
-        }
-        List<String> parts = new ArrayList<>();
-        if (c.original()) {
-            parts.add("tài khoản crawl");
-        }
-        parts.addAll(c.roles().stream().sorted().toList());
-        engine.log(label + ": " + (c.send() ? "gửi " + total + " request" : "đẩy " + total + " tab sang Repeater") + " cho " + apis
-                + " API (" + (parts.isEmpty() ? "-" : String.join(", ", parts)) + (c.onlyFlagged() ? ", chỉ vai trò lỗi / lệch" : "") + ").", null);
+        SendForm.choose(this, gs, label, send);
     }
 
     void copy(Collection<ApiGroup> gs) {

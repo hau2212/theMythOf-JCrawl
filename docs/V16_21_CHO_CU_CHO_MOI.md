@@ -178,6 +178,37 @@ Hộp "Bật, tắt vai trò" (`ScopeForm` thay `RoleScopeDialog`), mở từ Va
 | "Lấy lại bản 200" làm cho mọi API | Hộp chọn từng API, thấy mã đang hiện và mã lấy lại |
 | Việc của server, danh sách đẩy, đối chiếu | Dưới chữ "Để biết thêm", không tính vào số cần xử lý |
 
+## Gửi (`SendForm`, `SiteSend` thay `PushDialog` và hộp hỏi cũ)
+
+| Trước | Bây giờ |
+|---|---|
+| Hai hộp: hộp chọn vai trò và hộp hỏi trước khi gửi | Một hộp "Gửi": gửi API nào, bằng ai, bao nhiêu request. Mở từ "Chọn vai trò..." hay hiện ra để hỏi thì cũng là hộp đó |
+| Câu hỏi liệt kê vài API đầu, còn lại ghi "và 20 API khác" | Bảng đủ mọi API và mọi tài khoản, bỏ chọn được từng dòng trước khi gửi |
+| "Chỉ vai trò lỗi hoặc nghi BAC" | Công tắc "Chỉ dòng lỗi hoặc nghi sai quyền", chỉ hiện khi có dòng như vậy |
+| Không biết vai trò nào hết hạn đăng nhập | Cột "Đăng nhập" ghi "hết hạn", câu dưới bảng nhắc gửi sẽ bị từ chối |
+| Không biết mất bao lâu | Ghi khoảng thời gian theo nhịp gửi đang đặt |
+| Hỏi cả khi chỉ gửi GET | Chỉ hỏi khi có POST, PUT, PATCH, DELETE; "Không hỏi lại tới khi mở lại Burp" vẫn có |
+| Enter là gửi | Enter là "Hủy"; phải bấm nút cam hoặc chuyển tới nó |
+| Tên tab gọn hay đầy đủ, chép sẵn tên nhóm tab | Vẫn có khi chọn "Mở trong Repeater" |
+| Bấm Gửi ở khung chi tiết thì request đang sửa được lưu ngay, dù sau đó bấm Hủy | Chỉ lưu sau khi đồng ý gửi |
+
+## Soạn request (`ComposerForm` thay `RequestComposerDialog`)
+
+| Trước | Bây giờ |
+|---|---|
+| "Sửa rồi gửi...", "Sửa & gửi...", "Sửa request..." | Cùng một tên "Soạn request..." ở mọi nơi, tìm được bằng Ctrl+K |
+| Ô chữ thường, tiếng Việt trong body hiện sai | Khung xem request, response của Burp (tô màu, tìm, Pretty, Hex) |
+| Ô https, host, cổng | Một ô "Tới": gõ hay dán cả địa chỉ; header Host khác địa chỉ thì nhắc và sửa hộ |
+| "Gửi với" (một vai trò hoặc tất cả) | "Gửi bằng": một vai trò, mọi vai trò đang bật, hoặc chọn vài vai trò; vai trò hết hạn thì ghi rõ |
+| "Chế độ Action lần này" | "ID": giữ nguyên, đổi sang ID còn dùng được, tạo bản ghi mới trước; chỉ hiện với API sửa dữ liệu |
+| "Tự tính Content-Length", "Format JSON", "So với Gốc", "Khôi phục gốc" | Menu "Thao tác"; định dạng JSON không đổi một chữ hay con số nào; việc nào cũng hoàn tác được |
+| Bấm một dòng lịch sử thì chữ đang soạn bị thay | Dòng đó chỉ hiện ở khung bên phải (Response hoặc Request đã gửi); "Soạn tiếp từ request này" nằm ở chuột phải |
+| So hai lần gửi: không có | Bôi hai dòng, chuột phải, "So hai lần gửi..." |
+| "Lưu đè vào API này" lưu kèm response gần nhất, dù response đó của request khác | Chỉ lưu kèm khi response đúng là của request này; bản 200 cũ vẫn giữ; có "Hoàn tác" |
+| Đóng cửa sổ là mất chữ đang soạn | Mở lại vẫn còn, tới khi đóng Burp |
+| "Ghim nổi" | Bỏ: cửa sổ này không chặn cửa sổ chính, luôn nằm trên nó |
+| Gửi nhiều vai trò một lúc không dừng được, không theo nhịp gửi | Có nút "Dừng", giữa hai request chờ đúng nhịp ở Cài đặt |
+
 ## Dự án, Đẩy lên server (`PushListPage`, `PushPage`, `AutoPushQueue`, `PushForm`, `PushLook`)
 
 | Trước | Bây giờ |

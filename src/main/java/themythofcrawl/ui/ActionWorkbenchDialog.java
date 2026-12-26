@@ -183,8 +183,8 @@ public final class ActionWorkbenchDialog {
         openGuideBtn.addActionListener(Ui.safe(e -> tabs.setSelectedIndex(TAB_GUIDE)));
         quickRight.add(openGuideBtn);
         if (focusGroup != null) {
-            JButton openComposerBtn = Ui.secondaryBtn("Sửa request...", t -> Icons.edit(t.accent.text()));
-            openComposerBtn.addActionListener(Ui.safe(e -> RequestComposerDialog.open(dialogParent, engine, focusGroup, null, null)));
+            JButton openComposerBtn = Ui.secondaryBtn("Soạn request...", t -> Icons.edit(t.accent.text()));
+            openComposerBtn.addActionListener(Ui.safe(e -> ComposerForm.open(dialogParent, engine, focusGroup, null, onAfterAction)));
             quickRight.add(openComposerBtn);
         }
         statusStrip.add(pillsLeft, BorderLayout.CENTER);

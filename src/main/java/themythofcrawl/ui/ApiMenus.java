@@ -75,13 +75,11 @@ final class ApiMenus {
         m.item("Gửi bằng mọi vai trò", Icons::send, requests + " request", () -> ui.send(list));
         if (!at.rows().isEmpty() && one) {
             m.item(at.rows().size() == 1 ? "Gửi lại vai trò đang chọn" : "Gửi lại " + at.rows().size() + " vai trò đang chọn", Icons::role, () -> {
-                if (SiteSend.ok(at.c(), list, at.rows().size())) {
-                    engine.replay(g, at.rows());
-                }
+                SiteSend.send(ui, SiteSend.Plan.of(g, at.rows()));
             });
         }
         ClusterMenu other = m.sub("Gửi cách khác", Icons::sliders);
-        other.item("Sửa rồi gửi...", Icons::edit, () -> RequestComposerDialog.showFloating(at.c(), engine, g, at.row(), at.after()));
+        other.item("Soạn request...", Icons::edit, () -> ComposerForm.open(at.c(), engine, g, at.row(), at.after()));
         SendMenus.fill(other, ui, list, at.row());
 
         m.cluster(Theme.Cluster.VIEW);
@@ -242,7 +240,7 @@ final class ApiMenus {
             ui.jumpToGroup(g);
             ui.api.showOriginal();
         });
-        m.item("Sửa request của tài khoản crawl...", Icons::edit, () -> RequestComposerDialog.showFloating(at.c(), engine, g, g.origResult(), at.after()));
+        m.item("Soạn request của tài khoản crawl...", Icons::edit, () -> ComposerForm.open(at.c(), engine, g, g.origResult(), at.after()));
         m.item("Khôi phục request lúc bắt", Icons::undo, g.originalEdited() ? null : "chưa sửa gì", g.originalEdited(), () -> {
             if (ui.confirmDialog("Khôi phục request lúc bắt cho " + Text.apiLabel(g.gid())
                     + "?\nBản đã sửa của tài khoản crawl sẽ bị thay bằng bản lúc bắt.")) {

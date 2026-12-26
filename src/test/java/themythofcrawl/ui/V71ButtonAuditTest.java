@@ -91,7 +91,7 @@ class V71ButtonAuditTest {
                     }
                     collectDead(TeamCollabDialog.buildPanel(null, e, 0, null, null), "Nhóm", dead, seen);
                     collectDead(ProxyInterceptDialog.buildView(e, ui, null, null).panel(), "Hàng chờ chặn", dead, seen);
-                    collectDead(RequestComposerDialog.buildView(e, g, null, ui, null, null).panel(), "Composer", dead, seen);
+                    collectDead(new ComposerForm(ui, g, null).panel, "Soạn request", dead, seen);
                     collectDead(LineageDialog.buildView(ui, g.bookKey(), g, null, null, null, null).panel(), "Lineage", dead, seen);
                     collectDead(ExcelPlaceholderDialog.buildPanel(null, e, null, null, null), "Excel placeholder", dead, seen);
                     collectDead(ActionMenus.forApi(null, e, g, null, null).menu(), "Menu API", dead, seen);

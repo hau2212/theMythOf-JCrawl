@@ -4,7 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -25,6 +24,7 @@ import themythofcrawl.core.Audit;
 import themythofcrawl.core.AuditLevel;
 import themythofcrawl.core.ProxyInterceptQueue.PendingRequest;
 import themythofcrawl.core.ProxyInterceptQueue.ResolutionKind;
+import themythofcrawl.core.RawHttp;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.Blob;
@@ -568,7 +568,7 @@ final class ApiPane {
 
     private byte[] typed() {
         byte[] b = req.edited();
-        return b == null || b.length == 0 ? null : ProxyInterceptDialog.normalizeRawHttpRequest(new String(b, StandardCharsets.ISO_8859_1));
+        return b == null || b.length == 0 ? null : RawHttp.wire(b);
     }
 
     private void keep() {
@@ -606,12 +606,12 @@ final class ApiPane {
 
     private void pretty() {
         byte[] now = req.edited() != null ? req.edited() : held != null ? held.originalRequest() : api == null || shown == null ? null : engine.editedRequestOf(api, shown);
-        String out = now == null ? null : RequestComposerDialog.formatJsonBodyInRawHttp(new String(now, StandardCharsets.ISO_8859_1));
+        byte[] out = RawHttp.pretty(now);
         if (out == null) {
             ui.flash("Request này không có body JSON");
             return;
         }
-        req.show(held != null ? held.service() : api.service(), ProxyInterceptDialog.normalizeRawHttpRequest(out));
+        req.show(held != null ? held.service() : api.service(), RawHttp.wire(out));
     }
 
     // ------------------------------------------------------------------ sending
@@ -637,15 +637,17 @@ final class ApiPane {
             ui.send(List.of(g));
             return;
         }
-        if (!SiteSend.ok(panel, List.of(g), rs.size())) {
-            return;
-        }
         byte[] edited = view == View.MESSAGES && rs.size() == 1 ? req.edited() : null;
-        if (edited != null && edited.length > 0) {
-            engine.setCustomRequest(g, rs.get(0), edited);
-            req.show(g.service(), edited);
-        }
-        engine.replay(g, rs);
+        boolean typed = edited != null && edited.length > 0;
+        SiteSend.ask(ui, SiteSend.Plan.of(g, rs).note(typed ? "Gửi request vừa sửa" : ""), p -> {
+            if (typed) {
+                engine.setCustomRequest(g, p.rows().get(g).get(0), edited);
+                if (api == g) {
+                    req.show(g.service(), edited);
+                }
+            }
+            p.rows().forEach(engine::replay);
+        });
     }
 
     // ------------------------------------------------------------------ a request that is held at the Proxy

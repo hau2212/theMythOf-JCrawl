@@ -57,7 +57,7 @@ class V1613PushStoredTest {
     @AfterEach
     void reset() {
         SiteSend.askAgain();
-        SiteSend.asker = (p, t) -> SiteSend.Answer.CANCEL;
+        SiteSend.asker = p -> SiteSend.Answer.CANCEL;
     }
 
     @Test
@@ -186,46 +186,36 @@ class V1613PushStoredTest {
             ApiGroup get = V1613KeepOkTest.capture(e, "GET", "/api/a/1", resp(200, "{}"));
             ApiGroup del = V1613KeepOkTest.capture(e, "DELETE", "/api/b/2", resp(200, "{}"));
             ApiGroup patch = V1613KeepOkTest.capture(e, "PATCH", "/api/b/3", resp(200, "{}"));
-            List<String> asked = new ArrayList<>();
+            List<SiteSend.Plan> asked = new ArrayList<>();
+            int[] gone = {0};
             SiteSend.Answer[] answer = {SiteSend.Answer.CANCEL};
-            SiteSend.asker = (p, t) -> {
-                asked.add(t);
+            SiteSend.asker = p -> {
+                asked.add(p);
                 return answer[0];
             };
             SiteSend.askAgain();
-            assertTrue(SiteSend.ok(null, List.of(get), 3), "GET is not asked about");
+            java.util.function.Predicate<List<ApiGroup>> ok = gs -> {
+                int was = gone[0];
+                SiteSend.ask(null, SiteSend.Plan.of(gs, g -> List.of(g.origResult())), p -> gone[0] += p.requests());
+                return gone[0] == was + gs.size();
+            };
+            assertTrue(ok.test(List.of(get)), "GET is not asked about");
             assertEquals(0, asked.size());
-            assertFalse(SiteSend.ok(null, List.of(get, del, patch), 5));
+            assertFalse(ok.test(List.of(get, del, patch)));
             assertEquals(1, asked.size());
-            assertTrue(asked.get(0).contains("5 request") && asked.get(0).contains("DELETE /api/b/2")
-                    && asked.get(0).contains("PATCH /api/b/3") && !asked.get(0).contains("GET /api/a/1"), asked.get(0));
-            assertFalse(SiteSend.ok(null, List.of(del), 1), "a refusal is never remembered");
+            assertEquals(3, asked.get(0).requests());
+            assertEquals(List.of(del, patch), asked.get(0).actions());
+            assertFalse(ok.test(List.of(del)), "a refusal is never remembered");
             answer[0] = SiteSend.Answer.SEND;
-            assertTrue(SiteSend.ok(null, List.of(del), 1));
+            assertTrue(ok.test(List.of(del)));
             assertEquals(3, asked.size());
             answer[0] = SiteSend.Answer.SEND_AND_REMEMBER;
-            assertTrue(SiteSend.ok(null, List.of(del), 1));
-            assertTrue(SiteSend.ok(null, List.of(del), 1));
+            assertTrue(ok.test(List.of(del)));
+            assertTrue(ok.test(List.of(del)));
             assertEquals(4, asked.size(), "not asked again after Không hỏi lại");
             SiteSend.askAgain();
-            assertTrue(SiteSend.ok(null, List.of(del), 1));
+            assertTrue(ok.test(List.of(del)));
             assertEquals(5, asked.size());
-        } finally {
-            e.close();
-        }
-    }
-
-    @Test
-    void aLongListIsCut() {
-        Engine e = V1613KeepOkTest.engine(new V1613KeepOkTest.Site(), null);
-        try {
-            List<ApiGroup> gs = new ArrayList<>();
-            for (int i = 0; i < SiteSend.SHOWN + 30; i++) {
-                gs.add(V1613KeepOkTest.capture(e, "PUT", "/api/kho" + (char) ('a' + i % 26) + i + "/x", resp(200, "{}")));
-            }
-            String t = SiteSend.text(gs.size(), gs, gs.size());
-            assertTrue(t.contains("và 30 API nữa"), t);
-            assertTrue(t.split("\n").length < 24, t);
         } finally {
             e.close();
         }

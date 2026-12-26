@@ -51,7 +51,22 @@ public final class Json {
         return src.charAt(pos);
     }
 
+    /** No real body goes this deep; one made to break the reader is an error like any other, not the end of the thread. */
+    private static final int DEEPEST = 800;
+    private int depth;
+
     private Object value() {
+        if (++depth > DEEPEST) {
+            throw error("Nested too deep");
+        }
+        try {
+            return any();
+        } finally {
+            depth--;
+        }
+    }
+
+    private Object any() {
         char c = peek();
         if (c == '{') {
             return object();
@@ -166,6 +181,12 @@ public final class Json {
         }
     }
 
+    /** V_16.21: an id of 20 digits is a number like any other; before, the whole body did not count as JSON. */
+    private static Object big(String num) {
+        java.math.BigInteger b = new java.math.BigInteger(num);
+        return b.bitLength() < 64 ? (Object) b.longValue() : b;
+    }
+
     private Object number() {
         int start = pos;
         while (pos < src.length() && "+-0123456789.eE".indexOf(src.charAt(pos)) >= 0) {
@@ -177,7 +198,8 @@ public final class Json {
         }
         try {
             if (num.indexOf('.') < 0 && num.indexOf('e') < 0 && num.indexOf('E') < 0) {
-                return Long.parseLong(num);
+                int digits = num.length();
+                return digits > 18 && digits < 1000 ? big(num) : (Object) Long.parseLong(num);
             }
             return Double.parseDouble(num);
         } catch (NumberFormatException ex) {

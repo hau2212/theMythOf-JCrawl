@@ -72,7 +72,7 @@ final class ApiTabMenus {
         if (shown.size() < all.size()) {
             m.item("Gửi các API đang hiện", Icons::send, shown.size() + " API", !shown.isEmpty(), () -> ui.send(shown));
         }
-        m.item("Gửi các request chưa gửi", Icons::hourglass, "bắt lúc chưa bật Tự gửi", () -> ui.flash("Đã xếp hàng " + ui.sendUnsent() + " request chưa gửi"));
+        m.item("Gửi các request chưa gửi", Icons::hourglass, "bắt lúc chưa bật Tự gửi", ui::sendUnsent);
         m.item("Gửi mọi API đã bắt", Icons::sendAll, all.size() + " API", !all.isEmpty(), () -> ui.send(all));
         var q = engine.queue();
         int waiting = q.queued() + q.inFlight();

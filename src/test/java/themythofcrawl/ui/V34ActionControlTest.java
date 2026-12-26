@@ -455,9 +455,9 @@ final class V34ActionControlTest {
 
             // 1. Pretty JSON & Content-Length helper
             byte[] compact = rawReq("POST", "/api/orders", "{\"item\":\"book\",\"qty\":2}");
-            String pretty = RequestComposerDialog.formatHttpWithPrettyJson(compact);
+            String pretty = new String(themythofcrawl.core.RawHttp.pretty(compact), StandardCharsets.UTF_8);
             assertTrue(pretty.contains("\n  \"item\": \"book\""));
-            byte[] fixed = RequestComposerDialog.recalculateContentLength(
+            byte[] fixed = themythofcrawl.core.RawHttp.length(
                     ("POST /api/orders HTTP/1.1\r\nHost: app.example.com\r\nContent-Length: 1\r\n\r\n{\"x\":12345}")
                             .getBytes(StandardCharsets.ISO_8859_1));
             assertTrue(new String(fixed, StandardCharsets.ISO_8859_1).contains("Content-Length: 11"));
@@ -588,18 +588,14 @@ final class V34ActionControlTest {
 
                 // Quick Request Composer
                 RoleResult firstRole = g.results().isEmpty() ? null : g.results().get(0);
-                RequestComposerDialog.View composer = RequestComposerDialog.buildView(
-                        e, g, firstRole, ui, () -> { }, pinned -> { });
-                assertNoRawHtmlAnywhere(composer.panel(), "RequestComposerDialog");
-                assertNotNull(composer.sendButton());
-                assertNotNull(composer.saveOverwriteButton());
-                assertNotNull(composer.cloneApiButton());
+                ComposerForm composer = new ComposerForm(ui, g, firstRole);
+                assertNoRawHtmlAnywhere(composer.panel, "Soạn request");
 
                 if (saveShots) {
                     savePng(outDir.resolve("01_wb_strategy_light.png"), renderOffscreen(wbStrategy, 1140, 720));
                     savePng(outDir.resolve("02_wb_ledger_light.png"), renderOffscreen(wbLedger, 1180, 740));
                     savePng(outDir.resolve("03_wb_audit_light.png"), renderOffscreen(wbAudit, 1140, 720));
-                    savePng(outDir.resolve("04_composer_light.png"), renderOffscreen(composer.panel(), 1120, 700));
+                    savePng(outDir.resolve("04_composer_light.png"), renderOffscreen(composer.panel, 1120, 700));
                     savePng(outDir.resolve("05_main_header_light.png"), renderOffscreen(ui.headerPanel(), 1120, 56));
                 }
             } finally {
@@ -618,12 +614,11 @@ final class V34ActionControlTest {
                             uiDark.root(), e, g, null, g.branch(), ActionWorkbenchDialog.TAB_LEDGER, () -> { }, () -> { });
                     JPanel wbAuditD = ActionWorkbenchDialog.buildWorkbenchPanel(
                             uiDark.root(), e, g, null, g.branch(), ActionWorkbenchDialog.TAB_PROTOCOL_AUDIT, () -> { }, () -> { });
-                    RequestComposerDialog.View composerD = RequestComposerDialog.buildView(
-                            e, g, null, uiDark, () -> { }, pinned -> { });
+                    ComposerForm composerD = new ComposerForm(uiDark, g, null);
                     savePng(outDir.resolve("06_wb_strategy_dark.png"), renderOffscreen(wbStrategyD, 1140, 720));
                     savePng(outDir.resolve("07_wb_ledger_dark.png"), renderOffscreen(wbLedgerD, 1180, 740));
                     savePng(outDir.resolve("08_wb_audit_dark.png"), renderOffscreen(wbAuditD, 1140, 720));
-                    savePng(outDir.resolve("09_composer_dark.png"), renderOffscreen(composerD.panel(), 1120, 700));
+                    savePng(outDir.resolve("09_composer_dark.png"), renderOffscreen(composerD.panel, 1120, 700));
                 } finally {
                     uiDark.dispose();
                 }

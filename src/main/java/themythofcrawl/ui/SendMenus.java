@@ -77,29 +77,18 @@ final class SendMenus {
     }
 
     private static void quiet(MainPanel ui, List<ApiGroup> gs) {
-        Engine engine = ui.engine;
-        int rows = 0;
-        for (ApiGroup g : gs) {
-            rows += engine.defaultTargets(g, true).size();
-        }
-        if (!SiteSend.ok(ui.root(), gs, rows)) {
-            return;
-        }
-        for (ApiGroup g : gs) {
-            engine.replayQuiet(g, engine.defaultTargets(g, true));
-        }
-        ui.flash("Gửi riêng " + rows + " request (Logger++ không thấy)");
+        SiteSend.ask(ui, SiteSend.Plan.of(gs, g -> ui.engine.defaultTargets(g, true)).note("Gửi riêng, không qua Burp nên Logger++ không thấy"), p -> {
+            p.rows().forEach(ui.engine::replayQuiet);
+            ui.flash("Gửi riêng " + p.requests() + " request (Logger++ không thấy)");
+        });
     }
 
     private static void eachItsOwn(MainPanel ui, List<ApiGroup> gs) {
         List<ApiGroup> actions = gs.stream().filter(g -> ActionEngine.isActionMethod(g.method())).toList();
-        if (!SiteSend.ok(ui.root(), gs, actions.stream().mapToInt(g -> g.results().size() + 1).sum())) {
-            return;
-        }
-        for (ApiGroup g : actions) {
-            ui.engine.sendEachRoleOwnObject(g, ui.engine.defaultTargets(g, true));
-        }
-        ui.flash("Mỗi vai trò 1 bản ghi: đang chuẩn bị ID cho " + actions.size() + " API thao tác");
+        SiteSend.ask(ui, SiteSend.Plan.of(actions, g -> ui.engine.defaultTargets(g, true)).note("Mỗi vai trò nhận một bản ghi riêng, tài khoản crawl gửi cuối để đối chứng"), p -> {
+            p.rows().forEach(ui.engine::sendEachRoleOwnObject);
+            ui.flash("Mỗi vai trò 1 bản ghi: đang chuẩn bị ID cho " + p.rows().size() + " API");
+        });
     }
 
     interface Targets {
@@ -107,20 +96,11 @@ final class SendMenus {
     }
 
     private static void send(MainPanel ui, List<ApiGroup> gs, Targets targets, String what) {
-        int rows = 0;
-        java.util.Map<ApiGroup, Collection<RoleResult>> plan = new java.util.LinkedHashMap<>();
-        for (ApiGroup g : gs) {
-            Collection<RoleResult> t = targets.of(g);
-            if (!t.isEmpty()) {
-                plan.put(g, t);
-                rows += t.size();
-            }
-        }
-        if (!SiteSend.ok(ui.root(), plan.keySet(), rows)) {
+        SiteSend.Plan p = SiteSend.Plan.of(gs, targets::of);
+        if (p.rows().isEmpty()) {
+            ui.flash("Không có dòng nào để gửi (" + what + ")");
             return;
         }
-        plan.forEach(ui.engine::replay);
-        ui.flash(rows == 0 ? "Không có dòng nào để gửi (" + what + ")"
-                : "Xếp hàng gửi " + rows + " request (" + what + ")");
+        SiteSend.send(ui, p);
     }
 }

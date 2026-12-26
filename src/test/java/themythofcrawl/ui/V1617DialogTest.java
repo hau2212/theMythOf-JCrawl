@@ -155,9 +155,9 @@ class V1617DialogTest {
         m.put("quan-ly-loai", () -> NodeTypeManagerDialog.show(at, ui.engine));
         m.put("cong-chan", () -> ProxyGateDialog.show(ui));
         m.put("hang-cho", () -> ProxyInterceptDialog.showFloating(ui));
-        m.put("gui-vai-tro", () -> PushDialog.show(at, List.of(g), "test", null, true));
+        m.put("gui-vai-tro", () -> SendForm.choose(ui, List.of(g), "test", true));
         m.put("doi-ten-nhanh", () -> RenameBranchDialog.ask(ui, ListWorld.CART));
-        m.put("soan-request", () -> RequestComposerDialog.open(at, ui.engine, g, null, ui));
+        m.put("soan-request", () -> ComposerForm.open(at, ui.engine, g, null, null));
         m.put("pham-vi", () -> ScopeForm.open(ui, false, themythofcrawl.model.RoleScopes.Scope.BRANCH, List.of(ListWorld.CART), List.of(g), null));
         m.put("nhan", () -> TagManagerDialog.show(ui));
         m.put("dong-bo", () -> TeamCollabDialog.show(at, ui.engine, 0, () -> { }));

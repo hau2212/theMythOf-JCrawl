@@ -140,6 +140,14 @@ final class Commands {
             ui.syncHeader();
             ui.flash(on ? "Đã bật Bắt" : "Đã tắt Bắt");
         }));
+        l.add(new Command("Soạn request...", "Sửa request của API đang chọn, gửi thử, rồi mới lưu", "composer sua va gui sua roi gui trinh sua", null, () -> {
+            List<themythofcrawl.model.ApiGroup> gs = ui.shortcutTargetGroups();
+            if (gs.isEmpty()) {
+                ui.flash("Chọn một API trước");
+            } else {
+                ComposerForm.open(ui.root(), ui.engine, gs.get(0), null, null);
+            }
+        }));
         l.add(new Command("Cổng chặn Proxy...", "Chặn request nào, làm gì với request bị chặn", "gate chan intercept proxy", null,
                 () -> ProxyGateDialog.show(ui)));
         l.add(new Command("Hàng chờ duyệt", "Request đang bị giữ ở Proxy", "held cho duyet chan queue", null,

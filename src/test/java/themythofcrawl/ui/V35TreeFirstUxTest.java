@@ -216,7 +216,7 @@ final class V35TreeFirstUxTest {
 
         // Format JSON helper check
         String uglyRaw = "POST /api/orders/pay HTTP/1.1\r\nHost: app.example.com\r\nContent-Type: application/json\r\nContent-Length: 21\r\n\r\n{\"id\":10,\"amount\":50}";
-        String prettyRaw = RequestComposerDialog.formatJsonBodyInRawHttp(uglyRaw);
+        String prettyRaw = new String(themythofcrawl.core.RawHttp.pretty(uglyRaw.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8);
         assertTrue(prettyRaw.contains("\n  \"id\""), "Format JSON must indent JSON body cleanly: " + prettyRaw);
 
         AtomicReference<ProxyInterceptQueue.Resolution> resRef = new AtomicReference<>();

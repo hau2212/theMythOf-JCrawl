@@ -127,7 +127,7 @@ public final class Text {
         if (req == null) {
             return null;
         }
-        int limit = Math.min(req.length, 2048);
+        int limit = Math.min(req.length, 1 << 16);          // V_16.21: a long query is a part of the path too, it was cut at 2,048
         int end = 0;
         while (end < limit && req[end] != '\r' && req[end] != '\n') {
             end++;

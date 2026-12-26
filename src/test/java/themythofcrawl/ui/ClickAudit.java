@@ -136,7 +136,7 @@ public final class ClickAudit {
         dialog("Action Workbench", () -> ActionWorkbenchDialog.buildWorkbenchPanel(null, e, g, null, 0, null, null));
         dialog("Nhóm", () -> TeamCollabDialog.buildPanel(null, e, 0, null, null));
         dialog("Hàng chờ chặn", () -> ProxyInterceptDialog.buildView(e, ui[0], null, null).panel());
-        dialog("Composer", () -> RequestComposerDialog.buildView(e, g, null, ui[0], null, null).panel());
+        dialog("Composer", () -> new ComposerForm(ui[0], g, null).panel);
         dialog("Lineage", () -> LineageDialog.buildView(ui[0], g.bookKey(), g, null, null, null, null).panel());
         dialog("Excel placeholder", () -> ExcelPlaceholderDialog.buildPanel(null, e, null, null, null));
 

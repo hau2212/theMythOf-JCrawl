@@ -51,7 +51,7 @@ class V1621RolesPageTest {
     @AfterEach
     void asksAgain() {
         SiteSend.askAgain();
-        SiteSend.asker = (p, t) -> SiteSend.Answer.CANCEL;
+        SiteSend.asker = p -> SiteSend.Answer.CANCEL;
     }
 
     // ------------------------------------------------------------------ a small world

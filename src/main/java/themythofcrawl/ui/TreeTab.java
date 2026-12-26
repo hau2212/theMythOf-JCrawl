@@ -23,6 +23,7 @@ import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.ProxyInterceptQueue;
 import themythofcrawl.core.ProxyInterceptQueue.PendingRequest;
 import themythofcrawl.core.ProxyInterceptQueue.ResolutionKind;
+import themythofcrawl.core.RawHttp;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.RoleResult;
@@ -190,11 +191,11 @@ final class TreeTab {
         }));
         qaRef[0] = quickActionBtn;
 
-        quickComposerBtn = Ui.secondaryBtn("Sửa & gửi...", t -> Icons.edit(t.info.text(), 12));
-        quickComposerBtn.setToolTipText("Mở trình sửa chi tiết (chọn nhiều vai trò, đổi Host/Port, So với Gốc, Lịch sử phiên)");
+        quickComposerBtn = Ui.secondaryBtn("Soạn request...", t -> Icons.edit(t.info.text(), 12));
+        quickComposerBtn.setToolTipText("Sửa rồi gửi thử bằng một hay nhiều vai trò, tới địa chỉ khác, so các lần gửi, rồi mới lưu");
         quickComposerBtn.addActionListener(Ui.safe(e -> {
             if (shownGroup != null) {
-                RequestComposerDialog.showFloating(panel, engine, shownGroup, shown, () -> {
+                ComposerForm.open(panel, engine, shownGroup, shown, () -> {
                     ui.syncHeader();
                     if (shownGroup != null && shown != null) {
                         showEntry(shownGroup, shown);
@@ -369,7 +370,7 @@ final class TreeTab {
     private byte[] currentEditorBytes(byte[] fallback) {
         byte[] ed = req.edited();
         if (ed != null && ed.length > 0) {
-            return RequestComposerDialog.recalculateContentLength(ed);
+            return RawHttp.length(ed);
         }
         return fallback;
     }
@@ -443,21 +444,14 @@ final class TreeTab {
         if (g == null) {
             return;
         }
-        if (!(r != null && !r.original()) && !SiteSend.ok(panel, List.of(g), 1)) {
-            return;
-        }
         byte[] edited = req.edited();
-        if (edited == null || edited.length == 0) {
-            // Unedited -> standard replay for this group/role
-            if (r != null && !r.original()) {
-                ui.send(List.of(g));
-            } else {
-                byte[] orig = engine.requestOf(g, r != null ? r : g.origResult());
-                sendAdHocAsync(g, r, orig);
-            }
+        boolean typed = edited != null && edited.length > 0;
+        if (!typed && r != null && !r.original()) {
+            ui.send(List.of(g));                                     // asks by itself
             return;
         }
-        sendAdHocAsync(g, r, RequestComposerDialog.recalculateContentLength(edited));
+        SiteSend.ask(ui, SiteSend.Plan.of(g, List.of(r != null ? r : g.origResult())).note(typed ? "Gửi request vừa sửa" : ""),
+                p -> sendAdHocAsync(g, r, typed ? RawHttp.length(edited) : engine.requestOf(g, r != null ? r : g.origResult())));
     }
 
     private void sendAdHocAsync(ApiGroup g, RoleResult r, byte[] payload) {
@@ -495,7 +489,7 @@ final class TreeTab {
             ui.flash("Chưa có thay đổi nào trong khung Request để lưu.");
             return;
         }
-        byte[] fixed = RequestComposerDialog.recalculateContentLength(edited);
+        byte[] fixed = RawHttp.length(edited);
         boolean ok = engine.updateApiRequestFromComposer(g, shown, g.service(), fixed, null);
         if (ok) {
             req.show(g.service(), fixed);
@@ -505,18 +499,23 @@ final class TreeTab {
         }
     }
 
+    private void pretty(themythofcrawl.model.Service to, byte[] cur) {
+        byte[] out = RawHttp.pretty(cur);
+        if (out == null) {
+            ui.flash("Request này không có body JSON");
+            return;
+        }
+        req.show(to, out);
+    }
+
     private void formatCurrentRequestJson() {
         if (shownHeld != null) {
             byte[] cur = currentEditorBytes(shownHeld.originalRequest());
-            String pretty = RequestComposerDialog.formatHttpWithPrettyJson(cur);
-            req.show(shownHeld.service(), RequestComposerDialog.recalculateContentLength(
-                    pretty.getBytes(StandardCharsets.ISO_8859_1)));
+            pretty(shownHeld.service(), cur);
         } else if (shownGroup != null) {
             byte[] base = engine.requestOf(shownGroup, shown != null ? shown : shownGroup.origResult());
             byte[] cur = currentEditorBytes(base);
-            String pretty = RequestComposerDialog.formatHttpWithPrettyJson(cur);
-            req.show(shownGroup.service(), RequestComposerDialog.recalculateContentLength(
-                    pretty.getBytes(StandardCharsets.ISO_8859_1)));
+            pretty(shownGroup.service(), cur);
         } else {
             ui.flash("Chọn 1 API / vai trò (hoặc mục [Chờ duyệt]) trong cây trước rồi bấm Format JSON.");
         }

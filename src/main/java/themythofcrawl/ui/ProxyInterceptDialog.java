@@ -20,8 +20,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -51,6 +49,7 @@ import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.ProxyInterceptQueue;
 import themythofcrawl.core.ProxyInterceptQueue.PendingRequest;
 import themythofcrawl.core.ProxyInterceptQueue.ResolutionKind;
+import themythofcrawl.core.RawHttp;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ActionInterceptRule;
 import themythofcrawl.model.ApiGroup;
@@ -71,8 +70,6 @@ import themythofcrawl.ui.theme.Theme;
  * the user wants full filtering by Branch/Host, batch Forward/Drop, or side-by-side raw editing.
  */
 public final class ProxyInterceptDialog {
-    private static final Pattern CONTENT_LENGTH_HEADER =
-            Pattern.compile("(?im)^Content-Length\\s*:\\s*\\d+\\r?$");
     private static final String FILTER_ALL_BRANCHES = "Mọi nhánh";
     private static final String FILTER_ALL_HOSTS = "Mọi Host";
 
@@ -745,9 +742,9 @@ public final class ProxyInterceptDialog {
         }));
 
         fmtJsonBtn.addActionListener(Ui.safe(e -> {
-            String formatted = RequestComposerDialog.formatJsonBodyInRawHttp(requestEditor.getText());
+            byte[] formatted = RawHttp.pretty(requestEditor.getText().getBytes(StandardCharsets.ISO_8859_1));
             if (formatted != null) {
-                requestEditor.setText(formatted);
+                requestEditor.setText(new String(formatted, StandardCharsets.ISO_8859_1));
                 requestEditor.setCaretPosition(0);
             }
         }));
@@ -913,28 +910,7 @@ public final class ProxyInterceptDialog {
      * when present so edited JSON/form bodies forward cleanly to the Server.
      */
     static byte[] normalizeRawHttpRequest(String edited) {
-        if (edited == null) {
-            return new byte[0];
-        }
-        String unified = edited.replace("\r\n", "\n").replace("\r", "\n");
-        int splitIdx = unified.indexOf("\n\n");
-        if (splitIdx < 0) {
-            return unified.replace("\n", "\r\n").getBytes(StandardCharsets.ISO_8859_1);
-        }
-        String headers = unified.substring(0, splitIdx);
-        String body = unified.substring(splitIdx + 2);
-        byte[] bodyBytes = body.getBytes(StandardCharsets.ISO_8859_1);
-
-        Matcher m = CONTENT_LENGTH_HEADER.matcher(headers);
-        if (m.find()) {
-            headers = m.replaceFirst("Content-Length: " + bodyBytes.length);
-        }
-        String wireHead = headers.replace("\n", "\r\n") + "\r\n\r\n";
-        byte[] headBytes = wireHead.getBytes(StandardCharsets.ISO_8859_1);
-        byte[] out = new byte[headBytes.length + bodyBytes.length];
-        System.arraycopy(headBytes, 0, out, 0, headBytes.length);
-        System.arraycopy(bodyBytes, 0, out, headBytes.length, bodyBytes.length);
-        return out;
+        return edited == null ? new byte[0] : RawHttp.wire(edited.getBytes(StandardCharsets.ISO_8859_1));
     }
 
     private static JPanel makeRemovableChip(String text, java.util.function.Function<Theme, Theme.Token> tokenFn, Runnable onRemove) {
