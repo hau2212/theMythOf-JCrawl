@@ -1155,8 +1155,6 @@ public final class MainPanel {
     // =================================================================== the UI tick
     void tick(boolean force) {
         Changes.Batch b = engine.changes().drain();
-        if (!b.log().isEmpty()) {
-        }
         if (!b.added().isEmpty() || b.structure()) {
             engine.numbers().look();
         }
@@ -2003,6 +2001,18 @@ public final class MainPanel {
                 pushNav(g);
                 selectTab(api.panel);
                 api.select(g, null);
+            }
+            case MORE -> {
+                ClusterMenu m = ClusterMenu.popup();
+                m.head("Còn lại trên dòng này");
+                for (TreeRenderer.Folded f : treeTab.tree.foldedAt(x, y)) {
+                    if (f.does() == null) {
+                        m.note(f.text());
+                    } else {
+                        m.item(f.text(), null, () -> chip(f.does(), g, anchor, x, y));
+                    }
+                }
+                m.menu().show(anchor, x, y);
             }
             default -> { }
         }

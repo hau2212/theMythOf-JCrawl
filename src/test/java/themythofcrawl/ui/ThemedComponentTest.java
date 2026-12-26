@@ -442,6 +442,8 @@ class ThemedComponentTest {
                                 hitExcel = true;
                             } else if (hit[0] == BranchTree.Chip.DUP) {
                                 hitDup = true;
+                            } else if (hit[0] == BranchTree.Chip.MORE) {           // without room it stands behind "+n"
+                                hitDup |= bt.foldedAt(bounds.x + dx, y).stream().anyMatch(f -> f.does() == BranchTree.Chip.DUP);
                             }
                         }
                     }

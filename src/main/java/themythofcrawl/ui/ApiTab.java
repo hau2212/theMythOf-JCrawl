@@ -151,7 +151,6 @@ final class ApiTab {
             ui.copy(ui.scope().groups());
         });
         Ui.key(tree.tree, "ESCAPE", this::showAll);
-        TreeColumns.enable(tree.tree);
         treeScroll = MainPanel.scroll(tree.tree);
         treeScroll.setBorder(BorderFactory.createEmptyBorder());
         leftPane.add(treeScroll);

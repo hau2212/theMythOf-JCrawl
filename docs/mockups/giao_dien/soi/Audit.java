@@ -88,7 +88,7 @@ public class Audit {
         if (t != null && !t.isBlank() && !t.startsWith("<html") && !(c instanceof themythofcrawl.ui.kit.OneRow.Slim s && c.getWidth() <= s.slimWidth())) {
             Insets in = ((JComponent) c).getInsets(); FontMetrics fm = c.getFontMetrics(c.getFont()); Icon ic = c instanceof JLabel l ? l.getIcon() : ((AbstractButton) c).getIcon();
             int gap = c instanceof JLabel l ? l.getIconTextGap() : ((AbstractButton) c).getIconTextGap(), need = fm.stringWidth(t) + (ic == null ? 0 : ic.getIconWidth() + gap) + in.left + in.right;
-            if (need > c.getWidth() && !(c instanceof JRadioButton) && !(c instanceof JCheckBox)) issues.println(cur + "\tCHU-BI-CAT\t" + t + "\tcần " + need + " có " + c.getWidth() + "\t" + at(c));
+            if (need > c.getWidth() && c.getHeight() < 2 * fm.getHeight() && !(c instanceof JRadioButton) && !(c instanceof JCheckBox)) issues.println(cur + "\tCHU-BI-CAT\t" + t + "\tcần " + need + " có " + c.getWidth() + "\t" + at(c));
             if (c.getFont().getSize() < 11) issues.println(cur + "\tCHU-NHO\t" + t + "\t" + c.getFont().getSize() + "px\t" + at(c));
             if (c instanceof JLabel && c.isEnabled()) { double a = lum(c.getForeground()), b = lum(bg(c)); double k = (Math.max(a, b) + .05) / (Math.min(a, b) + .05); if (k < 4.5) issues.println(cur + "\tTUONG-PHAN\t" + t + "\t" + String.format("%.1f", k) + "\t" + at(c)); }
         }

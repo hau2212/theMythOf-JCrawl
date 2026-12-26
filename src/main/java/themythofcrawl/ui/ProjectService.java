@@ -193,9 +193,12 @@ final class ProjectService {
     /** On the sync thread. */
     private void takeNumbers(ProjectSync from) {
         ProjectData d = from.data();
-        if (d == null || from != sync) {
-            return;
+        if (d != null && from == sync) {
+            takeNumbers(d);
         }
+    }
+
+    private void takeNumbers(ProjectData d) {
         // the user may have changed numbers while this was read
         Map<String, Numbers.Num> all = new java.util.HashMap<>(d.numbers().shown());
         Numbers.of(store.records().values()).forEach((k, n) -> {
@@ -363,7 +366,11 @@ final class ProjectService {
         ui.engine.flush();
         ProjectStore from = store;
         themythofcrawl.project.CarriedLooks.take(from, me());
-        return ProjectData.build(from.config(), ProjectData.loadLocal(Path.of(ui.engine.workspaceLocation())), from.records(), me()).looks(from::looks);
+        ProjectData d = ProjectData.build(from.config(), ProjectData.loadLocal(Path.of(ui.engine.workspaceLocation())), from.records(), me()).looks(from::looks);
+        if (from == store) {
+            takeNumbers(d);                     // what is made from it (a file) says the same numbers as the pages, also right after a capture
+        }
+        return d;
     }
 
     void syncSoon() {

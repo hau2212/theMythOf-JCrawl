@@ -435,3 +435,15 @@ Giữ lại: hàm chỉ test gọi (để còn test), và phần chặn request,
 - Cách vẽ cây mới (ngăn màu, dòng cao thấp khác nhau) không làm cây chậm thấy được.
 - Bắt API lâu hơn V_16.12 vì nay mỗi request được so với mọi request trước đó để nhận ra cùng một API. Số này không tăng theo số API: 10.000 API vẫn 2,5 ms mỗi cái.
 - Ba chỗ đã sửa: file chuẩn dài không còn bị đọc lại từ đầu ở mỗi request; một request chỉ so với những dòng có cùng phần đầu; soi token khi xuất không soi lại những ô giống nhau. Mỗi cách nhanh đều có test so với cách chậm trên dữ liệu ngẫu nhiên.
+
+## Cây ở Theo nhánh (S2): không còn thanh cuộn ngang
+
+| Trước | Nay |
+|---|---|
+| Bề ngang các cột cố định, cửa sổ dưới 1.460 điểm là phải cuộn ngang mới thấy cột cuối | Các cột chia nhau bề ngang đang thấy; cửa sổ rộng thì Path và cột cuối rộng thêm, hẹp thì Path nhường trước |
+| Kéo mép một cột là đẩy mọi cột phía sau ra ngoài | Mép đi theo chuột, Path (hoặc cột cuối) nhường chỗ, bề ngang giữ nguyên; bấm hai lần ở mép vẫn về mặc định |
+| Hàng có nhiều nhãn thì nhãn sau nằm ngoài khung | Việc cần xem đứng trước (chờ xác nhận, đánh giá, lỗi, hỏi đáp), nhãn không đủ chỗ gộp thành "+n": đưa chuột vào đọc được hết, bấm vào thì mở danh sách và làm đúng việc của từng nhãn |
+| Path dài bị cắt, không có cách đọc hết tại chỗ | Đưa chuột vào hàng đọc được cả path |
+| Nhánh sâu thì cột Method, Path của API lệch sang phải so với các hàng khác | Cột đầu tự rộng theo nhánh sâu nhất (tối đa 45 % bề ngang), mọi hàng thẳng cột |
+| Có nhiều vai trò hơn chỗ của cột thì các ô sau không hiện | Ô vuông thu mỏng lại, vai trò nào cũng có ô của mình |
+| Tên nhánh dài hơn khung bị cắt cụt | Tên thu ngắn ở giữa, chuỗi nhánh con một thì mỗi tên nhường một ít; đưa chuột vào đọc cả đường dẫn |

@@ -97,7 +97,7 @@ final class ServerPage {
     final BarButton help = BarButton.icon((c, s) -> Icons.info(c, s), "Trang này đọc thế nào");
     // where it comes from
     final OneRow source = new OneRow(Theme.BAR_PAGE);
-    private final JLabel round = new JLabel(" ");
+    private final JLabel round = Ui.plain(" ");
     final Pill state = Pill.badge(" ", t -> t.neutral);
     final JLabel says = Ui.muted(" ");
     final JLabel reading = new JLabel(" ");
@@ -128,7 +128,7 @@ final class ServerPage {
     // what runs, or waits to be written
     final OneRow bottom = new OneRow(Theme.BAR_PAGE);
     private final JPanel foot;
-    final JLabel left = new JLabel(" ");
+    final JLabel left = Ui.plain(" ");
     private final JProgressBar bar2 = new JProgressBar();
     final JLabel right = Ui.muted("");
     final BarButton stopWrite = new BarButton("Dừng sau dòng này");

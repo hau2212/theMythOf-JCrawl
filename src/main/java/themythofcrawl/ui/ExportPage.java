@@ -926,7 +926,7 @@ final class ExportPage {
 
     private void files() {
         files.removeAll();
-        JLabel head = new JLabel("Đã xuất gần đây");
+        JLabel head = Ui.plain("Đã xuất gần đây");
         head.setFont(Theme.current().boldFont);
         OneRow top = new OneRow(28).left(head).right(new LinkButton("Mở thư mục báo cáo", this::folder));
         top.setBorder(BorderFactory.createEmptyBorder());
@@ -958,7 +958,8 @@ final class ExportPage {
         ExportStore.Kept k = design.isEmpty() ? null : designs.get(design);
         JLabel by = new JLabel((k == null ? from(m.file()) : k.spec().name() + ", ") + OverviewPage.when(m.at()).toLowerCase(Locale.ROOT) + ", " + CarryDialogs.size(m.size()));
         by.setForeground(Theme.current().muted);
-        JLabel file = new JLabel(m.file().getFileName().toString(), Icons.themed(t -> Icons.excel(t.success.text(), 14)), JLabel.LEFT);
+        JLabel file = Ui.plain(m.file().getFileName().toString());
+        file.setIcon(Icons.themed(t -> Icons.excel(t.success.text(), 14)));
         file.setToolTipText(m.file().toString());
         OneRow r = new OneRow(26).left(file, by);
         r.setBorder(BorderFactory.createEmptyBorder());

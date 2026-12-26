@@ -244,6 +244,8 @@ public final class WebServer {
         r.set("X-Frame-Options", "DENY");
         r.set("X-Content-Type-Options", "nosniff");
         r.set("Cache-Control", "no-store");
+        // V_16.21: a connection that was idle for long is closed by the server just when the browser wants to use it again
+        r.set("Connection", "close");
         r.set("Referrer-Policy", "no-referrer");
         r.set("Cross-Origin-Resource-Policy", "same-origin");
         r.set("Cross-Origin-Opener-Policy", "same-origin");

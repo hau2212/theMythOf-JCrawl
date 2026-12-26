@@ -40,6 +40,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
     private static final Stroke DASHED_STROKE = new BasicStroke(1.0f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
             10.0f, new float[] {4.0f, 3.0f}, 0.0f);
 
+    /** Wider than any screen. */
+    private static final int ACROSS = 1 << 15;
+
     private static final class Chip {
         String text;
         Font font;
@@ -118,12 +121,16 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
         // V_7.0 tree-table grid
         boolean grid;
-        int colGen;
+        /** V_16.21: the columns this row was laid out for, and what did not find room on it. */
+        TreeColumns.Fit fit;
+        String more;
         int estNodeX;
         int alignFrom = -1;
         Color[] roleColors;
         int roleCount;
         int roleX = -1;
+        int roleW;
+        int roleGap;
 
         Chip[] chips;
         int chipCount;
@@ -140,7 +147,30 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         int serverX0 = -1;
         int serverX1 = -1;
 
+        /** V_16.21: what stands behind the chip "+n", and where that chip is. */
+        java.util.List<Folded> folded = java.util.List.of();
+        int moreX0 = -1;
+        int moreX1 = -1;
+
+        /** What a click on the chip that begins at {@code x} does, null = nothing. */
+        BranchTree.Chip does(int x) {
+            return x == dupX0 ? BranchTree.Chip.DUP : x == qaX0 ? BranchTree.Chip.QA : x == bugX0 ? BranchTree.Chip.BUG : x == verdictX0 ? BranchTree.Chip.VERDICT
+                    : x == serverX0 ? BranchTree.Chip.SERVER : null;
+        }
+
+        /** Nothing can be clicked where the chip "+n" is or behind it, only the chip itself. */
+        void dropZones(int from) {
+            dupX0 = dupX0 >= from ? -1 : dupX0;
+            qaX0 = qaX0 >= from ? -1 : qaX0;
+            bugX0 = bugX0 >= from ? -1 : bugX0;
+            verdictX0 = verdictX0 >= from ? -1 : verdictX0;
+            serverX0 = serverX0 >= from ? -1 : serverX0;
+        }
+
         void resetChips() {
+            folded = java.util.List.of();
+            moreX0 = -1;
+            moreX1 = -1;
             if (chips == null) {
                 chips = new Chip[12];
                 for (int i = 0; i < chips.length; i++) {
@@ -178,6 +208,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             under = null;
             parts = null;
             grid = false;
+            more = null;
             alignFrom = -1;
             roleCount = 0;
             roleX = -1;
@@ -247,6 +278,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         if (nl.serverX0 >= 0 && relX >= nl.serverX0 - 2 && relX <= nl.serverX1 + 2) {
             return BranchTree.Chip.SERVER;
         }
+        if (nl.moreX0 >= 0 && relX >= nl.moreX0 - 2 && relX <= nl.moreX1 + 2) {
+            return BranchTree.Chip.MORE;
+        }
         return null;
     }
 
@@ -286,8 +320,8 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         NodeLayout nl = ensureLayout(tree, n, th);
         this.active = nl;
         this.activePart = selected && n.chain().size() > 1 && !n.branch().equals(n.payload) ? n.chain().indexOf(n.branch()) : -1;
-        // V_12.8: the full path on hover (long names are shortened on the row)
-        setToolTipText(n.kind == Node.Kind.FOLDER && n.payload instanceof String p ? p : null);
+        // V_12.8: the full path on hover (long names are shortened on the row); V_16.21: also what found no room on an API row
+        setToolTipText(n.kind == Node.Kind.FOLDER && n.payload instanceof String p ? p : nl.more);
         this.currentText = nl.primaryText != null ? nl.primaryText : Icons.stripLeadingSymbol(n.label);
         return this;
     }
@@ -295,12 +329,14 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
     private NodeLayout ensureLayout(JTree tree, Node n, Theme th) {
         int gen = Theme.generation();
         boolean grid = gridKind(n) && TreeColumns.enabled(tree) && !narrow(tree);
-        int est = grid ? TreeColumns.nodeX(tree, n.getLevel()) : 0;
+        int est = TreeColumns.nodeX(tree, n.getLevel());
+        TreeColumns.Fit fit = TreeColumns.fit(tree, th);
         BranchColorPainter look = BranchColorPainter.of(tree);
         boolean dim = look != null && look.dimmed(n);
         if (n.renderCache instanceof NodeLayout cached && cached.theme == th && cached.gen == gen
                 && n.renderStamp == gen && cached.nodeLevel == n.level && !groupChanged(n, cached)
-                && cached.dim == dim && cached.grid == grid && (!grid || (cached.colGen == TreeColumns.generation() && cached.estNodeX == est))) {
+                && cached.dim == dim && cached.grid == grid && (cached.fit == fit || !grid && fit.room == cached.fit.room)
+                && (!grid && fit.room == 0 || cached.estNodeX == est)) {
             return cached;
         }
         NodeLayout nl = n.renderCache instanceof NodeLayout existing ? existing : new NodeLayout();
@@ -373,8 +409,8 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         }
 
         nl.grid = gridKind(n) && TreeColumns.enabled(tree) && !narrow(tree);
-        nl.colGen = TreeColumns.generation();
-        nl.estNodeX = nl.grid ? TreeColumns.nodeX(tree, n.getLevel()) : 0;
+        nl.fit = TreeColumns.fit(tree, th);
+        nl.estNodeX = TreeColumns.nodeX(tree, n.getLevel());
         int rowH = Math.max(Theme.ROW_TREE, tree != null && tree.getRowHeight() > 0 ? tree.getRowHeight() : th.scaled(Theme.ROW_TREE));
         int padL = th.scaled(6);
         int padR = th.scaled(8);
@@ -394,6 +430,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             default -> x = layoutSimple(n, th, nl, x, gap);
         }
 
+        if (nl.fit.room > 0 && !nl.grid && (look == null || !look.compact())) {
+            x = squeeze(n, th, nl, x, gap, nl.fit.room - nl.estNodeX - padR);
+        }
         nl.totalW = Math.max(th.scaled(40), x + padR);
         nl.totalH = rowH;
         if (look != null) {
@@ -404,6 +443,113 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
                 grey(th, nl, look.readable(th, th.muted, nl.under));
             }
         }
+    }
+
+    /**
+     * V_16.21: a row without columns that is wider than what is seen: the names give way (a chain: all of them a little),
+     * then the counts behind them. The full path is said on hover.
+     */
+    private int squeeze(Node n, Theme th, NodeLayout nl, int x, int gap, int room) {
+        for (int i = 0; i < PART_CHARS.length && x > room && nl.parts != null; i++) {
+            int was = nl.partX[nl.parts.length - 1] + nl.partW[nl.parts.length - 1];
+            addChain(nl, n.chain(), nl.primaryFont, nl.primaryColor, nl.primaryX, 0, PART_CHARS[i]);
+            x -= moveLeft(nl, was, was - nl.partX[nl.parts.length - 1] - nl.partW[nl.parts.length - 1]);
+        }
+        if (x > room && nl.parts == null && nl.primaryText != null) {
+            FontMetrics fm = getFontMetrics(nl.primaryFont);
+            int w = fm.stringWidth(nl.primaryText);
+            String s = themythofcrawl.ui.kit.BarButton.clip(nl.primaryText, fm, Math.max(th.scaled(60), w - (x - room)));
+            if (fm.stringWidth(s) < w) {
+                nl.more = n.kind == Node.Kind.FOLDER ? null : nl.primaryText;
+                nl.primaryText = s;
+                x -= moveLeft(nl, nl.primaryX + w, w - fm.stringWidth(s));
+            }
+        }
+        if (x > room && nl.tailText != null) {
+            int was = nl.tailX + getFontMetrics(nl.tailFont).stringWidth(nl.tailText) + gap;
+            nl.tailText = null;
+            x -= moveLeft(nl, was, was - nl.tailX);
+        }
+        return x;
+    }
+
+    /** Everything that starts at {@code from} or behind goes {@code by} to the left. */
+    private static int moveLeft(NodeLayout nl, int from, int by) {
+        if (nl.tailText != null && nl.tailX >= from) {
+            nl.tailX -= by;
+        }
+        if (nl.monoPathLen > 0 && nl.monoPathX >= from) {
+            nl.monoPathX -= by;
+        }
+        for (int i = 0; i < nl.chipCount; i++) {
+            if (nl.chips[i].x >= from) {
+                nl.chips[i].x -= by;
+            }
+        }
+        return by;
+    }
+
+    /** The chips from {@code first} on that do not end before {@code limit} become one chip "+n"; what they say is said on hover. */
+    private int fold(Theme th, NodeLayout nl, int first, int x, int limit) {
+        int gap = th.scaled(4);
+        if (nl.fit.room == 0 || x - gap <= limit || nl.chipCount <= first) {
+            return x;
+        }
+        FontMetrics fm = getFontMetrics(th.smallBoldFont);
+        int keep = nl.chipCount;
+        int plus = 0;
+        while (keep > first) {
+            Chip c = nl.chips[keep - 1];
+            plus = keep == nl.chipCount ? 0 : gap + th.scaled(12) + fm.stringWidth("+" + (nl.chipCount - keep));
+            if (c.x + c.w + plus <= limit) {
+                break;
+            }
+            keep--;
+        }
+        java.util.List<Folded> gone = new java.util.ArrayList<>();
+        for (int i = keep; i < nl.chipCount; i++) {
+            gone.add(new Folded(nl.chips[i].text, nl.does(nl.chips[i].x)));
+        }
+        nl.more = join(nl.more, String.join(" · ", gone.stream().map(Folded::text).toList()));
+        Chip next = nl.chips[keep];
+        int from = next.x, n = nl.chipCount - keep;
+        // the first chip of all is the most important one: a part of it is better than only a number
+        if (keep == first) {
+            int icon = next.icon == null ? 0 : next.icon.getIconWidth() + th.scaled(3);
+            int tail = n == 1 ? 0 : gap + th.scaled(12) + fm.stringWidth("+" + (n - 1));
+            int text = limit - from - tail - th.scaled(12) - icon;
+            if (text >= th.scaled(30)) {
+                next.text = themythofcrawl.ui.kit.BarButton.clip(next.text, getFontMetrics(next.font), text);
+                next.w = th.scaled(12) + icon + getFontMetrics(next.font).stringWidth(next.text);
+                keep++;
+                n--;
+                from = next.x + next.w + gap;
+                gone.remove(0);
+            }
+        }
+        nl.chipCount = keep;
+        nl.folded = java.util.List.copyOf(gone);
+        int end = from;
+        if (n > 0) {
+            nl.moreX0 = from;
+            end = addChip(th, nl, "+" + n, th.smallBoldFont, th.neutral.fill(), th.neutral.border(), th.neutral.text(), null, from, gap);
+        }
+        nl.moreX1 = end - gap;
+        nl.dropZones(from);
+        return end;
+    }
+
+    /** A chip there was no room for; {@code does}: what a click on it would do, null = it only says something. */
+    record Folded(String text, BranchTree.Chip does) {
+    }
+
+    /** What stands behind the chip "+n" of this row. */
+    java.util.List<Folded> folded(JTree tree, Node node) {
+        return ensureLayout(tree, node, treeTheme(tree)).folded;
+    }
+
+    private static String join(String a, String b) {
+        return a == null || a.isEmpty() ? b : b.isEmpty() ? a : a + " · " + b;
     }
 
     /** V_16.15: everything on the row in one quiet grey that can still be read; what it says stays the same. */
@@ -523,6 +669,10 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
     /** V_16.15: a chain of only children on one row: "A > B > C", each name where it can be clicked on its own. */
     private int addChain(NodeLayout nl, List<String> paths, Font f, Color c, int x, int gapAfter) {
+        return addChain(nl, paths, f, c, x, gapAfter, paths.size() > 2 ? MAX_PART_CHARS : MAX_NAME_CHARS);
+    }
+
+    private int addChain(NodeLayout nl, List<String> paths, Font f, Color c, int x, int gapAfter, int most) {
         FontMetrics fm = getFontMetrics(f);
         int n = paths.size();
         nl.parts = new String[n];
@@ -531,7 +681,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         nl.primaryX = x;
         int sep = fm.stringWidth(Hierarchy.SEP);
         for (int i = 0; i < n; i++) {
-            nl.parts[i] = shortName(Hierarchy.leaf(paths.get(i)), n > 2 ? MAX_PART_CHARS : MAX_NAME_CHARS);
+            nl.parts[i] = shortName(Hierarchy.leaf(paths.get(i)), most);
             nl.partX[i] = x;
             nl.partW[i] = fm.stringWidth(nl.parts[i]);
             x += nl.partW[i] + (i + 1 < n ? sep : 0);
@@ -561,6 +711,8 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
     static final int MAX_NAME_CHARS = 48;
     /** The same for each name of a chain of three branches or more. */
     static final int MAX_PART_CHARS = 30;
+    /** What is left of each name of a chain when the row is wider than the tree. */
+    private static final int[] PART_CHARS = {24, 18, 13, 9, 6};
 
     static String shortName(String name) {
         return shortName(name, MAX_NAME_CHARS);
@@ -707,8 +859,8 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
     // =================================================================== V_7.0 grid (tree-table) layouts
     /** Relative x of grid column {@code c} for this row; never moves left of {@code x}. */
-    private static int col(Theme th, NodeLayout nl, TreeColumns.Col c, int x) {
-        int rel = TreeColumns.start(th, c) - nl.estNodeX;
+    private static int col(NodeLayout nl, TreeColumns.Col c, int x) {
+        int rel = nl.fit.start(c) - nl.estNodeX;
         if (nl.alignFrom < 0) {
             nl.alignFrom = Math.max(x, rel);
         }
@@ -717,7 +869,12 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
     /** Right edge (relative) of the TREE column: primary text is clipped to stay inside it. */
     private static int treeColEnd(Theme th, NodeLayout nl) {
-        return TreeColumns.start(th, TreeColumns.Col.METHOD) - nl.estNodeX - th.scaled(6);
+        return nl.fit.end(TreeColumns.Col.TREE) - nl.estNodeX - th.scaled(6);
+    }
+
+    /** Right edge (relative) of the last column: chips that do not fit are folded into one. */
+    private static int lastEnd(Theme th, NodeLayout nl) {
+        return nl.fit.end(TreeColumns.Col.VERDICT) - nl.estNodeX - th.scaled(4);
     }
 
     private String clip(String text, Font f, int maxW) {
@@ -735,14 +892,17 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         return t.length() <= 1 ? "" : t + "...";
     }
 
-    private void putPath(Theme th, NodeLayout nl, String path, Font f, int x, int colW) {
+    private void putPath(Theme th, NodeLayout nl, String path, Font f, int x) {
         if (path == null || path.isEmpty()) {
             return;
         }
         FontMetrics fm = getFontMetrics(f);
         int cw = Math.max(1, fm.charWidth('m'));
-        int maxChars = Math.max(8, (colW - th.scaled(10)) / cw);
+        int maxChars = Math.max(8, (nl.fit.end(TreeColumns.Col.PATH) - nl.estNodeX - x - th.scaled(6)) / cw);
         String shortP = Text.shortPath(path, maxChars);
+        if (shortP.startsWith("...") && !path.startsWith("...")) {
+            nl.more = join(path, nl.more == null ? "" : nl.more);
+        }
         nl.monoPathX = x;
         nl.monoFont = f;
         nl.monoPath = shortP.toCharArray();
@@ -763,14 +923,14 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         String label = clip(Text.apiLabel(g.gid()), th.boldFont, treeColEnd(th, nl) - x);
         x = addPrimary(nl, label, th.boldFont, th.fg, x, gap);
 
-        x = col(th, nl, TreeColumns.Col.METHOD, x);
+        x = col(nl, TreeColumns.Col.METHOD, x);
         Theme.Token mt = th.method(g.method());
         addChip(th, nl, g.method(), th.smallBoldFont, mt.fill(), mt.border(), mt.text(), null, x, gap);
 
-        x = col(th, nl, TreeColumns.Col.PATH, x);
-        putPath(th, nl, g.shownPath(), th.monoFont, x, TreeColumns.scaledWidth(th, TreeColumns.Col.PATH));
+        x = col(nl, TreeColumns.Col.PATH, x);
+        putPath(th, nl, g.shownPath(), th.monoFont, x);
 
-        x = col(th, nl, TreeColumns.Col.STATUS, x);
+        x = col(nl, TreeColumns.Col.STATUS, x);
         Integer st = g.origStatus();
         if (st != null) {
             nl.statusText = String.valueOf(st);
@@ -783,14 +943,14 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         }
         nl.statusX = x;
 
-        x = col(th, nl, TreeColumns.Col.LENGTH, x);
+        x = col(nl, TreeColumns.Col.LENGTH, x);
         nl.tailText = g.origLength() != null ? String.valueOf(g.origLength()) : "-";
         nl.tailFont = th.monoSmallFont;
         nl.tailColor = th.muted;
         nl.tailX = x;
 
         // V_15.12: the Excel row number has its own column (was a chip lost among the verdict chips)
-        x = col(th, nl, TreeColumns.Col.EXCEL, x);
+        x = col(nl, TreeColumns.Col.EXCEL, x);
         if (nl.targetStt != null && !nl.targetStt.isBlank()) {
             if (engine == null || engine.numbers().ofList(g)) {
                 nl.excelX0 = x;
@@ -803,12 +963,17 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             }
         }
 
-        x = col(th, nl, TreeColumns.Col.ROLES, x);
+        x = col(nl, TreeColumns.Col.ROLES, x);
         List<RoleResult> rs = g.results();
-        int sq = Math.max(8, th.scaled(10));
-        int sqGap = Math.max(2, th.scaled(3));
-        int fit = Math.max(1, (TreeColumns.scaledWidth(th, TreeColumns.Col.ROLES) - th.scaled(10)) / (sq + sqGap));
-        int count = Math.min(rs.size(), fit);
+        // all of them are shown: with many roles, or a narrow column, the squares get thinner
+        int room = nl.fit.width(TreeColumns.Col.ROLES) - th.scaled(10);
+        nl.roleGap = Math.max(2, th.scaled(3));
+        nl.roleW = Math.max(8, th.scaled(10));
+        if (rs.size() * (nl.roleW + nl.roleGap) > room) {
+            nl.roleGap = 1;
+            nl.roleW = Math.max(2, room / rs.size() - nl.roleGap);
+        }
+        int count = Math.min(rs.size(), Math.max(1, room / (nl.roleW + nl.roleGap)));
         if (nl.roleColors == null || nl.roleColors.length < count) {
             nl.roleColors = new Color[Math.max(count, 8)];
         }
@@ -818,26 +983,12 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         nl.roleCount = count;
         nl.roleX = x;
 
-        x = col(th, nl, TreeColumns.Col.VERDICT, x);
-        int vx = x;
-        if (g.dupTotal() > 1) {
-            nl.dupX0 = x;
-            if (nl.originFlag) {
-                x = addChip(th, nl, "Gốc · còn " + g.dupTotal() + " bản", th.smallBoldFont, th.orig.fillStrong(), th.orig.border(),
-                        th.orig.text(), Icons.star(th.orig.text(), 11), x, th.scaled(4));
-            } else {
-                x = addChip(th, nl, "#" + g.dupNo() + "/" + g.dupTotal(), th.smallBoldFont, th.dup.fill(), th.dup.border(),
-                        th.dup.text(), Icons.dup(th.dup.text(), 11), x, th.scaled(4));
-            }
-            nl.dupX1 = x - th.scaled(4);
-        }
+        x = col(nl, TreeColumns.Col.VERDICT, x);
+        // what must be looked at stands first: the last ones are folded into "+n" when the column is narrow
+        int vx = x, first = nl.chipCount;
         if (g.pending()) {
             x = addChip(th, nl, compactPending(g), th.smallBoldFont, th.pending.fillStrong(), th.pending.border(),
                     th.pending.text(), Icons.hourglass(th.pending.text(), 11), x, th.scaled(4));
-        }
-        if (g.recoverableOk()) {
-            x = addChip(th, nl, "Còn bản " + g.firstOkStatus(), th.smallBoldFont, th.warning.fill(), th.warning.border(),
-                    th.warning.text(), Icons.undo(th.warning.text(), 10), x, th.scaled(4));
         }
         String summary = Audit.summary(g);
         if (summary != null && !summary.isEmpty()) {
@@ -850,6 +1001,21 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             nl.verdictX1 = x - th.scaled(4);
         }
         x = addQaBugChips(th, nl, g, x);
+        if (g.recoverableOk()) {
+            x = addChip(th, nl, "Còn bản " + g.firstOkStatus(), th.smallBoldFont, th.warning.fill(), th.warning.border(),
+                    th.warning.text(), Icons.undo(th.warning.text(), 10), x, th.scaled(4));
+        }
+        if (g.dupTotal() > 1) {
+            nl.dupX0 = x;
+            if (nl.originFlag) {
+                x = addChip(th, nl, "Gốc · còn " + g.dupTotal() + " bản", th.smallBoldFont, th.orig.fillStrong(), th.orig.border(),
+                        th.orig.text(), Icons.star(th.orig.text(), 11), x, th.scaled(4));
+            } else {
+                x = addChip(th, nl, "#" + g.dupNo() + "/" + g.dupTotal(), th.smallBoldFont, th.dup.fill(), th.dup.border(),
+                        th.dup.text(), Icons.dup(th.dup.text(), 11), x, th.scaled(4));
+            }
+            nl.dupX1 = x - th.scaled(4);
+        }
         if (g.activeIdNote() != null && !g.activeIdNote().isBlank()) {
             x = addChip(th, nl, Text.shortPath(g.activeIdNote(), 22), th.smallBoldFont,
                     th.accent.fill(), th.accent.border(), th.accent.text(), null, x, th.scaled(4));
@@ -875,6 +1041,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
                     Icons.tag(ttok.text(), 10), x, th.scaled(4));
             shownTags++;
         }
+        x = fold(th, nl, first, x, lastEnd(th, nl));
         return Math.max(x, vx + th.scaled(20));
     }
 
@@ -957,7 +1124,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         Font pf = isOrig ? th.boldFont : th.baseFont;
         x = addPrimary(nl, clip(r.roleName(), pf, treeColEnd(th, nl) - x), pf, isOrig ? th.orig.text() : th.fg, x, gap);
 
-        x = col(th, nl, TreeColumns.Col.STATUS, x);
+        x = col(nl, TreeColumns.Col.STATUS, x);
         Integer stCode = r.status();
         String st = stCode != null ? String.valueOf(stCode) : Text.nz(r.state());
         nl.statusText = st.isEmpty() ? "-" : st;
@@ -965,13 +1132,14 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         nl.statusColor = stCode != null ? th.statusColor(stCode) : th.muted;
         nl.statusX = x;
 
-        x = col(th, nl, TreeColumns.Col.LENGTH, x);
+        x = col(nl, TreeColumns.Col.LENGTH, x);
         nl.tailText = r.length() != null ? String.valueOf(r.length()) : "-";
         nl.tailFont = th.monoSmallFont;
         nl.tailColor = th.muted;
         nl.tailX = x;
 
-        x = col(th, nl, TreeColumns.Col.ROLES, x);
+        x = col(nl, TreeColumns.Col.ROLES, x);
+        int first = nl.chipCount;
         String badge = Audit.badge(g, r);
         if (badge != null && !badge.isEmpty()) {
             Theme.Token tok = isOrig ? th.orig : th.audit(n.level);
@@ -981,7 +1149,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
                     ic, x, th.scaled(4));
         }
         lastGroupEdited = g.originalEdited();
-        return addSentNoteChip(th, nl, r, x);
+        return fold(th, nl, first, addSentNoteChip(th, nl, r, x), lastEnd(th, nl));
     }
 
     private int layoutHeldGrid(Node n, Theme th, NodeLayout nl, int x, int gap) {
@@ -993,23 +1161,28 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         nl.dashedEdge = true;
         x = addLeadIcon(nl, Icons.strategyShield(th.danger.text(), 13), x, th.scaled(4));
         x = addPrimary(nl, clip("Chờ duyệt", th.boldFont, treeColEnd(th, nl) - x), th.boldFont, th.danger.text(), x, gap);
-        x = col(th, nl, TreeColumns.Col.METHOD, x);
+        x = col(nl, TreeColumns.Col.METHOD, x);
         Theme.Token mt = th.method(pr.method());
         addChip(th, nl, pr.method(), th.smallBoldFont, mt.fill(), mt.border(), mt.text(), null, x, gap);
-        x = col(th, nl, TreeColumns.Col.PATH, x);
-        putPath(th, nl, pr.path(), th.monoBoldFont, x, TreeColumns.scaledWidth(th, TreeColumns.Col.PATH));
-        x = col(th, nl, TreeColumns.Col.STATUS, x);
+        x = col(nl, TreeColumns.Col.PATH, x);
+        putPath(th, nl, pr.path(), th.monoBoldFont, x);
+        x = col(nl, TreeColumns.Col.STATUS, x);
         nl.statusText = "chưa gửi";
         nl.statusFont = th.smallBoldFont;
         nl.statusColor = th.danger.text();
         nl.statusX = x;
-        x = col(th, nl, TreeColumns.Col.ROLES, x);
+        x = col(nl, TreeColumns.Col.ROLES, x);
         // V_10.4: is it a new API or another capture of an existing one? (decide before sending)
         String kind = engine != null ? engine.classifyHeld(pr) : "API mới";
         Theme.Token kt = kind.startsWith("API mới") ? th.success : kind.startsWith("Trùng") ? th.dup : th.neutral;
         x = addChip(th, nl, Text.shortPath(kind, 40), th.smallBoldFont, kt.fill(), kt.border(), kt.text(), null, x, gap);
         String host = pr.service() != null ? pr.service().hostLabel() : "";
-        return addTail(nl, th, (host.isEmpty() ? "" : host + " · ") + pr.timeHms(), x, gap);
+        String tail = (host.isEmpty() ? "" : host + " · ") + pr.timeHms();
+        if (nl.fit.room > 0 && x + getFontMetrics(th.smallFont).stringWidth(tail) > lastEnd(th, nl)) {
+            nl.more = join(nl.more, tail);
+            tail = x + getFontMetrics(th.smallFont).stringWidth(pr.timeHms()) > lastEnd(th, nl) ? "" : pr.timeHms();
+        }
+        return tail.isEmpty() ? x : addTail(nl, th, tail, x, gap);
     }
 
     private int layoutGroup(Node n, Theme th, NodeLayout nl, int x, int gap) {
@@ -1274,7 +1447,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
                     if (c == TreeColumns.Col.TREE) {
                         continue;
                     }
-                    int cx = TreeColumns.start(th, c) - nl.estNodeX + shift - 1;
+                    int cx = nl.fit.start(c) - nl.estNodeX + shift - 1;
                     if (cx > 0 && cx < w) {
                         g2.drawLine(cx, 2, cx, h - 3);
                     }
@@ -1358,17 +1531,16 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
             if (nl.roleCount > 0 && nl.roleX >= 0) {
                 int sq = Math.max(8, th.scaled(10));
-                int sqGap = Math.max(2, th.scaled(3));
                 int rx = nl.roleX + (nl.roleX >= af ? shift : 0);
                 int ry = (h - sq) / 2;
                 for (int i = 0; i < nl.roleCount; i++) {
                     g2.setColor(nl.roleColors[i]);
-                    g2.fillRect(rx, ry, sq, sq);
+                    g2.fillRect(rx, ry, nl.roleW, sq);
                     if (inverted) {
                         g2.setColor(th.selectionFg);
-                        g2.drawRect(rx, ry, sq - 1, sq - 1);
+                        g2.drawRect(rx, ry, nl.roleW - 1, sq - 1);
                     }
-                    rx += sq + sqGap;
+                    rx += nl.roleW + nl.roleGap;
                 }
             }
 
@@ -1437,6 +1609,10 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             FontMetrics fm = getFontMetrics(th.baseFont);
             int w = th.scaled(16) + fm.stringWidth(currentText);
             return new Dimension(w + 6 + w / 20, Math.max(Theme.ROW_TREE, th.scaled(Theme.ROW_TREE)));
+        }
+        if (active.fit.room > 0 && active.grid) {
+            // the row reaches to the right edge, wherever that will be: the tree keeps the widths of its rows
+            return new Dimension(ACROSS, active.totalH);
         }
         // Preserve HiDPI scaling slack so rightmost chips never clip
         int w = active.totalW;

@@ -577,6 +577,19 @@ public final class Ui {
         return l;
     }
 
+    /** Words in the colour of the text of the theme: that of a bare label is too pale on the panels of a dark theme. */
+    public static JLabel plain(String text) {
+        JLabel l = new JLabel(text) {
+            @Override
+            public void updateUI() {
+                super.updateUI();
+                setForeground(Theme.current().fg);
+            }
+        };
+        l.setForeground(Theme.current().fg);
+        return l;
+    }
+
     public static JLabel muted(String text) {
         JLabel l = new JLabel(text) {
             @Override

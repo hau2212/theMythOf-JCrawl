@@ -71,7 +71,6 @@ class V1511WebServerTest {
             Map<String, String> h = new LinkedHashMap<>();
             h.put("Host", "127.0.0.1:" + port);
             h.putAll(headers);
-            h.put("Connection", "close");
             if (b.length > 0 || "POST".equals(method)) {
                 h.put("Content-Length", String.valueOf(b.length));
             }
@@ -83,7 +82,7 @@ class V1511WebServerTest {
             o.flush();
             InputStream in = s.getInputStream();
             ByteArrayOutputStream all = new ByteArrayOutputStream();
-            in.transferTo(all);
+            in.transferTo(all);                         // V_16.21: ends because the server closes, nobody asked it to
             String text = all.toString(StandardCharsets.UTF_8);
             int split = text.indexOf("\r\n\r\n");
             String head = split < 0 ? text : text.substring(0, split);

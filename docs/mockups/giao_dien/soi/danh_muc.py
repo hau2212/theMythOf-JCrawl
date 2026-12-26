@@ -7,24 +7,35 @@ SCREEN = {
  'S1': 'Khung chung: thanh trên, thanh trái, thanh trạng thái, tìm nhanh, menu', 'S2': 'Thu thập > Theo nhánh (cây)',
  'S3': 'Thu thập > Theo thời gian', 'S4': 'Thu thập > Bảng API', 'S5': 'Phân quyền > Ma trận', 'S6': 'Phân quyền > Vai trò',
  'S7': 'Hộp việc > Đang chờ', 'S8': 'Hộp việc > Cần xử lý', 'S9': 'Hộp việc > Lỗi', 'E1': 'Dự án > Tổng quan',
- 'E2': 'Dự án > Danh sách API', 'E3': 'Dự án > Hỏi đáp', 'E4': 'Dự án > Khách hàng', 'E5': 'Dự án > Xuất file',
+ 'E2': 'Dự án > Danh sách API', 'E3': 'Dự án > Hỏi đáp', 'E4': 'Dự án > Khách hàng', 'E5': 'Dự án > Xuất file', 'E6': 'Dự án > Đối chiếu',
+ 'E7': 'Dự án > Nhóm, tài khoản, workspace, chép sang máy khác',
  'S10': 'Dự án > Server', 'S11': 'Dự án > Đẩy lên server', 'S12': 'Cài đặt', 'S13': 'Cài đặt > Nhật ký, tự kiểm tra, báo lỗi',
  'S14': 'Chặn: hàng chờ, thiết lập, luật', 'S15': 'Hộp thoại về nhánh', 'S16': 'Gửi và soạn request',
  'S17': 'Chuột phải trong Burp', 'S18': 'Bản web WCrawl (beta)', 'K': 'Linh kiện dùng chung, không phải màn'}
 FILES = {
- 'S1': 'Shell MainPanel Commands SpotlightDialog kit/Breadcrumb Help', 'S2': 'TreeTab BranchTree TreeRenderer TreeColumns TreeMenus Node BranchColorPainter',
- 'S3': 'TimePage HistoryReportView', 'S4': 'ApiTab ApiTabMenus ApiPane ApiCells ApiChips ApiPathLine GroupTableModel RoleStrip DupPopup LineageDialog',
- 'S5': 'MatrixPage MatrixFoot ExpectedForm', 'S6': 'RolesTab RoleScopeDialog', 'S7': 'Inbox AutoPushQueue', 'S8': 'AuditTab AuditRenderer AuditRows', 'S9': 'BugsTab',
- 'E1': 'ProjectOverview TeamWizard TeammateDialog TeamCollabDialog', 'E2': 'ExcelTab ProjectTab ProjectDialogs ProjectService ExcelPlaceholderDialog PathPatternDialog ExcelJump',
- 'E3': 'QaTab QaDialog', 'E4': 'ClientRoundsPanel', 'E5': 'FamilyTab RoundWorkbook', 'S10': 'ServerTab ServerEditor TrackingDialog TrackingService',
- 'S11': 'PushPage PushListPage LoggerExportDialog LoggerPushDialog AutoPushDialog AutoPushService', 'S12': 'SettingsTab UiPrefs UiDisplayMode',
- 'S13': 'LogTab ClaudeLogDialog SelfCheckDialog ReportIssueDialog Diagnostics',
- 'S14': 'ProxyInterceptDialog ProxyGateDialog ProxyFlowDiagram ActionWorkbenchDialog ActionGuideTabBuilder ActionLedgerTabBuilder ActionMenus ActionProtocolAuditTabBuilder DataProtectionDialog InventoryBoardPanel burp/ProxyGateHandler',
- 'S15': 'PathPicker RenameBranchDialog NodeEditorDialog NodeTypeManagerDialog LevelsDialog TagManagerDialog kit/IconPickerPanel',
- 'S16': 'PushDialog RequestComposerDialog SendMenus', 'S17': 'burp/CloneMenuProvider', 'S18': 'WebBridge',
- 'K': 'CheckList ColumnMemory RowsModel Terms Ui UiHost WrapLayout Icons Palette kit/Card kit/EmptyState kit/MethodChipBar kit/ModernToggleSwitch kit/Pill kit/RichHoverCard kit/SearchField kit/SectionBorder kit/SectionHeader kit/SegmentedToggle kit/StatCard kit/StatusDot kit/StructuredAdviceCard kit/ThemedTable kit/ThemedTree kit/ToastPane kit/ToolbarGroup kit/WrappedText theme/FontManager theme/Theme'}
-KIND = [('Hộp thoại', r'new JDialog\('), ('Hỏi, báo', r'JOptionPane\.show\w+'), ('Chọn file', r'new JFileChooser\('),
-        ('Menu', r'new (?:javax\.swing\.)?JPopupMenu\('), ('Bảng', r'new (?:javax\.swing\.)?JTable\(|new ThemedTable\(')]
+ 'S1': 'Shell TopBar TopMenus MainPanel Commands Reachable SpotlightDialog Help Resume WorkBar CrawlRoleButton CompareLine',
+ 'S2': 'TreeTab BranchTree TreeRenderer TreeColumns TreeMenus Node BranchColorPainter ApiMenus ReplaceDialog MarkField MarkDialog MarkDialogs VersionsPane HistoryPane CallTabs CallPane',
+ 'S3': 'TimePage', 'S4': 'ApiTab ApiTabMenus ApiPane ApiCells ApiChips ApiPathLine GroupTableModel RoleStrip',
+ 'S5': 'MatrixPage MatrixFoot ExpectedForm ComparePane', 'S6': 'RolesPage RoleForm RuleRows LoginForm LoginScan RoleDialogs RoleCheck ScopeForm', 'S7': 'Inbox InboxRow AutoPushQueue',
+ 'S8': 'PlacesPage PlacesSide PlaceForm ApiChoose AuditRenderer AuditRows', 'S9': 'BugsPage BugSide BugForm',
+ 'E1': 'OverviewPage ProjectService HandDialog HandForm',
+ 'E2': 'ListPage ListTable ListCells ListFacts ListPaint ListSide ListColumnsDialog SttDialog BaselineDialog PathRuleForm ExcelJump',
+ 'E3': 'QaPage QaForm QaPictures QaClientView Thumbs', 'E4': 'ClientPage ClientDialogs',
+ 'E5': 'ExportPage ExportForm ExportDesk ExportFiles SetForm FillDialog FillForm ReviewDialog ReviewPane ReviewTable ReviewColumns ReviewParts SheetTabs RoundSheets ServerSheets HereSheets HarForm',
+ 'E6': 'ComparePage CompareTable CompareSide CompareCards CompareDialogs CompareService',
+ 'E7': 'TeamForm TeamDesk TheirsForm OldTeam OldTeamForm AccountDialogs AccountAbove MergeDialog Carry CarryDialogs OddDialog WorkspacesForm NewProjectForm SaveHoldDialog SavesDialog',
+ 'S10': 'ServerPage ServerSide ServerFacts ServerDialogs ServerWrites ServerEditor TrackingDialog TrackingService',
+ 'S11': 'PushPage PushListPage PushForm PushLook LoggerExportDialog AutoPushDialog AutoPushService',
+ 'S12': 'SettingsPage Setting SettingRow SettingLines UiPrefs UiDisplayMode',
+ 'S13': 'LogPage LogReport CheckPage ReportPage IssueForm Diagnostics',
+ 'S14': 'ProxyInterceptDialog ProxyGateDialog ProxyFlowDiagram ActionWorkbenchDialog ActionGuideTabBuilder ActionLedgerTabBuilder ActionMenus ActionProtocolAuditTabBuilder DataProtectionDialog burp/ProxyGateHandler',
+ 'S15': 'BranchForm BranchDelete BranchPicker BranchTicks KindsForm IconForm TagForm CopiesForm MoveForm PathBox ApiPick',
+ 'S16': 'SiteSend SendForm ComposerForm SendMenus SwapIdForm RestoreOkForm', 'S17': 'burp/CloneMenuProvider BurpMenu', 'S18': 'WebBridge WebSheet WebSheets',
+ 'K': 'Ask DialogFrame WindowHabits OneEnter Ui UiHost Icons Notes BackSteps ColumnMemory RowsModel GroupTable TickTable TickLine CardStack CellPaint ClusterMenu DayPicker PageRow SideLine SidePane SideSplit WrapLayout '
+      'kit/BarButton kit/BarGroup kit/Card kit/Drawn kit/EdgeCard kit/EmptyState kit/FilterChip kit/LinkButton kit/MethodChipBar kit/ModernToggleSwitch kit/OneRow kit/PathLine kit/PickGrid kit/Pill kit/RichHoverCard '
+      'kit/SearchField kit/SectionHeader kit/SegmentedToggle kit/ThemedTable kit/ThemedTree kit/ToastPane kit/ToolbarGroup kit/WrappedText theme/FontManager theme/Theme'}
+KIND = [('Hộp thoại', r'new JDialog\(|new DialogFrame\('), ('Hỏi, báo', r'(?:JOptionPane|Ask)\.show\w+'), ('Chọn file', r'new JFileChooser\(|Ask\.fileChooser\('),
+        ('Menu', r'new (?:javax\.swing\.)?JPopupMenu\(|ClusterMenu\.(?:popup|loose)\('), ('Bảng', r'new (?:javax\.swing\.)?JTable\(|new (?:ThemedTable|GroupTable|TickTable)(?:<[^>]*>)?\(')]
 NOUI = {'Extension', 'MontoyaBridge', 'MontoyaGateActions', 'MontoyaPrefs', 'MontoyaUiHost', 'ProxyCaptureHandler', 'SpoofBridge', 'SpoofHttpHandler'}
 where = {}
 for s, names in FILES.items():
@@ -55,12 +66,13 @@ for pkg in ('ui', 'burp'):
 gone = [n for n in where if not any(n == r[0] for v in rows.values() for r in v)]
 if missing or gone:
     sys.exit('Chưa xếp vào màn nào: %s. Không còn trong code: %s' % (missing, gone))
+VERSION = re.search(r'^releaseTag=(\S+)', open('version.properties', encoding='utf-8').read(), re.M).group(1)
 print('''# Danh mục giao diện (sinh tự động)
 
-Đi kèm [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md). Sinh bằng `docs/mockups/giao_dien/soi/danh_muc.py` từ code V_16.12, không gõ tay.
+Đi kèm [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md). Sinh bằng `docs/mockups/giao_dien/soi/danh_muc.py` từ code ''' + VERSION + ''', không gõ tay.
 File giao diện nào chưa xếp vào màn thì script báo lỗi, nên không sót được màn. Số trong bảng là số dòng trong file.
 
-Tổng: ''' + '%d hộp thoại tự dựng, %d chỗ hỏi hoặc báo (`JOptionPane`), %d chỗ chọn file, %d menu, %d bảng' % tuple(total.values()) + ''', trong %d file giao diện.
+Tổng: ''' + '%d hộp thoại, %d chỗ hỏi hoặc báo, %d chỗ chọn file, %d menu, %d bảng' % tuple(total.values()) + ''', trong %d file giao diện.
 ''' % sum(len(v) for v in rows.values()))
 for s, name in SCREEN.items():
     print('## %s. %s\n' % (s, name))

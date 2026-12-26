@@ -53,6 +53,7 @@ final class HereSheets implements Given.Source {
 
     HereSheets(MainPanel ui) {
         engine = ui.engine;
+        engine.numbers().look();                // an API that was caught a moment ago has its number in the file too
         groups = engine.groups();
         all = new ArrayList<>(groups);
         all.addAll(engine.hiddenGroups());

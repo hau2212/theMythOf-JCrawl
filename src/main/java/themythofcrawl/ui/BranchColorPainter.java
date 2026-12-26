@@ -477,7 +477,7 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     @Override
     public int room(ThemedTree tree, TreePath path, Rectangle b) {
         if (!compact || !(path.getLastPathComponent() instanceof Node n)) {
-            return b.width;
+            return tree.fits() ? tree.getWidth() - b.x : b.width;
         }
         Theme th = Theme.of(tree.getBackground(), tree.getForeground());
         String s = countOf(n);

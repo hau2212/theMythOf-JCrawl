@@ -295,8 +295,8 @@ final class TreeTab {
 
         // V_7.0: tree-table — API / role rows line up in fixed columns under a header, whatever their depth
         TreeColumns.enable(tree.tree);
+        ((themythofcrawl.ui.kit.ThemedTree) tree.tree).setFits(true);     // V_16.21: nothing to scroll sideways
         javax.swing.JScrollPane treeScroll = MainPanel.scroll(tree.tree);
-        treeScroll.getHorizontalScrollBar().setUnitIncrement(24);
         TreeColumns.installHeader(tree.tree, treeScroll);
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, treeScroll, bottomPane);
         split.setResizeWeight(0.72);

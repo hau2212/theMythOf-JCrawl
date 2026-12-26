@@ -48,7 +48,7 @@ import themythofcrawl.ui.kit.ThemedTree;
  * opened. Several rows can be selected (Ctrl / Shift + click).
  */
 public final class BranchTree {
-    public enum Chip { COPY, EXCEL, DUP, QA, BUG, VERDICT, SERVER }
+    public enum Chip { COPY, EXCEL, DUP, QA, BUG, VERDICT, SERVER, MORE }
 
     /** Clicks on the copy glyph / [Excel #STT] / duplicate badge [#n/m] of an API row. */
     public interface ChipHandler {
@@ -780,6 +780,13 @@ public final class BranchTree {
             look.colours(all);
             look.rows(this::rowOfBranch);
         }
+        if (TreeColumns.enabled(tree)) {
+            int deep = 0;
+            for (Node n : nodes.values()) {
+                deep = n.kind == Node.Kind.GROUP ? Math.max(deep, n.getLevel()) : deep;
+            }
+            TreeColumns.deepest(tree, deep);
+        }
         restoring = true;
         try {
             model.setRoot(root);
@@ -1384,6 +1391,12 @@ public final class BranchTree {
     }
 
     // ------------------------------------------------------------------ chips
+    /** V_16.21: the chips behind "+n" of the row at this place. */
+    List<TreeRenderer.Folded> foldedAt(int x, int y) {
+        TreePath path = tree.getPathForLocation(x, y);
+        return path != null && path.getLastPathComponent() instanceof Node n && tree.getCellRenderer() instanceof TreeRenderer r ? r.folded(tree, n) : List.of();
+    }
+
     /** {Chip, ApiGroup} under the mouse on an API row, else null. */
     public Object[] chipAt(int x, int y) {
         TreePath path = tree.getPathForLocation(x, y);

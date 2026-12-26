@@ -78,10 +78,10 @@ final class ComparePage {
     final BarButton ignore = new BarButton("Bỏ qua...");
     final BarButton stop = new BarButton("Dừng");
     private final BarButton none = new BarButton("Bỏ chọn");
-    private final JLabel historyWords = new JLabel("Burp history"), historySays = Ui.muted("");
-    private final JLabel hereWords = new JLabel("Extension"), hereSays = Ui.muted("");
-    private final JLabel serverWords = new JLabel("Server"), serverSays = Ui.muted("");
-    final JLabel left = new JLabel(" ");
+    private final JLabel historyWords = Ui.plain("Burp history"), historySays = Ui.muted("");
+    private final JLabel hereWords = Ui.plain("Extension"), hereSays = Ui.muted("");
+    private final JLabel serverWords = Ui.plain("Server"), serverSays = Ui.muted("");
+    final JLabel left = Ui.plain(" ");
     private final JLabel right = Ui.muted("Trang này không gửi gì tới site đang test");
     private final JProgressBar bar = new JProgressBar();
     private final CardLayout cardsOf = new CardLayout();

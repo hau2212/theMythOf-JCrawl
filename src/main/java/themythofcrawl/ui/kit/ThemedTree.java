@@ -51,6 +51,7 @@ public class ThemedTree extends JTree {
 
     private java.util.function.Supplier<Lanes> lanes;
     private javax.swing.CellRendererPane cells;
+    private static final int MOST_WIDE = 900;
     private boolean fits;
 
     /**
@@ -86,6 +87,17 @@ public class ThemedTree extends JTree {
     public void setFits(boolean on) {
         fits = on;
         revalidate();
+    }
+
+    public boolean fits() {
+        return fits;
+    }
+
+    /** Its rows reach to the right edge wherever that is: they say nothing about how wide it wants to be. */
+    @Override
+    public java.awt.Dimension getPreferredSize() {
+        java.awt.Dimension d = super.getPreferredSize();
+        return fits && !isPreferredSizeSet() && d.width > MOST_WIDE ? new java.awt.Dimension(MOST_WIDE, d.height) : d;
     }
 
     @Override
