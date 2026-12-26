@@ -389,19 +389,21 @@ final class QueuePane {
     }
 
     // ------------------------------------------------------------------ what can be done
-    void does(ResolutionKind kind) {
+    /** What came of it, null = there was nothing to do it with. */
+    HeldSend.Result does(ResolutionKind kind) {
         List<PendingRequest> l = picks();
         if (l.isEmpty() || rest.isRunning()) {
-            return;
+            return null;
         }
         HeldSend.Result r = HeldSend.go(ui, l, kind, this::keepTyped);
         if (r.stopped()) {
-            return;
+            return r;
         }
         late.removeAll(l);
         seen = List.of();
         shown = null;
         refresh();
+        return r;
     }
 
     private void json() {
@@ -459,19 +461,13 @@ final class QueuePane {
         m.cluster(Theme.Cluster.SEND);
         m.item("Gửi", Icons::send, all, () -> does(ResolutionKind.FORWARD));
         m.item("Gửi riêng, không qua Burp", Icons::send, all, () -> does(ResolutionKind.FORWARD_QUIET));
-        m.item("Gửi và từ nay cho đi thẳng", Icons::check, all, () -> {
-            picks().forEach(x -> HeldSend.always(ui, x, ProxyEffect.ALLOW_EXPLICIT));
-            does(ResolutionKind.FORWARD);
-        });
+        m.item("Gửi và từ nay cho đi thẳng", Icons::check, all, () -> HeldSend.always(ui, picks(), ProxyEffect.ALLOW_EXPLICIT, () -> does(ResolutionKind.FORWARD)));
         m.cluster(Theme.Cluster.ROLE);
         m.item("Giữ trên cây", Icons::strategyShield, all, () -> does(ResolutionKind.HOLD_AND_SPOOF));
         String like = HeldSend.like(ui, p);
         ClusterMenu later = m.sub("Từ nay với " + Text.shortPath(like, 44), Icons::sliders);
         for (ProxyEffect x : List.of(ProxyEffect.INTERCEPT_WAIT, ProxyEffect.HOLD_SPOOF, ProxyEffect.BLOCK_DROP, ProxyEffect.ALLOW_EXPLICIT)) {
-            later.item(GateWords.label(x), Icons::strategyShield, () -> {
-                HeldSend.always(ui, p, x);
-                ui.flash("Từ nay " + Text.shortPath(like, 48) + ": " + GateWords.label(x).toLowerCase(java.util.Locale.ROOT));
-            });
+            later.item(GateWords.label(x), Icons::strategyShield, () -> HeldSend.always(ui, List.of(p), x, null));
         }
         m.cluster(Theme.Cluster.VIEW);
         ApiGroup g = engine.heldKnown(p).api();

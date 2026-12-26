@@ -86,7 +86,7 @@ final class V1622GateRulesTest {
     void aRuleOfARequestIsForAllLikeIt() {
         Engine e = engine(Prefs.memory());
         hold(e, "POST");
-        e.gate().call("POST", SHOP.host(), "/orders/77/cancel?x=1", ProxyEffect.ALLOW_EXPLICIT);
+        e.gate().calls(List.<String[]>of(new String[] {"POST", SHOP.host(), "/orders/77/cancel?x=1"}), ProxyEffect.ALLOW_EXPLICIT);
         for (String p : List.of("/orders/77/cancel", "/orders/78/cancel?y=2", "/orders/1/cancel")) {
             assertEquals(ProxyEffect.ALLOW_EXPLICIT, at(e, "POST", p), p);
         }
@@ -113,7 +113,7 @@ final class V1622GateRulesTest {
         hold(e, "POST");
         for (String p : List.of("/wizard/step/1", "/func/1045", "/7/save")) {
             assertEquals(p, e.sameApi().spread(SHOP.host(), p));
-            e.gate().call("POST", SHOP.host(), p, ProxyEffect.ALLOW_EXPLICIT);
+            e.gate().calls(List.<String[]>of(new String[] {"POST", SHOP.host(), p}), ProxyEffect.ALLOW_EXPLICIT);
             assertEquals(ProxyEffect.ALLOW_EXPLICIT, at(e, "POST", p), p);
             assertEquals(ProxyEffect.INTERCEPT_WAIT, at(e, "POST", p.replaceAll("[0-9]+", "2")), p);
             crawl(e, SHOP, "POST", p);
@@ -131,12 +131,12 @@ final class V1622GateRulesTest {
     void oneOfSeveralUnderOneRule() {
         Engine e = engine(Prefs.memory());
         hold(e, "DELETE");
-        e.gate().call("DELETE", SHOP.host(), "/lists/a1/items/5", ProxyEffect.ALLOW_EXPLICIT);
+        e.gate().calls(List.<String[]>of(new String[] {"DELETE", SHOP.host(), "/lists/a1/items/5"}), ProxyEffect.ALLOW_EXPLICIT);
         ApiGroup g = crawl(e, SHOP, "DELETE", "/lists/a1/items/5");
         e.gate().api(g, ProxyEffect.BLOCK_DROP);
         assertEquals(ProxyEffect.BLOCK_DROP, at(e, "DELETE", "/lists/a1/items/5"), "what was said last counts");
         assertEquals(ProxyEffect.BLOCK_DROP, e.gate().of(g).proxyEffect());
-        e.gate().call("DELETE", SHOP.host(), "/lists/a1/items/9", ProxyEffect.HOLD_SPOOF);
+        e.gate().calls(List.<String[]>of(new String[] {"DELETE", SHOP.host(), "/lists/a1/items/9"}), ProxyEffect.HOLD_SPOOF);
         assertEquals(ProxyEffect.HOLD_SPOOF, at(e, "DELETE", "/lists/a1/items/5"));
         assertEquals(1, e.actionPolicyLedger().all().stream().filter(p -> p.pathPattern().equals("/lists/a1/items/{id}")).count());
         e.gate().api(g, null);
@@ -346,7 +346,7 @@ final class V1622GateRulesTest {
         e.gate().api(g, ProxyEffect.BLOCK_DROP);
         e.gate().api(g, null);
         assertEquals(1, e.actionPolicyLedger().trashSize());
-        assertNotNull(e.actionPolicyLedger().undoLastDelete());
+        assertNotNull(e.actionPolicyLedger().restoreFromTrash(e.actionPolicyLedger().trash().get(0).policy().id()));
         assertEquals(ProxyEffect.BLOCK_DROP, e.gate().of(g).proxyEffect());
         e.close();
     }

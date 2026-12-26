@@ -2287,10 +2287,9 @@ public final class Engine {
     }
     // =================================================================== sending
     /** A request waiting in / running from the send queue. */
-    /** {@code made}: what makes a new object was asked already and gave none, so it is not asked once more. */
-    public record Work(ApiGroup group, RoleResult result, byte[] override, String note, boolean forceRaw, boolean quiet, boolean made) {
+    public record Work(ApiGroup group, RoleResult result, byte[] override, String note, boolean forceRaw, boolean quiet) {
         public Work(ApiGroup group, RoleResult result, byte[] override, String note, boolean forceRaw) {
-            this(group, result, override, note, forceRaw, false, false);
+            this(group, result, override, note, forceRaw, false);
         }
     }
 
@@ -2306,32 +2305,6 @@ public final class Engine {
     /** See {@link Resends#of(ApiGroup)}. */
     public ActionEngine.ActionMode effectiveActionMode(ApiGroup g) {
         return resends.of(g);
-    }
-
-    /** How this one API is sent again from now on; null = as all the others. What is done at the Proxy stays as it is. */
-    public void setApiActionMode(ApiGroup g, ActionEngine.ActionMode mode) {
-        if (g != null) {
-            resends.set(List.of(g), mode);
-        }
-    }
-
-    /** Back to the start: no rule stops anything, every API is sent as it is. The rules can be taken back from what was deleted. */
-    public int resetAllActionControls() {
-        int cleared = actionEngine.policyLedger().size();
-        actionEngine.policyLedger().resetAllToNone();
-        Config next = config.copy();
-        next.actionMode = ActionEngine.ActionMode.NONE;
-        applyConfig(next);
-        for (ApiGroup g : allGroups()) {
-            if (g.actionModeOverride() != null || g.activeIdNote() != null) {
-                g.setActionModeOverride(null);
-                g.setActiveIdNote(null);
-                touch(g);
-            }
-        }
-        saveActionPolicies();
-        log("Đã đặt lại: tắt mọi chặn, " + cleared + " luật đã xóa còn lấy lại được.", null);
-        return cleared;
     }
 
     // =================================================================== Live Request Composer (V_3.4_beta)
@@ -2545,28 +2518,6 @@ public final class Engine {
         return replaceIdAndSend(g, p.value(), next, true, targets);
     }
 
-    /**
-     * Phương pháp 4 (PRODUCER_RECREATE): Gọi API Tạo mới (Producer POST) lên Server để sinh ID mới,
-     * trích xuất ID vừa tạo, thay vào API hiện tại rồi Gửi tới site.
-     */
-    public void sendWithProducer(ApiGroup g, Integer explicitProducerGid, Collection<RoleResult> targets) {
-        if (g == null || nothingToSend(g)) return;
-        ApiGroup producer = explicitProducerGid != null ? group(explicitProducerGid) : resends.maker(g);
-        if (producer == null) {
-            log("Tạo trước: không thấy API tạo (POST cùng họ) cho " + Text.apiLabel(g.gid()) + ". Đổi giá trị các trường không được trùng rồi gửi.", g.gid());
-            sendWithUniqueRefresh(g, targets);
-            return;
-        }
-        final ApiGroup prodGroup = producer;
-        Collection<RoleResult> rows = (targets == null || targets.isEmpty()) ? defaultTargets(g, true) : targets;
-        sendExec.execute(() -> {
-            String newId = resends.make(prodGroup, g);
-            if (newId == null || !replaceIdAndSend(g, null, newId, true, rows)) {
-                submitWorks(g, rows.stream().map(r -> new Work(g, r, null, "", false, false, true)).toList());
-            }
-        });
-    }
-
     // =================================================================== V_8.2: one object per role
     /** Where the per-role IDs will come from, for the menu / dialog (no network). */
     public record PerRolePlan(boolean hasId, String currentId, ApiGroup producer, int poolIds, int needed) {
@@ -2679,21 +2630,20 @@ public final class Engine {
         });
     }
 
-    /**
-     * Phương pháp 4B: Làm mới các trường Unique (email, username, code, phone, nonce...) trong body rồi Gửi.
-     */
-    public boolean sendWithUniqueRefresh(ApiGroup g, Collection<RoleResult> targets) {
-        if (g == null || nothingToSend(g)) return false;
-        byte[] orig = Blob.bytesOf(g.origRequest());
-        if (orig == null) return false;
-        byte[] refreshed = actionEngine.refreshUniqueFields(orig);
-        exchanges.writeOriginal(g, refreshed, null);
-        g.setActiveIdNote("Đã đổi các trường không được trùng");
-        touch(g);
-        log("Tạo trước: đã sinh giá trị mới cho các trường không được trùng (email, code, nonce...) của " + Text.apiLabel(g.gid()) + " và gửi.", g.gid());
-        Collection<RoleResult> rows = (targets == null || targets.isEmpty()) ? defaultTargets(g, true) : targets;
-        replayInternal(g, rows, true);
-        return true;
+    /** V_16.22: sends with new values where the site wants each one only once (mail, code, login name), other ones for every account. The API stays as it is. */
+    public void sendFresh(ApiGroup g, Collection<RoleResult> targets) {
+        if (g == null || nothingToSend(g)) {
+            return;
+        }
+        List<Work> works = new ArrayList<>();
+        for (RoleResult r : targets == null || targets.isEmpty() ? defaultTargets(g, true) : targets) {
+            byte[] base = requestOf(g, r);
+            if (base != null) {
+                works.add(new Work(g, r, actionEngine.refreshUniqueFields(base), "Đổi trường không được trùng, chỉ lần này", true));
+            }
+        }
+        log("Gửi " + Text.apiLabel(g.gid()) + " với giá trị mới ở các trường không được trùng (email, mã, tên đăng nhập).", g.gid());
+        submitWorks(g, works);
     }
 
     /** V_16.16: said when an API is to be sent whose request stayed on the other computer. */
@@ -2730,10 +2680,6 @@ public final class Engine {
         replayInternal(g, results, false);
     }
 
-    private void replayInternal(ApiGroup g, Collection<RoleResult> results) {
-        replayInternal(g, results, false);
-    }
-
     /** V_10.4 "Gửi riêng": like a normal send but outside Burp, so Logger / Logger++ do not log it. */
     public void replayQuiet(ApiGroup g, Collection<RoleResult> results) {
         if (nothingToSend(g)) {
@@ -2741,7 +2687,7 @@ public final class Engine {
         }
         List<Work> works = new ArrayList<>();
         for (RoleResult r : results) {
-            works.add(new Work(g, r, null, "", false, true, false));
+            works.add(new Work(g, r, null, "", false, true));
         }
         submitWorks(g, works);
     }
@@ -2834,7 +2780,7 @@ public final class Engine {
     /** The request with an object that is made for it now; null = nothing makes one, or it did not. */
     private byte[] made(ApiGroup g, IdSwap ids, boolean[] made) {
         IdSwap.Place now = ids.current();
-        ApiGroup prod = now == null || made[0] ? null : resends.maker(g);
+        ApiGroup prod = now == null ? null : resends.maker(g);
         if (prod == null) {
             return null;
         }
@@ -3055,7 +3001,7 @@ public final class Engine {
             if (baseReq == null || g.bare()) {
                 throw new IllegalStateException(g.bare() ? NO_REQUEST : "request could not be built");
             }
-            boolean[] made = {work.made()};
+            boolean[] made = {false};
             byte[] request = work.override() != null ? work.override()
                     : forceRaw ? baseReq : prepareActionRequestBeforeSend(g, baseReq, mode, made);
             boolean quiet = work.quiet() || config.quietSend;

@@ -270,15 +270,6 @@ public final class IdPool {
         }
     }
 
-    void nothingGone() {
-        synchronized (this) {
-            if (!gone.isEmpty()) {
-                gone.clear();
-                turn.incrementAndGet();
-            }
-        }
-    }
-
     // ------------------------------------------------------------------ asking
     /** Every ID of this kind that should still work, {@code but} left out: those made here first, the newest first. */
     public List<String> live(String family, String but) {

@@ -22,9 +22,39 @@ final class TrackingDialog {
     private TrackingDialog() {
     }
 
+    /** As wide as what it scrolls in, so that nothing is cut at the right edge. */
+    private static final class TrackWidthPanel extends JPanel implements javax.swing.Scrollable {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public java.awt.Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(java.awt.Rectangle r, int o, int d) {
+            return 24;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(java.awt.Rectangle r, int o, int d) {
+            return Math.max(48, r.height - 48);
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
+    }
+
     /** Label | field (fills the width) with a muted hint under the field; section titles. */
     static final class Form {
-        final JPanel panel = new ProxyGateDialog.TrackWidthPanel();
+        final JPanel panel = new TrackWidthPanel();
         private final GridBagConstraints g = new GridBagConstraints();
         private int y;
 

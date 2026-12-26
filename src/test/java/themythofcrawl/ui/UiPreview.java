@@ -458,21 +458,11 @@ public final class UiPreview {
                         "api.example.test", "/api/v1/orders", "", java.util.Set.of("POST", "PUT", "PATCH", "DELETE"),
                         themythofcrawl.core.ProxyGate.Effect.FAKE_200));
                 ui[0].syncHeader();
-                JFrame f = new JFrame("gate");
-                ProxyGateDialog.Gate gate = new ProxyGateDialog.Gate(e, e.groups().get(0), null);
-                f.getContentPane().add(new javax.swing.JScrollPane(gate.panel));
-                f.setSize(new Dimension(860, 720));
-                f.setVisible(true);
-                fr[0].setSize(new Dimension(1500, 120));
+                ui[0].settings.go(Setting.Part.GATE);
                 fr[0].validate();
             });
             Thread.sleep(900);
-            shot(fr[0], out.resolve("only_header.png").toFile());
-            for (java.awt.Window w : java.awt.Window.getWindows()) {
-                if (w instanceof JFrame jf && "gate".equals(jf.getTitle())) {
-                    shot(jf, out.resolve("only_gate.png").toFile());
-                }
-            }
+            shot(fr[0], out.resolve("only_gate.png").toFile());
             System.exit(0);
         }
         if ("top".equals(only)) {
@@ -667,7 +657,7 @@ public final class UiPreview {
                 ui[0].api.select(g, null);
                 ApiTabMenus t = ui[0].api.menus;
                 lists.addAll(List.of(t.page(), t.whole(), t.filter(), t.layout(), t.columns(), t.detail().menu()));
-                lists.add(ActionMenus.forApi(ui[0].root(), e, g, null, null).menu());
+                lists.add(ActionMenus.forApi(ui[0], g, null, null).menu());
                 lists.add(new CrawlRoleButton(ui[0], true).menu().menu());
                 int i = 0;
                 for (javax.swing.JPopupMenu m : lists) {
@@ -680,33 +670,6 @@ public final class UiPreview {
                     paintMenus(row, out.resolve(String.format("menus_%02d.png", i++)).toFile());
                 }
             });
-            System.exit(0);
-        }
-        if ("wb".equals(only)) {
-            SwingUtilities.invokeAndWait(() -> {
-                JFrame f = new JFrame("wb");
-                f.getContentPane().add(ActionWorkbenchDialog.buildWorkbenchPanel(null, e, null, null, Integer.getInteger("wbTab", 1), null, null));
-                f.setSize(new Dimension(Integer.getInteger("wbW", 1120), 730));
-                f.setVisible(true);
-                fr[0].dispose();
-                fr[0] = f;
-                if (Boolean.getBoolean("wbSim")) {
-                    f.validate();
-                    java.util.ArrayDeque<Component> dq = new java.util.ArrayDeque<>(List.of(f.getContentPane()));
-                    while (!dq.isEmpty()) {
-                        Component cc = dq.poll();
-                        if (cc instanceof themythofcrawl.ui.kit.SegmentedToggle st && st.isShowing()) {
-                            st.setSelectedIndex(1, true);
-                            break;
-                        }
-                        if (cc instanceof java.awt.Container ct) {
-                            dq.addAll(List.of(ct.getComponents()));
-                        }
-                    }
-                }
-            });
-            Thread.sleep(900);
-            shot(fr[0], out.resolve("only_wb.png").toFile());
             System.exit(0);
         }
         if ("loggerexp".equals(only)) {
@@ -729,19 +692,6 @@ public final class UiPreview {
                     shotWindow(d, out.resolve("only_rename.png").toFile());
                 }
             }
-            System.exit(0);
-        }
-        if ("dp".equals(only)) {
-            SwingUtilities.invokeAndWait(() -> {
-                JFrame f = new JFrame("dp");
-                f.getContentPane().add(DataProtectionDialog.build(f, e, e.groups().get(e.groups().size() > 5 ? 5 : 0), null));
-                f.setSize(new Dimension(1000, 740));
-                f.setVisible(true);
-                fr[0].dispose();
-                fr[0] = f;
-            });
-            Thread.sleep(900);
-            shot(fr[0], out.resolve("only_dp.png").toFile());
             System.exit(0);
         }
         if (only != null && only.startsWith("prj")) {

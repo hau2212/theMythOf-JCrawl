@@ -264,7 +264,8 @@ public class V1621SendWithIdTest {
         shop.madeAnswer = "{\"ownerId\":5,\"code\":\"OK\",\"x\":\"%s\"}";
         ApiGroup maker = cap("POST", "/users", "{\"name\":\"x\"}", 201, "{\"ownerId\":5}");
         ApiGroup g = cap("PUT", "/users/6", "{\"id\":6}", 200, "{}");
-        e.sendWithProducer(g, maker.gid(), List.of(g.origResult()));
+        e.resends().choose(g, maker);
+        e.sendEachRoleOwnObject(g, List.of(g.origResult()));
         idle();
         assertEquals(List.of("crawl POST /users", "crawl PUT /users/6"), shop.got);
         assertEquals("/users/6", g.path());

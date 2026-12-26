@@ -444,7 +444,7 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
                 if (!themythofcrawl.core.ActionEngine.isActionMethod(g.method())) {
                     yield "";
                 }
-                String how = themythofcrawl.core.DataProtection.Resend.of(engine.effectiveActionMode(g)).label;
+                String how = themythofcrawl.core.Resend.of(engine.effectiveActionMode(g)).label;
                 String note = g.activeIdNote();
                 yield note == null || note.isBlank() ? how : how + ", " + note;
             }

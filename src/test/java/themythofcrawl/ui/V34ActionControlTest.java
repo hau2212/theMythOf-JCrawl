@@ -25,7 +25,6 @@ import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
-import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
@@ -216,8 +215,7 @@ final class V34ActionControlTest {
             // 5. Emergency Reset All clears policies into Undo Trash and restores clean NONE
             e.gate().api(g, ProxyEffect.INTERCEPT_WAIT);
             assertTrue(e.actionEngine().policyLedger().activeBlockingCount() > 0);
-            int cleared = e.resetAllActionControls();
-            assertTrue(cleared >= 1);
+            assertFalse(e.resends().reset().none());
             assertEquals(ActionMode.NONE, e.config().actionMode);
             assertEquals(0, e.actionEngine().policyLedger().size());
             assertFalse(e.gate().on());
@@ -276,11 +274,6 @@ final class V34ActionControlTest {
         ledger.upsert(pApiExact);
         ledger.upsert(pReplayOnly);
         assertEquals(6, ledger.size());
-        assertEquals(1, ledger.countByScope(true).get(ScopeType.API_EXACT));
-        String summary = ledger.activeSummaryText();
-        assertTrue(summary.contains("1 Toàn cục") && summary.contains("1 Method")
-                && summary.contains("1 Nhánh") && summary.contains("2 Path") && summary.contains("1 API"),
-                "Summary should break down active scopes: " + summary);
 
         // DETERMINISTIC EVALUATION (Priority / Specificity & ALLOW_EXPLICIT & Stage separation)
         var evExact = ledger.evaluateProxy("Orders > Sub", "app.example.com", "DELETE", "/api/orders/99/nuke", 7);
@@ -332,7 +325,7 @@ final class V34ActionControlTest {
         assertTrue(ledger.delete(dup.id(), "Test delete"));
         assertEquals(6, ledger.size());
         assertEquals(1, ledger.trash().size());
-        ActionPolicy restored = ledger.undoLastDelete();
+        ActionPolicy restored = ledger.restoreFromTrash(dup.id());
         assertNotNull(restored);
         assertEquals(dup.id(), restored.id());
         assertEquals(7, ledger.size());
@@ -355,7 +348,7 @@ final class V34ActionControlTest {
     }
 
     @Test
-    void pillar3ActionProtocolGateAuditorAndBatchSimulator() {
+    void pillar3ActionProtocolGateAuditor() {
         Engine e = newEngine(new StubBridge() {
             @Override
             public Bridge.Sent send(Service s, byte[] req) {
@@ -402,20 +395,10 @@ final class V34ActionControlTest {
 
             ActionGateAuditLog log = e.actionEngine().gateAuditLog();
             assertEquals(3, log.size(), "Audit log must capture blocked, explicit-allow, and pass-through Action traffic");
-            ActionGateAuditLog.Stats st = log.stats();
-            assertEquals(1, st.blocked());
-            assertEquals(1, st.passedExplicit());
-            assertEquals(1, st.passedDefault());
+            assertEquals(1, log.all().stream().filter(ActionGateAuditLog.Entry::isBlocked).count());
+            assertEquals(1, log.all().stream().filter(x -> x.effect() == ProxyEffect.ALLOW_EXPLICIT).count());
             assertEquals("FORWARDED", log.all().stream()
                     .filter(en -> en.seq() == outBlocked.auditSeq()).findFirst().orElseThrow().finalOutcome());
-
-            // 2. Zero-network Batch Pre-flight Simulator on all captured APIs
-            ActionPolicyLedger.SimulationReport sim = e.actionEngine().policyLedger().simulateBatch(e.groups(), ActionMode.NONE);
-            assertEquals(4, sim.totalApis());
-            assertEquals(3, sim.totalActions(), "Should count POST, DELETE, PUT as Action protocols");
-            assertEquals(2, sim.willWait(), "Orders POST + DELETE should be INTERCEPT_WAIT");
-            assertEquals(1, sim.willAllowExplicit(), "Users PUT should be ALLOW_EXPLICIT");
-            assertEquals(1, sim.willPassDefault(), "Users GET should pass default");
         } finally {
             e.close();
         }
@@ -563,23 +546,17 @@ final class V34ActionControlTest {
 
                 ApiGroup g = e.groups().get(0);
                 // V_16.15 menu budget: two short groups in one list, nothing opens a second level
-                java.awt.Component[] lines = ActionMenus.forApi(ui.root(), e, g, null, () -> { }).menu().getComponents();
+                java.awt.Component[] lines = ActionMenus.forApi(ui, g, null, () -> { }).menu().getComponents();
                 long items = java.util.Arrays.stream(lines).filter(c -> c instanceof javax.swing.JMenuItem).count();
-                assertTrue(items <= 11, "ActionMenus.forApi must stay <= 11 lines, got " + items);
+                assertTrue(items <= 12, "ActionMenus.forApi must stay <= 12 lines, got " + items);
                 assertTrue(java.util.Arrays.stream(lines).noneMatch(c -> c instanceof JMenu), "one level");
 
-                // Workbench Tab 1 (Strategy with NONE & toggle-off), Tab 2 (Ledger CRUD), Tab 6 (Protocol Audit)
-                JPanel wbStrategy = ActionWorkbenchDialog.buildWorkbenchPanel(
-                        ui.root(), e, g, null, g.branch(), ActionWorkbenchDialog.TAB_STRATEGY, () -> { }, () -> { });
-                assertNoRawHtmlAnywhere(wbStrategy, "ActionWorkbench Tab 1 Strategy");
-
-                JPanel wbLedger = ActionWorkbenchDialog.buildWorkbenchPanel(
-                        ui.root(), e, g, null, g.branch(), ActionWorkbenchDialog.TAB_LEDGER, () -> { }, () -> { });
-                assertNoRawHtmlAnywhere(wbLedger, "ActionWorkbench Tab 2 Ledger CRUD");
-
-                JPanel wbAudit = ActionWorkbenchDialog.buildWorkbenchPanel(
-                        ui.root(), e, g, null, g.branch(), ActionWorkbenchDialog.TAB_PROTOCOL_AUDIT, () -> { }, () -> { });
-                assertNoRawHtmlAnywhere(wbAudit, "ActionWorkbench Tab 6 Protocol Audit");
+                ui.settings.go(Setting.Part.GATE);
+                assertNoRawHtmlAnywhere(ui.settings.panel, "Cài đặt, Chặn");
+                ResendForm resend = new ResendForm(ui, g, List.of(), null);
+                assertNoRawHtmlAnywhere(resend.panel, "Cách gửi lại");
+                GateRuleForm rule = GateRuleForm.ofApi(ui, g, null);
+                assertNoRawHtmlAnywhere(rule.panel, "Luật chặn");
 
                 // Quick Request Composer
                 RoleResult firstRole = g.results().isEmpty() ? null : g.results().get(0);
@@ -587,9 +564,8 @@ final class V34ActionControlTest {
                 assertNoRawHtmlAnywhere(composer.panel, "Soạn request");
 
                 if (saveShots) {
-                    savePng(outDir.resolve("01_wb_strategy_light.png"), renderOffscreen(wbStrategy, 1140, 720));
-                    savePng(outDir.resolve("02_wb_ledger_light.png"), renderOffscreen(wbLedger, 1180, 740));
-                    savePng(outDir.resolve("03_wb_audit_light.png"), renderOffscreen(wbAudit, 1140, 720));
+                    savePng(outDir.resolve("01_resend_light.png"), renderOffscreen(resend.panel, 760, 720));
+                    savePng(outDir.resolve("02_rule_light.png"), renderOffscreen(rule.panel, 760, 600));
                     savePng(outDir.resolve("04_composer_light.png"), renderOffscreen(composer.panel, 1120, 700));
                     savePng(outDir.resolve("05_main_header_light.png"), renderOffscreen(ui.headerPanel(), 1120, 56));
                 }
@@ -603,16 +579,7 @@ final class V34ActionControlTest {
                 try {
                     uiDark.tick(true);
                     ApiGroup g = e.groups().get(0);
-                    JPanel wbStrategyD = ActionWorkbenchDialog.buildWorkbenchPanel(
-                            uiDark.root(), e, g, null, g.branch(), ActionWorkbenchDialog.TAB_STRATEGY, () -> { }, () -> { });
-                    JPanel wbLedgerD = ActionWorkbenchDialog.buildWorkbenchPanel(
-                            uiDark.root(), e, g, null, g.branch(), ActionWorkbenchDialog.TAB_LEDGER, () -> { }, () -> { });
-                    JPanel wbAuditD = ActionWorkbenchDialog.buildWorkbenchPanel(
-                            uiDark.root(), e, g, null, g.branch(), ActionWorkbenchDialog.TAB_PROTOCOL_AUDIT, () -> { }, () -> { });
                     ComposerForm composerD = new ComposerForm(uiDark, g, null);
-                    savePng(outDir.resolve("06_wb_strategy_dark.png"), renderOffscreen(wbStrategyD, 1140, 720));
-                    savePng(outDir.resolve("07_wb_ledger_dark.png"), renderOffscreen(wbLedgerD, 1180, 740));
-                    savePng(outDir.resolve("08_wb_audit_dark.png"), renderOffscreen(wbAuditD, 1140, 720));
                     savePng(outDir.resolve("09_composer_dark.png"), renderOffscreen(composerD.panel, 1120, 700));
                 } finally {
                     uiDark.dispose();

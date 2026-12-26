@@ -168,19 +168,27 @@ final class GateList extends ListLine {
 
     /** Stands where the old one stood, under its own number when it is about something else now. */
     void edited(String was, ActionPolicy p) {
-        change("sửa " + some(List.of(p)), r -> {
-            List<ActionPolicy> l = new ArrayList<>(r.all());
-            int at = l.stream().map(ActionPolicy::id).toList().indexOf(was);
-            if (at < 0) {
-                r.place(p);                                                     // deleted meanwhile
-                return;
-            }
-            p.setTimestamps(p.createdAt(), System.currentTimeMillis());
-            l.set(at, p.hits(l.get(at)));
-            l.removeIf(x -> x != p && x.id().equals(p.id()));
-            r.put(l);
-        });
+        change("sửa " + some(List.of(p)), r -> put(r, was, p));
         pick(p.id());
+    }
+
+    private static void put(ActionPolicyLedger r, String was, ActionPolicy p) {
+        List<ActionPolicy> l = new ArrayList<>(r.all());
+        int at = l.stream().map(ActionPolicy::id).toList().indexOf(was);
+        if (at < 0) {
+            r.place(p);                                                         // deleted meanwhile, or new
+            return;
+        }
+        p.setTimestamps(p.createdAt(), System.currentTimeMillis());
+        l.set(at, p.hits(l.get(at)));
+        l.removeIf(x -> x != p && x.id().equals(p.id()));
+        r.put(l);
+    }
+
+    /** What the form gives when it was not opened from this list. {@code was} null = a new rule. */
+    static void keep(MainPanel ui, ActionPolicy was, ActionPolicy p, Runnable after) {
+        String what = (was == null ? "thêm " : "sửa ") + some(List.of(p));
+        ActionMenus.did(ui, "Đã " + what, ui.engine.gate().change(r -> put(r, was == null ? "" : was.id(), p), what), after);
     }
 
     /** One line up or down with what is picked, {@code by} below or above every line: to the end. */

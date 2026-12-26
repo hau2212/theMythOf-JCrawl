@@ -24,7 +24,6 @@ import themythofcrawl.collab.TeamSyncService;
 import themythofcrawl.collab.TeamWorkbook;
 import themythofcrawl.core.AccessMatrix;
 import themythofcrawl.core.Config;
-import themythofcrawl.core.DataProtection;
 import themythofcrawl.core.ExpectedAccess;
 import themythofcrawl.export.HarExport;
 import themythofcrawl.model.ActionPolicy;
@@ -254,9 +253,8 @@ public class V70MultiRoleTeamTest {
             assertTrue(e.gate().explain("DELETE", "shop.test", "/api/orders/3", null).startsWith("Sẽ hỏi trước khi gửi"), e.gate().explain("DELETE", "shop.test", "/api/orders/3", null));
             assertTrue(e.gate().explain("GET", "shop.test", "/api/x", null).startsWith("Sẽ đi thẳng tới site"));
 
-            assertTrue(DataProtection.sentence(DataProtection.rule(DataProtection.Scope.BRANCH, "Toppage > Orders",
-                    List.of("DELETE"), DataProtection.Choice.ASK, null)).contains("trong nhánh Toppage > Orders"));
-            assertNotNull(DataProtectionDialog.build(null, e, null, null));
+            e.gate().branch("Toppage > Orders", ActionPolicy.ProxyEffect.INTERCEPT_WAIT);
+            assertTrue(e.gate().ofBranch("Toppage > Orders").targetSummary().contains("Toppage > Orders"), e.gate().ofBranch("Toppage > Orders").targetSummary());
         } finally {
             e.close();
         }

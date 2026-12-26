@@ -105,14 +105,6 @@ public class Pill extends JComponent {
         return this;
     }
 
-    public Pill setIcon(Function<Theme, Icon> supplier) {
-        this.iconSupplier = supplier;
-        syncToken();
-        revalidate();
-        repaint();
-        return this;
-    }
-
     public Pill setPadding(int top, int left, int bottom, int right) {
         this.padding = new Insets(top, left, bottom, right);
         cachedPref = null;

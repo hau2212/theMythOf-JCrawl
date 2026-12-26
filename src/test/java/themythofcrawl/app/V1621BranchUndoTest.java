@@ -132,7 +132,9 @@ class V1621BranchUndoTest {
         e.setBranchColor(PAY, "teal");
         e.applyRoleScope(List.of("Khach"), false, themythofcrawl.model.RoleScopes.Scope.BRANCH, List.of(CART), true);
         e.expectedAccess().put(new ExpectedAccess.Rule(PAY, Set.of("Admin"), "chỉ admin"));
-        e.actionPolicyLedger().upsert(ActionPolicy.quickBranchWait(CART, null, "test"));
+        e.gate().branch(CART, ActionPolicy.ProxyEffect.INTERCEPT_WAIT);
+        ActionPolicy named = e.gate().ofBranch(CART).on(List.of(CART), "Chặn chờ duyệt nhánh " + CART);
+        e.actionPolicyLedger().upsert(named);
         e.createCluster(CART, "Nhóm giỏ", "accent", e.groupsUnder(CART).stream().filter(g -> g.branch().equals(CART)).toList());
         e.hide(List.of(api(e, CART, "/api/cart/old")), "x");
     }
@@ -453,7 +455,7 @@ class V1621BranchUndoTest {
                 case 2 -> e.applyRoleScope(List.of("Khach"), r.nextBoolean(), themythofcrawl.model.RoleScopes.Scope.BRANCH, List.of(at), false);
                 case 3 -> e.expectedAccess().put(new ExpectedAccess.Rule(at, Set.of("Admin"), ""));
                 case 4 -> e.hide(e.groupsUnder(at).stream().limit(2).toList(), "");
-                case 5 -> e.actionPolicyLedger().upsert(ActionPolicy.quickBranchWait(at, null, "test"));
+                case 5 -> e.gate().branch(at, ActionPolicy.ProxyEffect.INTERCEPT_WAIT);
                 case 6 -> e.moveToPath(e.groupsUnder(at).stream().limit(2).toList(), any(e, r), "");
                 default -> e.setDestination(at);
             }

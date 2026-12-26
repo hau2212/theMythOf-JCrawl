@@ -177,16 +177,13 @@ final class TreeTab {
 
         JButton[] qaRef = new JButton[1];
         quickActionBtn = Ui.secondaryBtn("Chặn & gửi lại", t -> Icons.withChevron(Icons.strategyShield(t.accent.text(), 12), t.fg));
-        quickActionBtn.setToolTipText("Chờ duyệt, Giữ lại, Cho đi thẳng cho API này, hoặc mở Chặn & gửi lại");
+        quickActionBtn.setToolTipText("API này: chờ duyệt, giữ lại hay cho đi thẳng, và gửi lại với ID khác");
         quickActionBtn.addActionListener(Ui.safe(e -> {
             if (shownGroup != null) {
-                ActionMenus.forApi(panel, engine, shownGroup, shown != null ? List.of(shown) : List.of(), () -> {
-                    ui.syncHeader();
-                    onSelected();
-                }).below(qaRef[0]);
+                ActionMenus.forApi(ui, shownGroup, shown != null ? List.of(shown) : List.of(), this::onSelected).below(qaRef[0]);
             } else {
                 ClusterMenu m = ClusterMenu.popup();
-                ActionMenus.general(m, panel, engine, null, ui::syncHeader);
+                ActionMenus.general(m, ui, qaRef[0], null);
                 m.below(qaRef[0]);
             }
         }));
@@ -561,7 +558,7 @@ final class TreeTab {
         }).setToolTipText("Mỗi nhánh có thêm 1 dòng mờ: API trong danh sách chuẩn mà tài khoản đang mở chưa gọi");
         all.cluster(Theme.Cluster.MINOR);
         all.item("Hướng dẫn chặn và gửi lại...", Icons::info,
-                () -> ActionWorkbenchDialog.show(panel, engine, shownGroup, null, ActionWorkbenchDialog.TAB_GUIDE, ui::syncHeader));
+                () -> Ui.popover(more, "Chặn và gửi lại", Help.GATE));
         all.item("Hướng dẫn chọn nhiều...", Icons::info, () -> Ui.popover(more, "Chọn nhiều", Help.SELECT));
         return m.menu();
     }

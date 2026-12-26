@@ -131,9 +131,9 @@ public final class ClickAudit {
             });
         }
 
-        dialog("Cổng chặn Proxy", () -> new ProxyGateDialog.Gate(e, g, null).panel);
-        dialog("Bảo vệ dữ liệu", () -> DataProtectionDialog.build(null, e, g, null));
-        dialog("Action Workbench", () -> ActionWorkbenchDialog.buildWorkbenchPanel(null, e, g, null, 0, null, null));
+        dialog("Luật chặn", () -> GateRuleForm.ofApi(ui[0], g, null).panel);
+        dialog("Cách gửi lại", () -> new ResendForm(ui[0], g, List.of(), null).panel);
+        dialog("Kho ID", () -> new IdsForm(ui[0], null).panel);
         dialog("Nhóm", () -> new OldTeamForm(ui[0], V1621OldTeamTest.quiet()).panel);
         dialog("Hàng chờ chặn", () -> new QueuePane(ui[0], null).panel);
         dialog("Composer", () -> new ComposerForm(ui[0], g, null).panel);
@@ -145,11 +145,11 @@ public final class ClickAudit {
         dialog("Nhãn của API", () -> new TagForm(ui[0], x -> { }, x -> { }).panel);
         dialog("Cách ghép path", () -> new PathRuleForm(ui[0], null, x -> { }, () -> { }).panel);
 
-        menu("Menu API (chuột phải)", () -> ActionMenus.forApi(ui[0].root(), e, g, null, null).menu());
-        menu("Menu Bảo vệ dữ liệu", () -> {
-            JPopupMenu m = new JPopupMenu();
-            ActionMenus.populateToolbarDropdown(m, ui[0].root(), e, () -> g, null);
-            return m;
+        menu("Menu API (chuột phải)", () -> ActionMenus.forApi(ui[0], g, null, null).menu());
+        menu("Menu Chặn và gửi lại", () -> {
+            ClusterMenu m = ClusterMenu.popup();
+            ActionMenus.general(m, ui[0], ui[0].root(), null);
+            return m.menu();
         });
         menu("Menu Bố cục", () -> ui[0].api.layoutMenu());
 

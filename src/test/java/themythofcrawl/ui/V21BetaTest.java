@@ -17,7 +17,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
 import javax.swing.Icon;
 import javax.swing.JButton;
-import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
@@ -32,8 +31,7 @@ import themythofcrawl.app.Engine;
 import themythofcrawl.app.MemoryStorage;
 import themythofcrawl.app.Prefs;
 import themythofcrawl.core.ActionEngine;
-import themythofcrawl.core.ActionEngine.SuggestedPath;
-import themythofcrawl.core.ActionEngine.SwapPreview;
+import themythofcrawl.core.ValueAt;
 import themythofcrawl.core.Config;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.NodeTypeCatalog;
@@ -251,28 +249,22 @@ final class V21BetaTest {
     }
 
     @Test
-    void pillar5ActionEngineUpgradesAndWorkbenchDialog(@TempDir Path dir) throws Exception {
+    void pillar5ActionEngineUpgradesAndTheMenuOfAnApi(@TempDir Path dir) throws Exception {
         ActionEngine ae = new ActionEngine();
         byte[] prodResp = ("HTTP/1.1 201 Created\r\nLocation: /api/v1/orders/905\r\nContent-Type: application/json\r\n\r\n"
                 + "{\"status\":\"ok\",\"data\":{\"order_id\":905,\"items\":[{\"id\":\"sku_77\"}]}}").getBytes(StandardCharsets.UTF_8);
 
-        List<SuggestedPath> suggestions = ActionEngine.suggestJsonPaths(prodResp);
-        assertFalse(suggestions.isEmpty(), "Should auto-suggest JSONPath & Location header");
-        assertTrue(suggestions.stream().anyMatch(s -> s.expr().equals("header:Location") && s.sampleValue().equals("905")));
-        assertTrue(suggestions.stream().anyMatch(s -> s.expr().equals("$.data.order_id") && s.sampleValue().equals("905")));
+        List<ValueAt.Offer> offers = ValueAt.offers(prodResp);
+        assertTrue(offers.stream().anyMatch(s -> s.expr().equals("header:Location") && s.value().equals("905")), offers.toString());
+        assertTrue(offers.stream().anyMatch(s -> s.expr().equals("$.data.order_id") && s.value().equals("905")), offers.toString());
 
-        assertEquals("905", ActionEngine.extractByExpr(prodResp, "$.data.order_id"));
-        assertEquals("sku_77", ActionEngine.extractByExpr(prodResp, "$.data.items[0].id"));
-        assertEquals("905", ActionEngine.extractByExpr(prodResp, "header:Location"));
-        assertEquals("905", ActionEngine.extractByExpr(prodResp, "regex:\"order_id\":(\\d+)"));
+        assertEquals("905", ValueAt.id(prodResp, "$.data.order_id"));
+        assertEquals("sku_77", ValueAt.id(prodResp, "$.data.items[0].id"));
+        assertEquals("905", ValueAt.id(prodResp, "header:Location"));
+        assertEquals("905", ValueAt.id(prodResp, "regex:\"order_id\":(\\d+)"));
 
         byte[] delReq = ("DELETE /api/v1/orders/78?order_id=78 HTTP/1.1\r\nHost: api.example.test\r\nX-Order-Id: 78\r\n\r\n"
                 + "{\"order_id\":78}").getBytes(StandardCharsets.UTF_8);
-        SwapPreview pv = ActionEngine.previewSwap(delReq, "78", "905", true, true, true, true);
-        assertEquals(4, pv.replacements());
-        assertTrue(pv.afterRequestLine().contains("/api/v1/orders/905?order_id=905"));
-        assertTrue(pv.afterBodySnippet().contains("905"));
-        assertTrue(pv.locations().containsAll(List.of("URL Path", "Query", "Body", "Header")));
 
         // Pool bulk, consume/restore, CSV export/import
         assertEquals(3, ae.addBulkLiveIds("orders", "101, 102 103"));
@@ -289,7 +281,7 @@ final class V21BetaTest {
         assertFalse(ae2.isConsumed("101"));
         assertTrue(ae2.removeLiveId("orders", "103"));
 
-        // Workbench UI + streamlined ActionMenus
+        // The menu of an API and the form behind it
         Engine engine = newEngine(Prefs.memory());
         try {
             byte[] postReq = "POST /api/v1/orders HTTP/1.1\r\nHost: api.example.test\r\n\r\n{\"sku\":\"A1\"}".getBytes(StandardCharsets.UTF_8);
@@ -302,16 +294,19 @@ final class V21BetaTest {
 
             edt(() -> {
                 applyLaf(false);
-                List<String> lines = java.util.Arrays.stream(ActionMenus.forApi(null, engine, delGroup, null, null).menu().getComponents())
+                Prefs prefs = Prefs.memory();
+                prefs.set(Workspaces.PREF_ROOT, dir.toString());
+                MainPanel mp = new MainPanel(engine, new Workspaces(prefs, null, null), new UiSmokeTest.HeadlessHost(), "v21-menu");
+                List<String> lines = java.util.Arrays.stream(ActionMenus.forApi(mp, delGroup, null, null).menu().getComponents())
                         .filter(c -> c instanceof javax.swing.JMenuItem).map(c -> ((javax.swing.JMenuItem) c).getText()).toList();
-                assertTrue(lines.size() <= 11, "Streamlined ActionMenus must be concise, got " + lines);
-                assertTrue(lines.stream().anyMatch(x -> x.startsWith("Chặn và gửi lại")), lines.toString());
+                assertTrue(lines.size() <= 12, "Streamlined ActionMenus must be concise, got " + lines);
+                assertTrue(lines.stream().anyMatch(x -> x.startsWith("Cách gửi lại")), lines.toString());
 
                 for (boolean dark : new boolean[] {false, true}) {
                     applyLaf(dark);
-                    JPanel wb = ActionWorkbenchDialog.buildWorkbenchPanel(null, engine, delGroup, null, 0, null, null);
-                    assertNotNull(renderOffscreen(wb, 960, 620));
+                    assertNotNull(renderOffscreen(new ResendForm(mp, delGroup, List.of(), null).panel, 760, 620));
                 }
+                mp.dispose();
             });
         } finally {
             engine.close();
@@ -375,18 +370,14 @@ final class V21BetaTest {
                     picker.code.setText("#0EA5E9");
                     savePng(renderOffscreen(picker, 560, 420), outDir.resolve("06_icon_picker_light.png"));
 
-                    // 7. Action Workbench Light (Strategy + Chain)
-                    JPanel wb0 = ActionWorkbenchDialog.buildWorkbenchPanel(null, engine, del, null, 0, null, null);
-                    savePng(renderOffscreen(wb0, 960, 620), outDir.resolve("07_action_workbench_strategy_light.png"));
-                    JPanel wb2 = ActionWorkbenchDialog.buildWorkbenchPanel(null, engine, del, null, 2, null, null);
-                    savePng(renderOffscreen(wb2, 960, 620), outDir.resolve("08_action_workbench_chain_light.png"));
+                    // 7. Cách gửi lại, light
+                    savePng(renderOffscreen(new ResendForm(mp, del, List.of(), null).panel, 760, 620), outDir.resolve("07_resend_light.png"));
 
                     // 8. Dark theme verification (Main + Action Workbench + RichHoverCard)
                     applyLaf(true);
                     mp.selectTab(mp.api.panel);
                     savePng(renderOffscreen(mp.root(), 1240, 720), outDir.resolve("09_main_dark.png"));
-                    JPanel wbDark = ActionWorkbenchDialog.buildWorkbenchPanel(null, engine, del, null, 0, null, null);
-                    savePng(renderOffscreen(wbDark, 960, 620), outDir.resolve("10_action_workbench_dark.png"));
+                    savePng(renderOffscreen(new ResendForm(mp, del, List.of(), null).panel, 760, 620), outDir.resolve("10_resend_dark.png"));
 
                     Component hover = RichHoverCard.previewComponent(new RichHoverCard.Spec(
                             "Action Workbench (Bảo vệ Action API)",

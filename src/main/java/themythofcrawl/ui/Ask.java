@@ -308,10 +308,6 @@ public final class Ask {
         ask(parent, message, title, messageType, options(JOptionPane.DEFAULT_OPTION), 0);
     }
 
-    public static void showMessageDialog(Component parent, Object message) {
-        showMessageDialog(parent, message, Text.EXT_NAME, JOptionPane.INFORMATION_MESSAGE);
-    }
-
     /** The choices have names of their own already; {@code first} is the main one. */
     public static int showOptionDialog(Component parent, Object message, String title, int optionType, int messageType, Icon icon,
                                 Object[] options, Object first) {

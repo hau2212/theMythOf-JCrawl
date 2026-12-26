@@ -17,15 +17,12 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -51,7 +48,6 @@ import themythofcrawl.model.Role;
 import themythofcrawl.model.RuleMode;
 import themythofcrawl.model.Service;
 import themythofcrawl.store.Workspaces;
-import themythofcrawl.ui.kit.MethodChipBar;
 import themythofcrawl.ui.kit.ModernToggleSwitch;
 import themythofcrawl.ui.theme.FontManager;
 import themythofcrawl.ui.theme.Theme;
@@ -256,7 +252,7 @@ final class V35TreeFirstUxTest {
 
                     // Select HELD_PENDING node in TreeTab and confirm live inline display + resolution
                     ui.treeTab.tree.tree.setSelectionPath(new javax.swing.tree.TreePath(heldNode.getPath()));
-                    assertEquals(1, e.proxyQueue().pendingForBranch("Orders > Checkout").size());
+                    assertEquals(1, e.proxyQueue().pending().stream().filter(p -> p.branchName().equals("Orders > Checkout")).count());
 
                     // Resolve from inline action -> Forward with edited payload
                     byte[] edited = rawReq("DELETE", "/api/orders/99", "{\"reason\":\"edited-inline\"}");
@@ -306,40 +302,22 @@ final class V35TreeFirstUxTest {
                         assertTrue(List.of("Bật", "Tắt").contains(ui.roles.roleTable().getValueAt(r, 1)));
                     }
 
-                    // 3. ActionWorkbenchDialog: 5 streamlined tabs + legacy TAB_CHAIN/TAB_POOL/TAB_LOCK200 routing
-                    JPanel wbPanel = ActionWorkbenchDialog.buildWorkbenchPanel(
-                            ui.root(), e, g, null, ActionWorkbenchDialog.TAB_LEDGER, () -> { }, () -> { });
-                    assertNoHtmlStrings(wbPanel);
-                    List<JTabbedPane> tabPanes = findAll(wbPanel, JTabbedPane.class);
-                    assertFalse(tabPanes.isEmpty());
-                    JTabbedPane mainTabs = tabPanes.get(0);
-                    assertEquals(6, mainTabs.getTabCount(), "Chặn & gửi lại: Tổng quan + 5 tabs");
-                    assertEquals(ActionWorkbenchDialog.TAB_LEDGER, mainTabs.getSelectedIndex());
+                    // 3. Cài đặt, Chặn
+                    ui.settings.go(Setting.Part.GATE);
+                    assertNoHtmlStrings(ui.settings.panel);
 
-                    // Legacy TAB_CHAIN must route into Tab 4 (TAB_ADVANCED)
-                    JPanel wbChain = ActionWorkbenchDialog.buildWorkbenchPanel(
-                            ui.root(), e, g, null, ActionWorkbenchDialog.TAB_CHAIN, () -> { }, () -> { });
-                    JTabbedPane chainMainTabs = findAll(wbChain, JTabbedPane.class).get(0);
-                    assertEquals(ActionWorkbenchDialog.TAB_ADVANCED, chainMainTabs.getSelectedIndex());
-
-                    // 4. ActionLedgerTabBuilder CRUD Save button works even with blank name (auto-naming!)
+                    // 4. A rule for a branch is saved without a name, it is called by what it says
                     int beforeCount = e.actionEngine().policyLedger().all().size();
-                    JButton saveBtn = findButtonContaining(wbPanel, "Lưu chính sách mới");
-                    assertNotNull(saveBtn, "CRUD Form must display unmistakable solid primary Save CTA");
-                    assertFalse(findAll(wbPanel, MethodChipBar.class).isEmpty(), "CRUD Form must include MethodChipBar");
-                    saveBtn.doClick();
-                    assertEquals(beforeCount + 1, e.actionEngine().policyLedger().all().size(),
-                            "Clicking Save with blank name must auto-name and persist new policy");
+                    GateRuleForm rule = GateRuleForm.ofBranch(ui, "Orders > Manage", null);
+                    assertNoHtmlStrings(rule.panel);
+                    rule.ok.doClick();
                     List<ActionPolicy> allPols = e.actionEngine().policyLedger().all();
-                    ActionPolicy saved = allPols.get(allPols.size() - 1);
-                    assertFalse(saved.name().isBlank(), "Auto-generated policy name must not be blank");
+                    assertEquals(beforeCount + 1, allPols.size());
+                    assertTrue(allPols.stream().noneMatch(x -> x.name().isBlank()), "every rule has a name");
+                    assertTrue(e.gate().on(), "a rule that waits switches the gate on");
 
-                    // 5. Tab 5 Integrated Guide & 1-click Playbooks
-                    mainTabs.setSelectedIndex(ActionWorkbenchDialog.TAB_GUIDE);
-                    JButton playbook1Btn = findButtonContaining(wbPanel, "Áp dụng mẫu A ngay");
-                    assertNotNull(playbook1Btn, "Guide tab must provide 1-click Playbook apply buttons");
-                    playbook1Btn.doClick();
-                    assertTrue(e.gate().on(), "1-click Playbook must activate Action policy immediately");
+                    // 5. Cách gửi lại của một API
+                    assertNoHtmlStrings(new ResendForm(ui, g, List.of(), null).panel);
                 } finally {
                     ui.dispose();
                 }
@@ -374,8 +352,7 @@ final class V35TreeFirstUxTest {
             e.process(UiSmokeTest.msg("DELETE", "/api/v1/orders/101"), "Proxy", true, e.activeBranch().id());
             ApiGroup g = e.groups().get(1);
             e.gate().turn(true);
-            e.actionEngine().policyLedger().upsert(ActionPolicy.quickBranchWait(
-                    "Orders > Checkout", Set.of("POST", "PUT", "PATCH", "DELETE"), "V3.5 Demo"));
+            e.gate().branch("Orders > Checkout", ActionPolicy.ProxyEffect.INTERCEPT_WAIT);
 
             // Enqueue 2 live pending requests on daemon threads so Tree & Proxy Queue show real held entries
             Thread w1 = new Thread(() -> e.proxyQueue().enqueueAndAwait(
@@ -423,15 +400,9 @@ final class V35TreeFirstUxTest {
                         // 3. Detailed Proxy Queue Dialog
                         renderPng(new QueuePane(ui, on -> { }).panel, 1160, 720, outDir.resolve("proxy_queue_" + suffix + ".png").toFile());
 
-                        // 4. Action Workbench Tab 2: Progressive CRUD Form
-                        JPanel wbCrud = ActionWorkbenchDialog.buildWorkbenchPanel(
-                                ui.root(), e, g, null, ActionWorkbenchDialog.TAB_LEDGER, () -> { }, () -> { });
-                        renderPng(wbCrud, 1180, 760, outDir.resolve("workbench_crud_" + suffix + ".png").toFile());
-
-                        // 5. Action Workbench Tab 5: Integrated Guide & 5 Playbooks
-                        JPanel wbGuide = ActionWorkbenchDialog.buildWorkbenchPanel(
-                                ui.root(), e, g, null, ActionWorkbenchDialog.TAB_GUIDE, () -> { }, () -> { });
-                        renderPng(wbGuide, 1180, 760, outDir.resolve("workbench_guide_" + suffix + ".png").toFile());
+                        // 4. The rule of an API and how it is sent again
+                        renderPng(GateRuleForm.ofApi(ui, g, null).panel, 760, 520, outDir.resolve("rule_" + suffix + ".png").toFile());
+                        renderPng(new ResendForm(ui, g, List.of(), null).panel, 760, 720, outDir.resolve("resend_" + suffix + ".png").toFile());
                     } finally {
                         ui.dispose();
                     }

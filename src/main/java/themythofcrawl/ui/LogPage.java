@@ -531,9 +531,9 @@ final class LogPage {
             m.item("Mở API", Icons::api, "Enter", this::openPicked);
             m.item("Chỉ xem dòng của API này", Icons::search, () -> only(g));
             m.cluster(Theme.Cluster.SEND);
-            ActionMenus.ids(m.sub("Gửi lại với ID khác", Icons::strategySwap), panel, engine, g, null, this::fill);
+            ActionMenus.ids(m.sub("Đổi ID, cách gửi lại", Icons::strategySwap), ui, g, null, this::fill);
             m.also(Theme.Cluster.ROLE);
-            ActionMenus.gate(m.sub("Chặn API này", Icons::strategyShield), panel, engine, g, null, this::fill);
+            ActionMenus.gate(m.sub("Chặn API này", Icons::strategyShield), ui, g, this::fill);
         }
         m.cluster(Theme.Cluster.MINOR);
         m.item(l.size() == 1 ? "Chép dòng này" : "Chép " + l.size() + " dòng", Icons::document, "Ctrl+C", this::copyPicked);

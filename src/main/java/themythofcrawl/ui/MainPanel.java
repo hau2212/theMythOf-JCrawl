@@ -103,20 +103,6 @@ public final class MainPanel {
         }
     }
 
-    static void openInterceptQueue(Engine engine) {
-        if (engine == null) {
-            return;
-        }
-        MainPanel mp;
-        synchronized (BY_ENGINE) {
-            var ref = BY_ENGINE.get(engine);
-            mp = ref != null ? ref.get() : null;
-        }
-        if (mp != null) {
-            mp.queue.show();
-        }
-    }
-
     /** V_16.22: the requests that wait at the Proxy. */
     final QueueWindow queue;
     private Runnable proxyQueueListener;

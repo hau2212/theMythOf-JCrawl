@@ -5,11 +5,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Deque;
-import java.util.EnumMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -18,7 +15,6 @@ import themythofcrawl.model.ActionPolicy.PathMatchType;
 import themythofcrawl.model.ActionPolicy.ProxyEffect;
 import themythofcrawl.model.ActionPolicy.ScopeType;
 import themythofcrawl.model.ActionPolicy.Stage;
-import themythofcrawl.model.ApiGroup;
 
 /**
  * Unified Action Policy Ledger (V_3.4_beta) — Single Source of Truth with Full + Extended CRUD.
@@ -87,28 +83,6 @@ public final class ActionPolicyLedger {
         }
     }
 
-    public record SimulationRow(
-            int gid,
-            String method,
-            String path,
-            String host,
-            String branch,
-            boolean actionProtocol,
-            EvaluationResult proxyEval,
-            EvaluationResult replayEval) {
-    }
-
-    public record SimulationReport(
-            List<SimulationRow> rows,
-            int totalApis,
-            int totalActions,
-            int willWait,
-            int willHoldSpoof,
-            int willDrop,
-            int willAllowExplicit,
-            int willPassDefault) {
-    }
-
     /** The main Proxy gate ({@link ProxyGate#ID}) is asked last, but for what was left over from the versions before V_16.22 ({@link OldRules}). */
     private static final Comparator<ActionPolicy> ORDER = Comparator
             .comparingInt(ActionPolicyLedger::turn)
@@ -153,54 +127,6 @@ public final class ActionPolicyLedger {
         return null;
     }
 
-    public synchronized List<ActionPolicy> filter(
-            ScopeType scope,
-            Boolean enabledOnly,
-            Stage stage,
-            ProxyEffect effect,
-            String query) {
-        String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        List<ActionPolicy> out = new ArrayList<>();
-        for (ActionPolicy p : policies) {
-            if (scope != null && p.scopeType() != scope) {
-                continue;
-            }
-            if (enabledOnly != null && p.enabled() != enabledOnly) {
-                continue;
-            }
-            if (stage != null && p.stage() != stage) {
-                continue;
-            }
-            if (effect != null && p.proxyEffect() != effect) {
-                continue;
-            }
-            if (!q.isEmpty()) {
-                String hay = (p.id() + " " + p.name() + " " + p.description() + " "
-                        + p.scopeType().label + " " + p.targetSummary() + " "
-                        + p.methodsLabel() + " " + p.behaviorSummary() + " "
-                        + p.createdFrom()).toLowerCase(Locale.ROOT);
-                if (!hay.contains(q)) {
-                    continue;
-                }
-            }
-            out.add(p.copy());
-        }
-        return out;
-    }
-
-    public synchronized Map<ScopeType, Integer> countByScope(boolean enabledOnly) {
-        Map<ScopeType, Integer> counts = new EnumMap<>(ScopeType.class);
-        for (ScopeType s : ScopeType.values()) {
-            counts.put(s, 0);
-        }
-        for (ActionPolicy p : policies) {
-            if (!enabledOnly || p.enabled()) {
-                counts.merge(p.scopeType(), 1, Integer::sum);
-            }
-        }
-        return counts;
-    }
-
     public synchronized int activeCount() {
         int n = 0;
         for (ActionPolicy p : policies) {
@@ -217,18 +143,6 @@ public final class ActionPolicyLedger {
             }
         }
         return n;
-    }
-
-    /** Human-readable breakdown of currently enabled policies by scope. */
-    public synchronized String activeSummaryText() {
-        Map<ScopeType, Integer> c = countByScope(true);
-        List<String> parts = new ArrayList<>();
-        if (c.get(ScopeType.GLOBAL) > 0) parts.add(c.get(ScopeType.GLOBAL) + " Toàn cục");
-        if (c.get(ScopeType.METHOD_MATRIX) > 0) parts.add(c.get(ScopeType.METHOD_MATRIX) + " Method");
-        if (c.get(ScopeType.BRANCH) > 0) parts.add(c.get(ScopeType.BRANCH) + " Nhánh");
-        if (c.get(ScopeType.PATH_PATTERN) > 0) parts.add(c.get(ScopeType.PATH_PATTERN) + " Path");
-        if (c.get(ScopeType.API_EXACT) > 0) parts.add(c.get(ScopeType.API_EXACT) + " API");
-        return parts.isEmpty() ? "0 luật bật" : String.join(" · ", parts);
     }
 
     public synchronized String exportJson(Collection<String> onlyIds) {
@@ -490,49 +404,6 @@ public final class ActionPolicyLedger {
         fireChanged();
     }
 
-    public int bulkSetProxyEffect(Collection<String> ids, ProxyEffect effect) {
-        if (ids == null || ids.isEmpty() || effect == null) {
-            return 0;
-        }
-        int changed = 0;
-        Set<String> set = new LinkedHashSet<>(ids);
-        synchronized (this) {
-            for (ActionPolicy p : policies) {
-                if (set.contains(p.id()) && p.proxyEffect() != effect) {
-                    p.setProxyEffect(effect);
-                    changed++;
-                }
-            }
-        }
-        if (changed > 0) {
-            fireChanged();
-        }
-        return changed;
-    }
-
-    public boolean movePriority(String id, int delta) {
-        if (id == null || delta == 0) {
-            return false;
-        }
-        boolean moved = false;
-        synchronized (this) {
-            int idx = indexOf(id);
-            if (idx >= 0) {
-                int target = Math.max(0, Math.min(policies.size() - 1, idx + delta));
-                if (target != idx) {
-                    ActionPolicy item = policies.remove(idx);
-                    policies.add(target, item);
-                    placedLocked(item, target);
-                    moved = true;
-                }
-            }
-        }
-        if (moved) {
-            fireChanged();
-        }
-        return moved;
-    }
-
     public boolean moveToTop(String id) {
         if (id == null) {
             return false;
@@ -734,27 +605,6 @@ public final class ActionPolicyLedger {
         return restored;
     }
 
-    public ActionPolicy undoLastDelete() {
-        ActionPolicy restored = null;
-        synchronized (this) {
-            DeletedEntry top = trash.pollFirst();
-            if (top != null) {
-                ActionPolicy p = top.policy().copy();
-                policies.add(p);
-                sortAndNormalizeLocked();
-                restored = p.copy();
-            }
-        }
-        if (restored != null) {
-            fireChanged();
-        }
-        return restored;
-    }
-
-    public synchronized void clearTrash() {
-        trash.clear();
-    }
-
     // =========================================================================
     // PERSISTENCE
     // =========================================================================
@@ -862,44 +712,6 @@ public final class ActionPolicyLedger {
                 fb == ActionEngine.ActionMode.NONE
                         ? "Không luật (đi thẳng)"
                         : "Mặc định toàn cục: " + fb.shortTitle());
-    }
-
-    /**
-     * Zero-network Batch Pre-flight Simulator: evaluates every given API against the live ledger
-     * so users can verify which requests will be blocked vs allowed before touching the target UI.
-     */
-    public synchronized SimulationReport simulateBatch(
-            Collection<ApiGroup> apis, ActionEngine.ActionMode fallbackGlobalMode) {
-        List<SimulationRow> rows = new ArrayList<>();
-        int totalApis = 0;
-        int totalActions = 0;
-        int willWait = 0;
-        int willHoldSpoof = 0;
-        int willDrop = 0;
-        int willAllowExplicit = 0;
-        int willPassDefault = 0;
-        if (apis != null) {
-            for (ApiGroup g : apis) {
-                if (g == null) continue;
-                totalApis++;
-                boolean isAction = ActionEngine.isDestructiveOrMutating(g.method(), g.path());
-                if (isAction) totalActions++;
-                EvaluationResult proxyEval = evaluateProxy(g.branch(), g.host(), g.method(), g.path(), g.gid());
-                ActionEngine.ActionMode apiFallback = g.actionModeOverride() != null ? g.actionModeOverride() : fallbackGlobalMode;
-                EvaluationResult replayEval = evaluateReplay(g.branch(), g.host(), g.method(), g.path(), g.gid(), apiFallback);
-                switch (proxyEval.effectiveProxyEffect()) {
-                    case INTERCEPT_WAIT -> willWait++;
-                    case HOLD_SPOOF -> willHoldSpoof++;
-                    case BLOCK_DROP -> willDrop++;
-                    case ALLOW_EXPLICIT -> willAllowExplicit++;
-                    case PASS_NONE -> willPassDefault++;
-                }
-                rows.add(new SimulationRow(
-                        g.gid(), g.method(), g.path(), g.host(), g.branch(), isAction, proxyEval, replayEval));
-            }
-        }
-        return new SimulationReport(
-                rows, totalApis, totalActions, willWait, willHoldSpoof, willDrop, willAllowExplicit, willPassDefault);
     }
 
     public void addListener(Runnable r) {

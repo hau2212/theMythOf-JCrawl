@@ -118,9 +118,9 @@ final class ApiMenus {
         if (one) {
             ClusterMenu block = m.sub("Vai trò, chặn, đổi ID", Icons::strategyShield);
             block.item("Bật, tắt vai trò...", Icons::role, () -> ui.roleScopeDialog(false, RoleScopes.Scope.API, null, list, null));
-            ActionMenus.gate(block, at.c(), engine, g, at.rows(), at.after());
-            if (ActionEngine.isActionMethod(g.method()) || g.hasFirstOkSnapshot() || !engine.actionEngine().detectIds(g.path(), new byte[0]).isEmpty()) {
-                ActionMenus.ids(block, at.c(), engine, g, at.rows(), at.after());
+            ActionMenus.gate(block, ui, g, at.after());
+            if (ActionEngine.isActionMethod(g.method()) || !engine.actionEngine().detectIds(g.path(), new byte[0]).isEmpty()) {
+                ActionMenus.ids(block, ui, g, at.rows(), at.after());
             }
         } else {
             m.item("Bật, tắt vai trò...", Icons::role, () -> ui.roleScopeDialog(false, RoleScopes.Scope.API, null, list, null));

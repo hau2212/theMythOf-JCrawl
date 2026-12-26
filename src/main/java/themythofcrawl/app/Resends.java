@@ -151,7 +151,7 @@ public final class Resends {
                 put(g, to);
             }
         }
-        if (!c.none()) {
+        if (!c.none() && !of.isEmpty()) {
             e.changes.structure();
             e.log("Cách gửi lại của " + (of.size() == 1 ? Text.apiLabel(of.iterator().next().gid()) : of.size() + " API") + ": "
                     + (to == null ? "như mọi API" : Resend.of(to).label) + ".", of.size() == 1 ? of.iterator().next().gid() : null);
@@ -178,6 +178,31 @@ public final class Resends {
                     + (used.newIdAt().isEmpty() ? "" : ", ID mới nằm ở " + used.newIdAt())) + ".", g.gid());
         }
         return c;
+    }
+
+    /** Back to the start: no rule stops anything, no API or branch has a way of its own, all are sent as they are. What makes a new object and the IDs stay. */
+    public Change reset() {
+        Change c = set(own(), null);
+        GateRules.Change all = e.gate().change(themythofcrawl.core.ActionPolicyLedger::resetAllToNone, "Tắt mọi chặn, xóa các luật, mọi API được gửi y nguyên.");
+        c.rules = c.rules == null ? all : c.rules.and(all);
+        ActionMode had = e.config().actionMode;
+        if (had != ActionMode.NONE) {
+            mode(ActionMode.NONE);
+            c.more.add(() -> {
+                if (e.config().actionMode != ActionMode.NONE) {
+                    return false;
+                }
+                mode(had);
+                return true;
+            });
+        }
+        return c;
+    }
+
+    private void mode(ActionMode m) {
+        themythofcrawl.core.Config n = e.config().copy();
+        n.actionMode = m;
+        e.applyConfig(n);
     }
 
     /** Every API of this branch and the ones in it; null = as all the others. */

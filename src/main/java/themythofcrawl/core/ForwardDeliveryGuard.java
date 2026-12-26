@@ -118,10 +118,6 @@ public final class ForwardDeliveryGuard implements AutoCloseable {
         return markProxyDispatched(messageId);
     }
 
-    public int pendingCount() {
-        return pending.size();
-    }
-
     @Override
     public void close() {
         closed = true;

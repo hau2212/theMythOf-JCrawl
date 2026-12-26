@@ -50,7 +50,7 @@ import themythofcrawl.ui.theme.Theme;
 /**
  * Verification suite for V_2.3_beta:
  * 1) Permanent zero-HTML source guard across src/main/java/themythofcrawl/ui/ (Burp disables Swing HTML)
- * 2) Burp html.disable=true runtime verification across ActionWorkbenchDialog
+ * 2) Burp html.disable=true runtime verification across the form "Cách gửi lại"
  * 3) Redesigned minimalist 2-cell [ BẬT | TẮT ] Roles switch renderer + custom editor + right SegmentedToggle
  * 5) Version metadata consistency for immutable V_2.3_beta
  */
@@ -126,7 +126,7 @@ final class V23BetaTest {
     }
 
     @Test
-    void burpHtmlDisabledZeroTagLeakInWorkbenchAndAdvice(@TempDir Path dir) throws Exception {
+    void burpHtmlDisabledZeroTagLeakInTheFormsOfAnApi(@TempDir Path dir) throws Exception {
         Prefs prefs = Prefs.memory();
         Engine e = newEngine(prefs);
         e.setDestination("Quản lý nhân sự > Danh sách");
@@ -141,9 +141,8 @@ final class V23BetaTest {
             MainPanel ui = new MainPanel(e, ws, new UiSmokeTest.HeadlessHost(), "v23-html");
             try {
                 ApiGroup dup = e.groups().get(1);
-                JPanel wb = ActionWorkbenchDialog.buildWorkbenchPanel(
-                        ui.root(), e, dup, null, dup.branch(), ActionWorkbenchDialog.TAB_STRATEGY, () -> { }, () -> { });
-                assertNoRawHtmlAnywhere(wb, "ActionWorkbenchDialog Tab 1");
+                assertNoRawHtmlAnywhere(new ResendForm(ui, dup, List.of(), null).panel, "ResendForm");
+                assertNoRawHtmlAnywhere(GateRuleForm.ofApi(ui, dup, null).panel, "GateRuleForm");
 
                 CopiesForm f = new CopiesForm(ui, x -> { }, () -> { });
                 f.show(dup);
@@ -226,10 +225,9 @@ final class V23BetaTest {
                 uiLight.tick(true);
                 ApiGroup dup = e.groups().get(1);
 
-                // 1. ActionWorkbench Tab 1 Light
-                JPanel wbL = ActionWorkbenchDialog.buildWorkbenchPanel(
-                        uiLight.root(), e, dup, null, dup.branch(), ActionWorkbenchDialog.TAB_STRATEGY, () -> { }, () -> { });
-                savePng(outDir.resolve("01_workbench_tab1_light.png"), renderOffscreen(wbL, 1020, 660));
+                // 1. Cách gửi lại, light
+                JPanel wbL = new ResendForm(uiLight, dup, List.of(), null).panel;
+                savePng(outDir.resolve("01_resend_light.png"), renderOffscreen(wbL, 1020, 660));
 
                 // 3. RolesTab Light (with row 1 OFF selected, row 0 ON, row 2 ON)
                 uiLight.selectTab(uiLight.roles.panel);
@@ -247,10 +245,9 @@ final class V23BetaTest {
                 uiDark.tick(true);
                 ApiGroup dup = e.groups().get(1);
 
-                // 2. ActionWorkbench Tab 1 Dark
-                JPanel wbD = ActionWorkbenchDialog.buildWorkbenchPanel(
-                        uiDark.root(), e, dup, null, dup.branch(), ActionWorkbenchDialog.TAB_STRATEGY, () -> { }, () -> { });
-                savePng(outDir.resolve("02_workbench_tab1_dark.png"), renderOffscreen(wbD, 1020, 660));
+                // 2. Cách gửi lại, dark
+                JPanel wbD = new ResendForm(uiDark, dup, List.of(), null).panel;
+                savePng(outDir.resolve("02_resend_dark.png"), renderOffscreen(wbD, 1020, 660));
 
                 // 4. RolesTab Dark
                 uiDark.selectTab(uiDark.roles.panel);
@@ -262,7 +259,7 @@ final class V23BetaTest {
             }
         });
 
-        assertTrue(Files.exists(outDir.resolve("01_workbench_tab1_light.png")));
+        assertTrue(Files.exists(outDir.resolve("01_resend_light.png")));
     }
 
     // ------------------------------------------------------------------ Helpers

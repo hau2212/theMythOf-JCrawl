@@ -60,7 +60,7 @@ final class ApiTabMenus {
         String path = of.size() == 1 ? of.get(0) : engine.activeBranch().name();
         branch(m.sub(of.size() == 1 ? "Nhánh đang xem" : "Nhánh đích", Icons::branch), path, of.size() == 1);
         m.cluster(Theme.Cluster.ROLE);
-        ActionMenus.general(m.sub("Chặn và gửi lại", Icons::strategyShield), tab.panel, engine, null, tab::afterAction);
+        ActionMenus.general(m.sub("Chặn và gửi lại", Icons::strategyShield), ui, tab.barRow.more, tab::afterAction);
         kinds(m.sub("Nhãn, mẫu {id}, loại nhánh", Icons::tag));
         folded(m);
         minor(m);

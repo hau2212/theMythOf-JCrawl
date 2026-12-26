@@ -152,7 +152,10 @@ class V1617DialogTest {
         m.put("them-nhanh", () -> BranchForm.add(ui, ListWorld.CART));
         m.put("loai-nhanh", () -> BranchForm.edit(ui, ListWorld.CART, true));
         m.put("quan-ly-loai", () -> KindsForm.open(ui));
-        m.put("cong-chan", () -> ProxyGateDialog.show(ui));
+        m.put("luat-chan", () -> GateRuleForm.api(ui, g, null));
+        m.put("luat-nhanh", () -> GateRuleForm.branch(ui, ListWorld.CART, null));
+        m.put("nhat-ky-chan", () -> GateLogForm.open(ui));
+        m.put("thu-luat", () -> GateTryForm.open(ui));
         m.put("hang-cho", () -> ui.queue.show());
         m.put("gui-vai-tro", () -> SendForm.choose(ui, List.of(g), "test", true));
         m.put("xoa-nhanh", () -> BranchDelete.ask(ui, ListWorld.CART));
@@ -165,7 +168,8 @@ class V1617DialogTest {
         m.put("du-an-moi", ui::newProject);
         m.put("xuat-har", () -> HarForm.open(ui));
         m.put("nguon-goc", () -> CopiesForm.open(ui, g));
-        m.put("chan-gui-lai", () -> ActionWorkbenchDialog.show(at, ui.engine, g, null, 0, () -> { }));
+        m.put("cach-gui-lai", () -> ResendForm.open(ui, g, List.of(), null));
+        m.put("kho-id", () -> IdsForm.open(ui, null));
         m.put("doi-id", () -> SwapIdForm.open(ui, ui.engine.groups().stream().filter(x -> x.path().endsWith("/88")).findFirst().orElseThrow(), g.results(), null));
         m.put("cac-mau", () -> MarkDialogs.list(ui));
         m.put("ban-con", () -> CarryDialogs.makeChild(ui));

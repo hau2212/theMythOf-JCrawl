@@ -122,11 +122,6 @@ public final class ActionPolicy {
         public boolean isBlock() {
             return this == INTERCEPT_WAIT || this == HOLD_SPOOF || this == BLOCK_DROP;
         }
-
-        public boolean isWait() {
-            return this == INTERCEPT_WAIT;
-        }
-
         public static ProxyEffect parse(String raw) {
             if (raw == null || raw.isBlank()) {
                 return PASS_NONE;
@@ -379,41 +374,10 @@ public final class ActionPolicy {
         return this;
     }
 
-    public static ActionPolicy quickBranchWait(String branchPath, Collection<String> methods, String createdFrom) {
-        long now = System.currentTimeMillis();
-        String normBranch = Hierarchy.normalize(Text.nz(branchPath));
-        Collection<String> ms = (methods == null || methods.isEmpty()) ? ActionEngine.ACTION_METHODS : methods;
-        return new ActionPolicy(
-                null,
-                "Chặn chờ duyệt nhánh " + (normBranch.isEmpty() ? "(Mọi nhánh)" : normBranch),
-                "Tạo nhanh từ thao tác 1-click",
-                true,
-                15,
-                normBranch.isEmpty() ? ScopeType.GLOBAL : ScopeType.BRANCH,
-                normBranch.isEmpty() ? List.of() : List.of(normBranch),
-                true,
-                "",
-                PathMatchType.WILDCARD,
-                "*",
-                null,
-                ms,
-                Stage.PROXY_GATE,
-                ProxyEffect.INTERCEPT_WAIT,
-                ActionEngine.ActionMode.NONE,
-                200,
-                DEFAULT_SPOOF_BODY,
-                null,
-                "",
-                now, now,
-                createdFrom,
-                0L, "", 0);
-    }
-
     // ---- Getters & Mutators
     public String id() { return id; }
     public String name() { return name.isEmpty() ? defaultDisplayName() : name; }
     public String rawName() { return name; }
-    public String description() { return description; }
     public boolean enabled() { return enabled; }
     public int priority() { return priority; }
     public ScopeType scopeType() { return scopeType; }
@@ -428,9 +392,6 @@ public final class ActionPolicy {
     public ProxyEffect proxyEffect() { return proxyEffect; }
     public ActionEngine.ActionMode replayMode() { return replayMode; }
     public int spoofStatus() { return spoofStatus; }
-    public String spoofBody() { return spoofBody; }
-    public Integer producerGid() { return producerGid; }
-    public String producerJsonPath() { return producerJsonPath; }
     public long createdAt() { return createdAt; }
     public long updatedAt() { return updatedAt; }
     public String createdFrom() { return createdFrom; }
@@ -463,20 +424,6 @@ public final class ActionPolicy {
 
     public void setPriority(int priority) {
         this.priority = Math.max(0, priority);
-    }
-
-    public void setProxyEffect(ProxyEffect effect) {
-        if (effect != null) {
-            this.proxyEffect = effect;
-            this.updatedAt = System.currentTimeMillis();
-        }
-    }
-
-    public void setReplayMode(ActionEngine.ActionMode mode) {
-        if (mode != null) {
-            this.replayMode = mode;
-            this.updatedAt = System.currentTimeMillis();
-        }
     }
 
     public void setTimestamps(long createdAt, long updatedAt) {
@@ -543,16 +490,6 @@ public final class ActionPolicy {
         int more = under.size() - 1;
         String in = "ở nhánh " + under.get(0) + (more > 0 ? " và " + more + " nhánh khác" : "") + (includeSubBranches ? "" : ", không kể nhánh con");
         return at.isEmpty() ? in : at + " " + in;
-    }
-
-    public String behaviorSummary() {
-        if (stage == Stage.PROXY_GATE) {
-            return proxyEffect.label;
-        }
-        if (stage == Stage.REPLAY_EXEC) {
-            return "Replay: " + replayMode.shortTitle();
-        }
-        return proxyEffect.label + " | Replay: " + replayMode.shortTitle();
     }
 
     /**

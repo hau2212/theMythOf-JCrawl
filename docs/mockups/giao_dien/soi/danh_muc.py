@@ -28,12 +28,12 @@ FILES = {
  'S11': 'PushPage PushListPage PushForm PushLook LoggerExportDialog AutoPushDialog AutoPushService',
  'S12': 'SettingsPage Setting SettingRow SettingLines UiPrefs UiDisplayMode',
  'S13': 'LogPage LogReport CheckPage ReportPage IssueForm Diagnostics',
- 'S14': 'ProxyInterceptDialog ProxyGateDialog ProxyFlowDiagram ActionWorkbenchDialog ActionGuideTabBuilder ActionLedgerTabBuilder ActionMenus ActionProtocolAuditTabBuilder DataProtectionDialog burp/ProxyGateHandler',
+ 'S14': 'QueueWindow QueuePane QueueList HeldSend GateLines GateList ListLine GateRuleForm GateBoard GateTryForm GateLogForm GateWords ResendList ResendForm IdsForm ActionMenus TypedViewer burp/ProxyGateHandler',
  'S15': 'BranchForm BranchDelete BranchPicker BranchTicks KindsForm IconForm TagForm CopiesForm MoveForm PathBox ApiPick',
  'S16': 'SiteSend SendForm ComposerForm SendMenus SwapIdForm RestoreOkForm', 'S17': 'burp/CloneMenuProvider BurpMenu', 'S18': 'WebBridge WebReads WebCompare WebNameDesk NameDraft WebSheet WebSheets',
  'K': 'Ask DialogFrame WindowHabits OneEnter Ui UiHost Icons Notes BackSteps ColumnMemory RowsModel GroupTable TickTable TickLine CardStack CellPaint ClusterMenu DayPicker PageRow SideLine SidePane SideSplit WrapLayout '
-      'kit/BarButton kit/BarGroup kit/Card kit/Drawn kit/EdgeCard kit/EmptyState kit/FilterChip kit/LinkButton kit/MethodChipBar kit/ModernToggleSwitch kit/OneRow kit/PathLine kit/PickGrid kit/Pill kit/RichHoverCard '
-      'kit/SearchField kit/SectionHeader kit/SegmentedToggle kit/ThemedTable kit/ThemedTree kit/ToastPane kit/ToolbarGroup kit/WrappedText theme/FontManager theme/Theme'}
+      'kit/BarButton kit/BarGroup kit/Card kit/Drawn kit/EdgeCard kit/EmptyState kit/FilterChip kit/LinkButton kit/ModernToggleSwitch kit/OneRow kit/PathLine kit/PickGrid kit/Pill kit/RichHoverCard '
+      'kit/SearchField kit/SectionHeader kit/SegmentedToggle kit/Sentence kit/ThemedTable kit/ThemedTree kit/ToastPane kit/ToolbarGroup kit/WrappedText theme/FontManager theme/Theme'}
 KIND = [('Hộp thoại', r'new JDialog\(|new DialogFrame\('), ('Hỏi, báo', r'(?:JOptionPane|Ask)\.show\w+'), ('Chọn file', r'new JFileChooser\(|Ask\.fileChooser\('),
         ('Menu', r'new (?:javax\.swing\.)?JPopupMenu\(|ClusterMenu\.(?:popup|loose)\('), ('Bảng', r'new (?:javax\.swing\.)?JTable\(|new (?:ThemedTable|GroupTable|TickTable)(?:<[^>]*>)?\(')]
 NOUI = {'Extension', 'MontoyaBridge', 'MontoyaGateActions', 'MontoyaPrefs', 'MontoyaUiHost', 'ProxyCaptureHandler', 'SpoofBridge', 'SpoofHttpHandler'}

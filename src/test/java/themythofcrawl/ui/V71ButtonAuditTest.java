@@ -15,7 +15,6 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollBar;
 import javax.swing.JSpinner;
@@ -83,12 +82,9 @@ class V71ButtonAuditTest {
                     ApiGroup g = e.groups().get(1);
                     Map<Component, Boolean> seen = new IdentityHashMap<>();
                     collectDead(ui.root(), "MainPanel", dead, seen);
-                    collectDead(new ProxyGateDialog.Gate(e, g, null).panel, "Cổng chặn Proxy", dead, seen);
-                    collectDead(DataProtectionDialog.build(null, e, g, null), "Bảo vệ dữ liệu", dead, seen);
-                    for (int tab = 0; tab < 5; tab++) {
-                        collectDead(ActionWorkbenchDialog.buildWorkbenchPanel(null, e, g, null, tab, null, null),
-                                "Workbench tab " + tab, dead, seen);
-                    }
+                    collectDead(GateRuleForm.ofApi(ui, g, null).panel, "Luật chặn", dead, seen);
+                    collectDead(new ResendForm(ui, g, List.of(), null).panel, "Cách gửi lại", dead, seen);
+                    collectDead(new IdsForm(ui, null).panel, "Kho ID", dead, seen);
                     collectDead(new OldTeamForm(ui, V1621OldTeamTest.quiet()).panel, "Làm chung kiểu cũ", dead, seen);
                     collectDead(new QueuePane(ui, null).panel, "Hàng chờ chặn", dead, seen);
                     collectDead(new ComposerForm(ui, g, null).panel, "Soạn request", dead, seen);
@@ -100,10 +96,10 @@ class V71ButtonAuditTest {
                     collectDead(tags.panel, "Nhãn của API", dead, seen);
                     collectDead(tags.menu().menu(), "Menu nhãn", dead, seen);
                     collectDead(new PathRuleForm(ui, null, x -> { }, () -> { }).panel, "Cách ghép path", dead, seen);
-                    collectDead(ActionMenus.forApi(null, e, g, null, null).menu(), "Menu API", dead, seen);
-                    JPopupMenu tb = new JPopupMenu();
-                    ActionMenus.populateToolbarDropdown(tb, null, e, () -> g, null);
-                    collectDead(tb, "Menu Bảo vệ dữ liệu", dead, seen);
+                    collectDead(ActionMenus.forApi(ui, g, null, null).menu(), "Menu API", dead, seen);
+                    ClusterMenu whole = ClusterMenu.popup();
+                    ActionMenus.general(whole, ui, ui.root(), null);
+                    collectDead(whole.menu(), "Menu Chặn và gửi lại", dead, seen);
                     collectDead(ui.api.layoutMenu(), "Menu Bố cục", dead, seen);
                 } finally {
                     ui.dispose();

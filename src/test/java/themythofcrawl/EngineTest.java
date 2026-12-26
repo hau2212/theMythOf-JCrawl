@@ -405,7 +405,8 @@ class EngineTest {
         assertEquals(200, delGroup.origStatus());
 
         // Method 4: Call Producer POST /api/v1/orders -> extract new ID -> replace & send
-        e.sendWithProducer(delGroup, producerGroup.gid(), List.of(delGroup.origResult()));
+        e.resends().choose(delGroup, producerGroup);
+        e.sendEachRoleOwnObject(delGroup, List.of(delGroup.origResult()));
         waitSends();
         assertEquals(200, delGroup.origStatus());
     }

@@ -7,7 +7,7 @@ import java.util.Set;
 
 import themythofcrawl.app.GateRules;
 import themythofcrawl.core.ActionEngine;
-import themythofcrawl.core.DataProtection;
+import themythofcrawl.core.Resend;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.ProxyGate;
 import themythofcrawl.core.Text;
@@ -84,7 +84,7 @@ final class GateTryForm extends GateBoard {
             String by = l.rule() == null ? l.passedBy() == null ? "không luật nào khớp" : "thiết lập chung bỏ qua"
                     : ProxyGate.ID.equals(l.rule().id()) ? "thiết lập chung" : "luật " + no.getOrDefault(l.rule().id(), 0) + (l.file() ? ", file tĩnh" : "");
             String tip = l.rule() == null ? l.passedBy() : l.rule().name();
-            String will = through ? "Đi thẳng" : e.label, resend = DataProtection.Resend.of(engine.effectiveActionMode(g)).label;
+            String will = through ? "Đi thẳng" : e.label, resend = Resend.of(engine.effectiveActionMode(g)).label;
             out.add(new Row(Kind.of(e), ActionEngine.isDestructiveOrMutating(g.method(), g.path()),
                     Text.fold(Text.apiLabel(g.gid()) + " " + g.method() + " " + g.host() + g.path() + " " + g.branch() + " " + will + " " + by + " " + Text.nz(tip)).toLowerCase(Locale.ROOT),
                     new Line(String.valueOf(g.gid()), "", List.of(Cell.of(String.valueOf(g.gid())).by((long) g.gid()), Cell.method(g.method()),

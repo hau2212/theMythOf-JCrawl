@@ -46,10 +46,6 @@ public final class ProxyInterceptQueue {
      * (V_12.8: the caller then keeps the request instead of losing it silently).
      */
     public record Resolution(ResolutionKind kind, byte[] editedRequest, String spoofResponse, boolean timedOut) {
-        public Resolution(ResolutionKind kind, byte[] editedRequest, String spoofResponse) {
-            this(kind, editedRequest, spoofResponse, false);
-        }
-
         public static Resolution of(ResolutionKind kind, byte[] editedRequest, String spoofResponse) {
             return of(kind, editedRequest, spoofResponse, false);
         }
@@ -332,39 +328,4 @@ public final class ProxyInterceptQueue {
         return null;
     }
 
-    /** Returns all currently held requests targeting the exact normalized branch path. */
-    public List<PendingRequest> pendingForBranch(String branchPath) {
-        String norm = Hierarchy.normalize(branchPath);
-        List<PendingRequest> out = new ArrayList<>();
-        for (PendingRequest item : items) {
-            if (Hierarchy.normalize(item.branchName()).equalsIgnoreCase(norm)) {
-                out.add(item);
-            }
-        }
-        return out;
-    }
-
-    /** Returns all distinct hosts among currently pending held requests. */
-    public List<String> pendingHosts() {
-        java.util.LinkedHashSet<String> hosts = new java.util.LinkedHashSet<>();
-        for (PendingRequest item : items) {
-            String h = item.service() != null ? item.service().hostLabel() : "";
-            if (!h.isBlank()) {
-                hosts.add(h);
-            }
-        }
-        return new ArrayList<>(hosts);
-    }
-
-    /** Returns all distinct normalized branch paths among currently pending held requests. */
-    public List<String> pendingBranches() {
-        java.util.LinkedHashSet<String> branches = new java.util.LinkedHashSet<>();
-        for (PendingRequest item : items) {
-            String b = Hierarchy.normalize(item.branchName());
-            if (!b.isBlank()) {
-                branches.add(b);
-            }
-        }
-        return new ArrayList<>(branches);
-    }
 }

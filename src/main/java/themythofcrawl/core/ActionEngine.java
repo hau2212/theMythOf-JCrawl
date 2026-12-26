@@ -57,10 +57,6 @@ public final class ActionEngine {
     private static final Pattern PATH_SEGMENT_ID = Pattern.compile(
             "^(\\d+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9a-fA-F]{16,32})$");
 
-    // Pattern nhận diện ID trong JSON response/request: "id": 123, "order_id": "78", "userId": 15, "uuid": "..."
-    private static final Pattern JSON_ID_FIELD = Pattern.compile(
-            "\"([a-zA-Z0-9_]*(?:id|Id|ID|uuid|Uuid|code|Code))\"\\s*:\\s*(?:\"([0-9a-zA-Z_-]{1,36})\"|(\\d+))");
-
     // Pattern nhận diện các trường unique trong JSON cần làm mới khi gửi lại POST tạo mới
     private static final Pattern JSON_UNIQUE_FIELD = Pattern.compile(
             "\"(email|username|user_name|code|slug|phone|nonce|idempotency_key|client_req_id|reference|sku|serial)\"\\s*:\\s*\"((?:[^\"\\\\]++|\\\\.)++)\"");
@@ -68,7 +64,8 @@ public final class ActionEngine {
     private final IdPool pool = new IdPool(this::template);
     // Bản đồ tài nguyên -> GID của API Producer (POST tạo mới tài nguyên đó)
     private final ConcurrentHashMap<String, Integer> resourceProducers = new ConcurrentHashMap<>();
-    private final AtomicInteger uniqueSeq = new AtomicInteger(100);
+    /** V_16.22: goes on where it was after Burp was closed, so that a value is not made twice: one more every 10 seconds since 2025. */
+    private final AtomicInteger uniqueSeq = new AtomicInteger((int) Math.max(100, (System.currentTimeMillis() - 1_735_689_600_000L) / 10_000));
 
     public static boolean isActionMethod(String method) {
         if (method == null) return false;
@@ -171,16 +168,6 @@ public final class ActionEngine {
         int off = HttpBytes.bodyOffset(msg);
         if (off >= msg.length) return new byte[0];
         return Arrays.copyOfRange(msg, off, msg.length);
-    }
-
-    private static String headerText(byte[] msg) {
-        if (msg == null || msg.length == 0) return "";
-        int off = HttpBytes.bodyOffset(msg);
-        int end = off;
-        while (end > 0 && (msg[end - 1] == '\n' || msg[end - 1] == '\r')) {
-            end--;
-        }
-        return new String(msg, 0, end, StandardCharsets.ISO_8859_1);
     }
 
     // =================================================================== V_8.2 ID pool by API family
@@ -400,11 +387,6 @@ public final class ActionEngine {
         return p.family().isEmpty() ? p.noun() : IdPool.kind(p.family());
     }
 
-    /** The kind of the ID an API acts on, as {@link IdPool} calls it. */
-    public static String kindOf(IdSwap.Place p) {
-        return p == null ? "" : poolOf(p);
-    }
-
     // ------------------------------------------------------------------ V_16.21: the ID an API acts on
     /** The IDs of a request, with what this workspace knows about its paths. Without a request: those of the path. */
     public IdSwap ids(String path, byte[] request) {
@@ -519,37 +501,6 @@ public final class ActionEngine {
         return list;
     }
 
-    public static List<String> extractIdsFromBody(byte[] bodyBytes) {
-        List<String> list = new ArrayList<>();
-        if (bodyBytes == null || bodyBytes.length == 0) return list;
-        String text = new String(bodyBytes, StandardCharsets.UTF_8);
-        Matcher m = JSON_ID_FIELD.matcher(text);
-        while (m.find()) {
-            String val = m.group(2) != null ? m.group(2) : m.group(3);
-            if (val != null && !val.isBlank() && !list.contains(val)) {
-                list.add(val);
-            }
-        }
-        return list;
-    }
-
-    /**
-     * Trích xuất ID vừa được tạo từ Response của một Producer API (POST tạo mới).
-     */
-    public String extractCreatedId(byte[] response) {
-        if (response == null || response.length == 0) return null;
-        String loc = HttpBytes.header(response, "Location");
-        if (loc != null && !loc.isBlank()) {
-            List<String> locIds = extractPathIds(loc.trim());
-            if (!locIds.isEmpty()) return locIds.get(locIds.size() - 1);
-        }
-        List<String> bodyIds = extractIdsFromBody(bodyBytes(response));
-        if (!bodyIds.isEmpty()) {
-            return bodyIds.get(0);
-        }
-        return null;
-    }
-
     /** {@code newId} for {@code oldId} wherever it is the same object ({@link IdSwap#with}); the very same bytes when it is nowhere. */
     public static byte[] replaceIdInRequest(byte[] rawRequest, String oldId, String newId) {
         if (rawRequest == null || rawRequest.length == 0 || oldId == null || newId == null) {
@@ -597,28 +548,7 @@ public final class ActionEngine {
         return value.replaceAll("_\\d+$", "") + "_" + seq;
     }
 
-    // =========================================================================
-    // V2.1 Action Workbench Engine Upgrades:
-    // Auto-suggest JSONPath, live extractor, multi-location swap preview, CSV pool
-    // =========================================================================
-
-    public record SuggestedPath(String expr, String sampleValue, String fieldName, boolean prioritized) {
-        @Override
-        public String toString() {
-            return expr + "  =  " + sampleValue;
-        }
-    }
-
-    public record SwapPreview(String beforeRequestLine, String afterRequestLine,
-                              String beforeBodySnippet, String afterBodySnippet,
-                              int replacements, List<String> locations) {
-    }
-
     private volatile boolean autoHarvest = true;
-
-    public boolean isAutoHarvest() {
-        return autoHarvest;
-    }
 
     public void setAutoHarvest(boolean enabled) {
         this.autoHarvest = enabled;
@@ -626,10 +556,6 @@ public final class ActionEngine {
 
     public void restoreConsumed(String id) {
         pool.back(id);
-    }
-
-    public void clearConsumed() {
-        pool.nothingGone();
     }
 
     public boolean removeLiveId(String resource, String id) {
@@ -672,246 +598,4 @@ public final class ActionEngine {
         }
     }
 
-    public Map<String, Integer> getAllProducers() {
-        return new LinkedHashMap<>(resourceProducers);
-    }
-
-    /**
-     * Quét Response HTTP (Header Location + JSON body) và tự động gợi ý các đường dẫn trích xuất ID (JSONPath)
-     * kèm giá trị thật tìm thấy để hiển thị trực quan trong Producer Chain Builder.
-     */
-    public static List<SuggestedPath> suggestJsonPaths(byte[] response) {
-        List<SuggestedPath> out = new ArrayList<>();
-        if (response == null || response.length == 0) {
-            return out;
-        }
-        String loc = HttpBytes.header(response, "Location");
-        if (loc != null && !loc.isBlank()) {
-            List<String> ids = extractPathIds(loc.trim());
-            if (!ids.isEmpty()) {
-                out.add(new SuggestedPath("header:Location", ids.get(ids.size() - 1), "Location", true));
-            }
-        }
-        byte[] body = bodyBytes(response);
-        if (body.length > 0) {
-            out.addAll(suggestJsonPaths(new String(body, StandardCharsets.UTF_8)));
-        }
-        return out;
-    }
-
-    public static List<SuggestedPath> suggestJsonPaths(String jsonBody) {
-        List<SuggestedPath> out = new ArrayList<>();
-        if (jsonBody == null || jsonBody.isBlank()) {
-            return out;
-        }
-        String trimmed = jsonBody.trim();
-        if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-            try {
-                Object parsed = Json.parse(trimmed);
-                collectJsonSuggestions(parsed, "$", 0, out);
-            } catch (RuntimeException ignored) {
-                // fallback to regex below
-            }
-        }
-        if (out.isEmpty()) {
-            Matcher m = JSON_ID_FIELD.matcher(trimmed);
-            Set<String> seen = new LinkedHashSet<>();
-            while (m.find()) {
-                String k = m.group(1);
-                String v = m.group(2) != null ? m.group(2) : m.group(3);
-                String expr = "$." + k;
-                if (v != null && seen.add(expr)) {
-                    out.add(new SuggestedPath(expr, v, k, true));
-                }
-            }
-        }
-        out.sort(Comparator.comparing((SuggestedPath s) -> !s.prioritized()).thenComparing(SuggestedPath::expr));
-        return out;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static void collectJsonSuggestions(Object node, String path, int depth, List<SuggestedPath> out) {
-        if (node == null || depth > 5 || out.size() >= 32) {
-            return;
-        }
-        if (node instanceof Map<?, ?> map) {
-            for (Map.Entry<?, ?> e : map.entrySet()) {
-                String key = String.valueOf(e.getKey());
-                Object val = e.getValue();
-                String childPath = path + "." + key;
-                if (val instanceof String || val instanceof Number) {
-                    String s = String.valueOf(val);
-                    if (!s.isBlank() && s.length() <= 64) {
-                        String kl = key.toLowerCase(Locale.ROOT);
-                        boolean isIdLike = kl.equals("id") || kl.endsWith("id") || kl.endsWith("_id")
-                                || kl.contains("uuid") || kl.contains("code") || kl.contains("token") || kl.contains("key");
-                        if (isIdLike || depth <= 1) {
-                            out.add(new SuggestedPath(childPath, s, key, isIdLike));
-                        }
-                    }
-                } else {
-                    collectJsonSuggestions(val, childPath, depth + 1, out);
-                }
-            }
-        } else if (node instanceof List<?> list && !list.isEmpty()) {
-            collectJsonSuggestions(list.get(0), path + "[0]", depth + 1, out);
-        }
-    }
-
-    /**
-     * Trích xuất giá trị từ HTTP Response theo biểu thức đơn giản:
-     * {@code $.data.id}, {@code $.items[0].id}, {@code header:Location}, hoặc {@code regex:...}.
-     */
-    public static String extractByExpr(byte[] response, String expr) {
-        if (response == null || response.length == 0 || expr == null || expr.isBlank()) {
-            return null;
-        }
-        String e = expr.trim();
-        if (e.toLowerCase(Locale.ROOT).startsWith("header:")) {
-            String headerName = e.substring(7).trim();
-            String hval = HttpBytes.header(response, headerName);
-            if (hval == null || hval.isBlank()) {
-                return null;
-            }
-            List<String> ids = extractPathIds(hval.trim());
-            return ids.isEmpty() ? hval.trim() : ids.get(ids.size() - 1);
-        }
-        byte[] body = bodyBytes(response);
-        if (body.length == 0) {
-            return null;
-        }
-        String bodyStr = new String(body, StandardCharsets.UTF_8);
-        if (e.toLowerCase(Locale.ROOT).startsWith("regex:")) {
-            try {
-                Matcher m = Pattern.compile(e.substring(6).trim()).matcher(bodyStr);
-                if (m.find()) {
-                    return m.groupCount() >= 1 ? m.group(1) : m.group(0);
-                }
-            } catch (RuntimeException ignored) {
-                return null;
-            }
-            return null;
-        }
-        // Simple JSONPath: $.a.b[0].id
-        try {
-            Object cur = Json.parse(bodyStr.trim());
-            String path = e.startsWith("$.") ? e.substring(2) : (e.startsWith("$") ? e.substring(1) : e);
-            for (String seg : path.split("\\.")) {
-                if (seg.isEmpty() || cur == null) {
-                    continue;
-                }
-                int br = seg.indexOf('[');
-                if (br >= 0 && seg.endsWith("]")) {
-                    String key = seg.substring(0, br);
-                    int idx = Integer.parseInt(seg.substring(br + 1, seg.length() - 1));
-                    if (!key.isEmpty() && cur instanceof Map<?, ?> m) {
-                        cur = m.get(key);
-                    }
-                    if (cur instanceof List<?> list && idx >= 0 && idx < list.size()) {
-                        cur = list.get(idx);
-                    } else {
-                        return null;
-                    }
-                } else if (cur instanceof Map<?, ?> m) {
-                    cur = m.get(seg);
-                } else {
-                    return null;
-                }
-            }
-            return cur == null ? null : String.valueOf(cur);
-        } catch (RuntimeException ignored) {
-            return null;
-        }
-    }
-
-    /**
-     * Thay ID chọn lọc theo từng vị trí (Path / Query / Body / Header) và trả về bản xem trước trực quan.
-     */
-    public static SwapPreview previewSwap(byte[] rawRequest, String oldId, String newId,
-                                          boolean swapPath, boolean swapQuery, boolean swapBody, boolean swapHeader) {
-        if (rawRequest == null || rawRequest.length == 0) {
-            return new SwapPreview("", "", "", "", 0, List.of());
-        }
-        String beforeHead = headerText(rawRequest);
-        String[] beforeLines = beforeHead.split("\r?\n");
-        String beforeRl = beforeLines.length > 0 ? beforeLines[0] : "";
-        String beforeBody = new String(bodyBytes(rawRequest), StandardCharsets.UTF_8);
-
-        if (oldId == null || oldId.isEmpty() || newId == null || newId.isEmpty()) {
-            return new SwapPreview(beforeRl, beforeRl, snippet(beforeBody), snippet(beforeBody), 0, List.of());
-        }
-
-        List<String> locs = new ArrayList<>();
-        int count = 0;
-        String[] lines = Arrays.copyOf(beforeLines, beforeLines.length);
-        String escaped = Pattern.quote(oldId);
-
-        if (lines.length > 0) {
-            String[] rl = lines[0].split(" ", 3);
-            if (rl.length >= 2) {
-                String fullTarget = rl[1];
-                int q = fullTarget.indexOf('?');
-                String pathPart = q >= 0 ? fullTarget.substring(0, q) : fullTarget;
-                String queryPart = q >= 0 ? fullTarget.substring(q) : "";
-
-                if (swapPath) {
-                    String np = pathPart.replaceAll("(?<=/)" + escaped + "(?=/|$)", Matcher.quoteReplacement(newId));
-                    if (!np.equals(pathPart)) {
-                        pathPart = np;
-                        count++;
-                        locs.add("URL Path");
-                    }
-                }
-                if (swapQuery && !queryPart.isEmpty()) {
-                    String nq = queryPart.replaceAll("(?<==)" + escaped + "(?=&|$)", Matcher.quoteReplacement(newId));
-                    if (!nq.equals(queryPart)) {
-                        queryPart = nq;
-                        count++;
-                        locs.add("Query");
-                    }
-                }
-                rl[1] = pathPart + queryPart;
-                lines[0] = String.join(" ", rl);
-            }
-        }
-        if (swapHeader) {
-            for (int i = 1; i < lines.length; i++) {
-                String nl = lines[i].replaceAll("(?<=[:/\\s=])" + escaped + "(?=$|[/\\s;&,])", Matcher.quoteReplacement(newId));
-                if (!nl.equals(lines[i])) {
-                    lines[i] = nl;
-                    count++;
-                    if (!locs.contains("Header")) {
-                        locs.add("Header");
-                    }
-                }
-            }
-        }
-        String afterBody = beforeBody;
-        if (swapBody && !beforeBody.isEmpty()) {
-            String ub = beforeBody.replaceAll(
-                    "(\"[a-zA-Z0-9_]*(?:id|Id|ID|uuid|code)\"\\s*:\\s*\")" + escaped + "(\")",
-                    "$1" + Matcher.quoteReplacement(newId) + "$2");
-            ub = ub.replaceAll(
-                    "(\"[a-zA-Z0-9_]*(?:id|Id|ID|uuid|code)\"\\s*:\\s*)" + escaped + "(?=\\s*[,}\\]])",
-                    "$1" + Matcher.quoteReplacement(newId));
-            ub = ub.replaceAll(
-                    "(?<=^|[?&])([a-zA-Z0-9_]*(?:id|Id|ID|uuid|code)=)" + escaped + "(?=&|$)",
-                    "$1" + Matcher.quoteReplacement(newId));
-            if (!ub.equals(beforeBody)) {
-                afterBody = ub;
-                count++;
-                locs.add("Body");
-            }
-        }
-        String afterRl = lines.length > 0 ? lines[0] : "";
-        return new SwapPreview(beforeRl, afterRl, snippet(beforeBody), snippet(afterBody), count, locs);
-    }
-
-    private static String snippet(String s) {
-        if (s == null || s.isBlank()) {
-            return "(Không có body)";
-        }
-        String flat = s.replace('\r', ' ').replace('\n', ' ').trim();
-        return flat.length() > 140 ? flat.substring(0, 140) + "..." : flat;
-    }
 }

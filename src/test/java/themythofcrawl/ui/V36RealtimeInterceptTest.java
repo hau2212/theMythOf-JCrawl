@@ -230,8 +230,7 @@ final class V36RealtimeInterceptTest {
             });
 
             // Direct ActionPolicyLedger mutation must update Top Bar switch in real time (no manual syncHeader!)
-            e.actionEngine().policyLedger().upsert(ActionPolicy.quickBranchWait(
-                    "Toppage", List.of("POST", "DELETE"), "RealtimeTest"));
+            e.gate().branch("Toppage", ActionPolicy.ProxyEffect.INTERCEPT_WAIT);
             edt(() -> {
                 MainPanel ui = uiRef.get();
                 List<ModernToggleSwitch> switches = findAll(ui.headerPanel(), ModernToggleSwitch.class);

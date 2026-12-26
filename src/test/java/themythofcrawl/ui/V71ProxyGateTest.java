@@ -6,7 +6,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 
-import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
 
@@ -82,9 +81,7 @@ class V71ProxyGateTest {
             // A specific rule (branch) always beats the catch-all gate, even a host-scoped one
             e.setProxyGate(new ProxyGate.Settings(true, ProxyGate.Scope.HOST, "shop.test", "", "", Set.of("POST"),
                     ProxyGate.Effect.FAKE_200));
-            e.actionEngine().policyLedger().upsert(themythofcrawl.core.DataProtection.rule(
-                    themythofcrawl.core.DataProtection.Scope.BRANCH, "Toppage > Home", List.of("POST"),
-                    themythofcrawl.core.DataProtection.Choice.ALLOW, null));
+            e.gate().branch("Toppage > Home", themythofcrawl.model.ActionPolicy.ProxyEffect.ALLOW_EXPLICIT);
             assertFalse(blocked(e, SHOP, "POST", "/pay"), "branch ALLOW rule wins over the gate");
             e.setDestination("Toppage > Other");
             assertTrue(blocked(e, SHOP, "POST", "/pay"), "outside that branch the gate applies");
@@ -94,35 +91,6 @@ class V71ProxyGateTest {
             assertEquals("Chưa chọn host", new ProxyGate.Settings(true, ProxyGate.Scope.HOST, "", "", "", Set.of("POST"),
                     ProxyGate.Effect.ASK).problem());
             assertNull(ProxyGate.Settings.defaults().withOn(true).problem());
-        } finally {
-            e.close();
-        }
-    }
-
-    @Test
-    void dialogFormRoundTripsAndApplies() throws Exception {
-        Engine e = V70MultiRoleTeamTest.engine(new V70MultiRoleTeamTest.Server(), "A");
-        try {
-            e.process(V70MultiRoleTeamTest.msg("DELETE", "/api/orders/9", "ADMIN_TOKEN"), "Proxy", true, e.activeBranch().id());
-            SwingUtilities.invokeAndWait(() -> {
-                ProxyGateDialog.Gate gate = new ProxyGateDialog.Gate(e, e.groups().get(0), null);
-                assertFalse(gate.formSettings().on());
-                gate.scopeButtons.get(ProxyGate.Scope.HOST).setSelected(true);
-                gate.hostBox.setSelectedItem("shop.test");
-                gate.effectButtons.get(ProxyGate.Effect.FAKE_200).setSelected(true);
-                gate.master.setOn(true, false);
-                gate.applyNow();
-                ProxyGate.Settings s = e.proxyGate();
-                assertTrue(s.on());
-                assertEquals(ProxyGate.Scope.HOST, s.scope());
-                assertEquals("shop.test", s.host());
-                assertEquals(ProxyGate.Effect.FAKE_200, s.effect());
-                assertEquals(Set.of("POST", "PUT", "PATCH", "DELETE"), s.methods(), "default: only data-changing methods");
-                gate.runTest();
-                assertTrue(gate.testResult.getText().startsWith("Sẽ giữ lại"), gate.testResult.getText());
-                assertNotNull(DataProtectionDialog.build(null, e, e.groups().get(0), null));
-            });
-            assertTrue(List.of(ProxyGate.Effect.values()).stream().allMatch(x -> !x.what.isBlank() && !x.when.isBlank()));
         } finally {
             e.close();
         }

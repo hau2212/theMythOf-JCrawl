@@ -433,10 +433,10 @@ final class TimePage {
         page.item("Mở hết", Icons::chevronsDown, () -> table.foldAll(false));
         page.item("Thu hết", Icons::chevronsUp, () -> table.foldAll(true));
         page.item("Chép báo cáo dạng chữ", Icons::document, all.size() + " API", this::copyReport);
-        page.cluster(Theme.Cluster.ROLE);
-        ActionMenus.general(page, panel, engine, gs.isEmpty() ? null : gs.get(0), () -> stale = true);
         page.cluster(Theme.Cluster.MINOR);
         page.item("Hướng dẫn chọn nhiều...", Icons::info, () -> Ui.popover(bar.more, "Chọn nhiều", Help.SELECT));
+        m.also(Theme.Cluster.ROLE);
+        ActionMenus.general(m.sub("Chặn và gửi lại", Icons::strategyShield), ui, bar.more, () -> stale = true);
         return m.menu();
     }
 

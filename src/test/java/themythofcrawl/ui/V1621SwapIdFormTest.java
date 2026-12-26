@@ -244,15 +244,15 @@ class V1621SwapIdFormTest {
             ApiGroup list = w.cap("GET", "/news", "", "[]"), one = w.cap("DELETE", "/shops/3/products/41", "", "{}"), make = w.cap("POST", "/orders", "{\"productId\":41}", "{\"id\":9}");
             w.act(() -> {
                 ClusterMenu m = ClusterMenu.popup();
-                ActionMenus.ids(m, w.ui.root(), w.e, list, null, null);
+                ActionMenus.ids(m, w.ui, list, null, null);
                 assertFalse(item(m, "Đổi ID rồi gửi...").isEnabled());
                 assertFalse(item(m, "Gửi với ID kế tiếp").isEnabled());
                 ClusterMenu n = ClusterMenu.popup();
-                ActionMenus.ids(n, w.ui.root(), w.e, one, null, null);
+                ActionMenus.ids(n, w.ui, one, null, null);
                 assertTrue(item(n, "Đổi ID rồi gửi...").isEnabled());
                 assertTrue(item(n, "Gửi với ID kế tiếp").isEnabled());
                 ClusterMenu o = ClusterMenu.popup();
-                ActionMenus.ids(o, w.ui.root(), w.e, make, null, null);
+                ActionMenus.ids(o, w.ui, make, null, null);
                 assertTrue(item(o, "Đổi ID rồi gửi...").isEnabled(), "another product, if one wants");
                 assertFalse(item(o, "Gửi với ID kế tiếp").isEnabled());
                 assertEquals("ID 41, đã dùng", ActionMenus.idWords(w.e, one));

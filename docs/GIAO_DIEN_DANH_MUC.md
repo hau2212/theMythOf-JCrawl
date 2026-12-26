@@ -3,22 +3,22 @@
 Đi kèm [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md). Sinh bằng `docs/mockups/giao_dien/soi/danh_muc.py` từ code V_16.21_beta, không gõ tay.
 File giao diện nào chưa xếp vào màn thì script báo lỗi, nên không sót được màn. Số trong bảng là số dòng trong file.
 
-Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106 menu, 72 bảng, trong 232 file giao diện.
+Tổng: 101 hộp thoại, 15 chỗ hỏi hoặc báo, 20 chỗ chọn file, 118 menu, 69 bảng, trong 240 file giao diện.
 
 ## S1. Khung chung: thanh trên, thanh trái, thanh trạng thái, tìm nhanh, menu
 
 | File | Số dòng | Hộp thoại | Hỏi, báo | Chọn file | Menu | Bảng |
 |---|---|---|---|---|---|---|
-| `Commands` | 254 |  |  |  |  |  |
+| `Commands` | 256 |  |  |  |  |  |
 | `CompareLine` | 155 |  |  |  |  |  |
 | `CrawlRoleButton` | 59 |  |  |  | 35 |  |
-| `Help` | 85 |  |  |  |  |  |
-| `MainPanel` | 2140 |  | 1030, 1305, 2101, 2113, 2117, 2121 | 971, 2090 | 2006 |  |
+| `Help` | 103 |  |  |  |  |  |
+| `MainPanel` | 2106 |  | 1016, 1291, 2067, 2079, 2083, 2087 | 957, 2056 | 1972 |  |
 | `Reachable` | 194 |  |  |  |  |  |
 | `Resume` | 121 |  |  |  |  |  |
 | `Shell` | 726 |  |  |  | 243 |  |
 | `SpotlightDialog` | 520 |  |  |  |  |  |
-| `TopBar` | 367 |  |  |  | 297 |  |
+| `TopBar` | 356 |  |  |  | 294 |  |
 | `TopMenus` | 232 |  |  |  | 33, 59, 92, 139, 205 |  |
 | `WorkBar` | 296 |  |  |  |  |  |
 
@@ -38,9 +38,9 @@ Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106
 | `Node` | 106 |  |  |  |  |  |
 | `ReplaceDialog` | 287 | 115 |  |  |  | 116 |
 | `TreeColumns` | 443 |  |  |  |  |  |
-| `TreeMenus` | 338 |  |  |  | 45, 195 |  |
+| `TreeMenus` | 318 |  |  |  | 45, 185 |  |
 | `TreeRenderer` | 1621 |  |  |  |  |  |
-| `TreeTab` | 907 |  |  |  | 188, 557 |  |
+| `TreeTab` | 898 |  |  |  | 185, 544 |  |
 | `VersionsPane` | 119 |  |  |  |  |  |
 
 ## S3. Thu thập > Theo thời gian
@@ -55,10 +55,10 @@ Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106
 |---|---|---|---|---|---|---|
 | `ApiCells` | 224 |  |  |  |  |  |
 | `ApiChips` | 76 |  |  |  |  |  |
-| `ApiPane` | 696 |  |  |  | 345 | 75 |
+| `ApiPane` | 700 |  |  |  | 346 | 75 |
 | `ApiPathLine` | 72 |  |  |  |  |  |
 | `ApiTab` | 1072 |  |  |  |  | 160 |
-| `ApiTabMenus` | 230 |  |  |  | 47, 134, 148, 179, 204 |  |
+| `ApiTabMenus` | 231 |  |  |  | 48, 135, 149, 180, 205 |  |
 | `GroupTableModel` | 549 |  |  |  |  |  |
 | `RoleStrip` | 40 |  |  |  |  |  |
 
@@ -96,7 +96,7 @@ Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106
 
 | File | Số dòng | Hộp thoại | Hỏi, báo | Chọn file | Menu | Bảng |
 |---|---|---|---|---|---|---|
-| `ApiChoose` | 111 | 42 |  |  |  |  |
+| `ApiChoose` | 117 | 48 |  |  |  |  |
 | `AuditRenderer` | 973 |  |  |  |  |  |
 | `AuditRows` | 22 |  |  |  |  |  |
 | `PlaceForm` | 104 | 80 |  |  |  |  |
@@ -216,7 +216,7 @@ Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106
 | `ServerPage` | 1272 |  |  |  | 252, 1169, 1183, 1207 | 167 |
 | `ServerSide` | 579 |  |  |  | 272 |  |
 | `ServerWrites` | 306 |  |  |  |  |  |
-| `TrackingDialog` | 154 | 125 |  |  |  |  |
+| `TrackingDialog` | 184 | 155 |  |  |  |  |
 | `TrackingService` | 853 |  | 668 |  |  |  |
 
 ## S11. Dự án > Đẩy lên server
@@ -235,12 +235,12 @@ Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106
 
 | File | Số dòng | Hộp thoại | Hỏi, báo | Chọn file | Menu | Bảng |
 |---|---|---|---|---|---|---|
-| `Setting` | 219 |  |  |  |  |  |
-| `SettingLines` | 297 |  |  |  |  |  |
-| `SettingRow` | 398 |  |  |  |  |  |
-| `SettingsPage` | 927 |  |  |  | 541 |  |
+| `Setting` | 277 |  |  |  |  |  |
+| `SettingLines` | 381 |  |  |  |  |  |
+| `SettingRow` | 435 |  |  |  |  |  |
+| `SettingsPage` | 978 |  |  |  | 576 |  |
 | `UiDisplayMode` | 93 |  |  |  |  |  |
-| `UiPrefs` | 253 |  |  |  |  |  |
+| `UiPrefs` | 219 |  |  |  |  |  |
 
 ## S13. Cài đặt > Nhật ký, tự kiểm tra, báo lỗi
 
@@ -250,22 +250,30 @@ Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106
 | `Diagnostics` | 113 |  |  |  |  |  |
 | `IssueForm` | 72 | 56 |  |  |  |  |
 | `LogPage` | 595 |  |  |  | 521, 552 | 74 |
-| `LogReport` | 154 |  |  |  |  |  |
+| `LogReport` | 155 |  |  |  |  |  |
 | `ReportPage` | 217 | 209 |  |  |  |  |
 
 ## S14. Chặn: hàng chờ, thiết lập, luật
 
 | File | Số dòng | Hộp thoại | Hỏi, báo | Chọn file | Menu | Bảng |
 |---|---|---|---|---|---|---|
-| `ActionGuideTabBuilder` | 365 |  |  |  |  |  |
-| `ActionLedgerTabBuilder` | 976 | 911 | 842, 853, 856, 870, 873, 885, 908 | 837, 862 | 822 | 151, 931 |
-| `ActionMenus` | 147 |  |  |  | 31 |  |
-| `ActionProtocolAuditTabBuilder` | 419 |  |  |  |  | 135, 284 |
-| `ActionWorkbenchDialog` | 1189 | 114 | 442, 709, 711, 723, 725, 941 | 702, 717 |  | 611 |
-| `DataProtectionDialog` | 338 |  | 215, 322 |  |  |  |
-| `ProxyFlowDiagram` | 183 |  |  |  |  |  |
-| `ProxyGateDialog` | 529 | 51 |  |  |  |  |
-| `ProxyInterceptDialog` | 943 | 136 |  |  |  | 340 |
+| `ActionMenus` | 176 |  |  |  | 31 |  |
+| `GateBoard` | 292 | 280 |  |  | 76, 210 | 97 |
+| `GateLines` | 764 |  |  |  | 699 |  |
+| `GateList` | 393 |  | 361 | 348 | 272, 294 |  |
+| `GateLogForm` | 99 |  |  |  |  |  |
+| `GateRuleForm` | 486 | 477 |  |  |  |  |
+| `GateTryForm` | 132 |  |  |  | 42 |  |
+| `GateWords` | 101 |  |  |  |  |  |
+| `HeldSend` | 135 |  |  |  |  |  |
+| `IdsForm` | 507 | 123 |  | 489 | 344, 454 | 94 |
+| `ListLine` | 172 |  |  |  |  | 46 |
+| `QueueList` | 312 |  |  |  |  |  |
+| `QueuePane` | 485 |  |  |  | 458 |  |
+| `QueueWindow` | 142 | 80 |  |  |  |  |
+| `ResendForm` | 372 | 100 |  |  | 302 |  |
+| `ResendList` | 275 |  |  |  | 194, 205, 231 |  |
+| `TypedViewer` | 38 |  |  |  |  |  |
 | `burp/ProxyGateHandler` | 388 |  |  |  |  |  |
 
 ## S15. Hộp thoại về nhánh
@@ -310,7 +318,7 @@ Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106
 | `WebBridge` | 301 |  |  |  |  |  |
 | `WebCompare` | 385 |  |  |  |  |  |
 | `WebNameDesk` | 383 |  |  |  |  |  |
-| `WebReads` | 572 |  |  |  |  |  |
+| `WebReads` | 575 |  |  |  |  |  |
 | `WebSheet` | 1291 |  |  |  |  |  |
 | `WebSheets` | 228 |  |  |  |  |  |
 
@@ -318,16 +326,16 @@ Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106
 
 | File | Số dòng | Hộp thoại | Hỏi, báo | Chọn file | Menu | Bảng |
 |---|---|---|---|---|---|---|
-| `Ask` | 476 | 223 |  |  |  |  |
+| `Ask` | 472 | 223 |  |  |  |  |
 | `BackSteps` | 69 |  |  |  |  |  |
 | `CardStack` | 166 |  |  |  |  |  |
-| `CellPaint` | 178 |  |  |  |  |  |
+| `CellPaint` | 185 |  |  |  |  |  |
 | `ClusterMenu` | 523 |  |  |  |  |  |
 | `ColumnMemory` | 477 |  |  |  | 438 |  |
 | `DayPicker` | 183 |  |  |  | 30 |  |
 | `DialogFrame` | 594 | 90 |  |  |  |  |
-| `GroupTable` | 930 |  |  |  |  | 127, 242 |
-| `Icons` | 1935 |  |  |  |  |  |
+| `GroupTable` | 1025 |  |  |  |  | 132, 334 |
+| `Icons` | 1922 |  |  |  |  |  |
 | `Notes` | 50 |  |  |  |  |  |
 | `OneEnter` | 52 |  |  |  |  |  |
 | `PageRow` | 62 |  |  |  |  |  |
@@ -337,7 +345,7 @@ Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106
 | `SideSplit` | 120 |  |  |  |  |  |
 | `TickLine` | 182 |  |  |  | 41 |  |
 | `TickTable` | 589 |  |  |  |  | 90 |
-| `Ui` | 800 |  |  |  | 705 |  |
+| `Ui` | 796 |  |  |  | 701 |  |
 | `UiHost` | 32 |  |  |  |  |  |
 | `WindowHabits` | 273 |  |  |  |  |  |
 | `WrapLayout` | 102 |  |  |  |  |  |
@@ -349,16 +357,16 @@ Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106
 | `kit/EmptyState` | 208 |  |  |  |  |  |
 | `kit/FilterChip` | 167 |  |  |  |  |  |
 | `kit/LinkButton` | 86 |  |  |  |  |  |
-| `kit/MethodChipBar` | 298 |  |  |  |  |  |
 | `kit/ModernToggleSwitch` | 293 |  |  |  |  |  |
 | `kit/OneRow` | 271 |  |  |  |  |  |
 | `kit/PathLine` | 359 |  |  |  |  |  |
 | `kit/PickGrid` | 286 |  |  |  |  |  |
-| `kit/Pill` | 277 |  |  |  |  |  |
+| `kit/Pill` | 269 |  |  |  |  |  |
 | `kit/RichHoverCard` | 408 |  |  |  |  |  |
 | `kit/SearchField` | 143 |  |  |  |  |  |
 | `kit/SectionHeader` | 63 |  |  |  |  |  |
 | `kit/SegmentedToggle` | 345 |  |  |  |  |  |
+| `kit/Sentence` | 192 |  |  |  |  |  |
 | `kit/ThemedTable` | 322 |  |  |  |  |  |
 | `kit/ThemedTree` | 436 |  |  |  |  |  |
 | `kit/ToastPane` | 266 |  |  |  |  |  |
@@ -371,7 +379,7 @@ Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106
 
 Sinh bằng `docs/mockups/giao_dien/soi/chu.py --list`. Loại nhiều chỗ chỉ ghi số dòng.
 
-11599 chuỗi tiếng Việt trong 333 file
+11594 chuỗi tiếng Việt trong 343 file
 
 ### Lặp từ: 0
 
@@ -385,14 +393,11 @@ Sinh bằng `docs/mockups/giao_dien/soi/chu.py --list`. Loại nhiều chỗ ch�
 ### Dấu cộng hay chữ trong nút thay cho icon: 0
 
 
-### Hai dấu cách liền nhau: 2
+### Hai dấu cách liền nhau: 0
 
-- `ui/ActionGuideTabBuilder.java:99` [Trình duyệt]  bạn bấm Lưu / Xóa / Duyệt trên web\n
-- `ui/ActionGuideTabBuilder.java:109`          v   (API đã lưu vào Cây)\n
 
-### Dấu chấm than: 1
+### Dấu chấm than: 0
 
-- `ui/ProxyInterceptDialog.java:245` Xem đầy đủ Nhánh đích, Host, Method và chỉnh Raw HTTP trước khi bấm Gửi tới site. (Mọi request chờ cũng hiện t
 
 ### Gạch dài: 0
 

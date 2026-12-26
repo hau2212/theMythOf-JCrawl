@@ -37,6 +37,7 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
 import themythofcrawl.core.Text;
+import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.Card;
 import themythofcrawl.ui.kit.RichHoverCard;
 import themythofcrawl.ui.kit.ToolbarGroup;
@@ -340,11 +341,6 @@ public final class Ui {
 
     public static JButton accent(String text, Function<Theme, Theme.Token> tokenSupplier, Runnable action) {
         return accent(text, null, tokenSupplier, null, null, action);
-    }
-
-    public static JButton accent(String text, Function<Theme, Icon> iconFn, Function<Theme, Theme.Token> tokenSupplier,
-                                 Runnable action) {
-        return accent(text, iconFn, tokenSupplier, null, null, action);
     }
 
     public static JButton accent(String text, Function<Theme, Icon> iconFn, Function<Theme, Theme.Token> tokenSupplier,
@@ -707,7 +703,7 @@ public final class Ui {
         pop.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
         pop.add(card);
         if (anchor != null && anchor.isShowing()) {
-            pop.show(anchor, 0, anchor.getHeight());
+            BarButton.drop(pop, anchor);
         }
         return pop;
     }

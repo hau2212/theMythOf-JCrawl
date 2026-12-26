@@ -357,11 +357,10 @@ final class V24BetaTest {
                 }
 
                 ApiGroup focus = e.groups().get(0);
-                JPanel wbL = ActionWorkbenchDialog.buildWorkbenchPanel(
-                        uiLight.root(), e, focus, null, focus.branch(), ActionWorkbenchDialog.TAB_STRATEGY, () -> { }, () -> { });
-                assertNoRawHtmlAnywhere(wbL, "ActionWorkbenchDialog Tab 1 V2.4");
+                JPanel wbL = new ResendForm(uiLight, focus, List.of(), null).panel;
+                assertNoRawHtmlAnywhere(wbL, "ResendForm");
                 if (saveShots) {
-                    savePng(outDir.resolve("03_workbench_tab1_v24_light.png"),
+                    savePng(outDir.resolve("03_resend_v24_light.png"),
                             renderOffscreen(wbL, 1040, 690));
                     savePng(outDir.resolve("04_main_header_intercept_badge_light.png"),
                             renderOffscreen(uiLight.headerPanel(), 1200, 64));

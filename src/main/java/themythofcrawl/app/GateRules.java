@@ -256,10 +256,15 @@ public final class GateRules {
     }
 
     /** From now on this API goes this way, whatever the others say; null = by the others again. */
-    public void api(ApiGroup g, ProxyEffect effect) {
-        if (g == null) {
-            return;
+    public Change api(ApiGroup g, ProxyEffect effect) {
+        List<ActionPolicy> was = rules().all();
+        if (g != null) {
+            put(g, effect);
         }
+        return new Change(was, rules().all(), null);
+    }
+
+    private void put(ApiGroup g, ProxyEffect effect) {
         String called = Text.apiLabel(g.gid());
         if (effect != null) {
             own(g.method(), g.host(), g.path(), e.sameApi().template(g), g.gid(), called, effect);
@@ -275,21 +280,23 @@ public final class GateRules {
     }
 
     /**
-     * From now on every request like this one goes this way, on the tree or not yet: /orders/77 and /orders/78 as well. What a number may be
-     * the name of something in ({@code /step/1}) stays as it is.
+     * From now on every request like these goes this way, on the tree or not yet: /orders/77 and /orders/78 as well. What a number may be the
+     * name of something in ({@code /step/1}) stays as it is.
+     *
+     * @param of each with method, host and path
      */
-    public void call(String method, String host, String path, ProxyEffect effect) {
-        String clean = Text.stripQuery(path), all = e.sameApi().spread(host, clean), called = method.toUpperCase(Locale.ROOT) + " " + Text.shortPath(all, 60);
-        own(method, host, clean, all, null, called, effect);
-        saved(called + ": " + (effect == null ? "theo thiết lập chung" : words(effect)) + ".", null);
-    }
-
-    /** {@link #call} for many at once, each with method, host and path. */
     public Change calls(List<String[]> of, ProxyEffect effect) {
-        return change(r -> of.forEach(c -> {
-            String clean = Text.stripQuery(c[2]), all = e.sameApi().spread(c[1], clean);
-            own(c[0], c[1], clean, all, null, c[0] + " " + Text.shortPath(all, 60), effect);
-        }), of.size() + " request: " + (effect == null ? "theo thiết lập chung" : words(effect)) + ".");
+        List<String> named = new ArrayList<>();
+        List<ActionPolicy> was = rules().all();
+        for (String[] c : of) {
+            String clean = Text.stripQuery(c[2]), all = e.sameApi().spread(c[1], clean), called = c[0].toUpperCase(Locale.ROOT) + " " + Text.shortPath(all, 60);
+            own(c[0], c[1], clean, all, null, called, effect);
+            named.add(called);
+        }
+        if (!named.isEmpty()) {
+            saved((named.size() == 1 ? named.get(0) : named.size() + " request") + ": " + (effect == null ? "theo thiết lập chung" : words(effect)) + ".", null);
+        }
+        return new Change(was, rules().all(), null);
     }
 
     /** {@link #api} for many at once. */
@@ -358,15 +365,22 @@ public final class GateRules {
                 && p.methods().equals(ActionEngine.ACTION_METHODS);
     }
 
-    public void branch(String branch, ProxyEffect effect) {
+    public Change branch(String branch, ProxyEffect effect) {
+        List<ActionPolicy> was = rules().all();
         if (Text.blank(branch)) {
-            return;
+            return new Change(was, was, null);
         }
         rules().bulkDelete(rules().all().stream().filter(p -> branchOnly(p, branch)).map(ActionPolicy::id).toList(), "Đổi luật của nhánh " + branch);
         if (effect != null) {
             rules().place(rule(null, "", ScopeType.BRANCH, List.of(branch), "", PathMatchType.WILDCARD, "", null, List.of("POST", "PUT", "PATCH", "DELETE"), effect));
         }
         saved("Nhánh '" + Hierarchy.normalize(branch) + "': " + (effect == null ? "theo thiết lập chung" : words(effect)) + ".", null);
+        return new Change(was, rules().all(), null);
+    }
+
+    /** The rule for just this branch and the ones in it, on or off; null = none. */
+    public ActionPolicy ofBranch(String branch) {
+        return rules().all().stream().filter(x -> branchOnly(x, branch)).findFirst().orElse(null);
     }
 
     static String words(ProxyEffect e) {
@@ -426,13 +440,15 @@ public final class GateRules {
         return p != null && p.enabled();
     }
 
-    public void holdActions(boolean on) {
+    public Change holdActions(boolean on) {
+        List<ActionPolicy> was = rules().all();
         if (on) {
             rules().upsert(OldRules.hold());
         } else {
             rules().delete(OldRules.HOLD_ID, "Tắt giữ lại mọi API thao tác");
         }
         saved((on ? "Bật" : "Tắt") + " giữ lại mọi API thao tác.", null);
+        return new Change(was, rules().all(), null);
     }
 
     /** Changes the list and keeps it; {@code said} goes to the log. */
@@ -466,11 +482,6 @@ public final class GateRules {
         /** This change and the one made right after it, as one. */
         Change and(Change next) {
             return new Change(List.copyOf(was.values()), List.copyOf(next.is.values()), hadOn);
-        }
-
-        /** How many rules are there now that were not before, or gone (below 0). */
-        public int more() {
-            return is.size() - was.size();
         }
 
         /** Takes back what this change did and nothing else; a rule that was changed again since then stays as it is, and false says so. */

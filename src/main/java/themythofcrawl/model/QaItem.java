@@ -422,10 +422,6 @@ public record QaItem(String id, Kind kind, String question, List<QaImage> imgs, 
         return edit().kind(k).question(q).images(keep).done();
     }
 
-    public QaItem withDetails(Kind k, String q, List<QaImage> images, Severity sev, AskTo to, String dueDate) {
-        return edit().kind(k).question(q).images(images).severity(sev).askTo(to).due(dueDate).done();
-    }
-
     public QaItem withStatus(Status st) {
         return edit().status(st).done();
     }

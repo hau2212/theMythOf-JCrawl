@@ -139,7 +139,7 @@ final class TreeMenus {
             rules.item("Bật, tắt vai trò...", Icons::role, () -> ui.roleScopeDialog(false, RoleScopes.Scope.BRANCH, List.of(path), null, null));
             boolean waits = engine.gate().branch(path) == ActionPolicy.ProxyEffect.INTERCEPT_WAIT;
             rules.check("Chờ duyệt: request vào nhánh này phải đợi bấm Gửi", waits, on -> waitFor(ui, path, on));
-            rules.item("Luật cho nhánh này...", Icons::sliders, () -> ActionWorkbenchDialog.showForBranch(c, engine, path, () -> ui.tick(true)));
+            rules.item("Luật cho nhánh này...", Icons::sliders, engine.gate().ofBranch(path) == null ? "chưa có" : null, () -> GateRuleForm.branch(ui, path, () -> ui.tick(true)));
 
             m.also(Theme.Cluster.MINOR);
             ClusterMenu copy = m.sub("Chép", Icons::document);
@@ -155,10 +155,8 @@ final class TreeMenus {
     }
 
     static void waitFor(MainPanel ui, String branch, boolean on) {
-        ui.engine.gate().branch(branch, on ? ActionPolicy.ProxyEffect.INTERCEPT_WAIT : null);
-        ui.syncHeader();
-        ui.flash(on ? "Đã bật chờ duyệt cho nhánh " + Hierarchy.leaf(branch) + ". Request khớp hiện ngay trên cây, nhãn Chờ duyệt"
-                : "Đã tắt chờ duyệt cho nhánh " + Hierarchy.leaf(branch));
+        ActionMenus.did(ui, on ? "Đã bật chờ duyệt cho nhánh " + Hierarchy.leaf(branch) + ". Request khớp hiện ngay trên cây, nhãn Chờ duyệt"
+                : "Đã tắt chờ duyệt cho nhánh " + Hierarchy.leaf(branch), ui.engine.gate().branch(branch, on ? ActionPolicy.ProxyEffect.INTERCEPT_WAIT : null), null);
     }
 
     private static void sendBranch(MainPanel ui, List<ApiGroup> many, List<PendingRequest> held) {
@@ -213,10 +211,8 @@ final class TreeMenus {
         m.cluster(Theme.Cluster.SEND);
         m.item("Gửi tới site ngay", Icons::send, () -> HeldSend.go(ui, List.of(pr), ResolutionKind.FORWARD));
         m.item("Gửi riêng, không qua Burp", Icons::send, "Logger++ không thấy", () -> HeldSend.go(ui, List.of(pr), ResolutionKind.FORWARD_QUIET));
-        m.item("Gửi và từ nay cho đi thẳng", Icons::check, () -> {
-            HeldSend.always(ui, pr, ActionPolicy.ProxyEffect.ALLOW_EXPLICIT);
-            HeldSend.go(ui, List.of(pr), ResolutionKind.FORWARD);
-        });
+        m.item("Gửi và từ nay cho đi thẳng", Icons::check,
+                () -> HeldSend.always(ui, List.of(pr), ActionPolicy.ProxyEffect.ALLOW_EXPLICIT, () -> HeldSend.go(ui, List.of(pr), ResolutionKind.FORWARD)));
         int all = engine.proxyQueue().pendingCount();
         if (picked.size() > 1 || all > 1) {
             m.cluster(Theme.Cluster.SEND);

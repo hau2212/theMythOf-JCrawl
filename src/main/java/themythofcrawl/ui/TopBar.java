@@ -10,6 +10,7 @@ import javax.swing.JPanel;
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.Hierarchy;
+import themythofcrawl.core.Resend;
 import themythofcrawl.core.Text;
 import themythofcrawl.send.SendDispatcher;
 import themythofcrawl.ui.kit.BarButton;
@@ -88,11 +89,11 @@ final class TopBar {
             if (engine.proxyQueue().pendingCount() > 0) {
                 ui.queue.show();
             } else {
-                ProxyGateDialog.show(ui);
+                ui.settings.go(Setting.Part.GATE);
             }
         }));
         BarGroup gateGroup = new BarGroup("Chặn", Icons::strategyShield, t -> t.cluster(Theme.Cluster.ROLE), null, gateSwitch, gateState)
-                .onHead(() -> ProxyGateDialog.show(ui), "Thiết lập chặn: request nào, và làm gì với nó");
+                .onHead(() -> ui.settings.go(Setting.Part.GATE), "Thiết lập chặn: request nào, và làm gì với nó");
 
         target.onBranch(ui::setDestination).onOpen(this::targetMenu);
         BarButton add = BarButton.icon(Icons::plus, "Thêm mục con").look(BarButton.Look.BARE, t -> t.cluster(Theme.Cluster.VIEW));
@@ -316,17 +317,9 @@ final class TopBar {
             m.cluster(Theme.Cluster.SEND).item("Hủy hàng đợi gửi", Icons::stop, waiting + " request", () -> engine.cancelPending("Đã hủy"));
         }
         m.cluster(Theme.Cluster.ROLE);
-        m.item("Thiết lập chặn...", Icons::strategyShield, engine.gate().on() ? "đang bật" : "đang tắt", () -> ProxyGateDialog.show(ui));
+        m.item("Thiết lập chặn...", Icons::strategyShield, engine.gate().on() ? "đang bật" : "đang tắt", () -> ui.settings.go(Setting.Part.GATE));
         m.item("Hàng chờ duyệt...", Icons::hourglass, held > 0 ? held + " request" : "trống", () -> ui.queue.show());
-        int rules = engine.actionPolicyLedger().activeBlockingCount();
-        m.item("Chặn và gửi lại...", Icons::workbench, rules > 0 ? rules + " luật đang bật" : null,
-                () -> ActionWorkbenchDialog.show(ui.root(), engine, ui.api != null ? ui.api.currentGroup() : null, null,
-                        ActionWorkbenchDialog.TAB_STRATEGY, () -> {
-                            ui.syncHeader();
-                            if (ui.settings != null) {
-                                ui.settings.load();
-                            }
-                        }));
+        m.item("Cách gửi lại...", Icons::strategySwap, Resend.of(engine.config().actionMode).label, () -> ui.settings.show(ResendList.Ways.KEY));
 
         m.cluster(Theme.Cluster.MINOR);
         Config c = engine.config();

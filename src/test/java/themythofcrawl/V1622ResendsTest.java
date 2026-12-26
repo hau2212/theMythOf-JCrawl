@@ -259,7 +259,7 @@ class V1622ResendsTest {
         e.resends().set(List.of(del), ActionMode.AUTO_SMART);
         shop.put("/orders", "78");
         assertNull(e.resends().newId(del, make, make.origResponse().bytes()));
-        e.sendWithProducer(del, null, List.of(del.results().get(1)));
+        e.sendEachRoleOwnObject(del, List.of(del.results().get(1)));
         idle();
         assertEquals(List.of("crawl POST /checkout", "b DELETE /orders/78"), sent().subList(0, 2));
         assertTrue(said().contains("response không có ID ở $.nope.id"), said());
@@ -328,7 +328,7 @@ class V1622ResendsTest {
     void aMakerThatFailsIsSaid() throws Exception {
         ApiGroup make = cap("POST", "/orders-old", "{\"sku\":\"A\"}", 201, "{\"id\":78}"), del = cap("DELETE", "/orders/78", "", 200, "{}");
         e.resends().choose(del, make);
-        e.sendWithProducer(del, null, List.of(del.results().get(0)));
+        e.sendEachRoleOwnObject(del, List.of(del.results().get(0)));
         idle();
         assertTrue(said().contains("không được, site trả 404"), said());
         assertEquals("a DELETE /orders/78", sent().get(1), "sent as it is");

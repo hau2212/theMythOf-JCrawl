@@ -178,7 +178,6 @@ public final class ApiGroup {
     public Blob firstOkRequest() { Exchange x = firstOk; return x == null ? null : x.request(); }
     public Blob firstOkResponse() { Exchange x = firstOk; return x == null ? null : x.response(); }
     public Integer firstOkStatus() { Exchange x = firstOk; return x == null ? null : x.status(); }
-    public Integer firstOkLength() { Exchange x = firstOk; return x == null ? null : x.length(); }
     /** The current exchange: the response shown for this API and the request that got it. */
     public Exchange exchange() {
         Exchange x = exchange;

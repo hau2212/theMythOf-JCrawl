@@ -47,7 +47,6 @@ import themythofcrawl.excel.TargetEntry;
 import themythofcrawl.excel.TargetList;
 import themythofcrawl.model.ActionPolicy;
 import themythofcrawl.model.ActionPolicy.ProxyEffect;
-import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.HeaderRule;
 import themythofcrawl.model.Role;
 import themythofcrawl.store.Workspaces;
@@ -422,11 +421,8 @@ final class V22BetaTest {
                 ui.roles.roleTable().setRowSelectionInterval(0, 0);
                 savePng(outDir.resolve("07_roles_light_1280.png"), renderOffscreen(ui.root(), 1280, 760));
 
-                // 9. ActionWorkbenchDialog Tab 2 (Luật Chặn Proxy) Light
-                ApiGroup g = e.groups().isEmpty() ? null : e.groups().get(0);
-                JPanel wbPanel = ActionWorkbenchDialog.buildWorkbenchPanel(
-                        ui.root(), e, g, null, "Orders > Checkout", ActionWorkbenchDialog.TAB_INTERCEPT_RULES, () -> {}, () -> {});
-                savePng(outDir.resolve("09_workbench_proxy_rules_light.png"), renderOffscreen(wbPanel, 1040, 680));
+                // 9. The rule of a branch, light
+                savePng(outDir.resolve("09_branch_rule_light.png"), renderOffscreen(GateRuleForm.ofBranch(ui, "Orders > Checkout", null).panel, 760, 520));
 
                 // 10. PathRuleForm Light
                 TargetEntry te = e.targets().entries().get(0);

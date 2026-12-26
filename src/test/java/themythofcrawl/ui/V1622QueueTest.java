@@ -487,7 +487,7 @@ class V1622QueueTest {
         act(() -> e.gate().turn(true));
         assertEquals(ProxyEffect.INTERCEPT_WAIT, e.gate().look("POST", SHOP.host(), "/api/orders/77/cancel", "N").effect());
         PendingRequest a = hold("N", "POST", "/api/orders/77/cancel?x=1", "{}");
-        act(() -> HeldSend.always(ui, a, ProxyEffect.ALLOW_EXPLICIT));
+        act(() -> HeldSend.always(ui, List.of(a), ProxyEffect.ALLOW_EXPLICIT, null));
         assertEquals(ProxyEffect.ALLOW_EXPLICIT, e.gate().look("POST", SHOP.host(), "/api/orders/77/cancel", "N").effect());
         assertEquals(ProxyEffect.ALLOW_EXPLICIT, e.gate().look("POST", SHOP.host(), "/api/orders/78/cancel?y=2", "Khác").effect());
         assertEquals(ProxyEffect.INTERCEPT_WAIT, e.gate().look("DELETE", SHOP.host(), "/api/orders/77/cancel", "N").effect(), "only this method");
@@ -505,9 +505,32 @@ class V1622QueueTest {
         act(p::refresh);
         assertEquals("trùng API " + g.gid(), p.list.model.get(0).known());
         assertTrue(p.note.text().contains("đã có trên cây: API " + g.gid()), p.note.text());
-        act(() -> HeldSend.always(ui, a, ProxyEffect.BLOCK_DROP));
+        act(() -> HeldSend.always(ui, List.of(a), ProxyEffect.BLOCK_DROP, null));
         assertEquals(ProxyEffect.BLOCK_DROP, e.gate().look("POST", SHOP.host(), "/api/orders/12/cancel", "N").effect());
         assertEquals(1, e.actionPolicyLedger().all().stream().filter(x -> x.pathPattern().contains("orders")).count(), "one rule for one API");
+        assertEquals("Từ nay POST /api/orders/{id}/cancel: chặn hẳn", ui.toastPane.lastMessage());
+        act(ui::undoLast);
+        assertEquals(ProxyEffect.INTERCEPT_WAIT, e.gate().look("POST", SHOP.host(), "/api/orders/12/cancel", "N").effect(), "taken back");
+        assertFalse(a.isDone(), "the request itself goes on waiting");
+    }
+
+    /** "Gửi và từ nay cho đi thẳng": both, with one way back for the rule; the question of the scope stops both. */
+    @Test
+    void sentAndFromNowOn() throws Exception {
+        act(() -> e.gate().turn(true));
+        PendingRequest a = hold("N", "POST", "/api/a", "{}"), b = hold("N", "DELETE", "/api/b/5", "");
+        act(() -> HeldSend.always(ui, List.of(a, b), ProxyEffect.ALLOW_EXPLICIT, () -> new HeldSend.Result(0, 0, 0, true, "Chưa gửi")));
+        assertEquals(List.of(), GateList.rules(e), "stopped at the question");
+        assertFalse(a.isDone() || b.isDone());
+        act(() -> HeldSend.always(ui, List.of(a, b), ProxyEffect.ALLOW_EXPLICIT, () -> HeldSend.go(ui, List.of(a, b), ResolutionKind.FORWARD_QUIET)));
+        end(a);
+        end(b);
+        assertTrue(ui.toastPane.lastMessage().endsWith(". Từ nay 2 loại request này: cho đi thẳng"), ui.toastPane.lastMessage());
+        assertEquals(ProxyEffect.ALLOW_EXPLICIT, e.gate().look("DELETE", SHOP.host(), "/api/b/6", "N").effect());
+        assertEquals(ProxyEffect.ALLOW_EXPLICIT, e.gate().look("POST", SHOP.host(), "/api/a", "N").effect());
+        act(ui::undoLast);
+        assertEquals(List.of(), GateList.rules(e));
+        assertEquals(ProxyEffect.INTERCEPT_WAIT, e.gate().look("DELETE", SHOP.host(), "/api/b/6", "N").effect());
     }
 
     // ------------------------------------------------------------------ what is said

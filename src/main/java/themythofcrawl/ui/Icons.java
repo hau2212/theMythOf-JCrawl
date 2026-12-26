@@ -1065,15 +1065,6 @@ public final class Icons {
         });
     }
 
-    public static Icon strategySnapshot(Color color, int size) {
-        return grid16("stratSnap", color, size, (g, col) -> {
-            Rectangle2D r = new Rectangle2D.Double(2, 3, 12, 10);
-            wash(g, r);
-            g.draw(r);
-            g.draw(poly(false, 5, 8.2, 7.2, 10.4, 11.2, 5.8));
-        });
-    }
-
     public static Icon strategySwap(Color color, int size) {
         return grid16("stratSwap", color, size, (g, col) -> {
             Rectangle2D a = new Rectangle2D.Double(1.8, 2.2, 5.2, 5.2);
@@ -1725,19 +1716,15 @@ public final class Icons {
     public static Icon send(Theme t) { return send(t.fg); }
     public static Icon stop(Theme t) { return stop(t.danger.text()); }
     public static Icon folder(Theme t) { return folder(t.fg); }
-    public static Icon undo(Theme t) { return undo(t.fg); }
     public static Icon document(Theme t) { return document(t.fg); }
     public static Icon save(Theme t) { return save(t.fg); }
     public static Icon refresh(Theme t) { return refresh(t.fg); }
     public static Icon plus(Theme t) { return plus(t.success.text()); }
     public static Icon search(Theme t) { return search(t.muted); }
     public static Icon clean(Theme t) { return clean(t.danger.text()); }
-    public static Icon codeBraces(Theme t) { return codeBraces(t.fg); }
     public static Icon upload(Color c) { return upload(c, 14); }
     public static Icon upload(Color c, int size) { return vectorIcon("upload", c, size); }
-    public static Icon upload(Theme t) { return upload(t.fg, 14); }
     public static Icon download(Theme t) { return download(t.fg, 14); }
-    public static Icon strategySnapshot(Theme t) { return strategySnapshot(t.info.text(), 14); }
     public static Icon boxedVectorIcon(String kind, Theme.Token tok, int size) {
         Icon inner = vectorIcon(kind, tok.text(), Math.max(10, size - 4));
         return new Icon() {

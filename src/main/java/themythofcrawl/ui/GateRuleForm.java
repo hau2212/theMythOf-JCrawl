@@ -88,6 +88,39 @@ final class GateRuleForm {
         open(new GateRuleForm(ui, p, done));
     }
 
+    /** The rule of this API, or a new one that is about it. Kept at once, wherever it was opened from. */
+    static void api(MainPanel ui, ApiGroup g, Runnable after) {
+        open(ofApi(ui, g, after));
+    }
+
+    static GateRuleForm ofApi(MainPanel ui, ApiGroup g, Runnable after) {
+        ActionPolicy p = ui.engine.gate().of(g);
+        GateRuleForm f = new GateRuleForm(ui, p, x -> GateList.keep(ui, p, x, after));
+        if (p == null) {
+            f.where.setSelectedIndex(API, false);
+            f.choose(g);
+            f.turned();
+        }
+        return f;
+    }
+
+    /** The rule of this branch, or a new one that is about it. */
+    static void branch(MainPanel ui, String path, Runnable after) {
+        open(ofBranch(ui, path, after));
+    }
+
+    static GateRuleForm ofBranch(MainPanel ui, String path, Runnable after) {
+        ActionPolicy p = ui.engine.gate().ofBranch(path);
+        GateRuleForm f = new GateRuleForm(ui, p, x -> GateList.keep(ui, p, x, after));
+        if (p == null) {
+            f.at.clear();
+            f.where.setSelectedIndex(BRANCH, false);
+            f.addBranch(path);
+            f.turned();
+        }
+        return f;
+    }
+
     GateRuleForm(MainPanel ui, ActionPolicy was, Consumer<ActionPolicy> done) {
         this.ui = ui;
         this.engine = ui.engine;

@@ -2,8 +2,11 @@ package themythofcrawl.ui;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.Supplier;
 
 import themythofcrawl.app.Engine;
+import themythofcrawl.app.GateRules;
 import themythofcrawl.core.ProxyInterceptQueue.PendingRequest;
 import themythofcrawl.core.ProxyInterceptQueue.ResolutionKind;
 import themythofcrawl.core.Text;
@@ -81,12 +84,27 @@ final class HeldSend {
         return p.method() + " " + ui.engine.sameApi().spread(p.service() == null ? null : p.service().host(), p.path());
     }
 
-    /** From now on requests like this one go this way, on the tree or not yet. */
-    static void always(MainPanel ui, PendingRequest p, ProxyEffect x) {
-        if (p.service() != null) {
-            ui.engine.gate().call(p.method(), p.service().host(), p.path(), x);
+    /**
+     * From now on requests like these go this way, on the tree or not yet. Can be taken back.
+     *
+     * @param now what becomes of the ones that wait, null = they go on waiting; stopped there, nothing is changed for later either
+     */
+    static void always(MainPanel ui, Collection<PendingRequest> held, ProxyEffect x, Supplier<Result> now) {
+        List<PendingRequest> l = held.stream().filter(p -> p.service() != null).toList();
+        List<String> like = l.stream().map(p -> like(ui, p)).distinct().toList();
+        GateRules.Change c = ui.engine.gate().calls(l.stream().map(p -> new String[] {p.method(), p.service().host(), p.path()}).toList(), x);
+        Result r = now == null ? null : now.get();
+        if (r != null && r.stopped()) {
+            c.back();
+            ui.syncHeader();
+            return;
         }
-        ui.syncHeader();
+        String first = r == null || r.said().isEmpty() ? "" : r.said() + ". ";
+        String what = first + "Từ nay " + (like.size() == 1 ? Text.shortPath(like.get(0), 48) : like.size() + " loại request này") + ": " + GateWords.label(x).toLowerCase(Locale.ROOT);
+        if (c.none()) {
+            ui.flash(what);
+        }
+        ActionMenus.did(ui, what, c, null);
     }
 
     private static Result said(MainPanel ui, Result r) {

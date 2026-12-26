@@ -127,7 +127,7 @@ class V1616LightTest {
                 c.e.replayQuiet(g, g.results());
                 c.e.forceRawReplay(g, List.of(g.origResult()));
                 c.e.sendEachRoleOwnObject(g, g.results());
-                assertFalse(c.e.sendWithUniqueRefresh(g, g.results()));
+                c.e.sendFresh(g, g.results());
                 c.e.probeRole(g, c.e.roles().all().get(0));
                 V1613KeepOkTest.waitSends(c.e);
                 assertEquals(0, sent.get());

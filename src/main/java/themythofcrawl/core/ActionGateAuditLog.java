@@ -49,9 +49,6 @@ public final class ActionGateAuditLog {
         }
     }
 
-    public record Stats(int total, int actionTotal, int blocked, int passedExplicit, int passedDefault) {
-    }
-
     private final int capacity;
     private final AtomicLong seqGen = new AtomicLong(1);
     private final Deque<Entry> entries = new ArrayDeque<>();
@@ -150,67 +147,6 @@ public final class ActionGateAuditLog {
         synchronized (entries) {
             return new ArrayList<>(entries);
         }
-    }
-
-    /**
-     * Filter audit entries.
-     *
-     * @param actionOnly    when true, only POST/PUT/PATCH/DELETE or action-hinted requests
-     * @param verdictMode   "ALL", "BLOCKED", or "PASSED"
-     * @param methodFilter  "ALL" or specific HTTP method
-     * @param query         free-text substring against path, host, branch, policyName, reason
-     */
-    public List<Entry> filter(boolean actionOnly, String verdictMode, String methodFilter, String query) {
-        String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        String vm = verdictMode == null ? "ALL" : verdictMode.trim().toUpperCase(Locale.ROOT);
-        String mf = methodFilter == null ? "ALL" : methodFilter.trim().toUpperCase(Locale.ROOT);
-        List<Entry> out = new ArrayList<>();
-        for (Entry e : all()) {
-            if (actionOnly && !e.actionProtocol()) {
-                continue;
-            }
-            if ("BLOCKED".equals(vm) && !e.isBlocked()) {
-                continue;
-            }
-            if ("PASSED".equals(vm) && e.isBlocked()) {
-                continue;
-            }
-            if (!"ALL".equals(mf) && !mf.isEmpty() && !mf.equalsIgnoreCase(e.method())) {
-                continue;
-            }
-            if (!q.isEmpty()) {
-                String hay = (e.method() + " " + e.host() + " " + e.path() + " "
-                        + e.branch() + " " + e.policyName() + " " + e.reason() + " " + e.verdict())
-                        .toLowerCase(Locale.ROOT);
-                if (!hay.contains(q)) {
-                    continue;
-                }
-            }
-            out.add(e);
-        }
-        return out;
-    }
-
-    public Stats stats() {
-        int total = 0;
-        int actionTotal = 0;
-        int blocked = 0;
-        int passedExplicit = 0;
-        int passedDefault = 0;
-        synchronized (entries) {
-            for (Entry e : entries) {
-                total++;
-                if (e.actionProtocol()) actionTotal++;
-                if (e.isBlocked()) {
-                    blocked++;
-                } else if (e.effect() == ActionPolicy.ProxyEffect.ALLOW_EXPLICIT) {
-                    passedExplicit++;
-                } else {
-                    passedDefault++;
-                }
-            }
-        }
-        return new Stats(total, actionTotal, blocked, passedExplicit, passedDefault);
     }
 
     public void clear() {

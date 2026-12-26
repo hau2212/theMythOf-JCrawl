@@ -122,7 +122,7 @@ public class V1615MenuTest {
         out.put("Cột", t.columns());
         out.put("Lọc", t.filter());
         out.put("Chi tiết", t.detail().menu());
-        out.put("Chặn API", ActionMenus.forApi(ui.root(), e, del, null, null).menu());
+        out.put("Chặn API", ActionMenus.forApi(ui, del, null, null).menu());
         out.put("Đang dùng tài khoản", new CrawlRoleButton(ui, true).menu().menu());
         TopMenus top = ui.top.menus;
         out.put("Nhánh đích", top.destination().menu());
@@ -250,7 +250,7 @@ public class V1615MenuTest {
             RoleResult r = del.entries().stream().filter(x -> !x.original()).findFirst().orElseThrow();
             List<String> all = words(ApiMenus.forApis(ui, List.of(del), new ApiMenus.At(ui.root(), 0, 0, List.of(r), null)).menu());
             for (String want : List.of("Gửi bằng mọi vai trò", "Gửi lại vai trò đang chọn", "Chỉ vai trò", "Chỉ tài khoản crawl", "Chỉ dòng lỗi hoặc nghi BAC",
-                    "Mỗi vai trò 1 bản ghi riêng", "Gửi riêng, không qua Burp", "Soạn request...", "Gửi với ID kế tiếp", "Đổi ID rồi gửi...",
+                    "Mỗi vai trò 1 bản ghi riêng", "Gửi riêng, không qua Burp", "Soạn request...", "Gửi với ID kế tiếp", "Đổi ID rồi gửi...", "Gọi API tạo trước rồi gửi", "Gửi y nguyên, không đổi ID", "Cách gửi lại...",
                     "Mở vai trò đang chọn trong Repeater", "Mở trong Repeater", "Xem trong Bảng API", "Hỏi đáp...", "Các lần bắt...",
                     "Vì sao là API mới hoặc trùng", "Lịch sử vị trí", "Chuyển sang nhánh khác...", "Gom vào nhóm mới...", "Đánh dấu {id} trong đường dẫn...",
                     "Tạo lại các dòng vai trò", "Đẩy lên server bản đã lưu...", "Bật, tắt vai trò...", "Luật của API này...", "Nhãn mới...",
@@ -269,8 +269,8 @@ public class V1615MenuTest {
             List<String> whole = words(t.page());
             assertEquals(whole, words(t.whole()));
             for (String want : List.of("Gửi các request chưa gửi", "Gửi mọi API đã bắt", "Hủy hàng đợi gửi", "Chọn vai trò rồi mở...",
-                    "Thiết lập chặn...", "Hàng chờ duyệt...", "Chặn và gửi lại...", "Luật...", "Nhật ký chặn, thử luật...", "Giữ lại mọi API thao tác khi crawl",
-                    "Tắt mọi chặn, đặt lại từ đầu", "Kho ID...", "Tạo trước để lấy ID mới...", "Hướng dẫn và ví dụ...",
+                    "Thiết lập chặn...", "Hàng chờ duyệt...", "Luật riêng...", "Nhật ký chặn...", "Thử luật chặn...", "Cách gửi lại...", "Giữ lại mọi API thao tác khi crawl",
+                    "Tắt mọi chặn, đặt lại từ đầu", "Kho ID...", "Hướng dẫn chặn và gửi lại...",
                     "Chỉ xem nhánh này", "Thêm mục con...", "Thêm mục cùng cấp với nhánh đích...", "Đổi tên, chuyển chỗ...", "Đổi loại và icon...", "Chờ duyệt: request vào nhánh này phải đợi bấm Gửi", "Xóa nhánh...", "Cho phép bắt lại API đã bắt", "Nhãn và API tải lại...",
                     "Loại nhánh và icon...", "Các mẫu đã đánh dấu...", "Hướng dẫn chép và chọn nhiều...", "Xóa toàn bộ API và nhánh...")) {
                 assertTrue(whole.contains(want), want + " is gone: " + whole);
