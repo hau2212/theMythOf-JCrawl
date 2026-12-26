@@ -7,12 +7,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Json;
-import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.project.ApiList;
 import themythofcrawl.project.ProjectStore;
@@ -180,14 +178,11 @@ final class TopMenus {
         m.cluster(Theme.Cluster.MINOR);
         m.item("Mở thư mục dự án", Icons::folder, () -> openFolder(dir.toFile()));
         m.item("Chuyển dự án sang thư mục khác...", Icons::move, () -> MoveForm.open(ui));
-        ClusterMenu more = m.sub("Tìm, mở, xóa workspace", Icons::gear);
+        ClusterMenu more = m.sub("Thêm, tìm, xóa workspace", Icons::gear);
         more.item("Thêm workspace từ file...", Icons::download, () -> CarryDialogs.add(ui));
-        more.item("Tìm workspace cũ trên máy...", Icons::search, ui::findOldWorkspaces);
-        more.item("Mở workspace bất kỳ trong thư mục gốc...", Icons::folder, this::openAny);
+        more.item("Tìm hoặc xóa workspace...", Icons::search, ui::openProjectDialog);
         more.item("Mở thư mục của workspace đang mở", Icons::folder, () -> openFolder(new File(engine.workspaceLocation())));
         more.item("Đổi thư mục gốc...", Icons::pin, ui::changeRootFolder);
-        more.cluster(Theme.Cluster.DANGER);
-        more.item("Xóa một workspace khác...", Icons::trash, this::deleteOther);
         return m;
     }
 
@@ -201,40 +196,6 @@ final class TopMenus {
         } catch (Exception e) {
             Ui.copyToClipboard(f.toString());
             ui.flash("Không mở được thư mục, đã chép đường dẫn: " + f);
-        }
-    }
-
-    private void openAny() {
-        List<Workspaces.Info> list = ui.workspaces.list();
-        if (list.isEmpty()) {
-            ui.info("Chưa có workspace nào trong " + ui.workspaces.base());
-            return;
-        }
-        List<String> names = list.stream().map(i -> i.project() + " / " + i.name() + " (" + i.apis() + " API)").toList();
-        Object pick = Ask.showInputDialog(Ui.ownerWindow(ui.root()), "Mở workspace:", Text.EXT_NAME, JOptionPane.QUESTION_MESSAGE, null,
-                names.toArray(), null);
-        if (pick != null) {
-            ui.openWorkspace(ui.workspaces.open(list.get(names.indexOf(pick)).dir()));
-        }
-    }
-
-    private void deleteOther() {
-        List<Workspaces.Info> list = ui.workspaces.list().stream()
-                .filter(i -> !i.dir().toAbsolutePath().toString().equals(engine.workspaceLocation())).toList();
-        if (list.isEmpty()) {
-            ui.info("Không có workspace nào khác.");
-            return;
-        }
-        List<String> names = list.stream().map(i -> i.project() + " / " + i.name()).toList();
-        Object pick = Ask.showInputDialog(Ui.ownerWindow(ui.root()), "Xóa workspace (không xóa được workspace đang mở):", Text.EXT_NAME,
-                JOptionPane.WARNING_MESSAGE, null, names.toArray(), null);
-        if (pick == null) {
-            return;
-        }
-        Workspaces.Info i = list.get(names.indexOf(pick));
-        if (ui.confirmDialog("Xóa vĩnh viễn workspace \"" + pick + "\" (" + i.apis() + " API)?")) {
-            ui.workspaces.delete(i.dir());
-            ui.flash("Đã xóa workspace " + pick);
         }
     }
 

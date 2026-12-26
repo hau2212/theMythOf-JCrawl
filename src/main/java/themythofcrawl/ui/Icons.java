@@ -201,11 +201,15 @@ public final class Icons {
             public void paintIcon(Component c, Graphics g, int x, int y) {
                 Graphics2D g2 = (Graphics2D) g;
                 double sc = Math.max(1, Math.abs(g2.getTransform().getScaleX()));
-                int w = getIconWidth(), h = getIconHeight();
+                Icon of = resolver.apply(Theme.current());
+                if (of == null) {
+                    return;
+                }
+                int w = of.getIconWidth(), h = of.getIconHeight();
                 BufferedImage m = new BufferedImage((int) Math.ceil(w * sc), (int) Math.ceil(h * sc), BufferedImage.TYPE_INT_ARGB);
                 Graphics2D i = m.createGraphics();
                 i.scale(sc, sc);
-                resolver.apply(Theme.current()).paintIcon(c, i, 0, 0);
+                of.paintIcon(c, i, 0, 0);
                 i.setComposite(java.awt.AlphaComposite.SrcIn);
                 i.setColor(Theme.current().off);
                 i.fillRect(0, 0, w + 1, h + 1);
@@ -215,12 +219,14 @@ public final class Icons {
 
             @Override
             public int getIconWidth() {
-                return resolver.apply(Theme.current()).getIconWidth();
+                Icon of = resolver.apply(Theme.current());
+                return of == null ? 0 : of.getIconWidth();
             }
 
             @Override
             public int getIconHeight() {
-                return resolver.apply(Theme.current()).getIconHeight();
+                Icon of = resolver.apply(Theme.current());
+                return of == null ? 0 : of.getIconHeight();
             }
         };
     }

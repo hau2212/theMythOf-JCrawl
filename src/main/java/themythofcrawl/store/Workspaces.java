@@ -98,6 +98,9 @@ public final class Workspaces {
         if (s.isEmpty()) {
             s = "Workspace";
         }
+        if (s.matches("(?i)(con|prn|aux|nul|com\\d|lpt\\d)(\\..*)?")) {
+            s = "_" + s;                                     // V_16.21: names Windows keeps for itself
+        }
         return s.length() > 80 ? s.substring(0, 80) : s;
     }
 
@@ -109,14 +112,7 @@ public final class Workspaces {
         }
         try (DirectoryStream<Path> projects = Files.newDirectoryStream(base, Files::isDirectory)) {
             for (Path p : projects) {
-                try (DirectoryStream<Path> ws = Files.newDirectoryStream(p, Files::isDirectory)) {
-                    for (Path w : ws) {
-                        Info i = info(w);
-                        if (i != null) {
-                            out.add(i);
-                        }
-                    }
-                }
+                out.addAll(inProject(p));                    // V_16.21: one folder without access does not hide the others
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -272,6 +268,21 @@ public final class Workspaces {
     private static final String BACKUP = "backup";
     private static final java.time.format.DateTimeFormatter COPY_TIME = java.time.format.DateTimeFormatter.ofPattern("dd-MM HH.mm.ss");
 
+    /** V_16.21: kept only to go back to, nothing in it waits to be merged. */
+    public static boolean isBackup(Path dir) {
+        return !metaValue(dir, BACKUP).isEmpty();
+    }
+
+    /** When the workspace was saved last, 0 = never. */
+    public static long savedAt(Path dir) {
+        try {
+            Path state = dir.resolve(FileStorage.STATE);
+            return Files.getLastModifiedTime(Files.isRegularFile(state) ? state : dir.resolve(FileStorage.META)).toMillis();
+        } catch (IOException e) {
+            return 0;
+        }
+    }
+
     /** Copies of this workspace beside it that wait to be merged back or deleted. */
     public static List<Info> copiesOf(Path dir) {
         String me = dir.toAbsolutePath().normalize().toString();
@@ -366,20 +377,30 @@ public final class Workspaces {
         return storage(dir, i.name());
     }
 
+    /**
+     * For good. V_16.21: all of it or nothing: a workspace that another Burp has open is left alone, and so is one of which a file is in use
+     * (its folder can not be moved then).
+     */
     public void delete(Path dir) {
         if (info(dir) == null) {
             throw new IllegalArgumentException("Không phải thư mục workspace: " + dir);
         }
-        try (Stream<Path> s = Files.walk(dir)) {
-            s.sorted(Comparator.reverseOrder()).forEach(p -> {
-                try {
-                    Files.deleteIfExists(p);
-                } catch (IOException e) {
-                    throw new UncheckedIOException(e);
-                }
-            });
+        Path lock = dir.resolve(FileStorage.LOCK), gone = dir.resolveSibling(dir.getFileName() + ".xoa-" + Long.toString(System.nanoTime(), 36));
+        try {
+            if (Files.isRegularFile(lock) && FolderChange.held(lock)) {
+                throw new IllegalStateException("Workspace này đang mở ở một cửa sổ Burp khác. Đóng ở đó trước.");
+            }
+            Files.move(dir, gone);
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            throw new UncheckedIOException("Có chương trình khác đang dùng file trong workspace này, chưa xóa gì.", e);
+        }
+        try (Stream<Path> s = Files.walk(gone)) {
+            Files.deleteIfExists(gone.resolve(FileStorage.META));        // whatever happens now, it is no workspace any more
+            for (Path p : s.sorted(Comparator.reverseOrder()).toList()) {
+                Files.deleteIfExists(p);
+            }
+        } catch (IOException | UncheckedIOException e) {
+            throw new UncheckedIOException("Đã xóa, còn vài file chưa xóa được ở " + gone, e instanceof IOException io ? io : ((UncheckedIOException) e).getCause());
         }
     }
 
@@ -460,7 +481,7 @@ public final class Workspaces {
                     out.add(i);
                 }
             }
-        } catch (IOException ignored) {
+        } catch (IOException | java.nio.file.DirectoryIteratorException ignored) {
             // unreadable
         }
         out.sort(java.util.Comparator.comparing(i -> i.name().toLowerCase(java.util.Locale.ROOT)));
@@ -469,7 +490,6 @@ public final class Workspaces {
 
     static final String PREF_RECENT = "tmoc.recentProjects";
 
-    /** V_11.6: up to 6 project folders opened lately (newest first). */
     // ------------------------------------------------------------------ V_12.9 recent list outside Burp's settings
     private volatile Path recentFile;
 
@@ -529,61 +549,63 @@ public final class Workspaces {
         }
     }
 
-    /**
-     * V_12.9 "Tìm workspace cũ trên máy": every workspace in a {@code theMythOfCrawl_workspace} folder found under
-     * these folders (a few levels deep, bounded), plus the recent list. Slow-ish: call it off the EDT.
-     */
-    public List<Info> findOnDisk(List<Path> roots) {
-        java.util.LinkedHashMap<String, Info> found = new java.util.LinkedHashMap<>();
-        for (Path p : recentWorkspaces()) {
-            Info i = info(p);
-            if (i != null) {
-                found.putIfAbsent(p.toAbsolutePath().normalize().toString(), i);
-            }
-        }
-        int[] budget = {4000};
-        for (Path r : roots) {
-            scan(r, 0, budget, found);
-        }
-        List<Info> out = new ArrayList<>(found.values());
-        out.sort(Comparator.comparingInt(Info::apis).reversed().thenComparing(Info::project).thenComparing(Info::name));
-        return out;
-    }
+    /** Folders in which nobody keeps a workspace and that hold very many files; the second list only right under the root of a drive. */
+    private static final java.util.Set<String> SKIPPED = java.util.Set.of("node_modules", "appdata", "library", "$recycle.bin", "system volume information"),
+            SYSTEM = java.util.Set.of("windows", "program files", "program files (x86)", "programdata", "system", "proc", "sys", "dev", "run", "snap", "usr", "lib", "lib64", "bin", "sbin", "etc", "boot");
 
-    private static void scan(Path dir, int depth, int[] budget, Map<String, Info> found) {
-        if (dir == null || depth > 3 || budget[0]-- <= 0 || !Files.isDirectory(dir)) {
-            return;
+    /**
+     * "Tìm trên máy": every workspace in a {@code theMythOfCrawl_workspace} folder under these folders, the near ones first; each is told
+     * when it is found. {@code looked} hears how many folders were read. Slow: call it off the EDT.
+     */
+    public static void search(List<Path> roots, int depth, java.util.function.BooleanSupplier stop, java.util.function.Consumer<Info> found, java.util.function.IntConsumer looked) {
+        java.util.Set<Path> seen = new java.util.HashSet<>();
+        List<Path> now = new ArrayList<>();
+        for (Path r : roots) {
+            now.add(r.toAbsolutePath().normalize());
         }
-        Path base = dir.resolve(FOLDER);
-        if (Files.isDirectory(base)) {
-            try (DirectoryStream<Path> projects = Files.newDirectoryStream(base, Files::isDirectory)) {
-                for (Path p : projects) {
-                    for (Info i : inProject(p)) {
-                        found.putIfAbsent(i.dir().toAbsolutePath().normalize().toString(), i);
-                    }
-                }
-            } catch (IOException | RuntimeException ignored) {
-                // unreadable
-            }
-        }
-        if (depth == 3) {
-            return;
-        }
-        try (DirectoryStream<Path> kids = Files.newDirectoryStream(dir, k -> Files.isDirectory(k)
-                && !k.getFileName().toString().startsWith(".") && !k.getFileName().toString().equals(FOLDER)
-                && !k.getFileName().toString().equalsIgnoreCase("node_modules")
-                && !k.getFileName().toString().equalsIgnoreCase("AppData"))) {
-            for (Path k : kids) {
-                if (budget[0] <= 0) {
+        int n = 0;
+        for (int d = 0; d <= depth && !now.isEmpty(); d++) {
+            List<Path> next = new ArrayList<>();
+            for (Path dir : now) {
+                if (stop.getAsBoolean()) {
                     return;
                 }
-                scan(k, depth + 1, budget, found);
+                if (!seen.add(dir)) {
+                    continue;
+                }
+                looked.accept(++n);
+                try (DirectoryStream<Path> kids = Files.newDirectoryStream(dir)) {
+                    for (Path k : kids) {
+                        String name = k.getFileName().toString(), low = name.toLowerCase(java.util.Locale.ROOT);
+                        if (name.startsWith(".") || SKIPPED.contains(low) || dir.getParent() == null && SYSTEM.contains(low) || !Files.isDirectory(k)) {
+                            continue;
+                        }
+                        if (name.equals(FOLDER)) {
+                            projects(k, stop, found);
+                        } else if (!Files.isSymbolicLink(k)) {
+                            next.add(k);
+                        }
+                    }
+                } catch (IOException | RuntimeException noAccess) {
+                    // the others
+                }
             }
-        } catch (IOException | RuntimeException ignored) {
-            // no access
+            now = next;
         }
     }
 
+    private static void projects(Path base, java.util.function.BooleanSupplier stop, java.util.function.Consumer<Info> found) throws IOException {
+        try (DirectoryStream<Path> projects = Files.newDirectoryStream(base, Files::isDirectory)) {
+            for (Path p : projects) {
+                if (stop.getAsBoolean()) {
+                    return;
+                }
+                inProject(p).forEach(found);
+            }
+        }
+    }
+
+    /** V_11.6: up to 6 project folders opened lately (newest first). */
     public List<Path> recentProjects() {
         List<Path> out = new ArrayList<>();
         for (String l : String.valueOf(prefs.get(PREF_RECENT) == null ? "" : prefs.get(PREF_RECENT)).split("\n")) {

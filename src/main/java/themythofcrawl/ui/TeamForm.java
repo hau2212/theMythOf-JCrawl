@@ -64,6 +64,25 @@ final class TeamForm {
         <T> void work(String doing, Callable<T> work, Consumer<T> done);
 
         void close();
+
+        static Frame of(DialogFrame f) {
+            return new Frame() {
+                @Override
+                public void say(String text, Function<Theme, Theme.Token> tone) {
+                    f.say(text, tone);
+                }
+
+                @Override
+                public <T> void work(String doing, Callable<T> work, Consumer<T> done) {
+                    f.work(doing, work, done);
+                }
+
+                @Override
+                public void close() {
+                    f.close();
+                }
+            };
+        }
     }
 
     private record Step(String name, JComponent page, BooleanSupplier done) {
@@ -871,22 +890,7 @@ final class TeamForm {
             ui.project.workspaceChanged();
         }
         DialogFrame f = new DialogFrame(ui, "Làm chung", ui.project.ready() ? "Dự án " + ui.project.config().name : "Workspace này chưa có dự án", 880);
-        TeamForm t = new TeamForm(ui, new Frame() {
-            @Override
-            public void say(String text, Function<Theme, Theme.Token> tone) {
-                f.say(text, tone);
-            }
-
-            @Override
-            public <T> void work(String doing, Callable<T> work, Consumer<T> done) {
-                f.work(doing, work, done);
-            }
-
-            @Override
-            public void close() {
-                f.close();
-            }
-        });
+        TeamForm t = new TeamForm(ui, Frame.of(f));
         f.fill(t.panel, 0);
         JButton close = f.closeButton("Đóng");
         f.left(t.back).right(close, t.next, t.save, t.connect, t.copy, t.join);

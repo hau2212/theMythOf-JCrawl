@@ -135,7 +135,7 @@ final class ApiPane {
         BarButton queue = new BarButton("Hàng chờ...").glyph(Icons::hourglass);
         queue.setToolTipText("Mở danh sách mọi request đang chờ duyệt");
         queue.addActionListener(Ui.safe(e -> ProxyInterceptDialog.showFloating(ui)));
-        BarButton pretty = new BarButton("Format JSON").glyph(Icons::codeBraces);
+        BarButton pretty = new BarButton("Định dạng JSON").glyph(Icons::codeBraces);
         pretty.addActionListener(Ui.safe(e -> pretty()));
         BarButton hx = BarButton.icon(ListSide::x, "Đóng, request vẫn chờ duyệt");
         hx.addActionListener(Ui.safe(e -> held(null)));
@@ -159,7 +159,7 @@ final class ApiPane {
         BarButton back = new BarButton("Khôi phục").glyph(Icons::undo);
         back.setToolTipText("Bỏ phần đã sửa của vai trò này, dùng lại request ban đầu");
         back.addActionListener(Ui.safe(e -> restore()));
-        BarButton json = new BarButton("Format JSON").glyph(Icons::codeBraces);
+        BarButton json = new BarButton("Định dạng JSON").glyph(Icons::codeBraces);
         json.setToolTipText("Xuống dòng, thụt lề body JSON của request");
         json.addActionListener(Ui.safe(e -> pretty()));
         for (BarButton b : List.of(keep, back, json)) {

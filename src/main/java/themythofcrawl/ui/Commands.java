@@ -215,6 +215,7 @@ final class Commands {
             Map.entry("Xuất hỏi đáp nội bộ...", "Xuất Q&A"), Map.entry("Mở thư mục báo cáo", "Mở thư mục báo cáo"), Map.entry("Vòng mới...", "Gửi khách hàng"),
             Map.entry("Làm chung kiểu cũ, phòng LAN...", "dong doi (cu) phong lan"), Map.entry("Đánh lại STT...", "Đánh STT"), Map.entry("Trang này đọc thế nào", "Hướng dẫn đối chiếu"),
             Map.entry("Khách hàng", "Gửi khách hàng Nhập phản hồi"),
+            Map.entry("Mở dự án...", "Tìm workspace cũ trên máy Mở workspace bất kỳ trong thư mục gốc Xóa một workspace khác"),
             Map.entry("Đẩy lên server", "Danh sách đẩy Xuất cho Logger++ Chọn hết Bỏ trùng Xóa dòng đang bôi Chờ đẩy lên server"), Map.entry("Mở file tổng", "Mở Excel của tôi"), Map.entry("Xuất file", "Xuất báo cáo Xuất độ phủ Mở Excel của tôi"));
 
     /** The buttons that do the same as a command of {@link #exports}. */

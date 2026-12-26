@@ -128,7 +128,7 @@ class V1615FindTest {
             assertTrue(search(ui, r.name().toUpperCase(java.util.Locale.ROOT)).contains(r.name()));
             assertTrue(search(ui, "tai khoan crawl").contains("Tài khoản crawl"));
             List<String> two = search(ui, "orders delete");
-            assertEquals(1, two.stream().filter(t -> t.startsWith("#")).count(), "one DELETE under orders: " + two);
+            assertEquals(1, two.stream().filter(t -> t.contains(" /api/")).count(), "one DELETE under orders: " + two);
             assertTrue(two.get(0).contains("DELETE /api/orders/7"));
             ui.spotlight.refreshResults("trang chu");
             for (int i = 0; i < ui.spotlight.itemCount(); i++) {

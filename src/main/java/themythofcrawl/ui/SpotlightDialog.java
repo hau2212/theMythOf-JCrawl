@@ -252,9 +252,9 @@ public final class SpotlightDialog extends JPanel {
             int rank = scoreApi(g, q, digits, numericQuery, branches);
             if (rank >= 0) {
                 hits.add(new Hit(rank, () -> {
-                    String stt = engine.numbers().of(g).isEmpty() ? "" : " · STT " + engine.numbers().of(g);
-                    return new Match(Kind.API, "#" + g.gid() + " " + g.method() + " " + g.path(),
-                            g.branch() + stt + (g.origStatus() != null ? " · " + g.origStatus() : ""), Text.groupId(g.gid()), Audit.display(g),
+                    String stt = engine.numbers().of(g).isEmpty() ? "" : ", STT " + engine.numbers().of(g);
+                    return new Match(Kind.API, g.method() + " " + g.path(),
+                            g.branch() + stt + (g.origStatus() != null ? ", mã " + g.origStatus() : ""), Text.apiLabel(g.gid()), Audit.display(g),
                             () -> ui.jumpToGroup(g));
                 }));
             }

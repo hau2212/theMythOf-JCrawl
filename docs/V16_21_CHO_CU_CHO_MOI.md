@@ -371,3 +371,22 @@ Tìm thấy khi viết test cho phần này, đã sửa trong lõi:
 - Ghi chú bắt đầu bằng dấu "=" bị Google Sheet tính thành công thức và thành "#ERROR!".
 - Người vào sau không thấy chỗ khác nhau với những API mình đã bắt trước đó.
 - API đã xóa vẫn nằm trong bảng.
+
+## Mở dự án (`WorkspacesForm` thay bốn hộp chọn) và Dự án mới (`NewProjectForm`)
+
+| Trước | Bây giờ |
+|---|---|
+| "Mở dự án...": hộp chọn thư mục | Một cửa sổ có danh sách mọi workspace, gom theo dự án, dự án đang mở nằm đầu. Nút "Chọn thư mục..." vẫn còn |
+| "Mở workspace bất kỳ trong thư mục gốc...": hộp chọn theo tên | Cùng danh sách đó, có ô tìm |
+| "Tìm workspace cũ trên máy...": đợi tìm xong mới thấy | Nút "Tìm thêm trên máy": tìm ở nền, thấy tới đâu hiện tới đó, bấm lần nữa là dừng |
+| "Xóa một workspace khác...": hộp chọn theo tên | Bôi một hay nhiều dòng rồi bấm "Xóa...". Câu hỏi ghi rõ tên, số API và thư mục của từng cái |
+| "Dự án mới": hỏi ba lần (tên, tài khoản, thư mục) | Một cửa sổ, thư mục đi theo tên, nói trước dự án sẽ nằm ở đâu |
+
+Lỗi của bản cũ đã sửa:
+
+- Hộp chọn tìm lại workspace bằng tên hiện ra. Hai workspace trùng tên thì có thể mở nhầm, hoặc xóa vĩnh viễn nhầm cái kia.
+- Xóa được cả workspace đang mở ở một cửa sổ Burp khác. Nay báo là đang mở và không đụng vào.
+- Có file đang bị chương trình khác giữ thì xóa được một nửa rồi dừng. Nay hoặc xóa hết, hoặc còn nguyên.
+- Xóa và tìm chạy ngay trên giao diện, thư mục lớn là Burp đứng.
+- Một thư mục không có quyền đọc làm cả danh sách trống.
+- Dự án mới tên "con", "nul" không tạo được trên Windows; chọn một thư mục đang có file khác thì các file bị trộn vào nhau.

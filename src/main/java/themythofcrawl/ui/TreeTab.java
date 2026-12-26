@@ -57,7 +57,8 @@ final class TreeTab {
     private final JPanel topHeaderStack;
     final WorkBar work;
 
-    private final JLabel reqLabel = Ui.bold(" Request: chọn 1 API / vai trò hoặc mục [Chờ duyệt] trong cây");
+    private static final String NOTHING = " Request: chọn một API, một vai trò hoặc một request đang chờ duyệt trong cây";
+    private final JLabel reqLabel = Ui.bold(NOTHING);
     private final JLabel respLabel = Ui.bold(" Response");
     private final UiHost.Viewer req;
     private final UiHost.Viewer resp;
@@ -166,7 +167,7 @@ final class TreeTab {
                 + " mọi vai trò dựng lại từ đó; bản lúc bắt được giữ để khôi phục. Dòng vai trò: chỉ sửa request của vai trò đó.");
         quickSaveBtn.addActionListener(Ui.safe(e -> quickSaveEdit()));
 
-        JButton fmtJsonApiBtn = Ui.secondaryBtn("Format JSON", null);
+        JButton fmtJsonApiBtn = Ui.secondaryBtn("Định dạng JSON", null);
         fmtJsonApiBtn.setToolTipText("Định dạng đẹp JSON Body và cập nhật Content-Length");
         fmtJsonApiBtn.addActionListener(Ui.safe(e -> formatCurrentRequestJson()));
 
@@ -416,7 +417,7 @@ final class TreeTab {
             ui.flash(note != null && forwarded <= 1 ? note : "Đã gửi tới site " + forwarded + " request chờ duyệt"
                     + (!groupSel.isEmpty() ? " + " + groupSel.size() + " API" : "") + ".");
         } else if (groupSel.isEmpty()) {
-            ui.flash("Hãy chọn ít nhất 1 mục [Chờ duyệt], API hoặc Nhánh trên cây để gửi.");
+            ui.flash("Chọn ít nhất một API, một nhánh hoặc một request đang chờ duyệt trong cây rồi bấm Gửi.");
         }
     }
 
@@ -462,13 +463,12 @@ final class TreeTab {
             SwingUtilities.invokeLater(() -> {
                 quickSendBtn.setEnabled(shownGroup != null);
                 if (res.error() != null && !res.error().isEmpty()) {
-                    respLabel.setText(" Response [Lỗi: " + res.error() + "]");
+                    respLabel.setText(" Response: không gửi được, " + res.error());
                     resp.show(g.service(), ("Loi gui request: " + asciiSafe(res.error()))
                             .getBytes(StandardCharsets.ISO_8859_1));
                 } else {
-                    respLabel.setText(" Response [Gửi trực tiếp | HTTP " + res.status() + " | "
-                            + (res.response() != null ? res.response().length : 0) + " B | "
-                            + res.elapsedMs() + " ms]");
+                    respLabel.setText(" Response vừa gửi: mã " + res.status() + ", "
+                            + HistoryPane.number(res.response() != null ? res.response().length : 0) + " byte, " + HistoryPane.number((int) Math.min(Integer.MAX_VALUE, res.elapsedMs())) + " ms");
                     resp.show(g.service(), res.response());
                 }
                 ui.flash("Đã gửi nhanh " + g.method() + " " + Text.shortPath(g.path(), 36)
@@ -517,7 +517,7 @@ final class TreeTab {
             byte[] cur = currentEditorBytes(base);
             pretty(shownGroup.service(), cur);
         } else {
-            ui.flash("Chọn 1 API / vai trò (hoặc mục [Chờ duyệt]) trong cây trước rồi bấm Format JSON.");
+            ui.flash("Chọn một API, một vai trò hoặc một request đang chờ duyệt trong cây trước.");
         }
     }
 
@@ -545,7 +545,7 @@ final class TreeTab {
             req.show(shownGroup.service(), engine.editedRequestOf(shownGroup, r));
             ui.flash("Đã bỏ thay đổi chưa lưu.");
         } else {
-            ui.flash("Chọn 1 API / vai trò trong cây trước rồi bấm Khôi phục.");
+            ui.flash("Chọn một API hoặc một vai trò trong cây trước.");
         }
     }
 
@@ -614,8 +614,8 @@ final class TreeTab {
         heldMeta.setText(meta);
         heldMeta.setToolTipText(meta);
         inlineCardLayout.show(inlineActionBar, CARD_HELD);
-        reqLabel.setText(" Request [Chờ duyệt #" + pr.id() + ", sửa trực tiếp rồi bấm Gửi tới site] " + pr.url());
-        respLabel.setText(" Response [Chưa gửi tới site, đang giữ tại Proxy]");
+        reqLabel.setText(" Request đang giữ, sửa ở đây được rồi bấm Gửi tới site: " + pr.url());
+        respLabel.setText(" Response: chưa có, request chưa được gửi tới site");
         req.show(pr.service(), pr.originalRequest());
         resp.show(pr.service(), heldPreviewBytes(pr));
         syncQuickButtons();
@@ -697,7 +697,7 @@ final class TreeTab {
             }
             PendingRequest pr = BranchTree.heldOf(n);
             if (pr != null) {
-                return pr.branchName() + " > [Chờ duyệt] " + pr.method() + " " + Text.shortPath(pr.path(), 32);
+                return pr.branchName() + " > Chờ duyệt: " + pr.method() + " " + Text.shortPath(pr.path(), 32);
             }
             ApiGroup g = BranchTree.groupOf(n);
             if (g != null) {
@@ -716,8 +716,8 @@ final class TreeTab {
         inlineCardLayout.show(inlineActionBar, CARD_API);
         Object st = r.status() != null ? r.status() : r.state();
         reqLabel.setText(g.bare() ? " Request: " + Engine.NO_REQUEST
-                : " Request [" + Text.groupId(g.gid()) + " | " + r.roleName() + ", sửa trực tiếp tại đây] " + g.endpoint());
-        respLabel.setText(" Response [" + r.roleName() + " | Status: " + st + " | Length: " + (r.length() != null ? r.length() : "-") + "]");
+                : " Request của " + r.roleName() + ", sửa ở đây được: " + Text.apiLabel(g.gid()) + ", " + g.endpoint());
+        respLabel.setText(" Response của " + r.roleName() + ": " + (r.status() != null ? "mã " + st : st) + (r.length() != null ? ", độ dài " + HistoryPane.number(r.length()) : ""));
         req.show(g.service(), engine.editedRequestOf(g, r));
         resp.show(g.service(), engine.responseOf(g, r));
         shownState = r.state() + "/" + r.responseBlob();
@@ -755,7 +755,7 @@ final class TreeTab {
                 if (shownGroup != null && shown != null) {
                     showEntry(shownGroup, shown);
                 } else {
-                    reqLabel.setText(" Request: chọn 1 API / vai trò hoặc mục [Chờ duyệt] trong cây");
+                    reqLabel.setText(NOTHING);
                     respLabel.setText(" Response");
                     syncQuickButtons();
                 }

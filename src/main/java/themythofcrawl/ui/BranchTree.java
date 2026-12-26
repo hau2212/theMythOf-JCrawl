@@ -703,8 +703,8 @@ public final class BranchTree {
             }
             String hostLbl = pr.service() != null ? pr.service().hostLabel() : "";
             Node hn = new Node(Node.Kind.HELD_PENDING, pr,
-                    "[Chờ duyệt] " + pr.method() + " " + Text.shortPath(pr.path(), 48)
-                            + (hostLbl.isEmpty() ? "" : " · " + hostLbl),
+                    "Chờ duyệt: " + pr.method() + " " + Text.shortPath(pr.path(), 48)
+                            + (hostLbl.isEmpty() ? "" : ", " + hostLbl),
                     AuditLevel.WARN, "H" + pr.id(), 0);
             nodes.put(hn.key, hn);
             ownApis.computeIfAbsent(leaf, k -> new ArrayList<>()).add(hn);

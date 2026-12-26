@@ -476,6 +476,7 @@ public final class Ui {
         };
         if (iconFn != null) {
             b.setIcon(Icons.themed(iconFn));
+            b.setDisabledIcon(Icons.off(t -> b.getIcon()));
         }
         b.setMargin(new Insets(3, 10, 3, 10));
         return tall(b);
@@ -558,9 +559,7 @@ public final class Ui {
         }
         if (iconFn != null) {
             b.setIcon(Icons.themed(iconFn));
-            if (solid) {
-                b.setDisabledIcon(Icons.off(iconFn));
-            }
+            b.setDisabledIcon(Icons.off(t -> b.getIcon()));
         }
         b.setMargin(new Insets(3, 10, 3, 10));
         return tall(b);

@@ -978,37 +978,8 @@ public final class MainPanel {
         }
     }
 
-    /** V_11.6 "Dự án mới": a NEW folder (never inside the open project), its name, the first web account. */
     void newProject() {
-        JFileChooser fc = Ask.fileChooser(workspaces.root().toFile());
-        fc.setDialogTitle("Chọn (hoặc tạo) thư mục cho dự án mới - nên là thư mục trống, có thể nằm trong OneDrive");
-        fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        if (fc.showOpenDialog(root) != JFileChooser.APPROVE_OPTION) {
-            return;
-        }
-        java.nio.file.Path dir = fc.getSelectedFile().toPath();
-        String err = newProjectProblem(dir, java.nio.file.Path.of(engine.workspaceLocation()));
-        if (err != null) {
-            info(err);
-            return;
-        }
-        String name = ask("Tên dự án:", dir.getFileName().toString());
-        if (name == null || name.isBlank()) {
-            return;
-        }
-        String acc = ask("Tài khoản web đầu tiên bạn crawl (ví dụ system, admin):", "system");
-        if (acc == null || acc.isBlank()) {
-            return;
-        }
-        FileStorage st = workspaces.createIn(dir, name.trim(), acc.trim());
-        openWorkspace(st);
-        if (project.ready()) {
-            project.config().name = name.trim();
-            project.saveConfig("Tạo dự án " + name.trim());
-        }
-        workspaces.rememberProject(dir);
-        selectTab(overviewPage.panel);
-        flash("Đã tạo dự án " + name.trim() + " ở " + dir + " (tách hẳn dự án cũ)");
+        NewProjectForm.open(this);
     }
 
     /** Why a folder cannot hold a new project (it is / is inside the open project, or already a project). */
@@ -1016,24 +987,19 @@ public final class MainPanel {
         java.nio.file.Path d = dir.toAbsolutePath().normalize();
         java.nio.file.Path cur = themythofcrawl.project.ProjectStore.projectDirOf(openWorkspace).toAbsolutePath().normalize();
         if (d.equals(cur) || d.startsWith(cur) && !d.equals(cur.getRoot())) {
-            return "Thư mục này là (hoặc nằm trong) dự án đang mở: " + cur + "\nChọn một thư mục khác để hai dự án không trộn vào nhau.";
+            return "Thư mục này là của dự án đang mở. Chọn thư mục khác để hai dự án không trộn vào nhau.";
         }
         if (java.nio.file.Files.isRegularFile(d.resolve("du-an.json")) || !Workspaces.inProject(d).isEmpty()) {
-            return "Thư mục này đã là một dự án. Dùng \"Mở dự án...\" để mở nó.";
+            return "Thư mục này đã là một dự án. Muốn mở nó thì dùng Mở dự án.";
         }
         if (Workspaces.info(d) != null) {
-            return "Đây là thư mục của một workspace. Chọn thư mục khác (dự án = thư mục chứa các workspace).";
+            return "Đây là thư mục của một workspace. Chọn thư mục khác.";
         }
         return null;
     }
 
     void openProjectDialog() {
-        JFileChooser fc = Ask.fileChooser(workspaces.root().toFile());
-        fc.setDialogTitle("Chọn thư mục dự án (thư mục có du-an.json / chứa các workspace)");
-        fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        if (fc.showOpenDialog(root) == JFileChooser.APPROVE_OPTION) {
-            openProject(fc.getSelectedFile().toPath());
-        }
+        WorkspacesForm.open(this);
     }
 
     /** Opens a project folder: its last used workspace (or the first one). A workspace folder opens its own project. */
@@ -1041,7 +1007,7 @@ public final class MainPanel {
         java.nio.file.Path d = Workspaces.info(dir) != null ? dir.toAbsolutePath().getParent() : dir;
         List<Workspaces.Info> ws = Workspaces.inProject(d);
         if (ws.isEmpty()) {
-            info("Không thấy workspace nào trong " + d + ".\nDùng \"Dự án mới...\" để tạo dự án ở thư mục này.");
+            info("Không thấy workspace nào trong " + d + ".\nMuốn tạo dự án ở đây thì dùng Dự án mới.");
             return;
         }
         Workspaces.Info pick = ws.get(0);
@@ -1073,54 +1039,6 @@ public final class MainPanel {
         } else {
             workspaces.remember(projectId, workspaces.open(java.nio.file.Path.of(engine.workspaceLocation())));
         }
-    }
-
-    /** V_12.9: lists every JCrawl workspace found on this computer (most APIs first) and opens the chosen one. */
-    void findOldWorkspaces() {
-        flash("Đang tìm workspace JCrawl trên máy...");
-        List<java.nio.file.Path> roots = new ArrayList<>();
-        roots.add(workspaces.root());
-        for (java.nio.file.Path p : workspaces.recentProjects()) {
-            if (p.getParent() != null && p.getParent().getParent() != null) {
-                roots.add(p.getParent().getParent());
-            }
-        }
-        roots.add(java.nio.file.Path.of(System.getProperty("user.home")));
-        new javax.swing.SwingWorker<List<Workspaces.Info>, Void>() {
-            @Override
-            protected List<Workspaces.Info> doInBackground() {
-                return workspaces.findOnDisk(roots);
-            }
-
-            @Override
-            protected void done() {
-                List<Workspaces.Info> found;
-                try {
-                    found = get();
-                } catch (Exception e) {
-                    info("Không tìm được: " + e.getMessage());
-                    return;
-                }
-                if (found.isEmpty()) {
-                    info("Không thấy workspace JCrawl nào trong thư mục người dùng. Nếu bạn để jar ở ổ khác, dùng Dự án > Mở dự án...");
-                    return;
-                }
-                String[] labels = new String[found.size()];
-                for (int i = 0; i < found.size(); i++) {
-                    Workspaces.Info w = found.get(i);
-                    labels[i] = w.project() + " / " + w.name() + " (" + w.apis() + " API) - " + w.dir();
-                }
-                Object pick = Ask.showInputDialog(Ui.ownerWindow(root),
-                        "Tìm thấy " + found.size() + " workspace (nhiều API nhất ở trên). Chọn để mở:", Text.EXT_NAME,
-                        JOptionPane.QUESTION_MESSAGE, null, labels, labels[0]);
-                for (int i = 0; i < labels.length; i++) {
-                    if (labels[i].equals(pick)) {
-                        openWorkspace(workspaces.open(found.get(i).dir()));
-                        flash("Đã mở " + found.get(i).project() + " / " + found.get(i).name());
-                    }
-                }
-            }
-        }.execute();
     }
 
     void openWorkspace(FileStorage st) {

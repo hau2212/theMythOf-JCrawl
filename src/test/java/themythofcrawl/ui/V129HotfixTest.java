@@ -88,10 +88,12 @@ class V129HotfixTest {
         none.start("pid", "Bank");
         assertEquals(Workspaces.StartReason.NEW, none.lastStartReason());
 
-        // "Tìm workspace cũ trên máy" finds both, the one with the most APIs first
+        // "Tìm trên máy" finds both
         Files.createDirectories(st.dir().resolve("apis"));
         Files.writeString(st.dir().resolve("apis/1.json"), "{}");
-        List<Workspaces.Info> found = none.findOnDisk(List.of(dir));
+        List<Workspaces.Info> found = new java.util.ArrayList<>();
+        Workspaces.search(List.of(dir), 3, () -> false, found::add, n -> { });
+        found.sort(java.util.Comparator.comparingInt(Workspaces.Info::apis).reversed());
         assertTrue(found.size() >= 2, found.toString());
         assertEquals(st.dir().toAbsolutePath().normalize(), found.get(0).dir().toAbsolutePath().normalize());
         assertEquals(1, found.get(0).apis());
