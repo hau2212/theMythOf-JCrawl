@@ -122,31 +122,31 @@ class V128TreeTest {
             e.startNewBranch(old + " > Step 2 > Pay");
             e.startNewBranch("Toppage > Orders > Thanh toán");
 
-            RenameBranchDialog.Plan p = RenameBranchDialog.plan(e, old, "Thanh toán mới", null, false);
+            String in = "Toppage > Orders";
+            BranchForm.Plan p = BranchForm.plan(e, old, in, "Thanh toán mới");
             assertTrue(p.ok(), p.problem());
-            assertEquals("Toppage > Orders", p.parent());
-            assertEquals("Checkout", p.oldLeaf());
-            assertEquals("Toppage > Orders > Thanh toán mới", p.newPath());
-            assertEquals(3, p.subBranches(), "Step 1, Step 2, Step 2 > Pay");
-            assertFalse(p.mergesIntoExisting());
+            assertEquals("Toppage > Orders > Thanh toán mới", p.to());
+            assertEquals(3, p.below(), "Step 1, Step 2, Step 2 > Pay");
+            assertFalse(p.joins());
 
-            assertTrue(RenameBranchDialog.plan(e, old, "Thanh toán", null, false).mergesIntoExisting());
-            assertEquals("Tên chưa đổi.", RenameBranchDialog.plan(e, old, "Checkout", null, false).problem());
-            assertNotNull(RenameBranchDialog.plan(e, old, "  ", null, false).problem());
-            assertNotNull(RenameBranchDialog.plan(e, old, "A > B", null, false).problem(), "'>' needs the full-path mode");
-            assertTrue(RenameBranchDialog.plan(e, old, "checkout", null, false).ok(), "a case-only rename is allowed");
+            assertTrue(BranchForm.plan(e, old, in, "Thanh toán").joins());
+            assertTrue(BranchForm.plan(e, old, in, "Checkout").same());
+            assertNotNull(BranchForm.plan(e, old, in, "  ").problem());
+            assertNotNull(BranchForm.plan(e, old, in, " > ").problem());
+            BranchForm.Plan small = BranchForm.plan(e, old, in, "checkout");
+            assertTrue(small.ok() && !small.same() && !small.joins(), "a case-only rename is allowed");
 
-            RenameBranchDialog.Plan moved = RenameBranchDialog.plan(e, old, null, "Toppage > Cart > Checkout", true);
+            BranchForm.Plan moved = BranchForm.plan(e, old, "Toppage > Cart", "Checkout");
             assertTrue(moved.ok());
-            assertEquals("Toppage > Cart > Checkout", moved.newPath());
-            assertNotNull(RenameBranchDialog.plan(e, old, null, old + " > Step 1 > X", true).problem(),
-                    "cannot move a branch inside itself");
+            assertEquals("Toppage > Cart > Checkout", moved.to());
+            assertNotNull(BranchForm.plan(e, old, old + " > Step 1", "X").problem(), "cannot move a branch inside itself");
+            assertNotNull(BranchForm.plan(e, old, in, "Checkout > X").problem(), "nor by its name");
 
             String longPath = "Toppage > Quản trị hệ thống > Cấu hình nâng cao > Người dùng > Phân quyền > Nhóm quyền > Sửa";
-            String shown = RenameBranchDialog.shortPath(longPath, RenameBranchDialog.SHOWN_PATH_CHARS);
-            assertTrue(shown.length() <= RenameBranchDialog.SHOWN_PATH_CHARS, shown);
+            String shown = BranchForm.shortPath(longPath, BranchForm.SHOWN_PATH_CHARS);
+            assertTrue(shown.length() <= BranchForm.SHOWN_PATH_CHARS, shown);
             assertTrue(shown.startsWith("Toppage > ... > ") && shown.endsWith("Sửa"), shown);
-            assertEquals("Toppage > A", RenameBranchDialog.shortPath("Toppage > A", 64));
+            assertEquals("Toppage > A", BranchForm.shortPath("Toppage > A", 64));
         } finally {
             e.close();
         }

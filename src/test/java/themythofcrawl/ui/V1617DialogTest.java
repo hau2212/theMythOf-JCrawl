@@ -149,14 +149,14 @@ class V1617DialogTest {
                 ui.tracking.items().stream().map(i -> themythofcrawl.server.WriteLog.Want.of(i, Map.of("name", "Home > Giỏ hàng", "owner", "lan"))).toList(), ""));
         m.put("thong-ke-server", () -> new ServerDialogs.Stats(ui, ui.tracking.items(), null, (a, b) -> { }).frame.show());
         m.put("bao-loi", () -> IssueForm.open(ui, at, "test"));
-        m.put("cac-cap", () -> LevelsDialog.show(at, ui.engine));
-        m.put("them-nhanh", () -> NodeEditorDialog.showAdd(at, ui.engine, ListWorld.CART, false, false));
-        m.put("loai-nhanh", () -> NodeEditorDialog.showEditType(at, ui.engine, ListWorld.CART));
-        m.put("quan-ly-loai", () -> NodeTypeManagerDialog.show(at, ui.engine));
+        m.put("them-nhanh", () -> BranchForm.add(ui, ListWorld.CART));
+        m.put("loai-nhanh", () -> BranchForm.edit(ui, ListWorld.CART, true));
+        m.put("quan-ly-loai", () -> KindsForm.open(ui));
         m.put("cong-chan", () -> ProxyGateDialog.show(ui));
         m.put("hang-cho", () -> ProxyInterceptDialog.showFloating(ui));
         m.put("gui-vai-tro", () -> SendForm.choose(ui, List.of(g), "test", true));
-        m.put("doi-ten-nhanh", () -> RenameBranchDialog.ask(ui, ListWorld.CART));
+        m.put("xoa-nhanh", () -> BranchDelete.ask(ui, ListWorld.CART));
+        m.put("doi-ten-nhanh", () -> BranchForm.edit(ui, ListWorld.CART, false));
         m.put("soan-request", () -> ComposerForm.open(at, ui.engine, g, null, null));
         m.put("pham-vi", () -> ScopeForm.open(ui, false, themythofcrawl.model.RoleScopes.Scope.BRANCH, List.of(ListWorld.CART), List.of(g), null));
         m.put("nhan", () -> TagManagerDialog.show(ui));
@@ -366,10 +366,11 @@ class V1617DialogTest {
         }
     }
 
-    /** The user can type at once, when there is something to type in. */
+    /** The user can type at once, when there is something to type in; or choose at once, where the window is about choosing. */
     private static boolean ready(JDialog d) {
         Component field = DialogFrame.firstField(d.getContentPane());
-        return field == null || !field.isShowing() || d.getMostRecentFocusOwner() instanceof JTextComponent;
+        return field == null || !field.isShowing() || d.getMostRecentFocusOwner() instanceof JTextComponent
+                || d.getMostRecentFocusOwner() instanceof themythofcrawl.ui.kit.PickGrid || d.getMostRecentFocusOwner() instanceof javax.swing.JList;
     }
 
     private static void look(String name, JDialog d, List<String> bad) {

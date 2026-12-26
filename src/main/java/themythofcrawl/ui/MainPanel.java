@@ -38,6 +38,7 @@ import themythofcrawl.app.Changes;
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.PlaceMoves;
 import themythofcrawl.app.Prefs;
+import themythofcrawl.app.Removals;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Text;
@@ -125,6 +126,7 @@ public final class MainPanel {
 
     private final JPanel main = new JPanel(new BorderLayout());
     final ToastPane toastPane = new ToastPane(main);
+    final BackSteps steps = new BackSteps(toastPane);
     /** The old tabs; since V_14.10 its strip is hidden and the {@link Shell} rail + page bar drive it. */
     final JTabbedPane tabs = new Shell.HiddenTabs();
     /** V_7.0 grouped tabs: Báo cáo = Lịch sử + Excel; Cài đặt = Cấu hình + Log. */
@@ -960,20 +962,9 @@ public final class MainPanel {
         setDestination(p);
     }
 
+    /** A new branch beside the one new requests go to. */
     void nextSibling() {
-        NodeEditorDialog.AddResult res = NodeEditorDialog.showAdd(root, engine, engine.activeBranch().name(), true, true);
-        if (res == null) {
-            return;
-        }
-        if (res.setAsDestination()) {
-            engine.setDestination(res.fullPath());
-        } else {
-            engine.findOrCreateBranch(res.fullPath(), false);
-        }
-        engine.setPathNodeType(res.fullPath(), res.typeId());
-        syncHeader();
-        tick(true);
-        flash((res.setAsDestination() ? "Đích mới: " : "Đã tạo nhánh: ") + res.fullPath());
+        BranchForm.add(this, BranchForm.above(Hierarchy.normalize(engine.activeBranch().name())));
     }
 
     // =================================================================== workspace
@@ -1147,6 +1138,7 @@ public final class MainPanel {
         if (uiPrefs != null) {
             uiPrefs.set("tmoc.project.last." + pd.toAbsolutePath().normalize(), st.dir().toAbsolutePath().normalize().toString());
         }
+        steps.forget();
         AccountAbove.read(this);
         project.workspaceChanged();
         pushListPage.follow();
@@ -1592,7 +1584,7 @@ public final class MainPanel {
         String leaf = Hierarchy.leaf(d.path);
         String text = (d.moved > 0 ? "Đã chuyển " + d.moved + " API sang " + leaf : "API đã ở " + leaf + " từ trước, đã xác nhận vị trí")
                 + (d.added.isEmpty() ? "" : ", đã tạo " + d.added.size() + " nhánh mới");
-        toastPane.showUndoToast(text, "Hoàn tác", () -> {
+        steps.did(text, () -> {
             int n = engine.moves().undo(d);
             tick(true);
             flash(n > 0 ? "Đã đưa " + n + " API về chỗ cũ" : "Đã hoàn tác");
@@ -1616,25 +1608,30 @@ public final class MainPanel {
         if (plan.needsConfirm()) {
             StringBuilder q = new StringBuilder("Xóa " + gs.size() + " API?\n");
             if (!plan.duplicates().isEmpty()) {
-                q.append("\n- ").append(plan.duplicates().size()).append(" lần bắt trùng: xóa luôn.");
+                q.append("\n").append(plan.duplicates().size()).append(" lần bắt trùng: xóa luôn.");
             }
             if (!plan.originsWithCopies().isEmpty()) {
-                q.append("\n- ").append(plan.originsWithCopies().size())
-                        .append(" bản gốc: lần bắt kế tiếp còn lại sẽ thành bản gốc.");
+                q.append("\n").append(plan.originsWithCopies().size()).append(" bản gốc: lần bắt kế tiếp còn lại sẽ thành bản gốc.");
             }
             if (!plan.onlyCopies().isEmpty()) {
-                q.append("\n- ").append(plan.onlyCopies().size())
-                        .append(" API không còn lần bắt nào khác: xóa hẳn (vẫn giữ chỗ, bắt lại sẽ về đúng chỗ).");
+                q.append("\n").append(plan.onlyCopies().size()).append(" API không còn lần bắt nào khác. Chỗ của API vẫn được nhớ, bắt lại sẽ về đúng nhánh.");
             }
             if (!confirmDialog(q.toString())) {
                 return;
             }
         }
-        int n = engine.removeSmart(gs, "");
+        removed(engine.removals().remove(gs, ""), plan.originsWithCopies().size());
+    }
+
+    /** Says what was deleted, with the way back. */
+    void removed(Removals.Done d, int newOrigins) {
         api.showGroup(null);
         tick(true);
-        flash("Đã xóa " + n + " API" + (plan.originsWithCopies().isEmpty() ? "" : " · đã đặt bản gốc mới cho "
-                + plan.originsWithCopies().size() + " API"));
+        undoable("Đã xóa " + d.size() + " API" + (newOrigins == 0 ? "" : ", " + newOrigins + " API có bản gốc mới"), () -> {
+            int n = engine.removals().undo(d);
+            tick(true);
+            flash(n > 0 ? "Đã lấy lại " + n + " API" : "Đã xóa quá hai phút, không lấy lại được nữa");
+        });
     }
 
     void rebuild(Collection<ApiGroup> gs) {
@@ -1648,40 +1645,17 @@ public final class MainPanel {
     }
 
     void addSubfolder(String base) {
-        String b = base != null ? base : engine.activeBranch().name();
-        NodeEditorDialog.AddResult res = NodeEditorDialog.showAdd(root, engine, b, false, true);
-        if (res == null) {
-            return;
-        }
-        if (res.setAsDestination()) {
-            engine.setDestination(res.fullPath());
-        } else {
-            engine.findOrCreateBranch(res.fullPath(), false);
-        }
-        engine.setPathNodeType(res.fullPath(), res.typeId());
-        syncHeader();
-        tick(true);
-        flash((res.setAsDestination() ? "Đích mới: " : "Đã tạo mục: ") + res.fullPath());
+        BranchForm.add(this, Hierarchy.normalize(base != null ? base : engine.activeBranch().name()));
     }
 
     void editNodeTypeDialog(String path) {
-        if (path == null || path.isBlank()) {
-            return;
-        }
-        String typeId = NodeEditorDialog.showEditType(root, engine, path);
-        if (typeId != null) {
-            engine.setPathNodeType(path, typeId);
-            syncHeader();
-            tick(true);
-            flash("Đã đổi loại nhánh '" + Hierarchy.leaf(path) + "' sang " + engine.nodeTypes().byId(typeId).label());
+        if (!Text.blank(path)) {
+            BranchForm.edit(this, path, true);
         }
     }
 
     void openNodeTypeManager() {
-        if (NodeTypeManagerDialog.show(root, engine)) {
-            syncHeader();
-            tick(true);
-        }
+        KindsForm.open(this);
     }
 
     void openTagManager() {
@@ -1728,28 +1702,41 @@ public final class MainPanel {
     }
 
     void renameBranchDialog(String prefix) {
-        if (prefix == null || prefix.isBlank()) {
-            return;
-        }
-        // V_12.8: compact dialog (edit the last name only, preview what follows) instead of the full path in a prompt
-        String n = RenameBranchDialog.ask(this, prefix);
-        if (n != null && !n.isBlank()) {
-            engine.renamePrefix(prefix, n);
-            tick(true);
-            flash("Đã đổi tên nhánh thành " + RenameBranchDialog.shortPath(n, RenameBranchDialog.SHOWN_PATH_CHARS));
+        if (!Text.blank(prefix)) {
+            BranchForm.edit(this, prefix, false);
         }
     }
 
     void deleteBranchDialog(String prefix) {
-        if (prefix == null) {
-            return;
+        if (!Text.blank(prefix)) {
+            BranchDelete.ask(this, prefix);
         }
-        int n = engine.groupsUnder(prefix).size();
-        Object[] opts = {"Chỉ xóa Nhánh (Chuyển API lên cấp cha)", "Xóa cả Nhánh lẫn " + n + " API", "Hủy"};
-        int c = Ask.showOptionDialog(Ui.ownerWindow(root), "Bạn muốn xóa nhánh '" + prefix + "' (" + n + " API bên trong) như thế nào?",
-                Text.EXT_NAME, JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
-        if (c == 0 || c == 1) {
-            engine.deletePrefix(prefix, c == 1);
+    }
+
+    /** What is open, picked or looked at in a branch stays so under its new name. Before the trees are built again. */
+    void branchRenamed(String from, String to) {
+        treeTab.tree.renamed(from, to);
+        api.renamed(from, to);
+        List<String> picked = pickedBranches.stream().map(p -> Hierarchy.matchesPrefix(p, from) ? Hierarchy.replacePrefix(p, from, to) : p).distinct().toList();
+        pickedBranches.clear();
+        pickedBranches.addAll(picked);
+    }
+
+    /** Only this branch was looked at, and it is no more. */
+    void branchGone(String path) {
+        if (treeTab.tree.focusPath() != null && Hierarchy.matchesPrefix(treeTab.tree.focusPath(), path)) {
+            treeTab.clearFocusBranch();
+        }
+    }
+
+    /** Says what was done, with the way back; Ctrl+Z takes it back as well. */
+    void undoable(String said, Runnable back) {
+        steps.did(said, back, null, null);
+    }
+
+    void undoLast() {
+        if (!steps.back()) {
+            flash("Không còn gì để hoàn tác");
         }
     }
 
@@ -1924,6 +1911,11 @@ public final class MainPanel {
                 return;
             }
             delete(shortcutTargetGroups());
+        });
+        registerRootShortcut("ctrl Z", "tmoc.undo", () -> {
+            if (!spotlight.isVisible() && !isTextEditingFocus() && shell.current() == Shell.Area.COLLECT) {
+                undoLast();
+            }
         });
         // V_7.0 hideable layout
         registerRootShortcut("ctrl alt 1", "tmoc.layout.tree", () -> api.togglePane(ApiTab.Pane.TREE));

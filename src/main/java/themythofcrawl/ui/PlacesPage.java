@@ -1185,8 +1185,7 @@ final class PlacesPage {
         if (gone.isEmpty()) {
             ui.delete(gs);
         } else if (ui.confirmDialog("Xóa " + gs.size() + " lần bắt? Request và kết quả của các lần này cũng mất.")) {
-            engine.removeSmart(gs, "xóa ở Cần xử lý");
-            ui.flash("Đã xóa " + gs.size() + " lần bắt");
+            ui.removed(engine.removals().remove(gs, "xóa ở Cần xử lý"), 0);
         }
         changed();
     }

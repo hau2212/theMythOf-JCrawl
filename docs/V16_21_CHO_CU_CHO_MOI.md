@@ -223,3 +223,21 @@ Hộp "Bật, tắt vai trò" (`ScopeForm` thay `RoleScopeDialog`), mở từ Va
 | Cùng một lần gọi thêm hai lần thì cả hai đều được chọn | Bản sau không chọn sẵn; nếu bản trước lỗi mà bản sau 2xx thì chọn bản 2xx. Hai địa chỉ khác nhau phần sau dấu "?" không còn bị coi là trùng |
 | "Tự đẩy đang hỏi": năm nút, bôi dòng | Tích ô, "Đẩy", "Bỏ" (có Hoàn tác), "Khác" cho Luôn đẩy và Không bao giờ đẩy; hai danh sách đó xem và sửa được ở Thiết lập tự đẩy |
 | Hộp các bước cho Logger++ | Vẫn đủ bốn bước, thêm "Xóa file" vì file có token và cookie |
+
+## Nhánh (`BranchForm`, `BranchDelete`, `KindsForm`, `IconForm`)
+
+Thay cho `NodeEditorDialog`, `RenameBranchDialog`, `LevelsDialog`, `NodeTypeManagerDialog`, `IconPickerPanel` và hộp hỏi khi xóa nhánh.
+
+| Trước | Bây giờ |
+|---|---|
+| Năm hộp: thêm mục, đổi tên, đổi loại, các cấp của nhánh đích, đường dẫn đầy đủ | Một hộp "Sửa nhánh" (hoặc "Thêm nhánh"): tên, nằm trong nhánh nào, loại. Dưới cùng luôn ghi đường dẫn sẽ có và cái gì đi theo |
+| "Thêm mục cùng cấp" chỉ thêm được một cấp | Gõ dấu ">" giữa các tên để tạo nhiều cấp một lần |
+| "Các cấp của nhánh đích": thêm, xóa, đổi thứ tự từng cấp | "Đổi tên, chuyển chỗ...": ô "Nằm trong" chọn nhánh khác, hoặc không nằm trong nhánh nào |
+| Đổi tên trùng nhánh đang có thì thành hai nhánh cùng tên | Ghi rõ "hai nhánh sẽ gộp làm một" và nhánh kia có bao nhiêu API; nút ghi "Gộp hai nhánh" |
+| Đổi tên xong thì cây đóng lại, bảng API trống | Nhánh đang mở, đang chọn, đang xem riêng vẫn y như vậy |
+| Đổi tên, gộp, xóa nhánh, xóa API: không quay lại được | Có "Hoàn tác" ở thông báo, Ctrl+Z lùi từng bước. API đã xóa lấy lại được trong hai phút |
+| Xóa nhánh trống cũng hỏi | Xóa luôn, có Hoàn tác. Nhánh có API thì chọn "Xóa nhánh, giữ API" hoặc "Xóa cả API"; Enter là "Hủy" |
+| "Loại node và icon": hiện mã nội bộ, bấm "Lưu" mới giữ | "Loại nhánh và icon": đổi là lưu ngay, có Hoàn tác từng bước; mỗi loại ghi đang có bao nhiêu nhánh |
+| 42 icon chia tám nhóm, phải bấm từng nhóm | Thấy cả 42 icon một lúc; tìm được cả khi gõ không dấu |
+| Ảnh dài bị bóp thành vuông; file hỏng thì icon trống | Ảnh giữ đúng hình dạng; file không đọc được thì nói rõ, icon cũ giữ nguyên |
+| Nạp file loại nhánh: file hỏng thì mất hết loại đang có | File hỏng thì nói rõ và không đổi gì. File đúng thì thêm vào, loại của bạn vẫn còn |

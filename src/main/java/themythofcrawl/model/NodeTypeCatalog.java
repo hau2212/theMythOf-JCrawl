@@ -301,6 +301,32 @@ public final class NodeTypeCatalog {
         return Json.write(root);
     }
 
+    /** V_16.21: exactly these, in this order. */
+    public synchronized void set(List<NodeType> all) {
+        types.clear();
+        all.forEach(t -> types.put(t.id(), t));
+        types.computeIfAbsent(DEFAULT_ID, k -> defaults().get(0));
+    }
+
+    /** V_16.21: the kinds in a file written by {@link #toJson}; the text of the exception says what is wrong with it. */
+    @SuppressWarnings("unchecked")
+    public static List<NodeType> read(String raw) {
+        List<NodeType> out = new ArrayList<>();
+        try {
+            for (Object o : Json.list(Json.parseObject(Text.nz(raw)), "types")) {
+                if (o instanceof Map<?, ?> m && !Text.blank(Json.str((Map<String, Object>) m, "id", ""))) {
+                    out.add(NodeType.fromMap((Map<String, Object>) m));
+                }
+            }
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("File này không phải file loại nhánh của JCrawl, hoặc đã hỏng.");
+        }
+        if (out.isEmpty()) {
+            throw new IllegalArgumentException("Trong file này không có loại nhánh nào.");
+        }
+        return out;
+    }
+
     @SuppressWarnings("unchecked")
     public synchronized void loadJson(String raw) {
         resetDefaults();

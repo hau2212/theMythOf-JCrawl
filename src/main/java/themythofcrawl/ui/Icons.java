@@ -1632,24 +1632,63 @@ public final class Icons {
         return made;
     }
 
-    /** Encodes a user-selected image file into a self-contained 48x48 PNG data URI so workspace icons never break. */
+    /** A picture for something this small: of a very large one only every n-th point is read, so it needs little memory. */
+    private static BufferedImage small(File file, int size) throws java.io.IOException {
+        try (javax.imageio.stream.ImageInputStream in = ImageIO.createImageInputStream(file)) {
+            var readers = in == null ? null : ImageIO.getImageReaders(in);
+            if (readers == null || !readers.hasNext()) {
+                return null;
+            }
+            javax.imageio.ImageReader r = readers.next();
+            try {
+                r.setInput(in, true, true);
+                int step = Math.max(1, Math.max(r.getWidth(0), r.getHeight(0)) / (size * 8));
+                javax.imageio.ImageReadParam p = r.getDefaultReadParam();
+                p.setSourceSubsampling(Math.min(step, r.getWidth(0)), Math.min(step, r.getHeight(0)), 0, 0);
+                return r.read(0, p);
+            } finally {
+                r.dispose();
+            }
+        }
+    }
+
+    /** Half as large again and again: made small in one go, thin lines would fall out. */
+    private static BufferedImage halved(BufferedImage of, int size) {
+        BufferedImage now = of;
+        while (Math.max(now.getWidth(), now.getHeight()) >= 2 * size) {
+            BufferedImage half = new BufferedImage(Math.max(1, now.getWidth() / 2), Math.max(1, now.getHeight() / 2), BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = half.createGraphics();
+            try {
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g.drawImage(now, 0, 0, half.getWidth(), half.getHeight(), null);
+            } finally {
+                g.dispose();
+            }
+            now = half;
+        }
+        return now;
+    }
+
+    /** Encodes a user-selected image file into a self-contained 48x48 PNG data URI so workspace icons never break; "" = not a picture Java can read. */
     public static String encodeImageDataUri(File file) {
         if (file == null || !file.isFile()) {
             return "";
         }
         try {
-            BufferedImage raw = ImageIO.read(file);
+            BufferedImage raw = small(file, 48);
             if (raw == null) {
                 return "";
             }
-            int target = 48;
+            raw = halved(raw, 48);
+            int target = 48, most = Math.max(raw.getWidth(), raw.getHeight());
+            int w = Math.max(1, Math.round(raw.getWidth() * target / (float) most)), h = Math.max(1, Math.round(raw.getHeight() * target / (float) most));
             BufferedImage scaled = new BufferedImage(target, target, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g2 = scaled.createGraphics();
             try {
                 g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
                 g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.drawImage(raw, 0, 0, target, target, null);
+                g2.drawImage(raw, (target - w) / 2, (target - h) / 2, w, h, null);
             } finally {
                 g2.dispose();
             }

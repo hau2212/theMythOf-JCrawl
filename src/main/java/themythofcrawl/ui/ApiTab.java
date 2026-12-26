@@ -670,6 +670,13 @@ final class ApiTab {
         return groupModel.branches();
     }
 
+    /** V_16.21: a branch has another name now: the table goes on showing the same rows. */
+    void renamed(String from, String to) {
+        tree.renamed(from, to);
+        List<String> now = groupModel.branches().stream().map(b -> Hierarchy.matchesPrefix(b, from) ? Hierarchy.replacePrefix(b, from, to) : b).distinct().toList();
+        keeping(() -> groupModel.setBranches(now, !subs.isSelected()));
+    }
+
     /** Every branch again; the other filters stay. */
     void showAll() {
         arranging = true;

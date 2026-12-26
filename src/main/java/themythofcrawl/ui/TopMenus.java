@@ -14,7 +14,6 @@ import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
-import themythofcrawl.model.Branch;
 import themythofcrawl.project.ApiList;
 import themythofcrawl.project.ProjectStore;
 import themythofcrawl.store.Workspaces;
@@ -49,15 +48,8 @@ final class TopMenus {
         m.cluster(Theme.Cluster.ARRANGE);
         m.item("Thêm mục con...", Icons::plus, () -> ui.addSubfolder(now));
         m.item("Thêm mục cùng cấp...", Icons::plus, ui::nextSibling);
-        m.item("Đổi tên, sửa đường dẫn...", Icons::edit, () -> {
-            Branch b = engine.activeBranch();
-            String n = ui.ask("Sửa đường dẫn của nhánh đích (API trong nhánh này đổi theo):", b.name());
-            if (n != null && !n.isBlank()) {
-                engine.renamePrefix(b.name(), n);
-            }
-        });
+        m.item("Đổi tên, chuyển chỗ...", Icons::edit, () -> ui.renameBranchDialog(now));
         m.item("Đổi loại và icon...", Icons::sliders, () -> ui.editNodeTypeDialog(now));
-        m.item("Thêm, xóa, đổi thứ tự các cấp...", Icons::gear, () -> LevelsDialog.show(ui.root(), engine));
         m.cluster(Theme.Cluster.DANGER);
         m.item("Xóa nhánh đích...", Icons::trash, () -> ui.deleteBranchDialog(now));
         return m;

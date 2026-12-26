@@ -88,6 +88,7 @@ final class Commands {
                 () -> ui.selectTab(ui.api.panel)));
         l.add(new Command("Ma trận phân quyền", "Phân quyền > Ma trận (trang Ma trận cũ)", "matrix access bac idor", "Alt+2",
                 () -> ui.selectTab(ui.matrix.panel)));
+        l.add(new Command("Hoàn tác việc vừa làm", "Đổi tên, chuyển, xóa nhánh hoặc API", "undo lay lai quay lai nhanh api", "Ctrl+Z", ui::undoLast));
         l.add(new Command("Quyền mong đợi...", "Nhánh nào chỉ dành cho vai trò nào", "quyen mong doi luat expected access phan quyen vi pham", null,
                 () -> ExpectedForm.open(ui)));
         l.add(new Command("Thêm workspace từ file...", "File .jcrawl: bản con, file trả về, workspace của người khác", "mo import nhap nhan ban con may khac gop",

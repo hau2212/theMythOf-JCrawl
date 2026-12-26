@@ -355,7 +355,7 @@ final class TopBar {
         for (UiDisplayMode d : UiDisplayMode.values()) {
             look.pick(d.shortLabel, null, UiDisplayMode.current() == d, () -> ui.setDisplayMode(d));
         }
-        m.item("Loại node và icon...", Icons::sliders, ui::openNodeTypeManager);
+        m.item("Loại nhánh và icon...", Icons::sliders, ui::openNodeTypeManager);
         m.item("Nhãn và API tải lại...", Icons::tag, ui::openTagManager);
         m.item("Cài đặt", Icons::gear, "Ctrl+5", () -> ui.selectTab(ui.settings.panel));
 

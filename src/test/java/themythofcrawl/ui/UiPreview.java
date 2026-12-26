@@ -722,7 +722,7 @@ public final class UiPreview {
         if ("rename".equals(only)) {
             // V_12.8: the compact rename dialog on a branch with children
             String target = e.groups().isEmpty() ? "Toppage > menu" : themythofcrawl.core.Hierarchy.parent(e.groups().get(0).branch());
-            SwingUtilities.invokeLater(() -> RenameBranchDialog.ask(ui[0], target));
+            SwingUtilities.invokeLater(() -> BranchForm.edit(ui[0], target, false));
             Thread.sleep(1200);
             for (java.awt.Window w : java.awt.Window.getWindows()) {
                 if (w instanceof javax.swing.JDialog d && d.isVisible()) {
@@ -838,7 +838,7 @@ public final class UiPreview {
         });
         dialog(out, "20_dlg_role_scope", () -> m.roleScopeDialog(false, RoleScopes.Scope.BRANCH, List.of("Toppage > menu"), null, null));
         dialog(out, "21_dlg_push", () -> m.pushDialog(false, all, "Tất cả API"));
-        dialog(out, "22_dlg_levels", () -> LevelsDialog.show(m.root(), e));
+        dialog(out, "22_dlg_levels", () -> BranchForm.edit(m, e.activeBranch().name(), false));
         step(fr[0], out, "24_narrow_1100", () -> {
             fr[0].setSize(new Dimension(1100, 820));
             m.tabs.setSelectedIndex(0);

@@ -40,7 +40,6 @@ import themythofcrawl.model.NodeTypeCatalog;
 import themythofcrawl.model.NodeTypeCatalog.NodeType;
 import themythofcrawl.place.Decisions;
 import themythofcrawl.store.Workspaces;
-import themythofcrawl.ui.kit.IconPickerPanel;
 import themythofcrawl.ui.kit.RichHoverCard;
 import themythofcrawl.ui.kit.StructuredAdviceCard;
 import themythofcrawl.ui.theme.FontManager;
@@ -49,7 +48,7 @@ import themythofcrawl.ui.theme.Theme;
 /**
  * Comprehensive verification suite for V_2.1_beta covering all 6 pillars:
  * bundled typography, 3-state display mode + RichHoverCard, 42-icon pack + custom Hex/PNG,
- * Duplicate/Lineage v2 tables & StructuredAdviceCard, IconPickerPanel v2, and Action Workbench v2.
+ * Duplicate/Lineage v2 tables & StructuredAdviceCard, the form for icons, and Action Workbench v2.
  */
 final class V21BetaTest {
 
@@ -253,16 +252,15 @@ final class V21BetaTest {
                 Dimension sz = card.getPreferredSize();
                 assertNotNull(renderOffscreen(card, Math.max(520, sz.width), Math.max(150, sz.height)));
 
-                IconPickerPanel picker = new IconPickerPanel();
-                assertEquals(42, picker.filteredVectorCount());
-                picker.setCategory("Bảo mật");
-                assertEquals(6, picker.filteredVectorCount());
-                picker.setCategory("Tất cả");
-                picker.setSearchQuery("giỏ hàng");
-                assertTrue(picker.filteredVectorCount() >= 1);
-                picker.setCustomHex("#0EA5E9");
-                NodeType built = picker.buildNodeType("my_cart", "Giỏ hàng", false);
-                assertEquals("#0EA5E9", built.customHex());
+                IconForm picker = new IconForm(() -> { }, (work, done) -> { });
+                picker.show(new NodeType("my_cart", "Giỏ hàng", "cart", "info", "", "", false));
+                assertEquals(42, picker.icons.items().size());
+                picker.search.setText("bao mat");
+                assertEquals(6, picker.icons.items().size());
+                picker.search.setText("giỏ hàng");
+                assertTrue(picker.icons.items().size() >= 1);
+                picker.code.setText("#0EA5E9");
+                assertEquals("#0EA5E9", picker.value().customHex());
             });
         } finally {
             engine.close();
@@ -388,9 +386,10 @@ final class V21BetaTest {
                     mp.settings.load();
                     savePng(renderOffscreen(mp.root(), 1240, 720), outDir.resolve("05_settings_light.png"));
 
-                    // 6. IconPickerPanel Light
-                    IconPickerPanel picker = new IconPickerPanel();
-                    picker.setCustomHex("#0EA5E9");
+                    // 6. The form for icons, light
+                    IconForm picker = new IconForm(() -> { }, (work, done) -> { });
+                    picker.show(NodeTypeCatalog.defaults().get(0));
+                    picker.code.setText("#0EA5E9");
                     savePng(renderOffscreen(picker, 560, 420), outDir.resolve("06_icon_picker_light.png"));
 
                     // 7. Action Workbench Light (Strategy + Chain)

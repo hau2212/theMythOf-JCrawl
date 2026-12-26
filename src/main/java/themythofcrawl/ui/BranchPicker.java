@@ -22,7 +22,6 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -45,7 +44,6 @@ import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.NodeTypeCatalog.NodeType;
 import themythofcrawl.ui.kit.SearchField;
-import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -121,7 +119,7 @@ final class BranchPicker {
             return new Dimension(10, Math.max(t.scaled(140), t.scaled(300) - less));
         }
     };
-    private final Box box = new Box();
+    private final PathBox box = new PathBox(b -> chip(b, "alike"));
     private JComponent chips;
     private boolean searching;
     private boolean setting;
@@ -129,10 +127,19 @@ final class BranchPicker {
     private String target;
 
     static void open(MainPanel ui, Ask ask, Consumer<Pick> chosen) {
-        new BranchPicker(ui, ask, chosen).frame.show();
+        open(ui, null, ask, chosen);
+    }
+
+    /** @param over the window that asks, null = a page */
+    static void open(MainPanel ui, DialogFrame over, Ask ask, Consumer<Pick> chosen) {
+        new BranchPicker(ui, over, ask, chosen).frame.show();
     }
 
     BranchPicker(MainPanel ui, Ask ask, Consumer<Pick> chosen) {
+        this(ui, null, ask, chosen);
+    }
+
+    private BranchPicker(MainPanel ui, DialogFrame over, Ask ask, Consumer<Pick> chosen) {
         this.ui = ui;
         this.engine = ui.engine;
         this.ask = ask;
@@ -143,7 +150,7 @@ final class BranchPicker {
                 apis.merge(Hierarchy.key(p), 1, Integer::sum);
             }
         }
-        frame = new DialogFrame(ui, ask.title, ask.about, 720);
+        frame = new DialogFrame(ui, over, ask.title, ask.about, 720);
         tree = BranchTree.forPicking(engine, ask.said);
         ok = Ui.solidPrimary(ask.button, t -> Icons.check(t.accent.onSolid()), this::choose);
         addNew = Ui.button("Nhánh mới...", Icons::plus, () -> newRow(!newRow.isVisible()));
@@ -445,67 +452,6 @@ final class BranchPicker {
     }
 
     // =================================================================== parts
-    /** Where it will be, always the whole path; another colour when a branch is made. */
-    private final class Box extends JPanel {
-        private static final long serialVersionUID = 1L;
-        private final WrappedText head = new WrappedText("", t -> t.boldFont, t -> t.fg, 400);
-        private final WrappedText path = new WrappedText("", t -> t.baseFont, t -> t.fg, 400);
-        private final WrappedText note = new WrappedText("", t -> t.smallFont, t -> t.muted, 400);
-        private final JPanel same = new JPanel(new WrapLayout(FlowLayout.LEFT, Theme.SPACE_1, 0));
-        private java.util.function.Function<Theme, Theme.Token> colour = t -> t.info;
-
-        Box() {
-            super();
-            setLayout(new javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS));
-            setOpaque(false);
-            setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_3 + 4, Theme.SPACE_2, Theme.SPACE_3));
-            same.setOpaque(false);
-            for (JComponent c : List.of(head, path, note, same)) {
-                c.setAlignmentX(LEFT_ALIGNMENT);
-                add(c);
-            }
-            head.setName("head");
-            path.setName("path");
-            note.setName("note");
-        }
-
-        void set(String title, String where, String more, java.util.function.Function<Theme, Theme.Token> colour, List<String> alike) {
-            this.colour = colour;
-            head.setText(title);
-            path.setText(where);
-            note.setText(more);
-            note.setVisible(!more.isEmpty());
-            same.removeAll();
-            if (!alike.isEmpty()) {
-                same.add(new JLabel("Tên gần giống đã có:"));
-                alike.stream().limit(3).forEach(b -> same.add(chip(b, "alike")));
-            }
-            same.setVisible(!alike.isEmpty());
-            revalidate();
-            repaint();
-        }
-
-        /** Room for a path of three lines from the start: the tree does not jump with every branch passed. */
-        @Override
-        public Dimension getPreferredSize() {
-            Dimension d = super.getPreferredSize();
-            return new Dimension(d.width, Math.max(d.height, least()));
-        }
-
-        int least() {
-            return Theme.current().scaled(104);
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            Theme.Token t = colour.apply(Theme.current());
-            g.setColor(t.fill());
-            g.fillRect(0, 0, getWidth(), getHeight());
-            g.setColor(t.base());
-            g.fillRect(0, 0, 4, getHeight());
-        }
-    }
-
     private static final class TypeRow extends javax.swing.DefaultListCellRenderer {
         private static final long serialVersionUID = 1L;
 

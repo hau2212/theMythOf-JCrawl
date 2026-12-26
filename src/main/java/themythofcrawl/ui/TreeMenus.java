@@ -127,7 +127,7 @@ final class TreeMenus {
         m.item("Thêm mục con...", Icons::plus, () -> ui.addSubfolder(path));
         if (folder) {
             ClusterMenu edit = m.sub("Sửa nhánh", Icons::edit);
-            edit.item("Đổi tên...", Icons::edit, () -> ui.renameBranchDialog(path));
+            edit.item("Đổi tên, chuyển chỗ...", Icons::edit, () -> ui.renameBranchDialog(path));
             edit.item("Đổi loại và icon...", Icons::sliders, () -> ui.editNodeTypeDialog(path));
             edit.item("Đổi màu...", Icons::palette, colourName(engine, path), () -> colours(ui, path).menu().show(c, 24, 24));
             edit.cluster(Theme.Cluster.ARRANGE);

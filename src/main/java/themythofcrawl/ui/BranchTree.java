@@ -62,12 +62,17 @@ public final class BranchTree {
     private final BranchColorPainter look;
     public final JTree tree;
     public final DefaultTreeModel model;
+    /** Rows whose key is made of the key of a branch: the branch, its APIs, the deleted ones, the missing ones, those only on the server. */
+    private static final List<String> BRANCH_KEYS = List.of("F", "A", "GH", "MS", "SV");
+
     private final Set<Object> collapsed = new HashSet<>();
     private final Set<Object> expanded = new HashSet<>();
     private boolean restoring;
     private ChipHandler chips;
     private BiConsumer<List<ApiGroup>, String> moveHandler;
     private String focusPath;
+    /** Branches that got another name since the last {@link #rebuild}: old and new, one after the other. */
+    private final List<String[]> renames = new ArrayList<>();
     private boolean focusRecursive;
     private boolean showApis = true;
     /** V_16.15: only branches, to pick one of them: their number of APIs, and what {@link #said} says about some. */
@@ -308,6 +313,33 @@ public final class BranchTree {
 
     public String focusPath() {
         return focusPath;
+    }
+
+    /** V_16.21: a branch has another name now: what is open, picked or looked at in it stays so when the tree is built again. */
+    void renamed(String from, String to) {
+        String[] r = {Hierarchy.key(from), Hierarchy.key(to)};
+        for (Set<Object> keys : List.of(collapsed, expanded)) {
+            List<Object> was = List.copyOf(keys);
+            keys.clear();
+            was.forEach(k -> keys.add(renamedKey(k, r)));
+        }
+        if (focusPath != null) {
+            focusPath = Hierarchy.replacePrefix(focusPath, from, to);
+        }
+        renames.add(r);
+    }
+
+    /** The key of a row that stands for a branch or for something of a branch, after one renaming. */
+    private static Object renamedKey(Object key, String[] r) {
+        if (key instanceof String s) {
+            for (String mark : BRANCH_KEYS) {
+                String of = mark + r[0];
+                if (s.startsWith(of) && (s.length() == of.length() || s.startsWith(Hierarchy.SEP, of.length()))) {
+                    return mark + r[1] + s.substring(of.length());
+                }
+            }
+        }
+        return key;
     }
 
     public boolean focusRecursive() {
@@ -566,9 +598,14 @@ public final class BranchTree {
         if (sel != null) {
             for (TreePath p : sel) {
                 Node n = (Node) p.getLastPathComponent();
-                selected.add(n.kind == Node.Kind.FOLDER ? "F" + Hierarchy.key(n.branch()) : n.key);
+                Object key = n.kind == Node.Kind.FOLDER ? "F" + Hierarchy.key(n.branch()) : n.key;
+                for (String[] r : renames) {
+                    key = renamedKey(key, r);
+                }
+                selected.add(key);
             }
         }
+        renames.clear();
         List<ApiGroup> allGroups = engine.groups();
         List<ApiGroup> groups = focusPath == null ? allGroups
                 : allGroups.stream().filter(g -> matchesFocus(g.branch())).toList();

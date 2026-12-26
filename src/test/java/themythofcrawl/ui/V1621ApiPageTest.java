@@ -446,8 +446,8 @@ class V1621ApiPageTest {
             ApiTab p = w.t.ui.api;
             List<String> whole = ListWorld.get(() -> items(p.menus.page()));
             for (String s : List.of("Gửi các request chưa gửi", "Gửi mọi API đã bắt", "Hủy hàng đợi gửi", "Chọn vai trò rồi mở...", "Chỉ xem nhánh này", "Thêm mục con...",
-                    "Thêm mục cùng cấp với nhánh đích...", "Đổi tên...", "Đổi loại và icon...", "Các cấp của nhánh đích...", "Xóa nhánh...", "Chặn và gửi lại",
-                    "Các mẫu đã đánh dấu...", "Quản lý nhãn và API tải lại...", "Loại node và icon...", "Cho phép bắt lại API đã bắt", "Hướng dẫn chép và chọn nhiều...",
+                    "Thêm mục cùng cấp với nhánh đích...", "Đổi tên, chuyển chỗ...", "Đổi loại và icon...", "Xóa nhánh...", "Chặn và gửi lại",
+                    "Các mẫu đã đánh dấu...", "Quản lý nhãn và API tải lại...", "Loại nhánh và icon...", "Cho phép bắt lại API đã bắt", "Hướng dẫn chép và chọn nhiều...",
                     "Xóa toàn bộ API và nhánh...")) {
                 assertTrue(whole.contains(s), s + " in " + whole);
             }

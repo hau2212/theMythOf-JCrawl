@@ -60,7 +60,7 @@ final class ApiTabMenus {
         branch(m.sub(of.size() == 1 ? "Nhánh đang xem" : "Nhánh đích", Icons::branch), path, of.size() == 1);
         m.cluster(Theme.Cluster.ROLE);
         ActionMenus.general(m.sub("Chặn và gửi lại", Icons::strategyShield), tab.panel, engine, null, tab::afterAction);
-        kinds(m.sub("Nhãn, mẫu {id}, loại node", Icons::tag));
+        kinds(m.sub("Nhãn, mẫu {id}, loại nhánh", Icons::tag));
         folded(m);
         minor(m);
         return m.menu();
@@ -91,9 +91,8 @@ final class ApiTabMenus {
         m.cluster(Theme.Cluster.ARRANGE);
         m.item("Thêm mục con...", Icons::plus, () -> ui.addSubfolder(path));
         m.item("Thêm mục cùng cấp với nhánh đích...", Icons::plus, ui::nextSibling);
-        m.item("Đổi tên...", Icons::edit, () -> ui.renameBranchDialog(path));
+        m.item("Đổi tên, chuyển chỗ...", Icons::edit, () -> ui.renameBranchDialog(path));
         m.item("Đổi loại và icon...", Icons::sliders, () -> ui.editNodeTypeDialog(path));
-        m.item("Các cấp của nhánh đích...", Icons::gear, () -> LevelsDialog.show(ui.root(), engine));
         m.cluster(Theme.Cluster.ROLE);
         boolean waits = engine.actionEngine().isBranchInterceptWait(path) && engine.actionEngine().isInterceptWaitEnabled();
         m.check("Chờ duyệt: request vào nhánh này phải đợi bấm Gửi", waits, on -> TreeMenus.waitFor(ui, path, on));
@@ -105,7 +104,7 @@ final class ApiTabMenus {
         m.cluster(Theme.Cluster.REPLACE);
         m.item("Các mẫu đã đánh dấu...", Icons::edit, () -> MarkDialogs.list(ui));
         m.item("Quản lý nhãn và API tải lại...", Icons::tag, ui::openTagManager);
-        m.item("Loại node và icon...", Icons::sliders, ui::openNodeTypeManager);
+        m.item("Loại nhánh và icon...", Icons::sliders, ui::openNodeTypeManager);
         m.item("Cho phép bắt lại API đã bắt", Icons::refresh, engine::resetDedup);
     }
 

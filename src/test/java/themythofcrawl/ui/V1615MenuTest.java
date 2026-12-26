@@ -230,7 +230,7 @@ public class V1615MenuTest {
             assertTrue(outer.size() <= 10, outer.toString());
             List<String> all = words(m);
             for (String want : List.of("Chỉ hiện nhánh này", "Đặt làm nhánh đích", "Gửi cả nhánh", "Chọn vai trò...", "Mở trong Repeater",
-                    "Thêm mục con...", "Đổi tên...", "Đổi loại và icon...", "Đổi màu...", "Chuyển API sang nhánh khác...", "Đưa API về vị trí trước",
+                    "Thêm mục con...", "Đổi tên, chuyển chỗ...", "Đổi loại và icon...", "Đổi màu...", "Chuyển API sang nhánh khác...", "Đưa API về vị trí trước",
                     "Bật, tắt vai trò...", "Chờ duyệt: request vào nhánh này phải đợi bấm Gửi", "Luật cho nhánh này...", "Đường dẫn nhánh",
                     "STT và đường dẫn của các API", "Xóa nhánh...")) {
                 assertTrue(all.contains(want), want + " is gone: " + all);
@@ -271,9 +271,8 @@ public class V1615MenuTest {
             for (String want : List.of("Gửi các request chưa gửi", "Gửi mọi API đã bắt", "Hủy hàng đợi gửi", "Chọn vai trò rồi mở...",
                     "Thiết lập chặn...", "Hàng chờ duyệt...", "Chặn và gửi lại...", "Luật...", "Nhật ký chặn, thử luật...", "Giữ lại mọi API thao tác khi crawl",
                     "Tắt mọi chặn, đặt lại từ đầu", "Kho ID...", "Tạo trước để lấy ID mới...", "Hướng dẫn và ví dụ...",
-                    "Chỉ xem nhánh này", "Thêm mục con...", "Thêm mục cùng cấp với nhánh đích...", "Đổi tên...", "Đổi loại và icon...", "Các cấp của nhánh đích...",
-                    "Chờ duyệt: request vào nhánh này phải đợi bấm Gửi", "Xóa nhánh...", "Cho phép bắt lại API đã bắt", "Quản lý nhãn và API tải lại...",
-                    "Loại node và icon...", "Các mẫu đã đánh dấu...", "Hướng dẫn chép và chọn nhiều...", "Xóa toàn bộ API và nhánh...")) {
+                    "Chỉ xem nhánh này", "Thêm mục con...", "Thêm mục cùng cấp với nhánh đích...", "Đổi tên, chuyển chỗ...", "Đổi loại và icon...", "Chờ duyệt: request vào nhánh này phải đợi bấm Gửi", "Xóa nhánh...", "Cho phép bắt lại API đã bắt", "Quản lý nhãn và API tải lại...",
+                    "Loại nhánh và icon...", "Các mẫu đã đánh dấu...", "Hướng dẫn chép và chọn nhiều...", "Xóa toàn bộ API và nhánh...")) {
                 assertTrue(whole.contains(want), want + " is gone: " + whole);
             }
             for (String mode : MainPanel.REPEATER_MODES) {
