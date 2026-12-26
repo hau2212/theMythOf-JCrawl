@@ -1,5 +1,6 @@
 package themythofcrawl.ui.kit;
 
+import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -39,10 +40,17 @@ public class SearchField extends JTextField implements OneRow.Elastic {
         syncLafKind();
     }
 
+    /** V_16.21: as high as the buttons beside it. */
+    @Override
+    public Dimension getPreferredSize() {
+        Dimension d = super.getPreferredSize();
+        return isPreferredSizeSet() ? d : new Dimension(d.width, Math.max(d.height, Theme.current().scaled(Theme.CONTROL)));
+    }
+
     /** V_16.17: on a narrow window the field gives way before anything goes from the bar. */
     @Override
     public int leastWidth() {
-        return Math.min(getPreferredSize().width, themythofcrawl.ui.theme.Theme.current().scaled(130));
+        return Math.min(getPreferredSize().width, Theme.current().scaled(130));
     }
 
     @Override

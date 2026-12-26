@@ -141,7 +141,7 @@ final class PlacesPage {
     final GroupTable table;
     final PlacesSide side;
     final EmptyState empty = new EmptyState(t -> Icons.check(t.muted, 28), " ", " ");
-    final JButton emptyMain = Ui.tall(Ui.solidPrimary("Bỏ lọc", null, () -> this.emptyRun.run()));
+    final JButton emptyMain = Ui.solidPrimary("Bỏ lọc", null, () -> this.emptyRun.run());
     boolean stale = true;
 
     private final MainPanel ui;

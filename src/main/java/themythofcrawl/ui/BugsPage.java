@@ -62,7 +62,7 @@ final class BugsPage {
     final GroupTable table = new GroupTable("Lỗi đã đánh dấu", this::picked);
     final BugSide side;
     final EmptyState empty = new EmptyState(t -> Icons.warn(t.muted, 28), " ", " ");
-    final JButton emptyMain = Ui.tall(Ui.solidPrimary("Bỏ lọc", null, () -> this.emptyRun.run()));
+    final JButton emptyMain = Ui.solidPrimary("Bỏ lọc", null, () -> this.emptyRun.run());
     boolean stale = true;
 
     private final MainPanel ui;

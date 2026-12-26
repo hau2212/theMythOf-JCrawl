@@ -71,7 +71,7 @@ final class QaPage {
     final JList<Questions.Ask> list = new JList<>(model);
     final QaForm form;
     final EmptyState empty = new EmptyState(t -> Icons.chat(t.muted, 28), " ", " ");
-    final JButton emptyMain = Ui.tall(Ui.secondaryBtn("Câu mới", null, this::emptyAction));
+    final JButton emptyMain = Ui.secondaryBtn("Câu mới", null, this::emptyAction);
     final EmptyState nothing = new EmptyState(t -> Icons.chat(t.muted, 28), "Chọn một câu ở danh sách bên trái", "Mũi tên lên xuống để sang câu khác. Mỗi ô tự lưu khi rời ô.");
     private Runnable emptyRun = () -> { };
     private final ChipLines chipRow = new ChipLines();

@@ -173,13 +173,13 @@ final class TopMenus {
         m.cluster(Theme.Cluster.PUSH);
         ClusterMenu two = m.sub("Làm trên hai máy", Icons::strategySwap);
         carryItems(two);
-        m.item("Làm chung với nhóm...", Icons::users, () -> TeamWizard.open(ui));
+        m.item("Làm chung với nhóm...", Icons::users, () -> TeamForm.open(ui));
         int unseen = ui.overviewPage.unseen();
         m.item("Tổng quan dự án", Icons::excel, unseen > 0 ? unseen + " mới" : null, () -> ui.selectTab(ui.overviewPage.panel));
 
         m.cluster(Theme.Cluster.MINOR);
         m.item("Mở thư mục dự án", Icons::folder, () -> openFolder(dir.toFile()));
-        m.item("Chuyển dự án sang thư mục khác...", Icons::move, () -> ProjectDialogs.moveProject(ui));
+        m.item("Chuyển dự án sang thư mục khác...", Icons::move, () -> MoveForm.open(ui));
         ClusterMenu more = m.sub("Tìm, mở, xóa workspace", Icons::gear);
         more.item("Thêm workspace từ file...", Icons::download, () -> CarryDialogs.add(ui));
         more.item("Tìm workspace cũ trên máy...", Icons::search, ui::findOldWorkspaces);

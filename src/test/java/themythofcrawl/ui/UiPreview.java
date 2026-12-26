@@ -1007,7 +1007,7 @@ public final class UiPreview {
         }
         SwingUtilities.invokeLater(() -> {
             switch (only) {
-                case "prjwiz" -> TeamWizard.open(ui);
+                case "prjwiz" -> TeamForm.open(ui);
                 case "prjcol" -> ui.exportPage.openReview("project");
                 case "prjsheets" -> ui.exportPage.openReview("client");
                 case "prjbackup" -> SavesDialog.open(ui);

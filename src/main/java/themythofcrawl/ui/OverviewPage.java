@@ -76,7 +76,7 @@ final class OverviewPage {
     private final CardLayout cards = new CardLayout();
     private final JPanel middle = new JPanel(cards);
     private final EmptyState empty = new EmptyState(t -> Icons.folder(t.muted, 28), " ", " ");
-    private final JButton emptyMain = Ui.tall(Ui.secondaryBtn("Mở cài đặt lưu...", null, this::emptyAction));
+    private final JButton emptyMain = Ui.secondaryBtn("Mở cài đặt lưu...", null, this::emptyAction);
     private Runnable emptyRun = () -> { };
 
     private final MainPanel ui;
@@ -101,7 +101,7 @@ final class OverviewPage {
         steps = new EdgeCard("Việc cần làm", t -> t.warning, new LinkButton("Ẩn phần này", this::hideSteps));
         accounts = new EdgeCard("Tài khoản web", t -> t.accent, Ui.secondaryBtn("Thêm tài khoản...", t -> Icons.plus(t.success.text()), () -> AccountDialogs.next(ui)));
         file = new EdgeCard("File chuẩn", t -> t.teal, load);
-        people = new EdgeCard("Người và nhóm", t -> t.dup, Ui.secondaryBtn("Làm chung...", t -> Icons.users(t.fg, 14), () -> TeamWizard.open(ui)));
+        people = new EdgeCard("Người và nhóm", t -> t.dup, Ui.secondaryBtn("Làm chung...", t -> Icons.users(t.fg, 14), () -> TeamForm.open(ui)));
         machines = new EdgeCard("Máy khác và bản lưu", t -> t.send, child, restore);
         lately = new EdgeCard("Vừa thay đổi", t -> t.slate, seen, new LinkButton("Xem tất cả", this::showAll));
         stack.add(steps, CardStack.WIDE);
@@ -363,7 +363,7 @@ final class OverviewPage {
         return List.of(new Step("Đặt tên của bạn, hiện ở cột Người làm", !Text.blank(c.me), true, "Đặt tên...", this::rename),
                 new Step("Nạp file chuẩn, danh sách API khách đưa", facts.list() != null, true, "Nạp file chuẩn...", this::loadFile),
                 new Step("Đặt tên tài khoản web đang dùng", named, true, "Đặt tên...", () -> AccountDialogs.list(ui, null)),
-                new Step("Làm chung với nhóm, nếu có nhiều người", hub, false, "Làm chung...", () -> TeamWizard.open(ui)),
+                new Step("Làm chung với nhóm, nếu có nhiều người", hub, false, "Làm chung...", () -> TeamForm.open(ui)),
                 new Step("Gửi khách những câu cần hỏi, nếu có", facts.rounds(), false, "Mở Khách hàng", () -> ui.selectTab(ui.clientPage.panel)));
     }
 
@@ -543,7 +543,7 @@ final class OverviewPage {
             l.add("và " + (rest.size() - 3) + " người nữa");
         }
         boolean others = c.shareDetails && !rest.isEmpty();
-        g.line("Thành viên", l.isEmpty() ? "Chưa có ai khác" : String.join(", ", l), others ? link("Xem API của họ...", () -> TeammateDialog.open(ui, null)) : null);
+        g.line("Thành viên", l.isEmpty() ? "Chưa có ai khác" : String.join(", ", l), others ? link("Xem API của họ...", () -> TheirsForm.open(ui, null)) : null);
         ProjectSync s = ui.project.sync();
         ProjectSync.Status st = s == null ? null : s.status();
         if (st == null || st.state() == ProjectSync.State.OFF) {
@@ -555,7 +555,7 @@ final class OverviewPage {
                 case WAIT -> "Đang chờ mạng" + wait;
                 default -> "Lỗi: " + st.text() + wait;
             }, st.state() == ProjectSync.State.ERROR ? t -> t.danger : st.state() == ProjectSync.State.WAIT ? t -> t.warning : null,
-                    st.state() == ProjectSync.State.OK ? null : link("Kiểm tra...", () -> TeamWizard.open(ui)));
+                    st.state() == ProjectSync.State.OK ? null : link("Kiểm tra...", () -> TeamForm.open(ui)));
         }
         int odd = facts.data().conflicts().size();
         if (odd > 0) {
@@ -675,9 +675,9 @@ final class OverviewPage {
             m.cluster(Theme.Cluster.ARRANGE);
             m.item("Danh sách tài khoản web...", Icons::users, () -> AccountDialogs.list(ui, null));
             m.item("Đánh lại STT...", Icons::edit, () -> SttDialog.open(ui, SttDialog.ANEW));
-            m.item("Chuyển dự án sang thư mục khác...", Icons::move, "ví dụ OneDrive", () -> ProjectDialogs.moveProject(ui));
+            m.item("Chuyển dự án sang thư mục khác...", Icons::move, "ví dụ OneDrive", () -> MoveForm.open(ui));
             boolean share = ui.project.config().shareDetails, rest = ui.project.config().members.size() > 1;
-            m.item("Xem API của người khác...", (c, n) -> Icons.users(c, n), !rest ? "chưa có ai khác" : share ? null : "nhóm chưa chia sẻ chi tiết", share && rest, () -> TeammateDialog.open(ui, null));
+            m.item("Xem API của người khác...", (c, n) -> Icons.users(c, n), !rest ? "chưa có ai khác" : share ? null : "nhóm chưa chia sẻ chi tiết", share && rest, () -> TheirsForm.open(ui, null));
             m.cluster(Theme.Cluster.MINOR);
             m.item("Lưu một bản ngay", Icons::save, this::saveNow);
             m.item("Làm chung kiểu cũ, phòng LAN...", Icons::users, "trước khi có dự án", ui::openOldTeam);

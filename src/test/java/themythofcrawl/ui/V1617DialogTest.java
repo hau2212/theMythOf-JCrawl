@@ -127,8 +127,8 @@ class V1617DialogTest {
         Component at = ui.root();
         ApiGroup g = w.t.engine.groups().stream().filter(x -> x.path().equals("/api/v1/cart/items") && x.method().equals("POST")).findFirst().orElseThrow();
         Map<String, Runnable> m = new LinkedHashMap<>();
-        m.put("lam-chung", () -> TeamWizard.open(ui));
-        m.put("cua-nguoi-khac", () -> TeammateDialog.open(ui, null));
+        m.put("lam-chung", () -> TeamForm.open(ui));
+        m.put("cua-nguoi-khac", () -> TheirsForm.open(ui, null));
         m.put("bao-cao", () -> ui.exportPage.openReview("project"));
         m.put("bao-cao-khach", () -> ui.exportPage.openReview("client"));
         m.put("goi-y-gop", () -> new MergeDialog(ui, themythofcrawl.excel.PatternSuggest.suggest(java.util.stream.Stream.of("lan", "minh", "tuan", "hoa")

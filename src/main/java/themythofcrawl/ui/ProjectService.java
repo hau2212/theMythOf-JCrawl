@@ -79,6 +79,10 @@ final class ProjectService {
         listeners.addIfAbsent(r);
     }
 
+    void removeListener(Runnable r) {
+        listeners.remove(r);
+    }
+
     private void fire() {
         for (Runnable r : listeners) {
             Ui.runSafe("Dự án", r);
@@ -642,7 +646,7 @@ final class ProjectService {
         @Override
         public boolean applyImage(String qaId, byte[] image) {
             AtomicBoolean done = new AtomicBoolean(false);
-            Runnable r = () -> done.set(ProjectDialogs.attachClientImage(ui, qaId, image));
+            Runnable r = () -> done.set(attachClientImage(ui, qaId, image));
             try {
                 if (SwingUtilities.isEventDispatchThread()) {
                     r.run();
@@ -733,4 +737,23 @@ final class ProjectService {
             return ui.engine.sameApi().marksChanged();
         }
     };
+
+    /** A screenshot the client pasted next to a Q&A of the open workspace: added to that Q&A as "Ảnh khách hàng". EDT. */
+    static boolean attachClientImage(MainPanel ui, String qaId, byte[] img) {
+        for (ApiGroup g : ui.engine.groups()) {
+            for (QaItem q : g.qa()) {
+                if (q.id().equals(qaId)) {
+                    String name = ui.engine.addQaImage(g, img);
+                    if (name == null) {
+                        return false;
+                    }
+                    List<QaItem.QaImage> ims = new ArrayList<>(q.imgs());
+                    ims.add(new QaItem.QaImage(name, QaItem.QaImage.Role.CUSTOMER, 0, "Ảnh khách hàng gửi", "", ""));
+                    ui.engine.putQa(g, q.withImages(ims));
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
 }

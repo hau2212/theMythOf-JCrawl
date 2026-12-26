@@ -87,7 +87,7 @@ final class LogPage {
         }
     };
     final EmptyState empty = new EmptyState(t -> Icons.document(t.muted, 28), " ", " ");
-    final JButton emptyMain = Ui.tall(Ui.secondaryBtn("Bỏ lọc", null, this::unfilter));
+    final JButton emptyMain = Ui.secondaryBtn("Bỏ lọc", null, this::unfilter);
     private final BarButton open = new BarButton("Mở API").glyph(Icons::api), copy = new BarButton("Chép").glyph(Icons::document);
     private final MainPanel ui;
     private final Engine engine;

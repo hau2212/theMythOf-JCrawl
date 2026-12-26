@@ -70,7 +70,7 @@ final class MatrixPage {
     final GroupTable table = new GroupTable("Ma trận phân quyền", this::picked).free().freeze(3).under(this::crawls);
     final MatrixFoot foot;
     final EmptyState empty = new EmptyState(t -> Icons.role(t.muted, 28), " ", " ");
-    final JButton emptyMain = Ui.tall(Ui.solidPrimary("Bỏ lọc", null, () -> this.emptyRun.run()));
+    final JButton emptyMain = Ui.solidPrimary("Bỏ lọc", null, () -> this.emptyRun.run());
     boolean stale = true;
 
     private final MainPanel ui;

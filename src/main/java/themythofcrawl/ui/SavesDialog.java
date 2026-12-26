@@ -234,7 +234,7 @@ final class SavesDialog {
                     : "Dựng lại: mọi dữ liệu nhóm mà máy này đang giữ được đưa lên lại, các sheet được vẽ lại.", on && can ? t -> t.info : t -> t.warning));
             f.add(themythofcrawl.ui.kit.WrappedText.body("""
                     Mất hẳn Google Sheet thì làm lần lượt:
-                    1. Tạo Google Sheet mới và dán lại mã Apps Script (Dự án > Tổng quan > Làm chung, bước C).
+                    1. Tạo Google Sheet mới và dán lại mã Apps Script (Dự án > Tổng quan > Làm chung, bước 3).
                     2. Bấm Dựng lại từ máy này.
                     3. Gửi mã mời mới cho từng người vì đường dẫn đã đổi.
 

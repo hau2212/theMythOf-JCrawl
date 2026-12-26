@@ -1,7 +1,5 @@
 package themythofcrawl.ui;
 
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -10,18 +8,14 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JDialog;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JTextArea;
-import javax.swing.SwingWorker;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.SaveHold;
 import themythofcrawl.store.FileStorage;
 import themythofcrawl.store.Workspaces;
+import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -37,7 +31,7 @@ final class SaveHoldDialog {
         String run() throws Exception;
     }
 
-    private static JDialog open;
+    private static DialogFrame open;
 
     private SaveHoldDialog() {
     }
@@ -130,108 +124,76 @@ final class SaveHoldDialog {
     }
 
     static void open(MainPanel ui) {
-        if (open != null && open.isVisible()) {
-            open.toFront();
+        if (open != null && open.dialog.isDisplayable()) {
+            open.dialog.toFront();
             return;
         }
+        if (mark(ui.engine) == null) {
+            return;
+        }
+        open = window(ui);
+        open.show();
+    }
+
+    /** It comes by itself: a stray Enter only closes it. */
+    private static DialogFrame window(MainPanel ui) {
         Engine e = ui.engine;
-        if (mark(e) == null) {
-            return;
-        }
-        Theme t = Theme.current();
-        JPanel body = new JPanel(new BorderLayout(0, Theme.SPACE_3));
-        JTextArea what = text(happened(e));
-        body.add(what, BorderLayout.NORTH);
+        DialogFrame f = new DialogFrame(ui, title(e), "Workspace " + e.workspaceName() + (e.savedOnDisk() ? ", " + e.workspaceLocation() : ""), 720);
+        f.add(WrappedText.body(happened(e), 660), Theme.SPACE_4);
         JPanel rows = new JPanel(new GridBagLayout());
-        JLabel busy = Ui.muted(" ");
-        List<JButton> buttons = new ArrayList<>();
+        rows.setOpaque(false);
         GridBagConstraints c = new GridBagConstraints();
         c.gridy = 0;
-        c.anchor = GridBagConstraints.NORTHWEST;
-        JDialog[] dlg = new JDialog[1];
         for (Choice ch : choices(ui)) {
-            JButton b = buttons.isEmpty() ? Ui.solidPrimary(ch.button(), null) : Ui.secondaryBtn(ch.button(), null);
-            b.addActionListener(x -> {
-                buttons.forEach(o -> o.setEnabled(false));
-                busy.setText("Đang làm...");
-                run(ui, ch, dlg[0], busy, buttons);
-            });
-            buttons.add(b);
+            JButton b = Ui.tall(c.gridy == 0 ? Ui.solidPrimary(ch.button(), null, () -> run(ui, ch, f)) : Ui.secondaryBtn(ch.button(), null, () -> run(ui, ch, f)));
             c.gridx = 0;
             c.weightx = 0;
+            c.anchor = GridBagConstraints.NORTHWEST;
             c.fill = GridBagConstraints.HORIZONTAL;
             c.insets = new Insets(0, 0, Theme.SPACE_3, Theme.SPACE_3);
             rows.add(b, c);
             c.gridx = 1;
             c.weightx = 1;
-            c.insets = new Insets(3, 0, Theme.SPACE_3, 0);
-            rows.add(text(ch.what()), c);
+            c.anchor = GridBagConstraints.WEST;
+            c.insets = new Insets(0, 0, Theme.SPACE_3, 0);
+            rows.add(WrappedText.body(ch.what(), 420), c);
             c.gridy++;
         }
-        c.gridx = 0;
-        c.weighty = 1;
-        rows.add(new JLabel(), c);
-        body.add(rows, BorderLayout.CENTER);
-        JPanel south = new JPanel(new BorderLayout());
-        south.add(busy, BorderLayout.CENTER);
-        south.add(Ui.flow(FlowLayout.RIGHT, Ui.secondaryBtn("Để sau", null, () -> dlg[0].dispose())), BorderLayout.EAST);
-        body.add(south, BorderLayout.SOUTH);
-        body.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_1, Theme.SPACE_1, 0, Theme.SPACE_1));
-        dlg[0] = ProjectDialogs.dialog(ui, title(e), "Workspace " + e.workspaceName() + (e.savedOnDisk() ? " · " + e.workspaceLocation() : ""),
-                body, 680, 330);
-        open = dlg[0];
-        dlg[0].getRootPane().setDefaultButton(buttons.get(0));
-        dlg[0].setVisible(true);
+        f.add(rows, 0);
+        JButton later = f.closeButton("Để sau");
+        f.right(later).enter(later);
+        return f;
     }
 
-    private static JTextArea text(String s) {
-        JTextArea a = new JTextArea(s);
-        a.setEditable(false);
-        a.setFocusable(false);
-        a.setLineWrap(true);
-        a.setWrapStyleWord(true);
-        a.setOpaque(false);
-        a.setBorder(null);
-        a.setFont(Theme.current().baseFont);
-        a.setForeground(Theme.current().fg);
-        return a;
-    }
-
-    private static void run(MainPanel ui, Choice ch, JDialog dlg, JLabel busy, List<JButton> buttons) {
+    private static void run(MainPanel ui, Choice ch, DialogFrame f) {
         String before = ui.engine.workspaceLocation();
-        new SwingWorker<String, Void>() {
-            @Override
-            protected String doInBackground() throws Exception {
+        f.work("Đang làm...", () -> {
+            try {
                 return ch.work().run();
+            } catch (Exception ex) {
+                return "Không làm được: " + DialogFrame.message(ex);
             }
-
-            @Override
-            protected void done() {
-                String line;
-                try {
-                    line = get();
-                } catch (Exception ex) {
-                    Throwable why = ex.getCause() != null ? ex.getCause() : ex;
-                    line = "Không làm được: " + (why.getMessage() == null ? why.toString() : why.getMessage());
-                }
-                ui.engine.log("Ngừng lưu: chọn \"" + ch.button() + "\". " + line, null);
-                Path now = ui.engine.savedOnDisk() ? Path.of(ui.engine.workspaceLocation()) : null;
-                if (!ui.engine.workspaceLocation().equals(before)) {
-                    ui.pushListPage.movedTo();
-                }
-                if (now != null && Files.isDirectory(now) && (!ui.engine.workspaceLocation().equals(before) || ui.engine.saveHold() == null)) {
-                    ui.workspaceOpened(ui.workspaces.open(now));
-                }
-                ui.syncHeader();
-                if (mark(ui.engine) == null) {
-                    dlg.dispose();
-                    ui.flash(line);
-                } else {
-                    busy.setText(line);
-                    buttons.forEach(b -> b.setEnabled(true));
-                }
+        }, line -> {
+            ui.engine.log("Ngừng lưu: chọn \"" + ch.button() + "\". " + line, null);
+            Path now = ui.engine.savedOnDisk() ? Path.of(ui.engine.workspaceLocation()) : null;
+            boolean other = !ui.engine.workspaceLocation().equals(before);
+            if (other) {
+                ui.pushListPage.movedTo();
             }
-        }.execute();
+            if (now != null && Files.isDirectory(now) && (other || ui.engine.saveHold() == null)) {
+                ui.workspaceOpened(ui.workspaces.open(now));
+            }
+            ui.syncHeader();
+            if (mark(ui.engine) == null) {
+                f.close();
+                ui.flash(line);
+            } else if (other) {
+                f.close();                                       // what it said was about another folder
+                open(ui);
+            } else {
+                f.wrong(line);
+            }
+        });
     }
 
     /** What {@link Engine#openNotes()} says plus the copies waiting beside the workspace; empty = nothing. */
@@ -253,18 +215,15 @@ final class SaveHoldDialog {
         if (all.isEmpty()) {
             return;
         }
-        JPanel body = new JPanel(new BorderLayout(0, Theme.SPACE_2));
-        JTextArea a = text(String.join("\n\n", all));
-        a.setFocusable(true);
-        body.add(new javax.swing.JScrollPane(a), BorderLayout.CENTER);
-        JDialog[] dlg = new JDialog[1];
-        body.add(Ui.flow(FlowLayout.RIGHT, Ui.secondaryBtn("Mở thư mục", Icons::folder, () -> Ui.open(ui, Path.of(ui.engine.workspaceLocation()))),
-                Ui.solidPrimary("Đã hiểu", null, () -> {
-                    ui.notesSeen = all;
-                    ui.syncStatusBar();
-                    dlg[0].dispose();
-                })), BorderLayout.SOUTH);
-        dlg[0] = ProjectDialogs.dialog(ui, "Lưu ý khi mở workspace", "Workspace " + ui.engine.workspaceName(), body, 680, 340);
-        dlg[0].setVisible(true);
+        DialogFrame f = new DialogFrame(ui, "Lưu ý khi mở workspace", "Workspace " + ui.engine.workspaceName(), 640);
+        for (String n : all) {
+            f.add(WrappedText.body(n, 580), Theme.SPACE_3);
+        }
+        f.left(Ui.secondaryBtn("Mở thư mục", t -> Icons.folder(t.fg), () -> Ui.open(ui, Path.of(ui.engine.workspaceLocation()))));
+        f.right(f.closeButton("Để sau"), Ui.solidPrimary("Đã hiểu", null, () -> {
+            ui.notesSeen = all;
+            ui.syncStatusBar();
+            f.close();
+        })).show();
     }
 }

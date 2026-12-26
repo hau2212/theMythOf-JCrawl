@@ -29,10 +29,10 @@ final class ReportPage {
 
     final JPanel panel = new JPanel(new BorderLayout());
     final IssueForm form = new IssueForm(false);
-    final JButton keep = Ui.tall(Ui.solidPrimary("Lưu vào nhật ký", null, this::keep));
-    final JButton copy = Ui.tall(Ui.secondaryBtn("Chép báo cáo", Icons::document, () -> report(this::copied)));
-    final JButton save = Ui.tall(Ui.secondaryBtn("Lưu báo cáo ra file...", Icons::download, this::save));
-    final JButton look = Ui.tall(Ui.secondaryBtn("Xem trước", Icons::search, () -> report(this::preview)));
+    final JButton keep = Ui.solidPrimary("Lưu vào nhật ký", null, this::keep);
+    final JButton copy = Ui.secondaryBtn("Chép báo cáo", Icons::document, () -> report(this::copied));
+    final JButton save = Ui.secondaryBtn("Lưu báo cáo ra file...", Icons::download, this::save);
+    final JButton look = Ui.secondaryBtn("Xem trước", Icons::search, () -> report(this::preview));
     final JLabel said = Ui.muted(" ");
     private final WrappedText had = SidePane.text(" ", t -> t.baseFont, null);
     private final JPanel machine = new JPanel(new BorderLayout());
@@ -54,10 +54,10 @@ final class ReportPage {
         here.add(title("Máy và phiên bản", ""));
         machine.setOpaque(false);
         here.add(machine);
-        here.add(buttons(Ui.tall(Ui.secondaryBtn("Chép thông tin máy", Icons::document, () -> {
+        here.add(buttons(Ui.secondaryBtn("Chép thông tin máy", Icons::document, () -> {
             Ui.copyToClipboard(machine());
             ui.flash("Đã chép thông tin máy và phiên bản");
-        }))));
+        })));
         for (Component c : List.of(say, give, here)) {
             column.section(narrow(c), false);
         }

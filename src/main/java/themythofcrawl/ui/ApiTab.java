@@ -81,7 +81,7 @@ final class ApiTab {
     final ApiTabMenus menus;
     final MarkDialogs.Strip markStrip;
     final EmptyState empty = new EmptyState(t -> Icons.api(t.muted, 28), " ", " ");
-    final JButton emptyMain = Ui.tall(Ui.solidPrimary("Bỏ lọc", null, () -> this.emptyRun.run()));
+    final JButton emptyMain = Ui.solidPrimary("Bỏ lọc", null, () -> this.emptyRun.run());
 
     private final MainPanel ui;
     private final Engine engine;

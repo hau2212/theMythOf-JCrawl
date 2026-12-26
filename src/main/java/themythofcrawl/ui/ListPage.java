@@ -111,7 +111,7 @@ final class ListPage {
     private final CardLayout cards = new CardLayout();
     private final JPanel middle = new JPanel(cards);
     final EmptyState empty = new EmptyState(t -> Icons.document(t.muted, 28), " ", " ");
-    final JButton emptyMain = Ui.tall(Ui.secondaryBtn("Bỏ lọc", null, this::emptyAction));
+    final JButton emptyMain = Ui.secondaryBtn("Bỏ lọc", null, this::emptyAction);
     private Runnable emptyRun = () -> { };
 
     private final MainPanel ui;
@@ -796,7 +796,7 @@ final class ListPage {
         if (one != null) {
             m.item("Mở trên cây", (c, n) -> Icons.branch(c, n), here.isEmpty() ? "tài khoản này chưa gọi" : "Enter", !here.isEmpty(), () -> openTree(here.get(0)));
             if (ui.project.config().shareDetails) {
-                m.item("Xem của người khác...", (c, n) -> Icons.users(c, n), () -> TeammateDialog.open(ui, one.id));
+                m.item("Xem của người khác...", (c, n) -> Icons.users(c, n), () -> TheirsForm.open(ui, one.id));
             }
         }
         m.cluster(Theme.Cluster.ARRANGE);
@@ -1193,7 +1193,7 @@ final class ListPage {
             } else if (!here.isEmpty()) {
                 ListPage.this.openTree(here.get(0));
             } else if (ui.project.config().shareDetails && r.cells.values().stream().anyMatch(c -> c.apis > 0)) {
-                TeammateDialog.open(ui, r.id);
+                TheirsForm.open(ui, r.id);
             } else {
                 Ui.hint(table.fixed, "Tài khoản đang mở chưa gọi API này nên không có trên cây");
             }
@@ -1291,7 +1291,7 @@ final class ListPage {
 
         @Override
         public void openOthers(Row r) {
-            TeammateDialog.open(ui, r.id);
+            TheirsForm.open(ui, r.id);
         }
 
         @Override

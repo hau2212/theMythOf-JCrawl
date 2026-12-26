@@ -137,7 +137,7 @@ final class PushListPage {
         });
         JScrollPane s = MainPanel.scroll(table.table);
         s.setBorder(BorderFactory.createEmptyBorder());
-        JButton compare = Ui.tall(Ui.solidPrimary("Mở Đối chiếu", null, () -> ui.selectTab(ui.comparePage.panel)));
+        JButton compare = Ui.solidPrimary("Mở Đối chiếu", null, () -> ui.selectTab(ui.comparePage.panel));
         compare.setToolTipText("Xem API nào chưa có trên server");
         compare.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
         JPanel stack = new JPanel(new BorderLayout(0, Theme.SPACE_2));

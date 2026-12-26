@@ -266,7 +266,7 @@ final class AccountDialogs {
                 name.requestFocusInWindow();
                 return;
             }
-            Account same = l != null || asked[0].equals(n) ? null : ProjectDialogs.similarTo(cfg, n);
+            Account same = l != null || asked[0].equals(n) ? null : similarTo(cfg, n);
             if (same != null) {
                 asked[0] = n;                                                  // the second time it is meant so
                 boolean has = here.containsKey(same.letter()) || same.letter().equals(ps.myLetter());
@@ -305,5 +305,15 @@ final class AccountDialogs {
             ui.project.syncSoon();
             ui.flash("Đang mở workspace của " + ui.project.config().accountDisplay(l) + ", chưa có API nào");
         });
+    }
+
+    /** An existing web account with a similar name / other name, or null. */
+    static ProjectConfig.Account similarTo(ProjectConfig cfg, String name) {
+        for (ProjectConfig.Account a : cfg.activeAccounts()) {
+            if (ProjectConfig.similar(a.name(), name) || a.aliases().stream().anyMatch(x -> ProjectConfig.similar(x, name))) {
+                return a;
+            }
+        }
+        return null;
     }
 }

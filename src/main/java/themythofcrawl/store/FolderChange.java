@@ -308,6 +308,13 @@ public final class FolderChange {
         return said;
     }
 
+    /** Another window has this workspace open. Never to be asked about the one that is open here: closing the file would release it. */
+    static boolean held(Path lock) throws IOException {
+        try (FileChannel ch = FileChannel.open(lock, StandardOpenOption.WRITE); FileLock mine = tryLock(ch)) {
+            return mine == null;
+        }
+    }
+
     private static FileLock tryLock(FileChannel ch) throws IOException {
         try {
             return ch.tryLock(Long.MAX_VALUE - 1, 1, false);

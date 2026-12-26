@@ -160,7 +160,7 @@ final class CheckPage {
     }
 
     private static JButton button(String words, Runnable run) {
-        JButton b = Ui.tall(Ui.secondaryBtn(words, null, run));
+        JButton b = Ui.secondaryBtn(words, null, run);
         b.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
         return b;
     }

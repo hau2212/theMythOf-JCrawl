@@ -152,7 +152,7 @@ final class SettingRow extends JPanel {
     }
 
     private JComponent button() {
-        return Ui.tall(Ui.secondaryBtn(of.button, null, () -> of.run.run()));
+        return Ui.secondaryBtn(of.button, null, () -> of.run.run());
     }
 
     /** One up or down: by 1, by 50 where the numbers are large. */

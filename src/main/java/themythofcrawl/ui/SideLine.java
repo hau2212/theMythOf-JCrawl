@@ -46,6 +46,13 @@ final class SideLine extends Drawn {
         return this;
     }
 
+    /** A line without a number; {@code said}: what the sign means, for who hears the line. */
+    SideLine show(Icon sign, String text, String said, boolean picked) {
+        show(sign, text, 0, "", picked, false, text + ", " + said);
+        getAccessibleContext().setAccessibleName(text + ", " + said);
+        return this;
+    }
+
     @Override
     public Dimension getPreferredSize() {
         return new Dimension(10, Theme.current().scaled(Theme.ROW_TABLE));

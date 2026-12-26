@@ -478,7 +478,7 @@ public final class Ui {
             b.setIcon(Icons.themed(iconFn));
         }
         b.setMargin(new Insets(3, 10, 3, 10));
-        return b;
+        return tall(b);
     }
 
     public static JButton secondaryBtn(String text, Function<Theme, Icon> iconFn, Runnable action) {
@@ -489,7 +489,6 @@ public final class Ui {
         return b;
     }
 
-    /** As high as every other control in a bar. */
     /**
      * V_16.18: a size of its own that starts from what the words need. Letters are not equally wide on every screen (Windows at 150% or 200%), so it is
      * worked out again when the component comes to a screen: a width kept from before cuts "vào" to "v...".
@@ -509,10 +508,16 @@ public final class Ui {
         return sized(c, d -> new java.awt.Dimension(d.width, Theme.current().scaled(Theme.CONTROL)));
     }
 
+    /** V_16.21: every button of the program is made this high, so that none stands lower than the field beside it. */
     static JButton tall(JButton b) {
         Theme t = Theme.current();
         Insets m = b.getMargin();
+        String words = b.getText();
+        if (Text.blank(words)) {
+            b.setText("Lưu");                                    // it gets its words later: without any it is as low as its margins
+        }
         int more = Math.round((t.scaled(Theme.CONTROL) - b.getPreferredSize().height) / (t.scaled(100) / 100f));
+        b.setText(words);
         if (m != null && more > 0) {
             b.setMargin(new Insets(m.top + more / 2, m.left, m.bottom + more - more / 2, m.right));
         }
@@ -558,7 +563,7 @@ public final class Ui {
             }
         }
         b.setMargin(new Insets(3, 10, 3, 10));
-        return b;
+        return tall(b);
     }
 
     /** Bold section heading label styled with the active Theme. */

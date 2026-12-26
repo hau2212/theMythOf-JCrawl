@@ -64,8 +64,8 @@ final class RolesPage {
     final GroupTable table = new GroupTable("Vai trò", this::picked);
     final RoleForm form;
     final EmptyState empty = new EmptyState(t -> Icons.role(t.muted, 28), " ", " ");
-    final JButton emptyMain = Ui.tall(Ui.solidPrimary("Thêm vai trò...", null, () -> addRole()));
-    final JButton emptyMore = Ui.tall(Ui.secondaryBtn("Nạp 10 vai trò mẫu", null, () -> template()));
+    final JButton emptyMain = Ui.solidPrimary("Thêm vai trò...", null, () -> addRole());
+    final JButton emptyMore = Ui.secondaryBtn("Nạp 10 vai trò mẫu", null, () -> template());
     final BarButton check = new BarButton("Kiểm tra phiên...").glyph(Icons::refresh);
     final BarButton plus = new BarButton("Thêm vai trò...").glyph(Icons::plus).look(BarButton.Look.SOLID, t -> t.accent);
     final BarButton more = new BarButton("Thao tác");

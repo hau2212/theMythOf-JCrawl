@@ -123,7 +123,7 @@ final class ServerPage {
     private final CardLayout cards = new CardLayout();
     private final JPanel middle = new JPanel(cards);
     final EmptyState empty = new EmptyState(t -> Icons.server(t.muted, 28), " ", " ");
-    final JButton emptyMain = Ui.tall(Ui.secondaryBtn("Bỏ lọc", null, () -> this.emptyRun.run()));
+    final JButton emptyMain = Ui.secondaryBtn("Bỏ lọc", null, () -> this.emptyRun.run());
     private Runnable emptyRun = () -> { };
     // what runs, or waits to be written
     final OneRow bottom = new OneRow(Theme.BAR_PAGE);
