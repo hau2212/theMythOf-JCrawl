@@ -216,6 +216,11 @@ class V1619WebSafetyTest {
             for (String s : List.of("summary", "apis", "branches", "matrix", "bugs", "roles", "inbox", "excel", "server", "log", "settings")) {
                 get("/api/" + s);
             }
+            for (themythofcrawl.model.ApiGroup g : x.ui.engine.groups()) {
+                for (int part = 0; part < 3; part++) {
+                    assertEquals(200, get("/api/compare?id=" + g.gid() + "&bare=1&part=" + part).code);
+                }
+            }
             for (String no : List.of(token, pass, header, "abcdefghijklmnopqrstuvwxyz012345", "Bearer synthetic")) {
                 assertFalse(heard.stream().anyMatch(t -> t.contains(no)), no);
             }

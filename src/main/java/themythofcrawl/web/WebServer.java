@@ -32,6 +32,7 @@ public final class WebServer {
     static final Map<String, String> FILES = Map.ofEntries(
             Map.entry("/", "/web/index.html"), Map.entry("/index.html", "/web/index.html"),
             Map.entry("/app.css", "/web/app.css"), Map.entry("/app.js", "/web/app.js"), Map.entry("/pages.js", "/web/pages.js"),
+            Map.entry("/compare.js", "/web/compare.js"),
             Map.entry("/bang", "/web/sheet.html"), Map.entry("/sheet.css", "/web/sheet.css"), Map.entry("/sheet.js", "/web/sheet.js"),
             Map.entry("/picture.js", "/web/picture.js"),
             Map.entry("/favicon.svg", "/web/favicon.svg"),

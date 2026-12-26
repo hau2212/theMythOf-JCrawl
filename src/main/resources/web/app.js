@@ -43,6 +43,7 @@ window.WCrawl = (() => {
     list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', excel: 'M4 4h16v16H4zM4 10h16M4 15h16M10 4v16',
     server: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01', name: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', log: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7',
     cog: 'M5 6h14M5 12h14M5 18h14M9 4v4M15 10v4M8 16v4', close: 'M6 6l12 12M18 6L6 18', out: 'M14 4h6v6M20 4l-9 9M18 13v7H4V6h7', up: 'M12 20V5M6 11l6-6 6 6',
+    swap: 'M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7', down: 'M6 9l6 6 6-6', upper: 'M6 15l6-6 6 6',
     undo: 'M9 5L4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3', talk: 'M4 5h16v11H10l-4 4v-4H4z'
   };
   const n0 = (v) => (typeof v === 'number' ? v : 0);
@@ -68,7 +69,7 @@ window.WCrawl = (() => {
     el('button', { type: 'button', 'aria-pressed': String(cur === id), title: tip || null, 'data-k': 'seg:' + name + id, onclick: () => pick(id) }, label)));
   const check = (label, on, change, key) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: on, 'data-k': key || label, onchange: (e) => change(e.target.checked) }), label);
   /** Other rows, or in another order: from the first one. */
-  const fresh = () => { S.top = true; render(); };
+  const fresh = () => { S.top = S.asked = true; render(); };
   const tabOf = (key, def) => S.tab[key] || def;
   const titleBar = (title, lead, ...right) => el('div', { class: 'ptitle' }, el('h1', { text: title }), lead ? el('div', { class: 'lead grow' }, lead) : el('span', { class: 'sp' }), right);
   const inBurp = (what, of, label, role) => button([icon(I.out, 14), label || 'Mở trong Burp'], () => act('open', { what, of: of == null ? '' : String(of), role: role || '' }), null, { 'data-k': 'burp:' + what + of });
@@ -275,17 +276,19 @@ window.WCrawl = (() => {
   /** @param poll nobody pressed anything: may wait */
   function render(poll) {
     drawFrame();
-    if (poll === true && inUse()) { S.late = true; return; }
+    if (poll === true && !S.asked && inUse()) { S.late = true; return; }
     S.late = false;
     const main = $('#main'), a = document.activeElement, mine = a && main.contains(a), f = mine ? a.getAttribute('data-k') : null;
     const caret = f && 'selectionStart' in a && a.type !== 'checkbox' ? [a.selectionStart, a.selectionEnd] : null;
     const at = new Map([...main.querySelectorAll(S.top ? '.aside [data-s]' : '[data-s]')].map((e) => [e.dataset.s, [e.scrollTop, e.scrollLeft]])), open = new Set([...main.querySelectorAll('details[open]')].map((e) => e.dataset.k));
     const d = pages.get(S.route), data = {};
-    let whole = true;
+    let whole = true, here = true;
     for (const [key, what, q] of d.reads ? d.reads(S.args) : []) {
       data[key] = S.data.get(what + (q ? '?' + new URLSearchParams(q) : ''));
-      whole = whole && (data[key] !== undefined || key === 'one');
+      here = here && data[key] !== undefined;
+      whole = whole && (data[key] !== undefined || key.startsWith('one'));
     }
+    if (here) S.asked = false;
     let out;
     if (S.wrong) out = el('div', { class: 'page' }, empty('Chưa đọc được trang này', S.wrong, button('Thử lại', () => refresh(true), 'pri')));
     else if (!whole || !S.sum) out = loading();
@@ -349,6 +352,7 @@ window.WCrawl = (() => {
     S.keep = false;
     S.route = r;
     S.args = args;
+    S.asked = true;                                        // what one went to is shown when it is here, whatever has the focus
     render();
     refresh(true);
   }

@@ -141,6 +141,8 @@ final class WebBridge implements WebModel {
             case "capture" -> capture(Json.bool(body, "on", false));
             case "held" -> held(Json.num(body, "id", -1), Json.str(body, "do", ""));
             case "push" -> push(Json.list(body, "ids"), Json.bool(body, "yes", false), Json.bool(body, "remember", false));
+            case "bug" -> reads.compare.bug(body, this);
+            case "ask" -> reads.compare.ask(body, this);
             case "undo" -> undo(Json.num(body, "no", -1));
             case "open" -> open(Json.str(body, "what", ""), Json.str(body, "of", ""), Json.str(body, "role", ""));
             default -> null;
@@ -259,6 +261,7 @@ final class WebBridge implements WebModel {
                 }
                 SwingUtilities.invokeLater(() -> Ui.runSafe("Bản web", k.open()));          // a window that waits for its user must not keep the browser waiting
             }
+            case "expected" -> SwingUtilities.invokeLater(() -> Ui.runSafe("Bản web", () -> ExpectedForm.open(ui)));
             case "settings" -> ui.selectTab(ui.settings.panel);
             case "roles" -> ui.selectTab(ui.roles.panel);
             case "server" -> ui.selectTab(ui.server.panel);

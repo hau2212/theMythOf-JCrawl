@@ -69,6 +69,15 @@ class V1621WebPagesTest {
         }
     }
 
+    @Test
+    void theTwoRolesStandNextToEachOther() throws Exception {
+        Assumptions.assumeTrue(V1619WebBrowserTest.browser(), "no browser to try the page in");
+        ByteArrayOutputStream said = new ByteArrayOutputStream();
+        try (WebSheetRun x = new WebSheetRun(dir, -1, 0)) {
+            assertEquals(0, x.script(Path.of("src/test/js/so_vai_tro.js"), "", new PrintStream(said, true, StandardCharsets.UTF_8)), () -> said.toString(StandardCharsets.UTF_8));
+        }
+    }
+
     // ------------------------------------------------------------------------------------------ words and numbers
     @Test
     void theNumbersAreThoseOfThePagesInBurp() throws Exception {

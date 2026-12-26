@@ -65,8 +65,12 @@ final class WebReads {
         }
     };
 
+    /** W2 "So hai vai trò". */
+    final WebCompare compare;
+
     WebReads(MainPanel ui) {
         this.ui = ui;
+        compare = new WebCompare(ui, this);
     }
 
     /** Null = there is no such page. */
@@ -79,6 +83,7 @@ final class WebReads {
             case "apis" -> apis();
             case "api" -> api(intOf(q.get("id")));
             case "matrix" -> matrixPage();
+            case "compare" -> compare.read(q);
             case "server" -> server();
             case "branches" -> WebBridge.onEdt(this::branches);
             case "bugs" -> WebBridge.onEdt(this::bugs);

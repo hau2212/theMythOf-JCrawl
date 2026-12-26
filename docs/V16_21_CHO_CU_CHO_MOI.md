@@ -471,3 +471,19 @@ Trang web nay dùng đúng chữ, đúng màu và đúng con số của extensio
 | Muốn sửa phải tự tìm trong Burp | Mỗi trang có nút "Mở trong Burp" hoặc "Sửa trong Burp", đưa cửa sổ Burp lên trước |
 
 Tốc độ, 3.000 API và 10 vai trò: ma trận không còn tính trên luồng giao diện của Burp; không có gì mới thì server trả lời "không đổi" và không gửi lại 1 MB mỗi 2 giây; bảng chỉ vẽ những dòng đang thấy (vẽ lại 26 ms, trước là 126 ms).
+
+## Trang "So hai vai trò" trên web (W2): `compare.js` + `WebCompare`
+
+Trang mới, chỉ đọc kết quả đã có, không gửi gì tới site. Mở bằng cách bấm một ô trong Ma trận, một vai trò ở chi tiết API, hoặc từ menu trái.
+
+| Trong hình mẫu | Trên trang |
+|---|---|
+| Hai ô chọn "A", "B" nằm riêng một hàng | Ô chọn nằm ngay trên đầu mỗi bên, kèm mã trả về và độ dài; nút ở giữa đổi hai bên cho nhau |
+| Trả về, Header, Gửi đi | Giữ nguyên; field của JSON xếp theo tên nên khác thứ tự không bị coi là khác |
+| Cuộn cùng nhau, Chỉ hiện chỗ khác | Giữ nguyên, thêm nút tới chỗ khác trước và sau (F3, Shift F3); ô tìm ở thanh trên tìm trong cả nội dung |
+| Số điện thoại, địa chỉ được che | Che sẵn, bỏ chọn thì hiện. Token, cookie, mật khẩu thì không bao giờ hiện; hai bên khác nhau ở phần bị che thì dòng đó nói rõ |
+| "Đúng quyền, bỏ qua" | "Quyền mong đợi": mở hộp Quyền mong đợi trong Burp. Luật đặt theo nhánh, nên không có việc bỏ qua riêng một ô |
+| Đưa vào Hỏi đáp, Đánh dấu lỗi | Điền trên web, lưu vào đúng chỗ của extension, có Hoàn tác; đóng hộp giữa chừng thì chữ đang gõ còn nguyên |
+| Vai trò chưa gọi | Nói "Vai trò này chưa gọi API này", không so request chưa gửi như thể đã gửi |
+
+Nội dung quá 2 MB thì so 2 MB đầu và nói rõ. 24.000 dòng: chỉ những dòng đang thấy được đọc và vẽ.

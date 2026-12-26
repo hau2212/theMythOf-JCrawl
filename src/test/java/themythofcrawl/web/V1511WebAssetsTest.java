@@ -32,7 +32,7 @@ class V1511WebAssetsTest {
     @Test
     void nothingIsLoadedFromTheInternet() throws Exception {
         Pattern url = Pattern.compile("https?://(?!www\\.w3\\.org/2000/svg)");
-        for (String p : new String[] {"/web/index.html", "/web/app.css", "/web/app.js", "/web/pages.js", "/web/favicon.svg", "/web/sheet.html", "/web/sheet.css", "/web/sheet.js", "/web/picture.js"}) {
+        for (String p : new String[] {"/web/index.html", "/web/app.css", "/web/app.js", "/web/pages.js", "/web/compare.js", "/web/favicon.svg", "/web/sheet.html", "/web/sheet.css", "/web/sheet.js", "/web/picture.js"}) {
             String s = res(p).replace("xmlns=\"http://www.w3.org/2000/svg\"", "");
             assertFalse(url.matcher(s).find(), p + " must not reference an outside URL");
         }
@@ -50,7 +50,7 @@ class V1511WebAssetsTest {
 
     @Test
     void scriptNeverWritesHtmlFromStrings() throws Exception {
-        for (String p : new String[] {"/web/app.js", "/web/pages.js", "/web/sheet.js", "/web/picture.js"}) {
+        for (String p : new String[] {"/web/app.js", "/web/pages.js", "/web/compare.js", "/web/sheet.js", "/web/picture.js"}) {
             String js = res(p);
             assertFalse(js.contains(".innerHTML"), "data from the tested site must go through textContent");
             assertFalse(js.contains(".outerHTML"));
@@ -65,7 +65,7 @@ class V1511WebAssetsTest {
     /** V_16.21 (S18): one word for one thing, on the page and in Burp. */
     @Test
     void thePageSpeaksLikeTheExtension() throws Exception {
-        String js = res("/web/app.js") + res("/web/pages.js") + res("/web/index.html");
+        String js = res("/web/app.js") + res("/web/pages.js") + res("/web/compare.js") + res("/web/index.html");
         for (String n : new String[] {"Bảng API", "Theo nhánh", "Ma trận", "Vai trò", "Hộp việc", "Đang chờ", "Lỗi", "Danh sách API", "Nhật ký", "Cài đặt", "Gửi tới site", "Gửi riêng", "Lưu nháp", "Hủy request", "Mở trong Burp",
             "'Mã'", "'Đường dẫn'", "'Nhánh'", "'Người làm'", "'Tình trạng'"}) {
             assertTrue(js.contains(n), "missing name " + n);

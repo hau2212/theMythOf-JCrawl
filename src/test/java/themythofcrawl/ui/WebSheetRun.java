@@ -157,6 +157,33 @@ final class WebSheetRun implements AutoCloseable {
                 ListWorld.cap(ui.engine, a[1], a[2], a[3], 200);
                 ui.engine.awaitCaptures();
             }
+            case "got" -> {
+                // what a role ("" = the crawl) sent and got for one API: gid, role, status, body ("#n" = a list of n people), a header more
+                var g = ui.engine.group(Integer.parseInt(a[1]));
+                String body = a[4].startsWith("#") ? people(Integer.parseInt(a[4].substring(1)), a[2]) : a[4], more = a.length > 5 ? a[5] + "\r\n" : "";
+                var rq = themythofcrawl.model.Blob.of((g.method() + " " + g.path() + " HTTP/1.1\r\nHost: shop.example.test\r\nAuthorization: Bearer synthetic.jwt." + a[2] + "\r\n" + more + "\r\n").getBytes(StandardCharsets.UTF_8));
+                var rs = themythofcrawl.model.Blob.of(("HTTP/1.1 " + a[3] + " X\r\nContent-Type: application/json\r\nSet-Cookie: sid=synthetic" + a[2] + "\r\n\r\n" + body).getBytes(StandardCharsets.UTF_8));
+                if (a[2].isEmpty()) {
+                    g.setOriginal(rq, rs);
+                    g.setOrigMeta(Integer.valueOf(a[3]), body.length());
+                } else {
+                    var r = g.results().stream().filter(x -> x.roleKey().equals(a[2])).findFirst().orElseThrow();
+                    r.setStatus(Integer.valueOf(a[3]));
+                    r.setSentRequest(rq);
+                    r.setResponse(rs);
+                    r.setLength(body.length());
+                    r.setElapsedMs(84L);
+                    r.setState(themythofcrawl.model.ResultState.DONE);
+                }
+                act(() -> { });
+            }
+            case "marks" -> {
+                var g = ui.engine.group(Integer.parseInt(a[1]));
+                Map<String, Object> o = new java.util.TreeMap<>();
+                o.put("bugs", g.bugs().stream().map(b -> (Object) (b.type() + "|" + b.severity() + "|" + b.status() + "|" + b.role() + "|" + b.note())).toList());
+                o.put("asked", g.qa().stream().map(q -> (Object) q.question()).toList());
+                return Json.write(o);
+            }
             case "now" -> {
                 // what the extension itself says at this moment
                 act(() -> ui.inbox.recount(true));
@@ -182,6 +209,17 @@ final class WebSheetRun implements AutoCloseable {
             default -> throw new IOException("? " + a[0]);
         }
         return "ok";
+    }
+
+    /** Made-up people; another role sees the same ones with a few fields of its own. */
+    static String people(int n, String role) {
+        StringBuilder sb = new StringBuilder("{\"total\":" + n + ",\"items\":[");
+        int own = Math.abs(role.hashCode() % 7);
+        for (int i = 0; i < n; i++) {
+            sb.append(i == 0 ? "" : ",").append("{\"id\":").append(1000 + i).append(",\"fullName\":\"Người dùng mẫu ").append(i).append("\",\"phone\":\"09").append(10_000_000 + i * 37 + (i % 40 == 0 ? own : 0))
+                    .append("\",\"address\":\"").append(i).append(" Đường Mẫu, Quận ").append(1 + i % 12).append("\",\"role\":\"").append(i % 25 == own ? role : "USER").append("\",\"token\":\"synthetic-").append(i).append("\"}");
+        }
+        return sb.append("]}").toString();
     }
 
     /** Somebody's profile as a site shows it; made up. */
