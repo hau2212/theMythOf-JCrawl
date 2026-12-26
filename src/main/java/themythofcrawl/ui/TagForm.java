@@ -4,10 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.FontMetrics;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
@@ -38,7 +34,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
-import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
 
 import themythofcrawl.app.Engine;
@@ -54,11 +49,9 @@ import themythofcrawl.model.NodeTypeCatalog;
 import themythofcrawl.ui.GroupTable.Cell;
 import themythofcrawl.ui.GroupTable.Column;
 import themythofcrawl.ui.GroupTable.Line;
-import themythofcrawl.ui.kit.Drawn;
 import themythofcrawl.ui.kit.ModernToggleSwitch;
 import themythofcrawl.ui.kit.PickGrid;
 import themythofcrawl.ui.kit.WrappedText;
-import themythofcrawl.ui.theme.FontManager;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -128,7 +121,12 @@ final class TagForm {
         this.say = say;
         this.open = open;
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        list.setCellRenderer(new Draw());
+        SideLine line = new SideLine();
+        list.setCellRenderer((l, k, i, on, focus) -> {
+            Theme t = Theme.current();
+            Icon icon = k.id().equals(MAYBE) ? Icons.refresh(t.warning.text(), 14) : k.tag() ? Icons.tag(Icons.tokenForKey(t, k.colour()).text(), 14) : Icons.filter(t.muted, 14);
+            return line.show(icon, k.name(), k.apis(), "API", on, i == 1, k.known() ? k.name() : "Có API mang nhãn này nhưng máy này chưa có. Đổi tên hoặc màu là thêm vào.");
+        });
         list.getAccessibleContext().setAccessibleName("Các nhãn");
         list.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && !filling && list.getSelectedValue() != null) {
@@ -697,63 +695,6 @@ final class TagForm {
             m.item(off.getText(), Icons::minus, "Delete", off.isEnabled(), this::takeOff);
         }
         return m;
-    }
-
-    // ------------------------------------------------------------------ one line of the list
-    private static final class Draw extends Drawn implements ListCellRenderer<Kind> {
-        private static final long serialVersionUID = 1L;
-        private transient Kind kind;
-        private boolean on, last;
-
-        Draw() {
-            super(javax.accessibility.AccessibleRole.LABEL);
-        }
-
-        @Override
-        public Component getListCellRendererComponent(JList<? extends Kind> l, Kind k, int i, boolean sel, boolean focus) {
-            kind = k;
-            on = sel;
-            last = i == 1;                                   // the tags begin under it
-            setToolTipText(k.known() ? k.name() : "Có API mang nhãn này nhưng máy này chưa có. Đổi tên hoặc màu là thêm vào.");
-            getAccessibleContext().setAccessibleName(k.name() + ", " + k.apis() + " API");
-            return this;
-        }
-
-        @Override
-        public Dimension getPreferredSize() {
-            return new Dimension(10, Theme.current().scaled(Theme.ROW_TABLE));
-        }
-
-        @Override
-        protected void paintComponent(Graphics g0) {
-            Theme t = Theme.current();
-            Graphics2D g = (Graphics2D) g0.create();
-            try {
-                FontManager.applyTextHints(g);
-                g.setColor(on ? t.rowPick : t.surface);
-                g.fillRect(0, 0, getWidth(), getHeight());
-                if (last) {
-                    g.setColor(t.border);
-                    g.fillRect(0, getHeight() - 1, getWidth(), 1);
-                }
-                if (on) {
-                    g.setColor(t.rowPickEdge);
-                    g.fillRect(0, 0, t.scaled(3), getHeight());
-                }
-                String end = kind.apis() == 0 ? "" : HistoryPane.number(kind.apis());
-                g.setFont(t.smallFont);
-                FontMetrics fm = g.getFontMetrics();
-                int right = getWidth() - t.scaled(10) - fm.stringWidth(end);
-                g.setColor(t.muted);
-                g.drawString(end, right, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
-                java.awt.Color c = kind.tag() ? Icons.tokenForKey(t, kind.colour()).text() : t.muted;
-                Icon i = kind.id().equals(MAYBE) ? Icons.refresh(t.warning.text(), 14) : kind.tag() ? Icons.tag(c, 14) : Icons.filter(c, 14);
-                i.paintIcon(this, g, t.scaled(12), (getHeight() - i.getIconHeight()) / 2);
-                BranchForm.words(g, kind.name(), t.scaled(12) + t.scaled(22), new Rectangle(0, 0, right - t.scaled(4), getHeight()), on ? t.boldFont : t.baseFont, t);
-            } finally {
-                g.dispose();
-            }
-        }
     }
 
     // ------------------------------------------------------------------ the dialog

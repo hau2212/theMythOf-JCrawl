@@ -497,7 +497,7 @@ public final class ApiIndex {
             if (had == null || !had.next().containsAll(r.next()) || !had.keep().containsAll(r.keep())) {
                 next = next == null ? new TreeMap<>(listed) : next;
                 next.put(id, had == null ? r : new ApiMatch.Rule(r.host(), r.prefix(), r.name(), r.pieces(), r.yes(), both(had.keep(), r.keep()),
-                        both(had.next(), r.next()), r.all(), r.listed()));
+                        both(had.next(), r.next()), r.all(), r.listed(), r.only(), r.rank()));
                 hosts.values().stream().filter(h -> "*".equals(r.host()) || h.name.equals(r.host())).forEach(h -> h.version++);
             }
         }

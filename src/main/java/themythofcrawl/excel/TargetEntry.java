@@ -22,9 +22,11 @@ public final class TargetEntry {
     private final List<String> segments;
     /** V_16.17: what the file has in its method column when that is not a method ("GETT"), "" otherwise. */
     private final String wrongMethod;
-    private volatile PathMatch.Template plain;
-    private volatile PathMatch.Template ids;
-    private volatile int compiledVersion;
+    private volatile Compiled compiled;
+
+    /** With what the changing parts were when it was put together: two threads may do that while they are being changed, and the old one is told apart. */
+    private record Compiled(int version, PathMatch.Template plain, PathMatch.Template ids) {
+    }
 
     public TargetEntry(Object stt, List<String> methods, String path, String position, int rowNo) {
         this(stt, methods, path, position, rowNo, "");
@@ -47,13 +49,12 @@ public final class TargetEntry {
         this.query = hq.query();
         this.norm = PathMatch.normalize(this.path);
         this.segments = PathMatch.segments(this.path);
-        recompile();
+        this.compiled = compile();
     }
 
-    private void recompile() {
-        this.compiledVersion = PathMatch.catalogVersion();
-        this.plain = PathMatch.template(this.path, false);
-        this.ids = PathMatch.template(this.path, true);
+    private Compiled compile() {
+        int version = PathMatch.catalogVersion();
+        return new Compiled(version, PathMatch.template(path, false), PathMatch.template(path, true));
     }
 
     public TargetEntry withPath(String newPath) {
@@ -88,10 +89,12 @@ public final class TargetEntry {
     public List<String> segments() { return segments; }
 
     public PathMatch.Template patterns(boolean idsAsParams) {
-        if (compiledVersion != PathMatch.catalogVersion()) {
-            recompile();
+        Compiled c = compiled;
+        if (c.version != PathMatch.catalogVersion()) {
+            c = compile();
+            compiled = c;
         }
-        return idsAsParams ? ids : plain;
+        return idsAsParams ? c.ids : c.plain;
     }
 
     public String methodLabel() {

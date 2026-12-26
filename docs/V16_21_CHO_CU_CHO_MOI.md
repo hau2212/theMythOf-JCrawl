@@ -270,3 +270,25 @@ Thay cho `LineageDialog`.
 | Mười nút trong hai hàng | Bốn nút hay dùng dưới bảng, còn lại ở "Thao tác" và chuột phải: xem chỗ đang giữ, chuyển nhánh, sửa STT, gắn nhãn Tải lại, ẩn, xóa |
 | Không việc nào hoàn tác được | Ẩn, hiện, giữ thêm, đổi bản gốc, chuyển nhánh, gắn nhãn, xóa: đều có Hoàn tác, Ctrl+Z |
 | "Ghim nổi" | Bỏ: cửa sổ này không chặn cửa sổ chính, luôn nằm trên nó. Mở cho API khác thì dùng lại cửa sổ đang mở |
+
+## Cách ghép path (`PathRuleForm`, lõi `PathTry`)
+
+Thay cho `ExcelPlaceholderDialog`. Mở từ Danh sách API: chuột phải một dòng, hoặc "Thao tác".
+
+| Trước | Bây giờ |
+|---|---|
+| Path của dòng, path thật, bảng khai báo và ô sửa nằm rời nhau, phải bấm "Lưu chỗ thay đổi" | Trên là path của dòng và path để thử, dưới là các chỗ thay đổi; đổi kiểu khớp là lưu ngay |
+| Bấm một đoạn để đổi thành chỗ thay đổi | Vẫn vậy; thêm "Đặt tên khác...", "Ghi chữ cố định..." trong cùng menu của đoạn |
+| Dòng ghi cả `https://host/...`: sửa một đoạn là mất host | Host, phần sau dấu "?" và các đoạn khác giữ nguyên |
+| Đoạn như `v{num}` tự báo không khớp với path thử do chính nó tạo ra | Path thử luôn khớp mẫu của nó; Regex riêng mà không đoán được giá trị thì nói rõ |
+| "Hai bên khác số đoạn, hoặc giá trị không đúng kiểu đã khai báo" | Nói đúng đoạn nào lệch và mẫu cần gì; nói thêm mẫu này khớp bao nhiêu API đã bắt và là API nào |
+| Hai ô "Khớp cả khi path thật có thêm phần đầu", "Số và UUID trong mẫu coi như chỗ thay đổi" chỉ dùng để thử | Là cài đặt thật của dự án, đổi ở đây hay ở Cài đặt đều như nhau |
+| Regex sai báo bằng tiếng Anh; Regex chạy mãi không dừng vẫn lưu được | Nói sai ở ký tự thứ mấy; Regex chạy quá lâu thì không nhận, cách khớp cũ giữ nguyên |
+| Không hoàn tác được | Lưu dòng, đổi kiểu, thêm, xóa, đưa về ban đầu: việc nào cũng có Hoàn tác |
+
+Tìm thấy khi viết test cho hộp này, đã sửa trong lõi:
+
+- Dòng có `{num}`, `{uuid}` hoặc Regex riêng không nhận API nào khi mới bắt được một lần. Nay nhận như `{id}`, và chỉ nhận giá trị đúng kiểu.
+- Hai dòng chỉ khác nhau ở kiểu (`{num}` và `{slug}`) giữ thành hai API.
+- Đổi kiểu của `{id}` đúng lúc đang có request thì một dòng có thể giữ mẫu cũ.
+- `/api/1.0/...` và `/api/2.0/...` từng bị hiểu là tọa độ, `/api/2023-10/...` và `/api/2024-01/...` là ngày, nên hai phiên bản nằm chung một dòng. Nay là hai API; workspace cũ tự tách khi mở lại.

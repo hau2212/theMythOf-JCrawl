@@ -46,11 +46,13 @@ public final class ApiMatch {
      * their own API; {@code next}: what may follow a value never seen before ("$" = nothing, "*" = anything);
      * {@code all}: the user wants every new value taken in, also without proof. {@code listed}: said by the Excel list: a new
      * value needs no proof, but one that sounds like a function or answers in another way stays an API of its own.
+     * {@code only}: a Regex the whole segment has to fit ({num} is digits only), "" = any value; another value is no business of
+     * this rule. {@code rank}: of two rules of the list at one place the lower one is asked first.
      */
     public record Rule(String host, String prefix, String name, List<String> pieces, Set<String> yes, Set<String> keep, Set<String> next, boolean all,
-                       boolean listed) {
+                       boolean listed, String only, int rank) {
         public Rule(String host, String prefix, String name, List<String> pieces, Set<String> yes, Set<String> keep, Set<String> next, boolean all) {
-            this(host, prefix, name, pieces, yes, keep, next, all, false);
+            this(host, prefix, name, pieces, yes, keep, next, all, false, "", 0);
         }
 
         public static Rule whole(String host, String prefix, String name, Set<String> yes, Set<String> keep, Set<String> next) {
@@ -80,7 +82,7 @@ public final class ApiMatch {
             for (int i = 0; i < pieces.size(); i++) {
                 rx.append(i == 0 ? "" : "(.+?)").append(Pattern.quote(pieces.get(i)));
             }
-            return Pattern.compile(rx.toString(), Pattern.DOTALL).matcher(v).matches();
+            return Pattern.compile(rx.toString(), Pattern.DOTALL).matcher(v).matches() && (only.isEmpty() || Pattern.compile(only, Pattern.CASE_INSENSITIVE).matcher(v).matches());
         }
     }
 
@@ -138,7 +140,8 @@ public final class ApiMatch {
     // ------------------------------------------------------------------ 1. what a value looks like
     public enum Kind { EMPTY, VERSION, NUMBER, RANDOM, EMAIL, DATE, LIST, COORD, CODE, MAYBE_RANDOM, LOCALE, JUNK, TEXT, WORD }
 
-    private static final Pattern NUMBER = Pattern.compile("[+-]?\\d+"), VERSION = Pattern.compile("[vV]\\d{1,3}([._]\\d+)*([-_]?(alpha|beta|rc)\\d*)?"),
+    private static final Pattern NUMBER = Pattern.compile("[+-]?\\d+"), // 2.0, 3.1, 1.10 without a "v" as well: /1.0/users and /2.0/users taken for one coordinate would be two APIs in one line
+            VERSION = Pattern.compile("[vV]\\d{1,3}([._]\\d+)*([-_]?(alpha|beta|rc)\\d*)?|\\d{1,2}\\.\\d{1,2}"),
             UUID = Pattern.compile("\\{?[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}\\}?"),
             HEX = Pattern.compile("(0x)?(?=.*\\d)[0-9a-fA-F]{16,}"), ULID = Pattern.compile("[0-7](?=.*\\d)[0-9A-HJKMNP-TV-Z]{25}"), JWT = Pattern.compile("eyJ[\\w-]{5,}\\.[\\w-]+\\.[\\w-]*"),
             EMAIL = Pattern.compile("[^@\\s/]+@[^@\\s/]+\\.[^@\\s/]+"),
@@ -747,11 +750,11 @@ public final class ApiMatch {
         this.given = new HashMap<>();
         List<Rule> sorted = new ArrayList<>(rs);
         sorted.sort(Comparator.comparingInt((Rule r) -> depth(r.prefix)).thenComparingInt(r -> -String.join("", r.pieces).length())
-                .thenComparing(Rule::listed).thenComparing(Rule::toString));
+                .thenComparing(Rule::listed).thenComparingInt(Rule::rank).thenComparing(Rule::toString));
         for (Rule r : sorted) {
             // a deeper rule was written before the one above it existed: carry it below the variable
             String p = rebase(r);
-            Rule used = new Rule(r.host, p, r.name, r.pieces, r.yes, r.keep, r.next, r.all, r.listed);
+            Rule used = new Rule(r.host, p, r.name, r.pieces, r.yes, r.keep, r.next, r.all, r.listed, r.only, r.rank);
             given.put(used, r);
             rules.computeIfAbsent(at(r.host, p), k -> new ArrayList<>()).add(used);
         }
@@ -1167,7 +1170,7 @@ public final class ApiMatch {
                 return;
             }
             if (doubtful(prefix, parent, v)) {
-                doubt.put(v, base(prefix) && v.length() <= 2 ? "có thể là số phiên bản" : "đứng sau \"" + parent + "\", có thể là mã chức năng");
+                doubt.put(v, base(prefix) && (v.length() <= 2 || kind(v) == Kind.DATE) ? "có thể là số phiên bản" : "đứng sau \"" + parent + "\", có thể là mã chức năng");
             } else {
                 groups.computeIfAbsent(m, k -> new TreeMap<>()).put(v, l);
             }
@@ -1189,10 +1192,10 @@ public final class ApiMatch {
         });
     }
 
-    /** A number right after the root may be a version, one after "step" or "func" the function itself. */
+    /** A number or a date (/api/2023-10/orders) right after the root may be a version, one after "step" or "func" the function itself. */
     private static boolean doubtful(String prefix, String parent, String v) {
         Kind k = kind(v);
-        return k == Kind.NUMBER && v.length() <= 2 && base(prefix) || (k == Kind.NUMBER || k == Kind.RANDOM) && RISKY.contains(plain(parent));
+        return (k == Kind.NUMBER && v.length() <= 2 || k == Kind.DATE) && base(prefix) || (k == Kind.NUMBER || k == Kind.RANDOM) && RISKY.contains(plain(parent));
     }
 
     /** "1001:cancel" and its form "{id}:cancel" -> "1001". */
@@ -1213,7 +1216,7 @@ public final class ApiMatch {
     public static boolean base(String prefix) {
         for (String s : prefix.isEmpty() ? new String[0] : prefix.substring(1).split("/", -1)) {
             Kind k = kind(decode(s));
-            if (!variable(s) && k != Kind.VERSION && k != Kind.RANDOM && k != Kind.MAYBE_RANDOM && !GATES.contains(plain(s))) {
+            if (!variable(s) && k != Kind.VERSION && k != Kind.DATE && k != Kind.RANDOM && k != Kind.MAYBE_RANDOM && !GATES.contains(plain(s))) {
                 return false;
             }
         }

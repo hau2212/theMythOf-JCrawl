@@ -661,7 +661,7 @@ final class ListPage {
         ClusterMenu m = ClusterMenu.popup();
         boolean has = engine.targets() != null, on = facts != null;
         m.cluster(Theme.Cluster.ARRANGE);
-        m.item("Cách ghép path...", (c, n) -> Icons.codeBraces(c, n), "{id}, {session}, kiểm thử khớp", this::paths);
+        m.item("Cách ghép path...", (c, n) -> Icons.codeBraces(c, n), "{id}, {session}, thử khớp", this::paths);
         m.item("Gợi ý gộp API...", (c, n) -> Icons.dup(c), "path chỉ khác một đoạn", on, () -> MergeDialog.open(ui));
         m.item("Đánh lại STT...", (c, n) -> Icons.edit(c, n), null, on, () -> SttDialog.open(ui, SttDialog.ANEW));
         m.cluster(Theme.Cluster.SEND);
@@ -681,7 +681,7 @@ final class ListPage {
     private void paths() {
         List<Row> of = table.picked();
         TargetEntry at = of.size() == 1 && facts != null ? facts.data.entry(of.get(0)) : null;
-        ExcelPlaceholderDialog.show(panel, engine, at, () -> {
+        PathRuleForm.open(ui, at, () -> {
             ui.tick(true);
             if (ui.project.ready()) {
                 ui.project.syncSoon();

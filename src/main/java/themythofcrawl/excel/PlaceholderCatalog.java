@@ -32,17 +32,17 @@ public final class PlaceholderCatalog {
     }
 
     public enum MatchKind {
-        ANY_SEGMENT("Bất kỳ chuỗi (không chứa /)", "[^/]+"),
+        ANY_SEGMENT("Giá trị nào cũng được", "[^/]+"),
         /**
          * Values that LOOK like an ID: contain a digit (15, a1b2, ORD-2024), a UUID, a long hex string or a long random
          * mixed-case token. Optional (not the default: some systems use words as IDs).
          */
-        ID_LIKE("Trông giống ID (có chữ số, UUID, hex, chuỗi ngẫu nhiên dài)", ID_LIKE_REGEX),
-        NUMERIC("Chỉ chữ số (0-9)", "\\d+"),
-        UUID("UUID chuẩn (8-4-4-4-12)", "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"),
-        RANDOM_TOKEN("Chuỗi ngẫu nhiên / phiên đăng nhập (>= 6 ký tự)", "[A-Za-z0-9._~\\-]{6,}"),
-        ALPHANUMERIC("Chữ & số (A-Z, 0-9, _, -)", "[A-Za-z0-9_\\-]+"),
-        CUSTOM_REGEX("Regex tùy chỉnh", "[^/]+");
+        ID_LIKE("Giống ID: có chữ số, UUID hoặc mã dài", ID_LIKE_REGEX),
+        NUMERIC("Chỉ chữ số", "\\d+"),
+        UUID("UUID", "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"),
+        RANDOM_TOKEN("Mã từ 6 chữ trở lên", "[A-Za-z0-9._~\\-]{6,}"),
+        ALPHANUMERIC("Chữ không dấu, chữ số, gạch nối", "[A-Za-z0-9_\\-]+"),
+        CUSTOM_REGEX("Theo Regex của bạn", "[^/]+");
 
         public final String label;
         public final String defaultRegex;
@@ -89,6 +89,11 @@ public final class PlaceholderCatalog {
             }
         }
 
+        /** This value may stand where the placeholder is. */
+        public boolean fits(String value) {
+            return Pattern.compile("^" + effectiveRegex() + "$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(value).matches();
+        }
+
         public Map<String, Object> toMap() {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("name", name);
@@ -121,14 +126,20 @@ public final class PlaceholderCatalog {
 
     private void seedDefaults() {
         defs.clear();
-        putBuiltIn("id", MatchKind.ANY_SEGMENT, "ID bản ghi: số hoặc chữ (15, new, old...). Path cùng mẫu là cùng 1 API (bản trùng); dòng Excel ghi path cụ thể luôn được ưu tiên");
-        putBuiltIn("session", MatchKind.ANY_SEGMENT, "Mã phiên ngẫu nhiên (ví dụ /api/a/{session}/c)");
-        putBuiltIn("token", MatchKind.ANY_SEGMENT, "Token động trong đường dẫn URL");
-        putBuiltIn("uuid", MatchKind.UUID, "Định dạng UUID 36 ký tự");
-        putBuiltIn("num", MatchKind.NUMERIC, "Chỉ khớp chữ số nguyên (0-9)");
-        putBuiltIn("slug", MatchKind.ALPHANUMERIC, "Định danh dạng chữ-số-gạch ngang");
-        putBuiltIn("any", MatchKind.ANY_SEGMENT, "Khớp bất kỳ đoạn đường dẫn nào");
+        putBuiltIn("id", MatchKind.ANY_SEGMENT, "Mã của một bản ghi, là số hay chữ đều được");
+        putBuiltIn("session", MatchKind.ANY_SEGMENT, "Mã của phiên đăng nhập, mỗi lần mỗi khác");
+        putBuiltIn("token", MatchKind.ANY_SEGMENT, "Token nằm trong đường dẫn");
+        putBuiltIn("uuid", MatchKind.UUID, "Mã UUID 36 chữ");
+        putBuiltIn("num", MatchKind.NUMERIC, "Số thứ tự, số trang, ID chỉ có chữ số");
+        putBuiltIn("slug", MatchKind.ALPHANUMERIC, "Tên không dấu trong đường dẫn, ví dụ ao-thun-nam");
+        putBuiltIn("any", MatchKind.ANY_SEGMENT, "Phần nào đổi cũng được");
     }
+
+    /** What the built in ones said until V_16.20, as it is stored; words of one's own are never replaced. */
+    private static final Map<String, String> WAS = Map.of(
+            "id", "ID bản ghi: số hoặc chữ (15, new, old...). Path cùng mẫu là cùng 1 API (bản trùng); dòng Excel ghi path cụ thể luôn được ưu tiên",
+            "session", "Mã phiên ngẫu nhiên (ví dụ /api/a/{session}/c)", "token", "Token động trong đường dẫn URL", "uuid", "Định dạng UUID 36 ký tự",
+            "num", "Chỉ khớp chữ số nguyên (0-9)", "slug", "Định danh dạng chữ-số-gạch ngang", "any", "Khớp bất kỳ đoạn đường dẫn nào");
 
     private void putBuiltIn(String name, MatchKind kind, String desc) {
         defs.put(name.toLowerCase(Locale.ROOT), new PlaceholderDef(name, kind, "", desc, true));
@@ -186,6 +197,12 @@ public final class PlaceholderCatalog {
         return true;
     }
 
+    /** Exactly these, as {@link #all} gave them. */
+    public synchronized void set(List<PlaceholderDef> all) {
+        defs.clear();
+        all.forEach(d -> defs.put(d.name().toLowerCase(Locale.ROOT), d));
+    }
+
     public synchronized String regexForToken(String tokenName) {
         PlaceholderDef d = byName(tokenName);
         if (d == null) {
@@ -222,7 +239,7 @@ public final class PlaceholderCatalog {
                         if (builtIn && key.equals("id") && d.kind() == MatchKind.ID_LIKE && Json.num(root, "version", 1) == 2) {
                             continue;   // V_10.4 test build defaulted {id} to ID_LIKE; IDs can be words, back to "any value"
                         }
-                        defs.put(key, new PlaceholderDef(d.name(), d.kind(), d.customRegex(), d.description(), builtIn));
+                        defs.put(key, new PlaceholderDef(d.name(), d.kind(), d.customRegex(), builtIn && d.description().equals(WAS.get(key)) ? defs.get(key).description() : d.description(), builtIn));
                     }
                 }
             }

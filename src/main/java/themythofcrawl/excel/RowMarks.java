@@ -20,7 +20,9 @@ public final class RowMarks {
     private static final class Spot {
         String name;
         List<String> pieces;
-        boolean any;
+        /** What may stand there as the user limited it ({num}: digits), "" = anything. */
+        String only;
+        int rank;
         final Set<String> next = new TreeSet<>();
     }
 
@@ -42,7 +44,8 @@ public final class RowMarks {
                 if (form == null) {
                     literal.computeIfAbsent(at.toString(), k -> new TreeSet<>()).add(ApiMatch.decode(s));
                 } else {
-                    Spot x = spots.computeIfAbsent(at.toString(), k -> new HashMap<>()).computeIfAbsent(form, k -> spot(s));
+                    Map<String, Spot> here = spots.computeIfAbsent(at.toString(), k -> new HashMap<>());
+                    Spot x = here.computeIfAbsent(form + only(s), k -> spot(s, here.size()));
                     x.next.add(i + 1 >= segs.size() ? "$" : form(segs.get(i + 1)) != null ? "*" : ApiMatch.decode(segs.get(i + 1)));
                 }
                 at.append('/').append(form == null ? s.toLowerCase(Locale.ROOT) : form);
@@ -58,16 +61,20 @@ public final class RowMarks {
         return seg.startsWith(":") || !PathMatch.hasPlaceholder(seg) ? "{}" : PathMatch.PLACEHOLDER.matcher(seg).replaceAll("{}");
     }
 
-    private Spot spot(String seg) {
+    private String only(String seg) {
+        String rx = PathMatch.segment(seg, ids).regex();
+        return rx.equals(PathMatch.segment(seg, ids, null).regex()) ? "" : rx;
+    }
+
+    private Spot spot(String seg, int rank) {
         Spot x = new Spot();
+        x.rank = rank;
+        x.only = only(seg);
         String form = form(seg);
         x.pieces = List.of(form.split("\\{\\}", -1));
         Matcher m = PathMatch.PLACEHOLDER.matcher(seg);
         String name = PlaceholderCatalog.sanitizeName(seg.startsWith(":") ? seg : m.find() ? m.group() : "id").toLowerCase(Locale.ROOT);
         x.name = name.isEmpty() || !name.matches("[\\w.-]+") ? "id" : name;
-        // a placeholder the user limited to numbers does not say that a word there is a value
-        x.any = form.replace("{}", "").isEmpty() ? "zqxwv".matches("(?i)" + PathMatch.segment(seg, ids).regex())
-                : form.replace("{}", "zqxwv").matches("(?i)" + PathMatch.segment(seg, ids).regex());
         return x;
     }
 
@@ -95,7 +102,7 @@ public final class RowMarks {
         StringBuilder at = new StringBuilder(), real = new StringBuilder(front);
         for (int i = 0; i < segs.size(); i++) {
             String form = form(segs.get(i));
-            Spot x = form == null ? null : spots.getOrDefault(at.toString(), Map.of()).get(form);
+            Spot x = form == null ? null : spots.getOrDefault(at.toString(), Map.of()).get(form + only(segs.get(i)));
             if (x != null) {
                 Set<String> next = x.next;
                 if (i + 1 < segs.size() && !next.contains("*") && !next.contains(have.get(base + i + 1))) {
@@ -103,7 +110,7 @@ public final class RowMarks {
                     next.add(have.get(base + i + 1));       // the file writes /API/, the site /api/
                 }
                 out.add(new ApiMatch.Rule(t.host() == null ? "*" : host, real.toString(), x.name, x.pieces, Set.of(),
-                        literal.getOrDefault(at.toString(), Set.of()), next, false, x.any));
+                        literal.getOrDefault(at.toString(), Set.of()), next, false, true, x.only, x.rank));
                 real.append('/').append(String.join("{" + x.name + "}", x.pieces));
             } else {
                 real.append('/').append(ApiMatch.literal(have.get(base + i)));

@@ -428,9 +428,9 @@ final class V22BetaTest {
                         ui.root(), e, g, null, "Orders > Checkout", ActionWorkbenchDialog.TAB_INTERCEPT_RULES, () -> {}, () -> {});
                 savePng(outDir.resolve("09_workbench_proxy_rules_light.png"), renderOffscreen(wbPanel, 1040, 680));
 
-                // 10. ExcelPlaceholderDialog Light
+                // 10. PathRuleForm Light
                 TargetEntry te = e.targets().entries().get(0);
-                JPanel phPanel = ExcelPlaceholderDialog.buildPanel(ui.root(), e, te, () -> {}, () -> {});
+                JPanel phPanel = new PathRuleForm(ui, te, x -> { }, () -> { }).panel;
                 savePng(outDir.resolve("10_excel_placeholder_dialog.png"), renderOffscreen(phPanel, 1040, 660));
             } finally {
                 ui.dispose();

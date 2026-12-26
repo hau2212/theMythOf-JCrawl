@@ -506,7 +506,7 @@ final class ApiMatchBench {
 
     static void small() {
         String[][] kinds = {{"NUMBER", "1 0 -5 +84901234567 202613 202601 99999999999999999999"}, {"DATE", "2026-01-31 2026-01 20260131 2026.01.31 31-12-2026 2026-01-01T10:20:30Z"},
-                {"VERSION", "v1 V2 v1.2 v2beta v3-rc1"}, {"EMAIL", "a@b.vn an.nguyen+1@example.test"}, {"LIST", "1,2 1;2;3 1|2"}, {"COORD", "10.77 10.77,106.70 -1.5"},
+                {"VERSION", "v1 V2 v1.2 v2beta v3-rc1 2.0 1.10 10.77"}, {"EMAIL", "a@b.vn an.nguyen+1@example.test"}, {"LIST", "1,2 1;2;3 1|2"}, {"COORD", "10.7769 106.7 10.77,106.70 -1.5"},
                 {"RANDOM", "550e8400-e29b-41d4-a716-446655440000 {550e8400-e29b-41d4-a716-446655440000} 0x0123456789abcdef 507f1f77bcf86cd799439011 01ARZ3NDEKTSV4RRFFQ69G5FAV"},
                 {"MAYBE_RANDOM", "a8Kd92mQ x9Kq2Lm7"}, {"LOCALE", "vi en-US ja_JP"}, {"JUNK", "undefined NULL NaN {id} :id ${id} <id> [object%20Object]"},
                 {"TEXT", "áo%20thun a%2Fb ~admin @me"}, {"CODE", "ORD-10234 ipv46 s8k22"}, {"WORD", "export danh-sach getOrderHistoryV2 cafe oauth2 users"}, {"EMPTY", ""}};

@@ -140,7 +140,7 @@ class V1617DialogTest {
             OddDialog.open(ui);
         });
         m.put("stt", () -> SttDialog.open(ui, SttDialog.ANEW));
-        m.put("placeholder", () -> ExcelPlaceholderDialog.show(at, ui.engine, null, () -> { }));
+        m.put("placeholder", () -> PathRuleForm.open(ui, null, () -> { }));
         m.put("server", () -> TrackingDialog.open(ui, ui.tracking));
         m.put("tu-day", () -> AutoPushDialog.open(ui));
         m.put("kieu-ten", () -> ServerEditor.manageStyles(ui));

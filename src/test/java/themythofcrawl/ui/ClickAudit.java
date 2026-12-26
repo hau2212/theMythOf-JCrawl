@@ -143,7 +143,7 @@ public final class ClickAudit {
             return f.panel;
         });
         dialog("Nhãn của API", () -> new TagForm(ui[0], x -> { }, x -> { }).panel);
-        dialog("Excel placeholder", () -> ExcelPlaceholderDialog.buildPanel(null, e, null, null, null));
+        dialog("Cách ghép path", () -> new PathRuleForm(ui[0], null, x -> { }, () -> { }).panel);
 
         menu("Menu API (chuột phải)", () -> ActionMenus.forApi(ui[0].root(), e, g, null, null).menu());
         menu("Menu Bảo vệ dữ liệu", () -> {

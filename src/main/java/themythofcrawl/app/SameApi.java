@@ -1102,6 +1102,7 @@ public final class SameApi {
         canonCache.clear();
         int[] n = new int[1];
         Runnable job = () -> {
+            canonCache.clear();                              // what another thread was still working out from the list of before
             if (!old) {
                 index.unlist();
                 index.list(listed(e.allGroups()));

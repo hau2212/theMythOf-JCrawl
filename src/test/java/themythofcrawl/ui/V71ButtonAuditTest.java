@@ -99,7 +99,7 @@ class V71ButtonAuditTest {
                     TagForm tags = new TagForm(ui, x -> { }, x -> { });
                     collectDead(tags.panel, "Nhãn của API", dead, seen);
                     collectDead(tags.menu().menu(), "Menu nhãn", dead, seen);
-                    collectDead(ExcelPlaceholderDialog.buildPanel(null, e, null, null, null), "Excel placeholder", dead, seen);
+                    collectDead(new PathRuleForm(ui, null, x -> { }, () -> { }).panel, "Cách ghép path", dead, seen);
                     collectDead(ActionMenus.forApi(null, e, g, null, null).menu(), "Menu API", dead, seen);
                     JPopupMenu tb = new JPopupMenu();
                     ActionMenus.populateToolbarDropdown(tb, null, e, () -> g, null);
