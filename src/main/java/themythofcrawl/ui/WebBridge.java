@@ -121,7 +121,7 @@ final class WebBridge implements WebModel {
     // ------------------------------------------------------------------------------------------------ WebModel
     @Override
     public int most(String what) {
-        return WebSheets.most(what);
+        return what.equals("names") ? 2 << 20 : WebSheets.most(what);           // a column of a few thousand names
     }
 
     @Override
@@ -136,6 +136,11 @@ final class WebBridge implements WebModel {
     public Map<String, Object> act(String what, Map<String, Object> body) throws Exception {
         if (what.startsWith(WebSheets.NAME)) {
             return sheets.act(what, body);
+        }
+        if (what.equals("names")) {
+            Map<String, Object> r = reads.names.act(body, this);
+            reads.stale();
+            return r;
         }
         Map<String, Object> r = onEdt(() -> switch (what) {
             case "capture" -> capture(Json.bool(body, "on", false));
@@ -262,6 +267,7 @@ final class WebBridge implements WebModel {
                 SwingUtilities.invokeLater(() -> Ui.runSafe("Bản web", k.open()));          // a window that waits for its user must not keep the browser waiting
             }
             case "expected" -> SwingUtilities.invokeLater(() -> Ui.runSafe("Bản web", () -> ExpectedForm.open(ui)));
+            case "styles" -> SwingUtilities.invokeLater(() -> Ui.runSafe("Bản web", () -> ServerEditor.manageStyles(ui)));
             case "settings" -> ui.selectTab(ui.settings.panel);
             case "roles" -> ui.selectTab(ui.roles.panel);
             case "server" -> ui.selectTab(ui.server.panel);

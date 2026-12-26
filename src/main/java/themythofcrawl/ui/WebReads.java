@@ -55,6 +55,8 @@ final class WebReads {
     private int matrixOf = -1;
     private ServerFacts facts;
     private long factsAt;
+    /** What was known of the round then: read or written since = it is worked out again. */
+    private Object factsOf;
     /** Paths with what is secret in them hidden: the same few thousand again and again. */
     private final Map<String, String> clean = new LinkedHashMap<>(256, 0.75f, true) {
         private static final long serialVersionUID = 1L;
@@ -67,10 +69,13 @@ final class WebReads {
 
     /** W2 "So hai vai trò". */
     final WebCompare compare;
+    /** W3 "Đặt tên trên server". */
+    final WebNameDesk names;
 
     WebReads(MainPanel ui) {
         this.ui = ui;
         compare = new WebCompare(ui, this);
+        names = new WebNameDesk(ui, this);
     }
 
     /** Null = there is no such page. */
@@ -84,6 +89,7 @@ final class WebReads {
             case "api" -> api(intOf(q.get("id")));
             case "matrix" -> matrixPage();
             case "compare" -> compare.read(q);
+            case "names" -> names.read();
             case "server" -> server();
             case "branches" -> WebBridge.onEdt(this::branches);
             case "bugs" -> WebBridge.onEdt(this::bugs);
@@ -125,7 +131,7 @@ final class WebReads {
         return map("label", label, "tone", tone);
     }
 
-    private synchronized String clean(String path) {
+    synchronized String clean(String path) {
         return clean.computeIfAbsent(Text.nz(path), ActivityLog::redact);
     }
 
@@ -156,9 +162,10 @@ final class WebReads {
 
     /** What the round and the extension say of each other, at most a moment old. */
     synchronized ServerFacts facts() throws Exception {
-        String place = WebBridge.onEdt(() -> ui.tracking.place());
-        if (facts == null || !facts.place.equals(place) || System.nanoTime() - factsAt > FRESH_NS) {
+        Object[] now = WebBridge.onEdt(() -> new Object[] {ui.tracking.place(), ui.tracking.result()});
+        if (facts == null || !facts.place.equals(now[0]) || factsOf != now[1] || System.nanoTime() - factsAt > FRESH_NS) {
             facts = ServerFacts.of(WebBridge.onEdt(() -> ServerFacts.from(ui)));
+            factsOf = now[1];
             factsAt = System.nanoTime();
         }
         return facts;
@@ -191,7 +198,7 @@ final class WebReads {
                 "held", e.proxyQueue().pendingCount(), "heldWait", c.heldWaitMinutes,
                 "gate", map("on", e.isAnyActionControlActive(), "says", gate.substring(gate.indexOf(':') + 1).trim(), "tip", e.proxyGate().sentence()),
                 "counts", map("apis", gs.size(), "branches", e.branches().size(), "look", m.findings().size() - bad, "bad", bad, "bugs", openBugs(), "roles", e.roles().count(),
-                        "inbox", ui.inbox.total(), "tested", (int) gs.stream().filter(g -> !ApiLook.UNSENT.is(g)).count()),
+                        "inbox", ui.inbox.total(), "unnamed", ServerFacts.unnamed(r), "tested", (int) gs.stream().filter(g -> !ApiLook.UNSENT.is(g)).count()),
                 "total", AccessLook.total(m),
                 "excel", map("loaded", met[1] > 0, "rows", met[1], "covered", met[0]),
                 "server", server, "autoPush", ui.autoPush.statusLine(), "work", work());

@@ -50,6 +50,8 @@ final class WebSheetRun implements AutoCloseable {
     }
 
     private long asked;
+    private volatile String say = "no";
+    private volatile Runnable open;
 
     private ListWorld world() {
         return large == null ? small.w : large;
@@ -183,6 +185,58 @@ final class WebSheetRun implements AutoCloseable {
                 o.put("bugs", g.bugs().stream().map(b -> (Object) (b.type() + "|" + b.severity() + "|" + b.status() + "|" + b.role() + "|" + b.note())).toList());
                 o.put("asked", g.qa().stream().map(q -> (Object) q.question()).toList());
                 return Json.write(o);
+            }
+            case "says" -> {
+                // what is answered from now on when Burp asks before it writes to the server: yes, no, or nothing ("open")
+                say = a[1];
+                ui.web.reads.names.asker = (title, what, at, wants, back, closed) -> {
+                    asked++;
+                    Runnable then = () -> {
+                        closed.run();
+                        if (say.equals("yes")) {
+                            ServerEditor.write(ui, what, at, wants, back);
+                        }
+                    };
+                    if (say.equals("open")) {
+                        open = then;
+                    } else {
+                        then.run();
+                    }
+                    return true;
+                };
+            }
+            case "answer" -> {
+                say = a[1];
+                act(open);
+            }
+            case "asked" -> {
+                return "" + asked;
+            }
+            case "slow" -> {
+                int ms = Integer.parseInt(a[1]);
+                act(() -> ui.tracking.writes.gapMs = ms);
+            }
+            case "server" -> {
+                // somebody names a line: id, name; then the round is read again
+                whole.t.line(a[1]).put("name", a[2]);
+                whole.fetch();
+            }
+            case "faster" -> {
+                // somebody names it at the moment JCrawl is about to write it
+                whole.t.meanwhile = c -> {
+                    if (c.equals("GET 3/path/" + a[1] + "/")) {
+                        whole.t.line(a[1]).put("name", a[2]);
+                    }
+                };
+            }
+            case "many" -> whole.large(Integer.parseInt(a[1]));
+            case "names" -> {
+                Map<String, Object> o = new java.util.TreeMap<>();
+                whole.t.rounds.get("3").forEach(l -> o.put(String.valueOf(l.get("id")), l.get("name")));
+                return Json.write(o);
+            }
+            case "writes" -> {
+                return "" + whole.t.writes();
             }
             case "now" -> {
                 // what the extension itself says at this moment

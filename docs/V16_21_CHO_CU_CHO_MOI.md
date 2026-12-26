@@ -487,3 +487,20 @@ Trang mới, chỉ đọc kết quả đã có, không gửi gì tới site. M�
 | Vai trò chưa gọi | Nói "Vai trò này chưa gọi API này", không so request chưa gửi như thể đã gửi |
 
 Nội dung quá 2 MB thì so 2 MB đầu và nói rõ. 24.000 dòng: chỉ những dòng đang thấy được đọc và vẽ.
+
+## Trang "Đặt tên trên server" trên web (W3): `names.js` + `WebNameDesk`
+
+Cùng luật với hộp "Đặt tên trên server theo nhánh" trong Burp (`NameDraft`, dùng chung cho cả hai). Hộp trong Burp giữ nguyên; khác một chỗ: xóa trắng ô "Tên mới" thì tên theo nhánh trở lại, trước đây ô đứng trống và không ghi.
+
+| Trong hình mẫu | Trên trang |
+|---|---|
+| Sẽ ghi, Người khác vừa sửa, Không đổi | Giữ nguyên, thêm "Chưa chọn" và "Chưa gợi ý được" để tổng các số luôn bằng số dòng của round |
+| Chọn sẵn các dòng chưa có tên | Giữ nguyên. Tên đã có thì không bao giờ tự chọn, kể cả khi mọi dòng đều có tên |
+| Bấm vào tên mới để sửa | Bấm, Enter hoặc F2; Enter lưu và xuống dòng dưới, Shift Enter lên dòng trên, Esc bỏ, Delete về tên theo nhánh, phím cách chọn hoặc bỏ chọn |
+| Dán từ Excel | Dán một cột vào ô đang sửa thì điền xuống các dòng bên dưới, theo đúng thứ tự đang thấy; cả lần dán là một bước hoàn tác |
+| Hoàn tác | Từng bước, tới 100 bước (Ctrl Z). Bản nháp nằm trong Burp nên tải lại trang vẫn còn, mỗi round một bản |
+| Ghi tên, hỏi trong Burp | Hộp hỏi hiện từng dòng trong Burp; chưa đồng ý thì chưa ghi gì. Trong lúc ghi có tiến độ và nút Dừng; ghi xong có Hoàn tác lần ghi này, cũng hỏi trước |
+| Người khác vừa sửa | Không ghi đè. Bấm "Giữ của họ" hoặc "Ghi của tôi" ngay trên dòng. Tên trên server đổi trong lúc đang nháp cũng vào mục này |
+| Kiểu tên | Chọn ngay trên trang, "Luôn dùng kiểu này" có Hoàn tác, "Thêm kiểu tên" mở hộp trong Burp |
+
+Trang chỉ gửi yêu cầu cho extension; token không có trên trang, và phần ghi vẫn chỉ là PATCH đúng field tên. 4.000 dòng: chỉ những dòng đang thấy được vẽ.

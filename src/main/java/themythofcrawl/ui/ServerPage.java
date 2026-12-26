@@ -298,10 +298,7 @@ final class ServerPage {
         goOn.addActionListener(Ui.safe(e -> goOn()));
         back.setToolTipText("Trả lại như trước lần ghi này. Dòng người khác đã đổi sau đó thì giữ nguyên");
         back.addActionListener(Ui.safe(e -> ServerEditor.undo(ui, svc.writes.log().of(last.batch().id()))));
-        hide.addActionListener(Ui.safe(e -> {
-            last = null;
-            bottom();
-        }));
+        hide.addActionListener(Ui.safe(e -> putAway()));
         bottom.left(left, bar2, right).right(goOn, back, detail, dropAll, writeAll, stopWrite, hide);
         bottom.fold("words", right);
         List<JButton> own = new ArrayList<>(List.of(stopRead, connect, extra, decide, seen, stopWrite, detail, writeAll, dropAll, goOn, back, hide));
@@ -1055,7 +1052,18 @@ final class ServerPage {
         }
     }
 
-    private static String summary(ServerWrites.Outcome o) {
+    /** V_16.21: how the last write went, until it is put away; null = nothing was written since this round is open. */
+    ServerWrites.Outcome last() {
+        return last;
+    }
+
+    /** What is said about the last write was read. */
+    void putAway() {
+        last = null;
+        bottom();
+    }
+
+    static String summary(ServerWrites.Outcome o) {
         return o.batch() == null ? o.why() : o.batch().what() + ": " + told(o.batch()) + (o.why().isEmpty() ? "" : ". Đã dừng: " + o.why().substring(0, 1).toLowerCase(Locale.ROOT) + o.why().substring(1));
     }
 
@@ -1107,7 +1115,8 @@ final class ServerPage {
         });
     }
 
-    private void keep(List<Row> of) {
+    /** The names on the server stay; the round is looked at again. */
+    void keep(List<Row> of) {
         svc.writes.keep(of.stream().map(Row::clash).filter(java.util.Objects::nonNull).toList(), this::changed);
     }
 

@@ -115,15 +115,14 @@ final class ServerDialogs {
         private final JLabel count = Ui.muted("");
         private final MainPanel ui;
         private final List<Row> all;
-        private final Map<String, String> next = new HashMap<>();
-        /** Typed by hand: another style does not change it. */
-        private final Set<String> byHand = new HashSet<>();
+        private final NameDraft draft;
         private List<NameStyle> styles;
         private boolean setting;
 
         Names(MainPanel ui, List<Row> of, Consumer<List<Want>> go) {
             this.ui = ui;
-            all = of.stream().filter(r -> r.item() != null).toList();
+            draft = new NameDraft(of, ui.engine, i -> ServerEditor.othersItem(ui, i));
+            all = draft.all;
             styles = ui.tracking.nameStyles();
             frame = new DialogFrame(ui, "Đặt tên trên server theo nhánh", all.size() + " dòng của round " + ui.tracking.config().round() + ". Bấm vào tên mới để sửa", 1080);
             table = new TickTable<String>("Tên sẽ ghi", new String[] {"API", "Của ai", "Tên đang có", "Tên mới", "Ghi chú"}, new int[] {280, 110, 220, 280, 150}, this::ticked)
@@ -178,7 +177,7 @@ final class ServerDialogs {
                 table.table.changeSelection(0, 4, false, false);
             });
             suggest();
-            which.setSelectedIndex(all.stream().anyMatch(r -> can(r) && r.item().nameEmpty()) ? 0 : all.stream().anyMatch(r -> can(r)) ? 1 : 2, false);
+            which.setSelectedIndex(all.stream().anyMatch(r -> draft.can(r) && r.item().nameEmpty()) ? 0 : all.stream().anyMatch(draft::can) ? 1 : 2, false);
             fill();
         }
 
@@ -200,29 +199,9 @@ final class ServerDialogs {
             usual.setText(is ? "Đang luôn dùng kiểu này" : "Luôn dùng kiểu này");
         }
 
-        /** Another name than the server has, and one at all. */
-        private boolean can(Row r) {
-            String n = next.getOrDefault(r.id(), "");
-            return !n.isEmpty() && !(byHand.contains(r.id()) ? n.equals(r.name().trim()) : NameStyle.sameName(n, r.name()));
-        }
-
-        /** Ticked from the start: what has no name yet. A name that is there is only changed when nothing else is asked for, and it is the user's own. */
         private void suggest() {
-            NameStyle st = style();
-            boolean bare = all.stream().anyMatch(r -> r.item().nameEmpty() && r.gid() != 0);
             Set<String> on = table.ticked();
-            for (Row r : all) {
-                if (byHand.contains(r.id())) {
-                    continue;
-                }
-                var g = r.gid() == 0 ? null : ui.engine.group(r.gid());
-                next.put(r.id(), g == null ? "" : ServerFacts.suggest(ui.engine, r.item(), g, st));
-                if (can(r) && (r.item().nameEmpty() || !bare && !ServerEditor.othersItem(ui, r.item()))) {
-                    on.add(r.id());
-                } else {
-                    on.remove(r.id());
-                }
-            }
+            draft.style(style(), on);
             usual();
             table.tick(on);
             fill();
@@ -230,15 +209,8 @@ final class ServerDialogs {
 
         /** Tests: what the user types into the cell "Tên mới". */
         void typed(String id, String name) {
-            Row r = all.stream().filter(x -> x.id().equals(id)).findFirst().orElseThrow();
-            next.put(id, name.replaceAll("\\s*\\R\\s*", " ").trim());
-            byHand.add(id);
             Set<String> on = table.ticked();
-            if (can(r)) {
-                on.add(id);
-            } else {
-                on.remove(id);
-            }
+            draft.typed(all.stream().filter(x -> x.id().equals(id)).findFirst().orElseThrow(), name, on);
             table.tick(on);
             fill();
         }
@@ -248,19 +220,15 @@ final class ServerDialogs {
             List<TickTable.Row<String>> rows = new ArrayList<>();
             String[] words = ServerFacts.search(search.getText());
             for (Row r : all) {
-                boolean can = can(r), bare = r.item().nameEmpty();
+                boolean can = draft.can(r), bare = r.item().nameEmpty();
                 empty += bare ? 1 : 0;
                 other += can && !bare ? 1 : 0;
                 boolean in = which.selectedIndex() == 0 ? bare : which.selectedIndex() == 2 || can && !bare;
                 if (!in || !r.has(words)) {
                     continue;
                 }
-                String n = next.getOrDefault(r.id(), "");
-                boolean others = ServerEditor.othersItem(ui, r.item());
-                rows.add(new TickTable.Row<>(r.id(), can, List.of(Cell.of(r.method() + " " + r.path()), Cell.in(whose(r.item()), others ? t -> t.warning : t -> t.neutral),
-                        bare ? Cell.in("Chưa đặt tên", t -> t.neutral) : Cell.of(r.name()), Cell.of(n),
-                        Cell.in(n.isEmpty() ? r.gid() == 0 ? "Chưa có trong extension" : "Chưa vào nhánh nào" : byHand.contains(r.id()) ? "Bạn đã sửa" : !can ? "Đã giống nhánh"
-                                : others && !bare ? "Của người khác" : "", t -> t.neutral)), null));
+                rows.add(new TickTable.Row<>(r.id(), can, List.of(Cell.of(r.method() + " " + r.path()), Cell.in(whose(r.item()), draft.others(r) ? t -> t.warning : t -> t.neutral),
+                        bare ? Cell.in("Chưa đặt tên", t -> t.neutral) : Cell.of(r.name()), Cell.of(draft.name(r)), Cell.in(draft.note(r), t -> t.neutral)), null));
             }
             which.setOptionText(0, "Chưa có tên " + empty);
             which.setOptionText(1, "Khác nhánh " + other);
@@ -283,8 +251,7 @@ final class ServerDialogs {
         }
 
         List<Want> wants() {
-            Set<String> on = table.ticked();
-            return all.stream().filter(r -> on.contains(r.id()) && can(r)).map(r -> Want.of(r.item(), Map.of("name", next.get(r.id())))).toList();
+            return draft.wants(table.ticked());
         }
     }
 

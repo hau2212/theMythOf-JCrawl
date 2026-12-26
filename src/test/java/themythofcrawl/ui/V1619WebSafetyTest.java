@@ -213,7 +213,7 @@ class V1619WebSafetyTest {
             assertEquals(List.of(), Json.list(n, "bad"));
             heard.clear();
             assertEquals(200, get("/api/sheet?id=" + ExportSpec.TEAM).code);
-            for (String s : List.of("summary", "apis", "branches", "matrix", "bugs", "roles", "inbox", "excel", "server", "log", "settings")) {
+            for (String s : List.of("summary", "apis", "branches", "matrix", "bugs", "roles", "inbox", "excel", "server", "names", "log", "settings")) {
                 get("/api/" + s);
             }
             for (themythofcrawl.model.ApiGroup g : x.ui.engine.groups()) {

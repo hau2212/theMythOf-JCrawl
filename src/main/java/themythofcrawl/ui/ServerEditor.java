@@ -31,7 +31,10 @@ final class ServerEditor {
     // ------------------------------------------------------------------ helpers
     /** It is somebody else's: they are named as its owner, or nobody is and they pushed it (the write asks with a warning). */
     static boolean othersItem(MainPanel ui, ServerItem i) {
-        String me = ui.tracking.config().myServerUser();
+        return othersItem(ui.tracking.config().myServerUser(), i);
+    }
+
+    static boolean othersItem(String me, ServerItem i) {
         if (Text.blank(me)) {
             return false;
         }
@@ -48,15 +51,20 @@ final class ServerEditor {
 
     /** Shows every line first; the ones that stay ticked are written. {@code at}: the round they were shown from. */
     static void ask(MainPanel ui, String title, String what, String at, List<Want> wants, String takesBack) {
-        if (wants.isEmpty()) {
-            return;
-        }
-        if (busy(ui)) {
-            return;
+        ask(ui, title, what, at, wants, takesBack, null);
+    }
+
+    /** V_16.21: {@code closed} hears that the window is gone, whatever was answered. Null = there is nothing to ask, or something is being written. */
+    static DialogFrame ask(MainPanel ui, String title, String what, String at, List<Want> wants, String takesBack, Runnable closed) {
+        if (wants.isEmpty() || busy(ui)) {
+            return null;
         }
         Map<String, ServerItem> by = new HashMap<>();
         ui.tracking.items().forEach(i -> by.put(i.id(), i));
-        new ServerDialogs.Confirm(ui, title, "Server theo dõi, round " + ui.tracking.config().round(), wants, by, l -> write(ui, what, at, l, takesBack)).frame.show();
+        DialogFrame f = new ServerDialogs.Confirm(ui, title, "Server theo dõi, round " + ui.tracking.config().round(), wants, by, l -> write(ui, what, at, l, takesBack)).frame;
+        f.onClose(closed);
+        f.show();
+        return f;
     }
 
     static boolean busy(MainPanel ui) {

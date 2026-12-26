@@ -288,3 +288,16 @@ mark{background:none;color:inherit}mark.w{background:var(--diff-w);border-radius
 .banner.info{background:var(--in-f);color:var(--in-t);border-bottom-color:var(--in-l)}
 @media (max-width:900px){.cmp{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.cside+.cside{border-left:0;border-top:1px solid var(--line)}.verdict .grow{flex:1 1 100%}}
 @media (max-width:560px){.page.long{overflow:auto}.page.long .cmp{flex:none;grid-template-rows:320px 320px}}
+
+/* Đặt tên trên server */
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--alt);flex:none}
+.strip.wait{background:var(--in-f);color:var(--in-t);border-bottom-color:var(--in-l)}
+.strip.bad{background:var(--wa-f);color:var(--wa-t);border-bottom-color:var(--wa-l)}
+progress{width:180px;height:8px;border:0;border-radius:4px;overflow:hidden;background:var(--soft)}
+progress::-webkit-progress-bar{background:var(--soft)}progress::-webkit-progress-value{background:var(--send)}progress::-moz-progress-bar{background:var(--send)}
+td s{color:var(--mut)}
+td .btn.link{height:22px}
+td.edit{cursor:text}tr:hover td.edit{box-shadow:inset 0 0 0 1px var(--field)}
+td input[type=text]{width:100%;height:24px;padding:0 6px;border-color:var(--blue);display:block}
+td input[type=checkbox]{vertical-align:middle}
+.opt{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.opt select{max-width:210px;text-overflow:ellipsis}

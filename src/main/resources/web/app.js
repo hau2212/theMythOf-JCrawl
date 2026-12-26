@@ -154,6 +154,16 @@ window.WCrawl = (() => {
       });
     }
     box.fill = fill;
+    box.rows = rows;                                         // in the order they stand
+    /** The same lines, some of them changed: each stays where it is, and one that is typed in is left alone. */
+    box.renew = (by) => {
+      rows = box.rows = rows.map((r) => by.get(o.id(r)) || r);
+      for (const tr of [...body.children]) {
+        const r = tr.row && rows[tr.at];
+        if (!r || r === tr.row) continue;
+        if (tr.contains(document.activeElement) && document.activeElement !== tr) tr.row = r; else { const f = tr === document.activeElement, n = line(r, tr.at); tr.replaceWith(n); if (f) n.focus({ preventScroll: true }); }
+      }
+    };
     return box;
   }
 
@@ -230,7 +240,7 @@ window.WCrawl = (() => {
 
   // ------------------------------------------------------------------------------------------ pages
   const AREAS = ['', 'Thu thập', 'Phân quyền', 'Hộp việc', 'Dự án', 'Cài đặt'], pages = new Map();
-  /** def: {area, name, icon, at, count, hot, reads: (args) => [[key, what, query]], draw: (data by key, args) => nodes, tip, href}. */
+  /** def: {area, name, icon, at, count, hot, reads: (args) => [[key, what, query]], draw: (data by key, args) => nodes, around: () => draws what is not typed in, tip, href}. */
   function page(id, def) { pages.set(id, def); }
   const known = (id) => pages.has(id) && !pages.get(id).href;
 
@@ -276,7 +286,13 @@ window.WCrawl = (() => {
   /** @param poll nobody pressed anything: may wait */
   function render(poll) {
     drawFrame();
-    if (poll === true && !S.asked && inUse()) { S.late = true; return; }
+    if (poll === true && (S.down || !S.asked && inUse())) {
+      S.late = true;
+      // somebody types from line to line: what stands around it is shown as it is now
+      const l = pages.get(S.route);
+      if (l && l.around && !S.down && !S.wrong) l.around();
+      return;
+    }
     S.late = false;
     const main = $('#main'), a = document.activeElement, mine = a && main.contains(a), f = mine ? a.getAttribute('data-k') : null;
     const caret = f && 'selectionStart' in a && a.type !== 'checkbox' ? [a.selectionStart, a.selectionEnd] : null;
@@ -342,7 +358,7 @@ window.WCrawl = (() => {
   }
   function loop() {
     clearTimeout(timer);
-    timer = setTimeout(async () => { if (!document.hidden && !S.expired) await refresh(false); loop(); }, POLL_MS);
+    timer = setTimeout(async () => { if (!document.hidden && !S.expired) await refresh(false); loop(); }, S.quick ? 700 : POLL_MS);
   }
 
   function route() {
@@ -351,6 +367,7 @@ window.WCrawl = (() => {
     if (r !== S.route) { S.top = true; S.wrong = null; if (!S.keep) search('', true); }
     S.keep = false;
     S.route = r;
+    S.quick = false;                                       // a page may ask to be read more often
     S.args = args;
     S.asked = true;                                        // what one went to is shown when it is here, whatever has the focus
     render();
@@ -409,7 +426,12 @@ window.WCrawl = (() => {
       }
     });
     document.addEventListener('selectionchange', () => { if (S.late && !inUse()) render(); });
-    document.addEventListener('focusout', () => setTimeout(() => { if (S.late && !inUse()) render(); }));
+    // what is under the mouse stays there until the click is done
+    const up = () => { S.down = false; setTimeout(() => { if (S.late && !inUse()) render(); }); };
+    document.addEventListener('pointerdown', () => { S.down = true; }, true);
+    for (const t of ['pointerup', 'pointercancel', 'dragend']) document.addEventListener(t, up, true);
+    window.addEventListener('blur', up);
+    document.addEventListener('focusout', () => setTimeout(() => { if (S.late && !S.down && !inUse()) render(); }));
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
     window.addEventListener('hashchange', route);
     let w = 0;
