@@ -447,3 +447,27 @@ Giữ lại: hàm chỉ test gọi (để còn test), và phần chặn request,
 | Nhánh sâu thì cột Method, Path của API lệch sang phải so với các hàng khác | Cột đầu tự rộng theo nhánh sâu nhất (tối đa 45 % bề ngang), mọi hàng thẳng cột |
 | Có nhiều vai trò hơn chỗ của cột thì các ô sau không hiện | Ô vuông thu mỏng lại, vai trò nào cũng có ô của mình |
 | Tên nhánh dài hơn khung bị cắt cụt | Tên thu ngắn ở giữa, chuỗi nhánh con một thì mỗi tên nhường một ít; đưa chuột vào đọc cả đường dẫn |
+
+## Bản web WCrawl (S18): `app.js` + `pages.js` + `WebReads`
+
+Trang web nay dùng đúng chữ, đúng màu và đúng con số của extension. Mọi việc bấm được trên trang cũ đều còn.
+
+| Chỗ cũ | Chỗ mới |
+|---|---|
+| Menu trái chỉ có một kiểu | Thu gọn thành icon được, nhớ cho lần sau; khi thu gọn chỉ còn số của "Đang chờ", số khác nằm ở chú thích của icon |
+| Nút "Ghi API" ở thanh trên | "Đang bắt / Đã tắt bắt", như trong Burp |
+| "Chặn: 0 đang chờ", lúc nào cũng ghi "Hỏi trước" | "Chặn" nói đúng thiết lập hiện tại; có request chờ thì đổi màu và ghi số |
+| Trang API: thẻ Tất cả, Mới, Nghi lỗi, Thiếu trên server; tối đa 1.500 dòng | Bảng API: các chip của Bảng API trong Burp, thêm "Chưa đẩy"; không giới hạn 1.500 dòng; bấm tên cột để xếp |
+| Mỗi vai trò một cột rộng, nhiều vai trò là phải cuộn ngang | Ô tự thu: chữ, rồi mã trả về, rồi ô màu; vai trò nào cũng thấy |
+| Cột Excel | "File chuẩn" ở khung chi tiết của API |
+| Chi tiết API: tải lại là nhảy về đầu, khung request tự đóng | Giữ nguyên chỗ đang đọc, chữ đang bôi, phần đang mở |
+| Trang Nhánh: chỉ các nhánh đã tạo, không có dòng của nhánh cha | Theo nhánh: đứng như cây trong Burp, số ở mỗi dòng tính cả nhánh con; bấm vào thì Bảng API lọc theo nhánh đó |
+| Phân quyền, thẻ "Có vấn đề" và "Ma trận" | Ma trận, chip "Cần xem" và "Chưa gửi"; lý do nằm ở chú thích của ô và ở chi tiết API |
+| Chờ xử lý: Cho qua, Cho qua không lưu, Để sau, Hủy request | Đang chờ: Gửi tới site, Gửi riêng, Lưu nháp, Hủy request; có đếm ngược từng request |
+| Chờ đẩy: Đẩy, Bỏ qua, Nhớ cho API này | Giữ nguyên, thêm Hoàn tác khi đã bỏ |
+| Trang Excel | Danh sách API (cùng số với trang trong Burp); "Bảng Excel" là trang sửa file |
+| Trang Server: Cần xử lý, Trên server | Các chip của trang Server trong Burp; chưa cấu hình thì nói rõ, không hiện số 0 |
+| Nhật ký, Cài đặt chỉ xem | Vẫn chỉ xem, cùng tên mục với Burp; mục đã đổi so với mặc định có dấu |
+| Muốn sửa phải tự tìm trong Burp | Mỗi trang có nút "Mở trong Burp" hoặc "Sửa trong Burp", đưa cửa sổ Burp lên trước |
+
+Tốc độ, 3.000 API và 10 vai trò: ma trận không còn tính trên luồng giao diện của Burp; không có gì mới thì server trả lời "không đổi" và không gửi lại 1 MB mỗi 2 giây; bảng chỉ vẽ những dòng đang thấy (vẽ lại 26 ms, trước là 126 ms).

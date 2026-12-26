@@ -49,6 +49,8 @@ final class WebSheetRun implements AutoCloseable {
         }
     }
 
+    private long asked;
+
     private ListWorld world() {
         return large == null ? small.w : large;
     }
@@ -61,8 +63,9 @@ final class WebSheetRun implements AutoCloseable {
         }
     }
 
+    /** @param design "" = the pages of the app, else the table of that file */
     String url(String design) throws Exception {
-        return ui.web.ensureStarted() + "&bang=" + design;
+        return ui.web.ensureStarted() + (design.isEmpty() ? "" : "&bang=" + design);
     }
 
     private String does(String[] a) throws Exception {
@@ -136,6 +139,43 @@ final class WebSheetRun implements AutoCloseable {
                     }
                 }
                 return Json.write(l);
+            }
+            case "hold" -> {
+                // the Proxy stops a request
+                String raw = a[1] + " " + a[2] + " HTTP/1.1\r\nHost: shop.example.test\r\nAuthorization: Bearer synthetic.jwt.value\r\n\r\n{\"id\":1}";
+                return "" + ui.engine.proxyQueue().enqueue(new themythofcrawl.model.Service("shop.example.test", 443, true), a[1], a[2], "https://shop.example.test" + a[2], "Cửa hàng > Giỏ hàng", "Chặn mọi " + a[1], null,
+                        raw.getBytes(StandardCharsets.UTF_8)).id();
+            }
+            case "ask" -> {
+                // "Tự đẩy" does not know what to do with a request
+                byte[] rq = (a[1] + " " + a[2] + " HTTP/1.1\r\nHost: shop.example.test\r\n\r\n").getBytes(StandardCharsets.UTF_8), rs = "HTTP/1.1 200 OK\r\n\r\n{}".getBytes(StandardCharsets.UTF_8);
+                long no = ++asked;
+                act(() -> ui.autoPush.askAgain(List.of(new AutoPushService.Pending(1000 + no, System.currentTimeMillis(), new themythofcrawl.model.Service("shop.example.test", 443, true), rq, rs, a[1], a[2], 200,
+                        "không có trong file chuẩn", a[1] + " shop.example.test:443" + a[2])), false));
+            }
+            case "cap" -> {
+                ListWorld.cap(ui.engine, a[1], a[2], a[3], 200);
+                ui.engine.awaitCaptures();
+            }
+            case "now" -> {
+                // what the extension itself says at this moment
+                act(() -> ui.inbox.recount(true));
+                return Json.write(ListWorld.get(() -> {
+                    var m = themythofcrawl.core.AccessMatrix.look(ui.engine, ui.engine.groups());
+                    Map<String, Object> o = new java.util.TreeMap<>();
+                    o.put("api", (long) ui.engine.groups().size());
+                    o.put("matrix", (long) m.findings().size());
+                    o.put("total", themythofcrawl.core.AccessLook.total(m));
+                    o.put("inbox", (long) ui.inbox.total());
+                    o.put("bugs", ui.engine.bugRows().stream().filter(r -> r.bug().status().open()).count());
+                    o.put("held", (long) ui.engine.proxyQueue().pendingCount());
+                    o.put("push", (long) ui.autoPush.pending().size());
+                    o.put("capture", ui.engine.config().captureEnabled);
+                    o.put("roles", (long) ui.engine.roles().count());
+                    o.put("never", (long) ui.autoPush.always(false).size());
+                    o.put("tab", ui.shell == null ? "" : String.valueOf(ui.tabs.getTitleAt(ui.tabs.getSelectedIndex())));
+                    return o;
+                }));
             }
             case "leave" -> world().act(() -> ui.web.sheets.leave());
             case "stop" -> ui.web.stop();

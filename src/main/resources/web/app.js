@@ -1,12 +1,11 @@
-/* WCrawl web UI (beta). Plain JS, no build step, no external requests.
- * Every string from the tested site is put on the page with textContent (never innerHTML). */
+/* WCrawl: the frame of the pages in the browser: menu, top bar, reading from Burp, tables, dialogs. The pages themselves are in pages.js.
+ * Plain JS, no build step, no outside requests. Every string from the tested site is put on the page with textContent (never as HTML). */
 'use strict';
-(() => {
-  const POLL_MS = 2000;
-  const S = { route: 'tong-quan', arg: null, sum: null, data: {}, raw: {}, tab: {}, q: '', detail: null, detailRaw: '',
-    lost: false, expired: false, remember: false, busy: new Set() };
+window.WCrawl = (() => {
+  const POLL_MS = 2000, NARROW = 900, ROW = 30;
+  const S = { route: 'tong-quan', args: [], sum: null, data: new Map(), wrong: null, tab: {}, sort: {}, top: false, q: '', lost: false, expired: false, busy: new Set(), late: false };
 
-  // ------------------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------------ making nodes
   const $ = (s) => document.querySelector(s);
   function el(tag, a, ...kids) {
     const e = document.createElement(tag);
@@ -16,611 +15,406 @@
         if (v == null || v === false) continue;
         if (k === 'class') e.className = v;
         else if (k === 'text') e.textContent = String(v);
+        else if (k === 'value' || k === 'checked') e[k] = v;
         else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
         else e.setAttribute(k, v === true ? '' : String(v));
       }
     }
-    for (const c of kids.flat(3)) {
+    for (const c of kids.flat(4)) {
       if (c == null || c === false) continue;
       e.append(c instanceof Node ? c : document.createTextNode(String(c)));
     }
     return e;
   }
   const NS = 'http://www.w3.org/2000/svg';
-  function icon(d) {
+  function icon(d, size) {
     const s = document.createElementNS(NS, 'svg');
-    s.setAttribute('width', '16'); s.setAttribute('height', '16'); s.setAttribute('viewBox', '0 0 24 24');
-    s.setAttribute('aria-hidden', 'true');
+    s.setAttribute('width', size || 16); s.setAttribute('height', size || 16); s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'i');
     const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.append(p);
     return s;
   }
+  const I = {
+    home: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z', api: 'M4 5h16v14H4zM4 10h16M9 10v9',
+    branch: 'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9c0 5-12 2-12 6',
+    matrix: 'M4 4h16v16H4zM4 9.5h16M4 15h16M9.5 4v16M15 4v16', compare: 'M4 5h7v14H4zM13 5h7v14h-7zM6 9h3M15 9h3M6 13h3M15 13h3',
+    bug: 'M12 8v5M12 16h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+    user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0', wait: 'M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9',
+    list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', excel: 'M4 4h16v16H4zM4 10h16M4 15h16M10 4v16',
+    server: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01', name: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', log: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7',
+    cog: 'M5 6h14M5 12h14M5 18h14M9 4v4M15 10v4M8 16v4', close: 'M6 6l12 12M18 6L6 18', out: 'M14 4h6v6M20 4l-9 9M18 13v7H4V6h7', up: 'M12 20V5M6 11l6-6 6 6',
+    undo: 'M9 5L4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3', talk: 'M4 5h16v11H10l-4 4v-4H4z'
+  };
   const n0 = (v) => (typeof v === 'number' ? v : 0);
+  const fmt = (v) => n0(v).toLocaleString('vi-VN');
   // the same rule as Text.percent: 100 only when nothing is missing
   const share = (part, all) => !(all > 0) || !(part > 0) ? 0 : part >= all ? 100 : Math.max(1, Math.min(99, Math.round(part * 100 / all)));
-  const fmt = (v) => n0(v).toLocaleString('vi-VN');
-  const has = (q, ...xs) => !q || xs.some((x) => x != null && String(x).toLowerCase().includes(q));
-  const badge = (b) => el('span', { class: 'badge t-' + (b && b.tone ? b.tone : 'na'), title: b && b.hint ? b.hint : null, text: b ? b.label : 'Chưa test' });
-  const method = (m) => el('span', { class: 'm', text: m || '' });
-  const path = (p) => el('span', { class: 'p', title: p || null, text: p || '' });
-  function time(ms) {
-    if (!ms) return '';
-    const d = new Date(ms);
-    const p2 = (x) => String(x).padStart(2, '0');
-    return p2(d.getHours()) + ':' + p2(d.getMinutes()) + ' ' + p2(d.getDate()) + '/' + p2(d.getMonth() + 1);
+  const has = (...xs) => !S.q || xs.some((x) => x != null && String(x).toLowerCase().includes(S.q));
+  const badge = (b, tip) => el('span', { class: 'badge t-' + (b.tone || 'no'), title: tip || null, text: b.label });
+  const dot = (tone) => el('span', { class: 'dot d-' + tone });
+  const METHODS = { GET: 'ok', POST: 'in', PUT: 'wa', PATCH: 'du', DELETE: 'ri' };
+  const method = (m) => el('span', { class: 'm t-' + (METHODS[m] || 'no'), text: m || '', title: m && m.length > 7 ? m : null });
+  const heading = (text, ...right) => el('div', { class: 'h2' }, el('h2', { text }), right);
+  const path = (p) => el('span', { class: 'p', text: p || '' });
+  const button = (label, onclick, look, more) => el('button', { type: 'button', class: 'btn' + (look ? ' ' + look : ''), onclick, ...more }, label);
+  function empty(title, text, ...actions) {
+    return el('div', { class: 'empty' }, el('b', { text: title }), text ? el('span', { text }) : null, actions.length ? el('div', { class: 'btns' }, actions) : null);
   }
-  function empty(title, text, action) {
-    return el('div', { class: 'empty' }, el('b', { text: title }), text, action ? el('div', { class: 'btns' }, action) : null);
-  }
-  function tabs(key, list) {
-    const cur = S.tab[key] || list[0][0];
-    return el('div', { class: 'tabs', role: 'tablist' }, list.map(([id, name, count]) =>
-      el('button', { class: 'tab', role: 'tab', 'aria-selected': String(cur === id), 'data-k': key + ':' + id,
-        onclick: () => { S.tab[key] = id; render(); } }, name, count == null ? null : el('span', { class: 'c', text: fmt(count) }))));
-  }
+  const chip = (label, on, onclick, n, tone, tip) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(!!on), title: tip || null, onclick, 'data-k': 'chip:' + label },
+    tone ? dot(tone) : null, label, n == null ? null : el('b', { text: fmt(n) }));
+  /** One of several ways to look: [[id, label, count, tone, tip]]. */
+  const chips = (key, list) => list.map(([id, label, n, tone, tip]) => chip(label, tabOf(key, list[0][0]) === id, () => { S.tab[key] = id; fresh(); }, n, tone, tip));
+  const seg = (list, cur, pick, name) => el('div', { class: 'seg', role: 'group', 'aria-label': name }, list.map(([id, label, tip]) =>
+    el('button', { type: 'button', 'aria-pressed': String(cur === id), title: tip || null, 'data-k': 'seg:' + name + id, onclick: () => pick(id) }, label)));
+  const check = (label, on, change, key) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: on, 'data-k': key || label, onchange: (e) => change(e.target.checked) }), label);
+  /** Other rows, or in another order: from the first one. */
+  const fresh = () => { S.top = true; render(); };
   const tabOf = (key, def) => S.tab[key] || def;
-  function table(head, rows, opts = {}) {
-    if (!rows.length) return el('div', { class: 'card tablewrap' }, opts.empty || empty('Không có dòng nào', S.q ? 'Không dòng nào khớp "' + S.q + '". Xóa ô tìm để xem tất cả.' : ''));
-    return el('div', { class: 'card tablewrap' },
-      el('table', null,
-        el('thead', null, el('tr', null, head.map((h) => el('th', { class: h.c || null, text: h.t || h })))),
-        el('tbody', null, rows)),
-      opts.foot ? el('div', { class: 'foot' }, opts.foot) : null);
+  const titleBar = (title, lead, ...right) => el('div', { class: 'ptitle' }, el('h1', { text: title }), lead ? el('div', { class: 'lead grow' }, lead) : el('span', { class: 'sp' }), right);
+  const inBurp = (what, of, label, role) => button([icon(I.out, 14), label || 'Mở trong Burp'], () => act('open', { what, of: of == null ? '' : String(of), role: role || '' }), null, { 'data-k': 'burp:' + what + of });
+  const loading = () => el('div', { class: 'page' }, el('div', { class: 'empty', role: 'status' }, el('span', { text: 'Đang đọc từ Burp...' })));
+
+  // ------------------------------------------------------------------------------------------ tables
+  /** The width a table can have: the page without what stands at the right. */
+  function room(aside) {
+    const w = $('#main').clientWidth;
+    return Math.max(320, (aside && window.innerWidth > NARROW ? w - Math.min(480, Math.max(340, w * 0.32)) : w) - 12);
   }
-  function toast(text, bad) {
-    const t = $('#toast');
-    t.textContent = text;
-    t.className = 'toast show' + (bad ? ' bad' : '');
-    clearTimeout(toast.h);
-    toast.h = setTimeout(() => { t.className = 'toast' + (bad ? ' bad' : ''); }, 3200);
+  let later = null;
+  /**
+   * cols: [{t: title, w: width, grow: share of what is left, c: class, cell: (row) => node or text, by: (row) => what is sorted, tip: (row) => text, pin}].
+   * o: {key, cols, rows, id: (row), open: (row), sel, empty, width}. Only what can be seen is made; the rest when one scrolls there.
+   */
+  function table(o) {
+    const cols = o.cols.filter(Boolean);
+    if (!o.rows.length) {
+      return el('div', { class: 'tbox' }, S.q && !(o.all === 0) ? empty('Không có dòng nào khớp', 'Không dòng nào có "' + S.q + '".', button('Bỏ tìm', () => search(''))) : o.empty);
+    }
+    let rows = o.rows;
+    const s = S.sort[o.key], by = s && cols.find((c) => c.t === s[0] && c.by);
+    if (by) {
+      rows = [...rows].map((r, i) => [by.by(r), i, r]).sort((a, b) => {
+        const x = a[0], y = b[0];
+        const d = x == null || x === '' ? (y == null || y === '' ? 0 : 1) : y == null || y === '' ? -1 : (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'vi', { numeric: true })) * s[1];
+        return d || a[1] - b[1];
+      }).map((x) => x[2]);
+    }
+    const least = cols.reduce((a, c) => a + c.w, 0), shares = cols.reduce((a, c) => a + (c.grow || 0), 0);
+    const width = o.width || room(false), wide = least <= width;
+    const group = el('colgroup', null, cols.map((c) => { const e = el('col'); e.style.width = (wide && c.grow ? Math.floor(c.w + (width - least) * c.grow / shares) : c.w) + 'px'; return e; }));
+    const head = el('tr', null, cols.map((c) => {
+      const on = by === c;
+      return el('th', { class: [c.c, !wide && c.pin ? 'pin' : ''].filter(Boolean).join(' ') || null, scope: 'col', title: c.about || null, 'aria-sort': on ? (s[1] > 0 ? 'ascending' : 'descending') : null },
+        c.by ? el('button', { type: 'button', 'data-k': 'sort:' + c.t, onclick: () => { S.sort[o.key] = !on ? [c.t, 1] : s[1] > 0 ? [c.t, -1] : null; fresh(); } }, c.t) : c.t);
+    }));
+    const body = el('tbody'), gap = () => el('tr', { class: 'gap', 'aria-hidden': 'true' }, el('td', { colspan: cols.length })), above = gap(), below = gap();
+    let from = 0, to = 0;
+    const line = (r, i) => {
+      const id = o.id ? o.id(r) : i, on = o.sel != null && o.sel === id, tr = el('tr', { class: [o.open ? 'click' : '', on ? 'sel' : ''].filter(Boolean).join(' ') || null, tabindex: o.open ? '0' : null, 'data-k': o.key + ':' + id, 'aria-selected': on ? 'true' : null, 'aria-rowindex': i + 2 });
+      for (const c of cols) {
+        const v = c.cell(r);
+        tr.append(el('td', { class: [c.c, !wide && c.pin ? 'pin' : ''].filter(Boolean).join(' ') || null, title: c.tip ? c.tip(r) : typeof v === 'string' && v.length > 8 ? v : null }, v));
+      }
+      tr.row = r; tr.at = i;
+      return tr;
+    };
+    /** The rows a..b are there, as many pixels as the others take stand above and below. */
+    const show = (a, b) => {
+      if (a >= to || b <= from) { for (let e = above.nextSibling; e !== below;) { const n = e.nextSibling; e.remove(); e = n; } from = to = a; }
+      while (from < a) { above.nextSibling.remove(); from++; }
+      while (to > b) { below.previousSibling.remove(); to--; }
+      if (from > a) { const f = document.createDocumentFragment(); for (let i = a; i < from; i++) f.append(line(rows[i], i)); above.after(f); from = a; }
+      if (to < b) { const f = document.createDocumentFragment(); for (let i = to; i < b; i++) f.append(line(rows[i], i)); below.before(f); to = b; }
+      above.firstChild.style.height = from * ROW + 'px'; above.hidden = !from;
+      below.firstChild.style.height = (rows.length - to) * ROW + 'px'; below.hidden = to === rows.length;
+    };
+    body.append(above, below);
+    show(0, o.flow ? rows.length : Math.min(rows.length, 40));
+    const t = el('table', { 'aria-rowcount': rows.length + 1 }, group, el('thead', null, head), body), box = el('div', { class: 'tbox' + (o.flow ? ' flow' : ''), 'data-s': o.key }, t);
+    if (!wide) t.style.minWidth = least + 'px';
+    const fill = () => { if (!o.flow) { const a = Math.max(0, Math.floor(box.scrollTop / ROW) - 15); show(Math.min(a, Math.max(0, rows.length - 40)), Math.min(rows.length, Math.max(40, a + Math.ceil(box.clientHeight / ROW) + 30))); } };
+    box.addEventListener('scroll', fill, { passive: true });
+    if (o.open) {
+      const go = (e) => { const tr = e.target.closest('tr'); if (tr && tr.row && !e.target.closest('a,button,input')) o.open(tr.row); };
+      body.addEventListener('click', (e) => { if (getSelection().isCollapsed) go(e); });
+      body.addEventListener('keydown', (e) => {
+        const tr = e.target.closest('tr');
+        if (e.target !== tr) return;
+        if (e.key === 'Enter') go(e);
+        else if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key)) {
+          e.preventDefault();
+          const page = Math.max(1, Math.floor(box.clientHeight / ROW) - 2), i = Math.max(0, Math.min(rows.length - 1, e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : tr.at + { ArrowDown: 1, ArrowUp: -1, PageDown: page, PageUp: -page }[e.key]));
+          // the row is under the head, which stays
+          if (i * ROW < box.scrollTop) box.scrollTop = i * ROW; else if ((i + 2) * ROW > box.scrollTop + box.clientHeight) box.scrollTop = (i + 2) * ROW - box.clientHeight;
+          fill();
+          const next = [...body.children].find((x) => x.at === i);
+          if (next) next.focus({ preventScroll: true });
+        }
+      });
+    }
+    box.fill = fill;
+    return box;
   }
 
-  // ------------------------------------------------------------------------------------------ network
+  // ------------------------------------------------------------------------------------------ messages and dialogs
+  /** @param undo null, or what "Hoàn tác" does */
+  function toast(text, bad, undo) {
+    const t = $('#toast');
+    t.replaceChildren(el('span', { text }), undo ? el('button', { type: 'button', onclick: () => { t.classList.remove('show'); undo(); } }, 'Hoàn tác') : '');
+    t.className = 'toast show' + (bad ? ' bad' : '');
+    clearTimeout(later);
+    later = setTimeout(() => t.classList.remove('show'), undo ? 12000 : bad ? 7000 : 3500);
+  }
+  /** @param buttons the last one is the main one; a function that returns false keeps the dialog open */
+  function dialog(title, body, buttons) {
+    const d = $('#dlg'), was = document.activeElement;
+    const shut = () => { if (d.open) d.close(); };
+    d.replaceChildren(el('div', { class: 'dhead' }, el('h2', { id: 'dlgT', text: title }), el('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Đóng', onclick: shut }, icon(I.close, 14))),
+      el('form', { class: 'dbody', id: 'dlgF', novalidate: true, onsubmit: (e) => { e.preventDefault(); const m = d.querySelector('.dfoot .btn:last-child'); if (m && !m.disabled) m.click(); } }, body),
+      el('div', { class: 'dfoot' }, buttons.map(([label, run, look]) => button(label, async (e) => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        try { if (!run || await run() !== false) shut(); } finally { b.disabled = false; }
+      }, look))));
+    d.onclose = () => { d.replaceChildren(); if (was && was.isConnected) was.focus(); };
+    d.showModal();
+    const first = d.querySelector('.dbody input,.dbody select,.dbody textarea');
+    if (first) first.focus();
+    return { close: shut };
+  }
+  const field = (label, input, hint) => el('label', { class: 'fld' }, el('span', { text: label }), input, hint ? el('small', { text: hint }) : null);
+
+  // ------------------------------------------------------------------------------------------ talking to Burp
+  const have = new Map();
+  /** The same object as before when nothing has changed: Burp then sends nothing. */
   async function get(what, q) {
-    const r = await fetch('/api/' + what + (q ? '?' + new URLSearchParams(q) : ''), { credentials: 'same-origin', cache: 'no-store' });
+    const key = what + (q ? '?' + new URLSearchParams(q) : ''), old = have.get(key);
+    const r = await fetch('/api/' + key, { credentials: 'same-origin', cache: 'no-store', headers: old && old.tag ? { 'If-None-Match': old.tag } : {} });
+    if (r.status === 304 && old) return old.v;
     if (r.status === 401) { S.expired = true; throw new Error('401'); }
     const text = await r.text();
-    if (!r.ok) throw new Error(safeError(text, r.status));
-    return text;
+    if (!r.ok) { const e = new Error(said(text, r.status)); e.status = r.status; throw e; }
+    const v = JSON.parse(text);
+    have.delete(key); have.set(key, { tag: r.headers.get('ETag'), v });
+    if (have.size > 40) have.delete(have.keys().next().value);
+    return v;
   }
   async function post(what, body) {
-    const r = await fetch('/api/' + what, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', 'X-WCrawl': '1' }, body: JSON.stringify(body || {}) });
-    if (r.status === 401) { S.expired = true; throw new Error('Phiên đã hết. Mở lại từ Burp.'); }
+    let r;
+    try {
+      r = await fetch('/api/' + what, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-WCrawl': '1' }, body: JSON.stringify(body || {}) });
+    } catch (e) { throw new Error('Không nối được với Burp, chưa làm gì cả. Kiểm tra Burp rồi bấm lại.'); }
+    if (r.status === 401) { S.expired = true; drawFrame(); throw new Error('Phiên của trang này đã hết. Mở lại từ Burp.'); }
     const text = await r.text();
-    if (!r.ok) throw new Error(safeError(text, r.status));
+    if (!r.ok) throw new Error(said(text, r.status));
     return JSON.parse(text);
   }
-  function safeError(text, code) {
+  function said(text, code) {
     try { return JSON.parse(text).error || ('Lỗi ' + code); } catch (e) { return 'Lỗi ' + code; }
   }
-
-  // ------------------------------------------------------------------------------------------ navigation
-  const I = {
-    home: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
-    api: 'M8 6l-5 6 5 6M16 6l5 6-5 6',
-    branch: 'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9c0 5-12 2-12 6',
-    shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
-    bug: 'M12 8v5M12 16h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
-    user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
-    inbox: 'M4 13l3-8h10l3 8v6H4zM4 13h5l1 2h4l1-2h5',
-    excel: 'M4 4h16v16H4zM4 10h16M4 15h16M10 4v16',
-    server: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01',
-    log: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7',
-    cog: 'M5 6h14M5 12h14M5 18h14M9 4v4M15 10v4M8 16v4'
-  };
-  const PAGES = [
-    ['', [['tong-quan', 'Tổng quan', I.home, null]]],
-    ['Crawl', [['api', 'API', I.api, (s) => s.counts.apis], ['nhanh', 'Nhánh', I.branch, (s) => s.counts.branches]]],
-    ['Kiểm tra', [['phan-quyen', 'Phân quyền', I.shield, (s) => s.counts.risk + s.counts.bad || null],
-      ['loi', 'Lỗi', I.bug, (s) => s.counts.bugs || null], ['vai-tro', 'Vai trò', I.user, (s) => s.counts.roles]]],
-    ['Việc', [['cho-xu-ly', 'Chờ xử lý', I.inbox, (s) => s.counts.inbox || null, true]]],
-    ['Dự án', [['excel', 'Excel', I.excel, null], ['server', 'Server', I.server, null]]],
-    ['Hệ thống', [['nhat-ky', 'Nhật ký', I.log, null], ['cai-dat', 'Cài đặt', I.cog, null]]]
-  ];
-  const DATA = { 'tong-quan': null, api: 'apis', nhanh: 'branches', 'phan-quyen': 'matrix', loi: 'bugs', 'vai-tro': 'roles',
-    'cho-xu-ly': 'inbox', excel: 'excel', server: 'server', 'nhat-ky': 'log', 'cai-dat': 'settings' };
-  function pageInfo(id) {
-    for (const [group, items] of PAGES) for (const it of items) if (it[0] === id) return { group, name: it[1] };
-    return { group: '', name: 'Tổng quan' };
-  }
-
-  function drawNav() {
-    const box = $('#nav');
-    const s = S.sum;
-    box.replaceChildren(...PAGES.map(([group, items]) => el('div', null,
-      group ? el('div', { class: 'nav-group', text: group }) : null,
-      items.map(([id, name, ic, count, hot]) => {
-        const c = s && count ? count(s) : null;
-        return el('a', { class: 'nav-item', href: '#/' + id, 'aria-current': S.route === id ? 'page' : null,
-          onclick: () => closeMenu() }, icon(ic), el('span', { class: 'grow', text: name }),
-          c ? el('span', { class: 'count' + (hot ? ' hot' : ''), text: fmt(c) }) : null);
-      }))));
-  }
-
-  function drawChrome() {
-    const s = S.sum;
-    const info = pageInfo(S.route);
-    const crumb = $('#crumb');
-    crumb.replaceChildren(...(info.group ? [info.group, el('span', { class: 'sep', text: '/' })] : []), el('b', { text: info.name }));
-    document.title = info.name + ' - WCrawl';
-    const banner = $('#banner');
-    if (S.expired) {
-      banner.hidden = false;
-      banner.textContent = 'Phiên đã hết hoặc Burp đã mở lại extension. Trong Burp bấm "Mở bản web (beta)" để mở lại trang này.';
-    } else if (S.lost) {
-      banner.hidden = false;
-      banner.textContent = 'Mất kết nối với Burp. Đang thử lại, dữ liệu dưới đây có thể cũ.';
-    } else {
-      banner.hidden = true;
-    }
-    $('#linkDot').className = 'dot ' + (S.lost || S.expired ? 'off' : 'on');
-    $('#linkText').textContent = S.lost || S.expired ? 'Mất kết nối Burp' : 'Burp đã kết nối';
-    if (!s) return;
-    $('#brandSub').textContent = 'Bản web beta ' + s.version;
-    const cap = $('#capBtn');
-    cap.setAttribute('aria-checked', String(!!s.capture));
-    cap.title = s.capture ? 'Đang ghi API mới vào nhánh: ' + s.branch : 'Đang tắt: API mới không được ghi';
-    $('#heldText').textContent = s.held ? s.held + ' đang chờ' : 'Hỏi trước';
-    $('#heldPill').className = 'pill' + (s.held ? ' alert' : '');
-    $('#accText').textContent = s.account;
-    drawNav();
-  }
-
-  // ------------------------------------------------------------------------------------------ pages
-  function kpi(value, label, sub, href, warn) {
-    const kids = [el('div', { class: 'v', text: value }), el('div', { class: 'l', text: label }), sub ? el('div', { class: 's', text: sub }) : null];
-    const cls = 'card kpi' + (warn ? ' warn' : '');
-    return href ? el('a', { class: cls, href }, kids) : el('div', { class: cls }, kids);
-  }
-  function todo(n, title, hint, href, action) {
-    return el('div', { class: 'todo' }, el('span', { class: 'n' + (n ? '' : ' zero'), text: fmt(n) }),
-      el('div', { class: 'grow' }, el('div', { text: title }), el('div', { class: 'h', text: hint })),
-      el('a', { class: 'btn sm', href }, action));
-  }
-
-  function pageHome() {
-    const s = S.sum;
-    if (!s) return [el('h1', { text: 'Tổng quan' }), el('p', { class: 'lead', text: 'Đang tải...' })];
-    const c = s.counts;
-    const pct = share(s.excel.covered, s.excel.rows);
-    return [
-      el('div', { class: 'head' }, el('div', { class: 't' }, el('h1', { text: 'Tổng quan' }),
-        el('div', { class: 'lead' }, 'Nhánh hiện tại: ', el('b', { text: s.branch }), s.capture ? '. Đang ghi API mới vào nhánh này.' : '. Ghi API đang tắt.'))),
-      el('div', { class: 'kpis' },
-        kpi(fmt(c.apis), 'API đã ghi', fmt(c.branches) + ' nhánh', '#/api'),
-        kpi(fmt(c.tested) + ' / ' + fmt(c.apis), 'Đã test quyền', c.apis ? share(c.tested, c.apis) + '% số API' : null, '#/api'),
-        kpi(fmt(c.risk), 'Nghi lỗi', 'Vai trò không thấy nhưng gọi được', '#/phan-quyen', c.risk > 0),
-        kpi(fmt(c.bad), 'Lỗi quyền', 'Sai với quyền mong đợi', '#/phan-quyen', c.bad > 0),
-        kpi(fmt(c.bugs), 'Lỗi mở', 'Đã ghi, chưa đóng', '#/loi', c.bugs > 0),
-        kpi(s.excel.loaded ? fmt(s.excel.covered) + ' / ' + fmt(s.excel.rows) : 'Chưa nạp', 'Dòng Excel đã gặp', s.excel.loaded ? pct + '%' : null, '#/excel')),
-      el('div', { class: 'grid2' },
-        el('div', null, el('h2', { text: 'Cần làm ngay' }), el('div', { class: 'card' },
-          todo(s.held, 'Đang chặn', 'Request đang chờ bạn ở Proxy (tối đa ' + s.heldWait + ' phút)', '#/cho-xu-ly', 'Xử lý'),
-          todo(c.newApis, 'Chưa xếp nhánh', 'API mới chờ xác nhận nhánh', '#/cho-xu-ly', 'Xem'),
-          todo(s.pushWaiting, 'Chờ đẩy', 'Tự đẩy đang hỏi bạn: Đẩy hay Bỏ qua', '#/cho-xu-ly', 'Xem'),
-          todo(s.server.missing, 'Thiếu trên server', 'API có ở đây mà round trên server chưa có', '#/server', 'Mở Server'),
-          todo(c.bugs, 'Lỗi mở', 'Lỗi đã ghi, chưa sửa hoặc chưa đóng', '#/loi', 'Mở Lỗi'))),
-        el('div', null, el('h2', { text: 'Trạng thái' }), el('div', { class: 'card kpi' },
-          el('dl', { class: 'kv' },
-            el('dt', { text: 'Ghi API' }), el('dd', null, badge({ label: s.capture ? 'Đang bật' : 'Đang tắt', tone: s.capture ? 'ok' : 'no' })),
-            el('dt', { text: 'Tài khoản' }), el('dd', { text: s.account }),
-            el('dt', { text: 'Server' }), el('dd', { text: s.server.ready ? s.server.line : 'Chưa cấu hình' }),
-            el('dt', { text: 'Tự đẩy' }), el('dd', { text: s.autoPush }),
-            el('dt', { text: 'Excel' }), el('dd', null, s.excel.loaded ? fmt(s.excel.covered) + ' / ' + fmt(s.excel.rows) + ' dòng đã gặp' : 'Chưa nạp file',
-              s.excel.loaded ? el('div', { class: 'bar' }, (() => { const b = el('span'); b.style.width = pct + '%'; return b; })()) : null)))))
-    ];
-  }
-
-  function pageApis(rows) {
-    const s = S.sum;
-    const q = S.q;
-    const all = rows || [];
-    const t = tabOf('api', 'all');
-    const tests = { all: () => true, new: (r) => r.isNew || r.dup, risk: (r) => r.risk, missing: (r) => r.server && r.server.label === 'Thiếu trên server' };
-    const count = (k) => all.filter(tests[k]).length;
-    const shown = all.filter(tests[t]).filter((r) => has(q, r.method, r.path, r.branch, r.host, '#' + r.id));
-    const roles = all.length ? all[0].cells.map((c) => c.role) : [];
-    const sel = S.arg ? Number(S.arg) : null;
-    const tr = shown.slice(0, 1500).map((r) => el('tr', { class: 'click' + (r.id === sel ? ' sel' : ''), tabindex: '0', 'data-k': 'api:' + r.id,
-      onclick: () => { location.hash = '#/api/' + r.id; },
-      onkeydown: (e) => { if (e.key === 'Enter') location.hash = '#/api/' + r.id; } },
-      el('td', { class: 'mono mut nowrap', text: r.stt || '' }),
-      el('td', { class: 'api' }, method(r.method), path(r.path), r.isNew ? el('span', { class: 'badge t-new', text: 'Mới' }) : null,
-        r.dup ? el('span', { class: 'badge t-new', text: 'Trùng' }) : null, r.bugs ? el('span', { class: 'badge t-ri gap', text: r.bugs + ' lỗi' }) : null),
-      el('td', { class: 'mut nowrap', text: r.branch }),
-      el('td', { class: 'mono', text: r.status == null ? '-' : r.status }),
-      r.cells.map((c) => el('td', { class: 'nowrap' }, badge(c))),
-      el('td', { class: 'mut nowrap', text: r.excel || 'Chưa có' }),
-      el('td', { class: 'nowrap' }, badge(r.server))));
-    const main = el('div', { class: 'page' },
-      el('div', { class: 'head' }, el('div', { class: 't' }, el('h1', { text: 'API' }),
-        el('div', { class: 'lead' }, 'Nhánh hiện tại: ', el('b', { text: s ? s.branch : '' }), '. Mọi API mới sẽ vào nhánh này.'))),
-      tabs('api', [['all', 'Tất cả', all.length], ['new', 'Mới', count('new')], ['risk', 'Nghi lỗi', count('risk')], ['missing', 'Thiếu trên server', count('missing')]]),
-      table([{ t: 'STT', c: 'nowrap' }, { t: 'API' }, { t: 'Nhánh' }, { t: 'Status' }, ...roles.map((r) => ({ t: r, c: 'nowrap' })), { t: 'Excel' }, { t: 'Server' }], tr, {
-        empty: all.length ? null : empty('Chưa có API nào', 'Bật Ghi API ở thanh trên rồi dùng web cần test qua Burp. API sẽ hiện ở đây.'),
-        foot: [el('span', { text: 'Đang xem ' + fmt(Math.min(shown.length, 1500)) + ' / ' + fmt(all.length) + ' API' }), el('span', { text: s ? s.autoPush : '' })]
-      }));
-    return sel ? [main, detail()] : [main];
-  }
-
-  function detail() {
-    const d = S.detail;
-    if (!d) return el('aside', { class: 'aside', 'aria-label': 'Chi tiết API' }, el('p', { class: 'mut', text: 'Đang tải chi tiết...' }));
-    if (d.gone) return el('aside', { class: 'aside', 'aria-label': 'Chi tiết API' }, empty('Không mở được API này', 'API có thể đã bị xóa trong Burp.'), el('a', { class: 'btn', href: '#/api' }, 'Đóng'));
-    return el('aside', { class: 'aside', 'aria-label': 'Chi tiết API' },
-      el('div', { class: 'btns' }, el('span', { class: 'm', text: d.method + '  #' + d.id }),
-        el('a', { class: 'btn sm', href: '#/api', 'data-k': 'close' }, 'Đóng')),
-      el('span', { class: 'p', text: d.path }),
-      el('dl', { class: 'kv' },
-        el('dt', { text: 'STT' }), el('dd', { class: 'mono', text: d.stt || 'Chưa có' }),
-        el('dt', { text: 'Nhánh' }), el('dd', { text: d.branch }),
-        el('dt', { text: 'Host' }), el('dd', { class: 'mono', text: d.host }),
-        el('dt', { text: 'Status' }), el('dd', { class: 'mono', text: d.status == null ? '-' : d.status }),
-        el('dt', { text: 'Excel' }), el('dd', { text: d.excel || 'Chưa có' }),
-        el('dt', { text: 'Server' }), el('dd', null, badge(d.server)),
-        el('dt', { text: 'Ghi lúc' }), el('dd', { text: d.created || '' })),
-      el('h2', { text: 'Test quyền' }),
-      d.tests.length ? el('div', { class: 'list' }, d.tests.map((t) => el('div', { class: 'li' },
-        el('span', { class: 'grow', text: t.role + (t.crawl ? ' (tài khoản crawl)' : '') }),
-        el('span', { class: 'mono mut', text: t.status == null ? '-' : t.status }), badge(t))))
-        : el('p', { class: 'mut', text: 'Chưa test quyền.' }),
-      d.bugList.length ? [el('h2', { text: 'Lỗi đã ghi' }), el('div', { class: 'list' }, d.bugList.map((b) => el('div', { class: 'li' },
-        el('div', { class: 'grow' }, el('div', { text: b.type + (b.role ? ' (' + b.role + ')' : '') }), el('div', { class: 'mut', text: b.note })),
-        badge({ label: b.status, tone: b.open ? 'ri' : 'no' }))))] : null,
-      el('p', { class: 'note', text: 'Test lại, Soạn request và Ghi lỗi làm trong Burp. Bản web beta chỉ xem chi tiết API.' }),
-      el('h2', { text: 'Request' }), el('pre', { class: 'code', text: d.request || '(không có)' }),
-      el('h2', { text: 'Response' }), el('pre', { class: 'code', text: d.response || '(không có)' }),
-      d.log.length ? [el('h2', { text: 'Nhật ký API' }), el('div', { class: 'list' }, d.log.slice(-30).reverse().map((l) =>
-        el('div', { class: 'li' }, el('span', { class: 'mono mut', text: l.time }), el('span', { class: 'grow', text: l.text }))))] : null);
-  }
-
-  function pageBranches(d) {
-    const q = S.q;
-    const list = (d ? d.list : []).filter((b) => has(q, b.name));
-    return [el('div', { class: 'page' },
-      el('div', { class: 'head' }, el('div', { class: 't' }, el('h1', { text: 'Nhánh' }),
-        el('div', { class: 'lead' }, 'Nhánh hiện tại: ', el('b', { text: d ? d.active : '' }), '. Đổi nhánh trong Burp.'))),
-      table(['Nhánh', { t: 'API', c: 'nowrap' }, { t: 'Lỗi mở', c: 'nowrap' }, { t: 'Chưa xếp', c: 'nowrap' }, { t: 'Tạo lúc', c: 'nowrap' }],
-        list.map((b) => el('tr', { class: 'click', tabindex: '0', 'data-k': 'br:' + b.id,
-          onclick: () => openBranch(b.name), onkeydown: (e) => { if (e.key === 'Enter') openBranch(b.name); } },
-          el('td', null, b.name, b.active ? el('span', { class: 'badge t-ok gap', text: 'Đang ghi' }) : null),
-          el('td', { class: 'num', text: fmt(b.apis) }), el('td', { class: 'num', text: b.bugs ? fmt(b.bugs) : '' }),
-          el('td', { class: 'num', text: b.waiting ? fmt(b.waiting) : '' }), el('td', { class: 'mut', text: b.created }))),
-        { empty: empty('Chưa có nhánh', 'Tạo nhánh trong Burp trước khi crawl.') }))];
-  }
-  function openBranch(name) {
-    S.q = name.toLowerCase();
-    $('#q').value = name;
-    location.hash = '#/api';
-  }
-
-  function pageMatrix(d) {
-    const q = S.q;
-    const t = tabOf('pq', 'find');
-    const finds = (d ? d.findings : []).filter((f) => has(q, f.method, f.path, f.branch, f.role));
-    const rows = (d ? d.rows : []).filter((r) => has(q, r.method, r.path, r.branch));
-    const roles = d ? d.roles : [];
-    let body;
-    if (t === 'find') {
-      body = table(['Mã', 'API', 'Nhánh', 'Vai trò', 'Kết luận', { t: 'Status', c: 'nowrap' }, { t: 'Giống', c: 'nowrap' }],
-        finds.map((f) => el('tr', { class: 'click', tabindex: '0', title: f.evidence, onclick: () => { location.hash = '#/api/' + f.id; } },
-          el('td', { class: 'mono mut nowrap', text: f.case }), el('td', { class: 'api' }, method(f.method), path(f.path)),
-          el('td', { class: 'mut', text: f.branch }), el('td', { text: f.role }), el('td', null, badge(f.verdict)),
-          el('td', { class: 'mono', text: f.status == null ? '-' : f.status }), el('td', { class: 'num', text: f.similar + '%' }))),
-        { empty: empty('Chưa có nghi lỗi', 'Khi Test quyền thấy vai trò gọi được API mà nó không được thấy, dòng đó hiện ở đây.') });
-    } else {
-      body = table([{ t: 'API' }, { t: 'Nhánh' }, ...roles.map((r) => ({ t: r, c: 'nowrap' }))],
-        rows.slice(0, 1500).map((r) => el('tr', { class: 'click', tabindex: '0', onclick: () => { location.hash = '#/api/' + r.id; } },
-          el('td', { class: 'api' }, method(r.method), path(r.path)), el('td', { class: 'mut nowrap', text: r.branch }),
-          r.cells.map((c) => el('td', { class: 'nowrap' }, badge(c))))),
-        { empty: empty('Chưa có API', 'Ghi API rồi Test quyền để thấy bảng này.') });
-    }
-    return [el('div', { class: 'page' },
-      el('div', { class: 'head' }, el('div', { class: 't' }, el('h1', { text: 'Phân quyền' }),
-        el('div', { class: 'lead', text: 'Mỗi vai trò gọi lại từng API. OK, Chặn là đúng mong đợi; Nghi lỗi, Lỗi quyền cần xem.' }))),
-      tabs('pq', [['find', 'Có vấn đề', finds.length], ['all', 'Ma trận', rows.length]]), body,
-      el('p', { class: 'note', text: 'Vai trò đã crawl: ' + ((d && d.crawled.length) ? d.crawled.join(', ') : 'chưa có') + '. Vai trò chưa crawl hiện "Chưa crawl" khi gọi được.' }))];
-  }
-
-  const SEV = { critical: 'ba', high: 'ri', medium: 'wa', low: 'no', info: 'na' };
-  function pageBugs(d) {
-    const q = S.q;
-    const t = tabOf('bug', 'open');
-    const all = d ? d.list : [];
-    const list = all.filter((b) => t === 'all' || b.open).filter((b) => has(q, b.type, b.path, b.role, b.note, b.branch));
-    return [el('div', { class: 'page' },
-      el('div', { class: 'head' }, el('div', { class: 't' }, el('h1', { text: 'Lỗi' }),
-        el('div', { class: 'lead', text: 'Lỗi đã ghi trên API. Ghi lỗi mới và đổi trạng thái trong Burp.' }))),
-      tabs('bug', [['open', 'Đang mở', all.filter((b) => b.open).length], ['all', 'Tất cả', all.length]]),
-      table([{ t: 'Mức', c: 'nowrap' }, 'Loại', 'API', 'Vai trò', 'Trạng thái', 'Ghi chú', 'Người ghi'],
-        list.map((b) => el('tr', { class: 'click', tabindex: '0', onclick: () => { location.hash = '#/api/' + b.id; } },
-          el('td', null, badge({ label: b.severity, tone: SEV[b.sevKey] || 'no' })),
-          el('td', null, b.type, el('div', { class: 'mut', text: b.code })),
-          el('td', { class: 'api' }, method(b.method), path(b.path)), el('td', { text: b.role }),
-          el('td', null, badge({ label: b.status, tone: b.open ? 'ri' : 'no' })), el('td', { text: b.note }),
-          el('td', { class: 'mut nowrap', text: b.by }))),
-        { empty: empty(t === 'open' ? 'Không có lỗi đang mở' : 'Chưa ghi lỗi nào', 'Ghi lỗi từ chi tiết API trong Burp.') }))];
-  }
-
-  function pageRoles(d) {
-    const q = S.q;
-    const list = (d ? d.list : []).filter((r) => has(q, r.name, r.tier));
-    return [el('div', { class: 'page' },
-      el('div', { class: 'head' }, el('div', { class: 't' }, el('h1', { text: 'Vai trò' }),
-        el('div', { class: 'lead', text: 'Tài khoản dùng để Test quyền. Token và cookie không hiện ở bản web, sửa trong Burp.' }))),
-      table(['Vai trò', 'Nhóm', 'Header dùng', 'Trạng thái'], list.map((r) => el('tr', null,
-        el('td', null, r.name, d && d.account === r.name ? el('span', { class: 'badge t-ok gap', text: 'Tài khoản' }) : null),
-        el('td', { class: 'mut', text: r.tier }),
-        el('td', { class: 'mono mut', text: r.noAuth ? 'Bỏ đăng nhập' : (r.headers.map((h) => h.name).filter(Boolean).join(', ') || '-') }),
-        el('td', null, badge({ label: r.enabled ? 'Bật' : 'Tắt', tone: r.enabled ? 'ok' : 'no' })))),
-        { empty: empty('Chưa có vai trò', 'Thêm vai trò trong Burp: Kiểm tra > Vai trò.') }))];
-  }
-
-  async function heldDo(id, what, label) {
-    const key = 'held:' + id;
-    if (S.busy.has(key)) return;
-    S.busy.add(key); render();
+  /** Does it, says how it went, reads again. Null when it went wrong. */
+  async function act(what, body) {
+    const key = what + JSON.stringify(body);
+    if (S.busy.has(key)) return null;
+    S.busy.add(key);
+    let r = null;
     try {
-      const r = await post('held', { id, do: what });
-      toast(r.note || label, !r.ok);
+      r = await post(what, body);
+      if (r.note) toast(r.note, !r.ok, r.undo ? () => act('undo', { no: r.undo }) : null);
     } catch (e) { toast(e.message, true); }
     S.busy.delete(key);
     await refresh(true);
-  }
-  async function pushDo(ids, yes) {
-    if (!ids.length) return;
-    try {
-      const r = await post('push', { ids, yes, remember: S.remember });
-      toast(r.note, !r.ok);
-    } catch (e) { toast(e.message, true); }
-    await refresh(true);
-  }
-  function pageInbox(d) {
-    const held = d ? d.held : [];
-    const push = d ? d.push : [];
-    const waiting = d ? d.waiting : [];
-    const c = d ? d.counts : { missing: 0, unnamed: 0, bugs: 0 };
-    const heldCards = held.map((h) => {
-      const busy = S.busy.has('held:' + h.id);
-      const b = (what, label, cls) => el('button', { class: 'btn' + (cls ? ' ' + cls : ''), disabled: busy, 'data-k': 'h' + h.id + what,
-        onclick: () => heldDo(h.id, what, label) }, label);
-      return el('div', { class: 'card held' },
-        el('div', { class: 'row1' }, el('span', { class: 'mono mut', text: '#' + h.id }), method(h.method), path(h.path)),
-        el('div', { class: 'why', text: [h.host, h.branch ? 'nhánh ' + h.branch : '', h.time ? 'lúc ' + h.time : ''].filter(Boolean).join(', ') }),
-        h.reason ? el('div', { class: 'why', text: 'Lý do chặn: ' + h.reason }) : null,
-        h.timedOut ? el('div', { class: 'why' }, badge({ label: 'Đã hết giờ chờ', tone: 'wa' }), ' Trình duyệt đã bỏ kết nối; Cho qua sẽ gửi muộn.') : null,
-        el('div', { class: 'btns' }, b('pass', 'Cho qua', 'pri'), b('pass-quiet', 'Cho qua, không lưu'), b('later', 'Để sau'), b('cancel', 'Hủy request', 'danger')),
-        el('details', null, el('summary', { text: 'Xem request (đã che token)' }), el('pre', { class: 'code', text: h.request })));
-    });
-    return [el('div', { class: 'page' },
-      el('div', { class: 'head' }, el('div', { class: 't' }, el('h1', { text: 'Chờ xử lý' }),
-        el('div', { class: 'lead', text: 'Mọi việc đang chờ bạn. Request đang chặn được giữ tối đa ' + (d ? d.heldWait : 10) + ' phút.' }))),
-      el('h2', { text: 'Đang chặn (' + held.length + ')' }),
-      held.length ? heldCards : el('div', { class: 'card' }, empty('Không có request nào đang chặn', 'Khi Chặn: Hỏi trước giữ một request, nó hiện ở đây để bạn Cho qua, Để sau hoặc Hủy.')),
-      el('p', { class: 'note', text: 'Cho qua: gửi tới site qua Burp. Cho qua, không lưu: gửi riêng, Logger++ không thấy. Để sau: giữ trên cây, trả 200 giả cho trình duyệt. Hủy request: không gửi.' }),
-      el('h2', { text: 'Chờ đẩy (' + push.length + ')' }),
-      push.length ? [el('div', { class: 'btns' },
-        el('button', { class: 'btn pri', onclick: () => pushDo(push.map((p) => p.id), true) }, 'Đẩy tất cả'),
-        el('button', { class: 'btn', onclick: () => pushDo(push.map((p) => p.id), false) }, 'Bỏ qua tất cả'),
-        el('label', { class: 'check' }, (() => { const i = el('input', { type: 'checkbox', 'data-k': 'remember' }); i.checked = S.remember;
-          i.addEventListener('change', () => { S.remember = i.checked; }); return i; })(), 'Nhớ cho API này (Đẩy luôn / Không đẩy API này)')),
-      table(['API', { t: 'Status', c: 'nowrap' }, 'Lý do hỏi', { t: 'Lúc', c: 'nowrap' }, ''], push.map((p) => el('tr', null,
-        el('td', { class: 'api' }, method(p.method), path(p.path)), el('td', { class: 'mono', text: p.status }),
-        el('td', { class: 'mut', text: p.reason }), el('td', { class: 'mut nowrap', text: time(p.at) }),
-        el('td', { class: 'nowrap' }, el('div', { class: 'btns' },
-          el('button', { class: 'btn sm pri', onclick: () => pushDo([p.id], true) }, 'Đẩy'),
-          el('button', { class: 'btn sm', onclick: () => pushDo([p.id], false) }, 'Bỏ qua'))))))]
-        : el('div', { class: 'card' }, empty('Không có gì chờ đẩy', 'Tự đẩy hỏi bạn khi API trùng hoặc không có trong Excel.')),
-      el('h2', { text: 'Chưa xếp nhánh (' + waiting.length + ')' }),
-      table(['API', 'Nhánh đề xuất', { t: 'Status', c: 'nowrap' }, ''], waiting.map((w) => el('tr', { class: 'click', tabindex: '0', onclick: () => { location.hash = '#/api/' + w.id; } },
-        el('td', { class: 'api' }, method(w.method), path(w.path)), el('td', { class: 'mut', text: w.branch }),
-        el('td', { class: 'mono', text: w.status == null ? '-' : w.status }),
-        el('td', null, badge({ label: w.dup ? 'Trùng' : 'Mới', tone: 'wa' })))),
-        { empty: empty('Không có API chờ xếp nhánh', ''), foot: el('span', { text: 'Vào nhánh hiện tại, Đổi nhánh và Bỏ làm trong Burp: Việc > Chờ xử lý.' }) }),
-      el('h2', { text: 'Việc khác' }),
-      el('div', { class: 'card' },
-        todo(c.missing, 'Thiếu trên server', 'API có ở đây mà round trên server chưa có', '#/server', 'Mở Server'),
-        todo(c.unnamed, 'Chưa đặt tên', 'Dòng trên server có tên trống', '#/server', 'Mở Server'),
-        todo(c.bugs, 'Lỗi mở', 'Lỗi đã ghi, chưa đóng', '#/loi', 'Mở Lỗi')))];
+    return r && r.ok ? r : null;
   }
 
-  function pageExcel(d) {
-    if (d && !d.loaded) {
-      return [el('div', { class: 'page' }, el('h1', { text: 'Excel' }), el('div', { class: 'card tablewrap' },
-        empty('Chưa nạp file Excel', 'Nạp danh sách API của khách trong Burp: Dự án > Danh sách API. Sau đó trang này cho thấy dòng nào đã gặp.')))];
+  // ------------------------------------------------------------------------------------------ pages
+  const AREAS = ['', 'Thu thập', 'Phân quyền', 'Hộp việc', 'Dự án', 'Cài đặt'], pages = new Map();
+  /** def: {area, name, icon, at, count, hot, reads: (args) => [[key, what, query]], draw: (data by key, args) => nodes, tip, href}. */
+  function page(id, def) { pages.set(id, def); }
+  const known = (id) => pages.has(id) && !pages.get(id).href;
+
+  function drawMenu() {
+    const s = S.sum, slim = document.documentElement.classList.contains('slim');
+    $('#nav').replaceChildren(...AREAS.map((area) => [area, [...pages].filter(([, d]) => d.area === area).sort((a, b) => a[1].at - b[1].at)]).filter(([, l]) => l.length).map(([area, l]) => el('div', null,
+      area ? el('div', { class: 'nav-group', text: area }) : null,
+      l.map(([id, d]) => {
+        const c = s && d.count ? d.count(s) : null;
+        return el('a', { class: 'nav-item', href: d.href || '#/' + id, 'data-k': 'nav:' + id, 'aria-current': S.route === id ? 'page' : null, title: slim ? d.name + (c ? ' (' + fmt(c) + ')' : '') : null, 'aria-label': c ? d.name + ', ' + fmt(c) : null, onclick: () => closeMenu() },
+          icon(I[d.icon]), el('span', { class: 'grow', text: d.name }), c && (d.hot || !slim) ? el('span', { class: 'count' + (d.hot ? ' hot' : ''), text: slim && c > 99 ? '99+' : fmt(c) }) : null);
+      }))));
+  }
+
+  function drawFrame() {
+    const s = S.sum, d = pages.get(S.route), banner = $('#banner'), off = S.lost || S.expired;
+    document.title = (d ? d.name : 'Tổng quan') + ' - WCrawl';
+    banner.hidden = !off;
+    banner.textContent = S.expired ? 'Trang này không còn nối với Burp: extension đã được nạp lại. Trong Burp, bấm Mở bản web để mở trang mới.' : S.lost ? 'Mất kết nối với Burp, đang thử lại. Số liệu dưới đây có thể cũ.' : '';
+    $('#linkDot').className = 'dot ' + (off ? 'off' : 'on');
+    $('#linkText').textContent = off ? 'Mất kết nối Burp' : 'Đã nối với Burp';
+    if (!s) return;
+    $('#brandSub').textContent = 'Bản ' + s.version;
+    $('#crumb').title = s.branch; $('#crumb').replaceChildren('Nhánh đang crawl ', el('b', { text: s.branch }));
+    const cap = $('#capBtn');
+    cap.setAttribute('aria-checked', String(!!s.capture));
+    cap.title = s.capture ? 'API mới vào nhánh ' + s.branch + '. Bấm để tắt.' : 'API mới không được giữ lại. Bấm để bật.';
+    $('#capText').textContent = s.capture ? 'Đang bắt' : 'Đã tắt bắt';
+    $('#heldText').textContent = s.held ? fmt(s.held) + ' request chờ bạn' : s.gate.on ? s.gate.says : 'Đang tắt';
+    $('#heldPill').className = 'pill' + (s.held ? ' alert' : '');
+    $('#heldPill').title = s.gate.tip;
+    $('#accText').textContent = s.account; $('#accText').title = s.account;
+    const f = document.activeElement && document.activeElement.getAttribute('data-k');
+    drawMenu();
+    if (f && f.startsWith('nav:')) { const again = $('#nav').querySelector('[data-k="' + CSS.escape(f) + '"]'); if (again) again.focus(); }
+  }
+
+  /** Somebody is marking text or typing here: a new drawing would take it away. */
+  const inUse = () => {
+    const main = $('#main'), a = document.activeElement, x = getSelection();
+    return x && !x.isCollapsed && main.contains(x.anchorNode) || a && main.contains(a) && a.matches('select,textarea,input:not([type=checkbox])');
+  };
+  /** @param poll nobody pressed anything: may wait */
+  function render(poll) {
+    drawFrame();
+    if (poll === true && inUse()) { S.late = true; return; }
+    S.late = false;
+    const main = $('#main'), a = document.activeElement, mine = a && main.contains(a), f = mine ? a.getAttribute('data-k') : null;
+    const caret = f && 'selectionStart' in a && a.type !== 'checkbox' ? [a.selectionStart, a.selectionEnd] : null;
+    const at = new Map([...main.querySelectorAll(S.top ? '.aside [data-s]' : '[data-s]')].map((e) => [e.dataset.s, [e.scrollTop, e.scrollLeft]])), open = new Set([...main.querySelectorAll('details[open]')].map((e) => e.dataset.k));
+    const d = pages.get(S.route), data = {};
+    let whole = true;
+    for (const [key, what, q] of d.reads ? d.reads(S.args) : []) {
+      data[key] = S.data.get(what + (q ? '?' + new URLSearchParams(q) : ''));
+      whole = whole && (data[key] !== undefined || key === 'one');
     }
-    const q = S.q;
-    const rows = d ? d.rows : [];
-    const t = tabOf('xl', 'miss');
-    const list = rows.filter((r) => t === 'all' || (t === 'miss' ? !r.found : r.found)).filter((r) => has(q, r.stt, r.method, r.path, r.position, r.branches));
-    const pct = share(d.covered, rows.length);
-    return [el('div', { class: 'page' },
-      el('div', { class: 'head' }, el('div', { class: 't' }, el('h1', { text: 'Excel' }),
-        el('div', { class: 'lead' }, 'File ', el('b', { text: d ? d.source : '' }), d && d.sheet ? ', sheet ' + d.sheet : ''))),
-      el('div', { class: 'kpis' },
-        kpi(fmt(rows.length), 'Dòng trong file', null),
-        kpi(fmt(d ? d.covered : 0), 'Đã gặp', pct + '%'),
-        kpi(fmt(rows.length - (d ? d.covered : 0)), 'Chưa gặp', 'Cần crawl thêm'),
-        kpi(fmt(d ? d.notInExcel : 0), 'API ngoài Excel', 'Đã ghi mà file không có')),
-      tabs('xl', [['miss', 'Chưa gặp', rows.length - (d ? d.covered : 0)], ['hit', 'Đã gặp', d ? d.covered : 0], ['all', 'Tất cả', rows.length]]),
-      table([{ t: 'STT', c: 'nowrap' }, { t: 'Method', c: 'nowrap' }, 'Path', 'Vị trí', 'Trạng thái', 'API', 'Nhánh'],
-        list.map((r) => el('tr', null, el('td', { class: 'num', text: r.stt }), el('td', null, method(r.method)),
-          el('td', { class: 'wrap' }, path(r.path)), el('td', { class: 'mut', text: r.position }),
-          el('td', null, badge({ label: r.found ? 'Đã gặp' : 'Chưa gặp', tone: r.found ? 'ok' : 'wa' })),
-          el('td', { class: 'nowrap' }, r.apis.map((id, i) => [i ? ', ' : '', el('a', { href: '#/api/' + id, text: '#' + id })])),
-          el('td', { class: 'mut', text: r.branches }))),
-        { empty: empty(t === 'miss' ? 'Đã gặp đủ mọi dòng' : 'Không có dòng nào', '') }))];
-  }
-
-  function pageServer(d) {
-    const q = S.q;
-    const t = tabOf('sv', 'todo');
-    const c = d ? d.counts : { synced: 0, mismatch: 0, missing: 0, serverOnly: 0 };
-    const items = (d ? d.items : []).filter((i) => has(q, i.method, i.path, i.name, i.status, i.user, i.owner));
-    const todoRows = (d ? d.todo : []).filter((r) => has(q, r.method, r.path, r.branch));
-    let body;
-    if (t === 'todo') {
-      body = table(['API', 'Nhánh', 'Server', 'Ghi chú'], todoRows.map((r) => el('tr', { class: 'click', tabindex: '0', onclick: () => { location.hash = '#/api/' + r.id; } },
-        el('td', { class: 'api' }, method(r.method), path(r.path)), el('td', { class: 'mut', text: r.branch }),
-        el('td', null, badge(r.server)), el('td', { class: 'mut', text: r.note }))),
-        { empty: empty('Không có gì cần xử lý', d && d.ready ? 'Mọi API đã có trên server.' : 'Đọc round từ server trong Burp để đối chiếu.') });
-    } else {
-      body = table(['API', 'Tên', 'Trạng thái', { t: 'Code', c: 'nowrap' }, 'Người', { t: 'Ở đây', c: 'nowrap' }],
-        items.map((i) => el('tr', null, el('td', { class: 'api' }, method(i.method), path(i.path)),
-          el('td', null, i.name ? i.name : badge({ label: 'Chưa đặt tên', tone: 'wa' })),
-          el('td', null, i.vuln ? badge({ label: 'Có lỗi', tone: 'ri' }) : null, ' ', i.status),
-          el('td', { class: 'mono', text: i.code || '' }), el('td', { class: 'mut', text: i.owner || i.user }),
-          el('td', null, i.api ? el('a', { href: '#/api/' + i.api, text: '#' + i.api }) : el('span', { class: 'mut', text: 'Chỉ trên server' })))),
-        { empty: empty('Chưa có dòng nào trên server', 'Đọc round từ server trong Burp: Dự án > Server.') });
+    let out;
+    if (S.wrong) out = el('div', { class: 'page' }, empty('Chưa đọc được trang này', S.wrong, button('Thử lại', () => refresh(true), 'pri')));
+    else if (!whole || !S.sum) out = loading();
+    else out = d.draw(data, S.args);
+    out = [out].flat().filter(Boolean);
+    main.classList.toggle('has-aside', out.some((e) => e.classList.contains('aside')));
+    main.replaceChildren(...out);
+    for (const e of main.querySelectorAll('details')) if (open.has(e.dataset.k)) e.open = true;
+    for (const e of main.querySelectorAll('[data-s]')) {
+      const p = at.get(e.dataset.s);
+      if (p) { e.scrollTop = p[0]; e.scrollLeft = p[1]; }
+      if (e.fill) e.fill();
     }
-    return [el('div', { class: 'page' },
-      el('div', { class: 'head' }, el('div', { class: 't' }, el('h1', { text: 'Server' }),
-        el('div', { class: 'lead' }, d && d.ready ? ['Round ', el('b', { text: d.round }), ', ', d.address, '. ', d.status] : 'Chưa cấu hình server theo dõi. Cài trong Burp: Dự án > Server.'))),
-      el('div', { class: 'kpis' },
-        kpi(fmt(c.synced), 'Đã có', null), kpi(fmt(c.mismatch), 'Khác', 'Có trên server nhưng khác thông tin'),
-        kpi(fmt(c.missing), 'Thiếu trên server', 'Chưa được tính', null, c.missing > 0), kpi(fmt(c.serverOnly), 'Chỉ trên server', 'Ở đây không có')),
-      tabs('sv', [['todo', 'Cần xử lý', todoRows.length], ['items', 'Trên server', items.length]]), body,
-      el('p', { class: 'note', text: (d ? d.autoPush : '') + '. Sửa tên, ghi chú, người phụ trách làm trong Burp (có hỏi trước khi ghi).' }))];
-  }
-
-  function pageLog(d) {
-    const q = S.q;
-    const list = (d || []).filter((l) => has(q, l.text));
-    return [el('div', { class: 'page' }, el('h1', { text: 'Nhật ký' }), el('div', { class: 'lead', text: '500 dòng mới nhất, token đã che.' }),
-      table([{ t: 'Lúc', c: 'nowrap' }, 'Nội dung', { t: 'API', c: 'nowrap' }], list.map((l) => el('tr', null,
-        el('td', { class: 'mono mut nowrap', text: l.time }), el('td', { class: 'wrap', text: l.text }),
-        el('td', null, l.api ? el('a', { href: '#/api/' + l.api, text: '#' + l.api }) : null))),
-        { empty: empty('Nhật ký trống', '') }))];
-  }
-
-  function pageSettings(d) {
-    const v = (x) => (typeof x === 'boolean' ? badge({ label: x ? 'Bật' : 'Tắt', tone: x ? 'ok' : 'no' }) : el('span', { text: x === '' ? '-' : x }));
-    return [el('div', { class: 'page' }, el('h1', { text: 'Cài đặt' }), el('div', { class: 'lead', text: d ? d.note : '' }),
-      el('div', { class: 'grid2' }, (d ? d.groups : []).map((g) => el('div', null, el('h2', { text: g.title }),
-        el('div', { class: 'card kpi' }, el('dl', { class: 'kv' }, g.items.map((i) => [el('dt', { text: i.label }), el('dd', null, v(i.value))])))))))];
-  }
-
-  const RENDER = { 'tong-quan': pageHome, api: pageApis, nhanh: pageBranches, 'phan-quyen': pageMatrix, loi: pageBugs, 'vai-tro': pageRoles,
-    'cho-xu-ly': pageInbox, excel: pageExcel, server: pageServer, 'nhat-ky': pageLog, 'cai-dat': pageSettings };
-
-  function render() {
-    const main = $('#main');
-    const focusKey = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-k');
-    const fn = RENDER[S.route] || pageHome;
-    const out = fn(S.data[S.route]);
-    // pageHome returns loose nodes (wrapped in one page); the others return their page (+ detail aside)
-    if (fn === pageHome) main.replaceChildren(el('div', { class: 'page' }, out));
-    else main.replaceChildren(...out);
-    if (focusKey) {
-      const again = main.querySelector('[data-k="' + CSS.escape(focusKey) + '"]');
-      if (again) again.focus({ preventScroll: true });
+    if (f) {
+      const again = main.querySelector('[data-k="' + CSS.escape(f) + '"]');
+      if (again) { again.focus({ preventScroll: true }); if (caret && again.setSelectionRange) again.setSelectionRange(...caret); }
     }
-    drawChrome();
+    S.top = false;
+    ticks();
   }
 
-  // ------------------------------------------------------------------------------------------ data loop
-  let timer = null;
-  let loading = false;
-  let again = false;
+  // ------------------------------------------------------------------------------------------ reading again and again
+  let timer = null, reading = false, again = false;
   async function refresh(force) {
-    if (loading) { if (force) again = true; return; }
-    loading = true;
-    let changed = false;
+    if (reading) { if (force) again = true; return; }
+    reading = true;
+    let changed = force === true && S.late, wrong = null;
     try {
-      const sumText = await get('summary');
-      if (sumText !== S.raw.summary) { S.raw.summary = sumText; S.sum = JSON.parse(sumText); changed = true; }
-      // remember which page this load is for: the user may switch page while it is in flight
-      const page = S.route;
-      const arg = S.arg;
-      const what = DATA[page];
-      if (what) {
-        const t = await get(what);
-        if (t !== S.raw[page]) { S.raw[page] = t; S.data[page] = JSON.parse(t); changed = true; }
-      }
-      if (page === 'api' && arg) {
-        let t;
-        try { t = await get('api', { id: arg }); } catch (e) {
-          if (S.expired) throw e;
-          t = JSON.stringify({ gone: true, error: e.message });
+      const s = await get('summary');
+      if (s !== S.sum) { S.sum = s; changed = true; }
+      // the user may go to another page while this one is being read
+      const d = pages.get(S.route);
+      for (const [, what, q] of d.reads ? d.reads(S.args) : []) {
+        const key = what + (q ? '?' + new URLSearchParams(q) : '');
+        let v;
+        try { v = await get(what, q); } catch (e) {
+          if (e.status !== 404) throw e;
+          v = null;                                        // it is not there any more
         }
-        if (arg === S.arg && t !== S.detailRaw) { S.detailRaw = t; S.detail = JSON.parse(t); changed = true; }
+        if (!S.data.has(key) || v !== S.data.get(key)) { S.data.delete(key); S.data.set(key, v); changed = true; if (S.data.size > 40) S.data.delete(S.data.keys().next().value); }
       }
       if (S.lost) { S.lost = false; changed = true; }
     } catch (e) {
-      if (!S.expired && !S.lost) { S.lost = true; changed = true; }
-      if (S.expired) changed = true;
+      if (e.status) wrong = e.message;
+      else if (S.expired || !S.lost) { S.lost = !S.expired; changed = true; }
     }
-    loading = false;
-    if (changed) render(); else drawChrome();
-    if (again) { again = false; refresh(false); }
+    if (wrong !== S.wrong) { S.wrong = wrong; changed = true; }
+    reading = false;
+    if (changed) render(true); else drawFrame();
+    if (again) { again = false; await refresh(false); }
   }
   function loop() {
     clearTimeout(timer);
-    timer = setTimeout(async () => {
-      if (!document.hidden && !S.expired) await refresh(false);
-      loop();
-    }, POLL_MS);
+    timer = setTimeout(async () => { if (!document.hidden && !S.expired) await refresh(false); loop(); }, POLL_MS);
   }
 
   function route() {
-    const h = location.hash.replace(/^#\/?/, '');
-    const [id, arg] = h.split('/');
-    const r = RENDER[id] ? id : 'tong-quan';
-    const pageChanged = r !== S.route;
+    const [id, ...args] = location.hash.replace(/^#\/?/, '').split('/').map((x) => { try { return decodeURIComponent(x); } catch (e) { return x; } });
+    const r = known(id) ? id : 'tong-quan';
+    if (r !== S.route) { S.top = true; S.wrong = null; if (!S.keep) search('', true); }
+    S.keep = false;
     S.route = r;
-    if (arg !== S.arg) { S.arg = arg && /^\d+$/.test(arg) ? arg : null; S.detail = null; S.detailRaw = ''; }
-    if (pageChanged) { window.scrollTo(0, 0); }
+    S.args = args;
     render();
     refresh(true);
   }
+  const go = (...parts) => { location.hash = '#/' + parts.map((x) => encodeURIComponent(x)).join('/'); };
+  /** @param quiet the page is drawn by the caller */
+  function search(text, quiet) {
+    $('#q').value = text;
+    S.q = text.trim().toLowerCase();
+    S.top = true;
+    if (!quiet) render();
+  }
 
-  // ------------------------------------------------------------------------------------------ chrome events
-  function applyTheme(dark) {
-    document.documentElement.classList.toggle('dark', dark);
+  /** What counts down is written anew every second, nothing else is drawn. */
+  function ticks() {
+    for (const e of document.querySelectorAll('[data-until]')) {
+      const s = Math.max(0, Math.round((Number(e.dataset.until) - Date.now()) / 1000));
+      e.textContent = s ? 'còn ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : 'hết giờ chờ';
+    }
   }
-  function savedTheme() {
-    try { return localStorage.getItem('wcrawl-theme'); } catch (e) { return null; }
-  }
+
+  // ------------------------------------------------------------------------------------------ frame
+  const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private window */ } };
+  const kept = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const root = document.documentElement;
   function closeMenu() {
     $('#side').classList.remove('open');
     $('#menuBtn').setAttribute('aria-expanded', 'false');
   }
+  function slim() {
+    const on = kept('wcrawl-slim') === '1' && window.innerWidth > NARROW, b = $('#slimBtn');
+    root.classList.toggle('slim', on);
+    b.title = on ? 'Mở rộng menu: hiện lại tên' : 'Thu gọn menu: chỉ còn icon, thêm chỗ cho bảng';
+    b.setAttribute('aria-label', on ? 'Mở rộng menu' : 'Thu gọn menu');
+  }
 
   function init() {
-    const st = savedTheme();
-    applyTheme(st ? st === 'dark' : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    $('#themeBtn').addEventListener('click', () => {
-      const dark = !document.documentElement.classList.contains('dark');
-      applyTheme(dark);
-      try { localStorage.setItem('wcrawl-theme', dark ? 'dark' : 'light'); } catch (e) { /* private window */ }
-    });
-    $('#menuBtn').addEventListener('click', () => {
-      const open = !$('#side').classList.contains('open');
-      $('#side').classList.toggle('open', open);
-      $('#menuBtn').setAttribute('aria-expanded', String(open));
-    });
-    $('#capBtn').addEventListener('click', async () => {
-      if (!S.sum) return;
-      const on = !S.sum.capture;
-      try {
-        const r = await post('capture', { on });
-        toast(r.note, !r.ok);
-      } catch (e) { toast(e.message, true); }
-      refresh(true);
-    });
+    const st = kept('wcrawl-theme');
+    root.classList.toggle('dark', st ? st === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
+    slim();
+    $('#themeBtn').addEventListener('click', () => keep('wcrawl-theme', root.classList.toggle('dark') ? 'dark' : 'light'));
+    $('#slimBtn').addEventListener('click', () => { keep('wcrawl-slim', root.classList.contains('slim') ? '0' : '1'); slim(); render(); });
+    $('#menuBtn').addEventListener('click', () => $('#menuBtn').setAttribute('aria-expanded', String($('#side').classList.toggle('open'))));
+    $('#capBtn').addEventListener('click', () => { if (S.sum) act('capture', { on: !S.sum.capture }); });
     const q = $('#q');
-    q.addEventListener('input', () => { S.q = q.value.trim().toLowerCase(); render(); });
+    q.addEventListener('input', () => { S.q = q.value.trim().toLowerCase(); fresh(); });
+    document.addEventListener('click', (e) => { if ($('#side').classList.contains('open') && !e.target.closest('#side,#menuBtn')) closeMenu(); });
     document.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); q.focus(); q.select(); }
-      else if (e.key === 'Escape') {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K' || e.key === 'f' || e.key === 'F') && !$('#dlg').open) { e.preventDefault(); q.focus(); q.select(); }
+      else if (e.key === 'Escape' && !$('#dlg').open) {
+        const d = pages.get(S.route);
         if ($('#side').classList.contains('open')) closeMenu();
-        else if (document.activeElement === q && q.value) { q.value = ''; S.q = ''; render(); }
+        else if (document.activeElement === q && q.value) search('');
+        else if (d && d.escape) d.escape(S.args);
       }
     });
+    document.addEventListener('selectionchange', () => { if (S.late && !inUse()) render(); });
+    document.addEventListener('focusout', () => setTimeout(() => { if (S.late && !inUse()) render(); }));
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
     window.addEventListener('hashchange', route);
+    let w = 0;
+    new ResizeObserver(() => requestAnimationFrame(() => { const n = $('#main').clientWidth; if (n !== w) { w = n; slim(); if (S.sum) render(); } })).observe($('#main'));
+    setInterval(ticks, 1000);
     route();
     loop();
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  document.addEventListener('DOMContentLoaded', init);              // the pages are there by then
+
+  return { S, I, $, el, icon, fmt, share, has, badge, dot, method, path, button, empty, chip, chips, seg, check, heading, tabOf, titleBar, inBurp, room, table, toast, dialog, field, get, post, act, page, known, render, fresh, refresh, search, go, kept, keep };
 })();

@@ -31,7 +31,7 @@ public final class WebServer {
 
     static final Map<String, String> FILES = Map.ofEntries(
             Map.entry("/", "/web/index.html"), Map.entry("/index.html", "/web/index.html"),
-            Map.entry("/app.css", "/web/app.css"), Map.entry("/app.js", "/web/app.js"),
+            Map.entry("/app.css", "/web/app.css"), Map.entry("/app.js", "/web/app.js"), Map.entry("/pages.js", "/web/pages.js"),
             Map.entry("/bang", "/web/sheet.html"), Map.entry("/sheet.css", "/web/sheet.css"), Map.entry("/sheet.js", "/web/sheet.js"),
             Map.entry("/picture.js", "/web/picture.js"),
             Map.entry("/favicon.svg", "/web/favicon.svg"),
@@ -198,7 +198,7 @@ public final class WebServer {
                 } else if (v instanceof WebModel.WebFile f) {
                     file(ex, f);
                 } else {
-                    json(ex, 200, v);
+                    unlessSame(ex, v);
                 }
                 return;
             }
@@ -287,6 +287,20 @@ public final class WebServer {
 
     private static void json(HttpExchange ex, int code, Object v) throws IOException {
         send(ex, code, "application/json; charset=utf-8", Json.write(v).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** V_16.21: the page asks every two seconds and says what it has: an answer that is still the same is not sent again. */
+    private static void unlessSame(HttpExchange ex, Object v) throws IOException {
+        byte[] b = Json.write(v).getBytes(StandardCharsets.UTF_8);
+        java.util.zip.CRC32C sum = new java.util.zip.CRC32C();
+        sum.update(b, 0, b.length);
+        String tag = "\"" + Long.toHexString(sum.getValue()) + "-" + Integer.toHexString(java.util.Arrays.hashCode(b)) + "-" + b.length + "\"";
+        ex.getResponseHeaders().set("ETag", tag);
+        if (tag.equals(ex.getRequestHeaders().getFirst("If-None-Match"))) {
+            ex.sendResponseHeaders(304, -1);
+        } else {
+            send(ex, 200, "application/json; charset=utf-8", b);
+        }
     }
 
     private static void text(HttpExchange ex, int code, String s) throws IOException {

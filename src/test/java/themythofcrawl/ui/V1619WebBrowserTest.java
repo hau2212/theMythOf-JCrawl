@@ -20,7 +20,7 @@ class V1619WebBrowserTest {
     @TempDir
     Path dir;
 
-    private static boolean browser() throws Exception {
+    static boolean browser() throws Exception {
         try {
             Process p = WebSheetRun.node("-e", "require('playwright').chromium.launch().then((b) => b.close()).then(() => process.exit(0), () => process.exit(3))").start();
             try {

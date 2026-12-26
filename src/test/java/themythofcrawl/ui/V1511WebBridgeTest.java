@@ -15,7 +15,7 @@ class V1511WebBridgeTest {
     void requestTextHidesTokensAndCookies() {
         String raw = "GET /api/v1/me?access_token=SYNTH123 HTTP/1.1\r\nHost: api.example.test\r\n"
                 + "Authorization: Bearer synthetic.jwt.value\r\nCookie: sid=SYNTHCOOKIE; other=1\r\n\r\n";
-        String out = WebBridge.text(raw.getBytes(StandardCharsets.ISO_8859_1));
+        String out = WebReads.text(raw.getBytes(StandardCharsets.ISO_8859_1));
         assertFalse(out.contains("synthetic.jwt.value"), out);
         assertFalse(out.contains("SYNTHCOOKIE"), out);
         assertFalse(out.contains("SYNTH123"), out);
@@ -25,10 +25,10 @@ class V1511WebBridgeTest {
     @Test
     void longBodiesAreCut() {
         byte[] big = ("POST /x HTTP/1.1\r\n\r\n" + "a".repeat(50_000)).getBytes(StandardCharsets.UTF_8);
-        String out = WebBridge.text(big);
+        String out = WebReads.text(big);
         assertTrue(out.length() < 13_000);
         assertTrue(out.contains("cắt bớt"));
-        assertEquals("", WebBridge.text(null));
+        assertEquals("", WebReads.text(null));
     }
 
     @Test

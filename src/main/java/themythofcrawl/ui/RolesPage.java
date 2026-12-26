@@ -276,7 +276,8 @@ final class RolesPage {
         return x == null ? t -> t.neutral : x.result.alive() ? t -> t.success : gone(x.result) ? t -> t.danger : t -> t.warning;
     }
 
-    private Cell session(Role r) {
+    /** The chip "Phiên" of a role; its text is empty when there is no login to speak of. */
+    Cell session(Role r) {
         LoginLook.Session s = LoginLook.session(r.rules(), System.currentTimeMillis());
         Tried x = tried(r);
         if (x != null && s.state() != LoginLook.State.OVER && (gone(x.result) || x.result.alive() && s.state() == LoginLook.State.UNKNOWN)) {

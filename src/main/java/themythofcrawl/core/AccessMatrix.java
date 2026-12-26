@@ -176,7 +176,12 @@ public final class AccessMatrix {
 
     /** V_16.20: only to be read: the colours of the tree stay as they are. Not for the EDT with many APIs. */
     public static AccessMatrix look(Engine engine, Collection<ApiGroup> groups) {
-        return build(engine, groups, false, new Memory());
+        return look(engine, groups, new Memory());
+    }
+
+    /** The same, for a place that asks again and again. */
+    public static AccessMatrix look(Engine engine, Collection<ApiGroup> groups, Memory memory) {
+        return build(engine, groups, false, memory);
     }
 
     private static AccessMatrix build(Engine engine, Collection<ApiGroup> groups, boolean mark, Memory memory) {
