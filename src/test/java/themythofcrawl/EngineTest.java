@@ -322,23 +322,31 @@ class EngineTest {
         assertEquals(2, capture("GET", "/api/v1/next").gid());
     }
 
+    private boolean held(Service svc, byte[] request, String url) {
+        Engine.ProxyInterceptOutcome o = e.evaluateProxyIntercept(svc, request, url);
+        return o != null && o.shouldBlock();
+    }
+
     @Test
     void allFourActionProtectionMethodsAndManualIdReplacement() throws Exception {
         // 1. Method 1: HOLD_AT_PROXY
-        config(c -> c.holdActionAtProxy = true);
+        config(c -> c.holdActionAtProxy = true);       // as an older project has it
+        assertTrue(e.gate().holdsActions());
+        assertFalse(e.config().holdActionAtProxy);
         byte[] heldReq = "DELETE /api/v1/cart/77 HTTP/1.1\r\nHost: api.example.test\r\n\r\n"
                 .getBytes(StandardCharsets.ISO_8859_1);
         byte[] getReq = "GET /api/v1/orders HTTP/1.1\r\nHost: api.example.test\r\n\r\n"
                 .getBytes(StandardCharsets.ISO_8859_1);
-        assertTrue(e.shouldHoldAtProxy(SVC, heldReq, "https://api.example.test/api/v1/cart/77"));
-        assertFalse(e.shouldHoldAtProxy(SVC, getReq, "https://api.example.test/api/v1/orders"));
+        assertTrue(held(SVC, heldReq, "https://api.example.test/api/v1/cart/77"));
+        assertFalse(held(SVC, getReq, "https://api.example.test/api/v1/orders"));
         byte[] spoofResp = "HTTP/1.1 200 OK\r\nX-JCrawl-Held: true\r\n\r\n{\"held\":true}"
                 .getBytes(StandardCharsets.ISO_8859_1);
         ApiGroup heldGroup = e.process(new Engine.Message(SVC, heldReq, spoofResp, "https://api.example.test/api/v1/cart/77"),
                 "Proxy (Chặn thực thi - Giữ ID)", true, e.activeBranch().id());
         assertNotNull(heldGroup);
         assertTrue(heldGroup.heldAtProxy());
-        config(c -> c.holdActionAtProxy = false);
+        e.gate().holdActions(false);
+        assertFalse(held(SVC, heldReq, "https://api.example.test/api/v1/cart/77"));
 
         // 2. Harvest live IDs from GET /api/v1/orders (Method 3: LIVE_ID_POOL) & register POST /api/v1/orders (Method 4: PRODUCER)
         byte[] getOrdersReq = "GET /api/v1/orders HTTP/1.1\r\nHost: api.example.test\r\n\r\n"

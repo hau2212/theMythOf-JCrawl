@@ -136,6 +136,7 @@ public final class Config {
     // Action API (POST/PUT/PATCH/DELETE) crawl protection (V_3.4_beta: default NONE = passthrough until user configures)
     public ActionEngine.ActionMode actionMode = ActionEngine.ActionMode.NONE;
     public ActionEngine.Lock2xxStrategy lock2xxStrategy = ActionEngine.Lock2xxStrategy.REAL_SEND_FRESH_ID;
+    /** Only read, from a version before V_16.22: it is a rule now ({@link OldRules#HOLD_ID}). */
     public boolean holdActionAtProxy = false;
     // Tag REFRESH (GET-after-Action)
     public RefreshPolicy refreshPolicy = RefreshPolicy.AUTO_SKIP_DUP;
@@ -238,7 +239,9 @@ public final class Config {
         m.put("excel_position_copy_format", excelPositionCopyFormat);
         m.put("action_mode", actionMode.name());
         m.put("lock_2xx_strategy", lock2xxStrategy.name());
-        m.put("hold_action_at_proxy", holdActionAtProxy);
+        if (holdActionAtProxy) {
+            m.put("hold_action_at_proxy", true);
+        }
         m.put("refresh_policy", refreshPolicy.name());
         m.put("auto_detect_refresh", autoDetectRefresh);
         return m;

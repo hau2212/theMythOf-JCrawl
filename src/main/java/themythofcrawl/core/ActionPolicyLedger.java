@@ -13,7 +13,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import themythofcrawl.model.ActionInterceptRule;
 import themythofcrawl.model.ActionPolicy;
 import themythofcrawl.model.ActionPolicy.PathMatchType;
 import themythofcrawl.model.ActionPolicy.ProxyEffect;
@@ -103,12 +102,17 @@ public final class ActionPolicyLedger {
             int willPassDefault) {
     }
 
-    /** The main Proxy gate ({@link ProxyGate#ID}) is the catch-all: every specific rule is evaluated before it. */
+    /** The main Proxy gate ({@link ProxyGate#ID}) is asked last, but for what was left over from the versions before V_16.22 ({@link OldRules}). */
     private static final Comparator<ActionPolicy> ORDER = Comparator
-            .comparing((ActionPolicy p) -> ProxyGate.ID.equals(p.id()))
+            .comparingInt(ActionPolicyLedger::turn)
             .thenComparingInt(ActionPolicy::priority)
             .thenComparingInt(p -> p.scopeType().specificityRank)
             .thenComparingLong(ActionPolicy::createdAt);
+
+    /** 0 = a rule of its own, 1 = the general gate, 2 = an old rule, 3 = "Giữ lại mọi API thao tác", which was asked last of all. */
+    static int turn(ActionPolicy p) {
+        return ProxyGate.ID.equals(p.id()) ? 1 : !p.afterGate() ? 0 : p.captured() ? 3 : 2;
+    }
 
     private final List<ActionPolicy> policies = new ArrayList<>();
     private final Deque<DeletedEntry> trash = new ArrayDeque<>();
@@ -323,6 +327,46 @@ public final class ActionPolicyLedger {
         return saved;
     }
 
+    /**
+     * V_16.22: a rule the user just made is asked before everything that is meant for more: an API before a path, a path before a branch, a
+     * branch before the branch it is in. The user can move it.
+     */
+    public ActionPolicy place(ActionPolicy policy) {
+        ActionPolicy saved;
+        synchronized (this) {
+            ActionPolicy copy = policy.copy();
+            int had = indexOf(copy.id());
+            if (had >= 0) {
+                policies.remove(had);
+            }
+            int at = 0;
+            while (at < policies.size() && turn(policies.get(at)) == 0 && closer(policies.get(at), copy)) {
+                at++;
+            }
+            policies.add(at, copy);
+            normalizeSequentialPrioritiesLocked();
+            sortAndNormalizeLocked();
+            saved = copy.copy();
+        }
+        fireChanged();
+        return saved;
+    }
+
+    private static boolean closer(ActionPolicy a, ActionPolicy than) {
+        int x = a.scopeType().specificityRank, y = than.scopeType().specificityRank;
+        return x != y ? x < y : a.scopeType() == ScopeType.BRANCH && depth(a) > depth(than);
+    }
+
+    private static int depth(ActionPolicy p) {
+        return p.targetBranches().stream().mapToInt(b -> b.split(Hierarchy.SEP).length).min().orElse(0);
+    }
+
+    /** All of it as it was: what an undo needs. */
+    public void restore(String json) {
+        loadJson(json);
+        fireChanged();
+    }
+
     public ActionPolicy duplicate(String id) {
         ActionPolicy created;
         synchronized (this) {
@@ -333,6 +377,7 @@ public final class ActionPolicyLedger {
             ActionPolicy dup = policies.get(idx).duplicateWithNewId();
             policies.add(idx + 1, dup);
             normalizeSequentialPrioritiesLocked();
+            sortAndNormalizeLocked();
             created = dup.copy();
         }
         fireChanged();
@@ -441,6 +486,18 @@ public final class ActionPolicyLedger {
         return changed;
     }
 
+    /** The switch of the whole gate: rules that stop requests rest, or those that rest work again. */
+    public void pause(boolean pause) {
+        synchronized (this) {
+            for (ActionPolicy p : policies) {
+                if (pause ? p.stops() : p.paused()) {
+                    p.pause(pause);
+                }
+            }
+        }
+        fireChanged();
+    }
+
     public int bulkSetProxyEffect(Collection<String> ids, ProxyEffect effect) {
         if (ids == null || ids.isEmpty() || effect == null) {
             return 0;
@@ -473,7 +530,7 @@ public final class ActionPolicyLedger {
                 if (target != idx) {
                     ActionPolicy item = policies.remove(idx);
                     policies.add(target, item);
-                    normalizeSequentialPrioritiesLocked();
+                    placedLocked(item, target);
                     moved = true;
                 }
             }
@@ -494,7 +551,7 @@ public final class ActionPolicyLedger {
             if (idx > 0) {
                 ActionPolicy item = policies.remove(idx);
                 policies.add(0, item);
-                normalizeSequentialPrioritiesLocked();
+                placedLocked(item, 0);
                 moved = true;
             }
         }
@@ -707,7 +764,7 @@ public final class ActionPolicyLedger {
     }
 
     // =========================================================================
-    // PERSISTENCE & LEGACY MIGRATION
+    // PERSISTENCE
     // =========================================================================
 
     public synchronized void loadJson(String json) {
@@ -720,33 +777,6 @@ public final class ActionPolicyLedger {
 
     public synchronized String toJson() {
         return ActionPolicy.listToJson(policies);
-    }
-
-    /** Migrates legacy V2.2/V2.4 {@link ActionInterceptRule} list into unified policies when ledger is empty. */
-    public int migrateFromLegacyRules(List<ActionInterceptRule> legacyRules) {
-        if (legacyRules == null || legacyRules.isEmpty()) {
-            return 0;
-        }
-        int added = 0;
-        synchronized (this) {
-            for (ActionInterceptRule r : legacyRules) {
-                if (r == null || indexOf(r.id()) >= 0) {
-                    continue;
-                }
-                ActionPolicy p = ActionPolicy.fromLegacyRule(r, policies.size());
-                if (p != null) {
-                    policies.add(p);
-                    added++;
-                }
-            }
-            if (added > 0) {
-                sortAndNormalizeLocked();
-            }
-        }
-        if (added > 0) {
-            fireChanged();
-        }
-        return added;
     }
 
     // =========================================================================
@@ -789,20 +819,10 @@ public final class ActionPolicyLedger {
      */
     public synchronized EvaluationResult evaluateProxy(
             String activeBranch, String host, String method, String rawPath, Integer apiGid) {
-        return evaluateProxy(activeBranch, host, method, rawPath, apiGid, null);
-    }
-
-    /** V_11.6: {@code skip} leaves a matching policy out (the Chặn gate whose extra scope rejects the request). */
-    public synchronized EvaluationResult evaluateProxy(
-            String activeBranch, String host, String method, String rawPath, Integer apiGid,
-            java.util.function.Predicate<ActionPolicy> skip) {
         List<ActionPolicy> matched = new ArrayList<>();
         ActionPolicy.Known known = known(host, rawPath);
         for (ActionPolicy p : policies) {
             if (!p.enabled() || !p.stage().appliesToProxy()) {
-                continue;
-            }
-            if (skip != null && skip.test(p)) {
                 continue;
             }
             if (p.matches(activeBranch, host, method, rawPath, apiGid, known)) {
@@ -899,6 +919,20 @@ public final class ActionPolicyLedger {
     }
 
     // ---- Internal helpers
+    /** An old rule put above the gate is asked before it from now on; everything else keeps its turn. */
+    private void placedLocked(ActionPolicy item, int at) {
+        int gate = indexOf(ProxyGate.ID);
+        int others = 0;
+        for (ActionPolicy p : policies) {
+            others += turn(p) == 0 ? 1 : 0;
+        }
+        if (item.afterGate() && (gate >= 0 ? at < gate : at < others)) {
+            item.marked(item.oldWay(), false, item.captured());
+        }
+        normalizeSequentialPrioritiesLocked();
+        sortAndNormalizeLocked();
+    }
+
     private int indexOf(String id) {
         if (id == null) return -1;
         for (int i = 0; i < policies.size(); i++) {

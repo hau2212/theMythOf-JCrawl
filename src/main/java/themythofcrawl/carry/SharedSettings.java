@@ -20,10 +20,10 @@ import java.util.regex.Pattern;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.Prefs;
-import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.ConfigWords;
 import themythofcrawl.core.Json;
+import themythofcrawl.core.OldRules;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.HeaderRule;
 import themythofcrawl.model.Role;
@@ -78,7 +78,7 @@ public final class SharedSettings {
             "send_profile", "send_delay_ms", "send_jitter_pct", "host_concurrency", "max_retries", "threads", "quiet_send", "held_forward_via_proxy",
             "held_push_direct", "held_wait_minutes");
     private static final Map<String, String> BLOCK_KEYS = ConfigWords.names(
-            "action_mode", "lock_2xx_strategy", "hold_action_at_proxy", "gate_burp_scope", "gate_hosts", "gate_exclude", "gate_paths",
+            "action_mode", "lock_2xx_strategy", "gate_burp_scope", "gate_hosts", "gate_exclude", "gate_paths",
             "gate_excel_only");
     private static final Map<String, String> NAME_KEYS = ConfigWords.names(
             "copy_format", "copy_stt_fallback", "excel_position_copy_format", "number_roles_in_tab", "include_feature_in_tab");
@@ -137,7 +137,6 @@ public final class SharedSettings {
         s.put(Part.SENDING, new Piece(me.id(), me.name(), now, only(cfg, SENDING_KEYS)));
         Map<String, Object> block = only(cfg, BLOCK_KEYS);
         block.put("policies", Json.parse(e.actionPolicyLedger().toJson()));
-        block.put("rules", Json.list(Json.parseObject(e.actionEngine().interceptRulesToJson()), "rules"));
         s.put(Part.BLOCKING, new Piece(me.id(), me.name(), now, block));
         s.put(Part.NODE_TYPES, new Piece(me.id(), me.name(), now, Json.parseObject(e.nodeTypes().toJson())));
         s.put(Part.TAGS, new Piece(me.id(), me.name(), now, Json.parseObject(e.tagCatalog().toJson())));
@@ -187,7 +186,7 @@ public final class SharedSettings {
         for (Part p : Part.values()) {
             if (ps.get(p.key) instanceof Map<?, ?>) {
                 Map<String, Object> m = Json.obj(ps, p.key);
-                Map<String, Object> d = Json.obj(m, "data");
+                Map<String, Object> d = p == Part.BLOCKING ? OldRules.upgraded(Json.obj(m, "data")) : Json.obj(m, "data");
                 if (!d.isEmpty()) {
                     s.put(p, new Piece(Json.str(m, "by", ""), Json.str(m, "by_name", ""), Json.num(m, "at", 0), d));
                 }
@@ -269,11 +268,6 @@ public final class SharedSettings {
                     boolean on = Json.bool(r, "enabled", true);
                     COUNTERS.forEach(r::remove);
                     m.put(unique(m, "Luật: " + Json.str(r, "name", "")), (on ? "đang bật" : "đang tắt") + HIDDEN + canon(r));
-                }
-                for (Object o : Json.list(d, "rules")) {
-                    Map<String, Object> r = new LinkedHashMap<>(Prints.map(o));
-                    COUNTERS.forEach(r::remove);
-                    m.put(unique(m, "Luật cũ: " + Json.str(r, "name", "")), "có" + HIDDEN + canon(r));
                 }
             }
             case NODE_TYPES -> list(m, Json.list(d, "types"), "label", "id");
@@ -440,7 +434,6 @@ public final class SharedSettings {
         List<String> login = new ArrayList<>();
         Map<String, Object> cfg = e.config().toMap();
         boolean config = false;
-        ActionEngine.ActionMode mode = e.config().actionMode;
         for (Part p : Part.values()) {
             Piece x = from.get(p);
             if (x == null || !which.contains(p)) {
@@ -455,12 +448,8 @@ public final class SharedSettings {
             }
             switch (p) {
                 case ROLES -> roles(d, e, login);
-                case BLOCKING -> {
-                    e.actionPolicyLedger().loadJson(Json.write(union(numbered(Json.list(d, "policies"), gids),
-                            list(Json.parse(e.actionPolicyLedger().toJson())), "id")));
-                    e.actionEngine().loadInterceptRulesJson(Json.write(Map.of("rules", union(Json.list(d, "rules"),
-                            Json.list(Json.parseObject(e.actionEngine().interceptRulesToJson()), "rules"), "id"))));
-                }
+                case BLOCKING -> e.actionPolicyLedger().loadJson(Json.write(union(numbered(Json.list(d, "policies"), gids),
+                        list(Json.parse(e.actionPolicyLedger().toJson())), "id")));
                 case NODE_TYPES -> {
                     e.nodeTypes().loadJson(Json.write(joined(d, Json.parseObject(e.nodeTypes().toJson()), "types", "id")));
                     e.saveNodeTypes();
@@ -487,16 +476,8 @@ public final class SharedSettings {
         if (config) {
             Config next = Config.fromMap(cfg);
             e.applyConfig(next);
-            if (next.actionMode != mode) {                   // not applyQuickActionMode: turning off throws the block rules away
-                boolean wait = next.actionMode == ActionEngine.ActionMode.INTERCEPT_WAIT;
-                e.actionEngine().setInterceptWaitEnabled(wait);
-                if (wait) {
-                    e.actionEngine().setInterceptWaitAllScope(true);
-                }
-            }
         }
         if (done.contains(Part.BLOCKING)) {
-            e.saveInterceptRules();
             e.saveActionPolicies();
         }
         return new Applied(done, login);

@@ -1,13 +1,11 @@
 package themythofcrawl.core;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-import themythofcrawl.model.ActionInterceptRule;
 import themythofcrawl.model.ActionPolicy;
 import themythofcrawl.model.ActionPolicy.PathMatchType;
 import themythofcrawl.model.ActionPolicy.ProxyEffect;
@@ -23,8 +21,6 @@ import themythofcrawl.model.ActionPolicy.Stage;
  *   <li><b>Khi gửi lại mà ID đã bị xóa</b>: Gửi nguyên bản / Thay ID còn sống / Tạo bản ghi mới rồi gửi /
  *       Dùng lại kết quả 200 cũ (see {@link Resend}).</li>
  * </ol>
- * {@link #migrateLegacy} folds every older switch (global hold, per-endpoint hold, intercept-wait by
- * method / branch / endpoint, legacy proxy rules) into that same list so there is one place to look.
  */
 public final class DataProtection {
     public static final String SOURCE = "Bảo vệ dữ liệu";
@@ -191,89 +187,10 @@ public final class DataProtection {
                     + (p.includeSubBranches() ? " (kèm nhánh con)" : "");
             case PATH_PATTERN -> " có path " + p.pathPattern()
                     + (p.targetBranches().isEmpty() ? "" : " trong nhánh " + String.join(", ", p.targetBranches()));
-            case API_EXACT -> " tới API " + (p.targetApiGid() != null ? "#" + p.targetApiGid() + " " : "") + p.pathPattern();
+            case API_EXACT -> " tới API " + (p.targetApiGid() != null ? p.targetApiGid() + " " : "") + p.pathPattern();
         };
         String head = Character.toUpperCase(methods.charAt(0)) + methods.substring(1);
         return head + where + ": " + Choice.of(p.proxyEffect()).label;
-    }
-
-    /** Legacy switches still active outside the rule list (shown as a banner with a one-click merge). */
-    public static int legacyCount(ActionEngine ae, Config c) {
-        int n = 0;
-        if (c != null && (c.holdActionAtProxy || c.actionMode == ActionEngine.ActionMode.HOLD_AT_PROXY)) {
-            n++;
-        }
-        if (ae.isHoldAllActionAtProxy()) {
-            n++;
-        }
-        n += ae.getProxyHoldEndpoints().size();
-        if (ae.isInterceptWaitEnabled()) {
-            n += ae.isInterceptWaitAllScope() ? 1 : 0;
-            n += ae.getInterceptWaitBranches().size();
-            n += ae.getInterceptWaitEndpoints().size();
-        }
-        n += ae.interceptRules().size();
-        return n;
-    }
-
-    /**
-     * Moves every legacy switch into the rule list and turns the switch off, so behaviour is unchanged
-     * but there is only ONE place to read it. {@code config} is modified in place (caller applies it).
-     * Returns how many rules were created.
-     */
-    public static int migrateLegacy(ActionEngine ae, Config config) {
-        ActionPolicyLedger ledger = ae.policyLedger();
-        List<ActionPolicy> created = new ArrayList<>();
-        if (config != null && (config.holdActionAtProxy || config.actionMode == ActionEngine.ActionMode.HOLD_AT_PROXY)) {
-            created.add(rule(Scope.ALL, null, ActionEngine.ACTION_METHODS, Choice.HOLD, null));
-            config.holdActionAtProxy = false;
-            if (config.actionMode == ActionEngine.ActionMode.HOLD_AT_PROXY) {
-                config.actionMode = ActionEngine.ActionMode.NONE;
-            }
-        }
-        if (ae.isHoldAllActionAtProxy()) {
-            created.add(rule(Scope.ALL, null, ActionEngine.ACTION_METHODS, Choice.HOLD, null));
-            ae.setHoldAllActionAtProxy(false);
-        }
-        for (String key : ae.getProxyHoldEndpoints()) {
-            String[] mp = key.split(" ", 2);
-            created.add(rule(Scope.API, mp.length > 1 ? mp[1] : key, "*".equals(mp[0]) ? List.of() : List.of(mp[0]),
-                    Choice.HOLD, null));
-            ae.setEndpointProxyHold(mp[0], mp.length > 1 ? mp[1] : key, false);
-        }
-        if (ae.isInterceptWaitEnabled()) {
-            Set<String> methods = ae.getInterceptWaitMethods();
-            for (String key : ae.getInterceptWaitEndpoints()) {
-                String[] mp = key.split(" ", 2);
-                created.add(rule(Scope.API, mp.length > 1 ? mp[1] : key, "*".equals(mp[0]) ? List.of() : List.of(mp[0]),
-                        Choice.ASK, null));
-            }
-            for (String b : ae.getInterceptWaitBranches()) {
-                created.add(rule(Scope.BRANCH, b, methods, Choice.ASK, null));
-            }
-            if (ae.isInterceptWaitAllScope()) {
-                created.add(rule(Scope.ALL, null, methods, Choice.ASK, null));
-            }
-            for (String key : ae.getInterceptWaitEndpoints()) {
-                String[] mp = key.split(" ", 2);
-                ae.setEndpointInterceptWait(mp[0], mp.length > 1 ? mp[1] : key, false);
-            }
-            for (String b : ae.getInterceptWaitBranches()) {
-                ae.setBranchInterceptWait(b, false);
-            }
-            ae.setInterceptWaitEnabled(false);
-            ae.setInterceptWaitAllScope(false);
-        }
-        int n = created.size();
-        for (ActionPolicy p : created) {
-            ledger.upsert(p);
-        }
-        List<ActionInterceptRule> legacy = ae.interceptRules();
-        if (!legacy.isEmpty()) {
-            n += ledger.migrateFromLegacyRules(legacy);
-            ae.setInterceptRules(List.of());
-        }
-        return n;
     }
 
     /** The current answer to question 1 for everything (the GLOBAL rule created here), or PASS. */

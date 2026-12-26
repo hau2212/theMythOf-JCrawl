@@ -152,16 +152,12 @@ final class TopBar {
         if (syncing) {
             return;
         }
-        if (on) {
-            engine.setProxyGate(engine.proxyGate().withOn(true));
-        } else {
-            engine.toggleQuickActionFromHeader(false);
-        }
+        engine.gate().turn(on);
         ui.syncHeader();
         if (ui.settings != null) {
             ui.settings.load();
         }
-        ui.flash(on ? "Đã bật chặn: " + engine.proxyGate().sentence() : "Đã tắt chặn, mọi request đi thẳng tới site");
+        ui.flash(on ? "Đã bật chặn: " + engine.proxyGate().sentence() : "Đã tắt chặn, mọi request đi thẳng tới site. Các luật vẫn còn");
     }
 
     // =================================================================== narrow windows
@@ -247,7 +243,7 @@ final class TopBar {
 
     void syncGate() {
         int waiting = engine.proxyQueue().pendingCount();
-        boolean on = engine.isAnyActionControlActive();
+        boolean on = engine.gate().on();
         String label = engine.proxyGateHeaderLabel();
         String says = label.substring(label.indexOf(':') + 1).trim();
         boolean show = waiting > 0 || on;
@@ -320,9 +316,9 @@ final class TopBar {
             m.cluster(Theme.Cluster.SEND).item("Hủy hàng đợi gửi", Icons::stop, waiting + " request", () -> engine.cancelPending("Đã hủy"));
         }
         m.cluster(Theme.Cluster.ROLE);
-        m.item("Thiết lập chặn...", Icons::strategyShield, engine.isAnyActionControlActive() ? "đang bật" : "đang tắt", () -> ProxyGateDialog.show(ui));
+        m.item("Thiết lập chặn...", Icons::strategyShield, engine.gate().on() ? "đang bật" : "đang tắt", () -> ProxyGateDialog.show(ui));
         m.item("Hàng chờ duyệt...", Icons::hourglass, held > 0 ? held + " request" : "trống", () -> ProxyInterceptDialog.showFloating(ui));
-        int rules = engine.actionEngine().activeBlockRuleCount();
+        int rules = engine.actionPolicyLedger().activeBlockingCount();
         m.item("Chặn và gửi lại...", Icons::workbench, rules > 0 ? rules + " luật đang bật" : null,
                 () -> ActionWorkbenchDialog.show(ui.root(), engine, ui.api != null ? ui.api.currentGroup() : null, null,
                         ActionWorkbenchDialog.TAB_STRATEGY, () -> {

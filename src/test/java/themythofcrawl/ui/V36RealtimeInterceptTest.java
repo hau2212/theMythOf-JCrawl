@@ -30,12 +30,10 @@ import themythofcrawl.app.Engine;
 import themythofcrawl.app.MemoryStorage;
 import themythofcrawl.app.Prefs;
 import themythofcrawl.burp.Extension;
-import themythofcrawl.core.ActionEngine;
-import themythofcrawl.core.ActionEngine.ActionMode;
 import themythofcrawl.core.Config;
+import themythofcrawl.core.ProxyGate;
 import themythofcrawl.core.ProxyInterceptQueue.PendingRequest;
 import themythofcrawl.core.ProxyInterceptQueue.ResolutionKind;
-import themythofcrawl.model.ActionInterceptRule;
 import themythofcrawl.model.ActionPolicy;
 import themythofcrawl.model.Service;
 import themythofcrawl.store.Workspaces;
@@ -258,27 +256,27 @@ final class V36RealtimeInterceptTest {
         try {
             e.setDestination("Toppage");
             // Default Mode #5 blocks POST/PUT/PATCH/DELETE only (NOT GET)
-            e.applyQuickActionMode(ActionMode.INTERCEPT_WAIT);
+            e.gate().turn(true);
             assertNull(e.evaluateProxyIntercept(SVC, rawReq("GET", "/api/v1/orders", ""), "https://app.example.com/api/v1/orders"),
                     "Default Mode #5 should not intercept GET until enabled");
             var postOutcome = e.evaluateProxyIntercept(SVC, rawReq("POST", "/api/v1/orders", "{}"), "https://app.example.com/api/v1/orders");
             assertNotNull(postOutcome);
             assertTrue(postOutcome.shouldWait());
-            assertTrue(e.interceptMethodsSummary().contains("không chặn GET"));
+            assertFalse(e.proxyGate().sentence().contains("GET"));
 
             // 1-click enable GET from Top Bar
-            e.toggleInterceptGetFromHeader(true);
-            assertTrue(e.interceptMethodsSummary().contains("GET"));
+            methods(e, "GET", "POST", "PUT", "PATCH", "DELETE");
+            assertTrue(e.proxyGate().sentence().contains("GET"));
             var getOutcome = e.evaluateProxyIntercept(SVC, rawReq("GET", "/api/v1/orders", ""), "https://app.example.com/api/v1/orders");
             assertNotNull(getOutcome, "GET must be intercepted after enabling GET from Top Bar");
             assertTrue(getOutcome.shouldWait());
 
             // 1-click All methods
-            e.setInterceptMethodsFromHeader(ActionInterceptRule.ALL_METHODS, true);
-            assertTrue(e.interceptMethodsSummary().contains("Tất cả"));
+            methods(e, "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS");
+            assertTrue(e.evaluateProxyIntercept(SVC, rawReq("HEAD", "/api/v1/orders", ""), "https://app.example.com/api/v1/orders").shouldWait());
 
             // 1-click revert to Action-only (POST, PUT, PATCH, DELETE)
-            e.setInterceptMethodsFromHeader(ActionEngine.ACTION_METHODS, true);
+            methods(e, "POST", "PUT", "PATCH", "DELETE");
             assertNull(e.evaluateProxyIntercept(SVC, rawReq("GET", "/api/v1/orders", ""), "https://app.example.com/api/v1/orders"));
             var delOutcome = e.evaluateProxyIntercept(SVC, rawReq("DELETE", "/api/v1/orders/1", ""), "https://app.example.com/api/v1/orders/1");
             assertNotNull(delOutcome);
@@ -286,6 +284,11 @@ final class V36RealtimeInterceptTest {
         } finally {
             e.close();
         }
+    }
+
+    private static void methods(Engine e, String... methods) {
+        ProxyGate.Settings s = e.proxyGate();
+        e.setProxyGate(new ProxyGate.Settings(s.on(), s.scope(), s.host(), s.path(), s.branch(), java.util.Set.of(methods), s.effect()));
     }
 
     private static Node findHeldNode(DefaultMutableTreeNode root, long heldId) {

@@ -8,7 +8,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import themythofcrawl.model.ActionInterceptRule;
 
 /**
  * Engine xử lý 4 cơ chế bảo vệ & tái tạo trạng thái cho các Action API (POST / PUT / PATCH / DELETE)
@@ -86,22 +85,8 @@ public final class ActionEngine {
     private static final String ANY_FAMILY = "*";
     // Bản đồ tài nguyên -> GID của API Producer (POST tạo mới tài nguyên đó)
     private final ConcurrentHashMap<String, Integer> resourceProducers = new ConcurrentHashMap<>();
-    // Danh sách các mẫu path/endpoint được bật chế độ Chặn tại Proxy (HOLD_AT_PROXY) riêng lẻ
-    private final Set<String> proxyHoldEndpoints = ConcurrentHashMap.newKeySet();
-    private volatile boolean holdAllActionAtProxy = false;
     private volatile Lock2xxStrategy defaultLock2xxStrategy = Lock2xxStrategy.REAL_SEND_FRESH_ID;
     private final AtomicInteger uniqueSeq = new AtomicInteger(100);
-
-    // Chế độ #5 (INTERCEPT_WAIT): Chặn đứng request tại Proxy và đợi người dùng bấm Gửi / Hủy trong Extension
-    private volatile boolean interceptWaitEnabled = false;
-    private volatile boolean interceptWaitAllScope = true;
-    private final Set<String> interceptWaitMethods = ConcurrentHashMap.newKeySet();
-    private final Set<String> interceptWaitBranches = ConcurrentHashMap.newKeySet();
-    private final Set<String> interceptWaitEndpoints = ConcurrentHashMap.newKeySet();
-
-    public ActionEngine() {
-        interceptWaitMethods.addAll(ACTION_METHODS);
-    }
 
     public static boolean isActionMethod(String method) {
         if (method == null) return false;
@@ -116,136 +101,6 @@ public final class ActionEngine {
         return path != null && ACTION_PATH_HINT.matcher(path).find();
     }
 
-    public boolean isHoldAllActionAtProxy() {
-        return holdAllActionAtProxy;
-    }
-
-    public void setHoldAllActionAtProxy(boolean holdAll) {
-        this.holdAllActionAtProxy = holdAll;
-    }
-
-    public boolean isInterceptWaitEnabled() {
-        return interceptWaitEnabled;
-    }
-
-    public void setInterceptWaitEnabled(boolean enabled) {
-        this.interceptWaitEnabled = enabled;
-    }
-
-    public boolean isInterceptWaitAllScope() {
-        return interceptWaitAllScope;
-    }
-
-    public void setInterceptWaitAllScope(boolean allScope) {
-        this.interceptWaitAllScope = allScope;
-    }
-
-    public Set<String> getInterceptWaitMethods() {
-        return new LinkedHashSet<>(interceptWaitMethods);
-    }
-
-    public void setInterceptWaitMethods(Collection<String> methods) {
-        interceptWaitMethods.clear();
-        if (methods != null) {
-            for (String m : methods) {
-                if (m != null && !m.isBlank()) {
-                    interceptWaitMethods.add(m.trim().toUpperCase(Locale.ROOT));
-                }
-            }
-        }
-    }
-
-    public void toggleInterceptWaitMethod(String method, boolean on) {
-        if (method == null || method.isBlank()) {
-            return;
-        }
-        String m = method.trim().toUpperCase(Locale.ROOT);
-        if (on) {
-            interceptWaitMethods.add(m);
-        } else {
-            interceptWaitMethods.remove(m);
-        }
-    }
-
-    public Set<String> getInterceptWaitBranches() {
-        return new LinkedHashSet<>(interceptWaitBranches);
-    }
-
-    public void setBranchInterceptWait(String branchPath, boolean on) {
-        if (branchPath == null || branchPath.isBlank()) {
-            return;
-        }
-        String norm = Hierarchy.normalize(branchPath);
-        if (on) {
-            interceptWaitBranches.add(norm);
-        } else {
-            interceptWaitBranches.remove(norm);
-        }
-    }
-
-    public boolean isBranchInterceptWait(String branchPath) {
-        if (branchPath == null || branchPath.isBlank()) {
-            return false;
-        }
-        String norm = Hierarchy.normalize(branchPath);
-        for (String b : interceptWaitBranches) {
-            if (b.equalsIgnoreCase(norm)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public Set<String> getInterceptWaitEndpoints() {
-        return new LinkedHashSet<>(interceptWaitEndpoints);
-    }
-
-    public void setEndpointInterceptWait(String method, String path, boolean on) {
-        String key = endpointHoldKey(method, path);
-        if (on) {
-            interceptWaitEndpoints.add(key);
-        } else {
-            interceptWaitEndpoints.removeAll(heldAs(interceptWaitEndpoints, method, path));
-        }
-    }
-
-    public boolean isEndpointInterceptWait(String method, String path) {
-        return !heldAs(interceptWaitEndpoints, method, path).isEmpty();
-    }
-
-    /**
-     * Checks whether the incoming Proxy request matches the user's Live Intercept Wait configuration
-     * (by specific endpoint, active branch/sub-branch, or global scope + selected HTTP methods).
-     * Returns a concise Vietnamese reason when matched, or {@code null} when not matched.
-     */
-    public String matchInterceptWaitReason(String activeBranch, String method, String path) {
-        if (!interceptWaitEnabled) {
-            return null;
-        }
-        String m = method == null ? "" : method.trim().toUpperCase(Locale.ROOT);
-        // 1. Specific API endpoint match (any method explicitly pinned by user)
-        if (isEndpointInterceptWait(m, path)) {
-            return "Chặn API: " + m + " " + template(path);
-        }
-        boolean methodOk = interceptWaitMethods.isEmpty() || interceptWaitMethods.contains(m);
-        // 2. Specific branch / path match (exact or sub-branch)
-        if (!interceptWaitBranches.isEmpty() && methodOk && activeBranch != null && !activeBranch.isBlank()) {
-            String cur = Hierarchy.normalize(activeBranch);
-            for (String b : interceptWaitBranches) {
-                if (cur.equalsIgnoreCase(b)
-                        || cur.toLowerCase(Locale.ROOT).startsWith((b + " > ").toLowerCase(Locale.ROOT))) {
-                    return "Chặn nhánh: " + b + " (" + m + ")";
-                }
-            }
-        }
-        // 3. Global scope match for selected HTTP methods
-        if (interceptWaitAllScope && methodOk) {
-            return "Chặn toàn bộ (" + m + ")";
-        }
-        return null;
-    }
-
-    // V_3.4_beta: Unified Policy Ledger & Live Action Gate Auditor
     private final ActionPolicyLedger policyLedger = new ActionPolicyLedger();
     private final ActionGateAuditLog gateAuditLog = new ActionGateAuditLog();
 
@@ -257,61 +112,12 @@ public final class ActionEngine {
         return gateAuditLog;
     }
 
-    public void clearAllProxyControls() {
-        holdAllActionAtProxy = false;
-        proxyHoldEndpoints.clear();
-        interceptWaitEnabled = false;
-        interceptWaitAllScope = false;
-        interceptWaitBranches.clear();
-        interceptWaitEndpoints.clear();
-        interceptRules.clear();
-        policyLedger.resetAllToNone();
-    }
-
-    public boolean hasAnyActiveProxyIntercept() {
-        return interceptWaitEnabled
-                || holdAllActionAtProxy
-                || !proxyHoldEndpoints.isEmpty()
-                || activeBlockRuleCount() > 0
-                || policyLedger.activeBlockingCount() > 0;
-    }
-
     public Lock2xxStrategy getDefaultLock2xxStrategy() {
         return defaultLock2xxStrategy;
     }
 
     public void setDefaultLock2xxStrategy(Lock2xxStrategy strategy) {
         if (strategy != null) this.defaultLock2xxStrategy = strategy;
-    }
-
-    public void setEndpointProxyHold(String method, String path, boolean hold) {
-        String key = endpointHoldKey(method, path);
-        if (hold) proxyHoldEndpoints.add(key);
-        else proxyHoldEndpoints.removeAll(heldAs(proxyHoldEndpoints, method, path));
-    }
-
-    public boolean isEndpointProxyHold(String method, String path) {
-        return !heldAs(proxyHoldEndpoints, method, path).isEmpty();
-    }
-
-    public Set<String> getProxyHoldEndpoints() {
-        return new LinkedHashSet<>(proxyHoldEndpoints);
-    }
-
-    /** The held endpoints that are this API, also one held by a value that was not known to be a value then. */
-    private List<String> heldAs(Set<String> held, String method, String path) {
-        if (held.isEmpty()) {
-            return List.of();
-        }
-        String key = endpointHoldKey(method, path);
-        String m = key.substring(0, key.indexOf(' ') + 1);
-        return held.stream().filter(k -> k.equals(key) || k.startsWith(m) && template(k.substring(m.length())).equals(key.substring(m.length()))).toList();
-    }
-
-    private String endpointHoldKey(String method, String path) {
-        String m = method == null ? "*" : method.toUpperCase(Locale.ROOT);
-        String normPath = template(path);
-        return m + " " + normPath;
     }
 
     private volatile java.util.function.UnaryOperator<String> names = ActionEngine::normalizePathTemplate;
@@ -1191,123 +997,5 @@ public final class ActionEngine {
         }
         String flat = s.replace('\r', ' ').replace('\n', ' ').trim();
         return flat.length() > 140 ? flat.substring(0, 140) + "..." : flat;
-    }
-
-    // =========================================================================
-    // V2.2 Proactive Proxy Request Interception Rules (Branch/Path + Method Matrix)
-    // =========================================================================
-
-    public record InterceptDecision(ActionInterceptRule.Effect effect, ActionInterceptRule rule, int ruleIndex) {
-        public boolean matched() {
-            return rule != null && effect != null;
-        }
-    }
-
-    private final CopyOnWriteArrayList<ActionInterceptRule> interceptRules = new CopyOnWriteArrayList<>();
-
-    public List<ActionInterceptRule> interceptRules() {
-        return new ArrayList<>(interceptRules);
-    }
-
-    public int activeBlockRuleCount() {
-        int count = 0;
-        for (ActionInterceptRule r : interceptRules) {
-            if (r.enabled() && r.effect().isBlock()) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    public synchronized void setInterceptRules(List<ActionInterceptRule> rules) {
-        interceptRules.clear();
-        if (rules != null) {
-            for (ActionInterceptRule r : rules) {
-                if (r != null) {
-                    interceptRules.add(r.copy());
-                }
-            }
-        }
-    }
-
-    public synchronized ActionInterceptRule upsertInterceptRule(ActionInterceptRule rule) {
-        if (rule == null) {
-            return null;
-        }
-        ActionInterceptRule copy = rule.copy();
-        for (int i = 0; i < interceptRules.size(); i++) {
-            if (interceptRules.get(i).id().equals(copy.id())) {
-                interceptRules.set(i, copy);
-                return copy;
-            }
-        }
-        interceptRules.add(copy);
-        return copy;
-    }
-
-    public synchronized boolean removeInterceptRule(String ruleId) {
-        if (ruleId == null || ruleId.isBlank()) {
-            return false;
-        }
-        return interceptRules.removeIf(r -> ruleId.equals(r.id()));
-    }
-
-    public synchronized boolean moveInterceptRule(String ruleId, int delta) {
-        if (ruleId == null || delta == 0) {
-            return false;
-        }
-        int idx = -1;
-        for (int i = 0; i < interceptRules.size(); i++) {
-            if (ruleId.equals(interceptRules.get(i).id())) {
-                idx = i;
-                break;
-            }
-        }
-        if (idx < 0) {
-            return false;
-        }
-        int target = idx + delta;
-        if (target < 0 || target >= interceptRules.size()) {
-            return false;
-        }
-        ActionInterceptRule item = interceptRules.remove(idx);
-        interceptRules.add(target, item);
-        return true;
-    }
-
-    public synchronized boolean toggleInterceptRule(String ruleId) {
-        if (ruleId == null) {
-            return false;
-        }
-        for (ActionInterceptRule r : interceptRules) {
-            if (ruleId.equals(r.id())) {
-                r.setEnabled(!r.enabled());
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Evaluates active proactive Proxy rules in top-to-bottom priority order.
-     * First matching enabled rule wins (ALLOW stops evaluation and permits request through).
-     */
-    public InterceptDecision evaluateInterceptRules(String activeBranch, String host, String method, String path) {
-        themythofcrawl.model.ActionPolicy.Known known = policyLedger.known(host, path);
-        for (int i = 0; i < interceptRules.size(); i++) {
-            ActionInterceptRule r = interceptRules.get(i);
-            if (r.matches(activeBranch, host, method, path, known)) {
-                return new InterceptDecision(r.effect(), r, i);
-            }
-        }
-        return new InterceptDecision(null, null, -1);
-    }
-
-    public synchronized void loadInterceptRulesJson(String json) {
-        setInterceptRules(ActionInterceptRule.listFromJson(json));
-    }
-
-    public synchronized String interceptRulesToJson() {
-        return ActionInterceptRule.listToJson(interceptRules);
     }
 }

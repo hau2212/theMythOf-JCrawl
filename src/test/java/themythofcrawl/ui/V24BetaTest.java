@@ -36,19 +36,18 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.OldList;
 import themythofcrawl.app.Bridge;
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.Prefs;
 import themythofcrawl.burp.Extension;
-import themythofcrawl.core.ActionEngine.ActionMode;
 import themythofcrawl.core.Config;
+import themythofcrawl.core.ProxyGate;
 import themythofcrawl.core.ProxyInterceptQueue;
 import themythofcrawl.core.ProxyInterceptQueue.PendingRequest;
 import themythofcrawl.core.ProxyInterceptQueue.Resolution;
 import themythofcrawl.core.ProxyInterceptQueue.ResolutionKind;
-import themythofcrawl.model.ActionInterceptRule;
-import themythofcrawl.model.ActionInterceptRule.Effect;
-import themythofcrawl.model.ActionInterceptRule.PathMatchType;
+import themythofcrawl.model.ActionPolicy.ProxyEffect;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.HeaderRule;
 import themythofcrawl.model.Role;
@@ -184,23 +183,21 @@ final class V24BetaTest {
             e.applyConfig(c);
 
             // Scope 1: Global Live Intercept Wait with POST/PUT/PATCH/DELETE
-            e.setInterceptWaitEnabled(true);
-            e.actionEngine().setInterceptWaitAllScope(true);
-            e.actionEngine().setInterceptWaitMethods(Set.of("POST", "PUT", "DELETE"));
+            e.setProxyGate(new ProxyGate.Settings(true, ProxyGate.Scope.ALL_HOSTS, "", "", "", Set.of("POST", "PUT", "DELETE"), ProxyGate.Effect.ASK));
 
             Engine.ProxyInterceptOutcome saveOut = e.evaluateProxyIntercept(
                     SVC, rawReq("POST", "/profile/save", "{\"ok\":1}"), "https://app.example.com/profile/save");
             assertNotNull(saveOut, "Global INTERCEPT_WAIT must block POST Save even with capture OFF and non-/api/ path");
             assertTrue(saveOut.shouldWait());
-            assertEquals(Effect.INTERCEPT_WAIT, saveOut.effect());
+            assertEquals(ProxyEffect.INTERCEPT_WAIT, saveOut.effect());
 
             // GET static asset must NOT spam the queue
             assertNull(e.evaluateProxyIntercept(
                     SVC, rawReq("GET", "/assets/app.css", ""), "https://app.example.com/assets/app.css"));
 
             // Scope 2: Branch-specific Live Intercept Wait (exact + sub-branch)
-            e.actionEngine().setInterceptWaitAllScope(false);
-            e.toggleBranchInterceptWait("Orders > Edit", true);
+            e.setProxyGate(e.proxyGate().withOn(false));
+            e.gate().branch("Orders > Edit", ProxyEffect.INTERCEPT_WAIT);
 
             e.setDestination("Dashboard");
             assertNull(e.evaluateProxyIntercept(
@@ -215,22 +212,24 @@ final class V24BetaTest {
 
             // Scope 3: Specific API endpoint (normalized ID template!) even on unrelated branch
             e.setDestination("Dashboard");
-            e.actionEngine().setEndpointInterceptWait("DELETE", "/api/items/101", true);
+            e.process(UiSmokeTest.msg("DELETE", "/api/items/101"), "Proxy", true, e.activeBranch().id());
+            e.gate().api(e.groups().get(0), ProxyEffect.INTERCEPT_WAIT);
             Engine.ProxyInterceptOutcome epOut = e.evaluateProxyIntercept(
-                    SVC, rawReq("DELETE", "/api/items/999", ""), "https://app.example.com/api/items/999");
+                    UiSmokeTest.SVC, rawReq("DELETE", "/api/items/999", ""), "https://api.example.test/api/items/999");
             assertNotNull(epOut, "Pinned API endpoint must match any concrete numeric ID");
             assertTrue(epOut.shouldWait());
 
-            // Scope 4: Proactive ActionInterceptRule with Effect.INTERCEPT_WAIT (works even if master wait switch is OFF!)
-            e.setInterceptWaitEnabled(false);
-            e.actionEngine().upsertInterceptRule(new ActionInterceptRule(
-                    "rule-wait-1", "Chặn chờ duyệt Thanh toán", true, Effect.INTERCEPT_WAIT,
-                    "", true, "", PathMatchType.WILDCARD, "/checkout/*", Set.of("POST"), 200, null));
+            // Scope 4: a rule saved by a version before V_3.4 works on its own
+            Prefs prefs = Prefs.memory();
+            prefs.set(Engine.PREF_INTERCEPT_RULES, OldList.json(OldList.rule("rule-wait-1", "Chặn chờ duyệt Thanh toán", true, "INTERCEPT_WAIT",
+                    "", true, "", "WILDCARD", "/checkout/*", Set.of("POST"), 200, null)));
+            e.close();
+            e = newEngine(UiSmokeTest.BRIDGE, prefs);
             Engine.ProxyInterceptOutcome ruleOut = e.evaluateProxyIntercept(
                     SVC, rawReq("POST", "/checkout/confirm", "{}"), "https://app.example.com/checkout/confirm");
             assertNotNull(ruleOut, "Proactive INTERCEPT_WAIT rule must work even when master toggle is OFF");
             assertTrue(ruleOut.shouldWait());
-            assertEquals("rule-wait-1", ruleOut.matchedRule().id());
+            assertEquals("rule-wait-1", ruleOut.rule().id());
         } finally {
             e.close();
         }
@@ -259,15 +258,14 @@ final class V24BetaTest {
             e.process(UiSmokeTest.msg("POST", "/api/users/42/save"), "Proxy", true, e.activeBranch().id());
             ApiGroup g = e.groups().get(0);
 
-            e.setApiActionMode(g, ActionMode.HOLD_AT_PROXY);
-            assertTrue(e.actionEngine().isEndpointProxyHold("POST", "/api/users/42/save"),
-                    "Selecting HOLD_AT_PROXY for a specific API must register it in proxyHoldEndpoints");
+            e.gate().api(g, ProxyEffect.HOLD_SPOOF);
+            assertEquals(ProxyEffect.HOLD_SPOOF, e.gate().of(g).proxyEffect());
 
             Engine.ProxyInterceptOutcome holdOut = e.evaluateProxyIntercept(
-                    SVC, rawReq("POST", "/api/users/88/save", "{\"a\":1}"), "https://app.example.com/api/users/88/save");
+                    UiSmokeTest.SVC, rawReq("POST", "/api/users/88/save", "{\"a\":1}"), "https://api.example.test/api/users/88/save");
             assertNotNull(holdOut);
             assertTrue(holdOut.shouldBlock());
-            assertEquals(Effect.BLOCK_SPOOF, holdOut.effect());
+            assertEquals(ProxyEffect.HOLD_SPOOF, holdOut.effect());
 
             // Now enable autoSend=true — recording a held request MUST NOT trigger autoSend back to the Server!
             Config c = e.config().copy();
@@ -285,10 +283,11 @@ final class V24BetaTest {
                     .findFirst().orElseThrow();
             assertTrue(heldGroup.heldAtProxy(), "Held request from Proxy-Wait[...] must be marked heldAtProxy=true");
 
-            // Selecting INTERCEPT_WAIT on a specific API must enable master wait + endpoint wait
-            e.setApiActionMode(g, ActionMode.INTERCEPT_WAIT);
-            assertTrue(e.actionEngine().isInterceptWaitEnabled());
-            assertTrue(e.actionEngine().isEndpointInterceptWait("POST", "/api/users/42/save"));
+            // Selecting INTERCEPT_WAIT on a specific API turns that into the rule of this API
+            e.gate().api(g, ProxyEffect.INTERCEPT_WAIT);
+            assertTrue(e.gate().on());
+            assertEquals(ProxyEffect.INTERCEPT_WAIT, e.gate().of(g).proxyEffect());
+            assertEquals(1, e.actionPolicyLedger().size(), "one rule for the API, not one more");
 
             // Reflection probes must never throw
             Extension.supportsSpoof();
@@ -321,8 +320,8 @@ final class V24BetaTest {
         e.setDestination("Quản lý hồ sơ > Chỉnh sửa > Nút Save");
         e.process(UiSmokeTest.msg("POST", "/api/v1/profile/save"), "Proxy", true, e.activeBranch().id());
 
-        e.setInterceptWaitEnabled(true);
-        e.toggleBranchInterceptWait("Quản lý hồ sơ > Chỉnh sửa", true);
+        e.gate().turn(true);
+        e.gate().branch("Quản lý hồ sơ > Chỉnh sửa", ProxyEffect.INTERCEPT_WAIT);
         e.proxyQueue().enqueue(SVC, "POST", "/api/v1/profile/save",
                 "https://app.example.com/api/v1/profile/save",
                 "Quản lý hồ sơ > Chỉnh sửa", "Chặn nhánh: Quản lý hồ sơ > Chỉnh sửa (POST)",

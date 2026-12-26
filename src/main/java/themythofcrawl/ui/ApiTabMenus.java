@@ -6,6 +6,7 @@ import java.util.List;
 import javax.swing.JPopupMenu;
 
 import themythofcrawl.app.Engine;
+import themythofcrawl.model.ActionPolicy;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.ApiTagCatalog;
 import themythofcrawl.ui.theme.Theme;
@@ -94,7 +95,7 @@ final class ApiTabMenus {
         m.item("Đổi tên, chuyển chỗ...", Icons::edit, () -> ui.renameBranchDialog(path));
         m.item("Đổi loại và icon...", Icons::sliders, () -> ui.editNodeTypeDialog(path));
         m.cluster(Theme.Cluster.ROLE);
-        boolean waits = engine.actionEngine().isBranchInterceptWait(path) && engine.actionEngine().isInterceptWaitEnabled();
+        boolean waits = engine.gate().branch(path) == ActionPolicy.ProxyEffect.INTERCEPT_WAIT;
         m.check("Chờ duyệt: request vào nhánh này phải đợi bấm Gửi", waits, on -> TreeMenus.waitFor(ui, path, on));
         m.cluster(Theme.Cluster.DANGER);
         m.item("Xóa nhánh...", Icons::trash, () -> ui.deleteBranchDialog(path));

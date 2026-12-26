@@ -196,7 +196,7 @@ final class WebReads {
         }
         return map("version", Diagnostics.VERSION, "capture", c.captureEnabled, "branch", e.activeBranch().name(), "account", Text.blank(acc) ? "Tự nhận" : acc,
                 "held", e.proxyQueue().pendingCount(), "heldWait", c.heldWaitMinutes,
-                "gate", map("on", e.isAnyActionControlActive(), "says", gate.substring(gate.indexOf(':') + 1).trim(), "tip", e.proxyGate().sentence()),
+                "gate", map("on", e.gate().on(), "says", gate.substring(gate.indexOf(':') + 1).trim(), "tip", e.proxyGate().sentence()),
                 "counts", map("apis", gs.size(), "branches", e.branches().size(), "look", m.findings().size() - bad, "bad", bad, "bugs", openBugs(), "roles", e.roles().count(),
                         "inbox", ui.inbox.total(), "unnamed", ServerFacts.unnamed(r), "tested", (int) gs.stream().filter(g -> !ApiLook.UNSENT.is(g)).count()),
                 "total", AccessLook.total(m),

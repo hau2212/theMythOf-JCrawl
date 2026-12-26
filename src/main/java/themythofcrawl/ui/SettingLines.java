@@ -166,7 +166,7 @@ final class SettingLines {
                 })).find("chế độ luật kiểm tra kho id workbench");
         of(p, "action_mode").seldom();
         of(p, "lock_2xx_strategy").seldom();
-        of(p, "hold_action_at_proxy").seldom();
+        mine(Setting.of(p, "hold_action_at_proxy"), engine.gate()::holdsActions, engine.gate()::holdActions, false).seldom();
         of(p, "held_forward_via_proxy").seldom();
     }
 

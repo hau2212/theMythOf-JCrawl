@@ -119,7 +119,7 @@ class V71ProxyGateTest {
                 assertEquals(ProxyGate.Effect.FAKE_200, s.effect());
                 assertEquals(Set.of("POST", "PUT", "PATCH", "DELETE"), s.methods(), "default: only data-changing methods");
                 gate.runTest();
-                assertTrue(gate.testResult.getText().startsWith("Giữ lại"), gate.testResult.getText());
+                assertTrue(gate.testResult.getText().startsWith("Sẽ giữ lại"), gate.testResult.getText());
                 assertNotNull(DataProtectionDialog.build(null, e, e.groups().get(0), null));
             });
             assertTrue(List.of(ProxyGate.Effect.values()).stream().allMatch(x -> !x.what.isBlank() && !x.when.isBlank()));

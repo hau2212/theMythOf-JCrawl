@@ -40,8 +40,8 @@ import themythofcrawl.app.Engine;
 import themythofcrawl.app.MemoryStorage;
 import themythofcrawl.app.Prefs;
 import themythofcrawl.burp.Extension;
-import themythofcrawl.core.ActionEngine.ActionMode;
 import themythofcrawl.core.Config;
+import themythofcrawl.core.ProxyGate;
 import themythofcrawl.core.ProxyInterceptQueue;
 import themythofcrawl.core.ProxyInterceptQueue.PendingRequest;
 import themythofcrawl.core.ProxyInterceptQueue.ResolutionKind;
@@ -157,24 +157,27 @@ final class V35TreeFirstUxTest {
         Workspaces ws = newWorkspaces(prefs, dir);
 
         try {
-            assertFalse(e.isAnyActionControlActive());
-            assertEquals("Action: Tắt", e.quickActionStatusLabel());
+            assertFalse(e.gate().on());
+            assertEquals("Chặn: Tắt", e.proxyGateHeaderLabel());
 
-            // 1-click ON from header -> activates INTERCEPT_WAIT by default
-            e.toggleQuickActionFromHeader(true);
-            assertTrue(e.isAnyActionControlActive());
-            assertTrue(e.actionEngine().isInterceptWaitEnabled());
-            assertTrue(e.quickActionStatusLabel().contains("Chặn"), "Got: " + e.quickActionStatusLabel());
+            // one click on: the general rule, asking first
+            e.gate().turn(true);
+            assertTrue(e.gate().on());
+            assertTrue(e.proxyGate().on());
+            assertEquals("Chặn: Hỏi trước", e.proxyGateHeaderLabel());
 
-            // Switch to HOLD_AT_PROXY via quick mode
-            e.applyQuickActionMode(ActionMode.HOLD_AT_PROXY);
-            assertEquals("Giữ Proxy", e.quickActionStatusLabel());
+            // held back with a made-up 200 instead
+            ProxyGate.Settings s = e.proxyGate();
+            e.setProxyGate(new ProxyGate.Settings(true, s.scope(), s.host(), s.path(), s.branch(), s.methods(), ProxyGate.Effect.FAKE_200));
+            assertEquals("Chặn: 200 giả", e.proxyGateHeaderLabel());
 
-            // 1-click OFF from header -> atomically resets everything to NONE
-            e.toggleQuickActionFromHeader(false);
-            assertFalse(e.isAnyActionControlActive());
-            assertEquals(ActionMode.NONE, e.config().actionMode);
-            assertEquals("Action: Tắt", e.quickActionStatusLabel());
+            // one click off, and nothing of it is lost
+            e.gate().turn(false);
+            assertFalse(e.gate().on());
+            assertEquals("Chặn: Tắt", e.proxyGateHeaderLabel());
+            e.gate().turn(true);
+            assertEquals("Chặn: 200 giả", e.proxyGateHeaderLabel());
+            e.gate().turn(false);
 
             edt(() -> {
                 MainPanel ui = new MainPanel(e, ws, new UiSmokeTest.HeadlessHost(), "v35-header");
@@ -188,7 +191,7 @@ final class V35TreeFirstUxTest {
                     assertFalse(headerSwitches.get(0).isSelected());
 
                     // Turning Action ON updates header switch & keeps width <= 1100px
-                    e.toggleQuickActionFromHeader(true);
+                    e.gate().turn(true);
                     ui.syncHeader();
                     assertTrue(headerSwitches.get(0).isSelected());
                     assertTrue(ui.headerPanel().getPreferredSize().width <= 1100,
@@ -356,7 +359,7 @@ final class V35TreeFirstUxTest {
                     JButton playbook1Btn = findButtonContaining(wbPanel, "Áp dụng mẫu A ngay");
                     assertNotNull(playbook1Btn, "Guide tab must provide 1-click Playbook apply buttons");
                     playbook1Btn.doClick();
-                    assertTrue(e.isAnyActionControlActive(), "1-click Playbook must activate Action policy immediately");
+                    assertTrue(e.gate().on(), "1-click Playbook must activate Action policy immediately");
                 } finally {
                     ui.dispose();
                 }
@@ -390,7 +393,7 @@ final class V35TreeFirstUxTest {
             e.process(UiSmokeTest.msg("GET", "/api/v1/orders/101"), "Proxy", true, e.activeBranch().id());
             e.process(UiSmokeTest.msg("DELETE", "/api/v1/orders/101"), "Proxy", true, e.activeBranch().id());
             ApiGroup g = e.groups().get(1);
-            e.toggleQuickActionFromHeader(true);
+            e.gate().turn(true);
             e.actionEngine().policyLedger().upsert(ActionPolicy.quickBranchWait(
                     "Orders > Checkout", Set.of("POST", "PUT", "PATCH", "DELETE"), "V3.5 Demo"));
 

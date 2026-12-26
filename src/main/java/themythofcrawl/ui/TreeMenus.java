@@ -137,7 +137,7 @@ final class TreeMenus {
             m.cluster(Theme.Cluster.ROLE);
             ClusterMenu rules = m.sub("Vai trò và luật", Icons::strategyShield);
             rules.item("Bật, tắt vai trò...", Icons::role, () -> ui.roleScopeDialog(false, RoleScopes.Scope.BRANCH, List.of(path), null, null));
-            boolean waits = engine.actionEngine().isBranchInterceptWait(path) && engine.actionEngine().isInterceptWaitEnabled();
+            boolean waits = engine.gate().branch(path) == ActionPolicy.ProxyEffect.INTERCEPT_WAIT;
             rules.check("Chờ duyệt: request vào nhánh này phải đợi bấm Gửi", waits, on -> waitFor(ui, path, on));
             rules.item("Luật cho nhánh này...", Icons::sliders, () -> ActionWorkbenchDialog.showForBranch(c, engine, path, () -> ui.tick(true)));
 
@@ -155,7 +155,7 @@ final class TreeMenus {
     }
 
     static void waitFor(MainPanel ui, String branch, boolean on) {
-        ui.engine.toggleBranchInterceptWait(branch, on);
+        ui.engine.gate().branch(branch, on ? ActionPolicy.ProxyEffect.INTERCEPT_WAIT : null);
         ui.syncHeader();
         ui.flash(on ? "Đã bật chờ duyệt cho nhánh " + Hierarchy.leaf(branch) + ". Request khớp hiện ngay trên cây, nhãn Chờ duyệt"
                 : "Đã tắt chờ duyệt cho nhánh " + Hierarchy.leaf(branch));
@@ -223,8 +223,8 @@ final class TreeMenus {
         m.item("Gửi riêng, không qua Burp", Icons::send, "Logger++ không thấy", () -> release(ui, pr, ResolutionKind.FORWARD_QUIET, "Đã gửi riêng: "));
         m.item("Gửi và từ nay cho API này đi thẳng", Icons::check, () -> {
             String host = pr.service() != null ? pr.service().host() : "";
-            engine.actionEngine().policyLedger().createAtTop(ActionPolicy.quickAllowPath(host, pr.path(), List.of(pr.method()), "Cây chính"));
-            engine.saveActionPolicies();
+            engine.gate().change(rules -> rules.createAtTop(ActionPolicy.quickAllowPath(host, pr.path(), List.of(pr.method()), "Cây chính")),
+                    "từ nay cho " + pr.method() + " " + Text.stripQuery(pr.path()) + " đi thẳng.");
             release(ui, pr, ResolutionKind.FORWARD, "Đã thêm luật cho đi thẳng và gửi tới site: ");
         });
         int all = engine.proxyQueue().pendingCount();

@@ -112,12 +112,13 @@ class V1614OneIdentityTest {
             ActionPolicyLedger led = ae.policyLedger();
             for (ApiGroup g : e.groups()) {
                 List<String> mine = g.calls().stream().map(CallSeen::path).toList();
-                ae.setEndpointProxyHold(g.method(), mine.get(mine.size() - 1), true);
+                e.gate().api(g, ActionPolicy.ProxyEffect.BLOCK_DROP);
                 for (String p : mine) {
-                    assertTrue(ae.isEndpointProxyHold(g.method(), p), site + ": giữ " + g.path() + " mà không giữ " + p);
+                    assertTrue(led.evaluateProxy("x", g.host(), g.method(), p, null).matched(), site + ": giữ " + g.path() + " mà không giữ " + p);
                 }
-                ae.setEndpointProxyHold(g.method(), mine.get(0), false);
-                assertTrue(ae.getProxyHoldEndpoints().isEmpty(), site);
+                assertEquals(ActionPolicy.ProxyEffect.BLOCK_DROP, e.gate().of(g).proxyEffect(), site);
+                e.gate().api(g, null);
+                assertEquals(0, led.size(), site);
 
                 for (ActionPolicy.ProxyEffect effect : List.of(ActionPolicy.ProxyEffect.BLOCK_DROP, ActionPolicy.ProxyEffect.ALLOW_EXPLICIT)) {
                     boolean allow = effect == ActionPolicy.ProxyEffect.ALLOW_EXPLICIT;
@@ -155,22 +156,22 @@ class V1614OneIdentityTest {
                         "{\"order\":1,\"total\":2,\"note\":\"x\"}", "{}", Map.of(), ""));
             }
             ActionEngine ae = e.actionEngine();
-            ae.setEndpointProxyHold("POST", "/api/shops/an/orders", true);
+            ApiGroup an = e.groups().stream().filter(g -> g.path().equals("/api/shops/an/orders")).findFirst().orElseThrow();
+            e.gate().api(an, ActionPolicy.ProxyEffect.BLOCK_DROP);
             ae.policyLedger().createAtTop(new ActionPolicy(null, "chặn an", "", true, 0, ActionPolicy.ScopeType.API_EXACT, List.of(), true, "shop.test",
                     ActionPolicy.PathMatchType.TEMPLATE, "/api/shops/an/orders", null, List.of("POST"), ActionPolicy.Stage.PROXY_GATE,
                     ActionPolicy.ProxyEffect.HOLD_SPOOF, ActionEngine.ActionMode.NONE, 200, null, null, "", 0, 0, "", 0L, "", 0));
-            assertFalse(ae.isEndpointProxyHold("POST", "/api/shops/binh/orders"), "chưa biết thì là API khác");
+            assertFalse(ae.policyLedger().evaluateProxy("x", "shop.test", "POST", "/api/shops/binh/orders", null).matched(), "chưa biết thì là API khác");
             assertEquals(3, e.groups().size());
             e.addPathPattern("*", "/api/shops/{shop}/orders");
             assertEquals(1, e.groups().size());
             for (String shop : List.of("an", "binh", "chi")) {
                 String p = "/api/shops/" + shop + "/orders";
-                assertTrue(ae.isEndpointProxyHold("POST", p), p);
-                assertTrue(ae.policyLedger().evaluateProxy("x", "shop.test", "POST", p, null).matched(), p);
+                assertEquals(2, ae.policyLedger().evaluateProxy("x", "shop.test", "POST", p, null).allMatched().size(), p);
             }
             assertFalse(ae.policyLedger().evaluateProxy("x", "shop.test", "POST", "/api/shops/export/orders", null).matched());
-            ae.setEndpointProxyHold("POST", "/api/shops/chi/orders", false);
-            assertFalse(ae.isEndpointProxyHold("POST", "/api/shops/an/orders"), "bỏ giữ là bỏ cho cả API");
+            e.gate().api(e.groups().get(0), null);
+            assertEquals(0, ae.policyLedger().size(), "bỏ giữ là bỏ cho cả API");
         } finally {
             e.close();
         }

@@ -177,8 +177,7 @@ final class ActionGuideTabBuilder {
                 "Áp dụng mẫu A ngay",
                 t -> t.danger,
                 () -> {
-                    engine.actionEngine().setInterceptWaitAllScope(true);
-                    engine.setInterceptWaitEnabled(true);
+                    engine.setProxyGate(themythofcrawl.core.ProxyGate.Settings.defaults().withOn(true));
                     flashGuide.accept("Đã bật Chặn chờ duyệt (POST/PUT/PATCH/DELETE) trên mọi nhánh, hãy bấm nút trên trình duyệt và xem ngay trên Cây.");
                 }));
         content.add(Box.createVerticalStrut(6));
@@ -246,7 +245,9 @@ final class ActionGuideTabBuilder {
                 t -> t.info,
                 () -> {
                     engine.actionEngine().setAutoHarvest(true);
-                    engine.applyQuickActionMode(ActionMode.LIVE_ID_POOL);
+                    themythofcrawl.core.Config next = engine.config().copy();
+                    next.actionMode = ActionMode.LIVE_ID_POOL;
+                    engine.applyConfig(next);
                     flashGuide.accept("Đã bật Tự lấy ID + chế độ Đổi ID.");
                 }));
         content.add(Box.createVerticalStrut(6));

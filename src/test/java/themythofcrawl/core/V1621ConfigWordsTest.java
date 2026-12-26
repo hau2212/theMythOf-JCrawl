@@ -68,6 +68,10 @@ class V1621ConfigWordsTest {
                 {"refresh_policy", new Config().refreshPolicy.getDeclaringClass().getEnumConstants()}}) {
             List<String> offered = ConfigWords.of((String) x[0]).choices().stream().map(c -> c.value().toUpperCase(java.util.Locale.ROOT)).toList();
             for (Object v : (Object[]) x[1]) {
+                if (v == ActionEngine.ActionMode.HOLD_AT_PROXY || v == ActionEngine.ActionMode.INTERCEPT_WAIT) {
+                    assertFalse(offered.contains(((Enum<?>) v).name()), "since V_16.22 that is a rule, only read from older versions");
+                    continue;
+                }
                 assertTrue(offered.contains(((Enum<?>) v).name()), x[0] + " " + v);
             }
         }

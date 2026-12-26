@@ -40,7 +40,6 @@ import themythofcrawl.excel.PathMatch;
 import themythofcrawl.excel.PlaceholderCatalog;
 import themythofcrawl.excel.TargetEntry;
 import themythofcrawl.excel.TargetList;
-import themythofcrawl.model.ActionInterceptRule;
 import themythofcrawl.model.ActionPolicy;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.ApiTagCatalog;
@@ -74,6 +73,7 @@ public final class Engine {
     public static final String PREF_ORIGINAL = "tmoc.original_profile.v1";
     public static final String PREF_NODE_TYPES = "tmoc.nodetypes.v1";
     public static final String PREF_TAGS = "tmoc.tags.v1";
+    /** Before V_3.4 there was another list of block rules; read once, see {@link themythofcrawl.core.OldRules}. */
     public static final String PREF_INTERCEPT_RULES = "tmoc.intercept_rules.v1";
     public static final String PREF_ACTION_POLICIES = "tmoc.action_policies.v1";
     public static final String PREF_EXCEL_PLACEHOLDERS = "tmoc.excel_placeholders.v1";
@@ -86,37 +86,19 @@ public final class Engine {
     /** "Thấy bởi" label of requests whose account matches no role (the crawl account / API gốc). */
     public static final String CRAWL_ACCOUNT = "Acc Crawl";
 
-    /** Outcome returned by {@link #evaluateProxyIntercept(Service, byte[], String)} for Montoya Proxy/Http handlers. */
-    public record ProxyInterceptOutcome(
-            ActionInterceptRule.Effect effect,
-            String spoofResponse,
-            ActionInterceptRule matchedRule,
-            String reason,
-            ActionPolicy matchedPolicy,
-            long auditSeq) {
-
-        public ProxyInterceptOutcome(
-                ActionInterceptRule.Effect effect,
-                String spoofResponse,
-                ActionInterceptRule matchedRule,
-                String reason) {
-            this(effect, spoofResponse, matchedRule, reason, null, 0L);
-        }
-
-        public ProxyInterceptOutcome(
-                ActionInterceptRule.Effect effect,
-                String spoofResponse,
-                ActionInterceptRule matchedRule) {
-            this(effect, spoofResponse, matchedRule,
-                    matchedRule != null ? ("Luật: " + matchedRule.name()) : "Chặn tại Proxy", null, 0L);
-        }
-
+    /**
+     * What becomes of a request at the Proxy.
+     *
+     * @param spoofResponse what the browser is told in place of the site's answer; null = nothing
+     * @param auditSeq      its line in the log of the gate
+     */
+    public record ProxyInterceptOutcome(ActionPolicy.ProxyEffect effect, String spoofResponse, String reason, ActionPolicy rule, long auditSeq) {
         public boolean shouldBlock() {
-            return effect != null && effect.isBlock();
+            return effect.isBlock();
         }
 
         public boolean shouldWait() {
-            return effect == ActionInterceptRule.Effect.INTERCEPT_WAIT;
+            return effect == ActionPolicy.ProxyEffect.INTERCEPT_WAIT;
         }
     }
 
@@ -239,17 +221,11 @@ public final class Engine {
         this.builder = builder == null ? RoleRules.INSTANCE : builder;
         this.config = loadConfig();
         compileFilters(config);
-        syncActionEngine(config);
+        actionEngine.setDefaultLock2xxStrategy(config.lock2xxStrategy);
         loadRoles();
         nodeTypes.loadJson(prefs.get(PREF_NODE_TYPES));
         tagCatalog.loadJson(prefs.get(PREF_TAGS));
-        actionEngine.loadInterceptRulesJson(prefs.get(PREF_INTERCEPT_RULES));
-        String savedPolicies = prefs.get(PREF_ACTION_POLICIES);
-        if (savedPolicies != null && !savedPolicies.isBlank()) {
-            actionEngine.policyLedger().loadJson(savedPolicies);
-        } else if (!actionEngine.interceptRules().isEmpty()) {
-            actionEngine.policyLedger().migrateFromLegacyRules(actionEngine.interceptRules());
-        }
+        gate.load(config, prefs.get(PREF_ACTION_POLICIES), prefs.get(PREF_INTERCEPT_RULES), !aside);
         placeholders.loadJson(prefs.get(PREF_EXCEL_PLACEHOLDERS));
         if (!aside) {
             PathMatch.setActiveCatalog(placeholders);
@@ -298,36 +274,23 @@ public final class Engine {
         scheduler.scheduleWithFixedDelay(saver::flushQuietly, 2, 2, TimeUnit.SECONDS);
     }
 
-    private volatile ActionEngine.ActionMode lastActiveQuickMode = ActionEngine.ActionMode.INTERCEPT_WAIT;
+    /** V_16.22: the one place that decides what becomes of a request at the Proxy. */
+    private final GateRules gate = new GateRules(this);
 
-    /** True when any global Action mode, Proxy Intercept Wait, Proxy Hold, or Ledger policy is active. */
-    public boolean isAnyActionControlActive() {
-        Config c = config;
-        if (c.actionMode != null && c.actionMode != ActionEngine.ActionMode.NONE) {
-            return true;
-        }
-        if (c.holdActionAtProxy || actionEngine.isHoldAllActionAtProxy() || actionEngine.isInterceptWaitEnabled()) {
-            return true;
-        }
-        return actionEngine.policyLedger().activeCount() > 0
-                || actionEngine.activeBlockRuleCount() > 0
-                || proxyQueue.pendingCount() > 0;
+    public GateRules gate() {
+        return gate;
     }
 
-    // =================================================================== V_7.1 Cổng chặn Proxy
+    /** The general rule: which requests, and what is done with them. */
     public themythofcrawl.core.ProxyGate.Settings proxyGate() {
         return themythofcrawl.core.ProxyGate.read(actionEngine.policyLedger());
     }
 
-    /** Saves the main Proxy gate (scope + methods + effect + on/off) as one persisted rule. */
     public void setProxyGate(themythofcrawl.core.ProxyGate.Settings s) {
-        themythofcrawl.core.ProxyGate.write(actionEngine.policyLedger(), s);
-        saveActionPolicies();
-        changes.structure();
-        log("Chặn: " + s.sentence(), null);
+        gate.change(rules -> themythofcrawl.core.ProxyGate.write(rules, s), s.sentence());
     }
 
-    /** Header pill text: what the Proxy does RIGHT NOW, in two or three words. */
+    /** What the Proxy does right now, in two or three words, for the top bar. */
     public String proxyGateHeaderLabel() {
         int pending = proxyQueue.pendingCount();
         if (pending > 0) {
@@ -342,149 +305,7 @@ public final class Engine {
             };
         }
         int blocking = actionEngine.policyLedger().activeBlockingCount();
-        if (blocking > 0 || actionEngine.isInterceptWaitEnabled() || config.holdActionAtProxy
-                || actionEngine.isHoldAllActionAtProxy()) {
-            return "Chặn: " + Math.max(1, blocking) + " luật";
-        }
-        return "Chặn: Tắt";
-    }
-
-    /** Short human-readable label for the Top Bar live Action indicator pill. */
-    public String quickActionStatusLabel() {
-        int pending = proxyQueue.pendingCount();
-        if (pending > 0) {
-            return "Chặn (" + pending + ")";
-        }
-        Config c = config;
-        int ledgerActive = actionEngine.policyLedger().activeCount();
-        if (actionEngine.isInterceptWaitEnabled()) {
-            return ledgerActive > 0 ? "Chặn · " + ledgerActive : "Chặn duyệt";
-        }
-        if (c.actionMode != null && c.actionMode != ActionEngine.ActionMode.NONE) {
-            String shortName = switch (c.actionMode) {
-                case AUTO_SMART -> "Tự động";
-                case HOLD_AT_PROXY -> "Giữ Proxy";
-                case LOCK_2XX -> "Khóa 200";
-                case LIVE_ID_POOL -> "Kho ID";
-                case PRODUCER_RECREATE -> "Tạo rồi xóa";
-                case INTERCEPT_WAIT -> "Chặn duyệt";
-                case NONE -> "Tắt";
-            };
-            return ledgerActive > 0 ? shortName + " · " + ledgerActive : shortName;
-        }
-        if (c.holdActionAtProxy || actionEngine.isHoldAllActionAtProxy()) {
-            return "Giữ Proxy";
-        }
-        if (ledgerActive > 0) {
-            int blocking = actionEngine.policyLedger().activeBlockingCount();
-            return blocking > 0 ? "Chặn (" + blocking + ")" : "Action (" + ledgerActive + ")";
-        }
-        return "Action: Tắt";
-    }
-
-    /** One-click ON/OFF toggle from the Top Header Bar. */
-    public void toggleQuickActionFromHeader(boolean turnOn) {
-        if (!turnOn) {
-            if (config.actionMode != null && config.actionMode != ActionEngine.ActionMode.NONE) {
-                lastActiveQuickMode = config.actionMode;
-            } else if (actionEngine.isInterceptWaitEnabled()) {
-                lastActiveQuickMode = ActionEngine.ActionMode.INTERCEPT_WAIT;
-            } else if (config.holdActionAtProxy || actionEngine.isHoldAllActionAtProxy()) {
-                lastActiveQuickMode = ActionEngine.ActionMode.HOLD_AT_PROXY;
-            }
-            // Disable active blocking policies (reversible) & reset global flags cleanly to NONE
-            List<String> enabledIds = new ArrayList<>();
-            for (ActionPolicy p : actionEngine.policyLedger().all()) {
-                if (p.enabled()) {
-                    enabledIds.add(p.id());
-                }
-            }
-            if (!enabledIds.isEmpty()) {
-                actionEngine.policyLedger().bulkSetEnabled(enabledIds, false);
-                saveActionPolicies();
-            }
-            Config next = config.copy();
-            next.actionMode = ActionEngine.ActionMode.NONE;
-            next.holdActionAtProxy = false;
-            applyConfig(next);
-            actionEngine.setInterceptWaitEnabled(false);
-            actionEngine.clearAllProxyControls();
-            changes.structure();
-            log("Thanh trên: đã tắt chặn, request đi thẳng.", null);
-            return;
-        }
-        ActionEngine.ActionMode target = lastActiveQuickMode != null && lastActiveQuickMode != ActionEngine.ActionMode.NONE
-                ? lastActiveQuickMode : ActionEngine.ActionMode.INTERCEPT_WAIT;
-        applyQuickActionMode(target);
-    }
-
-    /** Quickly activates a specific global Action mode from Top Bar or Tree menus with atomic cleanup. */
-    public void applyQuickActionMode(ActionEngine.ActionMode mode) {
-        ActionEngine.ActionMode target = mode == null ? ActionEngine.ActionMode.NONE : mode;
-        if (target != ActionEngine.ActionMode.NONE) {
-            lastActiveQuickMode = target;
-        }
-        Config next = config.copy();
-        next.actionMode = target;
-        next.holdActionAtProxy = (target == ActionEngine.ActionMode.HOLD_AT_PROXY);
-        applyConfig(next);
-        if (target == ActionEngine.ActionMode.INTERCEPT_WAIT) {
-            actionEngine.setInterceptWaitEnabled(true);
-            actionEngine.setInterceptWaitAllScope(true);
-        } else if (target == ActionEngine.ActionMode.NONE) {
-            actionEngine.setInterceptWaitEnabled(false);
-            actionEngine.clearAllProxyControls();
-        } else {
-            actionEngine.setInterceptWaitEnabled(false);
-        }
-        changes.structure();
-        log("Khi gặp API thao tác: " + target.shortTitle(), null);
-    }
-
-    /** Human-readable summary of HTTP methods currently intercepted by quick Mode #5. */
-    public String interceptMethodsSummary() {
-        Set<String> ms = actionEngine.getInterceptWaitMethods();
-        if (ms.isEmpty() || ms.size() >= ActionInterceptRule.ALL_METHODS.size()) {
-            return "Tất cả Method (kể cả GET)";
-        }
-        if (ms.equals(ActionEngine.ACTION_METHODS)) {
-            return "POST, PUT, PATCH, DELETE (không chặn GET)";
-        }
-        List<String> ordered = new ArrayList<>();
-        for (String m : ActionInterceptRule.ALL_METHODS) {
-            if (ms.contains(m)) {
-                ordered.add(m);
-            }
-        }
-        return String.join(", ", ordered);
-    }
-
-    /** Toggles GET interception from Top Bar; turning GET ON also enables Mode #5 immediately. */
-    public void toggleInterceptGetFromHeader(boolean includeGet) {
-        actionEngine.toggleInterceptWaitMethod("GET", includeGet);
-        if (includeGet && !actionEngine.isInterceptWaitEnabled()) {
-            applyQuickActionMode(ActionEngine.ActionMode.INTERCEPT_WAIT);
-        } else {
-            changes.status();
-        }
-        log("Chặn chờ duyệt: " + (includeGet ? "Đã bật chặn cả GET" : "Đã bỏ chặn GET")
-                + " (" + interceptMethodsSummary() + ").", null);
-    }
-
-    /** Sets the quick Mode #5 HTTP methods from Top Bar and activates Mode #5 when requested. */
-    public void setInterceptMethodsFromHeader(Collection<String> methods, boolean activateWait) {
-        actionEngine.setInterceptWaitMethods(methods);
-        if (activateWait) {
-            applyQuickActionMode(ActionEngine.ActionMode.INTERCEPT_WAIT);
-        } else {
-            changes.status();
-        }
-        log("Chặn chờ duyệt, method: " + interceptMethodsSummary(), null);
-    }
-
-    private void syncActionEngine(Config c) {
-        actionEngine.setHoldAllActionAtProxy(c.holdActionAtProxy || c.actionMode == ActionEngine.ActionMode.HOLD_AT_PROXY);
-        actionEngine.setDefaultLock2xxStrategy(c.lock2xxStrategy);
+        return blocking > 0 ? "Chặn: " + blocking + " luật" : "Chặn: Tắt";
     }
 
     public ActionEngine actionEngine() {
@@ -505,13 +326,15 @@ public final class Engine {
         changes.structure();
     }
 
-    public void recordGateAuditOutcome(long auditSeq, String finalOutcome) {
-        actionEngine.gateAuditLog().updateFinalOutcome(auditSeq, finalOutcome);
+    /** What {@link GateRules#load} read from a version before is kept the new way. */
+    void savedOnce() {
+        prefs.set(PREF_ACTION_POLICIES, actionEngine.policyLedger().toJson());
+        prefs.set(PREF_INTERCEPT_RULES, "");
+        prefs.set(PREF_CONFIG, Json.write(config.toMap()));
     }
 
-    public void saveInterceptRules() {
-        prefs.set(PREF_INTERCEPT_RULES, actionEngine.interceptRulesToJson());
-        changes.status();
+    public void recordGateAuditOutcome(long auditSeq, String finalOutcome) {
+        actionEngine.gateAuditLog().updateFinalOutcome(auditSeq, finalOutcome);
     }
 
     public PlaceholderCatalog placeholders() {
@@ -669,7 +492,8 @@ public final class Engine {
         logConfigDiff(old, c);
         String err = compileFilters(c);
         config = c;
-        syncActionEngine(c);
+        actionEngine.setDefaultLock2xxStrategy(c.lock2xxStrategy);
+        gate.adopt(c);
         prefs.set(PREF_CONFIG, Json.write(c.toMap()));
         if (targets != null && (old.targetAllowPrefix != c.targetAllowPrefix || old.targetIdsAsParams != c.targetIdsAsParams
                 || old.targetQueryMode != c.targetQueryMode)) {
@@ -1823,23 +1647,8 @@ public final class Engine {
         return proxyQueue;
     }
 
-    /**
-     * Đánh giá toàn diện việc chặn request tại Burp Proxy TRƯỚC khi gửi tới site (V_3.4_beta):
-     * <ol>
-     *   <li>Ưu tiên số 1: Sổ cái Chính sách Hợp nhất ({@link ActionPolicyLedger}) theo thứ tự ưu tiên từ trên xuống
-     *       (hỗ trợ 5 phạm vi Toàn cục / Method / Nhánh / Path / API cụ thể, cả ALLOW lẫn Chặn).</li>
-     *   <li>Ưu tiên số 2: Luật Chặn Proxy tương thích ngược ({@link ActionInterceptRule}).</li>
-     *   <li>Ưu tiên số 3: Chế độ Chặn Chờ Duyệt trực tiếp ({@code INTERCEPT_WAIT}) theo API/Nhánh/Toàn bộ.</li>
-     *   <li>Ưu tiên số 4: Chế độ giữ tại Proxy ({@code HOLD_AT_PROXY}) toàn cục / từng endpoint.</li>
-     * </ol>
-     * Đồng thời mọi request thuộc giao thức Action (hoặc khớp chính sách) đều được ghi vào
-     * {@link ActionGateAuditLog} (cả Bị Chặn lẫn Cho Qua) để người dùng dò &amp; căn chỉnh chính xác.
-     */
-    private volatile String lastGateSkip = "";
-
-    /** V_11.6: the last request the Chặn gate let through because of its extra scope, and why. */
-    public String lastGateSkip() {
-        return lastGateSkip;
+    Set<String> staticExts() {
+        return staticExts;
     }
 
     /** V_11.6: would the gate's extra scope hold this request? Null = yes, else the reason it passes. */
@@ -1857,198 +1666,18 @@ public final class Engine {
         });
     }
 
+    /** What becomes of this request at the Proxy ({@link GateRules}); null = it goes on to the site. */
     public ProxyInterceptOutcome evaluateProxyIntercept(Service svc, byte[] request, String url) {
-        Config c = config;
-        if (closed || svc == null || request == null) {
-            return null;
-        }
-        String[] rl = Text.requestLine(request);
-        if (rl == null) {
-            return null;
-        }
-        String method = rl[0];
-        String path = rl[1];
-        String activeBranchName = activeBranch().name();
-        boolean isActionProto = ActionEngine.isDestructiveOrMutating(method, path);
-        ActionGateAuditLog auditLog = actionEngine.gateAuditLog();
-
-        // 1. Evaluate Unified ActionPolicyLedger FIRST (deterministic priority + explicit ALLOW cuts off all lower rules)
-        GateScope gs = GateScope.of(c);
-        java.util.function.Predicate<ActionPolicy> skipGate = null;
-        if (gs.active()) {
-            String why = gs.rejects(svc.host(), svc.port(), path, new GateScope.Facts() {
-                @Override
-                public boolean inBurpScope() {
-                    return url != null && bridge.inScope(url);
-                }
-
-                @Override
-                public boolean inExcel() {
-                    return targetMatch(method, path, svc.host()) != null;
-                }
-            });
-            if (why != null) {
-                lastGateSkip = method + " " + Text.stripQuery(path) + ": " + why;
-                skipGate = p -> themythofcrawl.core.ProxyGate.ID.equals(p.id());
-            }
-        }
-        ActionPolicyLedger.EvaluationResult ledgerEval = actionEngine.policyLedger()
-                .evaluateProxy(activeBranchName, svc.host(), method, path, null, skipGate);
-        if (ledgerEval.matched()) {
-            ActionPolicy win = ledgerEval.winningPolicy();
-            if (c.ignoreStatic && "GET".equalsIgnoreCase(method) && Text.isStaticPath(path, staticExts)
-                    && Text.blank(win.pathPattern()) && win.scopeType() != ActionPolicy.ScopeType.API_EXACT) {
-                return null;
-            }
-            actionEngine.policyLedger().recordHit(win.id(), method + " " + path + " (" + activeBranchName + ")");
-            ActionPolicy.ProxyEffect eff = win.proxyEffect();
-            long seq = auditLog.record(method, svc.host(), path, activeBranchName, isActionProto,
-                    eff, win.id(), win.name(), win.scopeType().label, ledgerEval.reasonVi(), null);
-            if (eff == ActionPolicy.ProxyEffect.ALLOW_EXPLICIT) {
-                return new ProxyInterceptOutcome(ActionInterceptRule.Effect.ALLOW, null, win.toLegacyRule(),
-                        "Cho qua: " + win.name(), win, seq);
-            }
-            if (eff == ActionPolicy.ProxyEffect.PASS_NONE) {
-                return null;
-            }
-            String spoof = (eff == ActionPolicy.ProxyEffect.HOLD_SPOOF || eff == ActionPolicy.ProxyEffect.INTERCEPT_WAIT)
-                    ? win.buildSpoofResponse() : null;
-            return new ProxyInterceptOutcome(eff.toLegacyEffect(), spoof, win.toLegacyRule(),
-                    ledgerEval.reasonVi(), win, seq);
-        }
-
-        // 2. Evaluate legacy proactive Proxy Interception Rules (100% compatibility)
-        ActionEngine.InterceptDecision decision = actionEngine.evaluateInterceptRules(activeBranchName, svc.host(), method, path);
-        if (decision.matched()) {
-            ActionInterceptRule rule = decision.rule();
-            if (decision.effect() == ActionInterceptRule.Effect.ALLOW) {
-                rule.incrementHit();
-                long seq = auditLog.record(method, svc.host(), path, activeBranchName, isActionProto,
-                        ActionPolicy.ProxyEffect.ALLOW_EXPLICIT, rule.id(), rule.name(), "Luật Proxy",
-                        "Cho qua: " + rule.name(), null);
-                return new ProxyInterceptOutcome(ActionInterceptRule.Effect.ALLOW, null, rule,
-                        "Cho qua: " + rule.name(), null, seq);
-            }
-            if (c.ignoreStatic && "GET".equalsIgnoreCase(method) && Text.isStaticPath(path, staticExts)
-                    && Text.blank(rule.pathPattern())) {
-                return null;
-            }
-            rule.incrementHit();
-            ActionPolicy.ProxyEffect pe = ActionPolicy.ProxyEffect.fromLegacy(decision.effect());
-            long seq = auditLog.record(method, svc.host(), path, activeBranchName, isActionProto,
-                    pe, rule.id(), rule.name(), "Luật Proxy", "Luật: " + rule.name(), null);
-            String spoof = (decision.effect() == ActionInterceptRule.Effect.BLOCK_SPOOF
-                    || decision.effect() == ActionInterceptRule.Effect.INTERCEPT_WAIT)
-                    ? rule.buildSpoofResponse() : null;
-            return new ProxyInterceptOutcome(decision.effect(), spoof, rule, "Luật: " + rule.name(), null, seq);
-        }
-
-        // 3. Live Interactive Intercept Wait (Mode #5): pause request in Extension queue & wait for user Forward/Drop
-        String waitReason = actionEngine.matchInterceptWaitReason(activeBranchName, method, path);
-        if (waitReason != null) {
-            boolean explicitEndpoint = actionEngine.isEndpointInterceptWait(method, path);
-            if (!explicitEndpoint && c.ignoreStatic && "GET".equalsIgnoreCase(method)
-                    && Text.isStaticPath(path, staticExts)) {
-                return null;
-            }
-            long seq = auditLog.record(method, svc.host(), path, activeBranchName, isActionProto,
-                    ActionPolicy.ProxyEffect.INTERCEPT_WAIT, "", "Chặn chờ duyệt nhanh", "Chặn trực tiếp",
-                    waitReason, null);
-            return new ProxyInterceptOutcome(ActionInterceptRule.Effect.INTERCEPT_WAIT,
-                    DEFAULT_HOLD_SPOOF_RESPONSE, null, waitReason, null, seq);
-        }
-
-        // 4. Fallback: global or per-endpoint HOLD_AT_PROXY for Action methods
-        if (ActionEngine.isActionMethod(method)) {
-            boolean endpointHold = actionEngine.isEndpointProxyHold(method, path);
-            boolean holdMode = c.holdActionAtProxy
-                    || c.actionMode == ActionEngine.ActionMode.HOLD_AT_PROXY
-                    || actionEngine.isHoldAllActionAtProxy()
-                    || endpointHold;
-            if (holdMode && quickReject(method, path, svc.host()) == null) {
-                boolean allowedByFilter = true;
-                if (!endpointHold && c.captureEnabled) {
-                    String fullUrl = url != null ? url : svc.protocol() + "://" + svc.hostLabel() + path;
-                    TargetEntry target = targetMatch(method, path, svc.host());
-                    if (filterReason(c, fullUrl, method, path, target) != null) {
-                        allowedByFilter = false;
-                    }
-                }
-                if (allowedByFilter) {
-                    String holdReason = endpointHold
-                            ? ("Giữ ở Proxy: " + method + " " + actionEngine.template(path))
-                            : "Giữ ở Proxy (Action API)";
-                    long seq = auditLog.record(method, svc.host(), path, activeBranchName, true,
-                            ActionPolicy.ProxyEffect.HOLD_SPOOF, "", holdReason,
-                            endpointHold ? "API cụ thể" : "Toàn cục", holdReason, null);
-                    return new ProxyInterceptOutcome(ActionInterceptRule.Effect.BLOCK_SPOOF,
-                            DEFAULT_HOLD_SPOOF_RESPONSE, null, holdReason, null, seq);
-                }
-            }
-        }
-
-        // 5. No blocking policy matched: record Action protocol requests as PASSED (Nguyên bản) so user can probe & calibrate!
-        if (isActionProto && !(c.ignoreStatic && Text.isStaticPath(path, staticExts))) {
-            auditLog.record(method, svc.host(), path, activeBranchName, true,
-                    ActionPolicy.ProxyEffect.PASS_NONE, "", "(không luật)", "Mặc định",
-                    "Không luật chặn nào khớp, đi thẳng tới site", null);
-        }
-        return null;
+        return closed || svc == null || request == null ? null : gate.decide(svc, request, url);
     }
 
-    /**
-     * V_7.0 "Thử luật": what the Proxy gate WOULD do with this request, in one Vietnamese sentence.
-     * Dry run — records no hit, no audit line, sends nothing.
-     */
-    public String explainProtection(String method, String host, String path, String branch) {
-        Config c = config;
-        String m = Text.nz(method).trim().toUpperCase(java.util.Locale.ROOT);
-        String b = Text.blank(branch) ? activeBranch().name() : branch;
-        String scopeWhy = Text.blank(host) ? null : gateScopeCheck(m, host, 443, path, "https://" + host + Text.nz(path));
-        ActionPolicyLedger.EvaluationResult ev = actionEngine.policyLedger().evaluateProxy(b, Text.nz(host), m, path, null,
-                scopeWhy == null ? null : p -> themythofcrawl.core.ProxyGate.ID.equals(p.id()));
-        String scopeNote = scopeWhy == null ? "" : " (Cổng chặn chung bỏ qua: " + scopeWhy + ")";
-        if (!ev.matched() && scopeWhy != null) {
-            return "Cho đi bình thường" + scopeNote;
-        }
-        if (ev.matched()) {
-            ActionPolicy win = ev.winningPolicy();
-            return themythofcrawl.core.DataProtection.Choice.of(win.proxyEffect()).label + scopeNote + ", theo luật \""
-                    + themythofcrawl.core.DataProtection.sentence(win) + "\""
-                    + (ev.allMatched().size() > 1 ? " (thắng " + (ev.allMatched().size() - 1) + " luật khác khớp nhưng ưu tiên thấp hơn)" : "");
-        }
-        ActionEngine.InterceptDecision d = actionEngine.evaluateInterceptRules(b, Text.nz(host), m, path);
-        if (d.matched()) {
-            return (d.effect() == ActionInterceptRule.Effect.ALLOW ? "Cho đi" : "Chặn") + ", theo luật Proxy kiểu cũ \""
-                    + d.rule().name() + "\" (nên bấm Gộp cấu hình cũ)";
-        }
-        String wait = actionEngine.matchInterceptWaitReason(b, m, path);
-        if (wait != null) {
-            return "Hỏi tôi trước (cấu hình chặn chờ kiểu cũ): " + wait + " (nên bấm Gộp cấu hình cũ)";
-        }
-        if (ActionEngine.isActionMethod(m) && (c.holdActionAtProxy || c.actionMode == ActionEngine.ActionMode.HOLD_AT_PROXY
-                || actionEngine.isHoldAllActionAtProxy() || actionEngine.isEndpointProxyHold(m, path))) {
-            return "Giữ lại, không gửi (công tắc giữ ở Proxy kiểu cũ, nên bấm Gộp cấu hình cũ)";
-        }
-        return "Cho đi bình thường, không luật nào khớp " + m + " " + path + " ở nhánh " + b;
-    }
-
-    public boolean shouldHoldAtProxy(Service svc, byte[] request, String url) {
-        ProxyInterceptOutcome outcome = evaluateProxyIntercept(svc, request, url);
-        return outcome != null && outcome.shouldBlock();
-    }
-
-    public void onProxyHeldRequest(Service svc, byte[] request, String url, ActionInterceptRule matchedRule) {
-        onProxyHeldRequest(svc, request, url, matchedRule, null);
-    }
-
-    public void onProxyHeldRequest(Service svc, byte[] request, String url, ActionInterceptRule matchedRule, String customSource) {
+    /** Keeps a request the gate stopped on the tree. {@code source} null = named after the rule. */
+    public void onProxyHeldRequest(Service svc, byte[] request, String url, ActionPolicy rule, String named) {
         if (closed) {
             return;
         }
         int dest = activeBranch().id();
-        String source = !Text.blank(customSource) ? customSource
-                : (matchedRule != null ? ("Proxy-Rule[" + matchedRule.name() + "]") : "Proxy-Held");
+        String source = !Text.blank(named) ? named : rule != null ? "Proxy-Rule[" + rule.name() + "]" : "Proxy-Held";
         Message m = new Message(svc, request, null, url);
         captureExec.execute(() -> safely(() -> process(m, source, false, dest)));
     }
@@ -2081,7 +1710,7 @@ public final class Engine {
         }
     }
 
-    private String filterReason(Config c, String url, String method, String path, TargetEntry target) {
+    String filterReason(Config c, String url, String method, String path, TargetEntry target) {
         boolean targetMode = c.targetOnly && targets != null;
         if (c.ignoreOptionsHead && ("OPTIONS".equals(method) || "HEAD".equals(method))) {
             return "không bắt " + method;
@@ -2640,132 +2269,37 @@ public final class Engine {
 
     private static final Set<String> BUSY = Set.of(ResultState.QUEUED, ResultState.SENDING, ResultState.RETRY);
 
+    /**
+     * How this API is sent again. What was chosen for the API itself goes first, then the rules for more than one API, then the setting.
+     */
     public ActionEngine.ActionMode effectiveActionMode(ApiGroup g) {
-        ActionEngine.ActionMode fallback = (g != null && g.actionModeOverride() != null)
-                ? g.actionModeOverride()
-                : (config.actionMode != null ? config.actionMode : ActionEngine.ActionMode.NONE);
-        if (g == null) {
-            return fallback;
+        ActionEngine.ActionMode all = config.actionMode;
+        if (g == null || g.actionModeOverride() != null) {
+            return g == null ? all : g.actionModeOverride();
         }
-        ActionPolicyLedger.EvaluationResult ev = actionEngine.policyLedger().evaluateReplay(
-                g.branch(), g.host(), g.method(), g.path(), g.gid(), fallback);
-        return ev.effectiveReplayMode() != null ? ev.effectiveReplayMode() : fallback;
+        List<ActionPolicy> fits = actionEngine.policyLedger().evaluateReplay(g.branch(), g.host(), g.method(), g.path(), g.gid(), all).allMatched();
+        return fits.isEmpty() ? all : fits.get(0).replayMode();
     }
 
-    /**
-     * Đặt hoặc nhả chế độ xử lý Action cho một API cụ thể một cách nguyên tử (V_3.4_beta):
-     * luôn dọn sạch cờ HOLD_AT_PROXY / INTERCEPT_WAIT cũ khi chuyển chế độ hoặc nhả về NONE/null,
-     * đồng thời đồng bộ vào Sổ cái Chính sách Hợp nhất để người dùng luôn kiểm soát được.
-     */
+    /** How this one API is sent again from now on; null = as all the others. What is done at the Proxy stays as it is. */
     public void setApiActionMode(ApiGroup g, ActionEngine.ActionMode mode) {
-        if (g == null) return;
+        if (g == null) {
+            return;
+        }
+        gate.forgetResend(g);
         g.setActionModeOverride(mode);
-
-        // Atomic cleanup of stale per-endpoint flags first so switching/unselecting ALWAYS releases cleanly!
-        if (mode != ActionEngine.ActionMode.HOLD_AT_PROXY) {
-            actionEngine.setEndpointProxyHold(g.method(), g.path(), false);
-        }
-        if (mode != ActionEngine.ActionMode.INTERCEPT_WAIT) {
-            actionEngine.setEndpointInterceptWait(g.method(), g.path(), false);
-        }
-
-        // Remove any previously auto-synced API_EXACT quick-strategy policy for this API before adding the new one
-        String quickPolId = "pol-api-" + g.gid();
-        if (actionEngine.policyLedger().findById(quickPolId) != null) {
-            actionEngine.policyLedger().delete(quickPolId, "Đổi chiến lược API #" + g.gid());
-        }
-
-        if (mode == ActionEngine.ActionMode.HOLD_AT_PROXY) {
-            actionEngine.setEndpointProxyHold(g.method(), g.path(), true);
-            long now = System.currentTimeMillis();
-            actionEngine.policyLedger().upsert(new ActionPolicy(
-                    quickPolId, "Giữ ở Proxy cho " + Text.apiLabel(g.gid()) + " " + g.method() + " " + Text.shortPath(g.path(), 32),
-                    "Tạo từ Chiến lược riêng của API #" + g.gid(), true, 0,
-                    ActionPolicy.ScopeType.API_EXACT, List.of(), true, g.host(),
-                    ActionPolicy.PathMatchType.TEMPLATE, actionEngine.template(g.path()), g.gid(),
-                    List.of(g.method()), ActionPolicy.Stage.BOTH, ActionPolicy.ProxyEffect.HOLD_SPOOF,
-                    ActionEngine.ActionMode.HOLD_AT_PROXY, 200, null, null, "",
-                    now, now, "Chiến lược API #" + g.gid(), 0L, "", 0));
-            saveActionPolicies();
-        } else if (mode == ActionEngine.ActionMode.INTERCEPT_WAIT) {
-            actionEngine.setEndpointInterceptWait(g.method(), g.path(), true);
-            actionEngine.setInterceptWaitEnabled(true);
-            long now = System.currentTimeMillis();
-            actionEngine.policyLedger().upsert(new ActionPolicy(
-                    quickPolId, "Chặn chờ duyệt " + Text.apiLabel(g.gid()) + " " + g.method() + " " + Text.shortPath(g.path(), 32),
-                    "Tạo từ Chiến lược riêng của API #" + g.gid(), true, 0,
-                    ActionPolicy.ScopeType.API_EXACT, List.of(), true, g.host(),
-                    ActionPolicy.PathMatchType.TEMPLATE, actionEngine.template(g.path()), g.gid(),
-                    List.of(g.method()), ActionPolicy.Stage.BOTH, ActionPolicy.ProxyEffect.INTERCEPT_WAIT,
-                    ActionEngine.ActionMode.INTERCEPT_WAIT, 200, null, null, "",
-                    now, now, "Chiến lược API #" + g.gid(), 0L, "", 0));
-            saveActionPolicies();
-        } else if (mode == ActionEngine.ActionMode.NONE) {
-            // Explicitly pin passthrough if needed and persist cleanup
-            saveActionPolicies();
-        } else if (mode != null) {
-            long now = System.currentTimeMillis();
-            actionEngine.policyLedger().upsert(new ActionPolicy(
-                    quickPolId, mode.shortTitle() + " cho " + Text.apiLabel(g.gid()) + " " + g.method() + " " + Text.shortPath(g.path(), 28),
-                    "Tạo từ Chiến lược riêng của API #" + g.gid(), true, 0,
-                    ActionPolicy.ScopeType.API_EXACT, List.of(), true, g.host(),
-                    ActionPolicy.PathMatchType.TEMPLATE, actionEngine.template(g.path()), g.gid(),
-                    List.of(g.method()), ActionPolicy.Stage.REPLAY_EXEC, ActionPolicy.ProxyEffect.PASS_NONE,
-                    mode, 200, null, g.producerGid(), "",
-                    now, now, "Chiến lược API #" + g.gid(), 0L, "", 0));
-            saveActionPolicies();
-        } else {
-            saveActionPolicies();
-        }
-
-        g.setActiveIdNote(mode == null
-                ? "Theo mặc định (" + config.actionMode.shortTitle() + ")"
-                : (mode == ActionEngine.ActionMode.NONE ? null : mode.shortTitle()));
+        g.setActiveIdNote(mode == null || mode == ActionEngine.ActionMode.NONE ? null : mode.shortTitle());
         touch(g);
         changes.structure();
-        log("Cách xử lý của " + Text.apiLabel(g.gid()) + ": " + (mode == null ? "Theo mặc định" : mode.label), g.gid());
+        log("Cách gửi lại của " + Text.apiLabel(g.gid()) + ": " + (mode == null ? "như mọi API" : mode.shortTitle()), g.gid());
     }
 
-    /**
-     * Nhả hoàn toàn 1 API về trạng thái Nguyên bản (NONE): gỡ toàn bộ chặn Proxy, bỏ override cũ,
-     * và tùy chọn chèn ngoại lệ ALLOW ở độ ưu tiên cao nhất nếu đang có luật toàn cục/nhánh chặn nó.
-     */
-    public void releaseApiToNone(ApiGroup g, boolean addExplicitAllowOverride) {
-        if (g == null) return;
-        actionEngine.setEndpointProxyHold(g.method(), g.path(), false);
-        actionEngine.setEndpointInterceptWait(g.method(), g.path(), false);
-        actionEngine.policyLedger().clearScope(ActionPolicy.ScopeType.API_EXACT, g.path(), g.gid());
-        g.setActionModeOverride(ActionEngine.ActionMode.NONE);
-        g.setActiveIdNote(null);
-        if (addExplicitAllowOverride) {
-            long now = System.currentTimeMillis();
-            actionEngine.policyLedger().createAtTop(new ActionPolicy(
-                    null, "Cho qua nguyên bản " + Text.apiLabel(g.gid()) + " " + g.method() + " " + Text.shortPath(g.path(), 32),
-                    "API này đi thẳng (bỏ qua các luật chặn khác)", true, 0,
-                    ActionPolicy.ScopeType.API_EXACT, List.of(), true, g.host(),
-                    ActionPolicy.PathMatchType.TEMPLATE, same.template(g), g.gid(),
-                    List.of(g.method()), ActionPolicy.Stage.BOTH, ActionPolicy.ProxyEffect.ALLOW_EXPLICIT,
-                    ActionEngine.ActionMode.NONE, 200, null, null, "",
-                    now, now, "Đi thẳng API #" + g.gid(), 0L, "", 0));
-        }
-        saveActionPolicies();
-        touch(g);
-        changes.structure();
-        log(Text.apiLabel(g.gid()) + " đi thẳng tới site"
-                + (addExplicitAllowOverride ? ", đã thêm luật Cho qua." : "."), g.gid());
-    }
-
-    /**
-     * Nút Nhả khẩn cấp toàn hệ thống (Reset All to NONE):
-     * tắt toàn bộ chặn Proxy, đưa mọi chính sách vào Thùng rác Undo, đặt chế độ toàn cục về NONE,
-     * và xóa mọi actionModeOverride trên tất cả các API đã bắt.
-     */
+    /** Back to the start: no rule stops anything, every API is sent as it is. The rules can be taken back from what was deleted. */
     public int resetAllActionControls() {
-        int clearedPolicies = actionEngine.policyLedger().size();
-        actionEngine.clearAllProxyControls();
+        int cleared = actionEngine.policyLedger().size();
+        actionEngine.policyLedger().resetAllToNone();
         Config next = config.copy();
         next.actionMode = ActionEngine.ActionMode.NONE;
-        next.holdActionAtProxy = false;
         applyConfig(next);
         for (ApiGroup g : allGroups()) {
             if (g.actionModeOverride() != null || g.activeIdNote() != null) {
@@ -2774,12 +2308,9 @@ public final class Engine {
                 touch(g);
             }
         }
-        saveInterceptRules();
         saveActionPolicies();
-        changes.structure();
-        log("Đã đặt lại: tắt mọi chặn; đã đưa " + clearedPolicies
-                + " chính sách vào Thùng rác Undo và tắt sạch mọi chặn Proxy.", null);
-        return clearedPolicies;
+        log("Đã đặt lại: tắt mọi chặn, " + cleared + " luật đã xóa còn lấy lại được.", null);
+        return cleared;
     }
 
     // =================================================================== Live Request Composer (V_3.4_beta)
@@ -2855,45 +2386,6 @@ public final class Engine {
     /** V_16.12: see {@link RequestComposer#pushRawToRepeater}. */
     public void pushRawToRepeater(Service svc, byte[] rawRequest, String tabName) {
         composer.pushRawToRepeater(svc, rawRequest, tabName);
-    }
-
-    public void toggleEndpointProxyHold(ApiGroup g, boolean hold) {
-        if (g == null) return;
-        actionEngine.setEndpointProxyHold(g.method(), g.path(), hold);
-        g.setActiveIdNote(hold ? "Chặn ở Proxy (giữ ID trên site)" : null);
-        touch(g);
-        log((hold ? "Bật" : "Tắt") + " giữ lại ở Proxy cho " + g.method() + " "
-                + actionEngine.template(g.path()), g.gid());
-    }
-
-    public void toggleEndpointInterceptWait(ApiGroup g, boolean on) {
-        if (g == null) return;
-        actionEngine.setEndpointInterceptWait(g.method(), g.path(), on);
-        if (on) {
-            actionEngine.setInterceptWaitEnabled(true);
-        }
-        g.setActiveIdNote(on ? "Chặn chờ duyệt (Đợi tôi bấm Gửi)" : null);
-        touch(g);
-        changes.structure();
-        log((on ? "Bật" : "Tắt") + " Chặn chờ duyệt (Đợi tôi bấm Gửi) cho endpoint " + g.method() + " "
-                + actionEngine.template(g.path()), g.gid());
-    }
-
-    public void toggleBranchInterceptWait(String branchPath, boolean on) {
-        if (Text.blank(branchPath)) return;
-        String norm = Hierarchy.normalize(branchPath);
-        actionEngine.setBranchInterceptWait(norm, on);
-        if (on) {
-            actionEngine.setInterceptWaitEnabled(true);
-        }
-        changes.structure();
-        log((on ? "Bật" : "Tắt") + " Chặn chờ duyệt (Đợi tôi bấm Gửi) cho nhánh '" + norm + "'", null);
-    }
-
-    public void setInterceptWaitEnabled(boolean on) {
-        actionEngine.setInterceptWaitEnabled(on);
-        changes.structure();
-        log((on ? "Bật" : "Tắt") + " chế độ Chặn chờ duyệt trực tiếp tại Proxy", null);
     }
 
     /**

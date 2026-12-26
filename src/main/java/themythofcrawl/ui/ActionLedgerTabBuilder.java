@@ -488,12 +488,12 @@ final class ActionLedgerTabBuilder {
             root.add(explainerPanel, BorderLayout.SOUTH);
 
             releaseApiBtn.addActionListener(Ui.safe(e -> {
-                engine.releaseApiToNone(focusGroup, false);
+                engine.gate().api(focusGroup, null);
                 if (refreshBanner != null) refreshBanner.run();
                 if (onAfterAction != null) onAfterAction.run();
             }));
             allowApiBtn.addActionListener(Ui.safe(e -> {
-                engine.releaseApiToNone(focusGroup, true);
+                engine.gate().api(focusGroup, themythofcrawl.model.ActionPolicy.ProxyEffect.ALLOW_EXPLICIT);
                 if (refreshBanner != null) refreshBanner.run();
                 if (onAfterAction != null) onAfterAction.run();
             }));

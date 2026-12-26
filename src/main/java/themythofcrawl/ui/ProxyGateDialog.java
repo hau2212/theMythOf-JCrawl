@@ -278,7 +278,7 @@ final class ProxyGateDialog {
             problem.setForeground(th.danger.text());
             dirty.setForeground(th.warning.text());
             JButton offAll = Ui.dangerBtn("Tắt chặn toàn bộ (mọi luật)", t -> Icons.stop(t.danger.text()), () -> {
-                engine.toggleQuickActionFromHeader(false);
+                engine.gate().turn(false);
                 load();
                 notifyChanged();
             });
@@ -434,7 +434,7 @@ final class ProxyGateDialog {
             status.setForeground(s.on() ? th.warning.text() : th.fg);
             themythofcrawl.core.GateScope gs = formScope();
             sentence.setText(s.sentence() + (s.on() && gs.active() ? " " + gs.sentence() + "." : ""));
-            String last = engine.lastGateSkip();
+            String last = engine.gate().passedBy();
             gsSkip.setText(Text.blank(last) ? " " : "Vừa cho qua vì phạm vi thêm: " + Text.shortPath(last, 90));
             diagram.show(s.on(), s.effect());
             String p = s.on() ? s.problem() : null;
@@ -517,7 +517,7 @@ final class ProxyGateDialog {
             } catch (IllegalArgumentException ignored) {
                 // keep raw as path
             }
-            testResult.setText(engine.explainProtection(String.valueOf(testMethod.getSelectedItem()), host, path, null));
+            testResult.setText(engine.gate().explain(String.valueOf(testMethod.getSelectedItem()), host, path, null));
         }
 
         private void notifyChanged() {

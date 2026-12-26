@@ -82,11 +82,9 @@ public final class ConfigWords {
         pick("action_mode", "Khi gặp API thao tác", "POST, PUT, PATCH, DELETE", "chế độ thao tác chặn",
                 "NONE", "Tắt", "Request đi thẳng tới site",
                 "AUTO_SMART", "Tự động", "Giữ bản 200 nếu có; gặp 4xx thì đổi ID hoặc tạo mới trước rồi gửi",
-                "HOLD_AT_PROXY", "Giữ lại", "Không gửi tới site, trình duyệt nhận 200 giả. Chỉ gửi khi bạn bấm Gửi",
                 "LOCK_2XX", "Bằng chứng 200", "Lưu response 2xx đầu tiên, sau này gửi ra 4xx vẫn còn",
                 "LIVE_ID_POOL", "Đổi ID", "Thay ID đã xóa bằng ID còn dùng được của API cùng họ",
-                "PRODUCER_RECREATE", "Tạo trước", "Gọi API tạo để có ID mới rồi mới gửi",
-                "INTERCEPT_WAIT", "Chờ duyệt", "Request dừng ở Burp cho tới khi bạn bấm Gửi");
+                "PRODUCER_RECREATE", "Tạo trước", "Gọi API tạo để có ID mới rồi mới gửi");
         pick("lock_2xx_strategy", "Gửi lại API đã có bản 200", "", "gửi lại khi có 200",
                 "INHERIT_200", "Dùng bản 200 cũ", "Không gửi, trả lại response đã lưu",
                 "REAL_SEND_FRESH_ID", "Gửi với ID mới", "Đổi ID cùng họ hoặc tạo trước, gửi thật",

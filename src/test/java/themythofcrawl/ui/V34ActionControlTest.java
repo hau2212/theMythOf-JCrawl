@@ -18,7 +18,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Properties;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -34,6 +33,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.OldList;
 import themythofcrawl.app.Bridge;
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.MemoryStorage;
@@ -43,7 +43,7 @@ import themythofcrawl.core.ActionEngine.ActionMode;
 import themythofcrawl.core.ActionGateAuditLog;
 import themythofcrawl.core.ActionPolicyLedger;
 import themythofcrawl.core.Config;
-import themythofcrawl.model.ActionInterceptRule;
+import themythofcrawl.core.OldRules;
 import themythofcrawl.model.ActionPolicy;
 import themythofcrawl.model.ActionPolicy.PathMatchType;
 import themythofcrawl.model.ActionPolicy.ProxyEffect;
@@ -188,24 +188,22 @@ final class V34ActionControlTest {
             assertEquals(ActionMode.NONE, e.effectiveActionMode(g));
 
             // 2. Select HOLD_AT_PROXY on this API -> Proxy intercepts with spoof 200
-            e.setApiActionMode(g, ActionMode.HOLD_AT_PROXY);
-            assertTrue(e.actionEngine().isEndpointProxyHold("DELETE", "/api/orders/55"));
-            assertNotNull(e.actionEngine().policyLedger().findById("pol-api-" + g.gid()));
+            e.gate().api(g, ProxyEffect.HOLD_SPOOF);
+            assertEquals(ProxyEffect.HOLD_SPOOF, e.gate().of(g).proxyEffect());
             Engine.ProxyInterceptOutcome blocked = e.evaluateProxyIntercept(
-                    SVC, rawReq("DELETE", "/api/orders/55", ""), "https://app.example.com/api/orders/55");
+                    UiSmokeTest.SVC, rawReq("DELETE", "/api/orders/55", ""), "https://api.example.test/api/orders/55");
             assertTrue(blocked.shouldBlock());
-            assertEquals(ActionInterceptRule.Effect.BLOCK_SPOOF, blocked.effect());
+            assertEquals(ProxyEffect.HOLD_SPOOF, blocked.effect());
             assertNotNull(blocked.spoofResponse());
 
             // 3. Unselect / revert back to NONE -> atomic cleanup releases hold & policy!
-            e.setApiActionMode(g, ActionMode.NONE);
-            assertFalse(e.actionEngine().isEndpointProxyHold("DELETE", "/api/orders/55"));
-            assertFalse(e.actionEngine().isEndpointInterceptWait("DELETE", "/api/orders/55"));
-            assertNull(e.actionEngine().policyLedger().findById("pol-api-" + g.gid()));
+            e.gate().api(g, null);
+            assertNull(e.gate().of(g));
+            assertEquals(0, e.actionEngine().policyLedger().size());
             assertEquals(ActionMode.NONE, e.effectiveActionMode(g));
 
             Engine.ProxyInterceptOutcome passed = e.evaluateProxyIntercept(
-                    SVC, rawReq("DELETE", "/api/orders/55", ""), "https://app.example.com/api/orders/55");
+                    UiSmokeTest.SVC, rawReq("DELETE", "/api/orders/55", ""), "https://api.example.test/api/orders/55");
             assertNull(passed, "After reverting to NONE, Proxy must return null (pass through cleanly)");
 
             // 4. Sending twice in NONE mode honestly returns 200 then 400 (no spoofing, no auto-heal)
@@ -216,13 +214,13 @@ final class V34ActionControlTest {
             assertEquals(2, callCount.get());
 
             // 5. Emergency Reset All clears policies into Undo Trash and restores clean NONE
-            e.setApiActionMode(g, ActionMode.INTERCEPT_WAIT);
+            e.gate().api(g, ProxyEffect.INTERCEPT_WAIT);
             assertTrue(e.actionEngine().policyLedger().activeBlockingCount() > 0);
             int cleared = e.resetAllActionControls();
             assertTrue(cleared >= 1);
             assertEquals(ActionMode.NONE, e.config().actionMode);
             assertEquals(0, e.actionEngine().policyLedger().size());
-            assertFalse(e.actionEngine().isInterceptWaitEnabled());
+            assertFalse(e.gate().on());
             assertFalse(e.actionEngine().policyLedger().trash().isEmpty(), "Reset All must soft-delete into Undo Trash");
         } finally {
             e.close();
@@ -348,13 +346,10 @@ final class V34ActionControlTest {
         assertEquals(ledger.size(), impCount);
         assertEquals(ledger.all().get(0).id(), imported.all().get(0).id());
 
-        // LEGACY MIGRATION
-        ActionInterceptRule legacy = new ActionInterceptRule(
-                "leg-1", "Legacy Delete Block", true, ActionInterceptRule.Effect.BLOCK_SPOOF,
-                "Billing", true, "", ActionInterceptRule.PathMatchType.WILDCARD, "/api/billing/*",
-                Set.of("DELETE"), 200, ActionInterceptRule.DEFAULT_SPOOF_BODY);
+        // THE LIST BEFORE V_3.4, saved by a version up to V_16.21
         ActionPolicyLedger mig = new ActionPolicyLedger();
-        assertEquals(1, mig.migrateFromLegacyRules(List.of(legacy)));
+        assertTrue(OldRules.load(mig, null, OldList.json(OldList.rule("leg-1", "Legacy Delete Block", true, "BLOCK_SPOOF",
+                "Billing", true, "", "WILDCARD", "/api/billing/*", List.of("DELETE"), 200, "")), false));
         assertEquals("leg-1", mig.all().get(0).id());
         assertEquals(ScopeType.BRANCH, mig.all().get(0).scopeType());
     }
@@ -392,7 +387,7 @@ final class V34ActionControlTest {
             var outBlocked = e.evaluateProxyIntercept(SVC, rawReq("DELETE", "/api/orders/10", ""),
                     "https://app.example.com/api/orders/10");
             assertNotNull(outBlocked);
-            assertEquals(ActionInterceptRule.Effect.INTERCEPT_WAIT, outBlocked.effect());
+            assertEquals(ProxyEffect.INTERCEPT_WAIT, outBlocked.effect());
             assertTrue(outBlocked.auditSeq() > 0);
             e.recordGateAuditOutcome(outBlocked.auditSeq(), "FORWARDED");
 

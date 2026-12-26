@@ -154,11 +154,11 @@ class V116SendScopeTest {
             Engine.ProxyInterceptOutcome other = e.evaluateProxyIntercept(new Service("google.com", 443, true), post,
                     "https://google.com/api/o");
             assertTrue(other == null || !other.shouldWait() && !other.shouldBlock(), "other host goes through");
-            assertTrue(e.lastGateSkip().contains("không có trong danh sách host"), e.lastGateSkip());
+            assertTrue(e.gate().passedBy().contains("không có trong danh sách host"), e.gate().passedBy());
             Engine.ProxyInterceptOutcome pay = e.evaluateProxyIntercept(new Service("pay.shop.vn", 443, true), post,
                     "https://pay.shop.vn/api/o");
             assertTrue(pay == null || !pay.shouldWait() && !pay.shouldBlock(), "excluded host goes through");
-            assertTrue(e.explainProtection("POST", "google.com", "/api/o", null).contains("bỏ qua"));
+            assertTrue(e.gate().explain("POST", "google.com", "/api/o", null).contains("bỏ qua"));
 
             // Burp scope
             c = e.config().copy();

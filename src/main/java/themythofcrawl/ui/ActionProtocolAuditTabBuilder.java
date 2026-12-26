@@ -360,9 +360,9 @@ final class ActionProtocolAuditTabBuilder {
                 ApiGroup g = engine.group(sr.gid());
                 if (g == null) continue;
                 if (eff == ProxyEffect.PASS_NONE) {
-                    engine.releaseApiToNone(g, false);
+                    engine.gate().api(g, null);
                 } else if (eff == ProxyEffect.ALLOW_EXPLICIT) {
-                    engine.releaseApiToNone(g, true);
+                    engine.gate().api(g, themythofcrawl.model.ActionPolicy.ProxyEffect.ALLOW_EXPLICIT);
                 } else {
                     String tpl = engine.sameApi().common(g.host(), g.path());
                     long now = System.currentTimeMillis();

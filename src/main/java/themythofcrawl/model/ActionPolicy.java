@@ -34,8 +34,8 @@ import themythofcrawl.excel.PathMatch;
  */
 public final class ActionPolicy {
 
-    public static final List<String> ALL_METHODS = ActionInterceptRule.ALL_METHODS;
-    public static final String DEFAULT_SPOOF_BODY = ActionInterceptRule.DEFAULT_SPOOF_BODY;
+    public static final List<String> ALL_METHODS = List.of("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS");
+    public static final String DEFAULT_SPOOF_BODY = "{\"status\":\"held_by_jcrawl\",\"ok\":true,\"server_id\":\"kept\"}";
     private static final DateTimeFormatter TS_FMT =
             DateTimeFormatter.ofPattern("HH:mm:ss dd/MM").withZone(ZoneId.systemDefault());
 
@@ -127,28 +127,6 @@ public final class ActionPolicy {
             return this == INTERCEPT_WAIT;
         }
 
-        public ActionInterceptRule.Effect toLegacyEffect() {
-            return switch (this) {
-                case INTERCEPT_WAIT -> ActionInterceptRule.Effect.INTERCEPT_WAIT;
-                case HOLD_SPOOF -> ActionInterceptRule.Effect.BLOCK_SPOOF;
-                case BLOCK_DROP -> ActionInterceptRule.Effect.BLOCK_DROP;
-                case ALLOW_EXPLICIT -> ActionInterceptRule.Effect.ALLOW;
-                case PASS_NONE -> null;
-            };
-        }
-
-        public static ProxyEffect fromLegacy(ActionInterceptRule.Effect e) {
-            if (e == null) {
-                return PASS_NONE;
-            }
-            return switch (e) {
-                case INTERCEPT_WAIT -> INTERCEPT_WAIT;
-                case BLOCK_SPOOF -> HOLD_SPOOF;
-                case BLOCK_DROP -> BLOCK_DROP;
-                case ALLOW -> ALLOW_EXPLICIT;
-            };
-        }
-
         public static ProxyEffect parse(String raw) {
             if (raw == null || raw.isBlank()) {
                 return PASS_NONE;
@@ -174,18 +152,6 @@ public final class ActionPolicy {
 
         PathMatchType(String label) {
             this.label = label;
-        }
-
-        public static PathMatchType fromLegacy(ActionInterceptRule.PathMatchType t) {
-            if (t == null) {
-                return WILDCARD;
-            }
-            return switch (t) {
-                case WILDCARD -> WILDCARD;
-                case TEMPLATE -> TEMPLATE;
-                case CONTAINS -> CONTAINS;
-                case REGEX -> REGEX;
-            };
         }
 
         public static PathMatchType parse(String raw) {
@@ -231,6 +197,16 @@ public final class ActionPolicy {
     private long lastHitAt;
     private String lastHitSummary;
     private int hitCount;
+
+    // V_16.22: what a rule of a version before keeps of its ways, so that it holds what it held
+    /** Reads a request the way of the list before V_3.4 ({@link OldWay}). */
+    private boolean oldWay;
+    /** Asked after the general gate; any other rule is asked before it. */
+    private boolean afterGate;
+    /** Only a request JCrawl would put on the tree. */
+    private boolean captured;
+    /** Turned off by the switch of the whole gate, and on again by it. */
+    private boolean paused;
 
     public ActionPolicy(
             String id,
@@ -309,7 +285,7 @@ public final class ActionPolicy {
                 pathMatchType, pathPattern, targetApiGid, methods,
                 stage, proxyEffect, replayMode, spoofStatus, spoofBody,
                 producerGid, producerJsonPath,
-                createdAt, updatedAt, createdFrom, lastHitAt, lastHitSummary, hitCount);
+                createdAt, updatedAt, createdFrom, lastHitAt, lastHitSummary, hitCount).marks(this);
     }
 
     /** V_16.21: the same rule for branches that have other names now; a name made from the branch follows. */
@@ -329,7 +305,7 @@ public final class ActionPolicy {
                 pathMatchType, pathPattern, targetApiGid, methods,
                 stage, proxyEffect, replayMode, spoofStatus, spoofBody,
                 producerGid, producerJsonPath,
-                createdAt, updatedAt, createdFrom, lastHitAt, lastHitSummary, hitCount);
+                createdAt, updatedAt, createdFrom, lastHitAt, lastHitSummary, hitCount).marks(this);
     }
 
     public ActionPolicy duplicateWithNewId() {
@@ -342,7 +318,37 @@ public final class ActionPolicy {
                 pathMatchType, pathPattern, targetApiGid, methods,
                 stage, proxyEffect, replayMode, spoofStatus, spoofBody,
                 producerGid, producerJsonPath,
-                now, now, "Nhân bản", 0L, "", 0);
+                now, now, "Nhân bản", 0L, "", 0).marks(this);
+    }
+
+    private ActionPolicy marks(ActionPolicy from) {
+        oldWay = from.oldWay;
+        afterGate = from.afterGate;
+        captured = from.captured;
+        paused = from.paused;
+        return this;
+    }
+
+    /** The same, but it says nothing any more about how an API is sent again. */
+    public ActionPolicy atProxyOnly() {
+        Map<String, Object> m = toMap();
+        m.put("stage", Stage.PROXY_GATE.name());
+        m.put("replay_mode", ActionEngine.ActionMode.NONE.name());
+        return fromMap(m);
+    }
+
+    /** Off because the whole gate is: comes on again with it. */
+    public ActionPolicy resting(boolean paused) {
+        this.paused = paused && !enabled;
+        return this;
+    }
+
+    /** See the fields of these names. */
+    public ActionPolicy marked(boolean oldWay, boolean afterGate, boolean captured) {
+        this.oldWay = oldWay;
+        this.afterGate = afterGate;
+        this.captured = captured;
+        return this;
     }
 
     public static ActionPolicy quickBranchWait(String branchPath, Collection<String> methods, String createdFrom) {
@@ -406,70 +412,6 @@ public final class ActionPolicy {
                 0L, "", 0);
     }
 
-    public static ActionPolicy fromLegacyRule(ActionInterceptRule rule, int priority) {
-        if (rule == null) {
-            return null;
-        }
-        ScopeType scope;
-        List<String> branches = new ArrayList<>();
-        if (!Text.blank(rule.branchScope())) {
-            branches.add(rule.branchScope());
-            scope = ScopeType.BRANCH;
-        } else if (!Text.blank(rule.pathPattern())) {
-            scope = ScopeType.PATH_PATTERN;
-        } else if (!rule.methods().isEmpty() && rule.methods().size() < ALL_METHODS.size()) {
-            scope = ScopeType.METHOD_MATRIX;
-        } else {
-            scope = ScopeType.GLOBAL;
-        }
-        long now = System.currentTimeMillis();
-        return new ActionPolicy(
-                rule.id(),
-                rule.rawName(),
-                "Di trú tự động từ Luật Chặn Proxy",
-                rule.enabled(),
-                priority,
-                scope,
-                branches,
-                rule.includeSubBranches(),
-                rule.hostPattern(),
-                PathMatchType.fromLegacy(rule.pathMatchType()),
-                rule.pathPattern(),
-                null,
-                rule.methods(),
-                Stage.PROXY_GATE,
-                ProxyEffect.fromLegacy(rule.effect()),
-                ActionEngine.ActionMode.NONE,
-                rule.spoofStatus(),
-                rule.spoofBody(),
-                null,
-                "",
-                now,
-                now,
-                "Di trú v2.4",
-                0L,
-                "",
-                rule.hitCount());
-    }
-
-    public ActionInterceptRule toLegacyRule() {
-        ActionInterceptRule.Effect eff = proxyEffect.toLegacyEffect();
-        if (eff == null) {
-            return null;
-        }
-        String firstBranch = targetBranches.isEmpty() ? "" : targetBranches.iterator().next();
-        ActionInterceptRule.PathMatchType legacyPt = switch (pathMatchType) {
-            case TEMPLATE -> ActionInterceptRule.PathMatchType.TEMPLATE;
-            case CONTAINS -> ActionInterceptRule.PathMatchType.CONTAINS;
-            case REGEX -> ActionInterceptRule.PathMatchType.REGEX;
-            default -> ActionInterceptRule.PathMatchType.WILDCARD;
-        };
-        ActionInterceptRule r = new ActionInterceptRule(
-                id, name, enabled, eff, firstBranch, includeSubBranches,
-                hostPattern, legacyPt, pathPattern, methods, spoofStatus, spoofBody);
-        return r;
-    }
-
     // ---- Getters & Mutators
     public String id() { return id; }
     public String name() { return name.isEmpty() ? defaultDisplayName() : name; }
@@ -498,10 +440,28 @@ public final class ActionPolicy {
     public long lastHitAt() { return lastHitAt; }
     public String lastHitSummary() { return lastHitSummary; }
     public int hitCount() { return hitCount; }
+    public boolean oldWay() { return oldWay; }
+    public boolean afterGate() { return afterGate; }
+    public boolean captured() { return captured; }
+    public boolean paused() { return paused; }
+
+    /** It takes part in what becomes of a request at the Proxy, and stops it. */
+    public boolean stops() {
+        return enabled && stage.appliesToProxy() && proxyEffect.isBlock();
+    }
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+        this.paused = false;
         this.updatedAt = System.currentTimeMillis();
+    }
+
+    /** The switch of the whole gate: off, and on again if that is what turned it off. */
+    public void pause(boolean pause) {
+        if (pause ? enabled : paused) {
+            enabled = !pause;
+            paused = pause;
+        }
     }
 
     public void setPriority(int priority) {
@@ -642,6 +602,9 @@ public final class ActionPolicy {
         if (!enabled) {
             return false;
         }
+        if (oldWay) {
+            return OldWay.matches(this, activeBranch, host, method, rawPath, known);
+        }
         // 1. Method filter
         String m = method == null ? "" : method.trim().toUpperCase(Locale.ROOT);
         if (!methods.isEmpty() && !methods.contains(m)) {
@@ -667,18 +630,15 @@ public final class ActionPolicy {
                 yield pathPattern.isEmpty() || pathOk(rawPath, known);
             }
             case API_EXACT -> {
-                if (apiGid != null && targetApiGid != null && apiGid.equals(targetApiGid)) {
-                    yield true;
-                }
                 if (!pathPattern.isEmpty()) {
                     yield sameApi(rawPath, pathPattern, known) && (!letsPass() || valuesOnly(rawPath, pathPattern, known));
                 }
-                yield false;
+                yield apiGid != null && apiGid.equals(targetApiGid);        // V_16.22: another workspace has another API of that number
             }
         };
     }
 
-    private boolean letsPass() {
+    boolean letsPass() {
         return stage.appliesToProxy() && (proxyEffect == ProxyEffect.ALLOW_EXPLICIT || proxyEffect == ProxyEffect.PASS_NONE);
     }
 
@@ -847,6 +807,13 @@ public final class ActionPolicy {
                 + body;
     }
 
+    /** Only written when it is so: a rule without marks is the text it was in the versions before. */
+    private static void mark(Map<String, Object> m, String key, boolean is) {
+        if (is) {
+            m.put(key, true);
+        }
+    }
+
     public Map<String, Object> toMap() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id);
@@ -881,6 +848,10 @@ public final class ActionPolicy {
         m.put("last_hit_at", lastHitAt);
         m.put("last_hit_summary", lastHitSummary);
         m.put("hit_count", hitCount);
+        mark(m, "old_way", oldWay);
+        mark(m, "after_gate", afterGate);
+        mark(m, "captured_only", captured);
+        mark(m, "paused", paused);
         return m;
     }
 
@@ -915,7 +886,7 @@ public final class ActionPolicy {
                 rm = ActionEngine.ActionMode.NONE;
             }
         }
-        return new ActionPolicy(
+        ActionPolicy p = new ActionPolicy(
                 str(map.get("id")),
                 str(map.get("name")),
                 str(map.get("description")),
@@ -941,7 +912,10 @@ public final class ActionPolicy {
                 str(map.get("created_from")),
                 numLong(map.get("last_hit_at"), 0L),
                 str(map.get("last_hit_summary")),
-                numInt(map.get("hit_count"), 0));
+                numInt(map.get("hit_count"), 0))
+                .marked(bool(map.get("old_way"), false), bool(map.get("after_gate"), false), bool(map.get("captured_only"), false));
+        p.paused = !p.enabled && bool(map.get("paused"), false);
+        return p;
     }
 
     public static String listToJson(List<ActionPolicy> policies) {

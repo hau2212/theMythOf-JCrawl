@@ -51,7 +51,6 @@ import themythofcrawl.core.ProxyInterceptQueue.PendingRequest;
 import themythofcrawl.core.ProxyInterceptQueue.ResolutionKind;
 import themythofcrawl.core.RawHttp;
 import themythofcrawl.core.Text;
-import themythofcrawl.model.ActionInterceptRule;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.ui.kit.MethodChipBar;
 import themythofcrawl.ui.kit.ModernToggleSwitch;
@@ -264,15 +263,12 @@ public final class ProxyInterceptDialog {
 
         final boolean[] syncingUi = {false};
 
-        ModernToggleSwitch masterSwitch = new ModernToggleSwitch(ae.isInterceptWaitEnabled(), true)
+        ModernToggleSwitch masterSwitch = new ModernToggleSwitch(engine.gate().on(), true)
                 .labels("Đang chặn", "Đang tắt");
         masterSwitch.setToolTipText("Bật hoặc tắt Chặn chờ duyệt (giữ request lại đợi thao tác)");
 
-        JCheckBox allScopeChk = new JCheckBox("Toàn bộ nhánh", ae.isInterceptWaitAllScope());
-        allScopeChk.setOpaque(false);
-        allScopeChk.setToolTipText("Chặn tất cả request khớp các HTTP Method bên cạnh trên mọi đường dẫn / nhánh");
 
-        MethodChipBar methodBar = new MethodChipBar(ae.getInterceptWaitMethods(), true);
+        MethodChipBar methodBar = new MethodChipBar(engine.proxyGate().methods(), true);
 
         JCheckBox autoOpenChk = new JCheckBox("Tự mở cửa sổ khi có chặn", queue.isAutoOpenWindow());
         autoOpenChk.setOpaque(false);
@@ -282,7 +278,7 @@ public final class ProxyInterceptDialog {
 
         JPanel row1 = new JPanel(new BorderLayout(8, 0));
         row1.setOpaque(false);
-        row1.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Chặn Proxy:"), masterSwitch, allScopeChk, methodBar), BorderLayout.WEST);
+        row1.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Chặn Proxy:"), masterSwitch, methodBar), BorderLayout.WEST);
         row1.add(autoOpenChk, BorderLayout.EAST);
 
         // Row 2: Quick Pin buttons + Open Rules + Active Pinned Chips
@@ -523,37 +519,14 @@ public final class ProxyInterceptDialog {
         Runnable refresh = () -> {
             syncingUi[0] = true;
             try {
-                boolean on = ae.isInterceptWaitEnabled();
+                boolean on = engine.gate().on();
                 masterSwitch.setOn(on, false);
-                allScopeChk.setSelected(ae.isInterceptWaitAllScope());
                 autoOpenChk.setSelected(queue.isAutoOpenWindow());
 
-                methodBar.setSelectedMethods(ae.getInterceptWaitMethods());
+                methodBar.setSelectedMethods(engine.proxyGate().methods());
 
                 // Refresh pinned branches & APIs chips
                 pinnedChipsRow.removeAll();
-                for (String b : ae.getInterceptWaitBranches()) {
-                    pinnedChipsRow.add(makeRemovableChip("Nhánh: " + Text.shortPath(b, 26), t -> t.accent, () -> {
-                        engine.toggleBranchInterceptWait(b, false);
-                        if (refreshHolder[0] != null) refreshHolder[0].run();
-                        if (ui != null) ui.syncHeader();
-                    }));
-                }
-                for (String ep : ae.getInterceptWaitEndpoints()) {
-                    pinnedChipsRow.add(makeRemovableChip("API: " + Text.shortPath(ep, 28), t -> t.warning, () -> {
-                        int sp = ep.indexOf(' ');
-                        if (sp > 0) {
-                            ae.setEndpointInterceptWait(ep.substring(0, sp), ep.substring(sp + 1), false);
-                        }
-                        if (refreshHolder[0] != null) refreshHolder[0].run();
-                        if (ui != null) ui.syncHeader();
-                    }));
-                }
-                if (ae.getInterceptWaitBranches().isEmpty() && ae.getInterceptWaitEndpoints().isEmpty()) {
-                    pinnedChipsRow.add(Ui.muted(ae.isInterceptWaitAllScope()
-                            ? "Đang áp dụng: Toàn bộ nhánh theo các Method đã chọn"
-                            : "Chưa ghim nhánh / API nào. Bấm 'Chặn nhánh hiện tại' hoặc chọn 'Toàn bộ nhánh'"));
-                }
                 pinnedChipsRow.revalidate();
                 pinnedChipsRow.repaint();
 
@@ -685,33 +658,23 @@ public final class ProxyInterceptDialog {
             if (syncingUi[0]) {
                 return;
             }
-            engine.setInterceptWaitEnabled(on);
+            engine.gate().turn(on);
             refresh.run();
             if (ui != null) ui.syncHeader();
         });
-
-        allScopeChk.addActionListener(Ui.safe(e -> {
-            if (syncingUi[0]) {
-                return;
-            }
-            ae.setInterceptWaitAllScope(allScopeChk.isSelected());
-            refresh.run();
-            if (ui != null) ui.syncHeader();
-        }));
 
         methodBar.onChange(selMethods -> {
             if (syncingUi[0]) {
                 return;
             }
-            for (String m : ActionInterceptRule.ALL_METHODS) {
-                ae.toggleInterceptWaitMethod(m, selMethods.contains(m));
-            }
+            themythofcrawl.core.ProxyGate.Settings s = engine.proxyGate();
+            engine.setProxyGate(new themythofcrawl.core.ProxyGate.Settings(s.on(), s.scope(), s.host(), s.path(), s.branch(), new java.util.LinkedHashSet<>(selMethods), s.effect()));
             if (ui != null) ui.syncHeader();
         });
 
         pinBranchBtn.addActionListener(Ui.safe(e -> {
             String curBranch = engine.activeBranch().name();
-            engine.toggleBranchInterceptWait(curBranch, true);
+            engine.gate().branch(curBranch, themythofcrawl.model.ActionPolicy.ProxyEffect.INTERCEPT_WAIT);
             refresh.run();
             if (ui != null) {
                 ui.syncHeader();
@@ -724,7 +687,7 @@ public final class ProxyInterceptDialog {
             if (curApi == null) {
                 return;
             }
-            engine.toggleEndpointInterceptWait(curApi, true);
+            engine.gate().api(curApi, themythofcrawl.model.ActionPolicy.ProxyEffect.INTERCEPT_WAIT);
             refresh.run();
             if (ui != null) {
                 ui.syncHeader();

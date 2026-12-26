@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.io.TempDir;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 
+import themythofcrawl.OldList;
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.MemoryStorage;
 import themythofcrawl.app.Prefs;
@@ -43,9 +45,8 @@ import themythofcrawl.excel.PlaceholderCatalog;
 import themythofcrawl.excel.PlaceholderCatalog.MatchKind;
 import themythofcrawl.excel.TargetEntry;
 import themythofcrawl.excel.TargetList;
-import themythofcrawl.model.ActionInterceptRule;
-import themythofcrawl.model.ActionInterceptRule.Effect;
-import themythofcrawl.model.ActionInterceptRule.PathMatchType;
+import themythofcrawl.model.ActionPolicy;
+import themythofcrawl.model.ActionPolicy.ProxyEffect;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.HeaderRule;
 import themythofcrawl.model.Role;
@@ -124,48 +125,47 @@ final class V22BetaTest {
     @Test
     void deliverable2ProactiveProxyInterceptRulesAndPriority() throws Exception {
         Prefs prefs = Prefs.memory();
-        Engine e = newEngine(prefs);
-        e.setDestination("Orders > DeleteFlow");
 
-        // Rule 1 (higher priority): explicit ALLOW exception for GET /api/orders/health
-        ActionInterceptRule allowHealth = new ActionInterceptRule(
-                "r-allow", "Cho qua health", true, Effect.ALLOW,
-                "Orders", true, "", PathMatchType.WILDCARD, "/api/orders/health*",
-                Set.of("GET"), 200, ActionInterceptRule.DEFAULT_SPOOF_BODY);
+        // Saved by a version up to V_16.21. Rule 1 (higher priority): explicit ALLOW exception for GET /api/orders/health
+        Map<String, Object> allowHealth = OldList.rule(
+                "r-allow", "Cho qua health", true, "ALLOW",
+                "Orders", true, "", "WILDCARD", "/api/orders/health*",
+                Set.of("GET"), 200, "");
 
         // Rule 2: BLOCK_SPOOF custom 201 JSON on Orders subtree for POST + DELETE + GET
-        ActionInterceptRule blockOrders = new ActionInterceptRule(
-                "r-block", "Chặn xóa & tạo Orders", true, Effect.BLOCK_SPOOF,
-                "Orders", true, "", PathMatchType.WILDCARD, "/api/orders/*",
+        Map<String, Object> blockOrders = OldList.rule(
+                "r-block", "Chặn xóa & tạo Orders", true, "BLOCK_SPOOF",
+                "Orders", true, "", "WILDCARD", "/api/orders/*",
                 Set.of("POST", "DELETE", "GET"), 201, "{\"ok\":true,\"intercepted\":true}");
 
         // Rule 3: BLOCK_DROP on /api/danger/* for DELETE anywhere
-        ActionInterceptRule dropDanger = new ActionInterceptRule(
-                "r-drop", "Drop danger DELETE", true, Effect.BLOCK_DROP,
-                "", true, "", PathMatchType.WILDCARD, "/api/danger/*",
-                Set.of("DELETE"), 200, ActionInterceptRule.DEFAULT_SPOOF_BODY);
+        Map<String, Object> dropDanger = OldList.rule(
+                "r-drop", "Drop danger DELETE", true, "BLOCK_DROP",
+                "", true, "", "WILDCARD", "/api/danger/*",
+                Set.of("DELETE"), 200, "");
 
-        e.actionEngine().setInterceptRules(List.of(allowHealth, blockOrders, dropDanger));
-        e.saveInterceptRules();
+        prefs.set(Engine.PREF_INTERCEPT_RULES, OldList.json(allowHealth, blockOrders, dropDanger));
+        Engine e = newEngine(prefs);
+        e.setDestination("Orders > DeleteFlow");
 
         // Health GET must be ALLOWED despite Rule 2 matching GET /api/orders/*
         byte[] getHealth = "GET /api/orders/health HTTP/1.1\r\nHost: api.example.test\r\n\r\n".getBytes(StandardCharsets.UTF_8);
         Engine.ProxyInterceptOutcome outHealth = e.evaluateProxyIntercept(UiSmokeTest.SVC, getHealth, "https://api.example.test/api/orders/health");
         assertNotNull(outHealth);
-        assertEquals(Effect.ALLOW, outHealth.effect());
+        assertEquals(ProxyEffect.ALLOW_EXPLICIT, outHealth.effect());
         assertFalse(outHealth.shouldBlock());
 
         // DELETE /api/orders/99 must be BLOCK_SPOOF with HTTP 201 + custom JSON body
         byte[] delOrder = "DELETE /api/orders/99 HTTP/1.1\r\nHost: api.example.test\r\n\r\n".getBytes(StandardCharsets.UTF_8);
         Engine.ProxyInterceptOutcome outDel = e.evaluateProxyIntercept(UiSmokeTest.SVC, delOrder, "https://api.example.test/api/orders/99");
         assertNotNull(outDel);
-        assertEquals(Effect.BLOCK_SPOOF, outDel.effect());
+        assertEquals(ProxyEffect.HOLD_SPOOF, outDel.effect());
         assertTrue(outDel.shouldBlock());
         assertTrue(outDel.spoofResponse().startsWith("HTTP/1.1 201 "), "Custom 201 status must be applied");
         assertTrue(outDel.spoofResponse().contains("\"intercepted\":true"));
 
         // Capture held request into Engine via onProxyHeldRequest (runs on captureExec)
-        e.onProxyHeldRequest(UiSmokeTest.SVC, delOrder, "https://api.example.test/api/orders/99", outDel.matchedRule());
+        e.onProxyHeldRequest(UiSmokeTest.SVC, delOrder, "https://api.example.test/api/orders/99", outDel.rule(), null);
         long deadline = System.currentTimeMillis() + 2000;
         while (e.groups().isEmpty() && System.currentTimeMillis() < deadline) {
             Thread.sleep(20);
@@ -176,15 +176,16 @@ final class V22BetaTest {
         byte[] delDanger = "DELETE /api/danger/nuke HTTP/1.1\r\nHost: api.example.test\r\n\r\n".getBytes(StandardCharsets.UTF_8);
         Engine.ProxyInterceptOutcome outDrop = e.evaluateProxyIntercept(UiSmokeTest.SVC, delDanger, "https://api.example.test/api/danger/nuke");
         assertNotNull(outDrop);
-        assertEquals(Effect.BLOCK_DROP, outDrop.effect());
+        assertEquals(ProxyEffect.BLOCK_DROP, outDrop.effect());
         assertTrue(outDrop.shouldBlock());
 
         // JSON persistence round-trip in a fresh Engine sharing the same Prefs
         Engine e2 = newEngine(prefs);
-        assertEquals(3, e2.actionEngine().interceptRules().size());
-        assertEquals("r-allow", e2.actionEngine().interceptRules().get(0).id());
-        assertEquals(201, e2.actionEngine().interceptRules().get(1).spoofStatus());
-        assertEquals(Effect.BLOCK_DROP, e2.actionEngine().interceptRules().get(2).effect());
+        List<ActionPolicy> kept = e2.actionPolicyLedger().all();
+        assertEquals("r-allow", kept.get(0).id());
+        assertEquals(201, kept.get(1).spoofStatus());
+        assertEquals(ProxyEffect.BLOCK_DROP, kept.get(2).proxyEffect());
+        assertEquals("", prefs.get(Engine.PREF_INTERCEPT_RULES), "read once, then it is part of the one list");
     }
 
     @Test
@@ -356,6 +357,13 @@ final class V22BetaTest {
         Files.createDirectories(outDir);
 
         Prefs prefs = Prefs.memory();
+        prefs.set(Engine.PREF_INTERCEPT_RULES, OldList.json(
+                OldList.rule("r1", "Cho qua Healthcheck", true, "ALLOW",
+                        "Orders", true, "", "WILDCARD", "/api/v1/orders/health*", Set.of("GET"), 200, ""),
+                OldList.rule("r2", "Chặn xóa đơn hàng", true, "BLOCK_SPOOF",
+                        "Orders", true, "", "WILDCARD", "/api/v1/orders/*", Set.of("DELETE", "POST"), 200, "{\"ok\":true,\"held\":true}"),
+                OldList.rule("r3", "Drop xóa tài khoản", true, "BLOCK_DROP",
+                        "", true, "", "WILDCARD", "/api/v1/users/delete*", Set.of("DELETE"), 200, "")));
         Engine e = newEngine(prefs);
         e.setDestination("Orders > Checkout");
         e.process(UiSmokeTest.msg("GET", "/api/v1/orders/list"), "Proxy", true, e.activeBranch().id());
@@ -374,14 +382,6 @@ final class V22BetaTest {
                 HeaderRule.of("Authorization", "[REMOVE]", "REMOVE")));
         e.roles().setAll(List.of(admin, manager, guest));
         e.saveRoles();
-
-        e.actionEngine().setInterceptRules(List.of(
-                new ActionInterceptRule("r1", "Cho qua Healthcheck", true, Effect.ALLOW,
-                        "Orders", true, "", PathMatchType.WILDCARD, "/api/v1/orders/health*", Set.of("GET"), 200, ActionInterceptRule.DEFAULT_SPOOF_BODY),
-                new ActionInterceptRule("r2", "Chặn xóa đơn hàng", true, Effect.BLOCK_SPOOF,
-                        "Orders", true, "", PathMatchType.WILDCARD, "/api/v1/orders/*", Set.of("DELETE", "POST"), 200, "{\"ok\":true,\"held\":true}"),
-                new ActionInterceptRule("r3", "Drop xóa tài khoản", true, Effect.BLOCK_DROP,
-                        "", true, "", PathMatchType.WILDCARD, "/api/v1/users/delete*", Set.of("DELETE"), 200, ActionInterceptRule.DEFAULT_SPOOF_BODY)));
 
         List<List<Object>> excelRows = List.of(
                 List.of("STT", "METHOD", "PATH", "POSITION"),

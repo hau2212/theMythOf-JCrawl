@@ -54,25 +54,12 @@ final class DataProtectionDialog {
         ActionPolicyLedger ledger = engine.actionEngine().policyLedger();
         Runnable changed = () -> {
             engine.saveActionPolicies();
-            engine.saveInterceptRules();
             if (onChanged != null) {
                 onChanged.run();
             }
         };
         JPanel root = new JPanel(new BorderLayout(0, 8));
         root.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
-
-        // ---------------------------------------------------------------- legacy banner
-        JPanel banner = new JPanel(new BorderLayout(8, 0));
-        banner.setOpaque(true);
-        banner.setBackground(th.warning.fill());
-        banner.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(th.warning.border()),
-                BorderFactory.createEmptyBorder(6, 10, 6, 10)));
-        JLabel bannerText = new JLabel();
-        bannerText.setForeground(th.warning.text());
-        JButton migrate = Ui.solidPrimary("Gộp vào danh sách luật", t -> Icons.check(t.accent.onSolid(), 12));
-        banner.add(bannerText, BorderLayout.CENTER);
-        banner.add(migrate, BorderLayout.EAST);
 
         // ---------------------------------------------------------------- question 1 = Cổng chặn Proxy
         JPanel q1 = section("Khi crawl: request từ trình duyệt bị chặn hay cho đi?");
@@ -128,7 +115,7 @@ final class DataProtectionDialog {
         }
         JLabel tResult = Ui.bold(" ");
         JButton tRun = Ui.secondaryBtn("Thử", t -> Icons.playTest(t.fg, 12));
-        Runnable runTest = () -> tResult.setText(engine.explainProtection(String.valueOf(tMethod.getSelectedItem()),
+        Runnable runTest = () -> tResult.setText(engine.gate().explain(String.valueOf(tMethod.getSelectedItem()),
                 focus != null ? focus.host() : "", tPath.getText().trim(), String.valueOf(tBranch.getSelectedItem())));
         tRun.addActionListener(Ui.safe(e -> runTest.run()));
         testSec.add(Ui.flow(FlowLayout.LEFT, tMethod, tPath, Ui.muted("ở nhánh"), tBranch, tRun), BorderLayout.CENTER);
@@ -185,10 +172,6 @@ final class DataProtectionDialog {
 
         // ---------------------------------------------------------------- refresh + wiring
         Runnable reload = () -> {
-            int legacy = DataProtection.legacyCount(engine.actionEngine(), engine.config());
-            banner.setVisible(legacy > 0);
-            bannerText.setText("Còn " + legacy + " cấu hình chặn kiểu cũ nằm ngoài danh sách luật (công tắc giữ ở Proxy, chặn chờ"
-                    + " theo nhánh/API, luật Proxy cũ). Gộp vào để chỉ còn một nơi cần xem.");
             gateLine.setText(engine.proxyGate().sentence());
             ActionPolicy keep = rulesList.getSelectedValue();
             rulesModel.clear();
@@ -206,15 +189,6 @@ final class DataProtectionDialog {
             }
             runTest.run();
         };
-        migrate.addActionListener(Ui.safe(e -> {
-            Config c = engine.config().copy();
-            int n = DataProtection.migrateLegacy(engine.actionEngine(), c);
-            engine.applyConfig(c);
-            changed.run();
-            reload.run();
-            Ask.showMessageDialog(Ui.ownerWindow(parent), "Đã gộp " + n + " cấu hình cũ thành luật. Hành vi chặn giữ nguyên.",
-                    "Chặn & gửi lại", JOptionPane.INFORMATION_MESSAGE);
-        }));
         add.addActionListener(Ui.safe(e -> {
             ActionPolicy p = askRule(parent, engine, focus);
             if (p != null) {
@@ -270,7 +244,6 @@ final class DataProtectionDialog {
         }));
 
         JPanel top = new JPanel(new BorderLayout(0, 8));
-        top.add(banner, BorderLayout.NORTH);
         top.add(q1, BorderLayout.CENTER);
         JPanel bottom = new JPanel(new BorderLayout(0, 8));
         bottom.add(testSec, BorderLayout.NORTH);

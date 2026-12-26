@@ -9,9 +9,9 @@ import java.util.function.Supplier;
 import javax.swing.JPopupMenu;
 
 import themythofcrawl.app.Engine;
-import themythofcrawl.core.Config;
 import themythofcrawl.core.IdSwap;
 import themythofcrawl.core.Text;
+import themythofcrawl.model.ActionPolicy;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.Blob;
 import themythofcrawl.model.RoleResult;
@@ -74,21 +74,22 @@ public final class ActionMenus {
     /** What happens to this API while crawling: wait for the user, hold, let through, or by rule. */
     static void gate(ClusterMenu m, Component parent, Engine engine, ApiGroup g, Collection<RoleResult> explicitTargets, Runnable onAfterAction) {
         Collection<RoleResult> targets = explicitTargets == null || explicitTargets.isEmpty() ? engine.defaultTargets(g, true) : explicitTargets;
-        boolean waits = engine.actionEngine().isEndpointInterceptWait(g.method(), g.path()) && engine.actionEngine().isInterceptWaitEnabled();
+        ActionPolicy own = engine.gate().of(g);
+        ActionPolicy.ProxyEffect now = own == null || !own.enabled() ? null : own.proxyEffect();
         m.cluster(Theme.Cluster.ROLE);
-        m.check("Chờ duyệt: dừng ở Burp, đợi bấm Gửi", waits, on -> {
-            engine.toggleEndpointInterceptWait(g, on);
+        m.check("Chờ duyệt: dừng ở Burp, đợi bấm Gửi", now == ActionPolicy.ProxyEffect.INTERCEPT_WAIT, on -> {
+            engine.gate().api(g, on ? ActionPolicy.ProxyEffect.INTERCEPT_WAIT : null);
             if (on) {
                 MainPanel.openInterceptQueue(engine);
             }
             after(onAfterAction);
         });
-        m.check("Giữ lại: không gửi đi, trình duyệt nhận 200 giả", engine.actionEngine().isEndpointProxyHold(g.method(), g.path()), on -> {
-            engine.toggleEndpointProxyHold(g, on);
+        m.check("Giữ lại: không gửi đi, trình duyệt nhận 200 giả", now == ActionPolicy.ProxyEffect.HOLD_SPOOF, on -> {
+            engine.gate().api(g, on ? ActionPolicy.ProxyEffect.HOLD_SPOOF : null);
             after(onAfterAction);
         });
-        m.item("Cho đi thẳng, site trả kết quả thật", Icons::undo, () -> {
-            engine.releaseApiToNone(g, false);
+        m.check("Cho đi thẳng, site trả kết quả thật", now == ActionPolicy.ProxyEffect.ALLOW_EXPLICIT, on -> {
+            engine.gate().api(g, on ? ActionPolicy.ProxyEffect.ALLOW_EXPLICIT : null);
             after(onAfterAction);
         });
         m.item("Luật của API này...", Icons::sliders, () -> ActionWorkbenchDialog.show(parent, engine, g, targets,
@@ -111,7 +112,7 @@ public final class ActionMenus {
 
     static void general(ClusterMenu m, Component parent, Engine engine, ApiGroup active, Runnable onAfterAction) {
         m.cluster(Theme.Cluster.ROLE);
-        m.item("Thiết lập chặn...", Icons::strategyShield, engine.isAnyActionControlActive() ? "đang bật" : "đang tắt", () -> {
+        m.item("Thiết lập chặn...", Icons::strategyShield, engine.gate().on() ? "đang bật" : "đang tắt", () -> {
             MainPanel mp = MainPanel.forEngine(engine);
             if (mp != null) {
                 ProxyGateDialog.show(mp);
@@ -124,10 +125,8 @@ public final class ActionMenus {
                 active, null, ActionWorkbenchDialog.TAB_LEDGER, onAfterAction));
         m.item("Nhật ký chặn, thử luật...", Icons::playTest, engine.actionEngine().gateAuditLog().size() + " dòng",
                 () -> ActionWorkbenchDialog.show(parent, engine, active, null, ActionWorkbenchDialog.TAB_PROTOCOL_AUDIT, onAfterAction));
-        m.check("Giữ lại mọi API thao tác khi crawl", engine.config().holdActionAtProxy, on -> {
-            Config next = engine.config().copy();
-            next.holdActionAtProxy = on;
-            engine.applyConfig(next);
+        m.check("Giữ lại mọi API thao tác khi crawl", engine.gate().holdsActions(), on -> {
+            engine.gate().holdActions(on);
             after(onAfterAction);
         });
         m.item("Tắt mọi chặn, đặt lại từ đầu", Icons::undo, () -> {

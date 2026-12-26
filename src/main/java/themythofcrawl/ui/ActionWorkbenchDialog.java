@@ -197,14 +197,11 @@ public final class ActionWorkbenchDialog {
             ActionEngine ae = engine.actionEngine();
             int activeLedger = ae.policyLedger().activeCount();
             int totalLedger = ae.policyLedger().size();
-            int legacyBlocks = ae.activeBlockRuleCount();
-            int totalActive = activeLedger + legacyBlocks;
-            rulesPill.setText(totalActive == 0 ? "Luật: 0 bật"
-                    : "Luật: " + activeLedger + "/" + totalLedger + " bật"
-                            + (legacyBlocks > 0 ? " (+" + legacyBlocks + ")" : ""));
+            rulesPill.setText(activeLedger == 0 ? "Luật: 0 bật"
+                    : "Luật: " + activeLedger + "/" + totalLedger + " bật");
             rulesPill.setToolTipText(ae.policyLedger().activeSummaryText());
-            rulesPill.setToken(totalActive > 0 ? t -> t.warning : t -> t.success);
-            rulesPill.setIcon(t -> Icons.strategyShield(totalActive > 0 ? t.warning.text() : t.success.text(), 12));
+            rulesPill.setToken(activeLedger > 0 ? t -> t.warning : t -> t.success);
+            rulesPill.setIcon(t -> Icons.strategyShield(activeLedger > 0 ? t.warning.text() : t.success.text(), 12));
 
             if (focusGroup != null) {
                 IdSwap.Place now = engine.actsOn(focusGroup);
@@ -232,8 +229,8 @@ public final class ActionWorkbenchDialog {
             } else {
                 idPill.setText("Phạm vi: tất cả API");
                 idPill.setToken(t -> t.info);
-                snapPill.setText("Giữ lại: " + (engine.config().holdActionAtProxy ? "bật" : "tắt"));
-                snapPill.setToken(engine.config().holdActionAtProxy ? t -> t.warning : t -> t.neutral);
+                snapPill.setText("Giữ lại: " + (engine.gate().holdsActions() ? "bật" : "tắt"));
+                snapPill.setToken(engine.gate().holdsActions() ? t -> t.warning : t -> t.neutral);
                 modePill.setText("Chế độ: " + engine.config().actionMode.shortTitle());
             }
             int alive = 0;
@@ -367,7 +364,7 @@ public final class ActionWorkbenchDialog {
         liveWaitBanner.add(waitTextCol, BorderLayout.CENTER);
 
         final boolean[] syncingBanner = {false};
-        ModernToggleSwitch waitMasterSwitch = new ModernToggleSwitch(engine.actionEngine().isInterceptWaitEnabled(), true)
+        ModernToggleSwitch waitMasterSwitch = new ModernToggleSwitch(engine.gate().on(), true)
                 .labels("Đang chặn", "Đang tắt");
         waitMasterSwitch.setToolTipText(ActionMode.INTERCEPT_WAIT.description);
 
@@ -388,11 +385,11 @@ public final class ActionWorkbenchDialog {
         JPanel cardsGrid = new JPanel(new GridLayout(2, 2, 10, 10));
         cardsGrid.setOpaque(false);
 
-        JCheckBox holdAllChk = new JCheckBox("Giữ lại mọi API thao tác khi crawl", engine.config().holdActionAtProxy);
+        JCheckBox holdAllChk = new JCheckBox("Giữ lại mọi API thao tác khi crawl", engine.gate().holdsActions());
         holdAllChk.setOpaque(false);
         JCheckBox holdEpChk = focusGroup == null ? null : new JCheckBox("Giữ lại riêng API này (" + focusGroup.method() + " "
                 + engine.sameApi().template(focusGroup) + ")",
-                engine.actionEngine().isEndpointProxyHold(focusGroup.method(), focusGroup.path()));
+                holds(engine, focusGroup));
         if (holdEpChk != null) {
             holdEpChk.setOpaque(false);
         }
@@ -405,13 +402,13 @@ public final class ActionWorkbenchDialog {
             }
             boolean isNone = (active == null || active == ActionMode.NONE);
             noneReleaseBtn.setText(isNone ? "Đang tắt" : "Tắt");
-            holdAllChk.setSelected(engine.config().holdActionAtProxy);
+            holdAllChk.setSelected(engine.gate().holdsActions());
             if (holdEpChk != null && focusGroup != null) {
-                holdEpChk.setSelected(engine.actionEngine().isEndpointProxyHold(focusGroup.method(), focusGroup.path()));
+                holdEpChk.setSelected(holds(engine, focusGroup));
             }
             syncingBanner[0] = true;
             try {
-                waitMasterSwitch.setOn(engine.actionEngine().isInterceptWaitEnabled(), false);
+                waitMasterSwitch.setOn(engine.gate().on(), false);
             } finally {
                 syncingBanner[0] = false;
             }
@@ -429,7 +426,7 @@ public final class ActionWorkbenchDialog {
 
         noneReleaseBtn.addActionListener(Ui.safe(e -> {
             if (perApiScope[0] && focusGroup != null) {
-                engine.releaseApiToNone(focusGroup, false);
+                engine.gate().api(focusGroup, null);
             } else {
                 applyMode(engine, null, false, ActionMode.NONE);
             }
@@ -455,9 +452,10 @@ public final class ActionWorkbenchDialog {
             if (syncingBanner[0]) {
                 return;
             }
-            engine.setInterceptWaitEnabled(on);
             if (perApiScope[0] && focusGroup != null) {
-                engine.toggleEndpointInterceptWait(focusGroup, on);
+                engine.gate().api(focusGroup, on ? themythofcrawl.model.ActionPolicy.ProxyEffect.INTERCEPT_WAIT : null);
+            } else {
+                engine.gate().turn(on);
             }
             refreshCards.run();
             refreshBanner.run();
@@ -518,12 +516,7 @@ public final class ActionWorkbenchDialog {
         bottom.setBorder(BorderFactory.createLineBorder(Theme.current().border, 1));
 
         holdAllChk.addActionListener(Ui.safe(e -> {
-            Config next = engine.config().copy();
-            next.holdActionAtProxy = holdAllChk.isSelected();
-            if (!next.holdActionAtProxy && next.actionMode == ActionMode.HOLD_AT_PROXY) {
-                next.actionMode = ActionMode.NONE;
-            }
-            engine.applyConfig(next);
+            engine.gate().holdActions(holdAllChk.isSelected());
             refreshCards.run();
             refreshBanner.run();
             if (onAfterAction != null) onAfterAction.run();
@@ -532,10 +525,7 @@ public final class ActionWorkbenchDialog {
 
         if (holdEpChk != null && focusGroup != null) {
             holdEpChk.addActionListener(Ui.safe(e -> {
-                engine.toggleEndpointProxyHold(focusGroup, holdEpChk.isSelected());
-                if (!holdEpChk.isSelected() && focusGroup.actionModeOverride() == ActionMode.HOLD_AT_PROXY) {
-                    engine.setApiActionMode(focusGroup, ActionMode.NONE);
-                }
+                engine.gate().api(focusGroup, holdEpChk.isSelected() ? themythofcrawl.model.ActionPolicy.ProxyEffect.HOLD_SPOOF : null);
                 refreshCards.run();
                 refreshBanner.run();
                 if (onAfterAction != null) onAfterAction.run();
@@ -546,6 +536,11 @@ public final class ActionWorkbenchDialog {
         p.add(bottom, BorderLayout.SOUTH);
         refreshCards.run();
         return p;
+    }
+
+    private static boolean holds(Engine engine, ApiGroup g) {
+        themythofcrawl.model.ActionPolicy p = engine.gate().of(g);
+        return p != null && p.enabled() && p.proxyEffect() == themythofcrawl.model.ActionPolicy.ProxyEffect.HOLD_SPOOF;
     }
 
     private static ActionMode activeMode(Engine engine, ApiGroup g, boolean perApi) {
@@ -562,14 +557,7 @@ public final class ActionWorkbenchDialog {
         } else {
             Config next = engine.config().copy();
             next.actionMode = target;
-            // Atomic release of global Proxy hold when switching away from HOLD_AT_PROXY!
-            next.holdActionAtProxy = (target == ActionMode.HOLD_AT_PROXY);
             engine.applyConfig(next);
-            if (target == ActionMode.INTERCEPT_WAIT) {
-                engine.setInterceptWaitEnabled(true);
-            } else if (target == ActionMode.NONE) {
-                engine.setInterceptWaitEnabled(false);
-            }
         }
     }
 

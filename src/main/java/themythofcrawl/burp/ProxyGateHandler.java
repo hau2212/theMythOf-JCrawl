@@ -21,7 +21,7 @@ import themythofcrawl.app.Engine;
 import themythofcrawl.core.ForwardDeliveryGuard;
 import themythofcrawl.core.ProxyInterceptQueue;
 import themythofcrawl.core.Text;
-import themythofcrawl.model.ActionInterceptRule;
+import themythofcrawl.model.ActionPolicy;
 import themythofcrawl.model.Service;
 
 /**
@@ -113,7 +113,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
             raw = req.toByteArray().getBytes();
             url = req.url();
             Engine.ProxyInterceptOutcome outcome = engine.evaluateProxyIntercept(service, raw, url);
-            if (outcome == null || outcome.effect() == ActionInterceptRule.Effect.ALLOW) {
+            if (outcome == null || !outcome.shouldBlock()) {
                 return allow(req);
             }
             if (outcome.shouldWait()) {
@@ -123,9 +123,9 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
             // Proactive BLOCK_DROP or Strategy #1 HOLD_AT_PROXY / BLOCK_SPOOF
             if (outcome.shouldBlock()) {
                 stage[0] = Stage.GATED;
-                engine.onProxyHeldRequest(service, raw, url, outcome.matchedRule());
+                engine.onProxyHeldRequest(service, raw, url, outcome.rule(), null);
                 stage[0] = Stage.RELEASED;
-                if (outcome.effect() == ActionInterceptRule.Effect.BLOCK_DROP) {
+                if (outcome.effect() == ActionPolicy.ProxyEffect.BLOCK_DROP) {
                     return actions.drop();
                 }
                 if (actions.supportsSpoof() && outcome.spoofResponse() != null) {
@@ -183,7 +183,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
             }
             case HOLD_AND_SPOOF -> {
                 engine.recordGateAuditOutcome(outcome.auditSeq(), "Giữ lại + trả 200 ảo");
-                keepOnTree(service, finalBytes, url, outcome.matchedRule(), "Proxy-Wait[" + outcome.reason() + "]");
+                keepOnTree(service, finalBytes, url, outcome.rule(), "Proxy-Wait[" + outcome.reason() + "]");
                 stage[0] = Stage.RELEASED;
                 if (actions.supportsSpoof() && res.spoofResponse() != null) {
                     spoofs.record(service, raw, res.spoofResponse());
@@ -197,10 +197,10 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
                             + ", giữ lại trên cây (chưa gửi)");
                     engine.log("Hết giờ chờ " + label + " sau " + minutes(waitMs) + ": không gửi tới site, JCrawl giữ"
                             + " request trên cây. Chọn nó trên cây rồi bấm Gửi để gửi (Logger++ sẽ thấy).", null);
-                    keepOnTree(service, finalBytes, url, outcome.matchedRule(), "Hết giờ chờ[" + outcome.reason() + "]");
+                    keepOnTree(service, finalBytes, url, outcome.rule(), "Hết giờ chờ[" + outcome.reason() + "]");
                 } else {
                     engine.recordGateAuditOutcome(outcome.auditSeq(), "Đã hủy, giữ bản lưu");
-                    keepOnTree(service, finalBytes, url, outcome.matchedRule(), "Proxy-Wait[" + outcome.reason() + "]");
+                    keepOnTree(service, finalBytes, url, outcome.rule(), "Proxy-Wait[" + outcome.reason() + "]");
                 }
                 stage[0] = Stage.RELEASED;
                 return actions.drop();
@@ -351,7 +351,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
         return ms >= 60_000L ? (ms / 60_000L) + " phút" : Math.max(1, ms / 1000) + " giây";
     }
 
-    private void keepOnTree(Service service, byte[] request, String url, ActionInterceptRule rule, String source) {
+    private void keepOnTree(Service service, byte[] request, String url, ActionPolicy rule, String source) {
         try {
             engine.onProxyHeldRequest(service, request, url, rule, source);
         } catch (RuntimeException e) {

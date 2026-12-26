@@ -222,6 +222,7 @@ public final class ProxyGate {
     }
 
     public static void write(ActionPolicyLedger ledger, Settings s) {
-        ledger.upsert(toPolicy(s));
+        ActionPolicy had = ledger.findById(ID);
+        ledger.upsert(toPolicy(s).resting(had != null && had.paused()));
     }
 }

@@ -5,9 +5,11 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Set;
 
+import themythofcrawl.OldList;
 import themythofcrawl.core.ActionEngine;
+import themythofcrawl.core.ActionPolicyLedger;
+import themythofcrawl.core.OldRules;
 import themythofcrawl.core.ProxyInterceptQueue;
-import themythofcrawl.model.ActionInterceptRule;
 import themythofcrawl.model.ActionPolicy;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.Service;
@@ -35,7 +37,7 @@ class V1614GateUnknownTest {
 
     private static boolean held(Engine e, String path) {
         Engine.ProxyInterceptOutcome o = e.evaluateProxyIntercept(S, ("POST " + path + " HTTP/1.1\r\nHost: shop.test\r\n\r\n{}").getBytes(), "https://shop.test" + path);
-        return o != null && o.effect() != ActionInterceptRule.Effect.ALLOW;
+        return o != null && o.shouldBlock();
     }
 
     private static String what(Engine e, String path) {
@@ -58,7 +60,7 @@ class V1614GateUnknownTest {
         try {
             holdEverything(e);
             assertEquals(6, e.groups().size(), () -> String.valueOf(e.groups().stream().map(ApiGroup::path).toList()));
-            e.releaseApiToNone(line(e, "/api/orders/1001"), true);
+            e.gate().api(line(e, "/api/orders/1001"), ActionPolicy.ProxyEffect.ALLOW_EXPLICIT);
             for (int id = 1001; id < 1006; id++) {
                 assertFalse(held(e, "/api/orders/" + id), "đơn " + id);
             }
@@ -71,7 +73,7 @@ class V1614GateUnknownTest {
             assertTrue(held(e, "/api/orders"));
 
             // a line whose value is a word: only that one, until it is known what the word is
-            e.releaseApiToNone(line(e, "/api/users/an"), true);
+            e.gate().api(line(e, "/api/users/an"), ActionPolicy.ProxyEffect.ALLOW_EXPLICIT);
             assertFalse(held(e, "/api/users/an"));
             assertEquals("Trùng", what(e, "/api/users/an").split(" ")[0]);
             assertTrue(held(e, "/api/users/dung"));
@@ -91,7 +93,7 @@ class V1614GateUnknownTest {
             e.addPathPattern("*", "/api/users/{user}");
             ApiGroup users = line(e, "/api/users/an");
             assertSame(users, line(e, "/api/users/binh"));
-            e.releaseApiToNone(users, true);
+            e.gate().api(users, ActionPolicy.ProxyEffect.ALLOW_EXPLICIT);
             assertEquals("/api/users/{user}", e.actionEngine().policyLedger().all().get(0).pathPattern());
             for (String u : List.of("an", "binh", "chi")) {
                 assertFalse(held(e, "/api/users/" + u), u);
@@ -113,15 +115,18 @@ class V1614GateUnknownTest {
     void oldRulesAndTheExcelScope() {
         Engine e = shop();
         try {
-            ActionInterceptRule r = new ActionInterceptRule(null, "cho qua người dùng", true, ActionInterceptRule.Effect.ALLOW, "", true, "",
-                    ActionInterceptRule.PathMatchType.TEMPLATE, "/api/users/{user}", Set.of("POST"), 200, null);
-            assertFalse(r.matches("", "shop.test", "POST", "/api/users/export"), "không biết thì không cho qua");
-            assertTrue(r.matches("", "shop.test", "POST", "/api/users/15"));
-            ActionInterceptRule h = new ActionInterceptRule(null, "giữ người dùng", true, ActionInterceptRule.Effect.INTERCEPT_WAIT, "", true, "",
-                    ActionInterceptRule.PathMatchType.TEMPLATE, "/api/users/{user}", Set.of("POST"), 200, null);
-            assertTrue(h.matches("", "shop.test", "POST", "/api/users/export"), "luật giữ thì giữ cả thứ chưa biết");
+            ActionPolicy r = old("ALLOW");
+            assertFalse(r.matches("", "shop.test", "POST", "/api/users/export", null), "không biết thì không cho qua");
+            assertTrue(r.matches("", "shop.test", "POST", "/api/users/15", null));
+            assertTrue(old("INTERCEPT_WAIT").matches("", "shop.test", "POST", "/api/users/export", null), "luật giữ thì giữ cả thứ chưa biết");
         } finally {
             e.close();
         }
+    }
+
+    private static ActionPolicy old(String effect) {
+        ActionPolicyLedger l = new ActionPolicyLedger();
+        OldRules.load(l, "[]", OldList.json(OldList.rule("r", "người dùng", true, effect, "", true, "", "TEMPLATE", "/api/users/{user}", Set.of("POST"), 200, null)), false);
+        return l.all().get(0);
     }
 }

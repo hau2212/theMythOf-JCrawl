@@ -23,11 +23,11 @@ import themythofcrawl.collab.InventoryCatalog;
 import themythofcrawl.collab.TeamSyncService;
 import themythofcrawl.collab.TeamWorkbook;
 import themythofcrawl.core.AccessMatrix;
-import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.DataProtection;
 import themythofcrawl.core.ExpectedAccess;
 import themythofcrawl.export.HarExport;
+import themythofcrawl.model.ActionPolicy;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.HeaderRule;
 import themythofcrawl.model.Role;
@@ -237,36 +237,23 @@ public class V70MultiRoleTeamTest {
     }
 
     @Test
-    void dataProtectionMigratesLegacySwitchesWithoutChangingBehaviour() {
+    void whatWasSetInOlderVersionsIsPartOfTheOneList() {
         Engine e = engine(new Server(), "A");
         try {
-            ActionEngine ae = e.actionEngine();
-            ae.setHoldAllActionAtProxy(true);
-            ae.setInterceptWaitEnabled(true);
-            ae.setInterceptWaitAllScope(false);
-            ae.setEndpointInterceptWait("DELETE", "/api/orders/5", true);
-            assertTrue(DataProtection.legacyCount(ae, e.config()) >= 2);
-            Engine.ProxyInterceptOutcome before = e.evaluateProxyIntercept(SVC,
-                    "DELETE /api/orders/9 HTTP/1.1\r\nHost: shop.test\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1), null);
-            assertTrue(before.shouldWait());
-
             Config c = e.config().copy();
-            int n = DataProtection.migrateLegacy(ae, c);
+            c.holdActionAtProxy = true;
             e.applyConfig(c);
-            assertTrue(n >= 2);
-            assertEquals(0, DataProtection.legacyCount(ae, e.config()), "every legacy switch is now a rule");
+            e.process(msg("DELETE", "/api/orders/5", "ADMIN_TOKEN"), "Proxy", true, e.activeBranch().id());
+            e.gate().api(e.groups().get(0), ActionPolicy.ProxyEffect.INTERCEPT_WAIT);
 
-            Engine.ProxyInterceptOutcome del = e.evaluateProxyIntercept(SVC,
-                    "DELETE /api/orders/9 HTTP/1.1\r\nHost: shop.test\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1), null);
-            assertTrue(del.shouldWait(), "endpoint rule still asks before DELETE /api/orders/{id}");
+            assertTrue(e.evaluateProxyIntercept(SVC, "DELETE /api/orders/9 HTTP/1.1\r\nHost: shop.test\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1),
+                    null).shouldWait(), "the rule of the API goes first");
             Engine.ProxyInterceptOutcome post = e.evaluateProxyIntercept(SVC,
                     "POST /api/x HTTP/1.1\r\nHost: shop.test\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1), null);
-            assertTrue(post.shouldBlock() && !post.shouldWait(), "global hold became a GLOBAL HOLD rule");
-            assertTrue(e.explainProtection("DELETE", "shop.test", "/api/orders/3", null).startsWith("Hỏi tôi trước"));
-            assertTrue(e.explainProtection("GET", "shop.test", "/api/x", null).startsWith("Cho đi bình thường"));
+            assertTrue(post.shouldBlock() && !post.shouldWait(), "the hold for all is a rule");
+            assertTrue(e.gate().explain("DELETE", "shop.test", "/api/orders/3", null).startsWith("Sẽ hỏi trước khi gửi"), e.gate().explain("DELETE", "shop.test", "/api/orders/3", null));
+            assertTrue(e.gate().explain("GET", "shop.test", "/api/x", null).startsWith("Sẽ đi thẳng tới site"));
 
-            DataProtection.setGlobalChoice(ae.policyLedger(), DataProtection.Choice.ASK);
-            assertEquals(DataProtection.Choice.ASK, DataProtection.globalChoice(ae.policyLedger()));
             assertTrue(DataProtection.sentence(DataProtection.rule(DataProtection.Scope.BRANCH, "Toppage > Orders",
                     List.of("DELETE"), DataProtection.Choice.ASK, null)).contains("trong nhánh Toppage > Orders"));
             assertNotNull(DataProtectionDialog.build(null, e, null, null));
