@@ -174,6 +174,8 @@ final class Commands {
                 () -> MarkDialogs.list(ui)));
         l.add(new Command("Chỗ có thể là phần thay đổi...", "JCrawl hỏi: chỗ này trong đường dẫn có phải là session, tên, mã không", "cau hoi nhan dien api id session", null,
                 () -> MarkDialog.questions(ui)));
+        l.add(new Command("Loại nhánh và icon...", "Trang, tab, nút, hộp thoại: tên, icon và màu của từng loại", "loai nhanh icon mau node type kind", null, ui::openNodeTypeManager));
+        l.add(new Command("Nhãn và API tải lại...", "Tên và màu của nhãn, API nào tự tải lại sau một thao tác", "nhan tag refresh tai lai", null, ui::openTagManager));
         l.add(new Command("Danh sách đẩy", "Request đã xảy ra gom từ Burp history: sửa, xuất file Logger++, đẩy lên server",
                 "push list danh sach day logger export", null, ui::openPushList));
         l.add(new Command("Bật / tắt Tự đẩy lên server", "Công tắc chính của Tự đẩy", "auto push on off", null, () -> {

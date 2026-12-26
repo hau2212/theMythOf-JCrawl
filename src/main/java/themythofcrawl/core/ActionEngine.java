@@ -75,20 +75,15 @@ public final class ActionEngine {
     private static final Pattern JSON_ID_FIELD = Pattern.compile(
             "\"([a-zA-Z0-9_]*(?:id|Id|ID|uuid|Uuid|code|Code))\"\\s*:\\s*(?:\"([0-9a-zA-Z_-]{1,36})\"|(\\d+))");
 
-    // Pattern nhận diện query/form parameter ID: id=123, order_id=78, itemId=99
-    private static final Pattern QUERY_ID_PARAM = Pattern.compile(
-            "(?:^|[?&])([a-zA-Z0-9_]*(?:id|Id|ID|uuid|code))=([0-9a-zA-Z_-]{1,36})");
-
     // Pattern nhận diện các trường unique trong JSON cần làm mới khi gửi lại POST tạo mới
     private static final Pattern JSON_UNIQUE_FIELD = Pattern.compile(
-            "\"(email|username|user_name|code|slug|phone|nonce|idempotency_key|client_req_id|reference|sku|serial)\"\\s*:\\s*\"([^\"]+)\"");
+            "\"(email|username|user_name|code|slug|phone|nonce|idempotency_key|client_req_id|reference|sku|serial)\"\\s*:\\s*\"((?:[^\"\\\\]++|\\\\.)++)\"");
 
     // Giỏ ID sống theo tên tài nguyên (ví dụ: "orders" -> ["77", "78", "79"])
     private final ConcurrentHashMap<String, CopyOnWriteArrayList<String>> resourceLiveIds = new ConcurrentHashMap<>();
     // Tập hợp các ID đã bị tiêu thụ (đã gửi DELETE/Action thành công)
-    private final Set<String> consumedIds = ConcurrentHashMap.newKeySet();
-    // Giỏ ID sống toàn cục theo thứ tự mới nhất
-    private final CopyOnWriteArrayList<String> globalLiveIds = new CopyOnWriteArrayList<>();
+    private final Map<String, Set<String>> consumedIds = new ConcurrentHashMap<>();       // ID -> the families it is gone from
+    private static final String ANY_FAMILY = "*";
     // Bản đồ tài nguyên -> GID của API Producer (POST tạo mới tài nguyên đó)
     private final ConcurrentHashMap<String, Integer> resourceProducers = new ConcurrentHashMap<>();
     // Danh sách các mẫu path/endpoint được bật chế độ Chặn tại Proxy (HOLD_AT_PROXY) riêng lẻ
@@ -443,42 +438,17 @@ public final class ActionEngine {
     }
 
     private static boolean isActionWord(String seg) {
-        return ACTION_PATH_HINT.matcher("/" + seg.toLowerCase(Locale.ROOT)).find();
+        return ACTION_PATH_HINT.matcher("/" + seg.toLowerCase(Locale.ROOT)).find() || MANY.matcher(seg).matches();
     }
+
+    /** "bulk-delete", "update-status": done to objects of the collection before it, no collection itself. */
+    private static final Pattern MANY = Pattern.compile("(?i)(?:bulk|batch|mass|multi)[-_]?(?:delete|remove|update|cancel|approve|reject|archive|edit)"
+            + "|(?:delete|remove|update|cancel|approve|reject|archive|change|set)[-_](?:status|state|many|all|selected|multiple|multi|bulk|batch)");
 
     /** True when the template has no ID after the family (a collection: list or create). */
     boolean isCollection(String path) {
         String tpl = template(path);
         return tpl.equals(familyKey(tpl));
-    }
-
-    /** JSON fields that name the ID of THIS family's objects: id, _id, uuid, guid, order_id / orderId for /orders. */
-    static List<String> familyIdsFromBody(byte[] body, String family) {
-        List<String> out = new ArrayList<>();
-        if (body == null || body.length == 0) {
-            return out;
-        }
-        String last = family.substring(family.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
-        String singular = last.endsWith("ies") ? last.substring(0, last.length() - 3) + "y"
-                : (last.endsWith("s") && last.length() > 1 ? last.substring(0, last.length() - 1) : last);
-        Set<String> names = new LinkedHashSet<>(List.of("id", "_id", "uuid", "guid"));
-        for (String n : new String[] {singular, last}) {
-            names.add(n + "id");
-            names.add(n + "_id");
-            names.add(n + "uuid");
-            names.add(n + "_uuid");
-        }
-        Matcher m = JSON_ID_FIELD.matcher(new String(body, StandardCharsets.UTF_8));
-        while (m.find()) {
-            if (!names.contains(m.group(1).toLowerCase(Locale.ROOT))) {
-                continue;
-            }
-            String val = m.group(2) != null ? m.group(2) : m.group(3);
-            if (val != null && !val.isBlank() && !out.contains(val)) {
-                out.add(val);
-            }
-        }
-        return out;
     }
 
     /** Adds an ID to a family with its source. */
@@ -510,19 +480,15 @@ public final class ActionEngine {
         String family = family(path);
         String m = method == null ? "GET" : method.toUpperCase(Locale.ROOT);
         String api = m + " " + Text.stripQuery(path);
-        String lowerPath = Text.stripQuery(path).toLowerCase(Locale.ROOT);
-        boolean destructive = "DELETE".equals(m)
-                || lowerPath.contains("delete") || lowerPath.contains("remove") || lowerPath.contains("cancel")
-                || lowerPath.contains("destroy") || lowerPath.contains("revoke");
-        List<String> pathIds = extractPathIds(path);
-        if (destructive) {
-            for (String id : pathIds.isEmpty() ? detectIds(path, request) : pathIds) {
-                markConsumed(id);
+        if ("DELETE".equals(m) || endsAnObject(path)) {
+            IdSwap.Place gone = ids(path, request).current();                // DELETE /shops/3/products/41 uses up 41, never the shop
+            if (gone != null) {
+                markConsumed(gone);
             }
             return;
         }
         boolean collection = isCollection(path);
-        if ("POST".equals(m) && collection) {
+        if ("POST".equals(m) && creates(path, family)) {
             resourceProducers.put(family.toLowerCase(Locale.ROOT), gid);
             String created = extractCreatedIdForFamily(response, family);
             if (created != null) {
@@ -531,98 +497,205 @@ public final class ActionEngine {
             return;
         }
         if ("GET".equals(m) && collection) {
-            for (String id : familyIdsFromBody(bodyBytes(response), family)) {
-                if (!consumedIds.contains(id)) {
+            for (String id : OwnIds.listed(bodyBytes(response), family)) {
+                if (!isConsumed(family, id)) {
                     addLiveId(family, id, "danh sách", api, status);
                 }
             }
             return;
         }
-        if (!pathIds.isEmpty()) {
-            String id = pathIds.get(pathIds.size() - 1);
-            if (!consumedIds.contains(id)) {
-                addLiveId(family, id, "GET".equals(m) ? "đọc được" : "sửa được", api, status);
-            }
+        IdSwap.Place p = IdSwap.ofPath(path, this::template).current();
+        if (p != null && p.in() == IdSwap.In.PATH && !isConsumed(p.family(), p.value())) {
+            addLiveId(p.family(), p.value(), "GET".equals(m) ? "đọc được" : "sửa được", api, status);
         }
     }
 
-    /** The created ID of a POST to {@code family}: Location header, then the family's own id fields. */
+    /** "/orders/78/cancel", "/orders/bulk-delete", "/deleteOrder": afterwards the object is gone. Not "/cancellations". */
+    static boolean endsAnObject(String path) {
+        return Arrays.stream(Text.stripQuery(path).split("/")).anyMatch(x -> says(x, ENDS));
+    }
+
+    /** {@link #endsAnObject} for a POST to it. */
+    public boolean ends(String path) {
+        return endsAnObject(path);
+    }
+
+    /** One of the words is in it: "bulk-delete", "deleteOrder". */
+    static boolean says(String segment, Set<String> words) {
+        return Arrays.stream(segment.replaceAll("([a-z0-9])([A-Z])", "$1 $2").toLowerCase(Locale.ROOT).split("[^a-z0-9]+")).anyMatch(words::contains);
+    }
+
+    /** A POST there makes a new object of {@code family}: "/orders", "/orders/create"; never "/orders/78/cancel". */
+    public boolean creates(String path, String family) {
+        String tpl = template(path);
+        return tpl.equalsIgnoreCase(family) || (tpl + "/").equalsIgnoreCase(family + "/create/") || (tpl + "/").equalsIgnoreCase(family + "/add/");
+    }
+
+    private static final Set<String> ENDS = Set.of("delete", "remove", "cancel", "destroy", "revoke");
+
+    /** The created ID of a POST to {@code family}: Location header, then the family's own id fields; null = the answer does not name it. */
     public String extractCreatedIdForFamily(byte[] response, String family) {
         if (response == null || response.length == 0) {
             return null;
         }
         String loc = HttpBytes.header(response, "Location");
-        if (loc != null && !loc.isBlank()) {
-            List<String> locIds = extractPathIds(loc.trim());
-            if (!locIds.isEmpty()) {
-                return locIds.get(locIds.size() - 1);
-            }
+        IdSwap.Place there = loc == null || loc.isBlank() ? null : IdSwap.ofPath(loc.trim(), this::template).current();
+        if (there != null && there.in() == IdSwap.In.PATH && IdSwap.sameNoun(there.noun(), IdSwap.noun(family))) {
+            return there.value();
         }
-        List<String> ids = familyIdsFromBody(bodyBytes(response), family);
-        return ids.isEmpty() ? null : ids.get(0);
+        return OwnIds.made(bodyBytes(response), family);
     }
 
     public void addLiveId(String resource, String id) {
         if (id == null || id.isBlank()) return;
         String res = (resource == null || resource.isBlank()) ? "default" : resource.toLowerCase(Locale.ROOT);
-        consumedIds.remove(id);
+        restoreConsumed(res, id);
         CopyOnWriteArrayList<String> list = resourceLiveIds.computeIfAbsent(res, k -> new CopyOnWriteArrayList<>());
         if (!list.contains(id)) {
             list.add(id);
         }
-        if (!globalLiveIds.contains(id)) {
-            globalLiveIds.add(id);
+    }
+
+    /** Told by hand, or read from a file: of whatever kind it is. */
+    public void markConsumed(String id) {
+        markConsumed(ANY_FAMILY, id);
+    }
+
+    /** Order 5 is gone: that says nothing about user 5. */
+    public void markConsumed(String family, String id) {
+        if (id != null && !id.isBlank()) {
+            consumedIds.compute(id, (k, of) -> {
+                Set<String> all = of == null ? ConcurrentHashMap.newKeySet() : of;
+                all.add(pool(family));
+                return all;
+            });
         }
     }
 
-    public void markConsumed(String id) {
-        if (id == null || id.isBlank()) return;
-        consumedIds.add(id);
+    public void markConsumed(IdSwap.Place p) {
+        markConsumed(poolOf(p), p.value());
     }
 
+    /** Of any kind. */
     public boolean isConsumed(String id) {
-        return id != null && consumedIds.contains(id);
+        return id != null && consumedIds.containsKey(id);
+    }
+
+    public boolean isConsumed(String family, String id) {
+        Set<String> of = id == null ? null : consumedIds.get(id);
+        if (of == null) {
+            return false;
+        }
+        String mine = pool(family);
+        return of.contains(ANY_FAMILY) || of.contains(mine) || of.stream().anyMatch(f -> samePool(f, mine));
+    }
+
+    public boolean isConsumed(IdSwap.Place p) {
+        return p != null && isConsumed(poolOf(p), p.value());
     }
 
     public Set<String> getConsumedIds() {
-        return new LinkedHashSet<>(consumedIds);
+        return new LinkedHashSet<>(consumedIds.keySet());
+    }
+
+    private static String pool(String family) {
+        return family == null || family.isBlank() ? "default" : family.toLowerCase(Locale.ROOT);
+    }
+
+    /** A family ("/api/orders"), or only the name of the object when that is all the request says ("cart" of {"cartId":7}). */
+    private static String poolOf(IdSwap.Place p) {
+        return p.family().isEmpty() ? p.noun() : pool(p.family());
+    }
+
+    /** Two names of one pool: the same collection captured with other IDs in front, or "orders" typed by hand for "/api/v1/orders". */
+    private boolean samePool(String a, String b) {
+        if (a.equals(b)) {
+            return true;
+        }
+        boolean path = a.startsWith("/"), other = b.startsWith("/");
+        if (path && other) {
+            return couldBe(a, b) && template(a).equalsIgnoreCase(b) || couldBe(b, a) && template(b).equalsIgnoreCase(a);
+        }
+        return !IdSwap.noun(a).isEmpty() && IdSwap.noun(a).equals(IdSwap.noun(b));
+    }
+
+    // ------------------------------------------------------------------ V_16.21: the ID an API acts on
+    /** The IDs of a request, with what this workspace knows about its paths. Without a request: those of the path. */
+    public IdSwap ids(String path, byte[] request) {
+        return request == null || request.length == 0 ? IdSwap.ofPath(path, this::template) : IdSwap.read(request, this::template);
+    }
+
+    /** Every ID of the same kind that should still work, the one of {@code p} left out: created ones first, the newest first. */
+    public List<String> live(IdSwap.Place p) {
+        return p == null ? List.of() : live(poolOf(p), p.value());
+    }
+
+    private List<String> live(String family, String exclude) {
+        List<String> result = new ArrayList<>();
+        String mine = pool(family);
+        List<String> pools = new ArrayList<>(resourceLiveIds.keySet().stream().filter(k -> samePool(k, mine)).toList());
+        pools.sort(java.util.Comparator.comparing((String k) -> !k.equals(mine)).thenComparing(k -> !k.startsWith("/")));
+        if (!mine.startsWith("/") && pools.stream().filter(k -> k.startsWith("/")).count() > 1) {
+            pools.removeIf(k -> k.startsWith("/"));                          // "cart" could be either of two collections
+        }
+        for (String pool : pools) {
+            CopyOnWriteArrayList<String> ids = resourceLiveIds.get(pool);
+            if (ids == null) {
+                continue;
+            }
+            List<String> rev = new ArrayList<>(ids);
+            java.util.Collections.reverse(rev);
+            for (boolean made : new boolean[] {true, false}) {
+                for (String id : pool.startsWith("/") ? rev : ids) {
+                    LiveIdSource src = liveIdSources.get(pool + "|" + id);
+                    if (made == (src != null && "tạo mới".equals(src.how())) && !id.equals(exclude) && !result.contains(id) && !isConsumed(mine, id)) {
+                        result.add(id);
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    /** Where that ID of the pool of {@code p} was seen; null = it was typed or read from a file. */
+    public LiveIdSource source(IdSwap.Place p, String id) {
+        String mine = poolOf(p);
+        LiveIdSource exact = liveIdSources.get(mine + "|" + id);
+        return exact != null ? exact : liveIdSources.values().stream().filter(s -> s.id().equals(id) && samePool(s.family(), mine)).findFirst().orElse(null);
+    }
+
+    /** The one {@link #live} names first; null = the pool has none. */
+    public String next(IdSwap.Place p) {
+        List<String> l = live(p);
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    /** The API that creates such an object; null = none was seen. */
+    public Integer producer(IdSwap.Place p) {
+        return p == null ? null : producer(poolOf(p));
+    }
+
+    private Integer producer(String family) {
+        String mine = pool(family);
+        Integer exact = resourceProducers.get(mine);
+        if (exact != null) {
+            return exact;
+        }
+        List<Integer> l = resourceProducers.entrySet().stream().filter(e -> samePool(e.getKey(), mine)).map(Map.Entry::getValue).distinct().toList();
+        return l.isEmpty() || !mine.startsWith("/") && l.size() > 1 ? null : l.get(0);
     }
 
     /**
      * Lấy danh sách các ID sống khả dụng cho một API (ưu tiên cùng tài nguyên, loại trừ ID đang dùng và ID đã xóa).
      */
     public List<String> getAvailableLiveIds(String path, String excludeId) {
-        List<String> result = new ArrayList<>();
-        String family = family(path).toLowerCase(Locale.ROOT);
-        // newest first, IDs created by POST before IDs only seen in lists
-        List<String> pools = resourceLiveIds.keySet().stream().filter(k -> k.equals(family) || k.startsWith("/") && template(k).equalsIgnoreCase(family)).toList();
-        for (String pool : pools) {
-            CopyOnWriteArrayList<String> byFam = resourceLiveIds.get(pool);
-            if (byFam == null) {
-                continue;
-            }
-            List<String> rev = new ArrayList<>(byFam);
-            java.util.Collections.reverse(rev);
-            for (String pass : new String[] {"tạo mới", null}) {
-                for (String id : rev) {
-                    LiveIdSource src = liveIdSources.get(pool + "|" + id);
-                    boolean created = src != null && "tạo mới".equals(src.how());
-                    if ((pass == null || created) && !consumedIds.contains(id) && !id.equals(excludeId) && !result.contains(id)) {
-                        result.add(id);
-                    }
-                }
-            }
-        }
-        // IDs added by hand under the resource noun (legacy pool / CSV) still count for that noun
-        CopyOnWriteArrayList<String> byNoun = resourceLiveIds.get(resource(path));
-        if (byNoun != null) {
-            for (String id : byNoun) {
-                if (!consumedIds.contains(id) && !id.equals(excludeId) && !result.contains(id)) {
-                    result.add(id);
-                }
-            }
-        }
-        return result;
+        return live(actedOn(path), excludeId);
+    }
+
+    /** The collection of the object a path acts on: "/orders/15/items" acts on order 15. */
+    private String actedOn(String path) {
+        IdSwap s = IdSwap.ofPath(path, this::template);
+        return s.current() == null || s.current().in() != IdSwap.In.PATH ? s.family() : s.current().family();
     }
 
     public Map<String, List<String>> getAllResourceLiveIds() {
@@ -633,26 +706,8 @@ public final class ActionEngine {
         return map;
     }
 
-    /**
-     * Tìm ID sống tiếp theo phù hợp nhất để thay cho ID cũ của API.
-     */
-    public String nextLiveId(String path, String currentId) {
-        List<String> avail = getAvailableLiveIds(path, currentId);
-        if (!avail.isEmpty()) {
-            return avail.get(0);
-        }
-        return null;
-    }
-
     public Integer findProducerGid(String path) {
-        String family = family(path).toLowerCase(Locale.ROOT);
-        Integer byFamily = resourceProducers.get(family);
-        if (byFamily == null) {
-            byFamily = resourceProducers.entrySet().stream().filter(e -> e.getKey().startsWith("/") && couldBe(e.getKey(), family)
-                    && template(e.getKey()).equalsIgnoreCase(family))
-                    .map(Map.Entry::getValue).findFirst().orElse(null);
-        }
-        return byFamily != null ? byFamily : resourceProducers.get(resource(path));
+        return producer(actedOn(path));
     }
 
     /**
@@ -689,33 +744,13 @@ public final class ActionEngine {
         }
     }
 
-    /**
-     * Phát hiện tất cả các ID đang được truyền trong API (theo thứ tự ưu tiên: Path -> Query -> Body JSON/Form).
-     */
+    /** Every ID of a request once, those of the path first. */
     public List<String> detectIds(String path, byte[] request) {
-        LinkedHashSet<String> ids = new LinkedHashSet<>();
-        if (path != null) {
-            ids.addAll(extractPathIds(path));
-            int qIdx = path.indexOf('?');
-            if (qIdx >= 0 && qIdx + 1 < path.length()) {
-                Matcher qm = QUERY_ID_PARAM.matcher(path.substring(qIdx));
-                while (qm.find()) {
-                    ids.add(qm.group(2));
-                }
-            }
+        Set<String> out = new LinkedHashSet<>();
+        for (IdSwap s : request == null || request.length == 0 ? List.of(ids(path, null)) : List.of(ids(path, null), ids(path, request))) {
+            s.places().stream().filter(IdSwap.Place::code).forEach(p -> out.add(p.value()));
         }
-        if (request != null && request.length > 0) {
-            byte[] body = bodyBytes(request);
-            if (body.length > 0) {
-                ids.addAll(extractIdsFromBody(body));
-                String bodyStr = new String(body, StandardCharsets.UTF_8);
-                Matcher fm = QUERY_ID_PARAM.matcher("&" + bodyStr);
-                while (fm.find()) {
-                    ids.add(fm.group(2));
-                }
-            }
-        }
-        return new ArrayList<>(ids);
+        return new ArrayList<>(out);
     }
 
     public static List<String> extractPathIds(String path) {
@@ -762,117 +797,51 @@ public final class ActionEngine {
         return null;
     }
 
-    /**
-     * Thay thế một ID cũ bằng ID mới trên đường dẫn path.
-     */
-    public static String replaceIdInPath(String path, String oldId, String newId) {
-        if (path == null || oldId == null || newId == null || oldId.isEmpty()) return path;
-        String escaped = Pattern.quote(oldId);
-        // Thay trong path segment (/oldId/ hoặc /oldId$ hoặc /oldId?)
-        String updated = path.replaceAll("(?<=/)" + escaped + "(?=/|\\?|$)", Matcher.quoteReplacement(newId));
-        // Thay trong query param (=oldId& hoặc =oldId$)
-        updated = updated.replaceAll("(?<==)" + escaped + "(?=&|$)", Matcher.quoteReplacement(newId));
-        return updated;
-    }
-
-    /**
-     * Thay thế một ID cũ bằng ID mới trong toàn bộ raw HTTP request (Request-Line, Query và Body)
-     * và tự động cập nhật lại header Content-Length.
-     */
+    /** {@code newId} for {@code oldId} wherever it is the same object ({@link IdSwap#with}); the very same bytes when it is nowhere. */
     public static byte[] replaceIdInRequest(byte[] rawRequest, String oldId, String newId) {
-        if (rawRequest == null || rawRequest.length == 0 || oldId == null || newId == null || oldId.isEmpty()) {
+        if (rawRequest == null || rawRequest.length == 0 || oldId == null || newId == null) {
             return rawRequest;
         }
-        String head = headerText(rawRequest);
-        byte[] body = bodyBytes(rawRequest);
-
-        String[] lines = head.split("\r?\n");
-        if (lines.length > 0) {
-            String[] rl = lines[0].split(" ", 3);
-            if (rl.length >= 2) {
-                rl[1] = replaceIdInPath(rl[1], oldId, newId);
-                lines[0] = String.join(" ", rl);
-            }
-        }
-
-        String escaped = Pattern.quote(oldId);
-        if (body.length > 0) {
-            String bodyStr = new String(body, StandardCharsets.UTF_8);
-            // Thay trong JSON ("id": 78 hoặc "id": "78")
-            String updatedBody = bodyStr.replaceAll(
-                    "(\"[a-zA-Z0-9_]*(?:id|Id|ID|uuid|code)\"\\s*:\\s*\")" + escaped + "(\")",
-                    "$1" + Matcher.quoteReplacement(newId) + "$2");
-            updatedBody = updatedBody.replaceAll(
-                    "(\"[a-zA-Z0-9_]*(?:id|Id|ID|uuid|code)\"\\s*:\\s*)" + escaped + "(?=\\s*[,}\\]])",
-                    "$1" + Matcher.quoteReplacement(newId));
-            // Thay trong form-urlencoded (id=78)
-            updatedBody = updatedBody.replaceAll(
-                    "(?<=^|[?&])([a-zA-Z0-9_]*(?:id|Id|ID|uuid|code)=)" + escaped + "(?=&|$)",
-                    "$1" + Matcher.quoteReplacement(newId));
-            body = updatedBody.getBytes(StandardCharsets.UTF_8);
-        }
-
-        return rebuildRequestWithContentLength(lines, body);
+        IdSwap s = IdSwap.read(rawRequest, ActionEngine::normalizePathTemplate);
+        IdSwap.Place p = s.at(oldId);
+        return p == null ? rawRequest : s.put(s.with(p), newId);
     }
 
-    /**
-     * Làm mới các trường Unique (email, username, code, phone, nonce...) trong body JSON/Form
-     * để tránh lỗi 409 Conflict / Duplicate khi gửi lại API POST tạo mới.
-     */
+    /** Another email, username, code, phone... in the JSON of a request that makes something, so the site does not say it is there already (409). */
     public byte[] refreshUniqueFields(byte[] rawRequest) {
-        if (rawRequest == null || rawRequest.length == 0) return rawRequest;
-        String head = headerText(rawRequest);
-        byte[] body = bodyBytes(rawRequest);
-        if (body.length == 0) return rawRequest;
-
-        int seq = uniqueSeq.incrementAndGet();
-        String bodyStr = new String(body, StandardCharsets.UTF_8);
-        Matcher m = JSON_UNIQUE_FIELD.matcher(bodyStr);
-        StringBuilder sb = new StringBuilder();
-        boolean changed = false;
-        while (m.find()) {
-            changed = true;
-            String field = m.group(1);
-            String val = m.group(2);
-            String newVal;
-            if (val.contains("@")) {
-                int at = val.indexOf('@');
-                String local = val.substring(0, at).replaceAll("\\+\\d+$", "");
-                newVal = local + "+" + seq + val.substring(at);
-            } else {
-                String base = val.replaceAll("_\\d+$", "");
-                newVal = base + "_" + seq;
-            }
-            m.appendReplacement(sb, "\"" + field + "\":\"" + Matcher.quoteReplacement(newVal) + "\"");
+        if (rawRequest == null || rawRequest.length == 0) {
+            return rawRequest;
         }
-        m.appendTail(sb);
-        if (!changed) return rawRequest;
-
-        byte[] newBody = sb.toString().getBytes(StandardCharsets.UTF_8);
-        return rebuildRequestWithContentLength(head.split("\r?\n"), newBody);
+        int at = HttpBytes.bodyOffset(rawRequest);
+        String body = new String(rawRequest, at, rawRequest.length - at, StandardCharsets.ISO_8859_1);      // byte for byte: there may be a file in it
+        Matcher m = JSON_UNIQUE_FIELD.matcher(body);
+        StringBuilder sb = new StringBuilder();
+        int from = 0, seq = 0;
+        while (m.find()) {
+            seq = seq == 0 ? uniqueSeq.incrementAndGet() : seq;
+            sb.append(body, from, m.start(2)).append(another(m.group(2), seq));
+            from = m.end(2);
+        }
+        if (from == 0) {
+            return rawRequest;
+        }
+        byte[] now = sb.append(body, from, body.length()).toString().getBytes(StandardCharsets.ISO_8859_1);
+        byte[] out = java.util.Arrays.copyOf(rawRequest, at + now.length);
+        System.arraycopy(now, 0, out, at, now.length);
+        return RawHttp.length(out);
     }
 
-    private static byte[] rebuildRequestWithContentLength(String[] headerLines, byte[] body) {
-        StringBuilder h = new StringBuilder();
-        boolean hasCl = false;
-        for (int i = 0; i < headerLines.length; i++) {
-            String line = headerLines[i];
-            if (i > 0 && line.toLowerCase(Locale.ROOT).startsWith("content-length:")) {
-                h.append("Content-Length: ").append(body.length).append("\r\n");
-                hasCl = true;
-            } else {
-                h.append(line).append("\r\n");
-            }
+    /** "an@x.vn" becomes "an+5@x.vn", "an" "an_5"; a phone number stays a number of the same length. */
+    private static String another(String value, int seq) {
+        int mail = value.indexOf('@');
+        if (mail >= 0) {
+            return value.substring(0, mail).replaceAll("\\+\\d+$", "") + "+" + seq + value.substring(mail);
         }
-        if (!hasCl && body.length > 0) {
-            h.append("Content-Length: ").append(body.length).append("\r\n");
+        int n = value.length();
+        if (n >= 6 && value.chars().skip(value.startsWith("+") ? 1 : 0).allMatch(c -> c >= '0' && c <= '9')) {
+            return value.substring(0, n - 4) + String.format(Locale.ROOT, "%04d", (Integer.parseInt(value.substring(n - 4)) + seq) % 10_000);
         }
-        h.append("\r\n");
-        byte[] headBytes = h.toString().getBytes(StandardCharsets.ISO_8859_1);
-        byte[] out = new byte[headBytes.length + body.length];
-        System.arraycopy(headBytes, 0, out, 0, headBytes.length);
-        System.arraycopy(body, 0, out, headBytes.length, body.length);
-        return out;
+        return value.replaceAll("_\\d+$", "") + "_" + seq;
     }
 
     // =========================================================================
@@ -908,6 +877,13 @@ public final class ActionEngine {
         }
     }
 
+    private void restoreConsumed(String family, String id) {
+        consumedIds.computeIfPresent(id, (k, of) -> {
+            of.removeIf(f -> f.equals(ANY_FAMILY) || samePool(f, family));
+            return of.isEmpty() ? null : of;
+        });
+    }
+
     public void clearConsumed() {
         consumedIds.clear();
     }
@@ -918,14 +894,7 @@ public final class ActionEngine {
         }
         String res = (resource == null || resource.isBlank()) ? "default" : resource.toLowerCase(Locale.ROOT);
         CopyOnWriteArrayList<String> list = resourceLiveIds.get(res);
-        boolean removed = list != null && list.remove(id);
-        if (removed) {
-            boolean stillElsewhere = resourceLiveIds.values().stream().anyMatch(l -> l.contains(id));
-            if (!stillElsewhere) {
-                globalLiveIds.remove(id);
-            }
-        }
-        return removed;
+        return list != null && list.remove(id);
     }
 
     public int addBulkLiveIds(String resource, String rawText) {
@@ -948,7 +917,7 @@ public final class ActionEngine {
         for (Map.Entry<String, CopyOnWriteArrayList<String>> e : resourceLiveIds.entrySet()) {
             for (String id : e.getValue()) {
                 sb.append(e.getKey()).append(',').append(id).append(',')
-                        .append(consumedIds.contains(id) ? "consumed" : "alive").append('\n');
+                        .append(isConsumed(e.getKey(), id) ? "consumed" : "alive").append('\n');
             }
         }
         return sb.toString();
@@ -972,7 +941,7 @@ public final class ActionEngine {
                 if (!res.isEmpty() && !id.isEmpty()) {
                     addLiveId(res, id);
                     if ("consumed".equals(st)) {
-                        markConsumed(id);
+                        markConsumed(res, id);
                     }
                     count++;
                 }

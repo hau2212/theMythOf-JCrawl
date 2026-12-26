@@ -83,7 +83,7 @@ final class SendMenus {
         });
     }
 
-    private static void eachItsOwn(MainPanel ui, List<ApiGroup> gs) {
+    static void eachItsOwn(MainPanel ui, List<ApiGroup> gs) {
         List<ApiGroup> actions = gs.stream().filter(g -> ActionEngine.isActionMethod(g.method())).toList();
         SiteSend.ask(ui, SiteSend.Plan.of(actions, g -> ui.engine.defaultTargets(g, true)).note("Mỗi vai trò nhận một bản ghi riêng, tài khoản crawl gửi cuối để đối chứng"), p -> {
             p.rows().forEach(ui.engine::sendEachRoleOwnObject);

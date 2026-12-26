@@ -53,6 +53,7 @@ import themythofcrawl.core.ActionEngine.Lock2xxStrategy;
 import themythofcrawl.core.ActionEngine.SuggestedPath;
 import themythofcrawl.core.ActionEngine.SwapPreview;
 import themythofcrawl.core.Config;
+import themythofcrawl.core.IdSwap;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.Blob;
@@ -206,10 +207,10 @@ public final class ActionWorkbenchDialog {
             rulesPill.setIcon(t -> Icons.strategyShield(totalActive > 0 ? t.warning.text() : t.success.text(), 12));
 
             if (focusGroup != null) {
-                List<String> ids = ae.detectIds(focusGroup.path(), Blob.bytesOf(focusGroup.origRequest()));
-                String curId = ids.isEmpty() ? null : ids.get(0);
-                if (curId != null) {
-                    boolean consumed = ae.isConsumed(curId);
+                IdSwap.Place now = engine.actsOn(focusGroup);
+                if (now != null) {
+                    String curId = now.value();
+                    boolean consumed = ae.isConsumed(now);
                     idPill.setText("ID " + curId + (consumed ? " · đã dùng" : " · còn dùng được"));
                     idPill.setToken(consumed ? t -> t.danger : t -> t.success);
                     idPill.setIcon(t -> Icons.idPool(consumed ? t.danger.text() : t.success.text(), 12));
@@ -236,9 +237,9 @@ public final class ActionWorkbenchDialog {
                 modePill.setText("Chế độ: " + engine.config().actionMode.shortTitle());
             }
             int alive = 0;
-            for (List<String> list : ae.getAllResourceLiveIds().values()) {
-                for (String id : list) {
-                    if (!ae.isConsumed(id)) {
+            for (Map.Entry<String, List<String>> pool : ae.getAllResourceLiveIds().entrySet()) {
+                for (String id : pool.getValue()) {
+                    if (!ae.isConsumed(pool.getKey(), id)) {
                         alive++;
                     }
                 }
@@ -575,7 +576,7 @@ public final class ActionWorkbenchDialog {
     /** V_8.2: one Kho ID row with WHERE the ID came from (so testers trust it). */
     private static Object[] poolRow(Engine engine, String family, String id) {
         ActionEngine ae = engine.actionEngine();
-        boolean consumed = ae.isConsumed(id);
+        boolean consumed = ae.isConsumed(family, id);
         ActionEngine.LiveIdSource src = ae.liveIdSource(family, id);
         String how = src == null ? "cũ / nhập tay" : src.how() + (src.status() > 0 ? " · " + src.status() : "");
         String api = src == null ? "" : Text.nz(src.api());
@@ -590,10 +591,9 @@ public final class ActionWorkbenchDialog {
         JPanel p = new JPanel(new BorderLayout(0, Theme.SPACE_2));
         p.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2));
 
-        String defaultRes = focusGroup != null ? engine.actionEngine().resource(focusGroup.path()) : "orders";
-        String currentId = focusGroup != null
-                ? engine.actionEngine().detectIds(focusGroup.path(), Blob.bytesOf(focusGroup.origRequest())).stream().findFirst().orElse(null)
-                : null;
+        IdSwap.Place current = focusGroup == null ? null : engine.actsOn(focusGroup);
+        String currentId = current == null ? null : current.value();
+        String defaultRes = focusGroup == null ? "orders" : current == null || current.family().isEmpty() ? engine.actionEngine().family(focusGroup.path()) : current.family();
 
         JComboBox<String> resBox = new JComboBox<>();
         resBox.setEditable(true);
@@ -840,8 +840,8 @@ public final class ActionWorkbenchDialog {
                 return;
             }
             byte[] reqBytes = Blob.bytesOf(focusGroup.origRequest());
-            List<String> det = engine.actionEngine().detectIds(focusGroup.path(), reqBytes);
-            String oldId = det.isEmpty() ? "" : det.get(0);
+            IdSwap.Place now = engine.actsOn(focusGroup);
+            String oldId = now == null ? "" : now.value();
             String sampleNew = (extracted != null && !extracted.isBlank()) ? extracted : "NEW_ID_999";
             SwapPreview pv = ActionEngine.previewSwap(reqBytes, oldId, sampleNew,
                     swapPathChk.isSelected(), swapQueryChk.isSelected(), swapBodyChk.isSelected(), swapHeaderChk.isSelected());

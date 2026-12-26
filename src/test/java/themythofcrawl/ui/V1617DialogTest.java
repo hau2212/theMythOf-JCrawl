@@ -163,7 +163,7 @@ class V1617DialogTest {
         m.put("dong-bo", () -> TeamCollabDialog.show(at, ui.engine, 0, () -> { }));
         m.put("nguon-goc", () -> CopiesForm.open(ui, g));
         m.put("chan-gui-lai", () -> ActionWorkbenchDialog.show(at, ui.engine, g, null, 0, () -> { }));
-        m.put("doi-id", () -> ActionMenus.showManualIdReplaceDialog(at, ui.engine, g, List.of("7"), List.of("8"), null, () -> { }));
+        m.put("doi-id", () -> SwapIdForm.open(ui, ui.engine.groups().stream().filter(x -> x.path().endsWith("/88")).findFirst().orElseThrow(), g.results(), null));
         m.put("cac-mau", () -> MarkDialogs.list(ui));
         m.put("ban-con", () -> CarryDialogs.makeChild(ui));
         m.put("xuat-workspace", () -> CarryDialogs.export(ui));

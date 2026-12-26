@@ -290,12 +290,8 @@ public final class AccessMatrix {
         if (req == null) {
             return null;
         }
-        String head = new String(req, 0, Math.min(req.length, 2048), StandardCharsets.ISO_8859_1);
-        int sp1 = head.indexOf(' ');
-        int sp2 = sp1 < 0 ? -1 : head.indexOf(' ', sp1 + 1);
-        String path = sp1 > 0 && sp2 > sp1 ? head.substring(sp1 + 1, sp2) : g.path();
-        List<String> ids = engine.actionEngine().detectIds(path, req);
-        return ids.isEmpty() ? null : ids.get(0);
+        IdSwap.Place p = engine.actionEngine().ids(g.path(), req).current();
+        return p == null ? null : p.value();
     }
 
     /** Text cached on a row for the Cây / API colours; null = nothing to say beyond the HTTP status. */

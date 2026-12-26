@@ -131,7 +131,15 @@ final class SidePane {
         }
 
         Stack(int gap) {
-            super(new GridBagLayout());
+            super(new GridBagLayout() {
+                private static final long serialVersionUID = 1L;
+
+                /** A line that would like to be wider than there is room must not make every line as low as it can get. */
+                @Override
+                protected java.awt.GridBagLayoutInfo getLayoutInfo(java.awt.Container parent, int size) {
+                    return super.getLayoutInfo(parent, PREFERREDSIZE);
+                }
+            });
             this.gap = gap;
             setOpaque(false);
         }

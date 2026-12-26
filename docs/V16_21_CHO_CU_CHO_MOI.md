@@ -292,3 +292,26 @@ Tìm thấy khi viết test cho hộp này, đã sửa trong lõi:
 - Hai dòng chỉ khác nhau ở kiểu (`{num}` và `{slug}`) giữ thành hai API.
 - Đổi kiểu của `{id}` đúng lúc đang có request thì một dòng có thể giữ mẫu cũ.
 - `/api/1.0/...` và `/api/2.0/...` từng bị hiểu là tọa độ, `/api/2023-10/...` và `/api/2024-01/...` là ngày, nên hai phiên bản nằm chung một dòng. Nay là hai API; workspace cũ tự tách khi mở lại.
+
+## Đổi ID rồi gửi (`SwapIdForm`, lõi `IdSwap`)
+
+Thay cho hộp mở từ "Đổi sang ID khác rồi gửi...". Mở từ chuột phải API sửa hoặc xóa dữ liệu, mục "Đổi ID rồi gửi...".
+
+| Trước | Bây giờ |
+|---|---|
+| ID cần thay là một con số, không biết nằm ở đâu | Nói rõ chỗ: "4408, sau products trên đường dẫn". Chọn sẵn ID mà API thật sự tác động lên |
+| Kho ID là ô xổ chỉ có số | Bảng: ID, lấy từ đâu, API nào đã thấy, lúc nào. Chỉ có ID cùng loại; gõ ID khác cũng được |
+| Mọi chỗ trùng số đều bị đổi (user 5 đổi theo order 5) | Chỗ chắc chắn cùng một bản ghi thì chọn sẵn, chỗ chỉ trùng số thì để trống cho người dùng chọn |
+| Không biết request gửi đi ra sao, ai gửi | Có dòng request sẽ gửi, các chỗ đổi trong body, và bảng tài khoản để chọn |
+| Bỏ chọn "Cập nhật ID mới làm trạng thái chính" thì request vẫn gửi ID cũ | "Chỉ lần gửi này" gửi đúng ID mới, API giữ nguyên; "Dùng luôn cho API này" đổi cho mọi vai trò |
+| "Lưu ID mới vào Kho ID sống" luôn hiện | Chỉ hiện khi ID gõ tay chưa có trong kho |
+| Enter là gửi | Enter không gửi; Ctrl+Enter mới gửi |
+
+Tìm thấy khi viết test cho phần đổi ID, đã sửa trong lõi:
+
+- `/shops/3/products/41`: "Gửi với ID kế tiếp" từng thay số cửa hàng bằng ID sản phẩm. Nay thay ID sản phẩm.
+- Xóa order 5 làm user 5 cũng bị coi là đã xóa, lần PUT sau đi sang user khác. Nay mỗi loại tính riêng.
+- Kho ID của đơn hàng có lẫn ID của khách nằm trong đơn. Nay chỉ nhận ID của chính danh sách đó.
+- "Tạo mới rồi gửi": khi câu trả lời không nói ID mới, JCrawl từng lấy đại một ID khác (ví dụ `ownerId`) rồi gửi DELETE lên đó. Nay ghi vào Nhật ký và giữ ID cũ.
+- `POST /orders/78/cancel` từng được coi là API tạo đơn hàng; `POST /orders` có `productId` từng bị thay số sản phẩm bằng ID đơn hàng.
+- Body có file từng bị hỏng khi đổi ID hoặc khi đổi email, username để tránh lỗi 409. Nay giữ nguyên từng byte.

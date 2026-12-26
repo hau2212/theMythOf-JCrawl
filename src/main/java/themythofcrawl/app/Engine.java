@@ -30,6 +30,7 @@ import themythofcrawl.core.ConfigWords;
 import themythofcrawl.core.GateScope;
 import themythofcrawl.core.CopyFormat;
 import themythofcrawl.core.Hierarchy;
+import themythofcrawl.core.IdSwap;
 import themythofcrawl.core.HttpBytes;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.ProxyInterceptQueue;
@@ -2357,7 +2358,7 @@ public final class Engine {
             actionEngine.harvest(method, path, m.request(), m.response(),
                     g.origStatus() != null ? g.origStatus() : 0, gid);
         }
-        Integer autoProd = actionEngine.findProducerGid(path);
+        Integer autoProd = actionEngine.producer(actionEngine.ids(path, m.request()).current());
         if (autoProd != null && autoProd != gid) {
             g.setProducerGid(autoProd);
         }
@@ -3014,65 +3015,89 @@ public final class Engine {
         replayInternal(g, rows, true);
     }
 
+    /** Sends with {@code newId} in place of {@code oldId} (null = the ID the API acts on). {@code keep}: see {@link #sendWithId}. False: nothing went out. */
+    public boolean replaceIdAndSend(ApiGroup g, String oldId, String newId, boolean keep, Collection<RoleResult> targets) {
+        byte[] now = g == null ? null : Blob.bytesOf(g.origRequest());
+        if (now == null || Text.blank(newId)) {
+            return false;
+        }
+        IdSwap s = actionEngine.ids(g.path(), now);
+        IdSwap.Place p = Text.blank(oldId) ? s.current() : s.at(oldId.trim());
+        if (p == null) {
+            log("Đổi ID: request của " + Text.apiLabel(g.gid()) + (Text.blank(oldId) ? " không có ID" : " không có ID " + oldId.trim()) + ", không gửi.", g.gid());
+            return false;
+        }
+        return sendWithId(g, p, s.with(p).stream().map(IdSwap.Place::key).toList(), newId, keep, targets);
+    }
+
     /**
-     * Phương pháp 3 (LIVE_ID_POOL): Đổi sang một ID cụ thể (từ Giỏ ID sống hoặc do người dùng nhập) rồi Gửi tới site.
+     * V_16.21: sends with another ID. {@code p}: the ID it takes the place of; {@code keys}: the other places that change along with it.
+     * {@code keep}: from now on it is the request of this API, for every role; else only this one time, nothing of the API changes.
      */
-    public boolean replaceIdAndSend(ApiGroup g, String oldId, String newId, boolean updateApiGroup, Collection<RoleResult> targets) {
-        if (g == null || newId == null || newId.isBlank()) {
+    public boolean sendWithId(ApiGroup g, IdSwap.Place p, Collection<String> keys, String newId, boolean keep, Collection<RoleResult> targets) {
+        byte[] now = g == null ? null : Blob.bytesOf(g.origRequest());
+        if (now == null || p == null || Text.blank(newId) || nothingToSend(g)) {
             return false;
         }
-        byte[] origBytes = Blob.bytesOf(g.origRequest());
-        if (origBytes == null) {
-            return false;
-        }
-        String targetOldId = oldId;
-        if (targetOldId == null || targetOldId.isBlank()) {
-            List<String> detected = actionEngine.detectIds(g.path(), origBytes);
-            if (!detected.isEmpty()) {
-                targetOldId = detected.get(0);
-            }
-        }
-        if (targetOldId == null || targetOldId.isBlank()) {
-            return false;
-        }
-        byte[] replacedReq = ActionEngine.replaceIdInRequest(origBytes, targetOldId, newId.trim());
-        String replacedPath = ActionEngine.replaceIdInPath(g.path(), targetOldId, newId.trim());
-        if (updateApiGroup) {
-            exchanges.writeOriginal(g, replacedReq, null);
-            String newUrl = g.service().protocol() + "://" + g.service().hostLabel() + replacedPath;
-            g.setPathAndUrl(replacedPath, newUrl);
+        String id = newId.trim();
+        Collection<RoleResult> rows = (targets == null || targets.isEmpty()) ? defaultTargets(g, true) : targets;
+        List<Work> works = new ArrayList<>();
+        if (keep) {
+            exchanges.writeOriginal(g, withId(g, now, p, keys, id), null);
+            String moved = IdSwap.ofPath(g.path(), actionEngine::template).to(p, keys, id);
+            g.setPathAndUrl(moved, g.service().protocol() + "://" + g.service().hostLabel() + moved);
             for (RoleResult r : g.entries()) {
-                if (r.customRequest() != null) {
-                    byte[] cBytes = r.customRequest().bytes();
-                    if (cBytes != null) {
-                        byte[] newCustom = ActionEngine.replaceIdInRequest(cBytes, targetOldId, newId.trim());
-                        exchanges.custom(g, r, newCustom);
-                    }
+                byte[] own = r.customRequest() == null ? null : r.customRequest().bytes();
+                if (own != null) {
+                    exchanges.custom(g, r, withId(g, own, p, keys, id));
+                }
+            }
+            g.setActiveIdNote("Đổi ID: " + p.value() + " thành " + id);
+        } else {
+            for (RoleResult r : rows) {
+                byte[] base = requestOf(g, r);
+                if (base != null) {
+                    works.add(new Work(g, r, withId(g, base, p, keys, id), "ID " + id + ", chỉ lần này", true));
                 }
             }
         }
-        g.setActiveIdNote("Đổi ID: " + targetOldId + " thành " + newId.trim());
         touch(g);
-        log("Đổi ID: thay " + targetOldId + " thành " + newId.trim() + " cho " + Text.apiLabel(g.gid()) + " và gửi tới site.", g.gid());
-        Collection<RoleResult> rows = (targets == null || targets.isEmpty()) ? defaultTargets(g, true) : targets;
-        replayInternal(g, rows, true);
+        log("Đổi ID: thay " + p.value() + " thành " + id + (keep ? "" : ", chỉ lần này,") + " cho " + Text.apiLabel(g.gid()) + " và gửi tới site.", g.gid());
+        if (keep) {
+            replayInternal(g, rows, true);
+        } else {
+            submitWorks(g, works);
+        }
         return true;
+    }
+
+    private byte[] withId(ApiGroup g, byte[] request, IdSwap.Place p, Collection<String> keys, String id) {
+        IdSwap s = actionEngine.ids(g.path(), request);
+        return s.put(s.like(p, keys), id);
+    }
+
+    /** V_16.21: the ID this API acts on now; null = there is none in its request. */
+    public IdSwap.Place actsOn(ApiGroup g) {
+        return actsOn(g, Blob.bytesOf(g.origRequest()));
+    }
+
+    private IdSwap.Place actsOn(ApiGroup g, byte[] request) {
+        return actionEngine.ids(g.path(), request).current();
     }
 
     /**
      * Phương pháp 3 (LIVE_ID_POOL - Tự động): Tự lấy ID sống tiếp theo trong Giỏ ID và Gửi.
      */
     public boolean sendWithNextLiveId(ApiGroup g, Collection<RoleResult> targets) {
-        if (g == null) return false;
-        byte[] origBytes = Blob.bytesOf(g.origRequest());
-        List<String> ids = actionEngine.detectIds(g.path(), origBytes);
-        String oldId = ids.isEmpty() ? null : ids.get(0);
-        String nextId = actionEngine.nextLiveId(g.path(), oldId);
-        if (nextId == null || oldId == null) {
-            log("Giỏ ID sống chưa có ID dự phòng khả dụng cho tài nguyên '" + actionEngine.resource(g.path()) + "'.", g.gid());
+        IdSwap.Place p = g == null ? null : actsOn(g);
+        String next = actionEngine.next(p);
+        if (next == null) {
+            if (g != null) {
+                log("Kho ID chưa có ID nào khác cho " + Text.apiLabel(g.gid()) + " " + g.method() + " " + Text.shortPath(g.path(), 60) + ".", g.gid());
+            }
             return false;
         }
-        return replaceIdAndSend(g, oldId, nextId, true, targets);
+        return replaceIdAndSend(g, p.value(), next, true, targets);
     }
 
     /**
@@ -3081,23 +3106,9 @@ public final class Engine {
      */
     public void sendWithProducer(ApiGroup g, Integer explicitProducerGid, Collection<RoleResult> targets) {
         if (g == null || nothingToSend(g)) return;
-        Integer prodGid = explicitProducerGid != null ? explicitProducerGid
-                : (g.producerGid() != null ? g.producerGid() : actionEngine.findProducerGid(g.path()));
-        ApiGroup producer = prodGid != null ? group(prodGid) : null;
+        ApiGroup producer = explicitProducerGid != null ? group(explicitProducerGid) : resolveProducer(g);
         if (producer == null) {
-            // Tìm API POST cùng tài nguyên trong danh sách groups
-            String res = actionEngine.resource(g.path());
-            for (ApiGroup cand : groups()) {
-                if (cand.gid() != g.gid() && "POST".equalsIgnoreCase(cand.method())
-                        && res.equalsIgnoreCase(actionEngine.resource(cand.path()))) {
-                    producer = cand;
-                    break;
-                }
-            }
-        }
-        if (producer == null) {
-            log("Tạo trước: không thấy API tạo (POST cùng họ) cho '"
-                    + actionEngine.resource(g.path()) + "'. Đổi giá trị các trường không được trùng rồi gửi.", g.gid());
+            log("Tạo trước: không thấy API tạo (POST cùng họ) cho " + Text.apiLabel(g.gid()) + ". Đổi giá trị các trường không được trùng rồi gửi.", g.gid());
             sendWithUniqueRefresh(g, targets);
             return;
         }
@@ -3106,15 +3117,9 @@ public final class Engine {
         Collection<RoleResult> rows = (targets == null || targets.isEmpty()) ? defaultTargets(g, true) : targets;
         sendExec.execute(() -> {
             String newId = executeProducerForNewId(prodGroup, g.gid());
-            if (newId != null && !newId.isBlank()) {
-                List<String> oldIds = actionEngine.detectIds(g.path(), Blob.bytesOf(g.origRequest()));
-                String oldId = oldIds.isEmpty() ? null : oldIds.get(0);
-                if (oldId != null) {
-                    replaceIdAndSend(g, oldId, newId, true, rows);
-                    return;
-                }
+            if (newId == null || !replaceIdAndSend(g, null, newId, true, rows)) {
+                replayInternal(g, rows);
             }
-            replayInternal(g, rows);
         });
     }
 
@@ -3127,50 +3132,48 @@ public final class Engine {
 
         public String sentence() {
             if (!hasId) {
-                return "API không có ID trên path / body: gửi bình thường.";
+                return "Request không có ID, gửi bình thường.";
             }
             if (producer != null) {
-                return "Mỗi vai trò nhận 1 bản ghi mới: tài khoản crawl gọi API #" + producer.gid() + " " + producer.method() + " "
+                return "Mỗi vai trò nhận một bản ghi mới: tài khoản crawl gọi " + Text.apiLabel(producer.gid()) + " " + producer.method() + " "
                         + producer.path() + " để tạo trước (" + needed + " lần).";
             }
             if (poolIds >= needed) {
-                return "Mỗi vai trò nhận 1 ID khác nhau từ Kho ID cùng họ API (" + poolIds + " ID, cần " + needed + ").";
+                return "Mỗi vai trò nhận một ID khác nhau từ Kho ID (có " + poolIds + ", cần " + needed + ").";
             }
-            return "Chỉ đủ ID riêng cho " + (poolIds + 1) + "/" + needed + " lần gửi: thêm ID vào Kho ID (crawl thêm POST / GET"
-                    + " danh sách cùng họ API) hoặc chỉ định API tạo.";
+            return "Chỉ đủ ID riêng cho " + (poolIds + 1) + "/" + needed + " lần gửi. Mở thêm trang danh sách hoặc tạo thêm bản ghi trên site"
+                    + " để Kho ID có thêm, hoặc chọn API tạo.";
         }
     }
 
     public PerRolePlan perRolePlan(ApiGroup g, int needed) {
-        byte[] base = Blob.bytesOf(g.origRequest());
-        List<String> ids = base == null ? List.of() : actionEngine.detectIds(g.path(), base);
-        String cur = ids.isEmpty() ? null : ids.get(0);
+        IdSwap.Place cur = g.origRequest() == null ? null : actsOn(g);
         if (cur == null) {
             return new PerRolePlan(false, null, null, 0, needed);
         }
-        int pool = 0;
-        for (String id : actionEngine.getAvailableLiveIds(g.path(), cur)) {
-            if (!actionEngine.isConsumed(id)) {
-                pool++;
-            }
-        }
-        return new PerRolePlan(true, cur, resolveProducer(g), pool, needed);
+        return new PerRolePlan(true, cur.value(), resolveProducer(g), actionEngine.live(cur).size(), needed);
     }
 
     private ApiGroup resolveProducer(ApiGroup g) {
-        Integer prodGid = g.producerGid() != null ? g.producerGid() : actionEngine.findProducerGid(g.path());
-        ApiGroup producer = prodGid != null ? group(prodGid) : null;
-        if (producer != null && producer.gid() != g.gid() && !producer.bare()) {
+        IdSwap.Place p = actsOn(g);
+        Integer known = g.producerGid() != null ? g.producerGid() : actionEngine.producer(p);
+        ApiGroup producer = known == null ? null : group(known);
+        if (producer != null && producer.gid() != g.gid() && !producer.bare() && !producer.bookKey().equals(g.bookKey())) {
             return producer;
         }
-        String fam = actionEngine.family(g.path());
-        for (ApiGroup cand : groups()) {
-            if (cand.gid() != g.gid() && !cand.bare() && "POST".equalsIgnoreCase(cand.method())
-                    && fam.equalsIgnoreCase(actionEngine.family(cand.path()))) {
-                return cand;
+        if (p == null) {
+            return null;
+        }
+        // seen, but only by its request: the workspace was opened again, or its answer did not name the new object
+        Map<String, ApiGroup> makers = new LinkedHashMap<>();
+        for (ApiGroup c : groups()) {
+            String fam = "POST".equalsIgnoreCase(c.method()) && c.gid() != g.gid() && !c.bare() ? actionEngine.family(c.path()) : null;
+            if (fam != null && actionEngine.creates(c.path(), fam)
+                    && (p.family().isEmpty() ? p.noun().equals(IdSwap.noun(fam)) : fam.equalsIgnoreCase(p.family()))) {
+                makers.putIfAbsent(fam.toLowerCase(java.util.Locale.ROOT), c);
             }
         }
-        return null;
+        return makers.size() == 1 ? makers.values().iterator().next() : null;
     }
 
     /**
@@ -3200,13 +3203,11 @@ public final class Engine {
         sendExec.execute(() -> {
           try {
             String cur = plan.currentId();
+            IdSwap crawl = actionEngine.ids(g.path(), Blob.bytesOf(g.origRequest()));
+            IdSwap.Place spot = crawl.current();
+            List<String> along = crawl.with(spot).stream().map(IdSwap.Place::key).toList();
             Set<String> used = new HashSet<>();
-            List<String> pool = new ArrayList<>();
-            for (String id : actionEngine.getAvailableLiveIds(g.path(), cur)) {
-                if (!actionEngine.isConsumed(id)) {
-                    pool.add(id);
-                }
-            }
+            List<String> pool = actionEngine.live(spot);
             List<Work> works = new ArrayList<>();
             StringBuilder summary = new StringBuilder();
             for (RoleResult r : rows) {
@@ -3216,7 +3217,7 @@ public final class Engine {
                     id = executeProducerForNewId(plan.producer(), g.gid());
                 }
                 if (id != null) {
-                    how = "tạo mới (API #" + plan.producer().gid() + ")";
+                    how = "tạo mới bằng " + Text.apiLabel(plan.producer().gid());
                 } else {
                     id = pool.stream().filter(x -> !used.contains(x)).findFirst().orElse(null);
                     how = "Kho ID";
@@ -3232,7 +3233,7 @@ public final class Engine {
                 }
                 used.add(id);
                 byte[] base = requestOf(g, r);
-                byte[] req = base == null ? null : ActionEngine.replaceIdInRequest(base, cur, id);
+                byte[] req = base == null ? null : withId(g, base, spot, along, id);
                 String note = "ID " + id + " · " + how;
                 works.add(new Work(g, r, req, note, true));
                 summary.append(summary.length() == 0 ? "" : " · ").append(who).append(": ").append(id);
@@ -3278,15 +3279,14 @@ public final class Engine {
             Integer st = HttpBytes.statusCode(resp);
             if (resp != null && st != null && st >= 200 && st < 300) {
                 String createdId = actionEngine.extractCreatedIdForFamily(resp, actionEngine.family(producer.path()));
-                if (createdId == null) {
-                    createdId = actionEngine.extractCreatedId(resp);
-                }
                 actionEngine.harvest(producer.method(), producer.path(), freshProdReq, resp, st, producer.gid());
                 if (createdId != null) {
                     log("Tạo trước: gọi " + Text.apiLabel(producer.gid()) + " " + producer.method() + " " + producer.path()
-                            + ", site trả ID mới [" + createdId + "] cho API #" + consumerGid, consumerGid);
+                            + ", site trả ID mới " + createdId + " cho " + Text.apiLabel(consumerGid), consumerGid);
                     return createdId;
                 }
+                log("Tạo trước: gọi " + Text.apiLabel(producer.gid()) + " " + producer.method() + " " + producer.path()
+                        + " được, nhưng response không nói ID của bản ghi mới, nên không đổi ID.", consumerGid);
             }
         } catch (RuntimeException e) {
             log("Tạo trước: gọi " + Text.apiLabel(producer.gid()) + " bị lỗi: " + e, consumerGid);
@@ -3433,27 +3433,26 @@ public final class Engine {
         if (mode == ActionEngine.ActionMode.LOCK_2XX && config.lock2xxStrategy == ActionEngine.Lock2xxStrategy.FORCE_RAW_SEND) {
             return request;
         }
-        List<String> ids = actionEngine.detectIds(g.path(), request);
-        String currentId = ids.isEmpty() ? null : ids.get(0);
+        IdSwap ids = actionEngine.ids(g.path(), request);
+        IdSwap.Place now = ids.current();
         if (mode == ActionEngine.ActionMode.PRODUCER_RECREATE) {
-            Integer pGid = g.producerGid() != null ? g.producerGid() : actionEngine.findProducerGid(g.path());
-            ApiGroup prod = pGid != null ? group(pGid) : null;
-            if (prod != null && currentId != null) {
+            ApiGroup prod = now == null ? null : resolveProducer(g);
+            if (prod != null) {
                 String newId = executeProducerForNewId(prod, g.gid());
                 if (newId != null) {
-                    g.setActiveIdNote("Tạo trước: " + currentId + " thành " + newId);
-                    return ActionEngine.replaceIdInRequest(request, currentId, newId);
+                    g.setActiveIdNote("Tạo trước: " + now.value() + " thành " + newId);
+                    return ids.put(ids.with(now), newId);
                 }
             }
             return actionEngine.refreshUniqueFields(request);
         }
         if ((mode == ActionEngine.ActionMode.LIVE_ID_POOL || mode == ActionEngine.ActionMode.AUTO_SMART
                 || (mode == ActionEngine.ActionMode.LOCK_2XX && config.lock2xxStrategy == ActionEngine.Lock2xxStrategy.REAL_SEND_FRESH_ID))
-                && currentId != null && actionEngine.isConsumed(currentId)) {
-            String liveId = actionEngine.nextLiveId(g.path(), currentId);
+                && actionEngine.isConsumed(now)) {
+            String liveId = actionEngine.next(now);
             if (liveId != null) {
-                g.setActiveIdNote("Tự đổi ID sống: " + currentId + " thành " + liveId);
-                return ActionEngine.replaceIdInRequest(request, currentId, liveId);
+                g.setActiveIdNote("Tự đổi ID: " + now.value() + " thành " + liveId);
+                return ids.put(ids.with(now), liveId);
             }
         }
         return request;
@@ -3474,31 +3473,31 @@ public final class Engine {
         if (mode == ActionEngine.ActionMode.LOCK_2XX && config.lock2xxStrategy == ActionEngine.Lock2xxStrategy.FORCE_RAW_SEND) {
             return null;
         }
-        List<String> ids = actionEngine.detectIds(g.path(), sentRequest);
-        String deadId = ids.isEmpty() ? null : ids.get(0);
-        if (deadId != null) {
-            actionEngine.markConsumed(deadId);
+        IdSwap ids = actionEngine.ids(g.path(), sentRequest);
+        IdSwap.Place dead = ids.current();
+        String deadId = dead == null ? null : dead.value();
+        if (dead != null) {
+            actionEngine.markConsumed(dead);
         }
         // Bước 1: Thử thay bằng ID sống trong Giỏ ID (Phương pháp 3)
         if (deadId != null && mode != ActionEngine.ActionMode.PRODUCER_RECREATE) {
-            String nextId = actionEngine.nextLiveId(g.path(), deadId);
+            String nextId = actionEngine.next(dead);
             if (nextId != null) {
                 g.setActiveIdNote("Auto-ID (" + statusCode + "): " + deadId + " thành " + nextId);
                 log("Đổi ID: gặp " + statusCode + " do ID [" + deadId
                         + "] đã bị xóa hoặc đã dùng, tự thay bằng ID còn sống [" + nextId + "] và gửi lại.", g.gid());
-                return ActionEngine.replaceIdInRequest(sentRequest, deadId, nextId);
+                return ids.put(ids.with(dead), nextId);
             }
         }
         // Bước 2: Thử gọi Producer POST để sinh ID mới (Phương pháp 4)
         if (deadId != null && (mode == ActionEngine.ActionMode.AUTO_SMART || mode == ActionEngine.ActionMode.PRODUCER_RECREATE
                 || mode == ActionEngine.ActionMode.LOCK_2XX)) {
-            Integer pGid = g.producerGid() != null ? g.producerGid() : actionEngine.findProducerGid(g.path());
-            ApiGroup prod = pGid != null ? group(pGid) : null;
+            ApiGroup prod = resolveProducer(g);
             if (prod != null) {
                 String createdId = executeProducerForNewId(prod, g.gid());
                 if (createdId != null) {
                     g.setActiveIdNote("Tạo trước (" + statusCode + "): " + deadId + " thành " + createdId);
-                    return ActionEngine.replaceIdInRequest(sentRequest, deadId, createdId);
+                    return ids.put(ids.with(dead), createdId);
                 }
             }
         }

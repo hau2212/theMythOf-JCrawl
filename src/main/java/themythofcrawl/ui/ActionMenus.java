@@ -1,31 +1,16 @@
 package themythofcrawl.ui;
 
-import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
-import java.awt.Window;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JCheckBox;
-import javax.swing.JComboBox;
-import javax.swing.JDialog;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
-import javax.swing.SwingUtilities;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.Config;
+import themythofcrawl.core.IdSwap;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.Blob;
@@ -50,21 +35,19 @@ public final class ActionMenus {
     }
 
     static String idWords(Engine engine, ApiGroup g) {
-        String id = idOf(engine, g);
-        return id == null ? "Không có ID trong request" : "ID " + id + (engine.actionEngine().isConsumed(id) ? ", đã dùng" : ", còn dùng được");
-    }
-
-    private static String idOf(Engine engine, ApiGroup g) {
-        List<String> ids = engine.actionEngine().detectIds(g.path(), Blob.bytesOf(g.origRequest()));
-        return ids.isEmpty() ? null : ids.get(0);
+        IdSwap.Place p = engine.actsOn(g);
+        if (p != null) {
+            return "ID " + Text.cut(p.value(), 40) + (engine.actionEngine().isConsumed(p) ? ", đã dùng" : ", còn dùng được");
+        }
+        List<String> all = engine.actionEngine().detectIds(g.path(), Blob.bytesOf(g.origRequest()));
+        return all.isEmpty() ? "Không có ID trong request" : "Không tác động lên ID nào, trong request có " + Text.cut(String.join(", ", all), 40);
     }
 
     /** Sending again when the object of the request is gone: the next ID, another one, a new one, or as it was at 200. */
     static void ids(ClusterMenu m, Component parent, Engine engine, ApiGroup g, Collection<RoleResult> explicitTargets, Runnable onAfterAction) {
         Collection<RoleResult> targets = explicitTargets == null || explicitTargets.isEmpty() ? engine.defaultTargets(g, true) : explicitTargets;
-        List<String> found = engine.actionEngine().detectIds(g.path(), Blob.bytesOf(g.origRequest()));
-        String current = found.isEmpty() ? null : found.get(0);
-        List<String> live = engine.actionEngine().getAvailableLiveIds(g.path(), current);
+        IdSwap.Place current = engine.actsOn(g);
+        List<String> live = engine.actionEngine().live(current);
         m.cluster(Theme.Cluster.SEND);
         if (current != null && !live.isEmpty()) {
             m.item("Gửi với ID kế tiếp", Icons::strategySwap, live.get(0), () -> {
@@ -76,8 +59,11 @@ public final class ActionMenus {
         } else {
             m.off("Gửi với ID kế tiếp", Icons::strategySwap, current == null ? "không có ID" : "Kho ID trống");
         }
-        m.item("Đổi sang ID khác rồi gửi...", Icons::edit, live.isEmpty() ? null : live.size() + " ID",
-                () -> showManualIdReplaceDialog(parent, engine, g, found, live, targets, onAfterAction));
+        if (g.bare() || engine.actionEngine().ids(g.path(), Blob.bytesOf(g.origRequest())).places().isEmpty()) {
+            m.off("Đổi ID rồi gửi...", Icons::edit, g.bare() ? "chưa có request" : "không có ID");
+        } else {
+            m.item("Đổi ID rồi gửi...", Icons::edit, live.isEmpty() ? null : live.size() + " ID", () -> SwapIdForm.open(MainPanel.forEngine(engine), g, targets, onAfterAction));
+        }
         m.item("Tạo trước để lấy ID mới...", Icons::strategyChain, () -> ActionWorkbenchDialog.show(parent, engine, g, targets,
                 ActionWorkbenchDialog.TAB_CHAIN, onAfterAction));
         m.item("Bằng chứng 200 và cách gửi lại...", Icons::strategySnapshot, g.hasFirstOkSnapshot() ? "đã có " + g.firstOkStatus() : null,
@@ -157,89 +143,5 @@ public final class ActionMenus {
         m.cluster(Theme.Cluster.MINOR);
         m.item("Hướng dẫn và ví dụ...", Icons::info, () -> ActionWorkbenchDialog.show(parent, engine, active, null,
                 ActionWorkbenchDialog.TAB_GUIDE, onAfterAction));
-    }
-
-    /** Quick modal for typing a custom ID to replace &amp; send immediately. */
-    public static void showManualIdReplaceDialog(Component parent, Engine engine, ApiGroup g,
-                                                 List<String> detectedIds, List<String> liveIds,
-                                                 Collection<RoleResult> targets, Runnable onAfterAction) {
-        Window win = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
-        JDialog dlg = new JDialog(Ui.ownerWindow(win), "Đổi ID & Gửi ngay: " + Text.apiLabel(g.gid()) + " " + g.method() + " " + g.path(),
-                JDialog.ModalityType.APPLICATION_MODAL);
-        Theme th = Theme.current();
-
-        JPanel root = new JPanel(new BorderLayout(8, 8));
-        root.setBackground(th.surface);
-        root.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setOpaque(false);
-        GridBagConstraints gc = new GridBagConstraints();
-        gc.insets = new Insets(4, 4, 4, 4);
-        gc.fill = GridBagConstraints.HORIZONTAL;
-        gc.anchor = GridBagConstraints.WEST;
-
-        gc.gridx = 0; gc.gridy = 0; gc.weightx = 0;
-        form.add(new JLabel("ID cũ cần thay trong Request:"), gc);
-        JComboBox<String> oldIdCombo = new JComboBox<>(detectedIds.toArray(new String[0]));
-        oldIdCombo.setEditable(true);
-        if (detectedIds.isEmpty()) {
-            oldIdCombo.setSelectedItem("");
-        }
-        gc.gridx = 1; gc.weightx = 1.0;
-        form.add(oldIdCombo, gc);
-
-        gc.gridx = 0; gc.gridy = 1; gc.weightx = 0;
-        form.add(new JLabel("ID mới (hoặc chọn từ Kho ID sống):"), gc);
-        JComboBox<String> newIdCombo = new JComboBox<>(liveIds.toArray(new String[0]));
-        newIdCombo.setEditable(true);
-        if (!liveIds.isEmpty()) {
-            newIdCombo.setSelectedIndex(0);
-        }
-        gc.gridx = 1; gc.weightx = 1.0;
-        form.add(newIdCombo, gc);
-
-        JCheckBox updateGroupChk = new JCheckBox("Cập nhật ID mới làm trạng thái chính của API này", true);
-        updateGroupChk.setOpaque(false);
-        gc.gridx = 0; gc.gridy = 2; gc.gridwidth = 2;
-        form.add(updateGroupChk, gc);
-
-        JCheckBox alsoAddToPoolChk = new JCheckBox("Lưu ID mới vào Kho ID sống của '"
-                + engine.actionEngine().resource(g.path()) + "'", true);
-        alsoAddToPoolChk.setOpaque(false);
-        gc.gridy = 3;
-        form.add(alsoAddToPoolChk, gc);
-
-        root.add(form, BorderLayout.CENTER);
-
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        actions.setOpaque(false);
-        JButton cancelBtn = Ui.button("Hủy", dlg::dispose);
-        JButton sendBtn = Ui.solidSend("Thay ID & Gửi ngay", t -> Icons.send(t.send.onSolid()), () -> {
-            Object oldObj = oldIdCombo.getEditor().getItem();
-            Object newObj = newIdCombo.getEditor().getItem();
-            String oldId = oldObj != null ? oldObj.toString().trim() : "";
-            String newId = newObj != null ? newObj.toString().trim() : "";
-            if (newId.isEmpty()) {
-                Ask.showMessageDialog(Ui.ownerWindow(dlg), "Vui lòng nhập hoặc chọn ID mới.", "Thiếu ID mới", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            if (alsoAddToPoolChk.isSelected()) {
-                engine.actionEngine().addLiveId(engine.actionEngine().family(g.path()), newId, "nhập tay", g.method() + " " + g.path(), 0);
-            }
-            engine.replaceIdAndSend(g, oldId, newId, updateGroupChk.isSelected(), targets);
-            dlg.dispose();
-            if (onAfterAction != null) onAfterAction.run();
-        });
-        actions.add(cancelBtn);
-        actions.add(sendBtn);
-        root.add(actions, BorderLayout.SOUTH);
-
-        dlg.setContentPane(root);
-        Theme.track(dlg);
-        dlg.pack();
-        dlg.setMinimumSize(new Dimension(520, 210));
-        dlg.setLocationRelativeTo(win);
-        WindowHabits.show(dlg, "change-id");
     }
 }
