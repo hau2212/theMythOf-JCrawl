@@ -34,7 +34,6 @@ import javax.swing.event.DocumentListener;
 import javax.swing.text.DefaultEditorKit;
 import javax.swing.text.JTextComponent;
 
-import themythofcrawl.core.Text;
 import themythofcrawl.model.QaItem;
 import themythofcrawl.model.QaItem.QaImage;
 import themythofcrawl.project.Due;
@@ -815,9 +814,5 @@ final class QaForm {
 
     Questions.Ask ask() {
         return ask;
-    }
-
-    String cut(int n) {
-        return Text.cut(ask.item().question(), n);
     }
 }

@@ -258,20 +258,6 @@ final class TickTable<K> {
         return l;
     }
 
-    void pick(java.util.Collection<K> keys) {
-        filling = true;
-        table.clearSelection();
-        for (int r = 0; r < rows.size(); r++) {
-            if (keys.contains(rows.get(r).key)) {
-                table.addRowSelectionInterval(r, r);
-            }
-        }
-        filling = false;
-        if (table.getSelectedRow() >= 0) {
-            table.scrollRectToVisible(table.getCellRect(table.getSelectedRow(), 0, true));
-        }
-    }
-
     /** What is still being typed counts. */
     void done() {
         if (table.isEditing()) {

@@ -139,6 +139,22 @@ class V1621SendWithIdTest {
         return s.substring(0, s.indexOf(" HTTP/"));
     }
 
+    /** In the HAR the answer of a role stands with the address that role really called, before it was always the first one. */
+    @Test
+    void theHarSaysWhichIdWasCalled() throws Exception {
+        lists();
+        ApiGroup g = cap("PUT", "/shops/3/products/41", "{\"id\":41}", 200, "{\"ok\":1}");
+        assertTrue(e.replaceIdAndSend(g, null, "43", false, List.copyOf(g.results())));
+        idle();
+        String har = themythofcrawl.export.HarExport.build(e, List.of(g), true, true);
+        Matcher m = Pattern.compile("\"url\":\"([^\"]*)\"").matcher(har.replace("\\/", "/"));
+        List<String> urls = new ArrayList<>();
+        while (m.find()) {
+            urls.add(m.group(1));
+        }
+        assertEquals(List.of("https://shop.test/shops/3/products/41", "https://shop.test/shops/3/products/43", "https://shop.test/shops/3/products/43"), urls);
+    }
+
     /** Before: with the box "Cập nhật ID mới làm trạng thái chính" off, the request with the OLD ID went out. */
     @Test
     void onceSendsTheNewIdAndLeavesTheApiAsItWas() throws Exception {

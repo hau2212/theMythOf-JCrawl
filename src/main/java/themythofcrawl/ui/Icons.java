@@ -53,7 +53,6 @@ public final class Icons {
 
     private static final Stroke STROKE_SHARP = new BasicStroke(1.38f, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER, 10f);
     private static final Stroke STROKE_BOLD = new BasicStroke(1.65f, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER, 10f);
-    private static final Stroke STROKE_THIN = new BasicStroke(1.12f, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER, 10f);
     private static final Stroke STROKE_DASH = new BasicStroke(1.25f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
             10f, new float[] {2.4f, 2.0f}, 0f);
     private static final AlphaComposite WASH_ALPHA = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.14f);
@@ -584,20 +583,6 @@ public final class Icons {
         });
     }
 
-    /** Lineage tree / origin-to-copies graph icon. */
-    public static Icon lineageGraph(Color color, int size) {
-        return grid16("lineageGraph", color, size, (g, col) -> {
-            Rectangle2D root = new Rectangle2D.Double(2, 2, 4.5, 4.5);
-            wash(g, root);
-            g.draw(root);
-            rect(g, 9.8, 2.5, 4, 4);
-            rect(g, 9.8, 9.8, 4, 4);
-            line(g, 4.2, 6.5, 4.2, 11.8);
-            line(g, 4.2, 11.8, 9.8, 11.8);
-            line(g, 6.5, 4.2, 9.8, 4.2);
-        });
-    }
-
     public static Icon hide(Color color) { return hide(color, 14); }
 
     public static Icon hide(Color color, int size) {
@@ -960,8 +945,6 @@ public final class Icons {
         });
     }
 
-    public static Icon chevronUp(Color color) { return chevronUp(color, 12); }
-
     public static Icon chevronUp(Color color, int size) {
         return grid16("chevUp", color, size, (g, col) -> {
             g.setStroke(STROKE_BOLD);
@@ -1142,15 +1125,6 @@ public final class Icons {
             line(g, 7.8, 9.8, 11.2, 9.8);
             fillRect(g, 3.2, 5.2, 1.4, 1.4);
             fillRect(g, 3.2, 9, 1.4, 1.4);
-        });
-    }
-
-    public static Icon fontGlyph(Color color, int size) {
-        return grid16("fontGlyph", color, size, (g, col) -> {
-            g.draw(poly(false, 2.5, 13, 6.2, 3, 9.8, 13));
-            line(g, 3.8, 9.8, 8.6, 9.8);
-            line(g, 11.5, 6.5, 14, 6.5);
-            line(g, 12.7, 6.5, 12.7, 13);
         });
     }
 
@@ -1749,74 +1723,21 @@ public final class Icons {
     // ------------------------------------------------------------------ Theme-bound convenience overloads
     public static Icon copy(Theme t) { return copy(t.fg); }
     public static Icon send(Theme t) { return send(t.fg); }
-    public static Icon sendAll(Theme t) { return sendAll(t.fg); }
     public static Icon stop(Theme t) { return stop(t.danger.text()); }
-    public static Icon repeater(Theme t) { return repeater(t.fg); }
     public static Icon folder(Theme t) { return folder(t.fg); }
-    public static Icon api(Theme t) { return api(t.fg); }
-    public static Icon role(Theme t) { return role(t.fg); }
-    public static Icon check(Theme t) { return check(t.success.text()); }
-    public static Icon warn(Theme t) { return warn(t.critical.text()); }
-    public static Icon error(Theme t) { return error(t.danger.text()); }
-    public static Icon info(Theme t) { return info(t.info.text()); }
-    public static Icon redirect(Theme t) { return redirect(t.info.text()); }
-    public static Icon hourglass(Theme t) { return hourglass(t.pending.text()); }
-    public static Icon ghost(Theme t) { return ghost(t.muted); }
-    public static Icon dup(Theme t) { return dup(t.dup.text()); }
-    public static Icon hide(Theme t) { return hide(t.muted); }
-    public static Icon show(Theme t) { return show(t.fg); }
-    public static Icon trash(Theme t) { return trash(t.danger.text()); }
-    public static Icon move(Theme t) { return move(t.info.text()); }
     public static Icon undo(Theme t) { return undo(t.fg); }
-    public static Icon filter(Theme t) { return filter(t.fg); }
-    public static Icon export(Theme t) { return export(t.fg); }
-    public static Icon excel(Theme t) { return excel(t.success.text()); }
     public static Icon document(Theme t) { return document(t.fg); }
     public static Icon save(Theme t) { return save(t.fg); }
-    public static Icon window(Theme t) { return window(t.fg); }
-    public static Icon pin(Theme t) { return pin(t.orig.text()); }
-    public static Icon gear(Theme t) { return gear(t.fg); }
     public static Icon refresh(Theme t) { return refresh(t.fg); }
     public static Icon plus(Theme t) { return plus(t.success.text()); }
-    public static Icon minus(Theme t) { return minus(t.fg); }
     public static Icon search(Theme t) { return search(t.muted); }
-    public static Icon target(Theme t) { return target(t.fg); }
-    public static Icon sliders(Theme t) { return sliders(t.fg); }
-    public static Icon edit(Theme t) { return edit(t.fg); }
-    public static Icon branch(Theme t) { return branch(t.fg); }
-    public static Icon arrowUp(Theme t) { return arrowUp(t.fg); }
-    public static Icon arrowDown(Theme t) { return arrowDown(t.fg); }
-    public static Icon arrowRight(Theme t) { return arrowRight(t.fg); }
-    public static Icon compass(Theme t) { return compass(t.info.text()); }
-    public static Icon clock(Theme t) { return clock(t.muted); }
-    public static Icon bolt(Theme t) { return bolt(t.warning.text()); }
-    public static Icon globe(Theme t) { return globe(t.info.text()); }
     public static Icon clean(Theme t) { return clean(t.danger.text()); }
-    public static Icon chevronDown(Theme t) { return chevronDown(t.fg); }
-    public static Icon chevronUp(Theme t) { return chevronUp(t.fg); }
-    public static Icon chevronRight(Theme t) { return chevronRight(t.fg); }
     public static Icon codeBraces(Theme t) { return codeBraces(t.fg); }
-    public static Icon cluster(Theme t) { return cluster(t.accent.text(), 14); }
-    public static Icon focus(Theme t) { return focus(t.info.text(), 14); }
-    public static Icon tag(Theme t) { return tag(t.warning.text(), 14); }
-    public static Icon star(Theme t) { return star(t.accent.text(), 14); }
-    public static Icon compare(Theme t) { return compare(t.info.text(), 14); }
-    public static Icon originCrown(Theme t) { return originCrown(t.info.text(), 14); }
-    public static Icon lineageGraph(Theme t) { return lineageGraph(t.dup.text(), 14); }
-    public static Icon workbench(Theme t) { return workbench(t.accent.text(), 14); }
-    public static Icon displayMode(Theme t) { return displayMode(t.fg, 14); }
-    public static Icon idPool(Theme t) { return idPool(t.success.text(), 14); }
-    public static Icon palette(Theme t) { return palette(t.accent.text(), 14); }
     public static Icon upload(Color c) { return upload(c, 14); }
     public static Icon upload(Color c, int size) { return vectorIcon("upload", c, size); }
     public static Icon upload(Theme t) { return upload(t.fg, 14); }
     public static Icon download(Theme t) { return download(t.fg, 14); }
-    public static Icon strategyShield(Theme t) { return strategyShield(t.warning.text(), 14); }
     public static Icon strategySnapshot(Theme t) { return strategySnapshot(t.info.text(), 14); }
-    public static Icon strategySwap(Theme t) { return strategySwap(t.success.text(), 14); }
-    public static Icon strategyChain(Theme t) { return strategyChain(t.accent.text(), 14); }
-    public static Icon playTest(Theme t) { return playTest(t.accent.text(), 14); }
-
     public static Icon boxedVectorIcon(String kind, Theme.Token tok, int size) {
         Icon inner = vectorIcon(kind, tok.text(), Math.max(10, size - 4));
         return new Icon() {
@@ -1891,10 +1812,6 @@ public final class Icons {
             case PENDING -> hourglass(color, 12);
             default -> dot(color, false);
         };
-    }
-
-    public static Icon forLeadingSymbol(String text, Theme theme) {
-        return forLeadingSymbol(text, theme, null);
     }
 
     public static Icon forLeadingSymbol(String text, Theme theme, Color overrideColor) {

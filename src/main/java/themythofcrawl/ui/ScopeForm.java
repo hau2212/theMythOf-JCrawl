@@ -416,10 +416,6 @@ final class ScopeForm {
         }
     }
 
-    boolean busy() {
-        return busy;
-    }
-
     static void open(MainPanel ui, boolean enable, Scope scope, List<String> branches, List<ApiGroup> apis, List<String> names) {
         ScopeForm form = new ScopeForm(ui, enable, scope, branches, apis, names);
         DialogFrame f = new DialogFrame(ui, "Bật, tắt vai trò", "Vai trò đang tắt thì JCrawl không gửi API bằng vai trò đó. Đặt cho một API thắng đặt cho nhánh, nhánh con thắng nhánh cha.", 940).shrinks();

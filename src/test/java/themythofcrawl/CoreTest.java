@@ -359,27 +359,6 @@ class CoreTest {
         assertEquals(2, AccountSheets.hits(tl, h).rows().size());
     }
 
-    @Test
-    void decisionsAndDupRows() {
-        ApiGroup first = group(1, "POST", "/contact/send", "/ > a");
-        ApiGroup dup = group(2, "POST", "/contact/send", "/ > b");
-        first.setDupNo(1);
-        dup.setDupNo(2);
-        dup.setDupPending(true);
-        dup.setPending(true);
-        first.setDupTotal(2);
-        dup.setDupTotal(2);
-        assertEquals(Decisions.Kind.DUP, Decisions.kind(dup));
-        String text = Decisions.text(dup, List.of(first, dup));
-        assertTrue(text.contains("bản trùng #2") && text.contains("/ > a"), text);
-        assertEquals("[⧉2/2]", Decisions.dupBadge(dup));
-        assertEquals("⏳ API trùng #2 - giữ ở chỗ mới?", Decisions.pendingLabel(dup));
-        List<Decisions.Row<ApiGroup>> rows = Decisions.dupRows(Map.of("k", List.of(dup, first)), false, g -> "");
-        assertEquals(List.of("#1 / 2", "#2 / 2"), rows.stream().map(r -> r.cells().get(1)).toList());
-        dup.setHidden(true);
-        assertEquals(List.of(dup), Decisions.dupRows(Map.of("k", List.of(dup, first)), true, g -> "").stream().map(Decisions.Row::payload).toList());
-    }
-
     // ------------------------------------------------------------------ exports
     @Test
     void workbookHasAllSheets() throws Exception {

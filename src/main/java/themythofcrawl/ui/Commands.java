@@ -228,6 +228,7 @@ final class Commands {
         l.add(new Command("Xuất Excel (.xlsx)...", "Mọi API đã bắt, độ phủ so với file Excel chuẩn", w + "danh sach api do phu", null, ui::exportExcel));
         l.add(new Command("Xuất báo cáo (.txt, .md)...", "Các nhánh và API theo thứ tự", w + "bao cao lich su markdown text", null, ui::exportHistory));
         l.add(new Command("Xuất ma trận vai trò (.json)...", "Kết quả của từng vai trò với từng API", w + "json role matrix", null, ui::exportMatrix));
+        l.add(new Command("Xuất HAR...", "Request và response đã lưu, cho công cụ khác đọc", w + "har http archive trinh duyet", null, () -> HarForm.open(ui)));
         l.add(new Command("Xuất ma trận phân quyền ra Excel...", "Ma trận và danh sách test case BAC", w + "bac test case matrix", null, ui.matrix::exportExcel));
         l.add(new Command("Xuất ma trận phân quyền ra JSON...", "Test case BAC cho server quản lý", w + "bac test case matrix json", null, ui.matrix::exportJson));
         l.add(new Command("Xuất danh sách lỗi ra Excel...", "Lỗi đã đánh dấu và thống kê", w + "bug vuln", null, ui.bugs::exportExcel));

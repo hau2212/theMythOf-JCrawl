@@ -147,7 +147,6 @@ public final class ProjectData {
         public long at;
         public boolean info;
         public boolean qaOpen;
-        public boolean qaAny;
         public String doingBy = "";
         public boolean conflict;
         public final List<Integer> gids = new ArrayList<>();
@@ -339,12 +338,6 @@ public final class ProjectData {
 
     /** A Q&A / Info item on a row, with where its images come from. */
     public record QaRef(String rowId, String letter, String member, QaItem item, Images images, boolean local, int gid, String raw) {
-        public QaRef(String rowId, String letter, String member, QaItem item, Images images, boolean local, int gid) {
-            this(rowId, letter, member, item, images, local, gid, letter);
-        }
-    }
-
-    public record Conflict(SyncRecord record) {
     }
 
     private final ProjectConfig cfg;
@@ -441,10 +434,6 @@ public final class ProjectData {
 
     public List<SyncRecord> conflicts() {
         return conflicts;
-    }
-
-    public boolean isLocal(String letter) {
-        return locals.stream().anyMatch(l -> l.letter().equalsIgnoreCase(letter));
     }
 
     /** Rows of the project list (not excluded), in order. */
@@ -1199,7 +1188,6 @@ public final class ProjectData {
                 c.info = true;
             }
             if (it.kind() == QaItem.Kind.QA) {
-                c.qaAny = true;
                 c.qaOpen |= it.status().waiting();
             }
         }
@@ -1484,15 +1472,6 @@ public final class ProjectData {
                 ok &= c == null || c.status != AccStatus.DONE;
             }
             n += ok ? 1 : 0;
-        }
-        return n;
-    }
-
-    /** Rows at least one account reached. */
-    public int countAny() {
-        int n = 0;
-        for (Row r : listRows()) {
-            n += r.reached() > 0 ? 1 : 0;
         }
         return n;
     }

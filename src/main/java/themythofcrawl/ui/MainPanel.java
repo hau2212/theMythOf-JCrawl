@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Predicate;
 
 import javax.swing.AbstractAction;
@@ -48,7 +47,6 @@ import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.Branch;
 import themythofcrawl.model.RoleResult;
 import themythofcrawl.model.RoleScopes;
-import themythofcrawl.place.PlacementBook;
 import themythofcrawl.store.FileStorage;
 import themythofcrawl.store.Workspaces;
 import themythofcrawl.ui.kit.SearchField;
@@ -180,7 +178,7 @@ public final class MainPanel {
     final MatrixPage matrix;
     final BugsPage bugs;
     final TrackingService tracking;
-    /** V_14.10 "Tự đẩy lên server". */
+
     /** V_14.10 for Burp's right-click menu: is "Đẩy lên server ngay" usable (Elastic configured)? */
     public boolean autoPushReady() {
         return autoPush.ready();
@@ -710,7 +708,7 @@ public final class MainPanel {
 
     /** V_16.13 (P2): copies of the open workspace that wait beside it (read off the EDT when it is opened). */
     volatile List<Workspaces.Info> unmergedCopies = List.of();
-    /** The notes the user closed with "Đã hiểu". */
+
     /** R2: what is not back yet; null = nothing to remind of. */
     String carryLine() {
         Carry.State s = carry.state;
@@ -1469,14 +1467,6 @@ public final class MainPanel {
         flash("Đã chép " + gs.size() + " dòng: " + text.split("\n")[0]);
     }
 
-    void copyBranchPath() {
-        String b = selectedBranch();
-        if (b != null) {
-            Ui.copyToClipboard(b);
-            flash("Đã chép path nhánh: " + b);
-        }
-    }
-
     void moveDialog(Collection<ApiGroup> gs) {
         moveDialog(gs, () -> { });
     }
@@ -2136,13 +2126,5 @@ public final class MainPanel {
             t.setRowSelectionInterval(v, v);
             t.scrollRectToVisible(t.getCellRect(v, 0, true));
         }
-    }
-
-    static boolean in(Set<?> s, Object o) {
-        return s.contains(o);
-    }
-
-    static PlacementBook.Action action(String a) {
-        return PlacementBook.Action.valueOf(a);
     }
 }

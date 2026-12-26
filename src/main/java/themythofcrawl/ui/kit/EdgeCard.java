@@ -38,10 +38,6 @@ public final class EdgeCard extends JPanel {
         return head;
     }
 
-    public String title() {
-        return title.getText();
-    }
-
     public void name(String s) {
         title.setText(s);
     }

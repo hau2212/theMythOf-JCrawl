@@ -54,11 +54,6 @@ final class SheetTabs extends JPanel implements OneRow.Elastic {
         }
     }
 
-    /** What stands on the tabs, for a test. */
-    List<ExportDesk.Tab> visible() {
-        return here;
-    }
-
     private int need(ExportDesk.Tab t, FontMetrics fm) {
         return Math.min(fm.stringWidth(t.name()), Theme.current().scaled(LONGEST)) + 2 * Theme.current().scaled(9) + 2;
     }

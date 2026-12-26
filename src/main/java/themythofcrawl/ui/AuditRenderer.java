@@ -73,7 +73,6 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
     private Icon cellIcon;
     private boolean firstViewCol;
     private boolean cellSelected;
-    private boolean cellDim;
     private boolean isOrigRow;
     private int pathTruncFrom = -1;
 
@@ -110,28 +109,8 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
         setOpaque(true);
     }
 
-    public AuditRenderer timelineRail(boolean on) {
-        this.timelineRail = on;
-        return this;
-    }
-
     public AuditRenderer tooltip(IntFunction<String> f) {
         this.tooltip = f;
-        return this;
-    }
-
-    /** V_16.16: which rows of a {@link Mode#LINK} column lead somewhere; the others are plain text. */
-    public AuditRenderer linkOnly(java.util.function.IntPredicate rows) {
-        this.link = rows;
-        return this;
-    }
-
-    public AuditRenderer pathCol(int col, IntFunction<String> urlFn) {
-        if (col >= 0 && col < MAX_CFG_COLS) {
-            colKinds[col] = ColKind.PATH;
-        }
-        this.pathUrlCol = col;
-        this.pathUrlFn = urlFn;
         return this;
     }
 
@@ -169,18 +148,6 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
             for (int c : cols) {
                 if (c >= 0 && c < MAX_CFG_COLS) {
                     colKinds[c] = ColKind.TIME;
-                }
-            }
-        }
-        return this;
-    }
-
-    public AuditRenderer auditCols(int... cols) {
-        if (cols != null) {
-            for (int c : cols) {
-                if (c >= 0 && c < MAX_CFG_COLS) {
-                    colKinds[c] = ColKind.AUDIT_PILL;
-                    boldCols[c] = true;
                 }
             }
         }
@@ -435,7 +402,6 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
             }
         }
 
-        this.cellDim = dim;
         if (dim) {
             grey(th, row, hovered);
         }

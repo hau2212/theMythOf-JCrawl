@@ -13,11 +13,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import javax.swing.BorderFactory;
 import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
-import javax.swing.border.Border;
 
 import themythofcrawl.core.AuditLevel;
 import themythofcrawl.model.RuleMode;
@@ -38,7 +36,6 @@ public final class Theme {
     /** Corner radii (Burp Suite 2026 style: sharp rectangular & square geometry, zero rounding). */
     public static final int RADIUS_SM = 0;
     public static final int RADIUS_CARD = 0;
-    public static final int RADIUS_PILL = 0;
 
     /** Default row heights (clean breathing room for Vietnamese diacritics). */
     public static final int ROW_TABLE = 26;
@@ -116,7 +113,6 @@ public final class Theme {
     public final Color selectionBg;
     public final Color selectionFg;
     public final Color dotNone;
-    public final Color treeLine;
     /** V_16.15: the thick frame around a top branch; no cluster ever gets this colour. */
     public final Color frame;
     /** V_16.15: a picked row of a tree: a light band with an edge, so the colours on the row stay readable. */
@@ -170,8 +166,6 @@ public final class Theme {
     private final Token[] levels = new Token[LEVEL_HUES.length];
     private final Token[] accents = new Token[ACCENT_HUES.length];
     private final Map<RuleMode, Token> modeTokens = new EnumMap<>(RuleMode.class);
-    private final Map<Object, Border> stripes = new HashMap<>();
-    public final Border cellPad = BorderFactory.createEmptyBorder(0, 6, 0, 6);
 
     static {
         installLafListener();
@@ -333,7 +327,6 @@ public final class Theme {
         this.zebra = new Color[] {surface, mix(surface, fg, dark ? 0.055 : 0.04)};
         this.grid = mix(surface, fg, 0.14);
         this.border = sepFg != null && contrast(sepFg, surface) >= 1.15 ? sepFg : mix(surface, fg, dark ? 0.20 : 0.15);
-        this.treeLine = this.border;
         this.dotNone = mix(surface, fg, 0.35);
 
         Color candMuted = disabledFg != null ? disabledFg : mix(fg, surface, dark ? 0.36 : 0.42);
@@ -525,11 +518,6 @@ public final class Theme {
         return accents[Math.floorMod(k - 1, accents.length)].base();
     }
 
-    /** Palette token for a 0-based role / category index. */
-    public Token accent(int index) {
-        return accents[Math.floorMod(index, accents.length)];
-    }
-
     /** Generates a WCAG-verified semantic {@link Token} from an arbitrary {@code #RRGGBB} hex string. */
     public synchronized Token tokenForHex(String hex) {
         if (hex == null || hex.isBlank()) {
@@ -599,15 +587,6 @@ public final class Theme {
             return "#" + clean;
         }
         return "";
-    }
-
-    public Border stripe(Object key) {
-        return stripes.computeIfAbsent(key == null ? "none" : key, k -> {
-            Color c = branchAccent(key);
-            return c == null ? BorderFactory.createEmptyBorder(0, 10, 0, 6)
-                    : BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 4, 0, 0, c),
-                            BorderFactory.createEmptyBorder(0, 6, 0, 6));
-        });
     }
 
     public static boolean isDark(Color bg) {

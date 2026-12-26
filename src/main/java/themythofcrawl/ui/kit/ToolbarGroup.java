@@ -2,7 +2,6 @@ package themythofcrawl.ui.kit;
 
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.util.ArrayList;
@@ -10,11 +9,8 @@ import java.util.List;
 import java.util.function.Function;
 
 import javax.swing.AbstractButton;
-import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JPanel;
-import javax.swing.JSeparator;
-import javax.swing.SwingConstants;
 
 import themythofcrawl.ui.WrapLayout;
 import themythofcrawl.ui.theme.Theme;
@@ -57,15 +53,6 @@ public class ToolbarGroup extends JPanel {
         return this;
     }
 
-    public ToolbarGroup addDivider() {
-        JSeparator sep = new JSeparator(SwingConstants.VERTICAL);
-        sep.setPreferredSize(new Dimension(2, 18));
-        super.add(Box.createHorizontalStrut(2));
-        super.add(sep);
-        super.add(Box.createHorizontalStrut(2));
-        return this;
-    }
-
     private static void applyAccent(AbstractButton button, Theme.Token tok) {
         Color bg = tok.solidFill();
         Color fg = tok.onSolid();
@@ -74,15 +61,6 @@ public class ToolbarGroup extends JPanel {
         button.setOpaque(true);
         button.putClientProperty("FlatLaf.style", String.format("background: #%02X%02X%02X; foreground: #%02X%02X%02X; font: bold",
                 bg.getRed(), bg.getGreen(), bg.getBlue(), fg.getRed(), fg.getGreen(), fg.getBlue()));
-    }
-
-    /** Styles a standalone button as a prominent semantic CTA using string properties only. */
-    public static JButton stylePrimary(JButton button, Theme.Token tok) {
-        Theme t = Theme.current();
-        Theme.Token resolved = tok != null ? tok : t.accent;
-        button.setFont(t.boldFont);
-        applyAccent(button, resolved);
-        return button;
     }
 
     /** Formats a button with FlatLaf's subtle toolbar style when available. */

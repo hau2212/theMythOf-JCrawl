@@ -1229,10 +1229,6 @@ final class ClientPage {
             return now;
         }
 
-        String[] said() {
-            return words;
-        }
-
         private int width(boolean all) {
             Theme t = Theme.current();
             int w = 0;

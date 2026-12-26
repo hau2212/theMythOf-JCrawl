@@ -228,10 +228,6 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
         }
     }
 
-    public void setBranchFilter(String p) {
-        setBranchFilter(p, false);
-    }
-
     public void setBranchFilter(String p, boolean exactOnly) {
         setBranches(p == null || p.isBlank() ? List.of() : List.of(p), exactOnly);
     }
@@ -274,10 +270,6 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
     /** 2 = more than one among what is shown. */
     int hosts() {
         return (int) rows.stream().map(g -> g.service().hostLabel()).distinct().limit(2).count();
-    }
-
-    public boolean exactBranchOnly() {
-        return exactBranchOnly;
     }
 
     public void setTagFilter(String tag) {
@@ -325,20 +317,12 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
         fireTableDataChanged();
     }
 
-    public String textFilter() {
-        return textFilter;
-    }
-
     void setKind(ApiLook k) {
         if (k != kind) {
             kind = k;
             rebuildView();
             fireTableDataChanged();
         }
-    }
-
-    ApiLook kind() {
-        return kind;
     }
 
     public ApiGroup at(int r) {
@@ -348,10 +332,6 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
     public int rowOf(ApiGroup g) {
         Integer r = rowOf.get(g);
         return r == null ? -1 : r;
-    }
-
-    public int total() {
-        return all.size();
     }
 
     @Override
@@ -532,10 +512,6 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
         return engine.numbers().ofList(g);
     }
 
-    int calls(ApiGroup g) {
-        return times.applyAsInt(g);
-    }
-
     /** Sortable / copyable text of the role heatmap: worst verdicts first. */
     static String roleStripText(ApiGroup g) {
         int ok = 0;
@@ -569,10 +545,5 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
             sb.append("Chưa gửi ").append(unsent);
         }
         return sb.toString().trim();
-    }
-
-    /** Rows of the API: [API gốc] + roles. */
-    public static List<RoleResult> entries(ApiGroup g) {
-        return g == null ? List.of() : g.entries();
     }
 }

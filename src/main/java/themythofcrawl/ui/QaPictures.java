@@ -176,10 +176,6 @@ final class QaPictures {
         load();
     }
 
-    int count() {
-        return images.size();
-    }
-
     /** What is typed under the pictures and not saved yet. */
     void save() {
         List.copyOf(cards.values()).forEach(Card::save);

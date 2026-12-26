@@ -281,10 +281,6 @@ public final class RoleRules implements RoleRequestBuilder {
         return result;
     }
 
-    public static String formatJwtBearer(String token) {
-        return formatJwtBearer(token, "Bearer");
-    }
-
     /** Normalize a raw JWT or Bearer string into 'Bearer <token>' (or [REMOVE]). */
     public static String formatJwtBearer(String token, String prefix) {
         String t = sanitizeHeaderValue(token);

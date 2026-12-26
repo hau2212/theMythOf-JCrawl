@@ -126,12 +126,6 @@ public final class PickGrid<T> extends Drawn {
         return this;
     }
 
-    /** A double click: this one, and done. */
-    public PickGrid<T> onOpen(Runnable r) {
-        onOpen = r;
-        return this;
-    }
-
     public void items(List<T> of) {
         items.clear();
         items.addAll(of);
@@ -226,12 +220,6 @@ public final class PickGrid<T> extends Drawn {
             }
         }
         return null;
-    }
-
-    /** Where {@code item} is drawn, null = it is not there. */
-    public Rectangle whereIs(T item) {
-        int i = items.indexOf(item);
-        return i < 0 ? null : cell(i);
     }
 
     @Override

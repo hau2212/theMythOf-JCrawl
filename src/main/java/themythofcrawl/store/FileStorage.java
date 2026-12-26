@@ -460,11 +460,6 @@ public final class FileStorage implements Storage {
         return manifest.verify(stateSave, stop);
     }
 
-    /** The computer that saved this workspace last ("" = unknown). */
-    public String savedBy() {
-        return manifest.machine();
-    }
-
     private volatile boolean left;
 
     @Override

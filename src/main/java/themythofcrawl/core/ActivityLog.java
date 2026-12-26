@@ -187,17 +187,6 @@ public final class ActivityLog {
         return out.subList(Math.max(0, out.size() - n), out.size());
     }
 
-    public static Map<Kind, Integer> counts() {
-        Map<Kind, Integer> m = new LinkedHashMap<>();
-        for (Kind k : Kind.values()) {
-            m.put(k, 0);
-        }
-        for (Event e : recent(ALL)) {
-            m.merge(e.kind(), 1, Integer::sum);
-        }
-        return m;
-    }
-
     /** A click that took {@code ms} on the UI thread; slow ones (>= 300 ms) are also kept as SLOW. */
     public static void timed(String label, long ms) {
         if (ms >= 300) {

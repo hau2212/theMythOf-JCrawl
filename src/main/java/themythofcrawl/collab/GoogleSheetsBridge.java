@@ -141,10 +141,6 @@ public final class GoogleSheetsBridge implements AutoCloseable {
         this.catalog = catalog;
     }
 
-    public void addListener(Runnable r) {
-        if (r != null) listeners.addIfAbsent(r);
-    }
-
     private void fireChanged() {
         for (Runnable r : listeners) {
             try {

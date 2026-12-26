@@ -30,12 +30,8 @@ public final class Workspaces {
     public static final String PREF_LAST_ANY = "tmoc.lastWorkspace";
     public static final String PROJECT_LINK = "tmoc.workspaceDir";
 
-    /** A workspace folder with its name and API count. */
-    /** @param parent the workspace this one was created from (V_10.4 next account), or null */
+    /** A workspace folder with its name and API count; parent = the workspace this one was made from, or null. */
     public record Info(Path dir, String project, String name, String created, int apis, Path parent, String account) {
-        public Info(Path dir, String project, String name, String created, int apis) {
-            this(dir, project, name, created, apis, null, "");
-        }
     }
 
     private final Prefs prefs;

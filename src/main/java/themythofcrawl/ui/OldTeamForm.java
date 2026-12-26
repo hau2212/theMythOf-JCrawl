@@ -64,7 +64,7 @@ import themythofcrawl.ui.theme.Theme;
 final class OldTeamForm {
     static final int APIS = 0, LINK = 1, SHEET = 2, LABELS = 3, ODD = 4;
     /** The ways to be joined. */
-    static final int FOLDER = 0, EXCEL = 1, ROOM = 2;
+    static final int FOLDER = 0, EXCEL = 1;                 // the room is what is left
     final JPanel panel = new JPanel(new BorderLayout(0, Theme.SPACE_3));
     final SegmentedToggle pages = new SegmentedToggle(option("API", "Danh sách API của cả nhóm"), option("Nối với nhóm", "Thư mục chung, file Excel, phòng trong mạng"),
             option("Google Sheet", "Đẩy lên và kéo về một Sheet chung"), option("Nhãn", "Nhãn dùng chung cả nhóm"), option("Ghi khác nhau", "Hai người ghi khác nhau về cùng một API"));
@@ -108,7 +108,7 @@ final class OldTeamForm {
     private final GoogleSheetsBridge sheets;
     private final TeamForm.Frame frame;
     private final Deque<Step> steps = new ArrayDeque<>();
-    private final CardLayout cards = new CardLayout(), listCards = new CardLayout(), oddCards = new CardLayout(), wayCards = new CardLayout();
+    private final CardLayout cards = new CardLayout(), listCards = new CardLayout(), oddCards = new CardLayout();
     private final JPanel page = new JPanel(cards), list = new JPanel(listCards), odds = new JPanel(oddCards), ways = new JPanel(new BorderLayout());
     private final List<JComponent> wayBodies = new ArrayList<>();
     private final Pill joined = Pill.badge(" ", t -> t.neutral);

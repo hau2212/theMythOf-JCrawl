@@ -842,6 +842,7 @@ public final class ExportRunner implements ProjectWorkbook.Design {
 
     private List<Found> secrets(List<Table> tables) {
         Map<String, Found> l = new LinkedHashMap<>();
+        Map<String, List<SecretScan.Hit>> known = new HashMap<>();       // "GET", "Chưa gọi", a branch: the same words in thousands of cells
         for (Table t : tables) {
             for (String h : t.header()) {
                 SecretScan.of(h).stream().filter(x -> !edits.allowed().contains(x.mark())).forEach(x -> l.putIfAbsent(x.mark(), new Found(t.name(), "", "", h, x)));
@@ -853,7 +854,7 @@ public final class ExportRunner implements ProjectWorkbook.Design {
                     if (s.length() < 4) {
                         continue;
                     }
-                    for (SecretScan.Hit x : SecretScan.of(s)) {
+                    for (SecretScan.Hit x : known.computeIfAbsent(s, SecretScan::of)) {
                         if (!edits.allowed().contains(x.mark())) {
                             boolean table = !t.cols().isEmpty();
                             l.putIfAbsent(x.mark(), new Found(t.name(), table ? row(t, r) : "", table ? t.cols().get(c) : "", table ? t.header().get(c) : "", x));

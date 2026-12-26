@@ -67,10 +67,6 @@ public final class FamilyReport {
         return rows;
     }
 
-    public TargetList targets() {
-        return targets;
-    }
-
     /** Account name shown for a workspace: its "account" (child) or its name (root). */
     public static String accountOf(Workspaces.Info i) {
         return Text.blank(i.account()) ? i.name() : i.account();

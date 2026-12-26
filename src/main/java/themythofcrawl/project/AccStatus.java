@@ -25,10 +25,6 @@ public enum AccStatus {
         this.explain = explain;
     }
 
-    public String label(String letter) {
-        return word + " (" + letter + ")";
-    }
-
     @Override
     public String toString() {
         return word + " - " + explain;

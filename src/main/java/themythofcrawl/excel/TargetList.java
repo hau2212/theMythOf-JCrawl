@@ -167,8 +167,16 @@ public final class TargetList {
         String p = PathMatch.normalize(path);
         Map<String, List<String>> params = Text.nz(path).contains("?") ? PathMatch.parseQuery(path) : Map.of();
         String reqHost = Text.blank(host) ? null : PathMatch.bareHost(host);
-        List<TargetEntry> candidates = new ArrayList<>(byMethod.getOrDefault(Text.nz(method).toUpperCase(Locale.ROOT), List.of()));
-        candidates.addAll(byMethod.getOrDefault(PathMatch.ANY_METHOD, List.of()));
+        String m = Text.nz(method).toUpperCase(Locale.ROOT);
+        List<TargetEntry> candidates = new ArrayList<>();
+        if (allowPrefix) {
+            candidates.addAll(byMethod.getOrDefault(m, List.of()));
+            candidates.addAll(byMethod.getOrDefault(PathMatch.ANY_METHOD, List.of()));
+        } else {
+            Heads h = heads(idsAsParams);
+            h.fit(m, p, candidates);
+            h.fit(PathMatch.ANY_METHOD, p, candidates);
+        }
         TargetEntry best = null;
         int[] bestKey = null;
         for (TargetEntry e : candidates) {
@@ -196,6 +204,69 @@ public final class TargetList {
             }
         }
         return best;
+    }
+
+    /** A row and where it stands among the rows of its method. */
+    private record At(int no, TargetEntry row) {
+    }
+
+    /**
+     * V_16.21: the rows by what their path begins with (up to the first placeholder): a request is compared with the few rows that can
+     * fit instead of with all of them.
+     */
+    private record Heads(int catalog, Map<String, Map<String, List<At>>> rows) {
+        /** Without the case, letter by letter, as {@link String#regionMatches} looks at them. */
+        static String fold(String s) {
+            char[] c = s.toCharArray();
+            for (int i = 0; i < c.length; i++) {
+                c[i] = Character.toLowerCase(Character.toUpperCase(c[i]));
+            }
+            return new String(c);
+        }
+
+        /** In the order of the file. A beginning ends before a slash, behind one, or where the path ends. */
+        void fit(String method, String path, List<TargetEntry> out) {
+            Map<String, List<At>> by = rows.get(method);
+            if (by == null) {
+                return;
+            }
+            String p = fold(path);
+            List<At> found = new ArrayList<>();
+            for (int i = 0; i <= p.length(); i++) {
+                if (i == p.length() || p.charAt(i) == '/') {
+                    found.addAll(by.getOrDefault(p.substring(0, i), List.of()));
+                    if (i < p.length()) {
+                        found.addAll(by.getOrDefault(p.substring(0, i + 1), List.of()));
+                    }
+                }
+            }
+            found.sort(java.util.Comparator.comparingInt(At::no));
+            found.forEach(a -> out.add(a.row));
+        }
+    }
+
+    private volatile Heads plain, withIds;
+
+    private Heads heads(boolean ids) {
+        Heads h = ids ? withIds : plain;
+        int catalog = PathMatch.catalogVersion();
+        if (h == null || h.catalog != catalog) {
+            Map<String, Map<String, List<At>>> rows = new HashMap<>();
+            byMethod.forEach((m, l) -> {
+                Map<String, List<At>> by = new HashMap<>();
+                for (int i = 0; i < l.size(); i++) {
+                    by.computeIfAbsent(Heads.fold(l.get(i).patterns(ids).head()), k -> new ArrayList<>(1)).add(new At(i, l.get(i)));
+                }
+                rows.put(m, by);
+            });
+            h = new Heads(catalog, rows);
+            if (ids) {
+                withIds = h;
+            } else {
+                plain = h;
+            }
+        }
+        return h;
     }
 
     private static int compare(int[] a, int[] b) {

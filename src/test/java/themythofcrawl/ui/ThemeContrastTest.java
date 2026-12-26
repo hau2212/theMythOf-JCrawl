@@ -26,15 +26,12 @@ import org.junit.jupiter.api.Test;
 
 import themythofcrawl.core.AuditLevel;
 import themythofcrawl.model.RuleMode;
-import themythofcrawl.ui.kit.Breadcrumb;
 import themythofcrawl.ui.kit.Card;
 import themythofcrawl.ui.kit.EmptyState;
 import themythofcrawl.ui.kit.Pill;
 import themythofcrawl.ui.kit.SearchField;
 import themythofcrawl.ui.kit.SectionHeader;
 import themythofcrawl.ui.kit.SegmentedToggle;
-import themythofcrawl.ui.kit.StatCard;
-import themythofcrawl.ui.kit.StatusDot;
 import themythofcrawl.ui.kit.ToolbarGroup;
 import themythofcrawl.ui.theme.Theme;
 
@@ -110,21 +107,6 @@ class ThemeContrastTest {
     }
 
     @Test
-    void paletteDelegatesToTheme() {
-        for (Color bg : BACKGROUNDS) {
-            Color fg = Theme.isDark(bg) ? Color.WHITE : Color.BLACK;
-            Theme th = Theme.of(bg, fg);
-            Palette pal = Palette.of(bg, fg);
-            assertEquals(th.dark, pal.dark);
-            assertEquals(th.fg, pal.fg);
-            assertEquals(th.bg, pal.bg);
-            assertEquals(th.muted, pal.muted);
-            assertEquals(th.audit(AuditLevel.WARN).text(), pal.auditFg(AuditLevel.WARN));
-            assertEquals(th.method("DELETE").text(), pal.methodFg("DELETE"));
-        }
-    }
-
-    @Test
     void themeRefreshesCacheAndTrackedComponentsOnUiChange() throws Exception {
         javax.swing.LookAndFeel origLaf = UIManager.getLookAndFeel();
         try {
@@ -175,7 +157,6 @@ class ThemeContrastTest {
             try {
                 Pill pill = new Pill("WARN", t -> t.critical, t -> Icons.warn(t.critical.text()));
                 Pill badge = Pill.badge("GET", t -> t.method("GET"));
-                StatusDot dot = new StatusDot(t -> t.danger.base());
                 Card card = new Card("Header", "Subtitle", badge, t -> t.info, true);
                 SectionHeader sec = new SectionHeader("Section", "Muted description");
                 ToolbarGroup tg = new ToolbarGroup(new JButton("Action")).addPrimary(new JButton("Primary"), t -> t.accent);
@@ -183,12 +164,10 @@ class ThemeContrastTest {
                         new SegmentedToggle.Option("CHỈ CRAWL", null, t -> t.slate, t -> Icons.hide(t.fg)),
                         new SegmentedToggle.Option("GỬI", null, t -> t.success, t -> Icons.send(t.fg)));
                 SearchField search = new SearchField("Tìm kiếm...");
-                StatCard stat = new StatCard("Đã bắt", "4/10", "40 %", t -> t.info, 0.4);
                 EmptyState empty = new EmptyState(t -> Icons.excel(t.muted, 28), "Chưa có dữ liệu", "Nạp file", new JButton("Nạp"));
-                Breadcrumb bc = new Breadcrumb("Toppage > auth > login").onDropdown(() -> { });
 
                 for (java.awt.Component c : new java.awt.Component[] {
-                        pill, badge, dot, card, sec, tg, toggle, search, stat, empty, bc}) {
+                        pill, badge, card, sec, tg, toggle, search, empty}) {
                     c.setSize(320, 96);
                     c.doLayout();
                     c.paint(g);

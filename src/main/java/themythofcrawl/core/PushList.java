@@ -146,10 +146,6 @@ public final class PushList {
         listeners.add(r);
     }
 
-    public void removeListener(Runnable r) {
-        listeners.remove(r);
-    }
-
     private void fire() {
         synchronized (this) {
             if (exact.size() > 2 * MAX || calls.size() > 2 * MAX) {                  // what is long gone

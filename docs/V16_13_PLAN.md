@@ -649,7 +649,7 @@ từng dòng.
 | O4.3 | Tìm nhanh (Ctrl+K): bỏ 8 dòng "(tab ... cũ)", thêm tìm nhánh và API | Nhảy tới nhánh không cần cuộn |
 | O4.4 | Hoàn tác cho mọi lần chuyển, đổi tên, xóa nhánh | Hiện chỉ một số thao tác có |
 | O4.5 | Tách hàm quá dài (`ActionLedgerTabBuilder.build` 820 dòng, `ProxyInterceptDialog.buildView` 600...) | Dễ sửa, ít lỗi. Chỉ tách khi đụng tới, không đổi hành vi |
-| O4.6 | Cây lớn: đo 5.000 dòng trước và sau khi vẽ kiểu mới | Có số để so, không đoán |
+| O4.6 | Cây lớn: đo 5.000 dòng trước và sau khi vẽ kiểu mới | Đã đo, xem "Tốc độ với dự án lớn" trong `V16_21_CHO_CU_CHO_MOI.md` |
 
 ## P. Làm trên hai máy (PC công ty và laptop ở nhà)
 

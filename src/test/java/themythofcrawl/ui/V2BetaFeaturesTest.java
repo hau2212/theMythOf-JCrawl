@@ -30,10 +30,8 @@ import themythofcrawl.model.HeaderRule;
 import themythofcrawl.model.NodeTypeCatalog;
 import themythofcrawl.model.Role;
 import themythofcrawl.model.Service;
-import themythofcrawl.place.Decisions;
 import themythofcrawl.store.FileStorage;
 import themythofcrawl.store.Workspaces;
-import themythofcrawl.ui.kit.Breadcrumb;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -333,13 +331,6 @@ class V2BetaFeaturesTest {
         assertNotNull(dup);
         assertEquals(2, dup.dupNo());
         assertFalse(e.isOrigin(dup));
-
-        // SmartAdvice explains origin location and gives recommendations
-        Decisions.SmartAdvice adv = Decisions.advise(e, dup);
-        assertNotNull(adv);
-        assertTrue(adv.explanation().contains("Toppage > ScreenA"), adv.explanation());
-        assertFalse(adv.recommendations().isEmpty());
-        assertTrue(adv.toFormattedText().contains("Khuyến nghị hành động"));
 
         // Edit copy STT
         e.setApiCopyStt(orig, 77);

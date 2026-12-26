@@ -281,15 +281,6 @@ public final class PathLine extends JComponent implements OneRow.Elastic {
         return bits;
     }
 
-    /** What can be read on the line now. */
-    public String shown() {
-        StringBuilder sb = new StringBuilder();
-        for (Bit b : bits(getWidth())) {
-            sb.append(sb.isEmpty() ? "" : SEP).append(b.text());
-        }
-        return sb.toString();
-    }
-
     private int at(int x) {
         List<Bit> bs = bits(getWidth());
         for (int i = 0; i < bs.size(); i++) {

@@ -112,10 +112,6 @@ final class BranchForm {
         return new Plan(old, to, below, apis, joins, joins ? e.groupsUnder(to).size() : 0, null);
     }
 
-    Plan plan() {
-        return plan;
-    }
-
     private void told() {
         if (kinds == null) {
             return;

@@ -153,10 +153,6 @@ public record QaItem(String id, Kind kind, String question, List<QaImage> imgs, 
             return title.isEmpty() ? head : head + ": " + title;
         }
 
-        public QaImage withRemote(String id) {
-            return new QaImage(name, role, step, title, desc, id);
-        }
-
         public Map<String, Object> toMap() {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("name", name);

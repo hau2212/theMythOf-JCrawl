@@ -101,11 +101,6 @@ public final class Hierarchy {
         return join(parts);
     }
 
-    public static String prefix(String path, int levels) {
-        List<String> parts = split(path);
-        return join(parts.subList(0, Math.max(1, Math.min(levels, parts.size()))));
-    }
-
     public static String replaceAt(String path, int index, String replacement) {
         List<String> parts = split(path);
         if (index < 0 || index >= parts.size()) {

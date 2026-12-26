@@ -172,10 +172,6 @@ final class ClusterMenu {
         return i;
     }
 
-    boolean empty() {
-        return to instanceof JMenu m ? m.getItemCount() == 0 : to.getComponentCount() == 0;
-    }
-
     private <T extends JMenuItem> T put(T i) {
         to.add(i);
         any = true;
@@ -380,10 +376,6 @@ final class ClusterMenu {
             getAccessibleContext().setAccessibleName(shown.getAccessibleContext() == null ? null : shown.getAccessibleContext().getAccessibleName());
         }
 
-        JComponent shown() {
-            return shown;
-        }
-
         @Override
         public void updateUI() {
             setUI(new BasicMenuItemUI());
@@ -476,10 +468,6 @@ final class ClusterMenu {
             this.lines = lines.stream().filter(s -> s != null && !s.isEmpty()).toList();
             getAccessibleContext().setAccessibleName(title);
             setToolTipText(title);
-        }
-
-        String title() {
-            return title;
         }
 
         List<String> lines() {

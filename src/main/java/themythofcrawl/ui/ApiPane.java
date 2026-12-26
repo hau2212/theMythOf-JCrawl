@@ -693,11 +693,4 @@ final class ApiPane {
     }
 
     // ------------------------------------------------------------------ for tests
-    String requestText() {
-        return req.component() instanceof javax.swing.text.JTextComponent t ? t.getText() : "";
-    }
-
-    String responseText() {
-        return resp.component() instanceof javax.swing.text.JTextComponent t ? t.getText() : "";
-    }
 }

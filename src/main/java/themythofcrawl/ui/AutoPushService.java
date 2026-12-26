@@ -555,11 +555,6 @@ final class AutoPushService {
         }
     }
 
-    /** True when this very copy went into the round that is set now. */
-    boolean has(LoggerExportDialog.Row r) {
-        return ui.engine.pushes().has(index(), ElasticPush.fingerprint(r.service(), r.request(), r.response()));
-    }
-
     void pushNow(List<LoggerExportDialog.Row> rows) {
         pushNow(rows, false, (r, round) -> { });
     }

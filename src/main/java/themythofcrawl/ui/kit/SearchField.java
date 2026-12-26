@@ -84,11 +84,6 @@ public class SearchField extends JTextField implements OneRow.Elastic {
         return this;
     }
 
-    /** Marks or clears an error outline via FlatLaf string property + tooltip fallback. */
-    public void setErrorOutline(boolean error) {
-        putClientProperty("JComponent.outline", error ? "error" : null);
-    }
-
     /** Focuses the search field and selects any existing query text. */
     public void focusField() {
         requestFocusInWindow();

@@ -67,14 +67,6 @@ public final class ColumnMemory {
     }
 
     /**
-     * Installs column memory on {@code table} after initial widths and column order have been set.
-     * Restores any previously saved state from {@code prefs} immediately.
-     */
-    public static ColumnMemory install(JTable table, String tableId, Prefs prefs) {
-        return install(table, tableId, prefs, new int[0]);
-    }
-
-    /**
      * Same as {@link #install(JTable, String, Prefs)}; {@code hiddenByDefault} model columns start hidden
      * (and go back to hidden on {@link #resetDefaults()}) until the user shows them from the header menu.
      */
@@ -93,10 +85,6 @@ public final class ColumnMemory {
         }
         Object v = table.getClientProperty(ColumnMemory.class);
         return v instanceof ColumnMemory cm ? cm : null;
-    }
-
-    public String prefKey() {
-        return prefKey;
     }
 
     private void captureDefaults() {

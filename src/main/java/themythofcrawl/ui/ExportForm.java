@@ -7,7 +7,6 @@ import java.awt.Dimension;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -527,11 +526,6 @@ final class ExportForm implements ExportFiles.Asks {
             desk.tabs().stream().filter(t -> t.name().equals(f.sheet())).findFirst().ifPresent(desk::show);
             table.go(f.row(), f.col());
         });
-    }
-
-    /** "Tổng quan, Tổng hợp, Q&A" */
-    String sheetNames() {
-        return desk.spec().sheets().stream().filter(ExportSpec.Sheet::on).map(s -> s.called(desk.spec().labels())).collect(Collectors.joining(", "));
     }
 
     // ------------------------------------------------------------------ questions to the user

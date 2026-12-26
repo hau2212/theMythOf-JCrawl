@@ -436,10 +436,6 @@ public final class ProjectWorkbook {
         return out;
     }
 
-    public static String header(ProjectData d, ProjectConfig.Profile p, String id) {
-        return header(d, p, id, Labels.VI);
-    }
-
     static String header(ProjectData d, ProjectConfig.Profile p, String id, Labels l) {
         if (id.startsWith(Columns.ACC_PREFIX)) {
             return d.config().accountDisplay(id.substring(Columns.ACC_PREFIX.length()));

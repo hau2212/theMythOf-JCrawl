@@ -148,10 +148,6 @@ public final class ApiList {
 
     private static final String SEP = " > ";
 
-    public ProjectData data() {
-        return data;
-    }
-
     public CoverageStats stats() {
         return stats;
     }
@@ -159,10 +155,6 @@ public final class ApiList {
     /** What is wrong with this row of the file. */
     public List<ListCheck.Problem> wrong(Row r) {
         return r.source == ProjectData.Source.STANDARD ? wrong.getOrDefault(Integer.parseInt(r.id.substring(1)), List.of()) : List.of();
-    }
-
-    public int wrongRows() {
-        return wrong.size();
     }
 
     static List<String> chips(View v) {

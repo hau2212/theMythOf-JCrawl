@@ -1,6 +1,5 @@
 package themythofcrawl.export;
 
-import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -129,9 +128,5 @@ public final class LoggerPlusPlusJson {
     public static int status(byte[] response) {
         Integer st = HttpBytes.statusCode(response);
         return st == null ? 0 : st;
-    }
-
-    static String text(byte[] b) {
-        return new String(b, StandardCharsets.ISO_8859_1);
     }
 }

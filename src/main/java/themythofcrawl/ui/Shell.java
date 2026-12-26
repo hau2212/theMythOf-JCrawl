@@ -381,11 +381,6 @@ final class Shell {
         }
     }
 
-    String statusText(Slot slot) {
-        StatusLink l = slots.get(slot);
-        return statusRow.wanted(l) ? l.getText() : null;
-    }
-
     private final Map<Component, String> words = new java.util.HashMap<>();
 
     /** V_16.17: what a page says in the status bar while it is open. */
@@ -556,14 +551,6 @@ final class Shell {
                 getAccessibleContext().setAccessibleDescription(n > 0 ? n + " việc" : null);
                 repaint();
             }
-        }
-
-        boolean isSelectedArea() {
-            return selected;
-        }
-
-        int count() {
-            return count;
         }
 
         @Override

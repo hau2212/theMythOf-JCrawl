@@ -374,11 +374,6 @@ final class GroupTable {
         return this;
     }
 
-    GroupTable onSort(Runnable r) {
-        onSort = r;
-        return this;
-    }
-
     /** V_16.21: group rows with a colour, a sign and more words, asked for by the name of the group each time they are drawn. */
     GroupTable heads(Function<String, Group> look) {
         heads = look;

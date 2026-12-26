@@ -424,11 +424,6 @@ final class MarkField extends JComponent {
             return this;
         }
 
-        Line strong(boolean s) {
-            strong = s;
-            return this;
-        }
-
         String text() {
             return "/" + String.join("/", path) + tail;
         }

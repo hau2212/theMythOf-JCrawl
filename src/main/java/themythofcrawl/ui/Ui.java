@@ -3,7 +3,6 @@ package themythofcrawl.ui;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Insets;
 import java.awt.Toolkit;
@@ -207,7 +206,6 @@ public final class Ui {
         return w;
     }
 
-
     private record ManagedButton(
             WeakReference<AbstractButton> ref,
             String label,
@@ -320,14 +318,6 @@ public final class Ui {
         return b;
     }
 
-    public static JButton button(String text, String tip, Runnable action) {
-        JButton b = button(text, action);
-        if (tip != null && !tip.isBlank()) {
-            RichHoverCard.install(b, new RichHoverCard.Spec(text, tip, null, t -> Icons.info(t.info.text(), 14)));
-        }
-        return b;
-    }
-
     public static JButton button(String text, Function<Theme, Icon> iconFn, Runnable action) {
         return button(text, iconFn, null, action);
     }
@@ -346,12 +336,6 @@ public final class Ui {
                                        String shortcut, Runnable action) {
         JButton b = button(text, action);
         return bindDisplayMode(b, text, iconFn, false, description, shortcut, t -> t.accent, null);
-    }
-
-    public static JButton dropdown(String text, Function<Theme, Icon> iconFn, String tip, Runnable action) {
-        JButton b = new JButton(text);
-        b.addActionListener(e -> runSafe(e.getSource(), action));
-        return bindDisplayMode(b, text, iconFn, true, tip, null, t -> t.accent, null);
     }
 
     public static JButton accent(String text, Function<Theme, Theme.Token> tokenSupplier, Runnable action) {
@@ -448,11 +432,6 @@ public final class Ui {
             b.addActionListener(e -> runSafe(e.getSource(), action));
         }
         return b;
-    }
-
-    /** High-contrast primary semantic button (upgraded in V_3.5_beta to solid accent so it is unmistakable on Burp LAF). */
-    public static JButton primaryBtn(String text, Function<Theme, Icon> iconFn) {
-        return solidPrimary(text, iconFn);
     }
 
     /** Standard secondary outline button (caller attaches ActionListener). */
@@ -565,22 +544,6 @@ public final class Ui {
         return tall(b);
     }
 
-    /** Bold section heading label styled with the active Theme. */
-    public static JLabel h2(String text) {
-        JLabel l = new JLabel(text) {
-            @Override
-            public void updateUI() {
-                super.updateUI();
-                Theme t = Theme.current();
-                setFont(t.boldFont);
-                setForeground(t.fg);
-            }
-        };
-        l.setFont(Theme.current().boldFont);
-        l.setForeground(Theme.current().fg);
-        return l;
-    }
-
     public static JButton compact(JButton b) {
         b.setMargin(new Insets(1, 6, 1, 6));
         return ToolbarGroup.styleToolButton(b);
@@ -597,18 +560,6 @@ public final class Ui {
         if (iconFn != null) {
             i.setIcon(Icons.themed(iconFn));
         }
-        return i;
-    }
-
-    public static JMenuItem item(String text, boolean enabled, Runnable action) {
-        JMenuItem i = item(text, action);
-        i.setEnabled(enabled);
-        return i;
-    }
-
-    public static JMenuItem item(String text, Function<Theme, Icon> iconFn, boolean enabled, Runnable action) {
-        JMenuItem i = item(text, iconFn, action);
-        i.setEnabled(enabled);
         return i;
     }
 
@@ -647,14 +598,6 @@ public final class Ui {
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(Text.nz(text)), null);
         } catch (RuntimeException ignored) {
             // headless or clipboard busy
-        }
-    }
-
-    public static void onEdt(Runnable r) {
-        if (SwingUtilities.isEventDispatchThread()) {
-            r.run();
-        } else {
-            SwingUtilities.invokeLater(r);
         }
     }
 
@@ -756,21 +699,6 @@ public final class Ui {
         return pop;
     }
 
-    /** Drawn info glyph: hover = short help, click = the full explanation. */
-    public static JLabel info(String text, String title) {
-        JLabel l = new JLabel(Icons.themed(t -> Icons.info(t.info.text())));
-        l.setToolTipText(text.split("\n")[0] + " (bấm để xem đầy đủ)");
-        l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        l.setBorder(BorderFactory.createEmptyBorder(0, 1, 0, 3));
-        l.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                popover(l, title, text);
-            }
-        });
-        return l;
-    }
-
     /** Opens a file or a folder with what the computer uses for it; the path goes to the clipboard when that is not possible. */
     static void open(MainPanel ui, Path p) {
         ui.background("open", () -> {
@@ -857,4 +785,3 @@ public final class Ui {
         return wrap;
     }
 }
-

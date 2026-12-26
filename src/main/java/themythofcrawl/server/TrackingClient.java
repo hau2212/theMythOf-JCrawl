@@ -276,21 +276,8 @@ public final class TrackingClient {
         return new Update(true, 200, null, it);
     }
 
-    /** V_13.9: reads ONE item again (just before a write: was it changed by someone meanwhile?). Null on any error. */
-    public ServerItem item(TrackingConfig cfg, String token, String itemId) {
-        return read(cfg, token, itemId).item();
-    }
-
     /** One line as the server has it now, or why it is not known. */
     public record Read(ServerItem item, String error) {
-    }
-
-    /**
-     * V_16.13 (V2): reads one line again. A server without an address for a single line (404, 405, 501) is asked for the
-     * round and the line is looked up there.
-     */
-    public Read read(TrackingConfig cfg, String token, String itemId) {
-        return read(cfg, token, itemId, ALONE);
     }
 
     @SuppressWarnings("unchecked")

@@ -393,11 +393,6 @@ final class ListTable {
         show(facts, ask, shown, cols, numbers, manage);
     }
 
-    ApiList.Group groupOf(Row r) {
-        int i = rows.indexOf(r);
-        return i < 0 ? null : under.get(i);
-    }
-
     Theme.Token tone(Theme t, ApiList.Group g) {
         Theme.Token k = g.branch().isEmpty() ? null : branches.tone(t, g.branch());
         return k == null ? t.slate : k;

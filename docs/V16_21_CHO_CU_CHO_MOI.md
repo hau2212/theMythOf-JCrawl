@@ -390,3 +390,48 @@ Lỗi của bản cũ đã sửa:
 - Xóa và tìm chạy ngay trên giao diện, thư mục lớn là Burp đứng.
 - Một thư mục không có quyền đọc làm cả danh sách trống.
 - Dự án mới tên "con", "nul" không tạo được trên Windows; chọn một thư mục đang có file khác thì các file bị trộn vào nhau.
+
+## Xuất HAR (`HarForm`, trang Xuất file)
+
+Nút này từng nằm trong hộp đẩy cũ. Khi hộp đó được thay ở V_16.13 thì nút mất theo mà không ai để ý. Nay có lại ở trang Xuất file (nhóm Dụng cụ) và trong Ctrl+K.
+
+| Trước | Bây giờ |
+|---|---|
+| Xuất theo các API đang tích trong hộp đẩy | Chọn mọi API hay chỉ các API đang bôi, có lấy kết quả từng vai trò không, có chỉ lấy lần gọi được không; nói trước bao nhiêu API vào file |
+| Địa chỉ luôn là địa chỉ bắt được đầu tiên | Đúng địa chỉ đã gửi, kể cả khi vai trò đó được gửi bằng ID khác |
+| Ảnh và file nén thành chữ hỏng | Ảnh giữ nguyên từng byte, nội dung nén được mở ra |
+| Không có tham số sau dấu "?" | Có, đã đọc lại thành chữ thường |
+
+File được kiểm bằng bản mô tả HAR 1.2 công khai (`har-schema`): 121 dòng, không lỗi.
+
+## Hướng dẫn trong menu (`Help`)
+
+Bảy bài viết lại theo giao diện hiện nay. Bản cũ còn nhắc "Breadcrumb", "tab Cấu hình (mục 8)" và các nút không còn nữa.
+
+## Code đã bỏ
+
+Tìm bằng cách đi từ chỗ Burp gọi vào, xem còn hàm nào tới được, rồi bỏ những gì không tới được từ cả bản chạy lẫn test.
+
+| Bỏ | Bao nhiêu |
+|---|---|
+| Lớp không ai dùng: `Palette`, `Terms`, `CheckList`, `RowTable`, `StatusDot`, `StatCard`, `Breadcrumb`, `StructuredAdviceCard`, `SectionBorder` | 9 |
+| Hàm không ai gọi | 215 |
+| Biến và hằng số chỉ ghi mà không đọc | 20 |
+
+Giữ lại: hàm chỉ test gọi (để còn test), và phần chặn request, vì phần đó được làm lại ở V_16.22.
+
+## Tốc độ với dự án lớn
+
+Đo bằng `ui/Bench`: 5.000 API, 10 vai trò, file chuẩn 2.000 dòng, cùng một máy.
+
+| Việc | V_16.12 | Trước khi sửa | Bây giờ |
+|---|---|---|---|
+| Vẽ lại cả cây | 27 ms | 36 ms | 35 ms |
+| Tải lại Bảng API | 134 ms | 168 ms | 113 ms |
+| Bắt một API | 0,9 ms | 4,5 ms | 2,0 ms |
+| Xuất file Excel | 697 ms | 3.818 ms | 1.313 ms |
+| Mở lại workspace | 3.381 ms | 1.149 ms | 1.064 ms |
+
+- Cách vẽ cây mới (ngăn màu, dòng cao thấp khác nhau) không làm cây chậm thấy được.
+- Bắt API lâu hơn V_16.12 vì nay mỗi request được so với mọi request trước đó để nhận ra cùng một API. Số này không tăng theo số API: 10.000 API vẫn 2,5 ms mỗi cái.
+- Ba chỗ đã sửa: file chuẩn dài không còn bị đọc lại từ đầu ở mỗi request; một request chỉ so với những dòng có cùng phần đầu; soi token khi xuất không soi lại những ô giống nhau. Mỗi cách nhanh đều có test so với cách chậm trên dữ liệu ngẫu nhiên.

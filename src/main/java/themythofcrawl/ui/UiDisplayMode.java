@@ -55,13 +55,6 @@ public enum UiDisplayMode {
         notifyListeners();
     }
 
-    public static UiDisplayMode cycle() {
-        UiDisplayMode[] vals = values();
-        UiDisplayMode next = vals[(current.ordinal() + 1) % vals.length];
-        set(next);
-        return next;
-    }
-
     public static void addListener(Runnable r) {
         if (r != null) {
             synchronized (LISTENERS) {

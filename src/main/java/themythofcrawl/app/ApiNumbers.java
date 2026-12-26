@@ -54,14 +54,6 @@ public final class ApiNumbers {
         return n == null || n == 0 ? "" : (list() ? "+" : "") + n;
     }
 
-    /** What the number says, for a hint. */
-    public String about(ApiGroup g) {
-        String s = of(g);
-        return s.isEmpty() ? book.byHand ? "Chưa có STT, chuột phải > Sửa STT" : "Chưa có STT"
-                : s.startsWith("+") ? "STT " + s + ": API không có trong file Excel, đánh số theo lúc tìm thấy"
-                : ofList(g) ? "STT " + s + " trong file Excel" : "STT " + s + ": thứ tự tìm thấy, không đổi khi có thêm API";
-    }
-
     /** It is the number of a row of the Excel list. */
     public boolean ofList(ApiGroup g) {
         return g != null && g.target() != null && !g.target().sttText().isBlank() && g.target().sttText().equals(of(g));

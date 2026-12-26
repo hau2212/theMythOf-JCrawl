@@ -155,10 +155,6 @@ public final class ProjectSync implements AutoCloseable {
         listeners.addIfAbsent(r);
     }
 
-    public void removeListener(Runnable r) {
-        listeners.remove(r);
-    }
-
     private void fire() {
         for (Runnable r : listeners) {
             try {
@@ -1082,18 +1078,6 @@ public final class ProjectSync implements AutoCloseable {
         lastRenderMs = 0;
         store.log(me(), "restore", "sheet", "Dựng lại Google Sheet: " + all.size() + " bản ghi");
         return all.size();
-    }
-
-    /** Puts chosen records of a snapshot back (they become the newest version). */
-    public int restore(List<SyncRecord> chosen) {
-        int n = 0;
-        for (SyncRecord r : chosen) {
-            store.putLocal(new SyncRecord(r.id(), r.type(), r.owner(), r.account(), r.data(), System.currentTimeMillis(), me(), r.deleted(),
-                    0L));
-            n++;
-        }
-        store.log(me(), "restore", "snapshot", "Khôi phục " + n + " bản ghi từ bản lưu");
-        return n;
     }
 
     // ------------------------------------------------------------------ the file of the project

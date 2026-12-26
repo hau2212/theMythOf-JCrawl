@@ -68,12 +68,6 @@ final class ComposerForm {
         private String address;
         private Set<String> who = Set.of(TYPED);
         private DialogFrame open;
-        private ComposerForm form;
-
-        /** What is in the open window, null = none. */
-        ComposerForm form() {
-            return form;
-        }
     }
 
     /** One send, or (first line) what the API has now. */
@@ -841,7 +835,6 @@ final class ComposerForm {
         desk.address = address.getText();
         desk.who = Set.copyOf(chosen);
         desk.open = null;
-        desk.form = null;
     }
 
     // ------------------------------------------------------------------ the window
@@ -864,7 +857,6 @@ final class ComposerForm {
                 Text.apiLabel(api.gid()) + ", " + api.method() + " " + Text.shortPath(api.path(), 70) + (who ? ", request riêng của " + row.roleName() : ""), 1180);
         c.frame = f;
         d.open = f;
-        d.form = c;
         f.fill(c.panel, 0);
         f.shrinks();
         JButton close = f.closeButton("Đóng");

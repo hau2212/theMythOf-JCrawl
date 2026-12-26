@@ -32,10 +32,6 @@ final class ApiMenus {
 
     /** Which role rows are picked, and where the menu was opened. */
     record At(Component c, int x, int y, Collection<RoleResult> rows, Runnable after) {
-        static At of(Component c) {
-            return new At(c, 16, 16, List.of(), () -> { });
-        }
-
         RoleResult row() {
             return rows.isEmpty() ? null : rows.iterator().next();
         }
@@ -158,18 +154,6 @@ final class ApiMenus {
             m.item("Mở file Excel tại dòng này", Icons::excel, () -> ExcelJump.open(ui, tg));
             m.item("Xem dòng này trong Danh sách API", Icons::excel, () -> ui.jumpToTarget(tg));
             m.item("Chép vị trí", Icons::document, ExcelJump.where(engine.targets(), tg), () -> Ui.copyToClipboard(ExcelJump.where(engine.targets(), tg)));
-        }
-    }
-
-    // =================================================================== parts that other menus use too
-    static void place(ClusterMenu m, MainPanel ui, List<ApiGroup> gs) {
-        List<ApiGroup> pending = gs.stream().filter(ApiGroup::pending).toList();
-        if (!pending.isEmpty()) {
-            m.item("Xác nhận vị trí", Icons::check, pending.size() + " API", () -> ui.engine.confirm(pending, ""));
-        }
-        m.item("Chuyển sang nhánh khác...", Icons::move, gs.size() + " API", !gs.isEmpty(), () -> ui.moveDialog(gs));
-        if (gs.stream().anyMatch(g -> !g.placeHistory().isEmpty())) {
-            m.item("Đưa về vị trí trước", Icons::undo, () -> ui.revert(gs));
         }
     }
 

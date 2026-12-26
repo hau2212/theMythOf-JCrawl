@@ -216,12 +216,6 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
                 p -> clusters.get(Hierarchy.key(p)));
     }
 
-    /** What the colours of a row depend on; a row is laid out again when it changes. */
-    String colourKey(Node folder) {
-        Owner o = owner(folder);
-        return config().treeColorStyle + "|" + config().treeColorSource + "|" + (o.key() == null ? "" : o.key());
-    }
-
     /** Colour for the icon of a branch: its cluster's; null = the icon keeps the colour of its own type. */
     Theme.Token iconToken(Theme th, Node folder) {
         if (off() || BranchColors.Source.of(config().treeColorSource) != BranchColors.Source.CLUSTER) {

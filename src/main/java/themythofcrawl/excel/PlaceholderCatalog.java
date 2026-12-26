@@ -23,14 +23,6 @@ public final class PlaceholderCatalog {
             + "|[0-9a-fA-F]{16,}"
             + "|(?=[^/]*[A-Z])(?=[^/]*[a-z])[A-Za-z0-9_\\-]{16,}";
 
-    /** {orderId}, {user_id}, :uuid, {guid}... are IDs too. */
-    public static boolean idLikeName(String name) {
-        String raw = sanitizeName(name);
-        String n = raw.toLowerCase(Locale.ROOT);
-        return n.equals("id") || n.equals("uuid") || n.equals("guid") || n.endsWith("_id") || n.endsWith("-id")
-                || raw.matches(".*[a-z0-9]Id") || raw.matches(".*[a-z0-9]ID");
-    }
-
     public enum MatchKind {
         ANY_SEGMENT("Giá trị nào cũng được", "[^/]+"),
         /**

@@ -367,6 +367,9 @@ final class ExportPage {
                 List.of("Request và response đã lưu của từng API", "Chọn được từng dòng trước khi xuất"), () -> engine.groups().size() + " API",
                 () -> engine.groups().isEmpty() ? "Chưa có API nào." : "", "Chọn API và xuất...", () -> LoggerExportDialog.openGroups(ui, new ArrayList<>(engine.groups())),
                 "Mở Danh sách đẩy", ui::openPushList));
+        l.add(new Kind("har", "", TOOL, "File HAR", "Request, response cho công cụ khác", "File HAR để mở bằng trình duyệt hay công cụ HTTP khác. Không gửi lại gì lên trang web.",
+                List.of("Request và response đã lưu, kèm kết quả từng vai trò nếu chọn", "Nhánh, vai trò, đánh giá của JCrawl ở từng mục"), () -> engine.groups().size() + " API",
+                () -> engine.groups().isEmpty() ? "Chưa có API nào." : "", "Xuất HAR...", () -> HarForm.open(ui), null, null));
         l.add(new Kind("json", "", TOOL, "JSON kết quả vai trò", "Mã trả về của từng vai trò", "Kết quả của từng vai trò với từng API, cho script hay công cụ khác đọc.",
                 List.of("Mỗi API một mục: method, path, nhánh, mã trả về theo vai trò"), () -> engine.groups().size() + " API", yes, "Xuất JSON...", ui::exportMatrix, null, null));
         return List.copyOf(l);

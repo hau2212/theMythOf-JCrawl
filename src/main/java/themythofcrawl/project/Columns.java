@@ -234,8 +234,4 @@ public final class Columns {
                 profile("Nộp khách hàng", STT, PATH, METHOD, BRANCH, ACCOUNTS, QA, NOTE),
                 profile("Q&A", STT, PATH, METHOD, QA, ACCOUNTS));
     }
-
-    public static String header(ProjectConfig.Col c) {
-        return c.header() == null || c.header().isBlank() ? defaultHeader(c.id()) : c.header();
-    }
 }

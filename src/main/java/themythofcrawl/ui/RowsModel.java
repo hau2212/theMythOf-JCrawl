@@ -22,19 +22,6 @@ public final class RowsModel<T> extends AbstractTableModel implements AuditRows 
         fireTableDataChanged();
     }
 
-    public T payload(int r) {
-        return r >= 0 && r < rows.size() ? rows.get(r).payload() : null;
-    }
-
-    public int indexOf(T p) {
-        for (int i = 0; i < rows.size(); i++) {
-            if (rows.get(i).payload() == p || rows.get(i).payload().equals(p)) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
     @Override
     public AuditLevel levelAt(int r) {
         return r >= 0 && r < rows.size() ? rows.get(r).level() : AuditLevel.NONE;

@@ -509,12 +509,6 @@ final class ProjectService {
         syncSoon();
     }
 
-    void clearMark(String rowId, String letter) {
-        store().clearMark(rowId, letter, me());
-        store.saveRecords();
-        syncSoon();
-    }
-
     void note(String rowId, String note) {
         store().rowNote(rowId, note, me());
         store.saveRecords();

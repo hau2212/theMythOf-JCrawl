@@ -37,7 +37,6 @@ import themythofcrawl.ui.theme.Theme;
  * Duplicate/Origin, Tags), NodeType icons, distinct dashed Visual Cluster rows, and dimmed path parameters.
  */
 public final class TreeRenderer extends JComponent implements TreeCellRenderer, ThemedTree.ExtensionRenderer {
-    private static final int ARC = 0;
     private static final Stroke DASHED_STROKE = new BasicStroke(1.0f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
             10.0f, new float[] {4.0f, 3.0f}, 0.0f);
 
@@ -48,10 +47,8 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         Color border;
         Color fg;
         Icon icon;
-        boolean squareRadius;
         int x;
         int w;
-        int textW;
     }
 
     private static final class NodeLayout {
@@ -95,7 +92,6 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
         Icon pinIcon;
         int pinX = -1;
-
 
         String primaryText;
         Font primaryFont;
@@ -196,7 +192,6 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
     private BranchColorPainter activeLook;
     private Theme activeTheme;
     private String currentText = "";
-    private Icon currentIcon;
     private final char[] plainScratch = new char[256];
 
     public TreeRenderer() {
@@ -216,10 +211,6 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
     public String getText() {
         return currentText;
-    }
-
-    public Icon getIcon() {
-        return currentIcon;
     }
 
     /** Exact hit-test matching the painted Copy / Excel / Dup regions of a GROUP node. */
@@ -290,7 +281,6 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         if (!(value instanceof Node n)) {
             this.active = null;
             this.currentText = value == null ? "" : String.valueOf(value);
-            this.currentIcon = null;
             return this;
         }
         NodeLayout nl = ensureLayout(tree, n, th);
@@ -299,7 +289,6 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         // V_12.8: the full path on hover (long names are shortened on the row)
         setToolTipText(n.kind == Node.Kind.FOLDER && n.payload instanceof String p ? p : null);
         this.currentText = nl.primaryText != null ? nl.primaryText : Icons.stripLeadingSymbol(n.label);
-        this.currentIcon = nl.leadIcon;
         return this;
     }
 
@@ -464,7 +453,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
     }
 
     private int addChip(Theme th, NodeLayout nl, String text, Font f, Color fill, Color border, Color fg, Icon ic,
-                        boolean squareRadius, int x, int gapAfter) {
+                        int x, int gapAfter) {
         if ((text == null || text.isEmpty()) && ic == null) {
             return x;
         }
@@ -478,12 +467,10 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         ch.border = border;
         ch.fg = fg;
         ch.icon = ic;
-        ch.squareRadius = squareRadius;
         int ip = th.scaled(6);
         int igap = ic != null && !ch.text.isEmpty() ? th.scaled(3) : 0;
         int icW = ic != null ? ic.getIconWidth() + igap : 0;
         int tw = ch.text.isEmpty() ? 0 : getFontMetrics(f).stringWidth(ch.text);
-        ch.textW = tw;
         ch.x = x;
         ch.w = ip * 2 + icW + tw;
         return x + ch.w + gapAfter;
@@ -526,7 +513,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
                 Theme.Token at = th.audit(n.level);
                 Icon ic = Icons.forAudit(n.level, at.text());
                 x = addChip(th, nl, compactVerdict(meta.verdictChip()), th.smallBoldFont,
-                        at.fill(), at.border(), at.text(), ic, true, x, th.scaled(4));
+                        at.fill(), at.border(), at.text(), ic, x, th.scaled(4));
             }
         } else {
             x = addPrimary(nl, Icons.stripLeadingSymbol(n.label), th.boldFont, th.fg, x, th.scaled(4));
@@ -600,7 +587,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         if (activeLook != null && activeLook.compact()) {
             return addPrimary(nl, n.folderMeta != null ? n.folderMeta.name() : Icons.stripLeadingSymbol(n.label), th.boldFont, tok.text(), x, 0);
         }
-        x = addChip(th, nl, "Nhóm", th.smallBoldFont, tok.fillStrong(), tok.border(), tok.text(), null, true, x, gap);
+        x = addChip(th, nl, "Nhóm", th.smallBoldFont, tok.fillStrong(), tok.border(), tok.text(), null, x, gap);
 
         Node.FolderMeta m = n.folderMeta;
         String title = m != null ? m.name() : (cl != null ? cl.name() : Icons.stripLeadingSymbol(n.label));
@@ -611,11 +598,11 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         if (m != null && m.verdictChip() != null && !m.verdictChip().isEmpty() && !"-".equals(m.verdictChip())) {
             Theme.Token at = th.audit(n.level);
             x = addChip(th, nl, compactVerdict(m.verdictChip()), th.smallBoldFont, at.fill(), at.border(),
-                    at.text(), Icons.forAudit(n.level, at.text()), true, x, th.scaled(4));
+                    at.text(), Icons.forAudit(n.level, at.text()), x, th.scaled(4));
         }
         if (m != null && m.pendingChip() != null && !m.pendingChip().isEmpty()) {
             x = addChip(th, nl, m.pendingChip(), th.smallBoldFont, th.pending.fill(), th.pending.border(),
-                    th.pending.text(), Icons.hourglass(th.pending.text(), 11), true, x, th.scaled(4));
+                    th.pending.text(), Icons.hourglass(th.pending.text(), 11), x, th.scaled(4));
         }
         return x;
     }
@@ -680,7 +667,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         if (needsLook) {
             Theme.Token at = th.audit(n.level);
             x = addChip(th, nl, compactVerdict(m.verdictChip()), th.smallBoldFont, at.fill(), at.border(),
-                    at.text(), Icons.forAudit(n.level, at.text()), false, x, th.scaled(4));
+                    at.text(), Icons.forAudit(n.level, at.text()), x, th.scaled(4));
         }
         return x;
     }
@@ -700,9 +687,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             return addPrimary(nl, pr.method() + " " + Text.shortPath(pr.path(), 48), th.boldFont, th.danger.text(), x, 0);
         }
         x = addChip(th, nl, "Chờ duyệt · Chưa gửi", th.smallBoldFont,
-                th.danger.solidFill(), th.danger.border(), th.danger.onSolid(), null, true, x, gap);
+                th.danger.solidFill(), th.danger.border(), th.danger.onSolid(), null, x, gap);
         Theme.Token mt = th.method(pr.method());
-        x = addChip(th, nl, pr.method(), th.smallBoldFont, mt.fill(), mt.border(), mt.text(), null, true, x, gap);
+        x = addChip(th, nl, pr.method(), th.smallBoldFont, mt.fill(), mt.border(), mt.text(), null, x, gap);
 
         String shortP = Text.shortPath(pr.path(), 48);
         if (!shortP.isEmpty()) {
@@ -778,7 +765,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
         x = col(th, nl, TreeColumns.Col.METHOD, x);
         Theme.Token mt = th.method(g.method());
-        addChip(th, nl, g.method(), th.smallBoldFont, mt.fill(), mt.border(), mt.text(), null, true, x, gap);
+        addChip(th, nl, g.method(), th.smallBoldFont, mt.fill(), mt.border(), mt.text(), null, x, gap);
 
         x = col(th, nl, TreeColumns.Col.PATH, x);
         putPath(th, nl, g.shownPath(), th.monoFont, x, TreeColumns.scaledWidth(th, TreeColumns.Col.PATH));
@@ -808,7 +795,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             if (engine == null || engine.numbers().ofList(g)) {
                 nl.excelX0 = x;
                 int ex = addChip(th, nl, nl.targetStt, th.smallBoldFont, th.info.fill(), th.info.border(),
-                        th.info.text(), Icons.excel(th.info.text(), 11), true, x, th.scaled(4));
+                        th.info.text(), Icons.excel(th.info.text(), 11), x, th.scaled(4));
                 nl.excelX1 = ex - th.scaled(4);
             } else {
                 nl.sttText = nl.targetStt;
@@ -837,20 +824,20 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             nl.dupX0 = x;
             if (nl.originFlag) {
                 x = addChip(th, nl, "Gốc · còn " + g.dupTotal() + " bản", th.smallBoldFont, th.orig.fillStrong(), th.orig.border(),
-                        th.orig.text(), Icons.star(th.orig.text(), 11), true, x, th.scaled(4));
+                        th.orig.text(), Icons.star(th.orig.text(), 11), x, th.scaled(4));
             } else {
                 x = addChip(th, nl, "#" + g.dupNo() + "/" + g.dupTotal(), th.smallBoldFont, th.dup.fill(), th.dup.border(),
-                        th.dup.text(), Icons.dup(th.dup.text(), 11), true, x, th.scaled(4));
+                        th.dup.text(), Icons.dup(th.dup.text(), 11), x, th.scaled(4));
             }
             nl.dupX1 = x - th.scaled(4);
         }
         if (g.pending()) {
             x = addChip(th, nl, compactPending(g), th.smallBoldFont, th.pending.fillStrong(), th.pending.border(),
-                    th.pending.text(), Icons.hourglass(th.pending.text(), 11), true, x, th.scaled(4));
+                    th.pending.text(), Icons.hourglass(th.pending.text(), 11), x, th.scaled(4));
         }
         if (g.recoverableOk()) {
             x = addChip(th, nl, "Còn bản " + g.firstOkStatus(), th.smallBoldFont, th.warning.fill(), th.warning.border(),
-                    th.warning.text(), Icons.undo(th.warning.text(), 10), true, x, th.scaled(4));
+                    th.warning.text(), Icons.undo(th.warning.text(), 10), x, th.scaled(4));
         }
         String summary = Audit.summary(g);
         if (summary != null && !summary.isEmpty()) {
@@ -858,21 +845,21 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             Theme.Token at = g.results().isEmpty() ? th.orig : th.audit(auditLvl);
             Icon ic = g.results().isEmpty() ? Icons.pin(at.text(), 11) : Icons.forAudit(auditLvl, at.text());
             nl.verdictX0 = x;
-            x = addChip(th, nl, compactVerdict(summary), th.smallBoldFont, at.fill(), at.border(), at.text(), ic, true, x,
+            x = addChip(th, nl, compactVerdict(summary), th.smallBoldFont, at.fill(), at.border(), at.text(), ic, x,
                     th.scaled(4));
             nl.verdictX1 = x - th.scaled(4);
         }
         x = addQaBugChips(th, nl, g, x);
         if (g.activeIdNote() != null && !g.activeIdNote().isBlank()) {
             x = addChip(th, nl, Text.shortPath(g.activeIdNote(), 22), th.smallBoldFont,
-                    th.accent.fill(), th.accent.border(), th.accent.text(), null, true, x, th.scaled(4));
+                    th.accent.fill(), th.accent.border(), th.accent.text(), null, x, th.scaled(4));
         }
         Boolean inRefGrid = engine != null ? engine.inReference(g) : null;
         if (inRefGrid != null) {
             Theme.Token rt = inRefGrid ? th.neutral : th.accent;
             x = addChip(th, nl, inRefGrid ? "Có ở " + Text.shortPath(engine.referenceLabel(), 14)
                     : "Mới so với " + Text.shortPath(engine.referenceLabel(), 14), th.smallFont, rt.fill(), rt.border(), rt.text(),
-                    null, true, x, th.scaled(4));
+                    null, x, th.scaled(4));
         }
         int shownTags = 0;
         for (String tagId : g.tags()) {
@@ -885,7 +872,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             ApiTagCatalog.TagDef def = engine != null ? engine.tagCatalog().byId(tagId) : null;
             Theme.Token ttok = Icons.tokenForKey(th, def != null ? def.colorKey() : "warn");
             x = addChip(th, nl, def != null ? def.label() : tagId, th.smallBoldFont, ttok.fill(), ttok.border(), ttok.text(),
-                    Icons.tag(ttok.text(), 10), true, x, th.scaled(4));
+                    Icons.tag(ttok.text(), 10), x, th.scaled(4));
             shownTags++;
         }
         return Math.max(x, vx + th.scaled(20));
@@ -907,19 +894,19 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             };
             nl.serverX0 = x;
             x = addChip(th, nl, ss.chip() + (ss.vulnerable() ? " · VULN" : ""), th.smallBoldFont, tk.fill(), tk.border(), tk.text(),
-                    Icons.upload(tk.text(), 10), true, x, th.scaled(4));
+                    Icons.upload(tk.text(), 10), x, th.scaled(4));
             nl.serverX1 = x - th.scaled(4);
         }
         if (!g.qa().isEmpty()) {
             nl.qaX0 = x;
             x = addChip(th, nl, "Q&A " + g.qa().size(), th.smallBoldFont, th.info.fill(), th.info.border(), th.info.text(),
-                    Icons.info(th.info.text(), 10), true, x, th.scaled(4));
+                    Icons.info(th.info.text(), 10), x, th.scaled(4));
             nl.qaX1 = x - th.scaled(4);
         }
         if (g.openBugCount() > 0) {
             nl.bugX0 = x;
             x = addChip(th, nl, "Lỗi " + g.openBugCount(), th.smallBoldFont, th.danger.fill(), th.danger.border(), th.danger.text(),
-                    Icons.alertMark(th.danger.text(), 10), true, x, th.scaled(4));
+                    Icons.alertMark(th.danger.text(), 10), x, th.scaled(4));
             nl.bugX1 = x - th.scaled(4);
         }
         return x;
@@ -932,7 +919,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         if (r.original() && lastGroupEdited) {
             Theme.Token ed = th.warning;
             x = addChip(th, nl, "Đã sửa", th.smallBoldFont, ed.fill(), ed.border(), ed.text(),
-                    Icons.edit(ed.text(), 10), false, x, th.scaled(4));
+                    Icons.edit(ed.text(), 10), x, th.scaled(4));
         }
         String note = r.sentNote();
         if (note == null || note.isBlank() || r.status() == null) {
@@ -940,7 +927,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         }
         if (note.contains(themythofcrawl.app.Engine.ROUTE_QUIET)) {
             Theme.Token w = th.warning;
-            x = addChip(th, nl, "Gửi riêng", th.smallFont, w.fill(), w.border(), w.text(), null, false, x, th.scaled(4));
+            x = addChip(th, nl, "Gửi riêng", th.smallFont, w.fill(), w.border(), w.text(), null, x, th.scaled(4));
         }
         if (note.startsWith(themythofcrawl.app.Engine.ROUTE_BURP) || note.startsWith(themythofcrawl.app.Engine.ROUTE_PROXY)
                 || note.startsWith(themythofcrawl.app.Engine.ROUTE_QUIET)) {
@@ -950,7 +937,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         String shortNote = cut > 0 ? note.substring(0, cut) : note;
         Theme.Token tok = th.info;
         return addChip(th, nl, Text.shortPath(shortNote, 22), th.smallFont, tok.fill(), tok.border(), tok.text(),
-                null, false, x, th.scaled(4));
+                null, x, th.scaled(4));
     }
 
     private int layoutRoleGrid(Node n, Theme th, NodeLayout nl, int x, int gap) {
@@ -991,7 +978,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             Icon ic = isOrig ? Icons.pin(tok.text(), 11)
                     : (n.level != AuditLevel.NONE ? Icons.forAudit(n.level, tok.text()) : null);
             x = addChip(th, nl, Icons.stripLeadingSymbol(badge), th.smallBoldFont, tok.fill(), tok.border(), tok.text(),
-                    ic, false, x, th.scaled(4));
+                    ic, x, th.scaled(4));
         }
         lastGroupEdited = g.originalEdited();
         return addSentNoteChip(th, nl, r, x);
@@ -1008,7 +995,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         x = addPrimary(nl, clip("Chờ duyệt", th.boldFont, treeColEnd(th, nl) - x), th.boldFont, th.danger.text(), x, gap);
         x = col(th, nl, TreeColumns.Col.METHOD, x);
         Theme.Token mt = th.method(pr.method());
-        addChip(th, nl, pr.method(), th.smallBoldFont, mt.fill(), mt.border(), mt.text(), null, true, x, gap);
+        addChip(th, nl, pr.method(), th.smallBoldFont, mt.fill(), mt.border(), mt.text(), null, x, gap);
         x = col(th, nl, TreeColumns.Col.PATH, x);
         putPath(th, nl, pr.path(), th.monoBoldFont, x, TreeColumns.scaledWidth(th, TreeColumns.Col.PATH));
         x = col(th, nl, TreeColumns.Col.STATUS, x);
@@ -1020,7 +1007,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         // V_10.4: is it a new API or another capture of an existing one? (decide before sending)
         String kind = engine != null ? engine.classifyHeld(pr) : "API mới";
         Theme.Token kt = kind.startsWith("API mới") ? th.success : kind.startsWith("Trùng") ? th.dup : th.neutral;
-        x = addChip(th, nl, Text.shortPath(kind, 40), th.smallBoldFont, kt.fill(), kt.border(), kt.text(), null, false, x, gap);
+        x = addChip(th, nl, Text.shortPath(kind, 40), th.smallBoldFont, kt.fill(), kt.border(), kt.text(), null, x, gap);
         String host = pr.service() != null ? pr.service().hostLabel() : "";
         return addTail(nl, th, (host.isEmpty() ? "" : host + " · ") + pr.timeHms(), x, gap);
     }
@@ -1048,7 +1035,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
         // Method pill
         Theme.Token mt = th.method(g.method());
-        x = addChip(th, nl, g.method(), th.smallBoldFont, mt.fill(), mt.border(), mt.text(), null, true, x, gap);
+        x = addChip(th, nl, g.method(), th.smallBoldFont, mt.fill(), mt.border(), mt.text(), null, x, gap);
 
         // Monospace short path (rendered with dimmed {id} / numbers / query)
         String shortP = Text.shortPath(g.shownPath(), 48);
@@ -1066,7 +1053,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             Theme.Token c = row ? th.info : th.neutral;
             int from = x;
             x = addChip(th, nl, (row ? "Excel " : "STT ") + nl.targetStt, th.smallBoldFont, c.fill(), c.border(),
-                    c.text(), row ? Icons.excel(c.text(), 11) : null, true, x, th.scaled(4));
+                    c.text(), row ? Icons.excel(c.text(), 11) : null, x, th.scaled(4));
             if (row) {
                 nl.excelX0 = from;
                 nl.excelX1 = x - th.scaled(4);
@@ -1079,14 +1066,14 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             boolean isOrig = nl.originFlag;
             if (isOrig) {
                 x = addChip(th, nl, "Gốc · " + g.dupTotal(), th.smallBoldFont, th.orig.fillStrong(), th.orig.border(),
-                        th.orig.text(), Icons.star(th.orig.text(), 11), true, x, th.scaled(4));
+                        th.orig.text(), Icons.star(th.orig.text(), 11), x, th.scaled(4));
             } else {
                 ApiGroup orig = engine != null ? engine.originOf(g.bookKey()) : null;
                 String dupTxt = orig != null && orig.gid() != g.gid()
                         ? "Lần " + g.dupNo() + " · gốc " + Text.apiLabel(orig.gid())
                         : "Lần " + g.dupNo() + " · gốc đã xóa · còn " + g.dupTotal() + " bản";
                 x = addChip(th, nl, dupTxt, th.smallBoldFont, th.dup.fill(), th.dup.border(),
-                        th.dup.text(), Icons.dup(th.dup.text(), 11), true, x, th.scaled(4));
+                        th.dup.text(), Icons.dup(th.dup.text(), 11), x, th.scaled(4));
             }
             nl.dupX1 = x - th.scaled(4);
         }
@@ -1095,7 +1082,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         if (g.pending()) {
             x = addChip(th, nl, compactPending(g), th.smallBoldFont,
                     th.pending.fillStrong(), th.pending.border(), th.pending.text(),
-                    Icons.hourglass(th.pending.text(), 11), true, x, th.scaled(4));
+                    Icons.hourglass(th.pending.text(), 11), x, th.scaled(4));
         }
 
         // Verdict pill (audit summary)
@@ -1106,7 +1093,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             Icon ic = g.results().isEmpty() ? Icons.pin(at.text(), 11) : Icons.forAudit(auditLvl, at.text());
             nl.verdictX0 = x;
             x = addChip(th, nl, compactVerdict(summary), th.smallBoldFont,
-                    at.fill(), at.border(), at.text(), ic, true, x, th.scaled(4));
+                    at.fill(), at.border(), at.text(), ic, x, th.scaled(4));
             nl.verdictX1 = x - th.scaled(4);
         }
         x = addQaBugChips(th, nl, g, x);
@@ -1114,10 +1101,10 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         // Action / ID Protection status chip (when proxy-held or ID substituted/restored)
         if (g.activeIdNote() != null && !g.activeIdNote().isBlank()) {
             x = addChip(th, nl, Text.shortPath(g.activeIdNote(), 22), th.smallBoldFont,
-                    th.accent.fill(), th.accent.border(), th.accent.text(), null, true, x, th.scaled(4));
+                    th.accent.fill(), th.accent.border(), th.accent.text(), null, x, th.scaled(4));
         } else if (g.heldAtProxy()) {
             x = addChip(th, nl, "Chặn Proxy", th.smallBoldFont,
-                    th.info.fill(), th.info.border(), th.info.text(), null, true, x, th.scaled(4));
+                    th.info.fill(), th.info.border(), th.info.text(), null, x, th.scaled(4));
         }
 
         // V_10.4: compared with the account above (workspace cha): already reached there, or new for this account
@@ -1125,7 +1112,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         if (inRef != null) {
             Theme.Token rt = inRef ? th.neutral : th.accent;
             x = addChip(th, nl, inRef ? "Có ở " + Text.shortPath(engine.referenceLabel(), 14) : "Mới so với " + Text.shortPath(engine.referenceLabel(), 14),
-                    th.smallFont, rt.fill(), rt.border(), rt.text(), null, true, x, th.scaled(4));
+                    th.smallFont, rt.fill(), rt.border(), rt.text(), null, x, th.scaled(4));
         }
         // API Tag chips (REFRESH / INIT / POLLING / custom) + Suspected Refresh hint
         int shownTags = 0;
@@ -1139,12 +1126,12 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             ApiTagCatalog.TagDef def = engine != null ? engine.tagCatalog().byId(tagId) : null;
             Theme.Token ttok = Icons.tokenForKey(th, def != null ? def.colorKey() : "warn");
             Icon tic = ApiTagCatalog.TAG_REFRESH.equals(tagId) ? Icons.refresh(ttok.text(), 10) : Icons.tag(ttok.text(), 10);
-            x = addChip(th, nl, def != null ? def.label() : tagId, th.smallBoldFont, ttok.fill(), ttok.border(), ttok.text(), tic, true, x, th.scaled(4));
+            x = addChip(th, nl, def != null ? def.label() : tagId, th.smallBoldFont, ttok.fill(), ttok.border(), ttok.text(), tic, x, th.scaled(4));
             shownTags++;
         }
         if (shownTags < 2 && g.suspectedRefresh() && !g.hasTag(ApiTagCatalog.TAG_REFRESH)) {
             x = addChip(th, nl, "Tải lại?", th.smallBoldFont, th.warning.fill(), th.warning.border(),
-                    th.warning.text(), Icons.refresh(th.warning.text(), 10), true, x, th.scaled(4));
+                    th.warning.text(), Icons.refresh(th.warning.text(), 10), x, th.scaled(4));
         }
         return x;
     }
@@ -1194,7 +1181,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             Icon ic = isOrig ? Icons.pin(tok.text(), 11)
                     : (n.level != AuditLevel.NONE ? Icons.forAudit(n.level, tok.text()) : null);
             x = addChip(th, nl, Icons.stripLeadingSymbol(badge), th.smallBoldFont, tok.fill(), tok.border(), tok.text(),
-                    ic, false, x, th.scaled(4));
+                    ic, x, th.scaled(4));
         }
         lastGroupEdited = g.originalEdited();
         return addSentNoteChip(th, nl, r, x);

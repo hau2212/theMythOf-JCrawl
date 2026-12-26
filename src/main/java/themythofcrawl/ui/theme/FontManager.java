@@ -97,7 +97,6 @@ public final class FontManager {
     private static final Map<Asset, Font> LOADED = new EnumMap<>(Asset.class);
     private static volatile UiFontChoice uiChoice = UiFontChoice.BE_VIETNAM_PRO;
     private static volatile MonoFontChoice monoChoice = MonoFontChoice.JETBRAINS_MONO;
-    private static volatile boolean registered;
 
     private FontManager() {
     }
@@ -149,7 +148,6 @@ public final class FontManager {
         }
         try {
             GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(f);
-            registered = true;
         } catch (Throwable ignored) {
             // Headless or restricted security manager
         }
@@ -268,9 +266,5 @@ public final class FontManager {
         }
         String low = fam.toLowerCase(java.util.Locale.ROOT);
         return low.contains("mono") || low.contains("courier") || low.contains("consolas") || low.contains("menlo");
-    }
-
-    public static String summary() {
-        return uiChoice.label + " / " + monoChoice.label + (registered ? " (bundled)" : "");
     }
 }

@@ -138,10 +138,6 @@ public final class Xlsx {
         }
 
         public static final Layout TABLE = new Layout(true, Set.of(), Map.of(), null);
-
-        public static Layout table(Set<Integer> hidden) {
-            return new Layout(true, hidden, Map.of(), null);
-        }
     }
 
     // ------------------------------------------------------------------ reading
@@ -1145,5 +1141,4 @@ public final class Xlsx {
         z.write(text.getBytes(StandardCharsets.UTF_8));
         z.closeEntry();
     }
-
 }

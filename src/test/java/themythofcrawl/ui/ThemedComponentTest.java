@@ -569,17 +569,6 @@ class ThemedComponentTest {
                 assertTrue(ui.treeTab.detachedTitle().contains("Toppage > second"));
             }
 
-            // 7. CheckList
-            CheckList<String> cl = new CheckList<>(
-                    List.of(new CheckList.Item<>("A", "01_Admin"), new CheckList.Item<>("B", "02_Guest")),
-                    List.of("A"), () -> { }, "Lọc...");
-            assertEquals(themythofcrawl.ui.theme.Theme.ROW_TABLE, cl.listTable().getRowHeight());
-            UiPreview.PlainHost.simulateBurpTheme(cl);
-            assertInstanceOf(ThemedTree.ExtensionRenderer.class, cl.listTable().getColumnModel().getColumn(0).getCellRenderer());
-            assertInstanceOf(ThemedTree.ExtensionRenderer.class, cl.listTable().getColumnModel().getColumn(1).getCellRenderer());
-            cl.searchField().setText("Guest");
-            assertEquals(1, cl.listTable().getRowCount());
-
             ui.dispose();
         });
         e.close();

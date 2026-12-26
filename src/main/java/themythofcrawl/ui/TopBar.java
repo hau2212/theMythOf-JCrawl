@@ -3,7 +3,6 @@ package themythofcrawl.ui;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.util.List;
 
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
@@ -173,10 +172,6 @@ final class TopBar {
             row.want(c, !on);
         }
         sync();
-    }
-
-    boolean collapsed() {
-        return collapsed;
     }
 
     void fit(int width) {
@@ -368,10 +363,5 @@ final class TopBar {
         m.item("Nhật ký...", (c1, s1) -> Icons.document(c1, s1), () -> ui.settings.go(Setting.Part.LOG));
         m.item("Báo lỗi...", Icons::alertMark, "Ctrl+Alt+E", () -> IssueForm.open(ui, ui.root(), "trang " + ui.selectedTabTitle()));
         return m;
-    }
-
-    /** All parts of the bar that can be on screen, for the checks. */
-    List<Component> parts() {
-        return List.of(row.getComponents());
     }
 }

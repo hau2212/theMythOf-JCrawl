@@ -241,14 +241,6 @@ final class WorkBar {
         tree.revealHeldNode(out.get(0).id());
     }
 
-    WorkScope work() {
-        return work;
-    }
-
-    boolean pinned() {
-        return pinned != null;
-    }
-
     /** After a rebuild: a branch that is gone (deleted, renamed) can not be worked on any more. */
     private void treeChanged() {
         if (work != null && page.only() == null && work.paths().stream().allMatch(p -> tree.rowOfBranch(Hierarchy.key(p)) == null)) {

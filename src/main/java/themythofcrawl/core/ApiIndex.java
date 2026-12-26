@@ -35,6 +35,11 @@ public final class ApiIndex {
         long done = -1;
         /** Captures at a crowded place that were answered by a glance since the last full look there. */
         int waiting;
+        /** A crowded place and how many calls to tell apart were there at the last look, so that not every capture counts them again. */
+        String crowded;
+        int crowd;
+        /** The marks of the user {@code match} was made with. */
+        List<ApiMatch.Rule> own;
 
         Host(String name) {
             this.name = name;
@@ -135,6 +140,10 @@ public final class ApiIndex {
 
     /** One place of a big host again, for the new call {@code id}. What this leaves open {@link #settle} works out. */
     private void again(Host h, String id, String prefix, Set<String> changed) {
+        if (prefix.equals(h.crowded) && h.waiting < h.crowd / 40) {
+            h.waiting++;
+            return;
+        }
         List<String> here = new ArrayList<>(), few = new ArrayList<>();
         Map<List<Object>, Integer> alike = new HashMap<>();
         h.seen.forEach((i, l) -> {
@@ -149,6 +158,8 @@ public final class ApiIndex {
                 }
             }
         });
+        h.crowded = few.size() > PART ? prefix : null;
+        h.crowd = few.size();
         if (few.size() > PART && h.waiting++ < few.size() / 40) {
             return;
         }
@@ -267,11 +278,18 @@ public final class ApiIndex {
         if (known != null) {
             return known;
         }
+        return key(c.method(), c.host(), marks(h).place(c).template(), c.op());
+    }
+
+    /** What is worked out for this host, else only the marks. */
+    private ApiMatch marks(Host h) {
+        if (h != null && h.match != null) {
+            return h.match;
+        }
         if (blank == null) {
             blank = new ApiMatch(all(rules), data);
         }
-        ApiMatch m = h != null && h.match != null ? h.match : blank;
-        return key(c.method(), c.host(), m.place(c).template(), c.op());
+        return blank;
     }
 
     /** A path with its variables. {@code sure} false: a piece of it was never seen, and nobody can tell whether it is a value. */
@@ -296,11 +314,8 @@ public final class ApiIndex {
             if (bareHost != null && !h.name.regionMatches(true, h.name.indexOf("://") + 3, bareHost + ":", 0, bareHost.length() + 1)) {
                 continue;
             }
-            if (blank == null) {
-                blank = new ApiMatch(all(rules), data);
-            }
             c = c == null ? new ApiMatch.Call("GET", h.name, path, "", ApiMatch.Shape.NONE, Set.of(), Map.of()) : new ApiMatch.Call("GET", h.name, path, "", c.shape(), Set.of(), Map.of());
-            ApiMatch.Place p = (h.match != null ? h.match : blank).place(c);
+            ApiMatch.Place p = marks(h).place(c);
             if (p.unseen() == null) {
                 return new Named(p.template(), true);
             }
@@ -414,12 +429,6 @@ public final class ApiIndex {
         return best;
     }
 
-    public synchronized List<ApiMatch.Split> splits() {
-        List<ApiMatch.Split> out = new ArrayList<>();
-        hosts.values().stream().filter(h -> h.last != null).forEach(h -> out.addAll(h.last.splits));
-        return out;
-    }
-
     /** Values approved by the user whose replies contradict the others: "host prefix/{ten}" -> values. */
     public synchronized Map<String, Set<String>> conflicts() {
         Map<String, Set<String>> out = new TreeMap<>();
@@ -491,11 +500,15 @@ public final class ApiIndex {
      */
     public synchronized boolean list(Collection<ApiMatch.Rule> rs) {
         Map<String, ApiMatch.Rule> next = null;
+        List<ApiMatch.Rule> more = new ArrayList<>();
+        boolean fresh = true;
         for (ApiMatch.Rule r : rs) {
             String id = id(r);
             ApiMatch.Rule had = (next == null ? listed : next).get(id);
             if (had == null || !had.next().containsAll(r.next()) || !had.keep().containsAll(r.keep())) {
                 next = next == null ? new TreeMap<>(listed) : next;
+                fresh &= had == null;
+                more.add(r);
                 next.put(id, had == null ? r : new ApiMatch.Rule(r.host(), r.prefix(), r.name(), r.pieces(), r.yes(), both(had.keep(), r.keep()),
                         both(had.next(), r.next()), r.all(), r.listed(), r.only(), r.rank()));
                 hosts.values().stream().filter(h -> "*".equals(r.host()) || h.name.equals(r.host())).forEach(h -> h.version++);
@@ -506,9 +519,13 @@ public final class ApiIndex {
         }
         listed = next;
         edits++;
-        blank = null;
-        List<ApiMatch.Rule> all = all(rules);
-        hosts.values().stream().filter(h -> h.match != null && h.done != h.version).forEach(h -> h.match = h.match.with(all));
+        blank = fresh && blank != null && blank.add(more) ? blank : null;
+        for (Host h : hosts.values()) {
+            if (h.match != null && h.done != h.version && !(fresh && h.own == rules && h.match.add(more))) {
+                h.match = h.match.with(all(rules));
+                h.own = rules;
+            }
+        }
         return true;
     }
 
@@ -601,13 +618,13 @@ public final class ApiIndex {
      * keeps its old answer and stays {@link #unsettled}. Returns the calls that belong to another API than before.
      */
     public Set<String> settle() {
-        record Job(Host h, long version, List<ApiMatch.Call> calls, List<ApiMatch.Rule> rules) {
+        record Job(Host h, long version, List<ApiMatch.Call> calls, List<ApiMatch.Rule> own, List<ApiMatch.Rule> rules) {
         }
         List<Job> jobs = new ArrayList<>();
         synchronized (this) {
             for (Host h : hosts.values()) {
                 if (h.done != h.version) {
-                    jobs.add(new Job(h, h.version, calls(h), all(rules)));
+                    jobs.add(new Job(h, h.version, calls(h), rules, all(rules)));
                 }
             }
         }
@@ -617,7 +634,7 @@ public final class ApiIndex {
             ApiMatch.Result r = m.run(j.calls);
             synchronized (this) {
                 if (j.h.version == j.version && hosts.get(j.h.name) == j.h) {
-                    done(j.h, m, r, j.calls, changed);
+                    done(j.h, m, j.own, r, j.calls, changed);
                 }
             }
         }
@@ -633,11 +650,13 @@ public final class ApiIndex {
     private void work(Host h, Set<String> changed) {
         ApiMatch m = new ApiMatch(all(rules), data);
         List<ApiMatch.Call> l = calls(h);
-        done(h, m, m.run(l), l, changed);
+        done(h, m, rules, m.run(l), l, changed);
     }
 
-    private void done(Host h, ApiMatch m, ApiMatch.Result r, List<ApiMatch.Call> calls, Set<String> changed) {
+    private void done(Host h, ApiMatch m, List<ApiMatch.Rule> own, ApiMatch.Result r, List<ApiMatch.Call> calls, Set<String> changed) {
         h.match = m;
+        h.own = own;
+        h.crowded = null;
         edits++;
         h.last = r;
         h.done = h.version;

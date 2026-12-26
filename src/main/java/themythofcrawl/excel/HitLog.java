@@ -125,10 +125,6 @@ public final class HitLog {
         return out;
     }
 
-    public long total() {
-        return total;
-    }
-
     public synchronized int rowsSeen() {
         return (int) rows.values().stream().filter(r -> r.count > 0).count();
     }

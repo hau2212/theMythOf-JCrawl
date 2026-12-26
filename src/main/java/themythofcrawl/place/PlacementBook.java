@@ -395,10 +395,6 @@ public final class PlacementBook {
         dirty = true;
     }
 
-    public synchronized List<Event> eventsFor(String key) {
-        return log.stream().filter(e -> key.equals(e.key())).toList();
-    }
-
     /** Remembered places of endpoints with no live API inside `prefix`. */
     public synchronized List<Record> deletedUnder(String prefix) {
         List<Record> out = new ArrayList<>();

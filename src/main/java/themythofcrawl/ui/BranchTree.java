@@ -8,7 +8,6 @@ import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -40,7 +39,6 @@ import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.Branch;
 import themythofcrawl.model.PlaceHint;
 import themythofcrawl.model.RoleResult;
-import themythofcrawl.place.Decisions;
 import themythofcrawl.place.PlacementBook;
 import themythofcrawl.ui.kit.ThemedTree;
 
@@ -363,10 +361,6 @@ public final class BranchTree {
         return showApis;
     }
 
-    public void setShowApis(boolean on) {
-        showApis = on;
-    }
-
     /** Drag payload for API rows dragged from another component (the flat API table) onto a branch. */
     public static Transferable transferableFor(List<ApiGroup> groups) {
         if (groups == null || groups.isEmpty()) {
@@ -533,31 +527,6 @@ public final class BranchTree {
     // ------------------------------------------------------------------ labels
     public static String rolesLabel(ApiGroup g) {
         return g.results().isEmpty() ? "Tài khoản crawl" : "Tài khoản crawl + " + g.results().size() + " vai trò";
-    }
-
-    public static String excelBadge(ApiGroup g) {
-        return g.target() == null || g.target().sttText().isBlank() ? "" : "[Excel " + g.target().sttText() + "]";
-    }
-
-    public static String dupBadge(ApiGroup g) {
-        return g.dupTotal() <= 1 ? "" : "[#" + g.dupNo() + "/" + g.dupTotal() + "]";
-    }
-
-    public static String groupLabel(ApiGroup g) {
-        String badge = excelBadge(g);
-        String dup = dupBadge(g);
-        String summary = Audit.summary(g);
-        String text = Text.apiLabel(g.gid()) + (dup.isEmpty() ? "" : " " + dup) + " · " + g.method() + " "
-                + (badge.isEmpty() ? "" : badge + " ") + Text.shortPath(g.shownPath(), 48) + " · " + rolesLabel(g);
-        if (g.pending()) {
-            text = text + " · " + Icons.stripLeadingSymbol(Decisions.pendingLabel(g));
-        }
-        if (summary != null && !summary.startsWith("Tài khoản crawl")) {
-            text += " · " + summary;
-        } else if (summary != null && g.results().isEmpty() && summary.contains("(")) {
-            text += " · " + summary.substring(summary.indexOf('('));
-        }
-        return text;
     }
 
     public static String resultLabel(ApiGroup g, RoleResult r) {
@@ -1431,9 +1400,5 @@ public final class BranchTree {
             return c != null ? new Object[] {c, g} : null;
         }
         return null;
-    }
-
-    public static Collection<ApiGroup> none() {
-        return List.of();
     }
 }

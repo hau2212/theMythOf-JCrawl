@@ -39,15 +39,6 @@ public final class Logbook {
         return d == null ? List.of() : new ArrayList<>(d);
     }
 
-    public synchronized int count(int gid) {
-        Deque<Line> d = perApi.get(gid);
-        return d == null ? 0 : d.size();
-    }
-
-    public synchronized void clearSystem() {
-        system.clear();
-    }
-
     public synchronized void forget(int gid) {
         perApi.remove(gid);
     }

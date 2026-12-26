@@ -735,12 +735,14 @@ public final class ApiMatch {
 
     private final Map<String, List<Rule>> rules;
     private final Map<Rule, Rule> given;        // the mark as it is used here -> as it was given
+    private final Set<String> through;          // places somebody's mark lies below: a mark put there can move that one
     private final Set<String> data;
     private final Result out = new Result();
 
     private ApiMatch(ApiMatch same) {
         rules = same.rules;
         given = same.given;
+        through = same.through;
         data = same.data;
     }
 
@@ -748,16 +750,52 @@ public final class ApiMatch {
         this.data = data;
         this.rules = new HashMap<>();
         this.given = new HashMap<>();
+        this.through = new HashSet<>();
         List<Rule> sorted = new ArrayList<>(rs);
-        sorted.sort(Comparator.comparingInt((Rule r) -> depth(r.prefix)).thenComparingInt(r -> -String.join("", r.pieces).length())
-                .thenComparing(Rule::listed).thenComparingInt(Rule::rank).thenComparing(Rule::toString));
+        sorted.sort(ORDER);
         for (Rule r : sorted) {
-            // a deeper rule was written before the one above it existed: carry it below the variable
-            String p = rebase(r);
-            Rule used = new Rule(r.host, p, r.name, r.pieces, r.yes, r.keep, r.next, r.all, r.listed, r.only, r.rank);
+            Rule used = used(r);
             given.put(used, r);
-            rules.computeIfAbsent(at(r.host, p), k -> new ArrayList<>()).add(used);
+            rules.computeIfAbsent(at(used.host, used.prefix), k -> new ArrayList<>()).add(used);
         }
+    }
+
+    /** Who is asked first, at one place and before the places below it. */
+    private static final Comparator<Rule> ORDER = Comparator.comparingInt((Rule r) -> depth(r.prefix))
+            .thenComparingInt(r -> -r.pieces.stream().mapToInt(String::length).sum()).thenComparing(Rule::listed).thenComparingInt(Rule::rank)
+            .thenComparing(Rule::toString);
+
+    /** A deeper rule may have been written before the one above it existed: it is carried below the variable. */
+    private Rule used(Rule r) {
+        return new Rule(r.host, rebase(r), r.name, r.pieces, r.yes, r.keep, r.next, r.all, r.listed, r.only, r.rank);
+    }
+
+    /**
+     * V_16.21: marks that come on top, without reading all the others again: a big Excel list says one more thing with every call.
+     * False = one of them changes where another one belongs; then this one is of no use any more, take {@link #with}.
+     */
+    boolean add(Collection<Rule> more) {
+        List<Rule> sorted = new ArrayList<>(more);
+        sorted.sort(ORDER);
+        for (Rule r : sorted) {
+            Rule used = used(r);
+            String place = at(used.host, used.prefix);
+            if (through.contains(place) || given.putIfAbsent(used, r) != null) {
+                return false;
+            }
+            List<Rule> here = rules.computeIfAbsent(place, k -> new ArrayList<>());
+            int i = here.size();
+            while (i > 0 && ORDER.compare(given.get(here.get(i - 1)), r) > 0) {
+                i--;
+            }
+            here.add(i, used);
+        }
+        return true;
+    }
+
+    /** What is asked at each place, in order: for the tests. */
+    String marks() {
+        return new TreeMap<>(rules).toString();
     }
 
     /** The same, with other marks from now on; what was decided at each place stays until it is worked out again. */
@@ -770,7 +808,7 @@ public final class ApiMatch {
 
     /** {id}, {key}, {session}: the name of a variable above does not decide whether a rule below applies. */
     static String at(String host, String prefix) {
-        return host + " " + NAMED_PART.matcher(prefix).replaceAll("/{}");
+        return host + " " + (prefix.indexOf('{') < 0 ? prefix : NAMED_PART.matcher(prefix).replaceAll("/{}"));
     }
 
     static int depth(String prefix) {
@@ -783,6 +821,8 @@ public final class ApiMatch {
             String to = s;
             if (!s.contains("{")) {
                 String v = decode(s);
+                through.add(at(r.host, at));
+                through.add(at("*", at));
                 for (Rule up : rulesAt(r.host, at)) {
                     if (up.fits(v) && up.yes.contains(v)) {
                         to = up.seg();

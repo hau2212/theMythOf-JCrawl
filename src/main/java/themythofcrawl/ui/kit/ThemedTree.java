@@ -93,10 +93,6 @@ public class ThemedTree extends JTree {
         return fits || super.getScrollableTracksViewportWidth();
     }
 
-    public boolean hasLanes() {
-        return lanes != null;
-    }
-
     private void applyLanes() {
         if (lanes == null || !(ui instanceof javax.swing.plaf.basic.BasicTreeUI b)) {
             return;
@@ -265,10 +261,6 @@ public class ThemedTree extends JTree {
         repaint();
     }
 
-    public RowDecorator rowDecorator() {
-        return rowDecorator;
-    }
-
     @Override
     protected void paintComponent(Graphics g) {
         RowDecorator d = rowDecorator;
@@ -355,10 +347,6 @@ public class ThemedTree extends JTree {
             return false;
         }
         return r instanceof ExtensionRenderer || r.getClass().getPackageName().startsWith("themythofcrawl.");
-    }
-
-    public final TreeCellRenderer extensionRenderer() {
-        return extensionRenderer;
     }
 
     @Override

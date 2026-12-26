@@ -85,10 +85,6 @@ public class SegmentedToggle extends JPanel {
         return arr;
     }
 
-    public SegmentedToggle addOption(String label, Function<Theme, Theme.Token> activeToken, Function<Theme, Icon> iconFn) {
-        return addOption(new Option(label, null, activeToken, iconFn));
-    }
-
     public SegmentedToggle addOption(Option opt) {
         int idx = options.size();
         options.add(opt);
@@ -224,7 +220,6 @@ public class SegmentedToggle extends JPanel {
     }
 
     private final class SegmentButton extends JComponent {
-        private final int idx;
         private final Option opt;
         private String label;
         private boolean selected;
@@ -232,7 +227,6 @@ public class SegmentedToggle extends JPanel {
         private Dimension pref;
 
         SegmentButton(int idx, Option opt) {
-            this.idx = idx;
             this.opt = opt;
             this.label = opt.label == null ? "" : opt.label;
             setToolTipText(opt.tooltip);

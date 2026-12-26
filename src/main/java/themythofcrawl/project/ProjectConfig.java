@@ -103,10 +103,6 @@ public final class ProjectConfig {
             return new Account(letter, name, owner, aliases, into, fps, createdBy, createdAt, by);
         }
 
-        public Account withFps(List<String> f) {
-            return new Account(letter, name, owner, aliases, mergedInto, f, createdBy, createdAt, mergedBy);
-        }
-
         public Map<String, Object> toMap() {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("letter", letter);
@@ -489,15 +485,6 @@ public final class ProjectConfig {
             }
         }
         profiles.add(p);
-    }
-
-    public SheetDef sheet(String id) {
-        for (SheetDef s : sheets) {
-            if (s.id().equals(id)) {
-                return s;
-            }
-        }
-        return null;
     }
 
     public void touch(String who) {

@@ -661,10 +661,6 @@ final class ApiTab {
         }
     }
 
-    void clearFocusBranch() {
-        showAll();
-    }
-
     /** The branches the table shows, empty = all. */
     List<String> branches() {
         return groupModel.branches();

@@ -122,10 +122,6 @@ final class DayPicker {
         }
     }
 
-    LocalDate at() {
-        return at;
-    }
-
     private void fill() {
         Theme t = Theme.current();
         month.setText("Tháng " + at.getMonthValue() + ", " + at.getYear());

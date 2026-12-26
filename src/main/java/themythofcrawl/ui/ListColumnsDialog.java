@@ -131,10 +131,6 @@ final class ListColumnsDialog {
         model.changed();
     }
 
-    List<String> shown() {
-        return List.copyOf(on);
-    }
-
     private String name(String id) {
         return id.equals(Columns.ACCOUNTS) ? "Từng tài khoản" : ListCells.header(id, page.facts().data, view);
     }

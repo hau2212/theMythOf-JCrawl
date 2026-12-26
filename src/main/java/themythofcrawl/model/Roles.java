@@ -48,38 +48,12 @@ public final class Roles {
         }
     }
 
-    public synchronized void setEnabled(int i, boolean on) {
-        if (i >= 0 && i < roles.size()) {
-            roles.set(i, roles.get(i).withEnabled(on));
-        }
-    }
-
     public synchronized void setAllEnabled(boolean on) {
         roles.replaceAll(r -> r.withEnabled(on));
     }
 
     public synchronized void setEnabledByName(java.util.Collection<String> names, boolean on) {
         roles.replaceAll(r -> names.contains(r.name()) ? r.withEnabled(on) : r);
-    }
-
-    public synchronized void remove(java.util.Collection<Integer> indices) {
-        indices.stream().distinct().sorted((a, b) -> b - a).forEach(i -> {
-            if (i >= 0 && i < roles.size()) {
-                roles.remove((int) i);
-            }
-        });
-    }
-
-    /** Swap with the neighbour; returns the role's new index. */
-    public synchronized int move(int i, int delta) {
-        int j = i + delta;
-        if (i >= 0 && i < roles.size() && j >= 0 && j < roles.size()) {
-            Role t = roles.get(i);
-            roles.set(i, roles.get(j));
-            roles.set(j, t);
-            return j;
-        }
-        return i;
     }
 
     // ------------------------------------------------------------------ JSON

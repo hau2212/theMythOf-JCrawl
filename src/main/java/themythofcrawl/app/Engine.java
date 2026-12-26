@@ -578,10 +578,6 @@ public final class Engine {
         return logbook;
     }
 
-    public RoleRequestBuilder builder() {
-        return builder;
-    }
-
     public void log(String text, Integer gid) {
         if (aside) {
             return;
@@ -1121,16 +1117,6 @@ public final class Engine {
         return true;
     }
 
-    public void setAllClustersCollapsed(boolean collapsed) {
-        synchronized (this) {
-            for (GroupCluster cl : clusters) {
-                cl.setCollapsed(collapsed);
-            }
-            stateDirty = true;
-        }
-        changes.structure();
-    }
-
     /** Gỡ Cụm hiển thị: toàn bộ API bên trong trở lại hiển thị trực tiếp trong nhánh (không mất API). */
     public boolean dissolveCluster(String clusterId) {
         GroupCluster removed = null;
@@ -1490,31 +1476,6 @@ public final class Engine {
         return tagDesk;
     }
 
-    public List<PlacementBook.Record> taggedRecords(String tagId) {
-        String norm = Text.blank(tagId) ? null : ApiTagCatalog.normalizeId(tagId);
-        List<PlacementBook.Record> out = new ArrayList<>();
-        for (PlacementBook.Record r : book.records()) {
-            if (norm == null ? !r.tags.isEmpty() : r.tags.contains(norm)) {
-                out.add(r);
-            }
-        }
-        return out;
-    }
-
-    public Set<String> allUsedTags() {
-        Set<String> out = new LinkedHashSet<>();
-        for (ApiTagCatalog.TagDef t : tagCatalog.all()) {
-            out.add(t.id());
-        }
-        for (ApiGroup g : groups()) {
-            out.addAll(g.tags());
-        }
-        for (PlacementBook.Record r : book.records()) {
-            out.addAll(r.tags);
-        }
-        return out;
-    }
-
     // =================================================================== groups
     public List<ApiGroup> groups() {
         return snapshot;
@@ -1678,7 +1639,6 @@ public final class Engine {
     }
 
     // =================================================================== capture
-    /** V_16.14: which captures are the same API. */
     /** V_16.16: what the user decided on "Đối chiếu". */
     public themythofcrawl.core.Decisions decisions() {
         return decisions;
@@ -1715,11 +1675,6 @@ public final class Engine {
 
     public String explainSameApi(ApiGroup g) {
         return same.explain(g);
-    }
-
-    /** See {@link SameApi#canonicalPath}. */
-    public String canonicalPath(String method, String path, String host) {
-        return same.canonicalPath(method, path, host);
     }
 
     public List<String> pathPatterns() {
@@ -2042,10 +1997,6 @@ public final class Engine {
     }
 
     /**
-     * Phương pháp 1 (HOLD_AT_PROXY): Kiểm tra xem request từ trình duyệt đi qua Proxy có cần được
-     * chặn lại trước khi tới Server (để giữ nguyên trạng thái ID trên Server) hay không.
-     */
-    /**
      * V_7.0 "Thử luật": what the Proxy gate WOULD do with this request, in one Vietnamese sentence.
      * Dry run — records no hit, no audit line, sends nothing.
      */
@@ -2085,13 +2036,6 @@ public final class Engine {
     public boolean shouldHoldAtProxy(Service svc, byte[] request, String url) {
         ProxyInterceptOutcome outcome = evaluateProxyIntercept(svc, request, url);
         return outcome != null && outcome.shouldBlock();
-    }
-
-    /**
-     * Phương pháp 1 (HOLD_AT_PROXY): Thu nhận Action request đã được giữ tại Proxy (chưa thực thi trên Server).
-     */
-    public void onProxyHeldRequest(Service svc, byte[] request, String url) {
-        onProxyHeldRequest(svc, request, url, null, null);
     }
 
     public void onProxyHeldRequest(Service svc, byte[] request, String url, ActionInterceptRule matchedRule) {
@@ -2503,6 +2447,9 @@ public final class Engine {
     }
 
     private synchronized RecentAction findRecentAction(String getPath, long nowMs) {
+        if (recentActions.isEmpty()) {
+            return null;
+        }
         String resKey = actionEngine.resource(getPath);
         RecentAction fallback = null;
         var it = recentActions.iterator();
@@ -2686,10 +2633,6 @@ public final class Engine {
     // =================================================================== sending
     /** A request waiting in / running from the send queue. */
     public record Work(ApiGroup group, RoleResult result, byte[] override, String note, boolean forceRaw, boolean quiet) {
-        public Work(ApiGroup group, RoleResult result) {
-            this(group, result, null, "", false, false);
-        }
-
         public Work(ApiGroup group, RoleResult result, byte[] override, String note, boolean forceRaw) {
             this(group, result, override, note, forceRaw, false);
         }
@@ -2842,7 +2785,6 @@ public final class Engine {
     // =================================================================== Live Request Composer (V_3.4_beta)
     /** V_16.12: the composer (edit / send a request by hand) lives in {@link RequestComposer}. */
     private final RequestComposer composer = new RequestComposer(this);
-
 
     /** V_16.13: keeps the 2xx of every API and what gets replaced ("Bản cũ"). */
     final ExchangeKeeper exchanges = new ExchangeKeeper(this);
@@ -3405,24 +3347,6 @@ public final class Engine {
         return dropped.size();
     }
 
-    /** Every request never sent (captured while crawling only). */
-    public int sendAllUnsent() {
-        int n = 0;
-        for (ApiGroup g : groups()) {
-            List<RoleResult> t = new ArrayList<>();
-            for (RoleResult r : defaultTargets(g, false)) {
-                if (ResultState.NOT_SENT.equals(r.state())) {
-                    t.add(r);
-                }
-            }
-            if (!t.isEmpty()) {
-                replay(g, t);
-                n += t.size();
-            }
-        }
-        return n;
-    }
-
     byte[] prepareActionRequestBeforeSend(ApiGroup g, byte[] request, ActionEngine.ActionMode mode) {
         if (!ActionEngine.isActionMethod(g.method()) || request == null) {
             return request;
@@ -3529,10 +3453,6 @@ public final class Engine {
         trackingGuard = g;
     }
 
-    public TrackingGuard trackingGuard() {
-        return trackingGuard;
-    }
-
     /** V_11.6: which way a request went out (shown next to every send, so a missing Logger++ line is explained). */
     public static final String ROUTE_BURP = "qua Burp (Logger++ thấy)";
     public static final String ROUTE_PROXY = "qua Proxy";
@@ -3546,7 +3466,6 @@ public final class Engine {
     public interface ProxyTap {
         void exchange(Message m, long atMs);
     }
-
 
     public void setProxyTap(ProxyTap t) {
         held.setProxyTap(t);
@@ -3566,11 +3485,6 @@ public final class Engine {
         return held.loggerBlindReason(url, quiet);
     }
 
-    /** V_15.12 "Thêm host vào Scope": only on the user's click. True when Burp took it. */
-    public boolean includeInBurpScope(String url) {
-        return held.includeInBurpScope(url);
-    }
-
     /** Called by the Proxy response handler for browser traffic only (never for JCrawl's own sends). Never blocks. */
     public void tapProxy(Message m) {
         held.tapProxy(m);
@@ -3586,11 +3500,6 @@ public final class Engine {
 
     public boolean isStaticPath(String path) {
         return Text.isStaticPath(path, staticExts);
-    }
-
-    /** V_11.7: one raw send through Burp (Logger++ sees it), used by the Logger++ filter self-check. */
-    public Bridge.Sent sendRaw(Service s, byte[] request) {
-        return bridge.send(s, request);
     }
 
     /** V_12.8: what happened to a request released from the gate ("Chờ duyệt"). */
@@ -3630,7 +3539,6 @@ public final class Engine {
         CANCEL
     }
 
-
     /** V_15.12: the UI's question (EDT, modal; it answers null when it cannot ask); null = never ask. */
     public void setScopeAsk(java.util.function.Function<String, ScopeChoice> ask) {
         held.setScopeAsk(ask);
@@ -3657,11 +3565,6 @@ public final class Engine {
     public static String releaseNote(HeldRelease r, ProxyInterceptQueue.ResolutionKind kind,
                                      ProxyInterceptQueue.PendingRequest pr) {
         return HeldGate.releaseNote(r, kind, pr);
-    }
-
-    /** V_12.8: "Gửi" on a request whose wait ran out: send it once, late, on a JCrawl send thread. */
-    public boolean sendLateHeld(ProxyInterceptQueue.PendingRequest pr, byte[] payload, boolean quiet) {
-        return held.sendLateHeld(pr, payload, quiet);
     }
 
     static String withRoute(String note, String via) {
@@ -3930,11 +3833,6 @@ public final class Engine {
             changes.structure();
             log("Dựng lại request của " + g.results().size() + " vai trò đang bật.", g.gid());
         }));
-    }
-
-    public void applyOriginalProfileTo(ApiGroup g) {
-        applyOriginalProfile(g);
-        touch(g);
     }
 
     // =================================================================== placement
@@ -4388,10 +4286,6 @@ public final class Engine {
             changes.structure();
         }
         return r != null;
-    }
-
-    public String addManualPlace(String method, String host, String path, String place, boolean secure) {
-        return moves.remember(method, new Service(host, secure ? 443 : 80, secure), path, place);
     }
 
     /** Drop the dedup memory of one endpoint so its next request is captured again. */

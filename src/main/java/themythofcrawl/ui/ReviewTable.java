@@ -1467,8 +1467,4 @@ final class ReviewTable {
         }
         return l;
     }
-
-    Set<Spot> asksFor() {
-        return new LinkedHashSet<>(odd);
-    }
 }

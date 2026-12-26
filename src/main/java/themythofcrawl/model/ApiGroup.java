@@ -176,8 +176,6 @@ public final class ApiGroup {
     public Blob firstOkResponse() { Exchange x = firstOk; return x == null ? null : x.response(); }
     public Integer firstOkStatus() { Exchange x = firstOk; return x == null ? null : x.status(); }
     public Integer firstOkLength() { Exchange x = firstOk; return x == null ? null : x.length(); }
-    public String firstOkPath() { Exchange x = firstOk; return x == null ? null : x.path(); }
-
     /** The current exchange: the response shown for this API and the request that got it. */
     public Exchange exchange() {
         Exchange x = exchange;
@@ -409,17 +407,6 @@ public final class ApiGroup {
             return false;
         }
         return tags.remove(ApiTagCatalog.normalizeId(tagId));
-    }
-
-    public synchronized void setTags(Collection<String> next) {
-        tags.clear();
-        if (next != null) {
-            for (String t : next) {
-                if (!Text.blank(t)) {
-                    tags.add(ApiTagCatalog.normalizeId(t));
-                }
-            }
-        }
     }
 
     /** V_16.13 (R4): ids of the computers that captured this API or worked on it, the capturing one first. */

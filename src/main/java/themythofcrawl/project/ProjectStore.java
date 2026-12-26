@@ -89,10 +89,6 @@ public final class ProjectStore {
         return config;
     }
 
-    public synchronized void replaceConfig(ProjectConfig c) {
-        config = c;
-    }
-
     public synchronized void save() {
         write(dir.resolve(CONFIG), config.toJson().getBytes(StandardCharsets.UTF_8));
     }

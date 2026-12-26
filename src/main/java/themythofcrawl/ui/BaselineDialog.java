@@ -547,14 +547,6 @@ final class BaselineDialog {
             ((AbstractTableModel) getModel()).fireTableDataChanged();
         }
 
-        int lines() {
-            return rows.size();
-        }
-
-        Line line(int i) {
-            return rows.get(i);
-        }
-
         private List<ListCells.Piece> pieces(Line l) {
             List<ListCells.Piece> p = new ArrayList<>();
             p.add(new ListCells.Piece(l.says, ListCells.Look.WORDS, null));

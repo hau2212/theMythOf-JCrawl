@@ -211,12 +211,6 @@ final class BranchTicks extends JPanel {
         sum.setText(n == 0 ? "Chưa chọn nhánh nào. Chọn một nhánh là mang cả các nhánh con của nó." : "Đã chọn " + n + " nhánh, " + apis() + " API");
     }
 
-    String said(int row) {
-        Row r = shown.get(row);
-        int in = apis(r);
-        return in > 0 && in < r.all() ? in + " / " + r.all() + " API" : r.all() + " API";
-    }
-
     private final class Cell extends JPanel implements ListCellRenderer<Row> {
         private static final long serialVersionUID = 1L;
         private final JCheckBox box = new JCheckBox();

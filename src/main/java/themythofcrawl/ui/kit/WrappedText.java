@@ -36,10 +36,6 @@ public final class WrappedText extends JTextArea {
         return new WrappedText(text, t -> t.baseFont, t -> t.fg, fallbackWidthPx);
     }
 
-    public static WrappedText small(String text, int fallbackWidthPx) {
-        return new WrappedText(text, t -> t.smallFont, t -> t.fg, fallbackWidthPx);
-    }
-
     public static WrappedText muted(String text, int fallbackWidthPx) {
         return new WrappedText(text, t -> t.smallFont, t -> t.muted, fallbackWidthPx);
     }

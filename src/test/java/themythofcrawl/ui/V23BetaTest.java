@@ -20,13 +20,11 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import javax.imageio.ImageIO;
-import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
-import javax.swing.table.TableCellEditor;
 import javax.swing.text.JTextComponent;
 
 import org.junit.jupiter.api.AfterEach;
@@ -46,14 +44,13 @@ import themythofcrawl.model.HeaderRule;
 import themythofcrawl.model.Role;
 import themythofcrawl.store.Workspaces;
 import themythofcrawl.ui.kit.SegmentedToggle;
-import themythofcrawl.ui.kit.StructuredAdviceCard;
 import themythofcrawl.ui.theme.FontManager;
 import themythofcrawl.ui.theme.Theme;
 
 /**
  * Verification suite for V_2.3_beta:
  * 1) Permanent zero-HTML source guard across src/main/java/themythofcrawl/ui/ (Burp disables Swing HTML)
- * 2) Burp html.disable=true runtime verification across StructuredAdviceCard, ActionWorkbenchDialog
+ * 2) Burp html.disable=true runtime verification across ActionWorkbenchDialog
  * 3) Redesigned minimalist 2-cell [ BẬT | TẮT ] Roles switch renderer + custom editor + right SegmentedToggle
  * 5) Version metadata consistency for immutable V_2.3_beta
  */
@@ -238,7 +235,6 @@ final class V23BetaTest {
                 uiLight.selectTab(uiLight.roles.panel);
                 uiLight.roles.roleTable().setRowSelectionInterval(1, 1);
                 savePng(outDir.resolve("03_roles_switch_light.png"), renderOffscreen(uiLight.roles.panel, 1180, 680));
-
 
             } finally {
                 uiLight.dispose();

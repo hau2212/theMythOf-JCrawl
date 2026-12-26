@@ -65,14 +65,6 @@ final class Manifest {
         }
     }
 
-    synchronized long save() {
-        return save;
-    }
-
-    synchronized String machine() {
-        return machine;
-    }
-
     void touch(int gid) {
         touched.add(gid);
     }

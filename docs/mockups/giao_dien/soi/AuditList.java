@@ -56,7 +56,7 @@ class AuditList extends Audit {
         java.nio.file.Path khach = V1618FillFormTest.client(java.nio.file.Files.createTempDirectory("soi").resolve("Danh sach API.xlsx")); dlg("D04_dien_file_khach", () -> new FillDialog(ui).start(khach)); dlg("D05_banluu", () -> SavesDialog.open(ui)); dlg("D05_sheet_hong", () -> SavesDialog.SheetRepair.open(ui)); dlg("D06_ex_taikhoan", () -> AccountDialogs.list(ui, null)); dlg("D06_nap_file", () -> BaselineDialog.open(ui)); dlg("D06_cot_bang", () -> ListColumnsDialog.open(ui.listPage));
         dlg("D07_stt", () -> SttDialog.open(ui, SttDialog.ANEW)); dlg("D08_ex_lamchung", () -> TeamForm.open(ui)); dlg("D09_ex_placeholder", () -> PathRuleForm.open(ui, null, () -> { })); dlg("D10_ex_taikhoan_moi", () -> AccountDialogs.next(ui)); dlg("D11_ex_dongdoi", () -> TheirsForm.open(ui, null));
         dlg("D12_ex_nhom_cu", () -> ui.openOldTeam());
-        dlg("D13_mo_du_an", ui::openProjectDialog); dlg("D14_du_an_moi", ui::newProject);
+        dlg("D13_mo_du_an", ui::openProjectDialog); dlg("D14_du_an_moi", ui::newProject); dlg("D15_xuat_har", () -> HarForm.open(ui));
         for (int i = 1; i < 5; i++) {
             int page = i;
             dlg("D12_ex_nhom_cu_" + (i + 1), () -> ui.openOldTeam().open(page));

@@ -98,13 +98,6 @@ public final class ModernToggleSwitch extends JComponent {
         return this;
     }
 
-    public ModernToggleSwitch compact(boolean compact) {
-        this.compact = compact;
-        revalidate();
-        repaint();
-        return this;
-    }
-
     public boolean isSelected() {
         return selected;
     }

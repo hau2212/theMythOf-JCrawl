@@ -43,10 +43,6 @@ public class Card extends JPanel {
         applyThemeStyles();
     }
 
-    public Card(String title, String subtitle, Component rightAction) {
-        this(title, subtitle, rightAction, null, false);
-    }
-
     public Card(String title, String subtitle, Component rightAction, Function<Theme, Theme.Token> accentToken,
                 boolean subtleTint) {
         this(accentToken, subtleTint);
@@ -81,22 +77,10 @@ public class Card extends JPanel {
         return this;
     }
 
-    public Card setAccentToken(Function<Theme, Theme.Token> tokenSupplier, boolean subtleTint) {
-        this.tokenSupplier = tokenSupplier;
-        this.subtleTint = subtleTint;
-        applyThemeStyles();
-        repaint();
-        return this;
-    }
-
     public Card setPadding(int top, int left, int bottom, int right) {
         this.innerPadding = new Insets(top, left, bottom, right);
         applyThemeStyles();
         return this;
-    }
-
-    public JPanel body() {
-        return bodyPanel;
     }
 
     public void setBody(Component content) {

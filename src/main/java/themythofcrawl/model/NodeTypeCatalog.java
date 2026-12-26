@@ -17,16 +17,6 @@ public final class NodeTypeCatalog {
     public static final String DEFAULT_ID = "folder";
 
     public record VectorMeta(String id, String label, String category, String keywords) {
-        public boolean matches(String q) {
-            if (q == null || q.isBlank()) {
-                return true;
-            }
-            String needle = q.trim().toLowerCase(Locale.ROOT);
-            return id.contains(needle)
-                    || label.toLowerCase(Locale.ROOT).contains(needle)
-                    || category.toLowerCase(Locale.ROOT).contains(needle)
-                    || keywords.toLowerCase(Locale.ROOT).contains(needle);
-        }
     }
 
     public static final List<String> CATEGORIES = List.of(
@@ -82,8 +72,6 @@ public final class NodeTypeCatalog {
             new VectorMeta("flag", "Đánh dấu / Cờ", "Bảo mật", "flag mark checkpoint co"),
             new VectorMeta("tag", "Nhãn / Phân loại", "Bảo mật", "tag label nhan phan loai")
     );
-
-    public static final List<String> VECTOR_ICONS = VECTOR_META.stream().map(VectorMeta::id).toList();
 
     public static final List<String> COLOR_KEYS = List.of(
             "info", "indigo", "purple", "pink", "bad", "accent",

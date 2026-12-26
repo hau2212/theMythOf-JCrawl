@@ -683,10 +683,6 @@ final class MarkDialog {
         return f;
     }
 
-    Look look() {
-        return shown;
-    }
-
     boolean ready() {
         return !working && !soon.isRunning() && shownFor != null;
     }

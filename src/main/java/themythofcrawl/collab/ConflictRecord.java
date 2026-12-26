@@ -87,14 +87,11 @@ public final class ConflictRecord {
         }
         return "Nên gộp cả hai để không mất gì.";
     }
-
-    public String id() { return id; }
     public String endpointKey() { return endpointKey; }
     public String method() { return method; }
     public String host() { return host; }
     public String pathTemplate() { return pathTemplate; }
     public Side localSide() { return localSide; }
     public Side remoteSide() { return remoteSide; }
-    public long detectedAtMs() { return detectedAtMs; }
     public String autoSuggestion() { return autoSuggestion; }
 }

@@ -323,10 +323,6 @@ public final class Ask {
         return i < 0 ? JOptionPane.CLOSED_OPTION : i;
     }
 
-    public static String showInputDialog(Component parent, Object message, String title, int messageType) {
-        return (String) showInputDialog(parent, message, title, messageType, null, null, null);
-    }
-
     public static String showInputDialog(Component parent, Object message, Object first) {
         return (String) showInputDialog(parent, message, Text.EXT_NAME, JOptionPane.QUESTION_MESSAGE, null, null, first);
     }

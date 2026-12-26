@@ -32,7 +32,6 @@ public class Pill extends JComponent {
     private Color cachedTrailingDot;
     private Theme.Token resolved;
     private Theme resolvedTheme;
-    private int radius = Theme.RADIUS_SM;
     private Insets padding = new Insets(2, 8, 2, 8);
     private double progress = -1;
     private boolean hovered;
@@ -41,10 +40,6 @@ public class Pill extends JComponent {
     private Runnable onClick;
     private Dimension cachedPref;
     private int fixedHeight = -1;
-
-    public Pill(String text) {
-        this(text, t -> t.neutral, null);
-    }
 
     public Pill(String text, Function<Theme, Theme.Token> tokenSupplier) {
         this(text, tokenSupplier, null);
@@ -85,7 +80,6 @@ public class Pill extends JComponent {
     /** Convenience factory matching badge naming in UI specs. */
     public static Pill badge(String text, Function<Theme, Theme.Token> tokenSupplier) {
         Pill p = new Pill(text, tokenSupplier, null);
-        p.setRadius(Theme.RADIUS_SM);
         return p;
     }
 
@@ -119,48 +113,8 @@ public class Pill extends JComponent {
         return this;
     }
 
-    /** Optional right-side status dot (e.g. dup indicator); pass {@code null} to hide. */
-    public Pill setTrailingDot(Function<Theme, Color> dotColorSupplier) {
-        boolean hadDot = this.trailingDotSupplier != null;
-        this.trailingDotSupplier = dotColorSupplier;
-        syncToken();
-        if (hadDot != (dotColorSupplier != null)) {
-            revalidate();
-        }
-        repaint();
-        return this;
-    }
-
-    /** Sets optional thin progress bar along the bottom edge ({@code -1} hides, {@code 0..1} fills). */
-    public Pill setProgress(double ratio) {
-        double next = ratio < 0 ? -1 : Math.max(0.0, Math.min(1.0, ratio));
-        if (Math.abs(this.progress - next) > 0.005 || (this.progress < 0) != (next < 0)) {
-            this.progress = next;
-            repaint();
-        }
-        return this;
-    }
-
-    public double progress() {
-        return progress;
-    }
-
-    public Pill setRadius(int radius) {
-        this.radius = radius;
-        repaint();
-        return this;
-    }
-
     public Pill setPadding(int top, int left, int bottom, int right) {
         this.padding = new Insets(top, left, bottom, right);
-        cachedPref = null;
-        revalidate();
-        repaint();
-        return this;
-    }
-
-    public Pill setFixedHeight(int px) {
-        this.fixedHeight = px;
         cachedPref = null;
         revalidate();
         repaint();
@@ -173,10 +127,6 @@ public class Pill extends JComponent {
             repaint();
         }
         return this;
-    }
-
-    public boolean isActive() {
-        return active;
     }
 
     public Pill setSolidWhenActive(boolean solid) {

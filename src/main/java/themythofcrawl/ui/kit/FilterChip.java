@@ -58,10 +58,6 @@ public final class FilterChip extends JButton implements OneRow.Slim {
         getAccessibleContext().setAccessibleName(getText() + (count == null || count.isEmpty() ? "" : " " + count) + (on ? ", đang chọn" : ""));
     }
 
-    public boolean on() {
-        return on;
-    }
-
     public String count() {
         return count;
     }

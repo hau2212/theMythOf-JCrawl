@@ -41,17 +41,6 @@ public class SectionHeader extends JPanel {
         applyThemeStyles();
     }
 
-    public SectionHeader setTitle(String title) {
-        titleLabel.setText(title == null ? "" : title);
-        return this;
-    }
-
-    public SectionHeader setSubtitle(String subtitle) {
-        subtitleLabel.setText(subtitle == null ? "" : subtitle);
-        subtitleLabel.setVisible(subtitle != null && !subtitle.isEmpty());
-        return this;
-    }
-
     @Override
     public void updateUI() {
         super.updateUI();

@@ -24,7 +24,6 @@ import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.ApiIndex;
 import themythofcrawl.core.ApiMarks;
 import themythofcrawl.core.ApiMatch;
-import themythofcrawl.core.Config;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.HttpBytes;
 import themythofcrawl.core.Json;
@@ -1120,10 +1119,6 @@ public final class SameApi {
         return n[0];
     }
 
-    void forgetCache() {
-        canonCache.clear();
-    }
-
     // ------------------------------------------------------------------ why
     /** V_11.6 "Vì sao là API mới / trùng?": the key, the Excel row (or why none matched) and the captures. */
     public String explain(ApiGroup g) {
@@ -1429,12 +1424,5 @@ public final class SameApi {
         } catch (NumberFormatException odd) {
             return k;
         }
-    }
-
-    /** How lines are compared: shown in the diagnostics. */
-    String state() {
-        Config c = e.config;
-        return (old ? "cách cũ" : "cách mới, " + index.rules().size() + " mẫu, " + index.asks().size() + " câu hỏi")
-                + (c.dedupNormalizeIds ? ", số và UUID luôn là {id}" : "");
     }
 }

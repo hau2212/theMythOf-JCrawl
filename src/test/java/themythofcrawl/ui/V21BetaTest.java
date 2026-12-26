@@ -38,17 +38,15 @@ import themythofcrawl.core.Config;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.NodeTypeCatalog;
 import themythofcrawl.model.NodeTypeCatalog.NodeType;
-import themythofcrawl.place.Decisions;
 import themythofcrawl.store.Workspaces;
 import themythofcrawl.ui.kit.RichHoverCard;
-import themythofcrawl.ui.kit.StructuredAdviceCard;
 import themythofcrawl.ui.theme.FontManager;
 import themythofcrawl.ui.theme.Theme;
 
 /**
  * Comprehensive verification suite for V_2.1_beta covering all 6 pillars:
  * bundled typography, 3-state display mode + RichHoverCard, 42-icon pack + custom Hex/PNG,
- * Duplicate/Lineage v2 tables & StructuredAdviceCard, the form for icons, and Action Workbench v2.
+ * the form for icons, and Action Workbench v2.
  */
 final class V21BetaTest {
 
@@ -235,23 +233,8 @@ final class V21BetaTest {
             ApiGroup dup = engine.process(rawMsg(req, resp, "/api/v1/orders/78"), "Proxy", true, engine.activeBranch().id());
             assertNotNull(dup);
 
-            assertEquals(9, Decisions.DUP_COLS.size(), "DUP_COLS must separate Trạng thái & Nhãn (9 columns)");
-            assertEquals(7, Decisions.PLACE_UI_COLS.size(), "PLACE_UI_COLS must be clean 7 columns");
-            var placeRows = Decisions.placeUiRows(engine.book(), 0, "");
-            assertFalse(placeRows.isEmpty());
-            assertEquals(7, placeRows.get(0).cells().size());
-
-            Decisions.SmartAdvice adv = Decisions.advise(engine, dup);
-            assertFalse(adv.facts().isEmpty(), "SmartAdvice v2 must include structured FactRows");
-            assertTrue(adv.explanation().contains("Toppage > Orders"));
-
             edt(() -> {
                 applyLaf(false);
-                StructuredAdviceCard card = new StructuredAdviceCard();
-                card.setAdvice(adv);
-                Dimension sz = card.getPreferredSize();
-                assertNotNull(renderOffscreen(card, Math.max(520, sz.width), Math.max(150, sz.height)));
-
                 IconForm picker = new IconForm(() -> { }, (work, done) -> { });
                 picker.show(new NodeType("my_cart", "Giỏ hàng", "cart", "info", "", "", false));
                 assertEquals(42, picker.icons.items().size());
