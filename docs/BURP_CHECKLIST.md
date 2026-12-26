@@ -71,7 +71,18 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 57 | Dự án làm chung, hai máy: PIC đổi cột của Hỏi đáp nội bộ, Mẫu > **Cho cả nhóm dùng mẫu này**; máy kia chưa sửa mẫu, đợi đồng bộ | Máy kia thấy cột mới. PIC lấy lại bản trước thì cả hai trở lại. Người không phải PIC thấy mục này xám và có lý do | |
 | 58 | Trong Google Sheet của nhóm: trả lời một câu hỏi bằng chữ bắt đầu bằng dấu `=`, đợi đồng bộ | Sheet hiện đúng chữ đã viết, không có #ERROR! hay kết quả tính | |
 | 59 | Tạo mẫu riêng, tạo bản con `.jcrawl` mang sang máy khác, đổi mẫu ở đó, trả về | Mẫu có ở máy kia và quay về đúng bản đã đổi | |
-| 60 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
+| 60 | Phân quyền > **Vai trò**: dán token mới cho một vai trò, gửi lại một API đã bắt từ trước khi đổi token | Logger++ thấy request mang token mới, kể cả API bắt từ trước | |
+| 61 | Mở một API > **Soạn request**: sửa nội dung có chữ tiếng Việt, chọn 2 vai trò, gửi; đóng cửa sổ rồi mở lại | Đúng 2 request trong Logger++, chữ tiếng Việt nguyên vẹn. Danh sách các lần gửi và chữ đang gõ còn nguyên | |
+| 62 | Một API có hai ID trong đường dẫn (ví dụ `/users/{id}/orders/{id}`): **Đổi ID rồi gửi** | ID đơn hàng được đổi, ID người dùng giữ nguyên; xem lại được request trước khi gửi | |
+| 63 | Đổi tên một nhánh đang có **Quyền mong đợi** và luật chặn, xem hai chỗ đó, rồi `Ctrl+Z` | Cả hai theo tên mới, hoàn tác thì theo tên cũ. Cây không tự đóng lại | |
+| 64 | Xóa 2 API và một nhánh, rồi `Ctrl+Z` từng bước | Mọi thứ trở lại đúng chỗ, đúng STT, kết quả các vai trò còn nguyên | |
+| 65 | **Xuất HAR** vài API, nạp vào DevTools của trình duyệt (Network > Import HAR) | Đúng địa chỉ, nội dung đọc được, ảnh xem được. Hộp xuất có nhắc file còn token và cookie | |
+| 66 | Bản web > **Ma trận**: bấm một ô, xem **So hai vai trò**, F3 vài lần, bỏ che rồi che lại | Chỗ khác được tô ở cả hai bên. Token không hiện kể cả khi bỏ che | |
+| 67 | Bản web > **Đặt tên trên server** (server thử, round thử): dán 3 tên chép từ Excel, bấm **Ghi**, đồng ý trong Burp, rồi **Hoàn tác lần ghi này** | Cửa sổ Burp hiện lên phía trước và hỏi. Trước khi đồng ý, trên server chưa đổi gì. Hoàn tác trả lại tên cũ | |
+| 68 | Để bản web mở 10 phút không đụng tới, rồi bấm một trang khác | Trang vẫn chạy, không báo mất kết nối | |
+| 69 | Kéo cửa sổ Burp còn khoảng 1000 px, đi qua mọi trang | Không mất nút nào; chỗ thiếu chỗ thì gom vào nút ba chấm hoặc "+n" | |
+| 70 | Tạo hai workspace cùng tên ở hai thư mục, bắt 1 API vào cái thứ hai, rồi vào **Mở dự án** xóa cái thứ nhất | Xóa đúng cái đã chọn; API ở cái thứ hai còn nguyên | |
+| 71 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
 
 Ghi chú
 

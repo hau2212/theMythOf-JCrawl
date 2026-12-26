@@ -1,6 +1,6 @@
 # Kế hoạch: bản web mở rộng và chỉnh phần Server
 
-**Trạng thái: đang làm.** Phần Server (mục 5) đã xong trong V_16.17, bảng Excel trên web (W1) và sửa ảnh (W4) trong V_16.19; W2, W3 và S18 làm ở V_16.21. Đi cùng [V16_13_PLAN.md](V16_13_PLAN.md) và
+**Trạng thái: đang làm.** Phần Server (mục 5) đã xong trong V_16.17, bảng Excel trên web (W1) và sửa ảnh (W4) trong V_16.19; W2, W3 và S18 trong V_16.21. W5 chưa làm, chờ bạn cần. Đi cùng [V16_13_PLAN.md](V16_13_PLAN.md) và
 [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md). Mọi dữ liệu trong hình và bản chạy thử đều là dữ liệu giả.
 
 Bản chạy thử bảng Excel trên web: mở `docs/mockups/giao_dien/web/excel.html` bằng trình duyệt, bấm kéo sửa được ngay.

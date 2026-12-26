@@ -1,4 +1,4 @@
-# theMythOf-JCrawl - V_16.20_beta
+# theMythOf-JCrawl - V_16.21_beta
 
 Extension cho Burp Suite (Java 21, Montoya API) để crawl một web app theo chức năng:
 

@@ -30,7 +30,7 @@ FILES = {
  'S13': 'LogPage LogReport CheckPage ReportPage IssueForm Diagnostics',
  'S14': 'ProxyInterceptDialog ProxyGateDialog ProxyFlowDiagram ActionWorkbenchDialog ActionGuideTabBuilder ActionLedgerTabBuilder ActionMenus ActionProtocolAuditTabBuilder DataProtectionDialog burp/ProxyGateHandler',
  'S15': 'BranchForm BranchDelete BranchPicker BranchTicks KindsForm IconForm TagForm CopiesForm MoveForm PathBox ApiPick',
- 'S16': 'SiteSend SendForm ComposerForm SendMenus SwapIdForm RestoreOkForm', 'S17': 'burp/CloneMenuProvider BurpMenu', 'S18': 'WebBridge WebSheet WebSheets',
+ 'S16': 'SiteSend SendForm ComposerForm SendMenus SwapIdForm RestoreOkForm', 'S17': 'burp/CloneMenuProvider BurpMenu', 'S18': 'WebBridge WebReads WebCompare WebNameDesk NameDraft WebSheet WebSheets',
  'K': 'Ask DialogFrame WindowHabits OneEnter Ui UiHost Icons Notes BackSteps ColumnMemory RowsModel GroupTable TickTable TickLine CardStack CellPaint ClusterMenu DayPicker PageRow SideLine SidePane SideSplit WrapLayout '
       'kit/BarButton kit/BarGroup kit/Card kit/Drawn kit/EdgeCard kit/EmptyState kit/FilterChip kit/LinkButton kit/MethodChipBar kit/ModernToggleSwitch kit/OneRow kit/PathLine kit/PickGrid kit/Pill kit/RichHoverCard '
       'kit/SearchField kit/SectionHeader kit/SegmentedToggle kit/ThemedTable kit/ThemedTree kit/ToastPane kit/ToolbarGroup kit/WrappedText theme/FontManager theme/Theme'}

@@ -1,9 +1,9 @@
 # Danh mục giao diện (sinh tự động)
 
-Đi kèm [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md). Sinh bằng `docs/mockups/giao_dien/soi/danh_muc.py` từ code V_16.20_beta, không gõ tay.
+Đi kèm [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md). Sinh bằng `docs/mockups/giao_dien/soi/danh_muc.py` từ code V_16.21_beta, không gõ tay.
 File giao diện nào chưa xếp vào màn thì script báo lỗi, nên không sót được màn. Số trong bảng là số dòng trong file.
 
-Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106 menu, 72 bảng, trong 228 file giao diện.
+Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106 menu, 72 bảng, trong 232 file giao diện.
 
 ## S1. Khung chung: thanh trên, thanh trái, thanh trạng thái, tìm nhanh, menu
 
@@ -80,7 +80,7 @@ Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106
 | `RoleCheck` | 229 | 195 |  |  |  | 38 |
 | `RoleDialogs` | 457 | 147, 174, 213, 269, 331 | 404, 441 | 365 |  | 218, 328 |
 | `RoleForm` | 489 |  |  |  |  |  |
-| `RolesPage` | 980 |  |  |  | 910, 959 | 64 |
+| `RolesPage` | 981 |  |  |  | 911, 960 | 64 |
 | `RuleRows` | 416 |  |  |  | 135 |  |
 | `ScopeForm` | 429 | 421 |  |  |  | 50, 51, 52 |
 
@@ -210,10 +210,10 @@ Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106
 
 | File | Số dòng | Hộp thoại | Hỏi, báo | Chọn file | Menu | Bảng |
 |---|---|---|---|---|---|---|
-| `ServerDialogs` | 470 | 54, 128, 299, 408 |  |  |  | 55, 129, 300, 385 |
-| `ServerEditor` | 207 | 181 |  |  |  |  |
+| `ServerDialogs` | 437 | 54, 127, 266, 375 |  |  |  | 55, 128, 267, 352 |
+| `ServerEditor` | 215 | 189 |  |  |  |  |
 | `ServerFacts` | 337 |  |  |  |  |  |
-| `ServerPage` | 1263 |  |  |  | 252, 1160, 1174, 1198 | 167 |
+| `ServerPage` | 1272 |  |  |  | 252, 1169, 1183, 1207 | 167 |
 | `ServerSide` | 579 |  |  |  | 272 |  |
 | `ServerWrites` | 306 |  |  |  |  |  |
 | `TrackingDialog` | 154 | 125 |  |  |  |  |
@@ -306,7 +306,11 @@ Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106
 
 | File | Số dòng | Hộp thoại | Hỏi, báo | Chọn file | Menu | Bảng |
 |---|---|---|---|---|---|---|
-| `WebBridge` | 806 |  |  |  |  |  |
+| `NameDraft` | 105 |  |  |  |  |  |
+| `WebBridge` | 301 |  |  |  |  |  |
+| `WebCompare` | 385 |  |  |  |  |  |
+| `WebNameDesk` | 383 |  |  |  |  |  |
+| `WebReads` | 572 |  |  |  |  |  |
 | `WebSheet` | 1291 |  |  |  |  |  |
 | `WebSheets` | 228 |  |  |  |  |  |
 
@@ -367,7 +371,7 @@ Tổng: 100 hộp thoại, 29 chỗ hỏi hoặc báo, 22 chỗ chọn file, 106
 
 Sinh bằng `docs/mockups/giao_dien/soi/chu.py --list`. Loại nhiều chỗ chỉ ghi số dòng.
 
-11546 chuỗi tiếng Việt trong 329 file
+11599 chuỗi tiếng Việt trong 333 file
 
 ### Lặp từ: 0
 

@@ -4,6 +4,71 @@ Mỗi bản có tag và GitHub Release riêng, không sửa bản cũ (xem [`VER
 `docs/V<major>_<minor>_PLAN.md`. Từ V_16.12 README chỉ còn hướng dẫn ngắn; phần "Điểm mới" của các bản trước chép nguyên
 về đây.
 
+## Điểm mới V_16.21_beta
+
+Mọi trang và hộp thoại còn lại theo cùng một kiểu với phần đã làm; gần như việc gì cũng hoàn tác được; bản web có thêm trang so hai vai trò và trang đặt tên trên server
+([`GIAO_DIEN_PLAN.md`](GIAO_DIEN_PLAN.md), [`WEB_SERVER_PLAN.md`](WEB_SERVER_PLAN.md) mục W2, W3, S18).
+
+Bản này gồm cả V_16.13 đến V_16.20 (giữ bản 200, làm trên hai máy, nhận diện API, thanh trên và cây mới, Đối chiếu, trang Dự án, trang Server, duyệt trước khi
+xuất, bảng Excel trên trình duyệt, mẫu xuất dùng chung), xem các mục bên dưới. Nút nào chuyển đi đâu: [`V16_21_CHO_CU_CHO_MOI.md`](V16_21_CHO_CU_CHO_MOI.md).
+
+![Bảng API](images/v16_21_bang_api.png)
+
+**Các trang làm lại**
+
+- **Cây**: các cột tự chia chiều rộng, không còn cuộn ngang. Chỗ cần xem đứng trước, chip thừa gom vào "+n", đường dẫn dài xem khi rê chuột.
+- **Bảng API**, **Ma trận**, **Theo thời gian**, **Lỗi**, **Cần xử lý**, **Vai trò**, **Đang chờ**, **Đẩy lên server**, **Nhật ký**, **Cài đặt**, **Hỗ trợ**: một kiểu bảng, một kiểu nút, tên cột như nhau, số ở trang này khớp số ở trang kia.
+- Trang trống nói vì sao trống và bấm gì tiếp. Lọc không ra gì thì có nút Bỏ lọc.
+- **Đang chờ** chỉ còn việc thật sự chờ. Trang đẩy chọn cách đẩy trước rồi một nút, mỗi dòng nói round đã có gì. Sửa được danh sách "Luôn đẩy" và "Không bao giờ đẩy".
+- **Nhật ký** ghi bằng lời thường. "Request đã bỏ qua" nói rõ vì sao bỏ qua.
+- Mọi hộp thoại dùng chung một khung: nút chính ở góc phải, Esc đóng, lỗi hiện ngay dưới ô sai.
+
+**Gửi và soạn request**
+
+- Một cửa sổ **Gửi** thay cho nhiều hộp hỏi. Request đã sửa chỉ được lưu sau khi bạn đồng ý gửi.
+- **Soạn request**: chữ đang gõ không bị ghi đè, có danh sách các lần gửi, gửi bằng nhiều vai trò, bản nháp còn nguyên khi đóng. Tiếng Việt và form có file đi nguyên từng byte.
+- **Định dạng JSON** không còn đổi chữ hay số; ID dài đọc đúng từng chữ số.
+- **Đổi ID rồi gửi**: đổi đúng ID mà API tác động lên, không phải ID đầu tiên của đường dẫn. Kho ID chỉ giữ ID của đúng loại đối tượng.
+
+**Hoàn tác**
+
+- Đổi tên, chuyển, đổi loại, xóa nhánh, xóa API, nhãn, cài đặt, quyền mong đợi: Ctrl Z lùi từng bước. API đã xóa lấy lại được trong hai phút.
+- Đổi tên nhánh kéo theo quyền mong đợi và luật chặn của nhánh đó; trùng tên nhánh có sẵn thì nhập vào, không thành hai nhánh cùng tên.
+
+**Bản web**
+
+![So hai vai trò](images/v16_21_so_vai_tro.png)
+
+- **So hai vai trò**: hai kết quả cạnh nhau, tô chỗ khác từng dòng, F3 tới chỗ khác tiếp theo. Số điện thoại, địa chỉ được che tới khi bạn bỏ che. Đánh dấu lỗi, đưa vào Hỏi đáp ngay tại chỗ.
+- **Đặt tên trên server**: sửa nhiều tên một lúc, dán cả cột từ Excel, hoàn tác từng bước. Bấm Ghi thì Burp hỏi, đồng ý rồi mới ghi. Tên người khác vừa sửa không bị ghi đè.
+- Số liệu và cách gọi giống hệt trong Burp. Đủ mọi dòng, trước đây quá 1.500 hoặc 3.000 dòng thì thiếu mà không báo. 3.000 dòng vẽ lại trong 0,03 giây.
+- Không có gì mới thì không gửi lại dữ liệu; trước đây 1,4 MB mỗi hai giây. Để lâu không còn mất kết nối.
+
+![Đặt tên trên server](images/v16_21_dat_ten.png)
+
+**Nhanh hơn**
+
+- Bắt request khi có file chuẩn dài nhanh hơn hơn hai lần, xuất Excel nhanh hơn hai đến ba lần. 5.000 API, 10 vai trò: bắt 2 ms mỗi API, vẽ lại bảng dưới 0,2 giây.
+
+**Sửa**
+
+- **Vai trò**: token mới được dùng cho cả API đã bắt trước đó. Đổi tên vai trò giữ kết quả; kết quả của vai trò đã xóa không lẫn sang vai trò mới cùng tên. Mất mạng không còn bị tính là hết phiên đăng nhập.
+- **Kết quả**: mỗi kết quả giữ đúng request đã sinh ra nó. Kết quả cũ vào "Bản cũ" trước khi bị thay.
+- **Nhận diện API**: `/1.0/` và `/2.0/`, `/2023-10/` và `/2024-01/` không còn bị gộp làm một; workspace cũ tự tách khi mở. Đường dẫn dài hơn 2.048 ký tự không còn bị cắt.
+- **Cách ghép path**: dòng trong file chuẩn có `https://host` vẫn giữ host khi sửa một phần. Regex sai hoặc chạy quá chậm bị từ chối kèm lý do.
+- **Workspace**: hai workspace trùng tên thì mở và xóa đúng cái đã chọn. Workspace đang mở ở Burp khác không xóa được. Xóa thì xóa hết, không còn nửa chừng.
+- **Chuyển workspace sang dự án**: không còn chép mãi không dừng khi chuyển vào chính nó; request bắt trong lúc chép không mất; hỏng giữa chừng thì không để lại bản dở.
+- **Dự án nhóm**: lưu bằng tài khoản thành viên không còn biến người đó thành PIC. Lưu thành viên không đè lên phần người khác vừa sửa. Bấm "Tham gia" hai lần không tạo hai workspace.
+- **Cách làm nhóm cũ** (thư mục chung, một máy chủ trong mạng nội bộ) gom vào một cửa sổ, có hoàn tác. Lấy từ Sheet về không còn đẻ ra nhánh "X (+1 nhánh)", và không còn lấy người đẩy cuối làm người tìm ra mọi API.
+- **Xuất HAR** có lại trong menu, đủ địa chỉ, nội dung đã giải nén và ảnh.
+- **So hai bản**: không coi khác thứ tự field là khác; so được tới 2 MB; token, mật khẩu, phiên đăng nhập được che ở mọi chỗ, kể cả JSON nằm trong chuỗi.
+- File loại nhánh hỏng không còn làm mất các loại nhánh. Xuất ngay sau khi bắt không còn trống cột STT.
+
+**Cần biết**
+
+- Phần "Chặn" (Hàng chờ, luật chặn) vẫn như bản trước, sẽ làm ở V_16.22.
+- Bản này chưa chạy thử trong Burp thật, Google Sheet thật và server thật; việc nên thử tay nằm ở [`BURP_CHECKLIST.md`](BURP_CHECKLIST.md).
+
 ## Điểm mới V_16.20_beta
 
 Mọi file Excel đều chọn được sheet, cột và ngôn ngữ; một nút ra nhiều file; tô phần mới so với lần xuất trước; báo cáo cuối ngày; mẫu dùng chung cho cả nhóm
