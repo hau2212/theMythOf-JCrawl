@@ -17,6 +17,7 @@ import java.util.function.Function;
 
 import themythofcrawl.core.ApiMarks;
 import themythofcrawl.core.Hierarchy;
+import themythofcrawl.core.IdPool;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.PushMemory;
 import themythofcrawl.core.Text;
@@ -90,6 +91,9 @@ final class MergeState {
             if (!both.isEmpty()) {
                 state.put(k, both);
             }
+        }
+        if (other.get(IdPool.STATE) != null) {
+            state.put(IdPool.STATE, IdPool.join(Json.obj(main, IdPool.STATE), Json.obj(other, IdPool.STATE)));
         }
         Map<String, Object> pcs = new TreeMap<>(Json.obj(main, "machines"));
         Json.obj(other, "machines").forEach(pcs::putIfAbsent);

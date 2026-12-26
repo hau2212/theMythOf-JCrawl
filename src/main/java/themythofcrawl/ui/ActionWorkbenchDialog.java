@@ -49,7 +49,6 @@ import javax.swing.table.DefaultTableModel;
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.ActionEngine.ActionMode;
-import themythofcrawl.core.ActionEngine.Lock2xxStrategy;
 import themythofcrawl.core.ActionEngine.SuggestedPath;
 import themythofcrawl.core.ActionEngine.SwapPreview;
 import themythofcrawl.core.Config;
@@ -770,9 +769,7 @@ public final class ActionWorkbenchDialog {
         if (producers.isEmpty()) {
             producerBox.addItem("(Chưa có API POST/PUT nào đã bắt)");
         } else if (focusGroup != null) {
-            Integer linked = focusGroup.producerGid() != null
-                    ? focusGroup.producerGid()
-                    : engine.actionEngine().findProducerGid(focusGroup.path());
+            Integer linked = engine.actionEngine().findProducerGid(focusGroup.path());
             if (linked != null) {
                 for (int i = 0; i < producers.size(); i++) {
                     if (producers.get(i).gid() == linked) {
@@ -922,7 +919,6 @@ public final class ActionWorkbenchDialog {
             if (focusGroup == null || prod == null) {
                 return;
             }
-            focusGroup.setProducerGid(prod.gid());
             engine.actionEngine().registerProducer(engine.actionEngine().family(focusGroup.path()), prod.gid());
             refreshBanner.run();
             if (onAfterAction != null) onAfterAction.run();
@@ -938,8 +934,7 @@ public final class ActionWorkbenchDialog {
                         return;
                     }
                     if (prod != null) {
-                        focusGroup.setProducerGid(prod.gid());
-                        engine.actionEngine().registerProducer(engine.actionEngine().family(focusGroup.path()), prod.gid());
+                                    engine.actionEngine().registerProducer(engine.actionEngine().family(focusGroup.path()), prod.gid());
                     }
                     engine.sendWithProducer(focusGroup, prod != null ? prod.gid() : null, targets);
                     refreshBanner.run();
@@ -960,23 +955,6 @@ public final class ActionWorkbenchDialog {
                                           Collection<RoleResult> targets, Runnable refreshBanner, Runnable onAfterAction) {
         JPanel p = new JPanel(new BorderLayout(0, Theme.SPACE_2));
         p.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2));
-
-        // Default strategy selector
-        JComboBox<String> stratBox = new JComboBox<>();
-        for (Lock2xxStrategy ls : Lock2xxStrategy.values()) {
-            stratBox.addItem(ls.label);
-        }
-        stratBox.setSelectedIndex(engine.config().lock2xxStrategy.ordinal());
-        stratBox.addActionListener(Ui.safe(e -> {
-            int idx = stratBox.getSelectedIndex();
-            if (idx >= 0 && idx < Lock2xxStrategy.values().length) {
-                Config next = engine.config().copy();
-                next.lock2xxStrategy = Lock2xxStrategy.values()[idx];
-                engine.applyConfig(next);
-                if (onAfterAction != null) onAfterAction.run();
-            }
-        }));
-        p.add(Ui.flow(FlowLayout.LEFT, Ui.bold("Cách xử lý mặc định khi gửi lại ở chế độ Khóa 200 OK:"), stratBox), BorderLayout.NORTH);
 
         // Side-by-side comparison
         JTextArea snapArea = new JTextArea(10, 38);

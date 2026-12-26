@@ -30,6 +30,7 @@ import themythofcrawl.core.ConfigWords;
 import themythofcrawl.core.GateScope;
 import themythofcrawl.core.CopyFormat;
 import themythofcrawl.core.Hierarchy;
+import themythofcrawl.core.IdPool;
 import themythofcrawl.core.IdSwap;
 import themythofcrawl.core.HttpBytes;
 import themythofcrawl.core.Json;
@@ -221,7 +222,8 @@ public final class Engine {
         this.builder = builder == null ? RoleRules.INSTANCE : builder;
         this.config = loadConfig();
         compileFilters(config);
-        actionEngine.setDefaultLock2xxStrategy(config.lock2xxStrategy);
+        actionEngine.setAutoHarvest(config.harvestIds);
+        actionEngine.setTold(resends::told);
         loadRoles();
         nodeTypes.loadJson(prefs.get(PREF_NODE_TYPES));
         tagCatalog.loadJson(prefs.get(PREF_TAGS));
@@ -492,7 +494,7 @@ public final class Engine {
         logConfigDiff(old, c);
         String err = compileFilters(c);
         config = c;
-        actionEngine.setDefaultLock2xxStrategy(c.lock2xxStrategy);
+        actionEngine.setAutoHarvest(c.harvestIds);
         gate.adopt(c);
         prefs.set(PREF_CONFIG, Json.write(c.toMap()));
         if (targets != null && (old.targetAllowPrefix != c.targetAllowPrefix || old.targetIdsAsParams != c.targetIdsAsParams
@@ -1160,7 +1162,7 @@ public final class Engine {
         synchronized (this) {
             m = Json.parseObject(stateJson());
         }
-        for (String k : List.of("seen", "seen_gid", "clusters", "skipped", "hits", "places", Removals.STATE)) {
+        for (String k : List.of("seen", "seen_gid", "clusters", "skipped", "hits", "places", IdPool.STATE, Removals.STATE)) {
             m.remove(k);
         }
         m.put("next_gid", 1);
@@ -1746,6 +1748,21 @@ public final class Engine {
         return null;
     }
 
+    /** It never reached the site: what the browser got is no answer of the site. */
+    private static boolean held(Message m, String source) {
+        return "Proxy-Held".equals(source)
+                || (source != null && (source.startsWith("Proxy-Rule[") || source.startsWith("Proxy-Wait[") || source.contains("Chặn")))
+                || (m.response() != null && "true".equalsIgnoreCase(HttpBytes.header(m.response(), "X-JCrawl-Held")));
+    }
+
+    /** V_16.22: an API that is there already called again: its answer may name new IDs, and what a DELETE deleted is gone. */
+    private void learn(Message m, String source, String method, String path, int gid) {
+        Integer status = m.response() == null || held(m, source) ? null : HttpBytes.statusCode(m.response());
+        if (status != null) {
+            actionEngine.harvest(method, path, m.request(), m.response(), status, gid);
+        }
+    }
+
     /** The capture pipeline (capture thread). Returns the new API, or null when skipped. */
     public ApiGroup process(Message m, String source, boolean applyFilters, Integer branchId) {
         return process(m, source, applyFilters, branchId, 0, false);
@@ -1795,6 +1812,7 @@ public final class Engine {
         ApiGroup waiting = reason != null ? null : once ? Adopt.shown(copiesOf(pkey)) : past || m.response() == null ? null : Adopt.waiting(copiesOf(pkey));
         if (waiting != null) {
             same.keep(waiting, arrival.seen(), m.request(), m.response());
+            learn(m, source, method, path, waiting.gid());
             waiting.addSeenBy(crawlRole);
             book.seen(pkey, standing, true);
             hit.accept(HitLog.Result.DUP, new Object[] {waiting.gid(), ""});
@@ -1854,6 +1872,9 @@ public final class Engine {
                                     + " (" + Text.apiLabel(known.gid()) + "), không tạo bản trùng.", known.gid());
                         }
                         same.keep(known, arrival.seen(), m.request(), m.response());
+                        if (!past) {
+                            learn(m, source, method, path, known == null ? 0 : known.gid());
+                        }
                         skip("đã có API này");
                         hit.accept(HitLog.Result.DUP, new Object[] {earlier, ""});
                         book.ensure(pkey, method, svc.host(), path);
@@ -1933,20 +1954,13 @@ public final class Engine {
         }
         g.setPending(pending);
         g.setPlaceHint(hint);
-        boolean isHeld = "Proxy-Held".equals(source)
-                || (source != null && (source.startsWith("Proxy-Rule[") || source.startsWith("Proxy-Wait[") || source.contains("Chặn")))
-                || (m.response() != null && "true".equalsIgnoreCase(HttpBytes.header(m.response(), "X-JCrawl-Held")));
-        if (isHeld) {
+        if (held(m, source)) {
             g.setHeldAtProxy(true);
             g.setActiveIdNote("Đã chặn ở Proxy (Chưa gửi, bấm Gửi để gửi)");
         } else if (m.response() != null) {
             g.setOrigMeta(HttpBytes.statusCode(m.response()), HttpBytes.bodyLength(m.response()));
             actionEngine.harvest(method, path, m.request(), m.response(),
                     g.origStatus() != null ? g.origStatus() : 0, gid);
-        }
-        Integer autoProd = actionEngine.producer(actionEngine.ids(path, m.request()).current());
-        if (autoProd != null && autoProd != gid) {
-            g.setProducerGid(autoProd);
         }
         PlacementBook.Record ensured = book.ensure(pkey, method, svc.host(), path);
         // Kế thừa tag đã gắn cho endpoint
@@ -2273,37 +2287,32 @@ public final class Engine {
     }
     // =================================================================== sending
     /** A request waiting in / running from the send queue. */
-    public record Work(ApiGroup group, RoleResult result, byte[] override, String note, boolean forceRaw, boolean quiet) {
+    /** {@code made}: what makes a new object was asked already and gave none, so it is not asked once more. */
+    public record Work(ApiGroup group, RoleResult result, byte[] override, String note, boolean forceRaw, boolean quiet, boolean made) {
         public Work(ApiGroup group, RoleResult result, byte[] override, String note, boolean forceRaw) {
-            this(group, result, override, note, forceRaw, false);
+            this(group, result, override, note, forceRaw, false, false);
         }
     }
 
     private static final Set<String> BUSY = Set.of(ResultState.QUEUED, ResultState.SENDING, ResultState.RETRY);
 
-    /**
-     * How this API is sent again. What was chosen for the API itself goes first, then the rules for more than one API, then the setting.
-     */
+    /** V_16.22: how an API is sent again, and where a new object comes from. */
+    private final Resends resends = new Resends(this);
+
+    public Resends resends() {
+        return resends;
+    }
+
+    /** See {@link Resends#of(ApiGroup)}. */
     public ActionEngine.ActionMode effectiveActionMode(ApiGroup g) {
-        ActionEngine.ActionMode all = config.actionMode;
-        if (g == null || g.actionModeOverride() != null) {
-            return g == null ? all : g.actionModeOverride();
-        }
-        List<ActionPolicy> fits = actionEngine.policyLedger().evaluateReplay(g.branch(), g.host(), g.method(), g.path(), g.gid(), all).allMatched();
-        return fits.isEmpty() ? all : fits.get(0).replayMode();
+        return resends.of(g);
     }
 
     /** How this one API is sent again from now on; null = as all the others. What is done at the Proxy stays as it is. */
     public void setApiActionMode(ApiGroup g, ActionEngine.ActionMode mode) {
-        if (g == null) {
-            return;
+        if (g != null) {
+            resends.set(List.of(g), mode);
         }
-        gate.forgetResend(g);
-        g.setActionModeOverride(mode);
-        g.setActiveIdNote(mode == null || mode == ActionEngine.ActionMode.NONE ? null : mode.shortTitle());
-        touch(g);
-        changes.structure();
-        log("Cách gửi lại của " + Text.apiLabel(g.gid()) + ": " + (mode == null ? "như mọi API" : mode.shortTitle()), g.gid());
     }
 
     /** Back to the start: no rule stops anything, every API is sent as it is. The rules can be taken back from what was deleted. */
@@ -2401,38 +2410,28 @@ public final class Engine {
     }
 
     /**
-     * Phương pháp 2 - Cách 1A (INHERIT_200): Kế thừa kết quả 200 OK ban đầu mà không gửi lại ID đã xóa.
+     * "Dùng bản 200 cũ": nothing is sent. The crawl account's row shows the kept 2xx again. A role's row stays as it is: until V_16.21 it got a copy of
+     * that answer and looked as if the role could call the API.
      */
     public boolean inheritInitial2xx(ApiGroup g, Collection<RoleResult> targets) {
         if (g == null || !g.hasFirstOkSnapshot()) {
             return false;
         }
         Collection<RoleResult> rows = (targets == null || targets.isEmpty()) ? defaultTargets(g, true) : targets;
+        long roles = rows.stream().filter(r -> !r.original()).count();
         synchronized (g) {
-            for (RoleResult r : rows) {
-                if (r.original()) {
-                    if (!g.currentOk()) {
-                        exchanges.restoreFirstOk(g);
-                    } else {
-                        ExchangeKeeper.showCurrent(g, "Bản " + g.origStatus() + " đang giữ");
-                    }
-                    continue;
+            if (roles < rows.size()) {
+                if (!g.currentOk()) {
+                    exchanges.restoreFirstOk(g);
+                } else {
+                    ExchangeKeeper.showCurrent(g, "Bản " + g.origStatus() + " đang giữ");
                 }
-                byte[] ok = Blob.bytesOf(g.firstOkResponse());
-                exchanges.beforeOverwrite(g, r, 0, "Trước khi chép bản " + g.firstOkStatus() + " của tài khoản crawl");
-                r.setSentNote("Chép bản " + g.firstOkStatus() + " của tài khoản crawl, không gửi");
-                r.setResponse(ok == null ? null : storage.put(g.gid(), GroupCodec.respName(r), ok));
-                r.setStatus(g.firstOkStatus());
-                r.setLength(g.firstOkLength());
-                r.setState(ResultState.DONE);
-                r.setError("");
             }
-            g.setActiveIdNote("Đã kế thừa Snapshot " + g.firstOkStatus() + " OK");
+            g.setActiveIdNote("Bản " + g.firstOkStatus() + " cũ, không gửi");
         }
         Audit.recalc(g);
         touch(g);
-        log("Dùng lại bản " + g.firstOkStatus() + " OK ban đầu cho " + rows.size()
-                + " dòng, không gửi lại.", g.gid());
+        log(Text.apiLabel(g.gid()) + " không được gửi: đang chọn Dùng bản 200 cũ" + (roles == 0 ? "." : ", " + roles + " vai trò giữ nguyên kết quả đang có."), g.gid());
         return true;
     }
 
@@ -2552,19 +2551,18 @@ public final class Engine {
      */
     public void sendWithProducer(ApiGroup g, Integer explicitProducerGid, Collection<RoleResult> targets) {
         if (g == null || nothingToSend(g)) return;
-        ApiGroup producer = explicitProducerGid != null ? group(explicitProducerGid) : resolveProducer(g);
+        ApiGroup producer = explicitProducerGid != null ? group(explicitProducerGid) : resends.maker(g);
         if (producer == null) {
             log("Tạo trước: không thấy API tạo (POST cùng họ) cho " + Text.apiLabel(g.gid()) + ". Đổi giá trị các trường không được trùng rồi gửi.", g.gid());
             sendWithUniqueRefresh(g, targets);
             return;
         }
         final ApiGroup prodGroup = producer;
-        g.setProducerGid(prodGroup.gid());
         Collection<RoleResult> rows = (targets == null || targets.isEmpty()) ? defaultTargets(g, true) : targets;
         sendExec.execute(() -> {
-            String newId = executeProducerForNewId(prodGroup, g.gid());
+            String newId = resends.make(prodGroup, g);
             if (newId == null || !replaceIdAndSend(g, null, newId, true, rows)) {
-                replayInternal(g, rows);
+                submitWorks(g, rows.stream().map(r -> new Work(g, r, null, "", false, false, true)).toList());
             }
         });
     }
@@ -2597,29 +2595,7 @@ public final class Engine {
         if (cur == null) {
             return new PerRolePlan(false, null, null, 0, needed);
         }
-        return new PerRolePlan(true, cur.value(), resolveProducer(g), actionEngine.live(cur).size(), needed);
-    }
-
-    private ApiGroup resolveProducer(ApiGroup g) {
-        IdSwap.Place p = actsOn(g);
-        Integer known = g.producerGid() != null ? g.producerGid() : actionEngine.producer(p);
-        ApiGroup producer = known == null ? null : group(known);
-        if (producer != null && producer.gid() != g.gid() && !producer.bare() && !producer.bookKey().equals(g.bookKey())) {
-            return producer;
-        }
-        if (p == null) {
-            return null;
-        }
-        // seen, but only by its request: the workspace was opened again, or its answer did not name the new object
-        Map<String, ApiGroup> makers = new LinkedHashMap<>();
-        for (ApiGroup c : groups()) {
-            String fam = "POST".equalsIgnoreCase(c.method()) && c.gid() != g.gid() && !c.bare() ? actionEngine.family(c.path()) : null;
-            if (fam != null && actionEngine.creates(c.path(), fam)
-                    && (p.family().isEmpty() ? p.noun().equals(IdSwap.noun(fam)) : fam.equalsIgnoreCase(p.family()))) {
-                makers.putIfAbsent(fam.toLowerCase(java.util.Locale.ROOT), c);
-            }
-        }
-        return makers.size() == 1 ? makers.values().iterator().next() : null;
+        return new PerRolePlan(true, cur.value(), resends.maker(g), actionEngine.live(cur).size(), needed);
     }
 
     /**
@@ -2630,6 +2606,11 @@ public final class Engine {
      * control row (its own fresh object, expected 2xx). Every row records which ID it used.
      */
     public void sendEachRoleOwnObject(ApiGroup g, Collection<RoleResult> targets) {
+        sendEachRoleOwnObject(g, targets, true);
+    }
+
+    /** {@code make} false: only IDs that are there already, nothing is made on the site. */
+    private void sendEachRoleOwnObject(ApiGroup g, Collection<RoleResult> targets, boolean make) {
         if (g == null || nothingToSend(g)) {
             return;
         }
@@ -2659,8 +2640,8 @@ public final class Engine {
             for (RoleResult r : rows) {
                 String id = null;
                 String how;
-                if (plan.producer() != null) {
-                    id = executeProducerForNewId(plan.producer(), g.gid());
+                if (make && plan.producer() != null) {
+                    id = resends.make(plan.producer(), g);
                 }
                 if (id != null) {
                     how = "tạo mới bằng " + Text.apiLabel(plan.producer().gid());
@@ -2715,31 +2696,6 @@ public final class Engine {
         return true;
     }
 
-    private String executeProducerForNewId(ApiGroup producer, int consumerGid) {
-        byte[] prodReq = producer.bare() ? null : Blob.bytesOf(producer.origRequest());
-        if (prodReq == null) return null;
-        byte[] freshProdReq = actionEngine.refreshUniqueFields(prodReq);
-        try {
-            Bridge.Sent sent = bridge.send(producer.service(), freshProdReq);
-            byte[] resp = sent.response();
-            Integer st = HttpBytes.statusCode(resp);
-            if (resp != null && st != null && st >= 200 && st < 300) {
-                String createdId = actionEngine.extractCreatedIdForFamily(resp, actionEngine.family(producer.path()));
-                actionEngine.harvest(producer.method(), producer.path(), freshProdReq, resp, st, producer.gid());
-                if (createdId != null) {
-                    log("Tạo trước: gọi " + Text.apiLabel(producer.gid()) + " " + producer.method() + " " + producer.path()
-                            + ", site trả ID mới " + createdId + " cho " + Text.apiLabel(consumerGid), consumerGid);
-                    return createdId;
-                }
-                log("Tạo trước: gọi " + Text.apiLabel(producer.gid()) + " " + producer.method() + " " + producer.path()
-                        + " được, nhưng response không nói ID của bản ghi mới, nên không đổi ID.", consumerGid);
-            }
-        } catch (RuntimeException e) {
-            log("Tạo trước: gọi " + Text.apiLabel(producer.gid()) + " bị lỗi: " + e, consumerGid);
-        }
-        return null;
-    }
-
     /** V_16.16: said when an API is to be sent whose request stayed on the other computer. */
     public static final String NO_REQUEST = "Chưa có request ở máy này. Mở trang có API này trên trình duyệt để JCrawl bắt.";
 
@@ -2758,9 +2714,7 @@ public final class Engine {
         }
         if (g != null && ActionEngine.isActionMethod(g.method())) {
             ActionEngine.ActionMode mode = effectiveActionMode(g);
-            if (mode == ActionEngine.ActionMode.LOCK_2XX
-                    && config.lock2xxStrategy == ActionEngine.Lock2xxStrategy.INHERIT_200
-                    && g.hasFirstOkSnapshot()) {
+            if (mode == ActionEngine.ActionMode.LOCK_2XX && g.hasFirstOkSnapshot()) {
                 inheritInitial2xx(g, results);
                 return;
             }
@@ -2769,7 +2723,7 @@ public final class Engine {
             long idle = results.stream().filter(r -> !BUSY.contains(r.state())).count();
             if (idle > 1 && (mode == ActionEngine.ActionMode.AUTO_SMART || mode == ActionEngine.ActionMode.LIVE_ID_POOL
                     || mode == ActionEngine.ActionMode.PRODUCER_RECREATE)) {
-                sendEachRoleOwnObject(g, results);
+                sendEachRoleOwnObject(g, results, mode != ActionEngine.ActionMode.LIVE_ID_POOL);
                 return;
             }
         }
@@ -2787,7 +2741,7 @@ public final class Engine {
         }
         List<Work> works = new ArrayList<>();
         for (RoleResult r : results) {
-            works.add(new Work(g, r, null, "", false, true));
+            works.add(new Work(g, r, null, "", false, true, false));
         }
         submitWorks(g, works);
     }
@@ -2851,60 +2805,63 @@ public final class Engine {
         return dropped.size();
     }
 
-    byte[] prepareActionRequestBeforeSend(ApiGroup g, byte[] request, ActionEngine.ActionMode mode) {
+    /** {@code made}: set when a new object was asked for, whether there is one now or not: it is not asked for again after a 4xx. */
+    byte[] prepareActionRequestBeforeSend(ApiGroup g, byte[] request, ActionEngine.ActionMode mode, boolean[] made) {
         if (!ActionEngine.isActionMethod(g.method()) || request == null) {
             return request;
         }
-        if (mode == null || mode == ActionEngine.ActionMode.NONE || mode == ActionEngine.ActionMode.INTERCEPT_WAIT) {
-            return request;
-        }
-        if (mode == ActionEngine.ActionMode.LOCK_2XX && config.lock2xxStrategy == ActionEngine.Lock2xxStrategy.FORCE_RAW_SEND) {
+        if (!Resends.swaps(mode)) {
             return request;
         }
         IdSwap ids = actionEngine.ids(g.path(), request);
         IdSwap.Place now = ids.current();
         if (mode == ActionEngine.ActionMode.PRODUCER_RECREATE) {
-            ApiGroup prod = now == null ? null : resolveProducer(g);
-            if (prod != null) {
-                String newId = executeProducerForNewId(prod, g.gid());
-                if (newId != null) {
-                    g.setActiveIdNote("Tạo trước: " + now.value() + " thành " + newId);
-                    return ids.put(ids.with(now), newId);
-                }
-            }
-            return actionEngine.refreshUniqueFields(request);
+            byte[] with = made(g, ids, made);
+            return with != null ? with : actionEngine.refreshUniqueFields(request);
         }
-        if ((mode == ActionEngine.ActionMode.LIVE_ID_POOL || mode == ActionEngine.ActionMode.AUTO_SMART
-                || (mode == ActionEngine.ActionMode.LOCK_2XX && config.lock2xxStrategy == ActionEngine.Lock2xxStrategy.REAL_SEND_FRESH_ID))
-                && actionEngine.isConsumed(now)) {
+        if (actionEngine.isConsumed(now)) {
             String liveId = actionEngine.next(now);
             if (liveId != null) {
                 g.setActiveIdNote("Tự đổi ID: " + now.value() + " thành " + liveId);
                 return ids.put(ids.with(now), liveId);
             }
+            byte[] with = mode == ActionEngine.ActionMode.AUTO_SMART ? made(g, ids, made) : null;
+            return with != null ? with : request;
         }
         return request;
     }
 
-    private byte[] autoHealActionRequestOn4xx(ApiGroup g, byte[] sentRequest, int statusCode, ActionEngine.ActionMode mode) {
+    /** The request with an object that is made for it now; null = nothing makes one, or it did not. */
+    private byte[] made(ApiGroup g, IdSwap ids, boolean[] made) {
+        IdSwap.Place now = ids.current();
+        ApiGroup prod = now == null || made[0] ? null : resends.maker(g);
+        if (prod == null) {
+            return null;
+        }
+        made[0] = true;
+        String newId = resends.make(prod, g);
+        if (newId == null) {
+            return null;
+        }
+        g.setActiveIdNote("Tạo trước: " + now.value() + " thành " + newId);
+        return ids.put(ids.with(now), newId);
+    }
+
+    /** {@code crawl}: it was the crawl account that got this answer. To a role a 404 may only say that the object is not its own. */
+    private byte[] autoHealActionRequestOn4xx(ApiGroup g, byte[] sentRequest, int statusCode, ActionEngine.ActionMode mode, boolean crawl, boolean made) {
         if (!ActionEngine.isActionMethod(g.method()) || sentRequest == null) {
             return null;
         }
         if (statusCode != 400 && statusCode != 404 && statusCode != 409 && statusCode != 410 && statusCode != 422) {
             return null;
         }
-        if (mode == null || mode == ActionEngine.ActionMode.NONE
-                || mode == ActionEngine.ActionMode.HOLD_AT_PROXY
-                || mode == ActionEngine.ActionMode.INTERCEPT_WAIT) {
-            return null;
-        }
-        if (mode == ActionEngine.ActionMode.LOCK_2XX && config.lock2xxStrategy == ActionEngine.Lock2xxStrategy.FORCE_RAW_SEND) {
+        if (!Resends.swaps(mode)) {
             return null;
         }
         IdSwap ids = actionEngine.ids(g.path(), sentRequest);
         IdSwap.Place dead = ids.current();
         String deadId = dead == null ? null : dead.value();
-        if (dead != null) {
+        if (dead != null && crawl && (statusCode == 404 || statusCode == 410)) {
             actionEngine.markConsumed(dead);
         }
         // Bước 1: Thử thay bằng ID sống trong Giỏ ID (Phương pháp 3)
@@ -2918,11 +2875,10 @@ public final class Engine {
             }
         }
         // Bước 2: Thử gọi Producer POST để sinh ID mới (Phương pháp 4)
-        if (deadId != null && (mode == ActionEngine.ActionMode.AUTO_SMART || mode == ActionEngine.ActionMode.PRODUCER_RECREATE
-                || mode == ActionEngine.ActionMode.LOCK_2XX)) {
-            ApiGroup prod = resolveProducer(g);
+        if (deadId != null && !made && mode != ActionEngine.ActionMode.LIVE_ID_POOL) {
+            ApiGroup prod = resends.maker(g);
             if (prod != null) {
-                String createdId = executeProducerForNewId(prod, g.gid());
+                String createdId = resends.make(prod, g);
                 if (createdId != null) {
                     g.setActiveIdNote("Tạo trước (" + statusCode + "): " + deadId + " thành " + createdId);
                     return ids.put(ids.with(dead), createdId);
@@ -3099,8 +3055,9 @@ public final class Engine {
             if (baseReq == null || g.bare()) {
                 throw new IllegalStateException(g.bare() ? NO_REQUEST : "request could not be built");
             }
+            boolean[] made = {work.made()};
             byte[] request = work.override() != null ? work.override()
-                    : forceRaw ? baseReq : prepareActionRequestBeforeSend(g, baseReq, mode);
+                    : forceRaw ? baseReq : prepareActionRequestBeforeSend(g, baseReq, mode, made);
             boolean quiet = work.quiet() || config.quietSend;
             Bridge.Sent sent = quiet ? bridge.sendQuiet(g.service(), request) : bridge.send(g.service(), request);
             TrackingGuard tg = trackingGuard;
@@ -3114,7 +3071,7 @@ public final class Engine {
             byte[] resp = sent.response();
             Integer firstSt = HttpBytes.statusCode(resp);
             if (!forceRaw && firstSt != null) {
-                byte[] healedReq = autoHealActionRequestOn4xx(g, request, firstSt, mode);
+                byte[] healedReq = autoHealActionRequestOn4xx(g, request, firstSt, mode, r.original(), made[0]);
                 if (healedReq != null) {
                     Bridge.Sent retrySent = quiet ? bridge.sendQuiet(g.service(), healedReq) : bridge.send(g.service(), healedReq);
                     if (retrySent.response() != null && retrySent.response().length > 0) {
@@ -4112,7 +4069,7 @@ public final class Engine {
 
     String stateJson() {
         // writing them down clears their own marks: whoever asked may not be saving, so the next save must still see them
-        stateDirty |= book.dirty() || hits.dirty();
+        stateDirty |= book.dirty() || hits.dirty() || actionEngine.pool().dirty();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("version", 3);
         m.put("save", saver.saveNo());
@@ -4129,6 +4086,7 @@ public final class Engine {
         same.write(m);
         put(m, Removals.STATE, removals.gids().isEmpty() ? null : removals.gids());
         put(m, "compare", decisions.toMap());
+        put(m, IdPool.STATE, actionEngine.pool().toMap());
         put(m, "pushed", pushes.toMap());
         put(m, "pushed_reads", pushes.readsToMap());
         Map<String, Object> sg = new LinkedHashMap<>(seenGid);
@@ -4347,6 +4305,7 @@ public final class Engine {
         for (ApiGroup g : loaded) {
             Audit.recalc(g);
         }
+        actionEngine.open(Json.obj(m, IdPool.STATE));
         same.open(m, loaded, fresh);
         decisions.open(Json.obj(m, "compare"));
         pushes.open(Json.obj(m, "pushed"), Json.obj(m, "pushed_reads"));

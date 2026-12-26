@@ -1,24 +1,18 @@
 package themythofcrawl.ui;
 
-import java.awt.Dimension;
-import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
-import javax.swing.JComponent;
 import javax.swing.JFileChooser;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
-import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
@@ -31,60 +25,33 @@ import themythofcrawl.ui.GroupTable.Cell;
 import themythofcrawl.ui.GroupTable.Column;
 import themythofcrawl.ui.GroupTable.Line;
 import themythofcrawl.ui.kit.BarButton;
-import themythofcrawl.ui.kit.LinkButton;
-import themythofcrawl.ui.kit.SearchField;
-import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
 /**
  * V_16.22 (S14, O3.4): the rules for branches, paths and single APIs, in the order they are asked. The first one that takes a request decides; the
- * general setting comes after them. As high as its rows: the page scrolls, not the table. Every change can be taken back on the page. EDT.
+ * general setting comes after them. Every change can be taken back on the page. EDT.
  */
-final class GateList extends GateLines.Line {
+final class GateList extends ListLine {
     private static final long serialVersionUID = 1L;
     static final String KEY = "gate_rules";
-    static final int SHORT = 10;
     private static final String LATER = "Đọc sau thiết lập chung (từ bản trước)";
     private static final int NO = 0, ON = 1;
     private static final List<Column> COLUMNS = List.of(new Column("Thứ tự", 56, 50, 64), new Column("Bật", 56, 50, 60), new Column("Method", 196, 76, 220),
             new Column("Ở đâu", 380, 140, 0), new Column("Làm gì", 170, 100, 210), new Column("Đã khớp", 76, 60, 90), new Column("", 30, 28, 32));
 
-    final GroupTable table = new GroupTable("Luật riêng", this::picked).free();
-    final JLabel title = Ui.bold("Luật riêng");
-    final WrappedText about = new WrappedText("", t -> t.smallFont, t -> t.muted, 400);
-    final BarButton add = new BarButton("Thêm luật...").glyph(Icons::plus).look(BarButton.Look.TINT, t -> t.accent);
-    final BarButton more = BarButton.icon(Icons::menu, "Mẫu có sẵn, nhập, xuất, lấy lại luật đã xóa");
-    final SearchField search = new SearchField("Tìm luật", 14);
-    final LinkButton rest = new LinkButton("", this::flipAll);
-    private final JScrollPane scroll;
     private final transient MainPanel ui;
     private final transient Engine engine;
     private final transient SettingsPage page;
-    private boolean all;
-    private transient List<Line> shown = List.of();
 
     GateList(MainPanel ui, SettingsPage page) {
+        super(page, "Luật riêng", new BarButton("Thêm luật...").glyph(Icons::plus).look(BarButton.Look.TINT, t -> t.accent),
+                "Mẫu có sẵn, nhập, xuất, lấy lại luật đã xóa", "Tìm luật", COLUMNS);
         this.ui = ui;
         this.engine = ui.engine;
         this.page = page;
-        table.columns(COLUMNS);
         table.movable(this::dropped);
-        scroll = MainPanel.scroll(table.table);
-        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
-        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        for (var l : scroll.getMouseWheelListeners()) {                          // the wheel moves the page
-            scroll.removeMouseWheelListener(l);
-        }
         add.addActionListener(Ui.safe(e -> GateRuleForm.create(ui, this::added)));
         more.opens(() -> menu().menu());
-        search.onChange(q -> fill());
-        Ui.key(search, "ESCAPE", () -> search.setText(""));
-        for (JComponent c : List.of(add, more, rest, search)) {
-            c.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
-        }
-        for (JComponent c : List.of(title, about, add, more, search, scroll, rest)) {
-            add(c);
-        }
         keys();
     }
 
@@ -108,34 +75,16 @@ final class GateList extends GateLines.Line {
     @Override
     public void fill() {
         List<ActionPolicy> rules = rules(engine);
-        String[] q = Text.fold(search.getText()).toLowerCase(java.util.Locale.ROOT).trim().split("\\s+");
         List<Line> lines = new ArrayList<>();
         for (int i = 0; i < rules.size(); i++) {
             Line l = line(i + 1, rules.get(i));
-            String in = Text.fold(words(rules.get(i))).toLowerCase(java.util.Locale.ROOT);
-            if (Arrays.stream(q).allMatch(in::contains)) {
+            if (found(words(rules.get(i)))) {
                 lines.add(l);
             }
         }
-        boolean many = rules.size() > SHORT, seeking = !search.getText().isBlank();
-        search.setVisible(many || seeking);
-        rest.setVisible(many && !seeking);
-        rest.setText(all ? "Chỉ hiện " + SHORT + " luật đầu" : "Hiện cả " + rules.size() + " luật");
-        if (!all && !seeking && lines.size() > SHORT) {
-            lines = List.copyOf(lines.subList(0, SHORT));
-        }
-        about.setText(rules.isEmpty() ? "Chưa có luật nào, mọi request theo thiết lập chung ở trên. Thêm luật khi một nhánh, một đường dẫn hay một API cần làm khác."
-                : lines.isEmpty() ? "Không có luật nào khớp với chữ đang tìm."
-                : "Luật thắng thiết lập chung. Đọc từ trên xuống, luật đầu tiên khớp thì được dùng.");
-        Set<String> rest = new HashSet<>(rules.stream().filter(p -> !p.enabled()).map(ActionPolicy::id).toList());
-        table.grey(rest::contains);
-        scroll.setVisible(!lines.isEmpty());
-        if (!lines.equals(shown)) {
-            shown = lines;
-            table.show(lines);
-        }
-        table.table.repaint();
-        page.arrange();
+        show(lines, rules.size(), "luật", rules.isEmpty() ? "Chưa có luật nào, mọi request theo thiết lập chung ở trên. Thêm luật khi một nhánh, một đường dẫn hay một API cần làm khác."
+                : "Luật thắng thiết lập chung. Đọc từ trên xuống, luật đầu tiên khớp thì được dùng.",
+                new HashSet<>(rules.stream().filter(p -> !p.enabled()).map(ActionPolicy::id).toList()));
     }
 
     private static Line line(int no, ActionPolicy p) {
@@ -159,32 +108,6 @@ final class GateList extends GateLines.Line {
 
     private static String words(ActionPolicy p) {
         return p.name() + " " + p.methodsLabel() + " " + p.targetSummary() + " " + p.proxyEffect().label + " " + String.join(" ", p.targetBranches());
-    }
-
-    private void flipAll() {
-        all = !all;
-        fill();
-    }
-
-    /** Shows this rule and picks it, whatever is hidden. */
-    void pick(String id) {
-        if (!table.ids().contains(id)) {
-            all = true;
-            search.setText("");
-            fill();
-        }
-        if (table.pick(id)) {
-            picked();
-        }
-    }
-
-    /** The page brings the picked row into sight: the table has no scroll of its own. */
-    private void picked() {
-        int r = table == null ? -1 : table.table.getSelectionModel().getLeadSelectionIndex();
-        if (r >= 0 && table.table.isFocusOwner()) {
-            Rectangle at = table.table.getCellRect(r, 0, true);
-            scrollRectToVisible(SwingUtilities.convertRectangle(table.table, at, this));
-        }
     }
 
     // ------------------------------------------------------------------ what can be done
@@ -458,54 +381,5 @@ final class GateList extends GateLines.Line {
             }
             r.put(next);
         });
-    }
-
-    // ------------------------------------------------------------------ where things stand
-    @Override
-    public JComponent first() {
-        return shown.isEmpty() ? add : table.table;
-    }
-
-    private int rowsHigh() {
-        int h = table.table.getTableHeader().getPreferredSize().height + 2;
-        for (int r = 0; r < table.table.getRowCount(); r++) {
-            h += table.table.getRowHeight(r);
-        }
-        return h;
-    }
-
-    @Override
-    public int high(int width, boolean place) {
-        Theme t = Theme.current();
-        int pad = t.scaled(Theme.SPACE_4), gap = t.scaled(Theme.SPACE_2), row = t.scaled(Theme.CONTROL), in = width - 2 * pad, y = t.scaled(Theme.SPACE_3);
-        Dimension a = add.getPreferredSize(), m = more.getPreferredSize(), s = search.getPreferredSize(), n = title.getPreferredSize();
-        int right = pad + in - m.width, left = right - gap - a.width, seek = search.isVisible() ? Math.min(s.width, Math.max(0, left - gap - pad - n.width - gap)) : 0;
-        if (place) {
-            title.setBounds(pad, y, Math.min(n.width, left - pad), row);
-            more.setBounds(right, y, m.width, row);
-            add.setBounds(left, y, a.width, row);
-            search.setBounds(left - gap - seek, y, seek, row);
-        }
-        y += row;
-        int wh = about.heightAt(Math.min(in, t.scaled(760)));
-        if (place) {
-            about.setBounds(pad, y, Math.min(in, t.scaled(760)), wh);
-        }
-        y += wh + gap;
-        if (scroll.isVisible()) {
-            int h = rowsHigh();
-            if (place) {
-                scroll.setBounds(pad, y, in, h);
-            }
-            y += h + t.scaled(Theme.SPACE_1);
-        }
-        if (rest.isVisible()) {
-            Dimension d = rest.getPreferredSize();
-            if (place) {
-                rest.setBounds(pad - 3, y, Math.min(in, d.width), d.height);
-            }
-            y += d.height;
-        }
-        return y + t.scaled(Theme.SPACE_3);
     }
 }

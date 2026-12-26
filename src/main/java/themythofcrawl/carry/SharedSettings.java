@@ -20,10 +20,13 @@ import java.util.regex.Pattern;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.Prefs;
+import themythofcrawl.app.Resends;
+import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.ConfigWords;
 import themythofcrawl.core.Json;
 import themythofcrawl.core.OldRules;
+import themythofcrawl.core.Resend;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.HeaderRule;
 import themythofcrawl.model.Role;
@@ -76,9 +79,9 @@ public final class SharedSettings {
             "target_use_position", "target_allow_prefix", "target_ids_as_params", "target_query_mode");
     private static final Map<String, String> SENDING_KEYS = ConfigWords.names(
             "send_profile", "send_delay_ms", "send_jitter_pct", "host_concurrency", "max_retries", "threads", "quiet_send", "held_forward_via_proxy",
-            "held_push_direct", "held_wait_minutes");
+            "held_push_direct", "held_wait_minutes", "action_mode", "harvest_ids");
     private static final Map<String, String> BLOCK_KEYS = ConfigWords.names(
-            "action_mode", "lock_2xx_strategy", "gate_burp_scope", "gate_hosts", "gate_exclude", "gate_paths",
+            "gate_burp_scope", "gate_hosts", "gate_exclude", "gate_paths",
             "gate_excel_only");
     private static final Map<String, String> NAME_KEYS = ConfigWords.names(
             "copy_format", "copy_stt_fallback", "excel_position_copy_format", "number_roles_in_tab", "include_feature_in_tab");
@@ -443,6 +446,13 @@ public final class SharedSettings {
             for (String k : single(p).keySet()) {
                 if (d.get(k) != null) {
                     cfg.put(k, d.get(k));
+                    config = true;
+                }
+            }
+            if (p == Part.BLOCKING && d.get("action_mode") != null) {            // a version before V_16.22 has it here
+                ActionEngine.ActionMode m = Resend.meant(Resends.mode(Json.str(d, "action_mode", "")), Json.str(d, "lock_2xx_strategy", null));
+                if (m != null) {
+                    cfg.put("action_mode", m.name());
                     config = true;
                 }
             }

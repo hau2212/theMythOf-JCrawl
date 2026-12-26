@@ -33,18 +33,18 @@ import themythofcrawl.model.RoleResult;
 import themythofcrawl.model.Service;
 
 /** V_16.21: sending with another ID, by hand or by itself, against a small shop that remembers what it has. */
-class V1621SendWithIdTest {
-    static final Service SVC = new Service("shop.test", 443, true);
+public class V1621SendWithIdTest {
+    public static final Service SVC = new Service("shop.test", 443, true);
 
     /** Collections of objects under any path; "/shops/3/products/41". Everything that arrives is written down. */
-    static final class Shop implements Bridge {
-        final Map<String, Set<String>> has = new ConcurrentHashMap<>();
-        final List<String> got = Collections.synchronizedList(new ArrayList<>());
-        final List<byte[]> raw = Collections.synchronizedList(new ArrayList<>());
-        final AtomicInteger next = new AtomicInteger(100);
-        volatile String madeAnswer = "{\"id\":%s,\"ownerId\":5}";
+    public static final class Shop implements Bridge {
+        public final Map<String, Set<String>> has = new ConcurrentHashMap<>();
+        public final List<String> got = Collections.synchronizedList(new ArrayList<>());
+        public final List<byte[]> raw = Collections.synchronizedList(new ArrayList<>());
+        public final AtomicInteger next = new AtomicInteger(100);
+        public volatile String madeAnswer = "{\"id\":%s,\"ownerId\":5}";
 
-        void put(String family, String... ids) {
+        public void put(String family, String... ids) {
             has.computeIfAbsent(family, k -> ConcurrentHashMap.newKeySet()).addAll(List.of(ids));
         }
 
@@ -74,7 +74,7 @@ class V1621SendWithIdTest {
         @Override public void err(String line) { }
     }
 
-    static byte[] resp(int st, String body) {
+    public static byte[] resp(int st, String body) {
         return ("HTTP/1.1 " + st + " X\r\nContent-Type: application/json\r\n\r\n" + body).getBytes(StandardCharsets.UTF_8);
     }
 

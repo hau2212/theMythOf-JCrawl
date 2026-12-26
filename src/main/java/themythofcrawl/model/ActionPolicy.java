@@ -337,6 +337,13 @@ public final class ActionPolicy {
         return fromMap(m);
     }
 
+    /** The same, but what it takes is sent again in another way. */
+    public ActionPolicy resentBy(ActionEngine.ActionMode mode) {
+        Map<String, Object> m = toMap();
+        m.put("replay_mode", mode.name());
+        return fromMap(m).hits(this);
+    }
+
     /** Off because the whole gate is: comes on again with it. */
     public ActionPolicy resting(boolean paused) {
         this.paused = paused && !enabled;

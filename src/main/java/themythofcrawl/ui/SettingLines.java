@@ -154,10 +154,22 @@ final class SettingLines {
         of(p, "auto_send_original").seldom();
         of(p, "quiet_send");
         act(p, "logger", "Logger++ có thấy request không", "Xem cách kiểm tra", () -> "Cách tìm request vừa gửi trong Logger++", page::checkLogger).find("logger ping thử gửi");
+        var way = themythofcrawl.core.ConfigWords.of(ResendList.Ways.KEY);
+        add(Setting.head(p, "Gửi lại API thao tác"));
+        add(Setting.own(p, way.key(), way.name(), way.hint() + " " + way.old(), () -> new ResendList.Ways(page)))
+                .kept(() -> page.value(way.key()), null, USUAL.get(way.key())).says(way::hint).choices = way.choices();
+        of(p, "harvest_ids");
+        act(p, "ids", "Kho ID", "Mở Kho ID...", this::ids, () -> IdsForm.open(ui, null)).find("live id pool thêm nhập xuất csv đã dùng đã xóa");
+        add(Setting.own(p, ResendList.KEY, "Cách gửi lại riêng", "từng api nhánh cách gửi lại khác api tạo producer tạo trước", () -> new ResendList(ui, page)).whole());
         add(Setting.head(p, "Tên tab trong Repeater"));
         of(p, "number_roles_in_tab");
         of(p, "include_feature_in_tab");
         of(p, "short_path_len");
+    }
+
+    private String ids() {
+        var n = engine.actionEngine().pool().count();
+        return n.ids() + n.gone() == 0 ? "Chưa có ID nào" : HistoryPane.number(n.ids()) + " ID thuộc " + n.kinds() + " loại" + (n.gone() == 0 ? "" : ", " + HistoryPane.number(n.gone()) + " ID đã dùng");
     }
 
     /** "420 đến 980 ms". */

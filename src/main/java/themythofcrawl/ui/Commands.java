@@ -149,8 +149,9 @@ final class Commands {
                 ComposerForm.open(ui.root(), ui.engine, gs.get(0), null, null);
             }
         }));
-        l.add(new Command("Cổng chặn Proxy...", "Chặn request nào, làm gì với request bị chặn", "gate chan intercept proxy", null,
-                () -> ProxyGateDialog.show(ui)));
+        l.add(new Command("Thiết lập chặn...", "Chặn request nào, làm gì với request bị chặn", "gate cong chan intercept proxy", null,
+                () -> ui.settings.go(Setting.Part.GATE)));
+        l.add(new Command("Kho ID...", "Các ID để thay khi gửi lại một API mà bản ghi cũ không còn", "live id pool id da dung csv", null, () -> IdsForm.open(ui, null)));
         l.add(new Command("Hàng chờ duyệt", "Request đang bị giữ ở Proxy", "held cho duyet chan queue", null,
                 () -> ui.queue.show()));
         exports(ui, l);

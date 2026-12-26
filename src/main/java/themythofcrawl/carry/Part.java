@@ -180,6 +180,7 @@ public record Part(List<String> branches, List<String> own, boolean messages, bo
         if (everywhere()) {
             return s;
         }
+        s.remove(themythofcrawl.core.IdPool.STATE);
         Set<Long> ids = new HashSet<>();
         Set<String> names = new HashSet<>();
         Set<String> books = new HashSet<>();

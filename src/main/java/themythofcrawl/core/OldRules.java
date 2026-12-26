@@ -145,12 +145,46 @@ public final class OldRules {
         return hold || !old.isEmpty();
     }
 
+    /** See {@link Resend#meant}: for the rules that say how a branch or an API is sent again. */
+    public static boolean meant(ActionPolicyLedger ledger, String lock) {
+        List<ActionPolicy> now = new java.util.ArrayList<>();
+        boolean any = false;
+        for (ActionPolicy p : ledger.all()) {
+            ActionEngine.ActionMode m = Resend.meant(p.replayMode(), lock);
+            any |= m != p.replayMode();
+            now.add(m == p.replayMode() ? p : p.resentBy(m));
+        }
+        if (any) {
+            ledger.put(now);
+        }
+        return any;
+    }
+
+    private static Object meant(Object rule, String lock) {
+        if (!(rule instanceof Map<?, ?> m) || !ActionEngine.ActionMode.LOCK_2XX.name().equals(m.get("replay_mode"))) {
+            return rule;
+        }
+        String now = Resend.meant(ActionEngine.ActionMode.LOCK_2XX, lock).name();
+        if (now.equals(m.get("replay_mode"))) {
+            return rule;
+        }
+        Map<Object, Object> out = new LinkedHashMap<>(m);
+        out.put("replay_mode", now);
+        return out;
+    }
+
     /** The settings about blocking as another computer or an older file has them, with the one list. {@code data} itself stays as it is. */
     public static Map<String, Object> upgraded(Map<String, Object> data) {
         String mode = Json.str(data, "action_mode", "");
         boolean ask = "INTERCEPT_WAIT".equalsIgnoreCase(mode), held = "HOLD_AT_PROXY".equalsIgnoreCase(mode);
         boolean hold = held || Json.bool(data, "hold_action_at_proxy", false);
         List<Object> old = Json.list(data, "rules");
+        String lock = Json.str(data, "lock_2xx_strategy", null);
+        if (lock != null && Json.list(data, "policies").stream().anyMatch(p -> meant(p, lock) != p)) {
+            Map<String, Object> now = new LinkedHashMap<>(data);
+            now.put("policies", Json.list(data, "policies").stream().map(p -> meant(p, lock)).toList());
+            data = now;
+        }
         if (!ask && !hold && !data.containsKey("rules") && !data.containsKey("hold_action_at_proxy")) {
             return data;
         }

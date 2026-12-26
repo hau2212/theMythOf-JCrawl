@@ -44,7 +44,7 @@ final class RequestComposer {
                 : rawRequest;
         ActionEngine.ActionMode mode = sendActionMode == null ? ActionEngine.ActionMode.NONE : sendActionMode;
         if (mode != ActionEngine.ActionMode.NONE && sourceApi != null) {
-            built = e.prepareActionRequestBeforeSend(sourceApi, built, mode);
+            built = e.prepareActionRequestBeforeSend(sourceApi, built, mode, new boolean[1]);
         }
         long started = System.currentTimeMillis();
         try {

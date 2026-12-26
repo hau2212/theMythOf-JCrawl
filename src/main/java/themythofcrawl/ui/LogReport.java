@@ -9,6 +9,7 @@ import java.util.Map;
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.ActivityLog;
 import themythofcrawl.core.LogSort;
+import themythofcrawl.core.Resend;
 import themythofcrawl.core.SelfCheck;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.HeaderRule;
@@ -113,7 +114,7 @@ final class LogReport {
                 .append(", đang gửi hoặc chờ gửi: ").append(engine.activeSends()).append('\n');
         sb.append("- Bắt: ").append(cfg.captureEnabled ? "bật" : "tắt").append(", bắt xong ").append(cfg.autoSend ? "gửi luôn" : "chưa gửi")
                 .append(", đã bỏ qua ").append(engine.skippedCount()).append(" request\n");
-        sb.append("- Chế độ thao tác: ").append(cfg.actionMode.label).append(", gửi lại khi có 200: ").append(cfg.lock2xxStrategy.label).append('\n');
+        sb.append("- Cách gửi lại API thao tác: ").append(Resend.of(cfg.actionMode).label).append('\n');
         try {
             sb.append("- Chặn: ").append(engine.proxyGate().sentence()).append('\n');
         } catch (RuntimeException e) {

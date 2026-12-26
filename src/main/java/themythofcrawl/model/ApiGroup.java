@@ -45,7 +45,10 @@ public final class ApiGroup {
     private int nextVersionId = 1;
     // Cấu hình xử lý Action riêng cho từng API (có thể đổi bất kỳ lúc nào sau khi bắt)
     private volatile ActionEngine.ActionMode actionModeOverride;
-    private volatile Integer producerGid;
+    /** V_16.22: "POST host /path" of the API that makes what this one uses up, when it was chosen by hand; "" = JCrawl looks for it. */
+    private volatile String maker = "";
+    /** V_16.22: where the answer of this API names what it just made ("$.data.id"); "" = JCrawl finds it. */
+    private volatile String newIdAt = "";
     private volatile boolean heldAtProxy;
     private volatile String activeIdNote;
     private final RoleResult origResult;
@@ -255,8 +258,11 @@ public final class ApiGroup {
     public ActionEngine.ActionMode actionModeOverride() { return actionModeOverride; }
     public void setActionModeOverride(ActionEngine.ActionMode mode) { this.actionModeOverride = mode; }
 
-    public Integer producerGid() { return producerGid; }
-    public void setProducerGid(Integer gid) { this.producerGid = gid; }
+    public String maker() { return maker; }
+    public void setMaker(String key) { this.maker = key == null ? "" : key.trim(); }
+
+    public String newIdAt() { return newIdAt; }
+    public void setNewIdAt(String expr) { this.newIdAt = expr == null ? "" : expr.trim(); }
 
     public boolean heldAtProxy() { return heldAtProxy; }
     public void setHeldAtProxy(boolean held) { this.heldAtProxy = held; }

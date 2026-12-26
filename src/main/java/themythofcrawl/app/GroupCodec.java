@@ -78,6 +78,9 @@ public final class GroupCodec {
                 len instanceof Number n ? n.intValue() : null, Json.num(m, "time", 0), Json.str(m, "by", null));
     }
 
+    /** V_16.22: how this API is sent again, and what it needs for that. */
+    public static final String RESEND = "resend";
+
     public static String reqName(RoleResult r) {
         return r.original() ? "orig.custom.req" : "r" + r.id() + ".req";
     }
@@ -276,6 +279,19 @@ public final class GroupCodec {
         if (!g.mergeNotes().isEmpty()) {
             m.put("merge_notes", new ArrayList<Object>(g.mergeNotes().stream().map(themythofcrawl.model.MergeNote::toMap).toList()));
         }
+        Map<String, Object> again = new LinkedHashMap<>();
+        if (g.actionModeOverride() != null) {
+            again.put("how", g.actionModeOverride().name());
+        }
+        if (!g.maker().isEmpty()) {
+            again.put("maker", g.maker());
+        }
+        if (!g.newIdAt().isEmpty()) {
+            again.put("new_id_at", g.newIdAt());
+        }
+        if (!again.isEmpty()) {
+            m.put(RESEND, again);
+        }
         m.put("suspected_refresh", g.suspectedRefresh());
         m.put("triggered_by_action", g.triggeredByAction());
         PlaceHint h = g.placeHint();
@@ -393,6 +409,14 @@ public final class GroupCodec {
             r.setSentRequest(st.blob(gid, sentReqName(r)));
         }
         r.setSentNote(Json.str(m, "sent_note", ""));
+        if (!r.original() && r.sentNote().startsWith("Chép bản ") && r.sentNote().contains(" của tài khoản crawl, không gửi")) {
+            // V_16.13 to V_16.21 wrote the crawl account's answer into the row of a role that was never sent
+            r.setStatus(null);
+            r.setLength(null);
+            r.setResponse(null);
+            r.setState(ResultState.NOT_SENT);
+            r.setSentNote("");
+        }
         r.setEditedSince(r.customRequest() != null && Json.bool(m, "edited_since", false));
     }
 
@@ -490,6 +514,10 @@ public final class GroupCodec {
             }
         }
         g.setMergeNotes(notes);
+        Map<String, Object> again = Json.obj(m, RESEND);
+        g.setActionModeOverride(Resends.mode(Json.str(again, "how", "")));
+        g.setMaker(Json.str(again, "maker", ""));
+        g.setNewIdAt(Json.str(again, "new_id_at", ""));
         g.setSuspectedRefresh(Json.bool(m, "suspected_refresh", false));
         g.setTriggeredByAction(Json.str(m, "triggered_by_action", null));
         Map<String, Object> hm = Json.obj(m, "hint");

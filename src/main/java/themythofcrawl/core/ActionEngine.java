@@ -3,7 +3,6 @@ package themythofcrawl.core;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -49,18 +48,6 @@ public final class ActionEngine {
         }
     }
 
-    public enum Lock2xxStrategy {
-        INHERIT_200("Dùng 200 cũ: không gửi, trả lại response 200 đã lưu"),
-        REAL_SEND_FRESH_ID("Gửi với ID mới: đổi ID cùng họ API hoặc tạo trước, gửi thật"),
-        FORCE_RAW_SEND("Gửi y nguyên: chấp nhận 4xx, vẫn khôi phục được 200 cũ");
-
-        public final String label;
-
-        Lock2xxStrategy(String label) {
-            this.label = label;
-        }
-    }
-
     public static final Set<String> ACTION_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
 
     private static final Pattern ACTION_PATH_HINT = Pattern.compile(
@@ -78,14 +65,9 @@ public final class ActionEngine {
     private static final Pattern JSON_UNIQUE_FIELD = Pattern.compile(
             "\"(email|username|user_name|code|slug|phone|nonce|idempotency_key|client_req_id|reference|sku|serial)\"\\s*:\\s*\"((?:[^\"\\\\]++|\\\\.)++)\"");
 
-    // Giỏ ID sống theo tên tài nguyên (ví dụ: "orders" -> ["77", "78", "79"])
-    private final ConcurrentHashMap<String, CopyOnWriteArrayList<String>> resourceLiveIds = new ConcurrentHashMap<>();
-    // Tập hợp các ID đã bị tiêu thụ (đã gửi DELETE/Action thành công)
-    private final Map<String, Set<String>> consumedIds = new ConcurrentHashMap<>();       // ID -> the families it is gone from
-    private static final String ANY_FAMILY = "*";
+    private final IdPool pool = new IdPool(this::template);
     // Bản đồ tài nguyên -> GID của API Producer (POST tạo mới tài nguyên đó)
     private final ConcurrentHashMap<String, Integer> resourceProducers = new ConcurrentHashMap<>();
-    private volatile Lock2xxStrategy defaultLock2xxStrategy = Lock2xxStrategy.REAL_SEND_FRESH_ID;
     private final AtomicInteger uniqueSeq = new AtomicInteger(100);
 
     public static boolean isActionMethod(String method) {
@@ -110,14 +92,6 @@ public final class ActionEngine {
 
     public ActionGateAuditLog gateAuditLog() {
         return gateAuditLog;
-    }
-
-    public Lock2xxStrategy getDefaultLock2xxStrategy() {
-        return defaultLock2xxStrategy;
-    }
-
-    public void setDefaultLock2xxStrategy(Lock2xxStrategy strategy) {
-        if (strategy != null) this.defaultLock2xxStrategy = strategy;
     }
 
     private volatile java.util.function.UnaryOperator<String> names = ActionEngine::normalizePathTemplate;
@@ -214,8 +188,6 @@ public final class ActionEngine {
     public record LiveIdSource(String family, String id, String how, String api, int status, long atMs) {
     }
 
-    private final ConcurrentHashMap<String, LiveIdSource> liveIdSources = new ConcurrentHashMap<>();
-
     /**
      * "Họ API": the collection an endpoint acts on, from its path template. The API that CREATES an ID and
      * the APIs that USE it share it:
@@ -262,17 +234,28 @@ public final class ActionEngine {
         return tpl.equals(familyKey(tpl));
     }
 
+    public IdPool pool() {
+        return pool;
+    }
+
+    /** Another workspace: what was seen in the one before says nothing about it. {@code saved}: what {@link IdPool} wrote; null = nothing. */
+    public void open(Map<String, Object> saved) {
+        resourceProducers.clear();
+        pool.load(saved);
+    }
+
     /** Adds an ID to a family with its source. */
     public void addLiveId(String family, String id, String how, String api, int status) {
-        addLiveId(family, id);
-        String fam = (family == null || family.isBlank()) ? "default" : family.toLowerCase(Locale.ROOT);
-        liveIdSources.put(fam + "|" + id, new LiveIdSource(fam, id, how, api, status, System.currentTimeMillis()));
+        pool.add(family, id, new IdPool.Seen(Text.nz(how), Text.nz(api), status, System.currentTimeMillis()));
     }
 
     /** Source of an ID in a family, or null (added by hand / imported). */
     public LiveIdSource liveIdSource(String family, String id) {
-        String fam = (family == null || family.isBlank()) ? "default" : family.toLowerCase(Locale.ROOT);
-        return liveIdSources.get(fam + "|" + id);
+        return source(pool.at(family, id));
+    }
+
+    private static LiveIdSource source(IdPool.Entry e) {
+        return e == null ? null : new LiveIdSource(e.family(), e.id(), e.how(), e.api(), e.status(), e.atMs());
     }
 
     /**
@@ -300,24 +283,26 @@ public final class ActionEngine {
         }
         boolean collection = isCollection(path);
         if ("POST".equals(m) && creates(path, family)) {
-            resourceProducers.put(family.toLowerCase(Locale.ROOT), gid);
-            String created = extractCreatedIdForFamily(response, family);
+            if (gid > 0) {                                                          // sent by hand, of no API: nothing to call again
+                resourceProducers.put(family.toLowerCase(Locale.ROOT), gid);
+            }
+            String created = newId(response, family, gid);
             if (created != null) {
-                addLiveId(family, created, "tạo mới", api, status);
+                addLiveId(family, created, IdPool.MADE, api, status);
             }
             return;
         }
         if ("GET".equals(m) && collection) {
             for (String id : OwnIds.listed(bodyBytes(response), family)) {
                 if (!isConsumed(family, id)) {
-                    addLiveId(family, id, "danh sách", api, status);
+                    addLiveId(family, id, IdPool.LISTED, api, status);
                 }
             }
             return;
         }
         IdSwap.Place p = IdSwap.ofPath(path, this::template).current();
         if (p != null && p.in() == IdSwap.In.PATH && !isConsumed(p.family(), p.value())) {
-            addLiveId(p.family(), p.value(), "GET".equals(m) ? "đọc được" : "sửa được", api, status);
+            addLiveId(p.family(), p.value(), "GET".equals(m) ? IdPool.READ : IdPool.CHANGED, api, status);
         }
     }
 
@@ -357,77 +342,67 @@ public final class ActionEngine {
         return OwnIds.made(bodyBytes(response), family);
     }
 
+    /** The ID of an object of {@code family} in the answer of an API of another kind; null = none is named. */
+    public static String namedId(byte[] response, String family) {
+        return response == null || response.length == 0 ? null : OwnIds.named(bodyBytes(response), family);
+    }
+
+    /** Where the answer of an API that makes something names it, when that was told by hand: its number -> "$.data.id"; "" = not told. */
+    private volatile java.util.function.IntFunction<String> told = gid -> "";
+
+    public void setTold(java.util.function.IntFunction<String> told) {
+        this.told = told;
+    }
+
+    /** The ID of what API {@code gid} just made, from where it was told to be, else found; null = the answer does not name it. */
+    public String newId(byte[] response, String family, int gid) {
+        String at = told.apply(gid);
+        return Text.blank(at) ? extractCreatedIdForFamily(response, family) : ValueAt.id(response, at);
+    }
+
     public void addLiveId(String resource, String id) {
-        if (id == null || id.isBlank()) return;
-        String res = (resource == null || resource.isBlank()) ? "default" : resource.toLowerCase(Locale.ROOT);
-        restoreConsumed(res, id);
-        CopyOnWriteArrayList<String> list = resourceLiveIds.computeIfAbsent(res, k -> new CopyOnWriteArrayList<>());
-        if (!list.contains(id)) {
-            list.add(id);
-        }
+        pool.add(resource, id, null);
     }
 
     /** Told by hand, or read from a file: of whatever kind it is. */
     public void markConsumed(String id) {
-        markConsumed(ANY_FAMILY, id);
+        pool.gone(IdPool.ANY, id);
     }
 
     /** Order 5 is gone: that says nothing about user 5. */
     public void markConsumed(String family, String id) {
-        if (id != null && !id.isBlank()) {
-            consumedIds.compute(id, (k, of) -> {
-                Set<String> all = of == null ? ConcurrentHashMap.newKeySet() : of;
-                all.add(pool(family));
-                return all;
-            });
-        }
+        pool.gone(family, id);
     }
 
     public void markConsumed(IdSwap.Place p) {
-        markConsumed(poolOf(p), p.value());
+        pool.gone(poolOf(p), p.value());
     }
 
     /** Of any kind. */
     public boolean isConsumed(String id) {
-        return id != null && consumedIds.containsKey(id);
+        return pool.isGone(id);
     }
 
     public boolean isConsumed(String family, String id) {
-        Set<String> of = id == null ? null : consumedIds.get(id);
-        if (of == null) {
-            return false;
-        }
-        String mine = pool(family);
-        return of.contains(ANY_FAMILY) || of.contains(mine) || of.stream().anyMatch(f -> samePool(f, mine));
+        return pool.isGone(family, id);
     }
 
     public boolean isConsumed(IdSwap.Place p) {
-        return p != null && isConsumed(poolOf(p), p.value());
+        return p != null && pool.isGone(poolOf(p), p.value());
     }
 
     public Set<String> getConsumedIds() {
-        return new LinkedHashSet<>(consumedIds.keySet());
-    }
-
-    private static String pool(String family) {
-        return family == null || family.isBlank() ? "default" : family.toLowerCase(Locale.ROOT);
+        return pool.goneIds();
     }
 
     /** A family ("/api/orders"), or only the name of the object when that is all the request says ("cart" of {"cartId":7}). */
     private static String poolOf(IdSwap.Place p) {
-        return p.family().isEmpty() ? p.noun() : pool(p.family());
+        return p.family().isEmpty() ? p.noun() : IdPool.kind(p.family());
     }
 
-    /** Two names of one pool: the same collection captured with other IDs in front, or "orders" typed by hand for "/api/v1/orders". */
-    private boolean samePool(String a, String b) {
-        if (a.equals(b)) {
-            return true;
-        }
-        boolean path = a.startsWith("/"), other = b.startsWith("/");
-        if (path && other) {
-            return couldBe(a, b) && template(a).equalsIgnoreCase(b) || couldBe(b, a) && template(b).equalsIgnoreCase(a);
-        }
-        return !IdSwap.noun(a).isEmpty() && IdSwap.noun(a).equals(IdSwap.noun(b));
+    /** The kind of the ID an API acts on, as {@link IdPool} calls it. */
+    public static String kindOf(IdSwap.Place p) {
+        return p == null ? "" : poolOf(p);
     }
 
     // ------------------------------------------------------------------ V_16.21: the ID an API acts on
@@ -438,41 +413,12 @@ public final class ActionEngine {
 
     /** Every ID of the same kind that should still work, the one of {@code p} left out: created ones first, the newest first. */
     public List<String> live(IdSwap.Place p) {
-        return p == null ? List.of() : live(poolOf(p), p.value());
-    }
-
-    private List<String> live(String family, String exclude) {
-        List<String> result = new ArrayList<>();
-        String mine = pool(family);
-        List<String> pools = new ArrayList<>(resourceLiveIds.keySet().stream().filter(k -> samePool(k, mine)).toList());
-        pools.sort(java.util.Comparator.comparing((String k) -> !k.equals(mine)).thenComparing(k -> !k.startsWith("/")));
-        if (!mine.startsWith("/") && pools.stream().filter(k -> k.startsWith("/")).count() > 1) {
-            pools.removeIf(k -> k.startsWith("/"));                          // "cart" could be either of two collections
-        }
-        for (String pool : pools) {
-            CopyOnWriteArrayList<String> ids = resourceLiveIds.get(pool);
-            if (ids == null) {
-                continue;
-            }
-            List<String> rev = new ArrayList<>(ids);
-            java.util.Collections.reverse(rev);
-            for (boolean made : new boolean[] {true, false}) {
-                for (String id : pool.startsWith("/") ? rev : ids) {
-                    LiveIdSource src = liveIdSources.get(pool + "|" + id);
-                    if (made == (src != null && "tạo mới".equals(src.how())) && !id.equals(exclude) && !result.contains(id) && !isConsumed(mine, id)) {
-                        result.add(id);
-                    }
-                }
-            }
-        }
-        return result;
+        return p == null ? List.of() : pool.live(poolOf(p), p.value());
     }
 
     /** Where that ID of the pool of {@code p} was seen; null = it was typed or read from a file. */
     public LiveIdSource source(IdSwap.Place p, String id) {
-        String mine = poolOf(p);
-        LiveIdSource exact = liveIdSources.get(mine + "|" + id);
-        return exact != null ? exact : liveIdSources.values().stream().filter(s -> s.id().equals(id) && samePool(s.family(), mine)).findFirst().orElse(null);
+        return source(pool.source(poolOf(p), id));
     }
 
     /** The one {@link #live} names first; null = the pool has none. */
@@ -487,12 +433,12 @@ public final class ActionEngine {
     }
 
     private Integer producer(String family) {
-        String mine = pool(family);
+        String mine = IdPool.kind(family);
         Integer exact = resourceProducers.get(mine);
         if (exact != null) {
             return exact;
         }
-        List<Integer> l = resourceProducers.entrySet().stream().filter(e -> samePool(e.getKey(), mine)).map(Map.Entry::getValue).distinct().toList();
+        List<Integer> l = resourceProducers.entrySet().stream().filter(e -> pool.same(e.getKey(), mine)).map(Map.Entry::getValue).distinct().toList();
         return l.isEmpty() || !mine.startsWith("/") && l.size() > 1 ? null : l.get(0);
     }
 
@@ -500,7 +446,7 @@ public final class ActionEngine {
      * Lấy danh sách các ID sống khả dụng cho một API (ưu tiên cùng tài nguyên, loại trừ ID đang dùng và ID đã xóa).
      */
     public List<String> getAvailableLiveIds(String path, String excludeId) {
-        return live(actedOn(path), excludeId);
+        return pool.live(actedOn(path), excludeId);
     }
 
     /** The collection of the object a path acts on: "/orders/15/items" acts on order 15. */
@@ -510,11 +456,7 @@ public final class ActionEngine {
     }
 
     public Map<String, List<String>> getAllResourceLiveIds() {
-        Map<String, List<String>> map = new LinkedHashMap<>();
-        for (Map.Entry<String, CopyOnWriteArrayList<String>> e : resourceLiveIds.entrySet()) {
-            map.put(e.getKey(), new ArrayList<>(e.getValue()));
-        }
-        return map;
+        return pool.all();
     }
 
     public Integer findProducerGid(String path) {
@@ -683,29 +625,15 @@ public final class ActionEngine {
     }
 
     public void restoreConsumed(String id) {
-        if (id != null) {
-            consumedIds.remove(id);
-        }
-    }
-
-    private void restoreConsumed(String family, String id) {
-        consumedIds.computeIfPresent(id, (k, of) -> {
-            of.removeIf(f -> f.equals(ANY_FAMILY) || samePool(f, family));
-            return of.isEmpty() ? null : of;
-        });
+        pool.back(id);
     }
 
     public void clearConsumed() {
-        consumedIds.clear();
+        pool.nothingGone();
     }
 
     public boolean removeLiveId(String resource, String id) {
-        if (id == null || id.isBlank()) {
-            return false;
-        }
-        String res = (resource == null || resource.isBlank()) ? "default" : resource.toLowerCase(Locale.ROOT);
-        CopyOnWriteArrayList<String> list = resourceLiveIds.get(res);
-        return list != null && list.remove(id);
+        return pool.remove(resource, id);
     }
 
     public int addBulkLiveIds(String resource, String rawText) {
@@ -724,41 +652,24 @@ public final class ActionEngine {
     }
 
     public String exportPoolCsv() {
-        StringBuilder sb = new StringBuilder("resource,id,status\n");
-        for (Map.Entry<String, CopyOnWriteArrayList<String>> e : resourceLiveIds.entrySet()) {
-            for (String id : e.getValue()) {
-                sb.append(e.getKey()).append(',').append(id).append(',')
-                        .append(isConsumed(e.getKey(), id) ? "consumed" : "alive").append('\n');
-            }
-        }
-        return sb.toString();
+        return pool.csv(e -> true);
     }
 
     public int importPoolCsv(String csv) {
-        if (csv == null || csv.isBlank()) {
-            return 0;
-        }
-        int count = 0;
-        for (String line : csv.split("\\r?\\n")) {
-            String trimmed = line.trim();
-            if (trimmed.isEmpty() || trimmed.toLowerCase(Locale.ROOT).startsWith("resource,")) {
-                continue;
+        List<IdPool.Entry> l = IdPool.read(csv);
+        importPool(l);
+        return l.size();
+    }
+
+    public void importPool(List<IdPool.Entry> l) {
+        for (IdPool.Entry e : l) {
+            if (!IdPool.ANY.equals(e.family())) {
+                addLiveId(e.family(), e.id());
             }
-            String[] cols = trimmed.split(",", 3);
-            if (cols.length >= 2) {
-                String res = cols[0].trim();
-                String id = cols[1].trim();
-                String st = cols.length >= 3 ? cols[2].trim().toLowerCase(Locale.ROOT) : "alive";
-                if (!res.isEmpty() && !id.isEmpty()) {
-                    addLiveId(res, id);
-                    if ("consumed".equals(st)) {
-                        markConsumed(res, id);
-                    }
-                    count++;
-                }
+            if (e.gone()) {
+                markConsumed(e.family(), e.id());
             }
         }
-        return count;
     }
 
     public Map<String, Integer> getAllProducers() {

@@ -49,7 +49,7 @@ public final class Prints {
             "first_ok", "exchange", "captured_req", "captured_host", "captured_port", "captured_secure", themythofcrawl.app.GroupCodec.BARE);
     static final List<String> MSG_FILES = List.of("orig.req", "orig.resp", "orig.captured.req", "orig.pair.req", "ok.req", "ok.resp");
     /** What a role's row says about its last send; when and how long it took is not a difference. */
-    static final List<String> MISC_KEYS = List.of("suspected_refresh", "triggered_by_action", "copy_stt", "copied");
+    static final List<String> MISC_KEYS = List.of("suspected_refresh", "triggered_by_action", "copy_stt", "copied", themythofcrawl.app.GroupCodec.RESEND);
     static final List<String> ROW_KEYS = List.of("status", "length", "error", "custom_req", "sent_req", "resp");
 
     private Prints() {

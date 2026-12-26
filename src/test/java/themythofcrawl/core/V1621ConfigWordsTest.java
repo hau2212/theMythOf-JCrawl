@@ -64,7 +64,7 @@ class V1621ConfigWordsTest {
     @Test
     void everyEnumValueIsAChoice() {
         for (Object[] x : new Object[][] {{"send_profile", Config.SendProfile.values()}, {"target_query_mode", new Config().targetQueryMode.getDeclaringClass().getEnumConstants()}, {"copy_stt_fallback", Config.CopyFallback.values()},
-                {"action_mode", new Config().actionMode.getDeclaringClass().getEnumConstants()}, {"lock_2xx_strategy", new Config().lock2xxStrategy.getDeclaringClass().getEnumConstants()},
+                {"action_mode", new Config().actionMode.getDeclaringClass().getEnumConstants()},
                 {"refresh_policy", new Config().refreshPolicy.getDeclaringClass().getEnumConstants()}}) {
             List<String> offered = ConfigWords.of((String) x[0]).choices().stream().map(c -> c.value().toUpperCase(java.util.Locale.ROOT)).toList();
             for (Object v : (Object[]) x[1]) {

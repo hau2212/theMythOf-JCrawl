@@ -94,6 +94,40 @@ final class OwnIds {
         return null;
     }
 
+    /** The object of this kind in an answer about something else: {"id":5,"orderId":91} or {"id":5,"order":{"id":91}} for /orders; null = none is named. */
+    static String named(byte[] body, String family) {
+        String noun = IdSwap.noun(family);
+        Object root = noun.isEmpty() ? null : parse(body);
+        List<Object> at = root == null ? List.of() : List.of(root);
+        for (int depth = 0; depth < DEEP && !at.isEmpty(); depth++) {
+            List<Object> next = new ArrayList<>();
+            for (Object x : at) {
+                if (x instanceof List<?> l && !l.isEmpty()) {
+                    next.add(l.get(0));
+                } else if (x instanceof Map<?, ?> m) {
+                    for (Map.Entry<?, ?> e : m.entrySet()) {
+                        String key = String.valueOf(e.getKey()), stem = IdSwap.stem(key), v = scalar(e.getValue());
+                        if (v != null && stem != null && !stem.isEmpty() && IdSwap.one(stem).equals(noun) && !key.toLowerCase(Locale.ROOT).endsWith("code")) {
+                            return v;
+                        }
+                    }
+                    for (Map.Entry<?, ?> e : m.entrySet()) {
+                        Object v = e.getValue() instanceof List<?> l && !l.isEmpty() ? l.get(0) : e.getValue();
+                        String id = own(e.getKey(), family) && v instanceof Map<?, ?> o ? id(o, family, true) : null;
+                        if (id != null) {
+                            return id;
+                        }
+                        if (wraps(e.getKey())) {
+                            next.add(v);
+                        }
+                    }
+                }
+            }
+            at = next;
+        }
+        return null;
+    }
+
     private static void add(Set<String> out, Object x, String family) {
         if (x instanceof Map<?, ?> m) {
             Object inner = m.get("node");                                    // GraphQL: {"node":{"id":...}}

@@ -1,11 +1,13 @@
 package themythofcrawl.core;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
+import java.util.stream.Stream;
 
 /**
  * V_16.21: what every setting of {@link Config} is called and what its values are called, by the key it is stored with. Read by the page Cài đặt, the
@@ -79,16 +81,9 @@ public final class ConfigWords {
         flip("held_forward_via_proxy", "Trả request về Proxy (cách cũ)", "Tắt thì JCrawl tự gửi qua Burp, Logger++ thấy được", "chặn chờ duyệt gửi tới site");
         flip("held_push_direct", "Gửi xong thì đẩy lên server", "Đẩy đúng bản vừa gửi, không gửi lại lần nữa", "chặn chờ duyệt elastic logger++");
         number("held_wait_minutes", "Chờ duyệt tối đa", 1, 120, "phút", "Hết giờ thì không gửi, request nằm lại trên cây", "chặn giữ timeout");
-        pick("action_mode", "Khi gặp API thao tác", "POST, PUT, PATCH, DELETE", "chế độ thao tác chặn",
-                "NONE", "Tắt", "Request đi thẳng tới site",
-                "AUTO_SMART", "Tự động", "Giữ bản 200 nếu có; gặp 4xx thì đổi ID hoặc tạo mới trước rồi gửi",
-                "LOCK_2XX", "Bằng chứng 200", "Lưu response 2xx đầu tiên, sau này gửi ra 4xx vẫn còn",
-                "LIVE_ID_POOL", "Đổi ID", "Thay ID đã xóa bằng ID còn dùng được của API cùng họ",
-                "PRODUCER_RECREATE", "Tạo trước", "Gọi API tạo để có ID mới rồi mới gửi");
-        pick("lock_2xx_strategy", "Gửi lại API đã có bản 200", "", "gửi lại khi có 200",
-                "INHERIT_200", "Dùng bản 200 cũ", "Không gửi, trả lại response đã lưu",
-                "REAL_SEND_FRESH_ID", "Gửi với ID mới", "Đổi ID cùng họ hoặc tạo trước, gửi thật",
-                "FORCE_RAW_SEND", "Gửi y nguyên", "Có thể ra 4xx, bản 200 cũ vẫn còn");
+        pick("action_mode", "Cách gửi lại", "Dùng cho POST, PUT, PATCH, DELETE khi bản ghi có thể đã bị xóa hoặc đã đổi", "chế độ thao tác đổi id tạo trước bằng chứng 200 gửi lại api có bản 200",
+                Arrays.stream(Resend.values()).flatMap(r -> Stream.of(r.mode.name(), r.label, r.says)).toArray(String[]::new));
+        flip("harvest_ids", "Tự lấy ID vào Kho ID", "Lấy ID từ response 2xx của API tạo và API danh sách, để có ID thay khi gửi lại", "kho id thu thap live id");
         flip("hold_action_at_proxy", "Giữ lại mọi API thao tác", "Khi crawl, site không bị đổi gì", "hold proxy POST PUT PATCH DELETE");
         flip("gate_burp_scope", "Chỉ chặn trong Target scope của Burp", "Scope đặt ở Target > Scope settings của Burp", "scope chan cong");
         text("gate_hosts", "Chỉ chặn các host này", "Cách nhau bằng dấu phẩy, dùng được *.shop.vn. Bỏ trống là mọi host", "danh sach host chan");

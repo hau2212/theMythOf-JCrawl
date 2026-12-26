@@ -56,7 +56,7 @@ class V1621SettingsPageTest {
 
     /** Not on the page, and where they are instead. */
     private static final Map<String, String> ELSEWHERE = Map.of("capture_enabled", "thanh trên: Bắt", "auto_send", "thanh trên: Gửi vai trò",
-            "hold_action_at_proxy", "Cài đặt > Chặn > Luật riêng", "action_mode", "Chặn và gửi lại", "lock_2xx_strategy", "Chặn và gửi lại", "copy_stt_chosen", "không phải tùy chọn");
+            "hold_action_at_proxy", "Cài đặt > Chặn > Luật riêng", "copy_stt_chosen", "không phải tùy chọn");
     private static final Set<String> PACE = Set.of("send_delay_ms", "send_jitter_pct", "host_concurrency");
 
     @AfterEach
@@ -155,7 +155,7 @@ class V1621SettingsPageTest {
                         new GateLines.Where(ProxyGate.Scope.HOST_PATH, "shop.example.test", "/api/orders", ""), new GateLines.Where(ProxyGate.Scope.ALL_HOSTS, "", "", ""));
                 case GateLines.METHODS -> List.of("GET", "GET, POST, DELETE", "POST, PUT, PATCH, DELETE");
                 case GateLines.EFFECT -> List.of((Object[]) ProxyGate.Effect.values());
-                default -> List.of();
+                default -> s.choices.stream().map(c -> (Object) c.value()).toList();
             };
             default -> List.of();
         };

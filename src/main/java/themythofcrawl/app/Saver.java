@@ -66,7 +66,7 @@ final class Saver {
                 deleted = new ArrayList<>(e.deletedGids);
                 deleting = new HashSet<>(e.deletedGids);
                 e.deletedGids.clear();
-                if (e.stateDirty || e.book.dirty() || e.hits.dirty()) {
+                if (e.stateDirty || e.book.dirty() || e.hits.dirty() || e.actionEngine.pool().dirty()) {
                     saveNo++;
                     state = e.stateJson();
                     e.stateDirty = false;

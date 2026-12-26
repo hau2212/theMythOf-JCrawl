@@ -88,6 +88,8 @@ final class Setting {
     String unit = "";
     List<ConfigWords.Choice> choices = List.of();
     Supplier<Object> get = () -> null;
+    /** It has a value of its own; an {@link Kind#OWN} line may only show something. */
+    private boolean kept;
     Consumer<Object> set = v -> { };
     /** The value it has on a new machine; null when there is nothing to go back to. */
     Object usual;
@@ -215,6 +217,7 @@ final class Setting {
 
     Setting kept(Supplier<Object> get, Consumer<Object> set, Object usual) {
         this.get = get;
+        this.kept = true;
         this.set = set;
         this.usual = usual;
         return this;
@@ -223,12 +226,13 @@ final class Setting {
     /** Kept by {@code how}, which returns what takes it back, or null when nothing is other than before. There is no usual value. */
     Setting kept(Supplier<Object> get, Function<Object, Runnable> how) {
         this.get = get;
+        this.kept = true;
         this.how = how;
         return this;
     }
 
     boolean holds() {
-        return kind != Kind.DO && kind != Kind.INFO && kind != Kind.HEAD && (kind != Kind.OWN || set != null || how != null);
+        return kind != Kind.DO && kind != Kind.INFO && kind != Kind.HEAD && (kind != Kind.OWN || kept);
     }
 
     boolean changed() {

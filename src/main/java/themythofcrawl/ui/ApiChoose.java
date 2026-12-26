@@ -6,6 +6,7 @@ import java.awt.Dimension;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -31,13 +32,18 @@ final class ApiChoose {
     final JButton ok;
 
     static void open(MainPanel ui, String title, String about, String button, ApiGroup start, Consumer<ApiGroup> done) {
-        new ApiChoose(ui, title, about, button, start, done).frame.show();
+        open(ui, title, about, button, start, g -> true, done);
     }
 
-    ApiChoose(MainPanel ui, String title, String about, String button, ApiGroup start, Consumer<ApiGroup> done) {
+    /** Only the APIs {@code fits} takes. */
+    static void open(MainPanel ui, String title, String about, String button, ApiGroup start, Predicate<ApiGroup> fits, Consumer<ApiGroup> done) {
+        new ApiChoose(ui, title, about, button, start, fits, done).frame.show();
+    }
+
+    ApiChoose(MainPanel ui, String title, String about, String button, ApiGroup start, Predicate<ApiGroup> fits, Consumer<ApiGroup> done) {
         this.ui = ui;
         this.done = done;
-        all = ui.engine.groups().stream().filter(g -> !g.hidden())
+        all = ui.engine.groups().stream().filter(g -> !g.hidden() && fits.test(g))
                 .sorted(Comparator.comparing((ApiGroup g) -> Text.fold(g.branch())).thenComparing(ApiGroup::path).thenComparing(ApiGroup::method)).toList();
         frame = new DialogFrame(ui, title, about, 720);
         ok = Ui.solidPrimary(button, t -> Icons.check(t.accent.onSolid()), this::take);
@@ -78,7 +84,7 @@ final class ApiChoose {
             list.ensureIndexIsVisible(Math.max(0, i));
         }
         ok.setEnabled(!model.isEmpty());
-        frame.say(model.isEmpty() ? all.isEmpty() ? "Workspace này chưa có API nào." : "Không có API nào khớp \"" + search.getText().strip() + "\"." : "", null);
+        frame.say(model.isEmpty() ? all.isEmpty() ? "Chưa có API nào để chọn." : "Không có API nào khớp \"" + search.getText().strip() + "\"." : "", null);
     }
 
     private void take() {

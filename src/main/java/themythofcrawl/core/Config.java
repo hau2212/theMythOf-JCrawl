@@ -135,7 +135,10 @@ public final class Config {
     public boolean excelPositionCopyFormat = true;
     // Action API (POST/PUT/PATCH/DELETE) crawl protection (V_3.4_beta: default NONE = passthrough until user configures)
     public ActionEngine.ActionMode actionMode = ActionEngine.ActionMode.NONE;
-    public ActionEngine.Lock2xxStrategy lock2xxStrategy = ActionEngine.Lock2xxStrategy.REAL_SEND_FRESH_ID;
+    /** V_16.22: IDs that answers of the site name go into the pool ("Kho ID"). */
+    public boolean harvestIds = true;
+    /** What the settings of a version before V_16.22 say about sending an API with a 2xx again; null = nothing. Only to read them. */
+    public transient String oldLock;
     /** Only read, from a version before V_16.22: it is a rule now ({@link OldRules#HOLD_ID}). */
     public boolean holdActionAtProxy = false;
     // Tag REFRESH (GET-after-Action)
@@ -173,7 +176,6 @@ public final class Config {
         staticExt = Text.nz(staticExt);
         apiRegex = Text.nz(apiRegex);
         if (actionMode == null) actionMode = ActionEngine.ActionMode.NONE;
-        if (lock2xxStrategy == null) lock2xxStrategy = ActionEngine.Lock2xxStrategy.REAL_SEND_FRESH_ID;
         if (refreshPolicy == null) refreshPolicy = RefreshPolicy.AUTO_SKIP_DUP;
         return this;
     }
@@ -238,7 +240,7 @@ public final class Config {
         m.put("copy_counter", copyCounter);
         m.put("excel_position_copy_format", excelPositionCopyFormat);
         m.put("action_mode", actionMode.name());
-        m.put("lock_2xx_strategy", lock2xxStrategy.name());
+        m.put("harvest_ids", harvestIds);
         if (holdActionAtProxy) {
             m.put("hold_action_at_proxy", true);
         }
@@ -311,8 +313,9 @@ public final class Config {
         }
         c.copyCounter = i(m, "copy_counter", c.copyCounter);
         c.excelPositionCopyFormat = b(m, "excel_position_copy_format", c.excelPositionCopyFormat);
-        c.actionMode = e(ActionEngine.ActionMode.class, m.get("action_mode"), c.actionMode);
-        c.lock2xxStrategy = e(ActionEngine.Lock2xxStrategy.class, m.get("lock_2xx_strategy"), c.lock2xxStrategy);
+        c.oldLock = m.get("lock_2xx_strategy") == null ? null : String.valueOf(m.get("lock_2xx_strategy"));
+        c.actionMode = Resend.meant(e(ActionEngine.ActionMode.class, m.get("action_mode"), c.actionMode), c.oldLock);
+        c.harvestIds = b(m, "harvest_ids", c.harvestIds);
         c.holdActionAtProxy = b(m, "hold_action_at_proxy", c.holdActionAtProxy);
         c.refreshPolicy = e(RefreshPolicy.class, m.get("refresh_policy"), c.refreshPolicy);
         c.autoDetectRefresh = b(m, "auto_detect_refresh", c.autoDetectRefresh);

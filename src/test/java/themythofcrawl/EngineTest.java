@@ -374,11 +374,12 @@ class EngineTest {
         assertTrue(delGroup.hasFirstOkSnapshot());
         assertTrue(e.actionEngine().isConsumed("78"));
 
-        // Method 2 - Option 2A: Inherit 200 OK snapshot without re-sending dead ID
+        // Method 2 - Option 2A: the kept 200 without re-sending the dead ID. A role that was never sent has no answer (V_16.22: it got a copy)
         RoleResult adminRole = delGroup.results().get(0);
-        e.inheritInitial2xx(delGroup, List.of(adminRole));
-        assertEquals(200, adminRole.status());
-        assertEquals(ResultState.DONE, adminRole.state());
+        assertTrue(e.inheritInitial2xx(delGroup, List.of(adminRole, delGroup.origResult())));
+        assertNull(adminRole.status());
+        assertEquals(ResultState.NOT_SENT, adminRole.state());
+        assertEquals(200, delGroup.origResult().status());
 
         // Method 2 - Option 2C: Force raw send (simulate 400 error on dead ID) + Restore initial 200 OK
         bridge.status = 400;

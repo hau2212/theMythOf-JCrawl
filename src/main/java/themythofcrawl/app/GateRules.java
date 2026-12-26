@@ -67,8 +67,8 @@ public final class GateRules {
     // ------------------------------------------------------------------ what a version before saved
     /** At the start. The new list is written before the old one is emptied: stopped in between, the next start does the rest. */
     void load(Config c, String policies, String old, boolean keep) {
-        boolean more = OldRules.load(rules(), policies, old, holds(c));
-        if ((more | cleaned(c)) && keep) {
+        boolean more = OldRules.load(rules(), policies, old, holds(c)) | OldRules.meant(rules(), c.oldLock);
+        if ((more | cleaned(c) | c.oldLock != null) && keep) {
             e.savedOnce();
         }
     }
@@ -244,7 +244,15 @@ public final class GateRules {
         }
         String mine = ApiIndex.common(k.template());
         ApiIndex.Named then = e.sameApi().known(host, p.pathPattern());
-        return ApiIndex.common(p.pathPattern()).equalsIgnoreCase(mine) || then != null && ApiIndex.common(then.template()).equalsIgnoreCase(mine);
+        if (ApiIndex.common(p.pathPattern()).equalsIgnoreCase(mine) || then != null && ApiIndex.common(then.template()).equalsIgnoreCase(mine)) {
+            return true;
+        }
+        if (!e.sameApi().common(host, path).equalsIgnoreCase(ActionEngine.normalizePathTemplate(p.pathPattern()))) {
+            return false;
+        }
+        ActionPolicy on = p.copy();                       // "/orders/{id}" of a version before, and only /orders/78 is captured: not sure yet that 78 is a value
+        on.setEnabled(true);
+        return on.matches(null, host, method, path, null, rules().known(host, path));
     }
 
     /** From now on this API goes this way, whatever the others say; null = by the others again. */
@@ -333,23 +341,9 @@ public final class GateRules {
         }
     }
 
-    /** The rules of versions before that say how just this API is sent again: what it says itself counts now. */
-    void forgetResend(ApiGroup g) {
-        boolean any = false;
-        for (ActionPolicy p : rules().all()) {
-            if (!p.stage().appliesToReplay() || !own(g, p)) {
-                continue;
-            }
-            any = true;
-            if (p.stage().appliesToProxy() && p.proxyEffect() != ProxyEffect.PASS_NONE) {
-                rules().upsert(p.atProxyOnly());
-            } else {
-                rules().delete(p.id(), "Đổi cách gửi lại của " + Text.apiLabel(g.gid()));
-            }
-        }
-        if (any) {
-            e.saveActionPolicies();
-        }
+    /** A rule that says how just this API is sent again. */
+    boolean resendOf(ApiGroup g, ActionPolicy p) {
+        return p.stage().appliesToReplay() && own(g, p);
     }
 
     /** What happens to the requests that change data in this branch and the ones in it, by a rule for just that branch; null = none. */
@@ -467,6 +461,11 @@ public final class GateRules {
         /** Nothing is other than before. */
         public boolean none() {
             return alike(was, is);
+        }
+
+        /** This change and the one made right after it, as one. */
+        Change and(Change next) {
+            return new Change(List.copyOf(was.values()), List.copyOf(next.is.values()), hadOn);
         }
 
         /** How many rules are there now that were not before, or gone (below 0). */
