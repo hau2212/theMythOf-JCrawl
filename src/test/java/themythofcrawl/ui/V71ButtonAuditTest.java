@@ -89,7 +89,7 @@ class V71ButtonAuditTest {
                         collectDead(ActionWorkbenchDialog.buildWorkbenchPanel(null, e, g, null, tab, null, null),
                                 "Workbench tab " + tab, dead, seen);
                     }
-                    collectDead(TeamCollabDialog.buildPanel(null, e, 0, null, null), "Nhóm", dead, seen);
+                    collectDead(new OldTeamForm(ui, V1621OldTeamTest.quiet()).panel, "Làm chung kiểu cũ", dead, seen);
                     collectDead(ProxyInterceptDialog.buildView(e, ui, null, null).panel(), "Hàng chờ chặn", dead, seen);
                     collectDead(new ComposerForm(ui, g, null).panel, "Soạn request", dead, seen);
                     CopiesForm copies = new CopiesForm(ui, x -> { }, () -> { });

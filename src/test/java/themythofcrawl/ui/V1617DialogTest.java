@@ -160,7 +160,7 @@ class V1617DialogTest {
         m.put("soan-request", () -> ComposerForm.open(at, ui.engine, g, null, null));
         m.put("pham-vi", () -> ScopeForm.open(ui, false, themythofcrawl.model.RoleScopes.Scope.BRANCH, List.of(ListWorld.CART), List.of(g), null));
         m.put("nhan", () -> TagForm.open(ui));
-        m.put("dong-bo", () -> TeamCollabDialog.show(at, ui.engine, 0, () -> { }));
+        m.put("dong-bo", () -> ui.openOldTeam());
         m.put("nguon-goc", () -> CopiesForm.open(ui, g));
         m.put("chan-gui-lai", () -> ActionWorkbenchDialog.show(at, ui.engine, g, null, 0, () -> { }));
         m.put("doi-id", () -> SwapIdForm.open(ui, ui.engine.groups().stream().filter(x -> x.path().endsWith("/88")).findFirst().orElseThrow(), g.results(), null));

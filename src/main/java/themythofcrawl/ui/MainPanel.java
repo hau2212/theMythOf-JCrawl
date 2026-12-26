@@ -1841,11 +1841,11 @@ public final class MainPanel {
     }
 
     /** The way of working together from before the project. */
-    void openOldTeam() {
+    OldTeamForm openOldTeam() {
         if (oldTeam == null) {
             oldTeam = new OldTeam(this);
         }
-        oldTeam.open();
+        return oldTeam.open();
     }
 
     /** {@code kind} null = everything of that part. */

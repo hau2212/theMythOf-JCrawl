@@ -540,9 +540,10 @@ public final class Engine {
     }
 
     public void startTeamFolder(java.nio.file.Path folder) throws java.io.IOException {
+        inventoryCatalog.recordAll(groups());
         teamSync.startFolder(folder);
         prefs.set(PREF_TEAM_FOLDER, folder.toString());
-        log("Đồng bộ nhóm qua thư mục chung: " + teamSync.folderDir() + " (không mở cổng mạng)", null);
+        log("Đồng bộ nhóm qua thư mục chung " + teamSync.folderDir() + ", không mở cổng mạng", null);
     }
 
     public void stopTeamSync() {
@@ -2453,9 +2454,8 @@ public final class Engine {
                 autoClusterRefresh(g);
             }
             changes.added(g);
-            var recordedMeta = inventoryCatalog.recordLocalCapture(g);
-            if (recordedMeta != null) {
-                teamSync.broadcastEndpoint(recordedMeta);
+            if (teamSync.mode() != themythofcrawl.collab.TeamSyncService.Mode.OFFLINE || googleSheets.isAutoSync()) {      // else nobody reads it
+                teamSync.broadcastEndpoint(inventoryCatalog.recordLocalCapture(g));
             }
         }
         String note = "";

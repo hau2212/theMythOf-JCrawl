@@ -37,10 +37,7 @@ public final class GoogleSheetsBridge implements AutoCloseable {
      * Extensions -> Apps Script -> Deploy as Web App (Anyone with link).
      */
     public static final String APPS_SCRIPT_TEMPLATE = """
-            // theMythOf-JCrawl V_5.0_beta — Google Sheets Real-Time Sync Bridge
-            // 1. Open Google Sheet -> Extensions -> Apps Script -> Paste this script
-            // 2. Deploy -> New deployment -> Web app -> Execute as: Me -> Who has access: Anyone
-            // 3. Copy Web App URL and paste into theMythOf-JCrawl -> Excel -> Google Sheets...
+            // theMythOf-JCrawl, làm chung kiểu cũ: mỗi API một dòng trong sheet API_Sync
 
             const SHEET_NAME = 'API_Sync';
             const HEADERS = ['Key', 'Status', 'Method', 'Host', 'Path', 'Branch', 'HTTP', 'Tags', 'Owners', 'Manual Note', 'UpdatedBy'];
@@ -107,7 +104,8 @@ public final class GoogleSheetsBridge implements AutoCloseable {
                     rIdx = sh.getLastRow() + 1;
                     rowIndexByKey[k] = rIdx;
                   }
-                  const finalNote = existingManualNote || String(item.note || '');
+                  const kept = existingManualNote || String(item.note || '');
+                  const finalNote = /^[=+@-]/.test(kept) ? "'" + kept : kept;
                   const rowVals = [[
                     k, item.statusDisplay || '', item.method || '', item.host || '', item.path || '',
                     item.branch || '', item.httpStatus || '', item.tags || '', item.owners || '',
@@ -136,7 +134,7 @@ public final class GoogleSheetsBridge implements AutoCloseable {
 
     private volatile String webAppUrl = "";
     private volatile boolean autoSync = false;
-    private volatile String lastStatus = "Chưa cấu hình Google Sheets";
+    private volatile String lastStatus = "Chưa có địa chỉ";
     private ScheduledExecutorService timer;
 
     public GoogleSheetsBridge(InventoryCatalog catalog) {
@@ -178,16 +176,16 @@ public final class GoogleSheetsBridge implements AutoCloseable {
                     try {
                         pushAll(engine);
                     } catch (Exception ex) {
-                        lastStatus = "Lỗi đẩy Google Sheets: " + ex.getMessage();
+                        lastStatus = "Chưa đẩy được: " + ex.getMessage();
                         fireChanged();
                     }
                 }
             }, 3, 3, TimeUnit.SECONDS);
-            lastStatus = "Tự động đồng bộ Google Sheets (3s/lần)";
+            lastStatus = "Tự đẩy khi có thay đổi";
         } else if (!this.webAppUrl.isEmpty()) {
-            lastStatus = "Đã lưu URL Google Sheets (Đồng bộ thủ công)";
+            lastStatus = "Đẩy và kéo khi bạn bấm";
         } else {
-            lastStatus = "Chưa cấu hình Google Sheets";
+            lastStatus = "Chưa có địa chỉ";
         }
         fireChanged();
     }
@@ -201,7 +199,7 @@ public final class GoogleSheetsBridge implements AutoCloseable {
     /** Pushes all synthesized Inventory rows + colors to the configured Google Sheets WebApp. */
     public int pushAll(Engine engine) throws IOException, InterruptedException {
         if (webAppUrl.isEmpty()) {
-            throw new IllegalStateException("Chưa nhập URL Google Sheets Web App.");
+            throw new IllegalStateException("Chưa nhập địa chỉ ứng dụng web.");
         }
         List<InventoryCatalog.InventoryRow> rows = catalog.synthesize(
                 engine, InventoryCatalog.ViewContext.TIMELINE, null, null, null);
@@ -218,7 +216,7 @@ public final class GoogleSheetsBridge implements AutoCloseable {
             m.put("httpStatus", r.httpStatus() > 0 ? r.httpStatus() : "");
             m.put("tags", r.tagsDisplay());
             m.put("owners", r.ownersDisplay());
-            m.put("note", r.note());
+            m.put("note", text(r.note()));
             m.put("updatedBy", catalog.memberName());
             payloadRows.add(m);
         }
@@ -230,11 +228,11 @@ public final class GoogleSheetsBridge implements AutoCloseable {
                 .build();
         HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            lastStatus = "Google Sheets trả HTTP " + resp.statusCode();
+            lastStatus = "Google Sheet trả lỗi " + resp.statusCode();
             fireChanged();
             throw new IOException(lastStatus);
         }
-        lastStatus = "Đã đồng bộ " + payloadRows.size() + " dòng lên Google Sheets";
+        lastStatus = "Đã đẩy " + payloadRows.size() + " dòng";
         fireChanged();
         return payloadRows.size();
     }
@@ -242,7 +240,7 @@ public final class GoogleSheetsBridge implements AutoCloseable {
     /** Pulls remote updates (statuses, tags, manual notes) from the Google Sheet into {@link InventoryCatalog}. */
     public int pullAll() throws IOException, InterruptedException {
         if (webAppUrl.isEmpty()) {
-            throw new IllegalStateException("Chưa nhập URL Google Sheets Web App.");
+            throw new IllegalStateException("Chưa nhập địa chỉ ứng dụng web.");
         }
         HttpRequest req = HttpRequest.newBuilder(URI.create(webAppUrl))
                 .timeout(Duration.ofSeconds(12))
@@ -250,7 +248,7 @@ public final class GoogleSheetsBridge implements AutoCloseable {
                 .build();
         HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            lastStatus = "Lỗi kéo Google Sheets (HTTP " + resp.statusCode() + ")";
+            lastStatus = "Google Sheet trả lỗi " + resp.statusCode();
             fireChanged();
             throw new IOException(lastStatus);
         }
@@ -263,30 +261,31 @@ public final class GoogleSheetsBridge implements AutoCloseable {
                 String host = str(rm.get("host"));
                 String path = str(rm.get("path"));
                 if (path.isEmpty()) continue;
-                String owner = str(rm.get("updatedBy"));
-                if (owner.isEmpty()) owner = str(rm.get("owners"));
-                if (owner.isEmpty()) owner = "Sheet";
+                if (str(rm.get("key")).contains("#var-")) continue;         // the second line of a call two wrote differently: only of who made it
+                List<String> owners = new ArrayList<>();
+                for (String o : str(rm.get("owners")).split(",")) {
+                    if (!o.isBlank()) owners.add(o.trim());
+                }
                 Set<String> tags = new LinkedHashSet<>();
                 for (String t : str(rm.get("tags")).split("[,;]")) {
                     if (!t.isBlank()) tags.add(t.trim());
                 }
                 int httpSt = 0;
                 if (rm.get("httpStatus") instanceof Number n) httpSt = n.intValue();
-                catalog.applyRemoteUpdate(
-                        owner,
+                catalog.applyRow(
+                        owners,
                         method.isEmpty() ? "GET" : method,
                         host,
-                        path,
+                        catalog.template(host, path),
                         InventoryCatalog.ItemStatus.parse(str(rm.get("status"))),
                         httpSt,
-                        str(rm.get("branch")),
+                        branch(str(rm.get("branch"))),
                         tags,
-                        str(rm.get("note")),
-                        System.currentTimeMillis());
+                        str(rm.get("note")));
                 count++;
             }
         }
-        lastStatus = "Đã kéo " + count + " dòng từ Google Sheets";
+        lastStatus = "Đã kéo " + count + " dòng";
         fireChanged();
         return count;
     }
@@ -297,6 +296,16 @@ public final class GoogleSheetsBridge implements AutoCloseable {
             timer.shutdownNow();
             timer = null;
         }
+    }
+
+    /** What {@link #pushAll} says of the branches is for people: "Toppage > Giỏ hàng (+2 nhánh)" is no branch of that name. */
+    static String branch(String said) {
+        return said.startsWith("(") ? "" : said.replaceFirst(" \\(\\+\\d{1,9} nhánh\\)$", "");
+    }
+
+    /** A note that begins like a formula stays the words it is. */
+    private static String text(String s) {
+        return s.matches("(?s)[=+\\-@'].*") ? "'" + s : s;
     }
 
     private static String str(Object o) {

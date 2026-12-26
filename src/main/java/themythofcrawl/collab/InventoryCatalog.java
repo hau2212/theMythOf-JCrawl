@@ -324,11 +324,25 @@ public final class InventoryCatalog {
 
     // ------------------------------------------------------------------ local status & discovery updates
 
+    /** V_16.21: all the workspace holds, told once. Before others are listened to: only then is seen where two wrote differently. */
+    public void recordAll(Collection<ApiGroup> all) {
+        synchronized (this) {
+            all.forEach(this::record);
+        }
+        fireChanged();
+    }
+
     /** Automatically records a locally captured/replayed API unless manually overridden (e.g. OOS). */
     public synchronized EndpointMeta recordLocalCapture(ApiGroup g) {
         if (g == null) {
             return null;
         }
+        EndpointMeta m = record(g);
+        fireChanged();
+        return m.copy();
+    }
+
+    private EndpointMeta record(ApiGroup g) {
         String tpl = template(g.host(), g.path());
         String key = normalizeKey(g.method(), g.host(), tpl);
         EndpointMeta m = getOrCreate(key, g.method(), g.host(), tpl);
@@ -354,8 +368,56 @@ public final class InventoryCatalog {
         m.revision++;
         m.updatedAtMs = System.currentTimeMillis();
         m.updatedBy = memberName;
+        return m;
+    }
+
+    // ------------------------------------------------------------------ taking back (V_16.21)
+    /** What stood at some APIs before a change made by hand. */
+    public record Before(List<String> keys, Map<String, EndpointMeta> metas, Map<String, ConflictRecord> conflicts, List<String> tags) {
+    }
+
+    /** {@code tag}: also every API that has it, null = none. */
+    public synchronized Before before(Collection<String> keys, String tag) {
+        List<String> all = new ArrayList<>(keys);
+        if (tag != null) {
+            metaByKey.values().stream().filter(m -> m.tags.contains(tag) && !all.contains(m.key)).forEach(m -> all.add(m.key));
+        }
+        Map<String, EndpointMeta> metas = new LinkedHashMap<>();
+        Map<String, ConflictRecord> cs = new LinkedHashMap<>();
+        for (String k : all) {
+            metaByKey.values().stream().filter(m -> of(m.key, k)).forEach(m -> metas.put(m.key, m.copy()));
+            if (conflicts.containsKey(k)) {
+                cs.put(k, conflicts.get(k));
+            }
+        }
+        return new Before(all, metas, cs, new ArrayList<>(customTags));
+    }
+
+    /** The API itself or the version of somebody else kept beside it. */
+    private static boolean of(String key, String api) {
+        return key.equals(api) || key.startsWith(api + "#var-");
+    }
+
+    /** As it was; what is to be told to the others. */
+    public List<EndpointMeta> back(Before b) {
+        List<EndpointMeta> out = new ArrayList<>();
+        synchronized (this) {
+            metaByKey.keySet().removeIf(k -> b.keys.stream().anyMatch(a -> of(k, a)) && !b.metas.containsKey(k));
+            b.metas.values().forEach(m -> {
+                EndpointMeta now = m.copy();
+                now.revision++;
+                now.updatedAtMs = System.currentTimeMillis();
+                metaByKey.put(m.key, now);
+                out.add(now.copy());
+            });
+            conflicts.putAll(b.conflicts);
+            Set<String> came = new LinkedHashSet<>(customTags);
+            customTags.clear();
+            customTags.addAll(b.tags);
+            customTags.addAll(came);                                       // somebody else's may have come meanwhile
+        }
         fireChanged();
-        return m.copy();
+        return out;
     }
 
     /** Explicit user status override (Done / Info / OOS / Doing / auto). */
@@ -514,6 +576,35 @@ public final class InventoryCatalog {
         return null;
     }
 
+    /**
+     * V_16.21: one row of the shared Google Sheet. Who found the API stands in the row; whoever pushed last did not find all of them, and an API
+     * nobody has found yet is no other opinion about it.
+     */
+    public void applyRow(List<String> owners, String method, String host, String pathTemplate, ItemStatus status, int http, String branch, Collection<String> tags, String note) {
+        List<String> others = owners.stream().filter(o -> !o.equalsIgnoreCase(memberName)).toList();
+        synchronized (this) {
+            String key = normalizeKey(method, host, pathTemplate);
+            if (others.isEmpty() || status == ItemStatus.MISSING || status == ItemStatus.CONFLICT) {
+                if (tags.isEmpty() && note.isEmpty()) {
+                    return;
+                }
+                EndpointMeta m = metaByKey.get(key);
+                if (m == null) {
+                    m = getOrCreate(key, method, host, pathTemplate);
+                    m.status = status;
+                }
+                m.tags.addAll(tags);
+                customTags.addAll(tags);
+                if (m.note.isBlank()) {
+                    m.note = note;
+                }
+            } else if (applyRemoteUpdate(others.get(0), method, host, pathTemplate, status, http, branch, tags, note, System.currentTimeMillis()) == null) {
+                metaByKey.get(key).owners.addAll(others);
+            }
+        }
+        fireChanged();
+    }
+
     public synchronized List<ConflictRecord> openConflicts() {
         return new ArrayList<>(conflicts.values());
     }
@@ -584,10 +675,10 @@ public final class InventoryCatalog {
                 }
                 if (loc2xx && !rem2xx && rem.httpStatus() > 0) {
                     if (!note.isEmpty()) note.append(" | ");
-                    note.append("Evidence ").append(rem.member()).append(": HTTP ").append(rem.httpStatus());
+                    note.append(rem.member()).append(" gặp mã ").append(rem.httpStatus());
                 } else if (rem2xx && !loc2xx && loc.httpStatus() > 0) {
                     if (!note.isEmpty()) note.append(" | ");
-                    note.append("Evidence ").append(loc.member()).append(": HTTP ").append(loc.httpStatus());
+                    note.append(loc.member()).append(" gặp mã ").append(loc.httpStatus());
                 }
                 m.note = note.toString();
             }

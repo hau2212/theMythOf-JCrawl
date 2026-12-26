@@ -14,6 +14,10 @@ public final class RunningHub implements AutoCloseable {
     public final String url;
 
     public RunningHub(Path dir) throws Exception {
+        this(dir, SheetHub.script());
+    }
+
+    public RunningHub(Path dir, String script) throws Exception {
         boolean has;
         try {
             has = new ProcessBuilder("node", "--version").start().waitFor() == 0;
@@ -23,7 +27,7 @@ public final class RunningHub implements AutoCloseable {
         Assumptions.assumeTrue(has, "node is not installed");
         Files.createDirectories(dir);
         Path gs = dir.resolve("hub.gs"), harness = dir.resolve("harness.js");
-        Files.writeString(gs, SheetHub.script());
+        Files.writeString(gs, script);
         try (var in = RunningHub.class.getResourceAsStream("/hub/harness.js")) {
             Files.write(harness, in.readAllBytes());
         }

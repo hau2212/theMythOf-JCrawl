@@ -210,6 +210,7 @@ public class V70MultiRoleTeamTest {
                     InventoryCatalog.ItemStatus.DONE, "Toppage > Admin", "BAC confirmed");
             a.teamSync().broadcastEndpoint(meta);
             a.teamSync().broadcastCustomTag("BAC-CANDIDATE");
+            a.teamSync().pollFolderNow();                 // V_16.21: what is told is written at the next look
             b.teamSync().pollFolderNow();
             assertNotNull(b.inventoryCatalog().metaFor(key), "B receives A's endpoint through the folder only");
             assertTrue(b.inventoryCatalog().metaFor(key).owners.contains("A"));

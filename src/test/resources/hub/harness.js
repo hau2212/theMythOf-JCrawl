@@ -40,6 +40,10 @@ Sheet.prototype.hideSheet = function () { this.hidden = true; };
 Sheet.prototype.clear = function () { this.cells = []; this.bg = {}; this.hiddenCols = new Set(); };
 Sheet.prototype.appendRow = function (row) { this.getRange(this.getLastRow() + 1, 1, 1, row.length).setValues([row]); };
 
+// words that begin like a formula, typed with a leading '
+function Said(text) { this.text = text; }
+Said.prototype.toJSON = function () { return this.text; };
+
 function Range(sheet, r, c, nr, nc) { Object.assign(this, {sheet, r, c, nr, nc}); }
 Range.prototype.getSheet = function () { return this.sheet; };
 Range.prototype.getRow = function () { return this.r; };
@@ -51,7 +55,7 @@ Range.prototype.getValues = function () {
     const o = [];
     for (let x = 0; x < this.nc; x++) {
       const v = row[this.c - 1 + x];
-      o.push(v === undefined || v === null ? '' : typeof v === 'string' && v.startsWith('=') ? '#ERROR!' : v);      // as Google does: it is worked out
+      o.push(v === undefined || v === null ? '' : v instanceof Said ? v.text : typeof v === 'string' && v.startsWith('=') ? '#ERROR!' : v);      // as Google does: a formula is worked out
     }
     out.push(o);
   }
@@ -73,6 +77,7 @@ Range.prototype.setValues = function (vals) {
       if (typeof v === 'string') {
         // as Google does: a leading ' only says "text", half a sign is lost, what looks like a number is one
         if (/^\s*\d+([.,]\d+)?\s*$/.test(v)) v = Number(v.replace(',', '.'));
+        else if (v.startsWith("'=")) v = new Said(v.slice(1).toWellFormed());
         else v = (v.startsWith("'") ? v.slice(1) : v).toWellFormed();
       }
       row[this.c - 1 + x] = v;
@@ -89,6 +94,8 @@ Range.prototype.clearContent = function () {
 Range.prototype.setBackgrounds = function (m) { this.sheet.bg[this.r + ',' + this.c] = m; return this; };
 Range.prototype.setFontColors = function () { return this; };
 Range.prototype.setFontWeight = function () { return this; };
+Range.prototype.setBackground = function (c) { this.sheet.bg[this.r + ',' + this.c] = c; return this; };
+Range.prototype.setFontColor = function () { return this; };
 
 const ss = {
   sheets: [new Sheet('Trang tính1')],

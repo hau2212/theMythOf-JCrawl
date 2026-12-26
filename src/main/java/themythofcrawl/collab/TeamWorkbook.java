@@ -38,9 +38,7 @@ public final class TeamWorkbook {
 
     public static byte[] export(Engine engine) throws IOException {
         InventoryCatalog cat = engine.inventoryCatalog();
-        for (themythofcrawl.model.ApiGroup g : engine.groups()) {
-            cat.recordLocalCapture(g);
-        }
+        cat.recordAll(engine.groups());
         List<InventoryCatalog.EndpointMeta> metas = cat.allMeta();
 
         List<List<Object>> summary = new ArrayList<>();
@@ -119,7 +117,7 @@ public final class TeamWorkbook {
     /** Result of merging teammates' workbooks. */
     public record MergeReport(int files, int rows, int conflicts) {
         public String summary() {
-            return "Đã gộp " + rows + " dòng từ " + files + " file" + (conflicts > 0 ? " · " + conflicts + " xung đột cần chọn" : "");
+            return "Đã gộp " + rows + " dòng từ " + files + " file" + (conflicts > 0 ? ", " + conflicts + " chỗ hai người ghi khác nhau" : "") + ".";
         }
     }
 
@@ -129,6 +127,7 @@ public final class TeamWorkbook {
      */
     public static MergeReport merge(Engine engine, List<Path> files) throws IOException {
         InventoryCatalog cat = engine.inventoryCatalog();
+        cat.recordAll(engine.groups());
         int rows = 0;
         int conflicts = 0;
         for (Path f : files) {

@@ -154,7 +154,7 @@ final class TeamForm {
         }
     }
 
-    private static JTextArea code(String name) {
+    static JTextArea code(String name) {
         JTextArea a = new JTextArea(5, 40);
         a.setLineWrap(true);
         a.setFont(Theme.current().monoSmallFont);
@@ -164,7 +164,7 @@ final class TeamForm {
     }
 
     /** One subject below the other, at the top of the room there is. */
-    private static JScrollPane scroll(JComponent c) {
+    static JScrollPane scroll(JComponent c) {
         SidePane.Column l = new SidePane.Column();
         l.setOpaque(false);
         l.alone(c, 0);
@@ -176,7 +176,7 @@ final class TeamForm {
         return s;
     }
 
-    private static JPanel stack(int gap, JComponent... cs) {
+    static JPanel stack(int gap, JComponent... cs) {
         JPanel p = new SidePane.Stack(gap);
         for (JComponent c : cs) {
             p.add(c);
@@ -184,7 +184,7 @@ final class TeamForm {
         return p;
     }
 
-    private static JComponent field(String words, JComponent c, String hint) {
+    static JComponent field(String words, JComponent c, String hint) {
         JPanel p = stack(Theme.SPACE_1, Ui.bold(words), c instanceof JTextField || c instanceof JComboBox ? Ui.high(c) : c);
         if (!hint.isEmpty()) {
             p.add(WrappedText.muted(hint, 560));
@@ -193,13 +193,13 @@ final class TeamForm {
         return p;
     }
 
-    private static JPanel flow(JComponent... cs) {
+    static JPanel flow(JComponent... cs) {
         JPanel p = Ui.flow(FlowLayout.LEFT, cs);
         p.setBorder(BorderFactory.createEmptyBorder(0, -4, 0, 0));
         return p;
     }
 
-    private static JComponent beside(JComponent wide, JComponent end) {
+    static JComponent beside(JComponent wide, JComponent end) {
         JPanel p = new JPanel(new BorderLayout(Theme.SPACE_3, 0));
         p.setOpaque(false);
         p.add(wide, BorderLayout.CENTER);
@@ -210,7 +210,7 @@ final class TeamForm {
         return p;
     }
 
-    private static JComponent framed(JTextArea a) {
+    static JComponent framed(JTextArea a) {
         JScrollPane s = MainPanel.scroll(a);
         s.setBorder(BorderFactory.createLineBorder(Theme.current().border));
         s.setPreferredSize(new Dimension(10, Theme.current().scaled(130)));

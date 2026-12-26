@@ -12,8 +12,8 @@ public final class ConflictRecord {
     public enum Resolution {
         KEEP_LOCAL("Giữ bản của tôi"),
         KEEP_REMOTE("Giữ bản của người kia"),
-        MERGE_BOTH("Gộp cả hai (Done A, B)"),
-        KEEP_BOTH_VARIANTS("Giữ cả 2 biến thể");
+        MERGE_BOTH("Gộp cả hai"),
+        KEEP_BOTH_VARIANTS("Giữ cả hai, thành hai dòng");
 
         public final String label;
 
@@ -78,16 +78,14 @@ public final class ConflictRecord {
     private static String computeSuggestion(Side local, Side remote) {
         boolean local2xx = local.httpStatus() >= 200 && local.httpStatus() < 300;
         boolean remote2xx = remote.httpStatus() >= 200 && remote.httpStatus() < 300;
-        if (local2xx && !remote2xx) {
-            return "Gợi ý: Gộp hoặc giữ bản " + local.member() + " (2xx) + lưu bản lỗi của " + remote.member() + " làm ghi chú.";
-        }
-        if (remote2xx && !local2xx) {
-            return "Gợi ý: Gộp hoặc giữ bản " + remote.member() + " (2xx) + lưu bản lỗi của " + local.member() + " làm ghi chú.";
+        if (local2xx != remote2xx) {
+            Side ok = local2xx ? local : remote, not = local2xx ? remote : local;
+            return "Nên gộp cả hai: " + ok.member() + " gọi được, " + not.member() + " gặp lỗi, lỗi đó được ghi vào ghi chú.";
         }
         if (!local.branch().equalsIgnoreCase(remote.branch()) && !local.branch().isEmpty() && !remote.branch().isEmpty()) {
-            return "Gợi ý: Gộp cả hai để giữ đủ 2 nhánh UI (" + local.branch() + " & " + remote.branch() + ").";
+            return "Nên gộp cả hai để giữ đủ hai nhánh.";
         }
-        return "Gợi ý: Gộp cả hai (Done " + local.member() + ", " + remote.member() + ") để không mất dữ liệu.";
+        return "Nên gộp cả hai để không mất gì.";
     }
 
     public String id() { return id; }

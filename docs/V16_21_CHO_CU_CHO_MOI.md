@@ -315,3 +315,59 @@ Tìm thấy khi viết test cho phần đổi ID, đã sửa trong lõi:
 - "Tạo mới rồi gửi": khi câu trả lời không nói ID mới, JCrawl từng lấy đại một ID khác (ví dụ `ownerId`) rồi gửi DELETE lên đó. Nay ghi vào Nhật ký và giữ ID cũ.
 - `POST /orders/78/cancel` từng được coi là API tạo đơn hàng; `POST /orders` có `productId` từng bị thay số sản phẩm bằng ID đơn hàng.
 - Body có file từng bị hỏng khi đổi ID hoặc khi đổi email, username để tránh lỗi 409. Nay giữ nguyên từng byte.
+
+## Làm chung (`TeamForm`, lõi `TeamDesk` thay `TeamWizard`)
+
+| Trước | Bây giờ |
+|---|---|
+| Trình hướng dẫn nhiều bước, chỉ đi tới đi lui | Một cửa sổ, các bước nằm bên trái và nói rõ bước nào xong; bấm vào bước nào cũng được |
+| Bật Google Sheet mà không kiểm tra địa chỉ | Kiểm tra trước, sai thì nói sai gì và sửa thế nào (dán nhầm link của Sheet, chưa triển khai, chưa cho truy cập) |
+| Mở lúc dự án A, bấm Lưu lúc đã sang dự án B thì ghi vào A | Luôn ghi vào dự án đang mở |
+| Thành viên bấm "Lưu" là tự thành PIC và người PIC thật bị hạ xuống | Thành viên chỉ sửa được phần của mình |
+| Lưu danh sách người ghi đè phần người khác vừa sửa | Chỉ ghi đúng người vừa sửa |
+| Đổi tên mình thì tài khoản cũ mất chủ | Đổi tên đi theo mọi chỗ |
+| Bấm "Tham gia" hai lần tạo hai workspace; vào dự án trùng tên thì ghi đè cài đặt của dự án kia | Một lần, và nhận dự án theo mã chứ không theo tên |
+
+## API của người khác (`TheirsForm` thay `TeammateDialog`)
+
+| Trước | Bây giờ |
+|---|---|
+| Cây và ba tab chữ, chọn tài khoản trong ô xổ | Danh sách có tìm, lọc, gom theo nhánh; request và response nằm cạnh nhau |
+| "Chưa gửi" không nói vì sao | Nói rõ đang chờ máy của ai, hay do nhóm chưa bật chia sẻ, kèm nút mở đúng chỗ bật |
+| Bấm nhanh nhiều API thì nội dung API trước có thể hiện ở API sau | Chỉ hiện nội dung của API đang chọn |
+
+## Chuyển dự án sang thư mục khác (`MoveForm`, lõi `ProjectCopy`)
+
+| Trước | Bây giờ |
+|---|---|
+| Hộp chọn thư mục, một câu hỏi, rồi chép không biết tới đâu | Nói trước dự án có bao nhiêu và sẽ nằm ở đâu; có tiến độ và nút Dừng |
+| Chép vào chính nó thì chép mãi không hết | Báo ngay là không được |
+| API bắt được trong lúc chép không có ở bản mới | Chép xong thì chép nốt phần mới rồi mới chuyển |
+| Hỏng giữa chừng để lại nửa bản | Dọn bản dở, dự án cũ vẫn dùng tiếp |
+
+## Ngừng lưu (`SaveHoldDialog`)
+
+Cùng khung với các hộp khác: nói vì sao ngừng lưu, dữ liệu đang ở đâu, và các cách làm tiếp. Chức năng giữ nguyên.
+
+## Làm chung kiểu cũ (`OldTeamForm` thay `TeamCollabDialog`, `InventoryBoardPanel`)
+
+Mở từ Dự án > Tổng quan, menu của nút Làm chung, mục "Làm chung kiểu cũ, phòng LAN...".
+
+| Trước | Bây giờ |
+|---|---|
+| Hai cửa sổ: bảng API của nhóm và hộp đồng bộ nhiều tab | Một cửa sổ năm trang: API, Nối với nhóm, Google Sheet, Nhãn, Ghi khác nhau |
+| Bảy cách xem bằng bảy nút | "Gom theo", vẫn đủ bảy cách, kèm lọc trạng thái, lọc nhãn và ô tìm |
+| Đổi trạng thái, gắn nhãn, ghi chú cho từng dòng | Cho nhiều dòng một lần |
+| Xóa nhãn, sửa ghi chú, chọn bản khi ghi khác nhau: không lấy lại được | Việc nào cũng có Hoàn tác |
+| Hộp hỏi riêng cho từng chỗ ghi khác nhau | Hai bản nằm cạnh nhau, chỗ khác được tô màu, bốn cách chọn và một câu gợi ý |
+| Thư mục chung, phòng LAN, file Excel nằm chung một trang dài | Chọn cách nối trước, chỉ hiện phần của cách đó |
+
+Tìm thấy khi viết test cho phần này, đã sửa trong lõi:
+
+- Mỗi API bắt được từng bị ghi thêm một bản cho phần này dù không ai dùng. Nay chỉ ghi khi đã nối.
+- Ghi vào thư mục chung ngay trên giao diện: ổ mạng chậm là Burp đứng, ghi lỗi là mất dòng. Nay ghi ở nền, chưa ghi được thì giữ lại cho lần sau.
+- Kéo từ Google Sheet về tạo ra nhánh tên "Giỏ hàng (+1 nhánh)" và báo khác nhau dù hai bên giống hệt.
+- Sheet đẩy lên rồi kéo về: người đẩy sau cùng bị ghi là người tìm ra mọi API; API chưa ai bắt bị coi là ý kiến khác. Nay đọc đúng cột người tìm.
+- Ghi chú bắt đầu bằng dấu "=" bị Google Sheet tính thành công thức và thành "#ERROR!".
+- Người vào sau không thấy chỗ khác nhau với những API mình đã bắt trước đó.
+- API đã xóa vẫn nằm trong bảng.

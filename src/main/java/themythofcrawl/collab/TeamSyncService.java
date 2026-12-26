@@ -43,10 +43,10 @@ import themythofcrawl.core.Json;
 public final class TeamSyncService implements AutoCloseable {
 
     public enum Mode {
-        OFFLINE("Độc lập (Offline)"),
-        FOLDER("Thư mục chung (an toàn, không mở cổng)"),
-        HOST("Đang mở Phòng (Host)"),
-        CLIENT("Đã nối Phòng (Client)");
+        OFFLINE("Chưa nối"),
+        FOLDER("Thư mục chung"),
+        HOST("Đang mở phòng"),
+        CLIENT("Trong phòng của người khác");
 
         public final String label;
 
@@ -84,7 +84,7 @@ public final class TeamSyncService implements AutoCloseable {
     private volatile int boundPort;
     private volatile String roomUrl = "";
     private volatile String passcode = "";
-    private volatile String lastStatus = "Chưa kết nối nhóm";
+    private volatile String lastStatus = "Chưa nối với ai";
     private volatile String localBranch = "Toppage";
     private volatile long lastSeenSeq = 0;
 
@@ -183,7 +183,7 @@ public final class TeamSyncService implements AutoCloseable {
     public synchronized void startHost(int port, String roomPasscode, boolean lanExposed) throws IOException {
         String pass = roomPasscode == null ? "" : roomPasscode.trim();
         if (pass.length() < MIN_PASSCODE) {
-            throw new IllegalArgumentException("Bắt buộc đặt passcode phòng từ " + MIN_PASSCODE + " ký tự trở lên");
+            throw new IllegalArgumentException("Mật khẩu phòng phải có ít nhất " + MIN_PASSCODE + " ký tự.");
         }
         stop();
         this.passcode = pass;
@@ -205,7 +205,7 @@ public final class TeamSyncService implements AutoCloseable {
         this.boundPort = s.getAddress().getPort();
         this.roomUrl = "http://127.0.0.1:" + boundPort;
         this.mode = Mode.HOST;
-        this.lastStatus = "Đang mở phòng trên cổng " + boundPort + (lanExposed ? " (mở cho LAN)" : " (chỉ máy này)");
+        this.lastStatus = "Phòng mở ở cổng " + boundPort + (lanExposed ? ", máy khác trong mạng vào được" : ", chỉ máy này vào được");
         updateLocalPresence(localBranch, "");
         fireChanged();
     }
@@ -217,13 +217,13 @@ public final class TeamSyncService implements AutoCloseable {
             url = url.substring(0, url.length() - 1);
         }
         if (url.isEmpty()) {
-            throw new IllegalArgumentException("Room URL không được để trống");
+            throw new IllegalArgumentException("Chưa nhập địa chỉ phòng.");
         }
         this.roomUrl = url;
         this.passcode = roomPasscode == null ? "" : roomPasscode.trim();
         this.lastSeenSeq = 0;
         this.mode = Mode.CLIENT;
-        this.lastStatus = "Đang kết nối tới " + url + "...";
+        this.lastStatus = "Đang nối tới " + url + "...";
 
         poller = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "JCrawl-team-client");
@@ -245,11 +245,17 @@ public final class TeamSyncService implements AutoCloseable {
             server = null;
         }
         boundPort = 0;
+        try {
+            write();
+        } catch (IOException ignored) {
+            // the folder is not there any more: what was not written yet goes with it
+        }
+        toWrite.clear();
         folderDir = null;
         folderOffsets.clear();
         presenceMap.clear();
         recentActions.clear();
-        lastStatus = "Chế độ độc lập (Offline)";
+        lastStatus = "Chưa nối với ai";
         fireChanged();
     }
 
@@ -381,7 +387,7 @@ public final class TeamSyncService implements AutoCloseable {
 
     private void handleHostEvents(HttpExchange ex) throws IOException {
         if (!authorized(ex)) {
-            sendJson(ex, 401, Map.of("error", "Sai passcode phòng"));
+            sendJson(ex, 401, Map.of("error", "Sai mật khẩu phòng"));
             return;
         }
         long since = 0;
@@ -427,7 +433,7 @@ public final class TeamSyncService implements AutoCloseable {
     @SuppressWarnings("unchecked")
     private void handleHostPush(HttpExchange ex) throws IOException {
         if (!authorized(ex)) {
-            sendJson(ex, 401, Map.of("error", "Sai passcode phòng"));
+            sendJson(ex, 401, Map.of("error", "Sai mật khẩu phòng"));
             return;
         }
         Object parsed = readJson(ex);
@@ -443,7 +449,7 @@ public final class TeamSyncService implements AutoCloseable {
 
     private void handleHostPresence(HttpExchange ex) throws IOException {
         if (!authorized(ex)) {
-            sendJson(ex, 401, Map.of("error", "Sai passcode phòng"));
+            sendJson(ex, 401, Map.of("error", "Sai mật khẩu phòng"));
             return;
         }
         Object parsed = readJson(ex);
@@ -460,7 +466,7 @@ public final class TeamSyncService implements AutoCloseable {
 
     private void handleHostActionLock(HttpExchange ex) throws IOException {
         if (!authorized(ex)) {
-            sendJson(ex, 401, Map.of("error", "Sai passcode phòng"));
+            sendJson(ex, 401, Map.of("error", "Sai mật khẩu phòng"));
             return;
         }
         Object parsed = readJson(ex);
@@ -508,15 +514,17 @@ public final class TeamSyncService implements AutoCloseable {
      */
     public synchronized void startFolder(java.nio.file.Path sharedFolder) throws IOException {
         if (sharedFolder == null) {
-            throw new IllegalArgumentException("Chưa chọn thư mục chung");
+            throw new IllegalArgumentException("Chưa chọn thư mục.");
         }
         stop();
         java.nio.file.Path dir = sharedFolder.resolve(FOLDER_NAME);
         java.nio.file.Files.createDirectories(dir);
+        java.nio.file.Path mine = dir.resolve(safeFileName(catalog.memberName()) + ".jsonl");
+        java.nio.file.Files.writeString(mine, "", StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         this.folderDir = dir;
         this.roomUrl = dir.toString();
         this.mode = Mode.FOLDER;
-        this.lastStatus = "Đồng bộ qua thư mục chung: " + dir;
+        this.lastStatus = others(0);
         // Publish what this member already has, so teammates joining later catch up
         for (InventoryCatalog.EndpointMeta meta : catalog.allMeta()) {
             if (meta.owners.isEmpty() || meta.owners.contains(catalog.memberName())) {
@@ -556,25 +564,44 @@ public final class TeamSyncService implements AutoCloseable {
         return m.replaceAll("[^A-Za-z0-9._-]+", "_");
     }
 
+    /**
+     * V_16.21: what goes into the own file at the next look, in one write. The folder may be a slow or lost network drive, and most of this is
+     * said while the user clicks or an API is captured.
+     */
+    private final java.util.Queue<String> toWrite = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
     private void appendFolderEvent(Map<String, Object> ev) {
+        toWrite.add(Json.write(ev));
+    }
+
+    /** What could not be written stays for the next time. */
+    private synchronized void write() throws IOException {
         java.nio.file.Path f = ownFolderFile();
-        if (f == null) {
+        List<String> l = new ArrayList<>(toWrite);
+        if (f == null || l.isEmpty()) {
             return;
         }
-        try {
-            java.nio.file.Files.writeString(f, Json.write(ev) + "\n", StandardCharsets.UTF_8,
-                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
-        } catch (IOException e) {
-            lastStatus = "Không ghi được file nhóm: " + e.getMessage();
-            fireChanged();
+        java.nio.file.Files.writeString(f, String.join("\n", l) + "\n", StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        for (int i = 0; i < l.size(); i++) {
+            toWrite.poll();
         }
+    }
+
+    private String others(int came) {
+        int n = activePeers().size();
+        return (n == 0 ? "Đang đồng bộ, chưa thấy ai khác" : "Đang đồng bộ, " + n + " người khác đang mở") + (came > 0 ? ", vừa nhận " + came + " mục" : "");
+    }
+
+    private static String why(Exception e) {
+        return e instanceof java.net.ConnectException ? "không có phòng nào ở địa chỉ này" : e instanceof java.net.http.HttpTimeoutException ? "phòng không trả lời" : String.valueOf(e.getMessage());
     }
 
     private void pollFolderSafe() {
         try {
             pollFolderNow();
         } catch (Exception ex) {
-            lastStatus = "Lỗi đọc thư mục nhóm: " + ex.getMessage();
+            lastStatus = "Không đọc được thư mục chung: " + ex.getMessage();
             fireChanged();
         }
     }
@@ -584,6 +611,12 @@ public final class TeamSyncService implements AutoCloseable {
         java.nio.file.Path dir = folderDir;
         if (mode != Mode.FOLDER || dir == null) {
             return;
+        }
+        boolean written = true;
+        try {
+            write();
+        } catch (IOException e) {
+            written = false;
         }
         java.nio.file.Path own = ownFolderFile();
         int applied = 0;
@@ -642,9 +675,11 @@ public final class TeamSyncService implements AutoCloseable {
                 }
             }
         }
-        lastStatus = "Thư mục chung: " + dir + " · " + activePeers().size() + " người khác"
-                + (applied > 0 ? " · vừa nhận " + applied + " cập nhật" : "");
-        fireChanged();
+        String now = written ? others(applied) : "Chưa ghi được phần của bạn vào thư mục chung, đang thử lại";
+        if (applied > 0 || !now.equals(lastStatus)) {              // it looks every few seconds; mostly there is nothing to tell
+            lastStatus = now;
+            fireChanged();
+        }
     }
 
     // ------------------------------------------------------------------ Client polling
@@ -656,7 +691,7 @@ public final class TeamSyncService implements AutoCloseable {
         try {
             pollOnceNow();
         } catch (Exception ex) {
-            lastStatus = "Mất kết nối tạm: " + ex.getMessage();
+            lastStatus = "Mất kết nối, đang thử lại: " + why(ex);
             fireChanged();
         }
     }
@@ -674,7 +709,7 @@ public final class TeamSyncService implements AutoCloseable {
         }
         HttpResponse<String> resp = http.send(rb.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         if (resp.statusCode() != 200) {
-            lastStatus = "Lỗi phòng (" + resp.statusCode() + ")";
+            lastStatus = resp.statusCode() == 401 ? "Sai mật khẩu phòng" : "Phòng trả lỗi " + resp.statusCode();
             fireChanged();
             return;
         }
@@ -710,7 +745,7 @@ public final class TeamSyncService implements AutoCloseable {
             }
         }
         lastSeenSeq = Math.max(lastSeenSeq, newSeq);
-        lastStatus = "Đang đồng bộ (" + activePeers().size() + " người online)";
+        lastStatus = others(0);
         fireChanged();
     }
 
