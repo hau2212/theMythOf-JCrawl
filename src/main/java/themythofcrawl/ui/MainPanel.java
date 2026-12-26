@@ -1659,14 +1659,11 @@ public final class MainPanel {
     }
 
     void openTagManager() {
-        TagManagerDialog.show(this);
+        TagForm.open(this);
     }
 
-    void openLineage(ApiGroup g, Component anchor, int x, int y) {
-        if (g != null) {
-            LineageDialog.show(this, g);
-        }
-    }
+    /** The window with the captures of one API, null = never opened. */
+    CopiesForm.Open captures;
 
     void createClusterDialog(List<ApiGroup> gs) {
         if (gs == null || gs.isEmpty()) {
@@ -2078,7 +2075,7 @@ public final class MainPanel {
             case DUP -> {
                 if (g.dupTotal() > 1) {
                     pushNav(g);
-                    LineageDialog.showFloating(this, g);
+                    CopiesForm.open(this, g);
                 }
             }
             case QA -> {

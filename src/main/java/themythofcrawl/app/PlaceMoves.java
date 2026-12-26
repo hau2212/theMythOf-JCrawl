@@ -20,7 +20,7 @@ import themythofcrawl.place.PlacementBook;
 public final class PlaceMoves {
     /** How one API stood before the move. */
     private record Before(ApiGroup g, String branch, boolean pending, boolean dupPending, PlaceHint hint, String place, boolean confirmed,
-                          boolean waits, Integer origin, String originBranch, String originAt, boolean hidden) {
+                          boolean waits, Integer origin, String originBranch, String originAt, boolean hidden, int no) {
     }
 
     /** What a move did. {@code added}: the branches that did not exist before it, the deepest last. {@code path} null = each stayed where it was. */
@@ -32,6 +32,10 @@ public final class PlaceMoves {
         private final List<Before> before;
         private final Bundles bundles;
         private boolean undone;
+        /** What was hidden before is hidden again. */
+        private boolean shows;
+        /** The API that became the first one, null = that did not change. */
+        private ApiGroup first;
 
         private Done(String path, List<String> added, int moved, List<Before> before, Bundles bundles) {
             this.path = path;
@@ -88,12 +92,64 @@ public final class PlaceMoves {
         return new Done(null, List.of(), e.hide(gs, note), before, bundles);
     }
 
+    /** V_16.21: back into the crawl. */
+    public Done show(Collection<ApiGroup> gs) {
+        Bundles bundles = new Bundles(e);
+        List<Before> before = before(gs);
+        Done d = new Done(null, List.of(), e.show(gs), before, bundles);
+        d.shows = true;
+        return d;
+    }
+
+    /** V_16.21: of every one of these APIs only the first capture stays in sight. {@link Done#moved}: how many others were hidden; null = it was so already. */
+    public Done onlyFirst(Collection<String> keys, String note) {
+        List<ApiGroup> first = new ArrayList<>(), rest = new ArrayList<>();
+        for (String k : keys) {
+            ApiGroup o = e.originOf(k);
+            if (o == null) {
+                continue;
+            }
+            if (o.hidden() || o.pending() || o.dupPending()) {
+                first.add(o);
+            }
+            e.copiesOf(k).stream().filter(c -> c.gid() != o.gid() && !c.hidden()).forEach(rest::add);
+        }
+        if (first.isEmpty() && rest.isEmpty()) {
+            return null;
+        }
+        Bundles bundles = new Bundles(e);
+        List<ApiGroup> all = new ArrayList<>(first);
+        all.addAll(rest);
+        List<Before> before = before(all);
+        e.show(first.stream().filter(ApiGroup::hidden).toList());
+        e.confirm(first.stream().filter(ApiGroup::pending).toList(), "bản gốc");
+        Done d = new Done(null, List.of(), rest.isEmpty() ? 0 : e.hide(rest, note), before, bundles);
+        d.shows = true;
+        return d;
+    }
+
+    /** V_16.21: {@code g} is the capture the others are compared with. Null = it is already, or that can not be. */
+    public Done first(ApiGroup g) {
+        if (g == null || e.isOrigin(g)) {
+            return null;
+        }
+        Bundles bundles = new Bundles(e);
+        List<Before> before = before(e.copiesOf(g.bookKey()));
+        if (!e.promoteToOrigin(g)) {
+            return null;
+        }
+        Done d = new Done(null, List.of(), 1, before, bundles);
+        d.shows = true;
+        d.first = g;
+        return d;
+    }
+
     private List<Before> before(Collection<ApiGroup> gs) {
         List<Before> before = new ArrayList<>();
         for (ApiGroup g : gs) {
             PlacementBook.Record r = Text.blank(g.bookKey()) ? null : e.book().get(g.bookKey());
             before.add(new Before(g, g.branch(), g.pending(), g.dupPending(), g.placeHint(), r == null ? null : r.place, r != null && r.placeConfirmed,
-                    r != null && r.pending, r == null ? null : r.originGid, r == null ? null : r.originBranch, r == null ? null : r.originAt, g.hidden()));
+                    r != null && r.pending, r == null ? null : r.originGid, r == null ? null : r.originBranch, r == null ? null : r.originAt, g.hidden(), g.dupNo()));
         }
         return before;
     }
@@ -106,12 +162,20 @@ public final class PlaceMoves {
         d.undone = true;
         int n = 0;
         List<ApiGroup> back = new ArrayList<>();
+        PlacementBook.Record led = d.first == null ? null : e.book().get(d.first.bookKey());
+        boolean leads = led != null && led.originGid != null && led.originGid == d.first.gid();      // nobody chose another one since
+        List<ApiGroup> in = d.before.stream().filter(b -> !b.hidden && b.g.foldedInto() == 0 && hidden(b.g)).map(Before::g).toList();
+        List<ApiGroup> out = d.before.stream().filter(b -> d.shows && b.hidden && stayed(d, b) && e.group(b.g.gid()) == b.g).map(Before::g).toList();
+        n += in.isEmpty() ? 0 : e.show(in);
+        n += out.isEmpty() ? 0 : e.hide(out, "hoàn tác hiện lại");
         for (Before b : d.before) {
             ApiGroup g = b.g;
-            if (g.hidden() && !b.hidden && g.foldedInto() == 0 && e.hiddenGroups().contains(g) && e.show(List.of(g)) > 0) {
+            if (leads && b.g.bookKey().equals(led.key)) {
+                led.originGid = b.origin;
+                g.setDupNo(b.no);
                 n++;
             }
-            if (e.group(g.gid()) != g || !Hierarchy.same(g.branch(), d.path == null ? b.branch : d.path)) {
+            if (!stayed(d, b) || e.group(g.gid()) != g && !(d.shows && b.hidden && hidden(g))) {
                 continue;
             }
             if (!g.branch().equals(b.branch)) {
@@ -143,6 +207,16 @@ public final class PlaceMoves {
         }
         e.changes().structure();
         return n;
+    }
+
+    private static boolean stayed(Done d, Before b) {
+        return Hierarchy.same(b.g.branch(), d.path == null ? b.branch : d.path);
+    }
+
+    private boolean hidden(ApiGroup g) {
+        synchronized (e) {
+            return e.hidden.get(g.gid()) == g;
+        }
     }
 
     // ------------------------------------------------------------------ remembered places

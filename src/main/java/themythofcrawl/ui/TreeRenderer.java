@@ -19,6 +19,7 @@ import javax.swing.UIManager;
 import javax.swing.tree.TreeCellRenderer;
 
 import themythofcrawl.app.Engine;
+import themythofcrawl.app.TagDesk;
 import themythofcrawl.core.Audit;
 import themythofcrawl.core.AuditLevel;
 import themythofcrawl.core.Hierarchy;
@@ -878,6 +879,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             if (shownTags >= 2) {
                 break;
             }
+            if (saidAlready(g, tagId)) {
+                continue;
+            }
             ApiTagCatalog.TagDef def = engine != null ? engine.tagCatalog().byId(tagId) : null;
             Theme.Token ttok = Icons.tokenForKey(th, def != null ? def.colorKey() : "warn");
             x = addChip(th, nl, def != null ? def.label() : tagId, th.smallBoldFont, ttok.fill(), ttok.border(), ttok.text(),
@@ -885,6 +889,11 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             shownTags++;
         }
         return Math.max(x, vx + th.scaled(20));
+    }
+
+    /** V_16.21: the chips "Lỗi 2" and "Q&A 1" say it already. */
+    private static boolean saidAlready(ApiGroup g, String tag) {
+        return TagDesk.needed(g, tag);
     }
 
     /** V_11.6: clickable Q&A and bug chips (they lead straight to the Q&A / the Lỗi tab). V_11.7: + the server state. */
@@ -1123,6 +1132,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         for (String tagId : g.tags()) {
             if (shownTags >= 2) {
                 break;
+            }
+            if (saidAlready(g, tagId)) {
+                continue;
             }
             ApiTagCatalog.TagDef def = engine != null ? engine.tagCatalog().byId(tagId) : null;
             Theme.Token ttok = Icons.tokenForKey(th, def != null ? def.colorKey() : "warn");

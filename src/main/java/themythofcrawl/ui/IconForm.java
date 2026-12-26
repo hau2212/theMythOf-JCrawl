@@ -50,7 +50,7 @@ final class IconForm extends JPanel {
     final ModernToggleSwitch boxed = new ModernToggleSwitch(false);
     final JTextField letters = new JTextField(5);
     final SegmentedToggle ground = new SegmentedToggle("Nền nhạt", "Nền đậm", "Chỉ viền");
-    final transient PickGrid<String> colours = new PickGrid<>("Màu", 34, 30, false, IconForm::colourName, this::drawColour);
+    final transient PickGrid<String> colours = new PickGrid<>("Màu", 34, 30, false, IconForm::colourName, IconForm::drawColour);
     final JTextField code = new JTextField(9);
     final JButton pickPicture = Ui.secondaryBtn("Chọn ảnh...", t -> Icons.upload(t.fg), this::pickPicture);
     private final JLabel codeWrong = Ui.muted("Dạng #0EA5E9, để trống thì lấy màu ở trên"), picture = new JLabel(), pictureSays = Ui.muted(" ");
@@ -286,7 +286,7 @@ final class IconForm extends JPanel {
         i.paintIcon(icons, g, (in.width - i.getIconWidth()) / 2, (in.height - i.getIconHeight()) / 2);
     }
 
-    private void drawColour(Graphics2D g, Theme t, String key, Rectangle in, boolean on) {
+    static void drawColour(Graphics2D g, Theme t, String key, Rectangle in, boolean on) {
         g.setColor(Icons.tokenForKey(t, key).solidFill());
         int m = on ? 5 : 4;
         g.fillRect(m, m, in.width - 2 * m, in.height - 2 * m);

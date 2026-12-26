@@ -137,7 +137,12 @@ public final class ClickAudit {
         dialog("Nhóm", () -> TeamCollabDialog.buildPanel(null, e, 0, null, null));
         dialog("Hàng chờ chặn", () -> ProxyInterceptDialog.buildView(e, ui[0], null, null).panel());
         dialog("Composer", () -> new ComposerForm(ui[0], g, null).panel);
-        dialog("Lineage", () -> LineageDialog.buildView(ui[0], g.bookKey(), g, null, null, null, null).panel());
+        dialog("Các lần bắt", () -> {
+            CopiesForm f = new CopiesForm(ui[0], x -> { }, () -> { });
+            f.show(g);
+            return f.panel;
+        });
+        dialog("Nhãn của API", () -> new TagForm(ui[0], x -> { }, x -> { }).panel);
         dialog("Excel placeholder", () -> ExcelPlaceholderDialog.buildPanel(null, e, null, null, null));
 
         menu("Menu API (chuột phải)", () -> ActionMenus.forApi(ui[0].root(), e, g, null, null).menu());

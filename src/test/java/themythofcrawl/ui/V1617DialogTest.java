@@ -159,9 +159,9 @@ class V1617DialogTest {
         m.put("doi-ten-nhanh", () -> BranchForm.edit(ui, ListWorld.CART, false));
         m.put("soan-request", () -> ComposerForm.open(at, ui.engine, g, null, null));
         m.put("pham-vi", () -> ScopeForm.open(ui, false, themythofcrawl.model.RoleScopes.Scope.BRANCH, List.of(ListWorld.CART), List.of(g), null));
-        m.put("nhan", () -> TagManagerDialog.show(ui));
+        m.put("nhan", () -> TagForm.open(ui));
         m.put("dong-bo", () -> TeamCollabDialog.show(at, ui.engine, 0, () -> { }));
-        m.put("nguon-goc", () -> LineageDialog.show(ui, g));
+        m.put("nguon-goc", () -> CopiesForm.open(ui, g));
         m.put("chan-gui-lai", () -> ActionWorkbenchDialog.show(at, ui.engine, g, null, 0, () -> { }));
         m.put("doi-id", () -> ActionMenus.showManualIdReplaceDialog(at, ui.engine, g, List.of("7"), List.of("8"), null, () -> { }));
         m.put("cac-mau", () -> MarkDialogs.list(ui));

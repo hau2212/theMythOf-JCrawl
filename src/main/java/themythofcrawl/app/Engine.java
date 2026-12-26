@@ -198,6 +198,7 @@ public final class Engine {
     private final RoleDesk roleDesk = new RoleDesk(this);
     private final ApiNumbers numbers = new ApiNumbers(this);
     private final PlaceMoves moves = new PlaceMoves(this);
+    private final TagDesk tagDesk = new TagDesk(this);
     private final Removals removals = new Removals(this);
     private final BranchEdits edits = new BranchEdits(this);
     private final themythofcrawl.core.Decisions decisions = new themythofcrawl.core.Decisions(this::keepState);
@@ -1479,29 +1480,12 @@ public final class Engine {
         if (Text.blank(bookKey) || Text.blank(tagId)) {
             return false;
         }
-        String norm = ApiTagCatalog.normalizeId(tagId);
-        boolean changed = book.setTag(bookKey, norm, present);
-        for (ApiGroup cp : copiesOf(bookKey)) {
-            if (present ? cp.addTag(norm) : cp.removeTag(norm)) {
-                if (ApiTagCatalog.TAG_REFRESH.equals(norm) && present) {
-                    cp.setSuspectedRefresh(false);
-                }
-                touch(cp);
-                changed = true;
-            }
-        }
-        if (changed) {
-            PlacementBook.Record rec = book.get(bookKey);
-            if (rec != null && ApiTagCatalog.TAG_REFRESH.equals(norm)) {
-                book.event(PlacementBook.Action.TAG_REFRESH, bookKey, rec.gid, rec.method, rec.path, null, null,
-                        (present ? "Gắn" : "Gỡ") + " nhãn [Tải lại]");
-            }
-            synchronized (this) {
-                stateDirty = true;
-            }
-            changes.structure();
-        }
-        return changed;
+        return tagDesk.put(List.of(bookKey), tagId, present) != null;
+    }
+
+    /** V_16.21: which API has which tag; what is done there can be taken back. */
+    public TagDesk tagDesk() {
+        return tagDesk;
     }
 
     public List<PlacementBook.Record> taggedRecords(String tagId) {
@@ -4104,20 +4088,8 @@ public final class Engine {
         if (Text.blank(bookKey)) {
             return 0;
         }
-        ApiGroup origin = originOf(bookKey);
-        if (origin == null) {
-            return 0;
-        }
-        if (origin.hidden()) {
-            show(List.of(origin));
-        }
-        if (origin.pending() || origin.dupPending()) {
-            confirm(List.of(origin), "Xác nhận bản gốc");
-        }
-        List<ApiGroup> others = copiesOf(bookKey).stream()
-                .filter(c -> c.gid() != origin.gid() && !c.hidden())
-                .toList();
-        return others.isEmpty() ? 0 : hide(others, "Chỉ giữ bản gốc (" + Text.apiLabel(origin.gid()) + ")");
+        PlaceMoves.Done d = moves.onlyFirst(List.of(bookKey), "chỉ giữ bản gốc");
+        return d == null ? 0 : d.moved;
     }
 
     /** Di chuyển một bản sao về đúng nhánh của API GỐC định hình (hoặc vị trí giữ chỗ). */

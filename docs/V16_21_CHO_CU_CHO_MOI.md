@@ -41,7 +41,7 @@ Không chức năng nào bị bỏ mà không ghi lý do.
 | Chỉ giữ bản gốc | "Chỉ giữ bản gốc" ở thanh dưới |
 | Các lần bắt (hộp thoại) | Bảng "Bắt trùng" gom sẵn mọi lần bắt; chuột phải, "Xem chuỗi các lần bắt..." mở hộp cũ |
 | Chép STT và path | Chuột phải, "Chép STT và đường dẫn" |
-| Nhãn "Tự tải lại", Quản lý nhãn | Chuột phải, khung chi tiết; "Thao tác, Quản lý nhãn..." |
+| Nhãn "Tự tải lại", Quản lý nhãn | Chuột phải, khung chi tiết; "Thao tác, Nhãn và API tải lại..." |
 | Sửa, Thêm, Quên, Cho phép bắt lại (giữ chỗ) | "Đổi nhánh giữ..." (F2), "Thêm chỗ giữ...", "Quên chỗ" (Delete), "Cho bắt lại" |
 | Lọc: đang có, chờ, đã xóa | Chip có số |
 | Hoàn tác dòng nhật ký, Xóa nhật ký | "Hoàn tác dòng này"; "Thao tác, Xóa lịch sử chỗ..." |
@@ -141,7 +141,7 @@ Hộp "Bật, tắt vai trò" (`ScopeForm` thay `RoleScopeDialog`), mở từ Va
 | "Khôi phục mặc định" cho tất cả | Nút cùng tên, chọn một mục hoặc mọi mục, ghi rõ đổi mấy tùy chọn, hoàn tác được |
 | Bắt API, Trùng lặp & vị trí | Bắt API; Trùng và vị trí |
 | Regex sai vẫn lưu, JCrawl bắt mọi thứ | Báo ngay dưới ô và không lưu; Regex đúng thì ghi khớp mấy trong số API đã bắt |
-| Quản lý nhãn, Các mẫu đã đánh dấu | Trùng và vị trí |
+| Nhãn và API tải lại, Các mẫu đã đánh dấu | Trùng và vị trí |
 | Gửi request, Repeater (tên tab) | Gửi request |
 | Chặn & gửi lại, chế độ thao tác, chờ duyệt tối đa, cách gửi request đang giữ | Chặn |
 | File Excel đầu vào, Chép STT + path | File Excel |
@@ -241,3 +241,32 @@ Thay cho `NodeEditorDialog`, `RenameBranchDialog`, `LevelsDialog`, `NodeTypeMana
 | 42 icon chia tám nhóm, phải bấm từng nhóm | Thấy cả 42 icon một lúc; tìm được cả khi gõ không dấu |
 | Ảnh dài bị bóp thành vuông; file hỏng thì icon trống | Ảnh giữ đúng hình dạng; file không đọc được thì nói rõ, icon cũ giữ nguyên |
 | Nạp file loại nhánh: file hỏng thì mất hết loại đang có | File hỏng thì nói rõ và không đổi gì. File đúng thì thêm vào, loại của bạn vẫn còn |
+
+## Nhãn của API (`TagForm`, lõi `TagDesk`)
+
+Thay cho `TagManagerDialog`.
+
+| Trước | Bây giờ |
+|---|---|
+| Hai tab: "Endpoint đã gắn nhãn" và "Danh mục nhãn" | Một màn: các nhãn bên trái kèm số API, bấm một nhãn thì bên phải là tên, màu, mô tả và các API của nhãn đó |
+| Ô lọc "Mọi API có nhãn hoặc được gợi ý", "Chỉ API được gợi ý là tải lại" | Hai dòng đầu của danh sách: "Tất cả API có nhãn" và "Có thể là tải lại" |
+| Tên nhãn REFRESH, INIT, POLLING, ACTION-CORE, BUG, Q&A, INFO | Tải lại, Khởi tạo, Gọi định kỳ, Thao tác chính, Có lỗi, Có câu hỏi, Có ghi chú. File Excel và file của nhóm vẫn ghi mã cũ; tên bạn tự đặt thì giữ nguyên |
+| Gõ "Mã nhãn", "Tên hiển thị", chọn màu bằng tên, bấm "Thêm / Cập nhật nhãn" | Gõ tên, bấm ô màu, đổi là lưu ngay. Mã tự đặt theo tên; tên trùng hoặc trống thì nói rõ và giữ tên cũ |
+| Xóa nhãn: API vẫn mang mã nhãn đã xóa | Xóa là gỡ khỏi mọi API, có Hoàn tác nên không hỏi. Tải lại, Có lỗi, Có câu hỏi, Có ghi chú không xóa được và có nói lý do |
+| "Khôi phục mặc định" xóa cả nhãn tự tạo | "Đưa nhãn có sẵn về ban đầu" trong "Thao tác": nhãn tự tạo vẫn còn, có Hoàn tác |
+| Gợi ý "Tải lại?" không bỏ được | "Không phải tải lại": API đó không bị gợi ý nữa |
+| "Gắn / gỡ nhãn Tải lại", "Gỡ tất cả nhãn", "Chỉ giữ bản gốc, ẩn các lần sau", "Xem các lần bắt..." | Hàng nút dưới bảng và chuột phải, làm được cho nhiều API một lúc, việc nào cũng hoàn tác được |
+| Gỡ nhãn BUG khi API còn lỗi thì nhãn tự hiện lại | Nút mờ đi và nói vì sao |
+| Cột "Sau hành động (Trigger)", "Lần lặp", "Số bản" | "Ngay sau", "Tự tải lại", "Lần bắt" |
+
+## Các lần bắt (`CopiesForm`)
+
+Thay cho `LineageDialog`.
+
+| Trước | Bây giờ |
+|---|---|
+| Cột Bản, Vai trò, Mã API, Vị trí trong cây, Trạng thái, Nhãn, STT / Excel, Lần cuối | Lần, API, Nhánh, Tình trạng, STT, Nhãn, Bắt lúc. "Bản gốc" ghi ngay ở cột Lần |
+| Khung lời khuyên dài phía trên | Một câu nói lần đang bôi là gì; nút chính đổi theo: "Giữ thêm lần này", "Hiện lại" hoặc "Chỉ giữ bản gốc" |
+| Mười nút trong hai hàng | Bốn nút hay dùng dưới bảng, còn lại ở "Thao tác" và chuột phải: xem chỗ đang giữ, chuyển nhánh, sửa STT, gắn nhãn Tải lại, ẩn, xóa |
+| Không việc nào hoàn tác được | Ẩn, hiện, giữ thêm, đổi bản gốc, chuyển nhánh, gắn nhãn, xóa: đều có Hoàn tác, Ctrl+Z |
+| "Ghim nổi" | Bỏ: cửa sổ này không chặn cửa sổ chính, luôn nằm trên nó. Mở cho API khác thì dùng lại cửa sổ đang mở |

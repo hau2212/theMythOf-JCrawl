@@ -23,8 +23,6 @@ public final class UiPrefs {
     public static final String KEY_RAIL_COLLAPSED = "tmoc.ui.railCollapsed";
     public static final String KEY_TOP_COMPACT = "tmoc.ui.topCompact";
     public static final String KEY_INSPECTOR_EXPANDED = "tmoc.ui.inspectorExpanded";
-    public static final String KEY_LINEAGE_W = "tmoc.ui.lineage.width";
-    public static final String KEY_LINEAGE_H = "tmoc.ui.lineage.height";
     public static final String KEY_INTERCEPT_W = "tmoc.ui.intercept.width";
     public static final String KEY_INTERCEPT_H = "tmoc.ui.intercept.height";
     public static final String KEY_COMPOSER_W = "tmoc.ui.composer.width";
@@ -228,25 +226,6 @@ public final class UiPrefs {
         if (prefs != null) {
             prefs.set(KEY_INSPECTOR_EXPANDED, Boolean.toString(expanded));
         }
-    }
-
-    public static Dimension lineageSize(Prefs prefs) {
-        int defW = 1040;
-        int defH = 620;
-        if (prefs == null) {
-            return new Dimension(defW, defH);
-        }
-        int w = parseClampedInt(prefs.get(KEY_LINEAGE_W), defW, 860, 2400);
-        int h = parseClampedInt(prefs.get(KEY_LINEAGE_H), defH, 520, 1400);
-        return new Dimension(w, h);
-    }
-
-    public static void setLineageSize(Prefs prefs, int width, int height) {
-        if (prefs == null || width < 700 || height < 420) {
-            return;
-        }
-        prefs.set(KEY_LINEAGE_W, Integer.toString(Math.max(860, Math.min(2400, width))));
-        prefs.set(KEY_LINEAGE_H, Integer.toString(Math.max(520, Math.min(1400, height))));
     }
 
     public static Dimension interceptSize(Prefs prefs) {

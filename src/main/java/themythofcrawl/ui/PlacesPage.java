@@ -31,6 +31,7 @@ import javax.swing.Timer;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.PlaceMoves;
+import themythofcrawl.app.TagDesk;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
@@ -316,7 +317,7 @@ final class PlacesPage {
         ClusterMenu m = ClusterMenu.popup();
         m.cluster(Theme.Cluster.ARRANGE);
         m.item("Thêm chỗ giữ...", Icons::plus, () -> PlaceForm.open(ui, this::kept));
-        m.item("Quản lý nhãn...", Icons::tag, ui::openTagManager);
+        m.item("Nhãn và API tải lại...", Icons::tag, ui::openTagManager);
         if (!engine.book().log().isEmpty()) {
             m.cluster(Theme.Cluster.DANGER);
             m.item("Xóa lịch sử chỗ...", Icons::trash, () -> {
@@ -978,7 +979,7 @@ final class PlacesPage {
             });
         }
         if (part == Part.TWICE && g != null) {
-            m.item("Xem chuỗi các lần bắt...", Icons::lineageGraph, () -> LineageDialog.show(ui, g));
+            m.item("Các lần bắt...", Icons::dup, () -> CopiesForm.open(ui, g));
         }
         if (part != Part.KEPT && key != null && engine.book().get(key) != null) {
             m.item("Xem chỗ đang giữ", Icons::compass, () -> kept(key));
@@ -1036,12 +1037,7 @@ final class PlacesPage {
                 if (!ask.isEmpty()) {
                     done(ask.size() == 1 ? Text.apiLabel(ask.get(0).gid()) + ": giữ thêm lần này" : "Đã giữ thêm " + ask.size() + " lần bắt", List.of(engine.moves().keep(ask, "giữ thêm")), null);
                 } else if (!gone.isEmpty()) {
-                    engine.show(gone);
-                    changed();
-                    ui.toastPane.showUndoToast("Đã hiện lại " + gone.size() + " lần bắt", "Hoàn tác", () -> {
-                        engine.hide(gone, "hoàn tác hiện lại");
-                        changed();
-                    });
+                    done("Đã hiện lại " + gone.size() + " lần bắt", List.of(engine.moves().show(gone)), null);
                 } else {
                     onlyFirst();
                 }
@@ -1103,28 +1099,10 @@ final class PlacesPage {
         Set<String> keys = new HashSet<>();
         groups().forEach(g -> keys.add(g.bookKey()));
         keys.remove(null);
-        List<ApiGroup> rest = new ArrayList<>(), wait = new ArrayList<>();
-        for (String k : keys) {
-            ApiGroup o = engine.originOf(k);
-            if (o == null) {
-                continue;
-            }
-            if (o.pending()) {
-                wait.add(o);
-            }
-            engine.copiesOf(k).stream().filter(c -> c.gid() != o.gid() && !c.hidden()).forEach(rest::add);
-            if (o.hidden()) {
-                engine.show(List.of(o));
-            }
+        PlaceMoves.Done d = engine.moves().onlyFirst(keys, "chỉ giữ bản gốc");
+        if (d != null) {
+            done("Chỉ giữ bản gốc, đã ẩn " + d.moved + " lần khác", List.of(d), null);
         }
-        if (rest.isEmpty() && wait.isEmpty()) {
-            return;
-        }
-        List<PlaceMoves.Done> d = new ArrayList<>(List.of(engine.moves().hide(rest, "chỉ giữ bản gốc")));
-        if (!wait.isEmpty()) {
-            d.add(engine.moves().keep(wait, "bản gốc"));
-        }
-        done("Chỉ giữ bản gốc, đã ẩn " + rest.size() + " lần khác", d, null);
     }
 
     /** What was done one after the other while its message still stood there is taken back together. */
@@ -1156,25 +1134,21 @@ final class PlacesPage {
     }
 
     void origin(ApiGroup g) {
-        ApiGroup was = engine.originOf(g.bookKey());
-        if (!engine.promoteToOrigin(g)) {
-            return;
-        }
-        changed();
-        if (was != null && was != g) {
-            ui.toastPane.showUndoToast(Text.apiLabel(g.gid()) + " là bản gốc", "Hoàn tác", () -> {
-                engine.promoteToOrigin(was);
-                changed();
-            });
-        } else {
-            ui.flash(Text.apiLabel(g.gid()) + " là bản gốc");
+        PlaceMoves.Done d = engine.moves().first(g);
+        if (d != null) {
+            done(Text.apiLabel(g.gid()) + " là bản gốc", List.of(d), null);
         }
     }
 
     private void tag(Collection<String> keys, boolean on) {
-        long n = keys.stream().filter(k -> engine.toggleEndpointTag(k, ApiTagCatalog.TAG_REFRESH, on)).count();
+        TagDesk.Done d = engine.tagDesk().put(keys, ApiTagCatalog.TAG_REFRESH, on);
         changed();
-        ui.flash((on ? "Đã gắn nhãn Tải lại cho " : "Đã gỡ nhãn Tải lại của ") + n + " API");
+        if (d != null) {
+            ui.undoable((on ? "Đã gắn nhãn Tải lại cho " : "Đã gỡ nhãn Tải lại của ") + d.apis + " API", () -> {
+                engine.tagDesk().undo(d);
+                changed();
+            });
+        }
     }
 
     void remove() {

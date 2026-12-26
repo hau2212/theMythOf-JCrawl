@@ -92,7 +92,13 @@ class V71ButtonAuditTest {
                     collectDead(TeamCollabDialog.buildPanel(null, e, 0, null, null), "Nhóm", dead, seen);
                     collectDead(ProxyInterceptDialog.buildView(e, ui, null, null).panel(), "Hàng chờ chặn", dead, seen);
                     collectDead(new ComposerForm(ui, g, null).panel, "Soạn request", dead, seen);
-                    collectDead(LineageDialog.buildView(ui, g.bookKey(), g, null, null, null, null).panel(), "Lineage", dead, seen);
+                    CopiesForm copies = new CopiesForm(ui, x -> { }, () -> { });
+                    copies.show(g);
+                    collectDead(copies.panel, "Các lần bắt", dead, seen);
+                    collectDead(copies.menu().menu(), "Menu các lần bắt", dead, seen);
+                    TagForm tags = new TagForm(ui, x -> { }, x -> { });
+                    collectDead(tags.panel, "Nhãn của API", dead, seen);
+                    collectDead(tags.menu().menu(), "Menu nhãn", dead, seen);
                     collectDead(ExcelPlaceholderDialog.buildPanel(null, e, null, null, null), "Excel placeholder", dead, seen);
                     collectDead(ActionMenus.forApi(null, e, g, null, null).menu(), "Menu API", dead, seen);
                     JPopupMenu tb = new JPopupMenu();

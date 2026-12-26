@@ -53,9 +53,8 @@ import themythofcrawl.ui.theme.Theme;
 /**
  * Verification suite for V_2.3_beta:
  * 1) Permanent zero-HTML source guard across src/main/java/themythofcrawl/ui/ (Burp disables Swing HTML)
- * 2) Burp html.disable=true runtime verification across StructuredAdviceCard, ActionWorkbenchDialog &amp; LineageDialog
+ * 2) Burp html.disable=true runtime verification across StructuredAdviceCard, ActionWorkbenchDialog
  * 3) Redesigned minimalist 2-cell [ BẬT | TẮT ] Roles switch renderer + custom editor + right SegmentedToggle
- * 4) Floating, draggable, resizable LineageDialog (modeless, Pin button, persisted size, auto-stretching columns)
  * 5) Version metadata consistency for immutable V_2.3_beta
  */
 final class V23BetaTest {
@@ -149,8 +148,9 @@ final class V23BetaTest {
                         ui.root(), e, dup, null, dup.branch(), ActionWorkbenchDialog.TAB_STRATEGY, () -> { }, () -> { });
                 assertNoRawHtmlAnywhere(wb, "ActionWorkbenchDialog Tab 1");
 
-                LineageDialog.View view = LineageDialog.buildView(ui, dup.bookKey(), dup, ui.root(), () -> { }, p -> { }, t -> { });
-                assertNoRawHtmlAnywhere(view.panel(), "LineageDialog");
+                CopiesForm f = new CopiesForm(ui, x -> { }, () -> { });
+                f.show(dup);
+                assertNoRawHtmlAnywhere(f.panel, "CopiesForm");
             } finally {
                 ui.dispose();
             }
@@ -184,64 +184,6 @@ final class V23BetaTest {
                 assertEquals("Bật", tbl.getValueAt(2, 1));
                 ui.roles.toggle(2);
                 assertFalse(e.roles().get(1).enabled());
-            } finally {
-                ui.dispose();
-            }
-        });
-    }
-
-    @Test
-    void lineageDialogIsFloatingDraggableResizableAndPersistsSize(@TempDir Path dir) throws Exception {
-        // Verify floating/modeless/resizable contract in LineageDialog source & MainPanel DUP handler
-        String lineageSrc = Files.readString(Path.of("src/main/java/themythofcrawl/ui/LineageDialog.java"), StandardCharsets.UTF_8);
-        assertTrue(lineageSrc.contains("ModalityType.MODELESS"), "LineageDialog must be non-modal/floating");
-        assertTrue(lineageSrc.contains("dlg.setResizable(true)"), "LineageDialog must be resizable");
-        assertTrue(lineageSrc.contains("dlg.setAlwaysOnTop"), "LineageDialog must support Pin on top");
-        String mainSrc = Files.readString(Path.of("src/main/java/themythofcrawl/ui/MainPanel.java"), StandardCharsets.UTF_8);
-        assertTrue(mainSrc.contains("LineageDialog.showFloating(this, g)"),
-                "Clicking DUP chip in MainPanel must open floating LineageDialog instead of a popup that can not be moved");
-
-        Prefs prefs = Prefs.memory();
-        UiPrefs.setLineageSize(prefs, 1180, 680);
-        assertEquals(new Dimension(1180, 680), UiPrefs.lineageSize(prefs));
-
-        Engine e = newEngine(prefs);
-        e.setDestination("Hệ thống > Cài đặt > Phân quyền");
-        e.process(UiSmokeTest.msg("GET", "/api/v1/admin/permissions"), "Proxy", true, e.activeBranch().id());
-        e.setDestination("Hệ thống > Người dùng > Vai trò & Quyền");
-        e.process(UiSmokeTest.msg("GET", "/api/v1/admin/permissions"), "Proxy", true, e.activeBranch().id());
-        Workspaces ws = newWorkspaces(prefs, dir);
-
-        edt(() -> {
-            applyLaf(false);
-            UIManager.put("html.disable", Boolean.TRUE);
-            MainPanel ui = new MainPanel(e, ws, new UiSmokeTest.HeadlessHost(), "v23-lineage");
-            try {
-                ApiGroup dup = e.groups().get(1);
-                AtomicReference<String> titleRef = new AtomicReference<>("");
-                LineageDialog.View view = LineageDialog.buildView(
-                        ui, dup.bookKey(), dup, ui.root(), () -> { }, p -> { }, titleRef::set);
-
-                assertTrue(titleRef.get().contains("/api/v1/admin/permissions"),
-                        "Header title must include target endpoint");
-                assertNotNull(view.pinButton(), "Floating LineageDialog must provide a Pin toggle button");
-                assertEquals("lineagePinBtn", view.pinButton().getName());
-
-                JTable tbl = view.table();
-                assertTrue(tbl.getColumnModel().getColumn(4).getPreferredWidth() >= 128,
-                        "Trạng thái column must fit 'Chờ bạn chọn' without clipping");
-                assertTrue(tbl.getColumnModel().getColumn(7).getPreferredWidth() >= 92,
-                        "Lần cuối column must fit '07:21:45' without clipping");
-
-                // Verify dynamic column stretching when window widens to 1280px
-                view.stretchForWidth().accept(1240);
-                int stretchedPathW = tbl.getColumnModel().getColumn(LineageDialog.PATH_COL).getPreferredWidth();
-                assertTrue(stretchedPathW > 480,
-                        "Vị trí trong cây column must expand to absorb wider window width (got " + stretchedPathW + ")");
-
-                List<StructuredAdviceCard> cards = findAll(view.panel(), StructuredAdviceCard.class);
-                assertEquals(1, cards.size());
-                assertNoRawHtmlAnywhere(view.panel(), "Floating LineageDialog");
             } finally {
                 ui.dispose();
             }
@@ -297,15 +239,7 @@ final class V23BetaTest {
                 uiLight.roles.roleTable().setRowSelectionInterval(1, 1);
                 savePng(outDir.resolve("03_roles_switch_light.png"), renderOffscreen(uiLight.roles.panel, 1180, 680));
 
-                // 5. Floating LineageDialog Light (default 1040x620)
-                LineageDialog.View viewL = LineageDialog.buildView(
-                        uiLight, dup.bookKey(), dup, uiLight.root(), () -> { }, p -> { }, t -> { });
-                viewL.stretchForWidth().accept(1000);
-                savePng(outDir.resolve("05_lineage_floating_light.png"), renderOffscreen(viewL.panel(), 1040, 620));
 
-                // 7. Expanded LineageDialog Light (1280x700)
-                viewL.stretchForWidth().accept(1240);
-                savePng(outDir.resolve("07_lineage_expanded_light.png"), renderOffscreen(viewL.panel(), 1280, 700));
             } finally {
                 uiLight.dispose();
             }
@@ -327,19 +261,12 @@ final class V23BetaTest {
                 uiDark.roles.roleTable().setRowSelectionInterval(1, 1);
                 savePng(outDir.resolve("04_roles_switch_dark.png"), renderOffscreen(uiDark.roles.panel, 1180, 680));
 
-                // 6. Floating LineageDialog Dark
-                LineageDialog.View viewD = LineageDialog.buildView(
-                        uiDark, dup.bookKey(), dup, uiDark.root(), () -> { }, p -> { }, t -> { });
-                viewD.stretchForWidth().accept(1000);
-                savePng(outDir.resolve("06_lineage_floating_dark.png"), renderOffscreen(viewD.panel(), 1040, 620));
             } finally {
                 uiDark.dispose();
             }
         });
 
         assertTrue(Files.exists(outDir.resolve("01_workbench_tab1_light.png")));
-        assertTrue(Files.exists(outDir.resolve("05_lineage_floating_light.png")));
-        assertTrue(Files.exists(outDir.resolve("07_lineage_expanded_light.png")));
     }
 
     // ------------------------------------------------------------------ Helpers

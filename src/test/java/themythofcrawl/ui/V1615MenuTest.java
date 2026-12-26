@@ -271,7 +271,7 @@ public class V1615MenuTest {
             for (String want : List.of("Gửi các request chưa gửi", "Gửi mọi API đã bắt", "Hủy hàng đợi gửi", "Chọn vai trò rồi mở...",
                     "Thiết lập chặn...", "Hàng chờ duyệt...", "Chặn và gửi lại...", "Luật...", "Nhật ký chặn, thử luật...", "Giữ lại mọi API thao tác khi crawl",
                     "Tắt mọi chặn, đặt lại từ đầu", "Kho ID...", "Tạo trước để lấy ID mới...", "Hướng dẫn và ví dụ...",
-                    "Chỉ xem nhánh này", "Thêm mục con...", "Thêm mục cùng cấp với nhánh đích...", "Đổi tên, chuyển chỗ...", "Đổi loại và icon...", "Chờ duyệt: request vào nhánh này phải đợi bấm Gửi", "Xóa nhánh...", "Cho phép bắt lại API đã bắt", "Quản lý nhãn và API tải lại...",
+                    "Chỉ xem nhánh này", "Thêm mục con...", "Thêm mục cùng cấp với nhánh đích...", "Đổi tên, chuyển chỗ...", "Đổi loại và icon...", "Chờ duyệt: request vào nhánh này phải đợi bấm Gửi", "Xóa nhánh...", "Cho phép bắt lại API đã bắt", "Nhãn và API tải lại...",
                     "Loại nhánh và icon...", "Các mẫu đã đánh dấu...", "Hướng dẫn chép và chọn nhiều...", "Xóa toàn bộ API và nhánh...")) {
                 assertTrue(whole.contains(want), want + " is gone: " + whole);
             }

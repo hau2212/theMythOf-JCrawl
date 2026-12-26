@@ -163,7 +163,7 @@ final class PlacesSide {
     }
 
     private JButton tag(String key, boolean has) {
-        return link(has ? "Gỡ nhãn Tải lại" : "Gắn nhãn Tải lại", "Nhãn này cho JCrawl biết API được trang tự gọi lại. Cách xử lý chọn ở Quản lý nhãn", () -> does.refresh(key, !has));
+        return link(has ? "Gỡ nhãn Tải lại" : "Gắn nhãn Tải lại", "Nhãn này cho JCrawl biết API được trang tự gọi lại. Cách xử lý chọn ở Nhãn và API tải lại", () -> does.refresh(key, !has));
     }
 
     private void copies(ApiGroup g) {
@@ -177,14 +177,19 @@ final class PlacesSide {
     }
 
     // ------------------------------------------------------------------ one that was found twice
-    void copy(ApiGroup g) {
-        PlacesPage.Seen s = PlacesPage.seen(g);
-        start(g, s.label, s.tone, PlacesPage.which(engine, g) + ", " + Text.apiLabel(g.gid()));
-        column.section(SidePane.text(switch (s) {
+    /** What one capture of an API is, in one sentence. */
+    static String about(Engine engine, ApiGroup g) {
+        return switch (PlacesPage.seen(g)) {
             case CHOOSE -> "Lần này gặp ở nhánh khác với bản gốc. Giữ lại hay chỉ để bản gốc là do bạn chọn.";
             case HIDDEN -> "Đang ẩn khỏi Thu thập. Mọi thứ của nó vẫn lưu trong workspace.";
             case SHOWN -> engine.isOrigin(g) ? "Bản gốc: các lần sau so với bản này." : "Được giữ thêm bên cạnh bản gốc.";
-        }, t -> t.baseFont, null), true);
+        };
+    }
+
+    void copy(ApiGroup g) {
+        PlacesPage.Seen s = PlacesPage.seen(g);
+        start(g, s.label, s.tone, PlacesPage.which(engine, g) + ", " + Text.apiLabel(g.gid()));
+        column.section(SidePane.text(about(engine, g), t -> t.baseFont, null), true);
         SidePane.Grid l = new SidePane.Grid();
         l.line("API", g.method() + " " + g.shownPath(), null);
         l.line("Nhánh", Hierarchy.normalize(g.branch()), null);

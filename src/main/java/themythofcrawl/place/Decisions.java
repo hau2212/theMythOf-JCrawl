@@ -143,7 +143,7 @@ public final class Decisions {
                     + "Bản Gốc (#1) đang ở " + origWhere + ". Bản #" + g.dupNo() + " vừa gặp tại " + g.branch() + ".";
             recs.add("Nên làm: Bấm 'Chỉ giữ Bản Gốc (#1) & Ẩn bản lặp' và gắn nhãn Tự tải lại để danh sách sạch gọn.");
             recs.add("Nếu màn hình mới (" + g.branch() + ") mới là vị trí chính của API này, hãy bấm 'Đặt làm Bản Gốc (#1)'.");
-            recs.add("Bạn có thể bật tự động bỏ qua các lần tải lại sau trong 'Quản lý nhãn'.");
+            recs.add("Bạn có thể bật tự động bỏ qua các lần tải lại sau ở Nhãn và API tải lại.");
             return new SmartAdvice(badge, head, exp, facts, recs, "KEEP_ORIGIN_AND_TAG_REFRESH", true);
         }
 

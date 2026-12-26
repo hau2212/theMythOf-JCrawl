@@ -291,7 +291,7 @@ final class TreeMenus {
         }
         m.item("Chuyển sang nhánh khác...", Icons::folder, () -> ui.moveDialog(List.of(g)));
         m.cluster(Theme.Cluster.VIEW);
-        m.item("Các lần bắt...", Icons::dup, () -> ui.openLineage(g, c, x, y));
+        m.item("Các lần bắt...", Icons::dup, () -> CopiesForm.open(ui, g));
         m.item("Lịch sử vị trí", Icons::compass, () -> ui.showPlaceOf(g.bookKey()));
     }
 

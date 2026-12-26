@@ -54,12 +54,12 @@ public final class Config {
         }
     }
 
-    /** Chính sách xử lý các API gắn tag REFRESH (GET tự tải lại sau hành động POST/PUT/DELETE). */
+    /** What happens when an API with the tag "Tải lại" is met at another branch. */
     public enum RefreshPolicy {
-        TAG_ONLY("Chỉ gắn nhãn Tải lại (không đổi gì khác)"),
-        AUTO_SKIP_DUP("Chỉ giữ bản gốc, bỏ qua lần bắt lại ở nhánh khác (khuyên dùng)"),
-        AUTO_CLUSTER("Gom API tải lại vào 1 cụm trong nhánh"),
-        AUTO_HIDE("Ẩn lần bắt lại của API tải lại (vẫn lưu ở Cần xử lý)");
+        TAG_ONLY("Thêm như API khác, chỉ gắn nhãn"),
+        AUTO_SKIP_DUP("Bỏ qua, chỉ giữ bản gốc (nên dùng)"),
+        AUTO_CLUSTER("Thêm vào, gom chung một nhóm trong nhánh"),
+        AUTO_HIDE("Thêm nhưng ẩn, xem lại ở Cần xử lý");
 
         public final String label;
 

@@ -9,6 +9,7 @@ import java.util.Collection;
 import java.util.List;
 
 import themythofcrawl.app.Engine;
+import themythofcrawl.app.TagDesk;
 import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Text;
@@ -144,7 +145,7 @@ final class ApiMenus {
         m.cluster(Theme.Cluster.VIEW);
         m.item("Xem trong Bảng API", Icons::api, () -> ui.jumpToGroup(g));
         m.item("Hỏi đáp...", Icons::chat, g.qa().isEmpty() ? null : "đang có " + g.qa().size(), () -> ui.qaPage.of(g));
-        m.item("Các lần bắt...", Icons::dup, () -> ui.openLineage(g, at.c(), at.x(), at.y()));
+        m.item("Các lần bắt...", Icons::dup, () -> CopiesForm.open(ui, g));
         m.item("Vì sao là API mới hoặc trùng", Icons::info, () -> MarkDialogs.why(ui, g));
         m.item("Lịch sử vị trí", Icons::compass, () -> ui.showPlaceOf(g.bookKey()));
         if (one && !engine.numbers().ofList(g)) {
@@ -208,27 +209,34 @@ final class ApiMenus {
         Engine engine = ui.engine;
         m.cluster(Theme.Cluster.ROLE);
         for (ApiTagCatalog.TagDef def : engine.tagCatalog().all()) {
-            m.check(def.label().isBlank() ? def.id() : def.label(), !gs.isEmpty() && gs.stream().allMatch(g -> g.hasTag(def.id())), on -> {
-                engine.setApiTag(gs, def.id(), on);
-                ui.tick(true);
-                ui.flash((on ? "Đã gắn" : "Đã gỡ") + " nhãn " + def.id() + " cho " + gs.size() + " API");
-            }).setToolTipText(def.id());
+            m.check(def.label(), !gs.isEmpty() && gs.stream().allMatch(g -> g.hasTag(def.id())), on -> tag(ui, gs, def.id(), on))
+                    .setToolTipText(def.description().isBlank() ? null : def.description());
         }
         m.cluster(Theme.Cluster.ROLE);
         m.item("Nhãn mới...", Icons::plus, () -> {
-            String raw = ui.ask("Mã nhãn mới (ví dụ: AUTH, PAYMENT, NOISE):", "");
-            if (raw != null && !raw.isBlank()) {
-                String id = ApiTagCatalog.normalizeId(raw);
-                if (engine.tagCatalog().byId(id) == null) {
-                    engine.tagCatalog().upsert(new ApiTagCatalog.TagDef(id, raw.trim(), "info", "", false));
-                    engine.saveTagCatalog();
-                }
-                engine.setApiTag(gs, id, true);
-                ui.tick(true);
-                ui.flash("Đã gắn nhãn " + id);
+            String s = ui.ask("Tên nhãn mới, ví dụ Thanh toán, Cần hỏi lại", "");
+            if (!Text.blank(s)) {
+                tag(ui, gs, TagForm.create(engine, s), true);
             }
         });
-        m.item("Quản lý nhãn và API tải lại...", Icons::gear, ui::openTagManager);
+        m.item("Nhãn và API tải lại...", Icons::gear, ui::openTagManager);
+    }
+
+    /** Puts a tag on these APIs or takes it off, with the way back. */
+    static void tag(MainPanel ui, List<ApiGroup> gs, String id, boolean on) {
+        TagDesk desk = ui.engine.tagDesk();
+        TagDesk.Done d = desk.put(gs.stream().map(TagDesk::keyOf).distinct().toList(), id, on);
+        ApiTagCatalog.TagDef t = ui.engine.tagCatalog().byId(id);
+        String name = t == null ? id : t.label();
+        if (d == null) {
+            ui.flash(on ? "Các API này đã có nhãn " + name : "JCrawl tự gắn nhãn " + name + " khi API còn lỗi, câu hỏi hoặc ghi chú");
+            return;
+        }
+        ui.tick(true);
+        ui.undoable((on ? "Đã gắn nhãn " : "Đã gỡ nhãn ") + name + (d.apis > 1 ? " cho " + d.apis + " API" : ""), () -> {
+            desk.undo(d);
+            ui.tick(true);
+        });
     }
 
     /** Everything this API was before: the request of the crawl account, and the versions that were replaced. */

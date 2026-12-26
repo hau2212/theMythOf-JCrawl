@@ -103,7 +103,7 @@ final class ApiTabMenus {
     private void kinds(ClusterMenu m) {
         m.cluster(Theme.Cluster.REPLACE);
         m.item("Các mẫu đã đánh dấu...", Icons::edit, () -> MarkDialogs.list(ui));
-        m.item("Quản lý nhãn và API tải lại...", Icons::tag, ui::openTagManager);
+        m.item("Nhãn và API tải lại...", Icons::tag, ui::openTagManager);
         m.item("Loại nhánh và icon...", Icons::sliders, ui::openNodeTypeManager);
         m.item("Cho phép bắt lại API đã bắt", Icons::refresh, engine::resetDedup);
     }
@@ -209,7 +209,7 @@ final class ApiTabMenus {
         for (ApiTagCatalog.TagDef d : engine.tagCatalog().all()) {
             m.pick(d.label().isBlank() ? d.id() : d.label(), null, d.id().equalsIgnoreCase(tag), () -> tab.filterTag(d.id())).setToolTipText(d.id());
         }
-        m.item("Quản lý nhãn và API tải lại...", Icons::tag, ui::openTagManager);
+        m.item("Nhãn và API tải lại...", Icons::tag, ui::openTagManager);
         List<String> machines = tab.groupModel.machines();
         String machine = tab.groupModel.machineFilter();
         if (machines.size() > 1 || machine != null) {       // V_16.13 (R4): worked on over two computers
