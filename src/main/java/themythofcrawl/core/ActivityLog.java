@@ -69,9 +69,14 @@ public final class ActivityLog {
         Pattern.compile("(?i)\\b(bearer|basic|token)\\s+[A-Za-z0-9._~+/=-]{8,}"),
         Pattern.compile("eyJ[A-Za-z0-9_-]{5,}\\.[A-Za-z0-9_-]{5,}\\.[A-Za-z0-9_-]*"),
         Pattern.compile("(?i)(\"?(?:password|passwd|pwd|secret|access_token|refresh_token|id_token|session(?:id)?)\"?\\s*[:=]\\s*\"?)"
-                + "([^\"&\\s,}]{1,500})"),
-        Pattern.compile("(?i)([?&](?:token|access_token|id_token|api_key|apikey|key|sig|signature|session|sid|password|code)=)[^&\\s#]+"),
+                + "(?!\\[(?:JWT )?đã che)([^\"&\\s,}]{1,500})"),
+        Pattern.compile("(?im)((?:^|[?&])(?:token|access_token|id_token|api_key|apikey|key|sig|signature|session|sid|password|code)=)(?!\\[(?:JWT )?đã che)[^&\\s#]+"),
+        // V_16.21: any header whose name says so ("X-Access-Token: ..."), the whole line of it, so every cookie; "Bearer ..." is done above
+        Pattern.compile("(?im)^((?:[a-z0-9_-]{0,40}(?:token|secret|api-?key|session|password|x-auth|cookie)[a-z0-9_-]{0,20}[ \\t]*:[ \\t]*"
+                + "|(?:proxy-)?authorization[ \\t]*:[ \\t]*(?!(?:bearer|basic)\\b)))\\S[^\\r\\n]*"),
     };
+    /** V_16.21: a field of JSON whose name ends like that ("accessToken", "new_password"), also in JSON that is written inside a word. */
+    private static final Pattern FIELD = Pattern.compile("(?i)(?:token|password|passwd|pwd|passcode|secret|jwt|api[-_]?key|session(?:[-_]?id)?)(\\\\{0,8}\")\\s{0,20}:\\s{0,20}(\\\\{0,8}\")?");
 
     private ActivityLog() {
     }
@@ -81,12 +86,54 @@ public final class ActivityLog {
         if (s == null || s.isEmpty()) {
             return "";
         }
-        String out = SECRETS[0].matcher(s).replaceAll("$1$2[đã che]");
+        String out = SECRETS[5].matcher(fields(s)).replaceAll("$1[đã che]");
+        out = SECRETS[0].matcher(out).replaceAll("$1$2[đã che]");
         out = SECRETS[1].matcher(out).replaceAll("$1 [đã che]");
         out = SECRETS[2].matcher(out).replaceAll("[JWT đã che]");
         out = SECRETS[3].matcher(out).replaceAll("$1[đã che]");
         out = SECRETS[4].matcher(out).replaceAll("$1[đã che]");
         return out;
+    }
+
+    /** The whole value goes, whatever is in it: spaces, quotes, commas. */
+    private static String fields(String s) {
+        java.util.regex.Matcher m = FIELD.matcher(s);
+        StringBuilder out = null;
+        int done = 0;
+        for (int at = 0; at < s.length() && m.find(at);) {
+            int from = m.end(), to = from;
+            String quote = m.group(2);
+            if (quote == null) {                                     // a number; true, false, null, a list and an object say nothing by themselves
+                while (to < s.length() && ",}] \t\r\n".indexOf(s.charAt(to)) < 0) {
+                    to++;
+                }
+                if (from == s.length() || !Character.isDigit(s.charAt(from)) && s.charAt(from) != '-') {
+                    to = from;
+                }
+            } else if (quote.equals(m.group(1))) {
+                to = s.indexOf(quote, from);
+                while (to > 0 && quote.length() == 1 && odd(s, to)) {
+                    to = s.indexOf(quote, to + 1);
+                }
+                to = to < 0 ? s.length() : to;
+            }
+            if (to > from) {
+                out = out == null ? new StringBuilder(s.length()) : out;
+                out.append(s, done, from).append("[đã che]");
+                done = to;
+            }
+            at = Math.max(to, m.end());
+        }
+        return out == null ? s : out.append(s, done, s.length()).toString();
+    }
+
+    /** The quote at {@code at} belongs to the word: an odd number of backslashes stands before it. */
+    private static boolean odd(String s, int at) {
+        int n = 0;
+        while (at - n > 0 && s.charAt(at - n - 1) == '\\') {
+            n++;
+        }
+        return n % 2 == 1;
     }
 
     public static void add(Kind kind, String text, String detail) {

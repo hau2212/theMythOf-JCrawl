@@ -38,7 +38,7 @@ class V1614ExchangeDiffTest {
         assertEquals(d.left().lines().size(), d.right().lines().size());
         for (int i = 0; i < d.left().lines().size(); i++) {
             if (!d.left().marked().get(i) && !d.right().marked().get(i)) {
-                assertEquals(d.left().lines().get(i).replaceFirst("^Date: .*", ""), d.right().lines().get(i).replaceFirst("^Date: .*", ""), "dòng không đánh dấu phải giống nhau");
+                assertEquals(d.left().lines().get(i).replaceFirst("^Date: .*|,$", ""), d.right().lines().get(i).replaceFirst("^Date: .*|,$", ""), "dòng không đánh dấu phải giống nhau");
             }
         }
     }

@@ -3,38 +3,74 @@ package themythofcrawl.core;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.BitSet;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 
 /**
  * V_16.14: two exchanges as text next to each other, the lines that differ marked. JSON is written one value per line first, so that
  * one changed value does not mark the whole reply. Cookies, tokens and passwords are not shown, but a line whose hidden part differs is
- * marked like any other. Pure.
+ * marked like any other. V_16.21: the fields of JSON stand by their name, so another order is no difference; every line counts, however
+ * long the answer is, up to {@link #BODY_MAX}. Pure.
  */
 public final class ExchangeDiff {
-    private static final int BODY_MAX = 300_000, LINES_MAX = 4_000, LINE_MAX = 2_000;
-    /** Above this many comparisons only lines that are nowhere on the other side are marked. */
-    private static final long EXACT_MAX = 6_000_000;
+    /** What of a longer body is compared: 2 MB. */
+    public static final int BODY_MAX = 2 << 20;
+    private static final int LINES_MAX = 4_000, LINE_MAX = 2_000;
+    /** Above this many comparisons in one stretch the lines that are there only once on both sides are matched first. */
+    private static final long EXACT_MAX = 6_000_000, EXACT_ALL = 60_000_000;
     private static final Pattern SECRET = Pattern.compile("(?i).*(authorization|cookie|token|secret|session|password|api-?key|x-auth).*");
 
-    /** One side: its lines, blank ones filled in so that both sides have the same number, and which of them differ. */
-    public record Side(List<String> lines, BitSet marked) {
+    /** What of the exchanges is put next to each other. */
+    public enum Part {
+        BODY, HEAD, REQUEST
+    }
+
+    /**
+     * One side: its lines, blank ones filled in so that both sides have the same number, which of them differ, and which are only filled in.
+     */
+    public record Side(List<String> lines, BitSet marked, BitSet filled) {
         public String text() {
             return String.join("\n", lines);
         }
     }
 
-    /** {@code different}: how many lines differ on the right, or on the left where the right has none. */
-    public record Both(Side left, Side right, int different) {
+    /**
+     * {@code different}: how many lines differ on the right, or on the left where the right has none. {@code total}: lines on each side.
+     * {@code cut}: a body was longer than what is compared.
+     */
+    public record Both(Side left, Side right, int different, int total, boolean cut) {
+        /** For a place that cannot show that many lines; the numbers are still those of everything. */
+        public Both first(int most) {
+            return total <= most ? this : new Both(first(left, most), first(right, most), different, total, cut);
+        }
+
+        private Side first(Side s, int most) {
+            if (s.lines.size() <= most) {
+                return s;
+            }
+            List<String> l = new ArrayList<>(s.lines.subList(0, most));
+            l.add("(còn " + (s.lines.size() - most) + " dòng không hiện)");
+            return new Side(l, s.marked.get(0, most), s.filled.get(0, most));
+        }
     }
 
     private record Line(String shown, String real) {
+    }
+
+    /** What is read out of a message. */
+    private static final class Text1 {
+        final List<Line> lines = new ArrayList<>();
+        boolean cut;
     }
 
     private ExchangeDiff() {
@@ -42,47 +78,82 @@ public final class ExchangeDiff {
 
     /** Null messages = nothing on that side. {@code open}: cookies and tokens are shown. */
     public static Both of(byte[] leftReq, byte[] leftResp, byte[] rightReq, byte[] rightResp, boolean open) {
-        List<Line> a = lines(leftReq, leftResp, open), b = lines(rightReq, rightResp, open);
-        if (a.isEmpty() || b.isEmpty()) {
-            return new Both(side(a, List.of()), side(b, List.of()), 0);
-        }
-        return align(a, b);
+        return both(lines(leftReq, leftResp, open), lines(rightReq, rightResp, open)).first(LINES_MAX);
     }
 
-    /** One exchange as text. */
-    public static String text(byte[] req, byte[] resp, boolean open) {
-        return String.join("\n", lines(req, resp, open).stream().map(Line::shown).toList());
+    /** One part of both exchanges, every line of it. Cookies and tokens are never shown, and neither is a header of {@code hidden} (small letters). */
+    public static Both of(Part part, byte[] leftReq, byte[] leftResp, byte[] rightReq, byte[] rightResp, Set<String> hidden) {
+        return both(part(part, leftReq, leftResp, hidden), part(part, rightReq, rightResp, hidden));
     }
 
-    private static Side side(List<Line> l, List<Integer> marked) {
-        BitSet m = new BitSet();
-        marked.forEach(m::set);
-        return new Side(l.stream().map(Line::shown).toList(), m);
-    }
-
-    // ------------------------------------------------------------------ text
-    private static List<Line> lines(byte[] req, byte[] resp, boolean open) {
-        List<Line> out = new ArrayList<>();
-        message(req, open, out);
-        if (req != null && resp != null) {
-            out.add(new Line("", ""));
-        }
-        message(resp, open, out);
-        if (out.size() > LINES_MAX) {
-            int more = out.size() - LINES_MAX;
-            out = new ArrayList<>(out.subList(0, LINES_MAX));
-            out.add(new Line("(còn " + more + " dòng không hiện)", ""));
+    private static Text1 part(Part part, byte[] req, byte[] resp, Set<String> hidden) {
+        Text1 out = new Text1();
+        byte[] msg = part == Part.REQUEST ? req : resp;
+        if (msg != null && msg.length > 0) {
+            if (part == Part.REQUEST) {
+                message(msg, false, hidden, out);
+            } else {
+                List<Line> head = new ArrayList<>();
+                String[] about = head(msg, false, hidden, head);
+                if (part == Part.BODY) {
+                    body(msg, about, false, out);
+                } else if (!head.isEmpty()) {
+                    out.lines.add(head.remove(0));
+                    head.sort(java.util.Comparator.comparing(l -> l.shown.substring(0, Math.max(0, l.shown.indexOf(':'))).toLowerCase(Locale.ROOT)));
+                    out.lines.addAll(head);                  // where a header stands says nothing
+                }
+            }
         }
         return out;
     }
 
-    private static void message(byte[] msg, boolean open, List<Line> out) {
+    private static Both both(Text1 a, Text1 b) {
+        if (a.lines.isEmpty() || b.lines.isEmpty()) {
+            return new Both(side(a.lines, List.of(), List.of()), side(b.lines, List.of(), List.of()), 0, Math.max(a.lines.size(), b.lines.size()), a.cut || b.cut);
+        }
+        return align(a.lines, b.lines, a.cut || b.cut);
+    }
+
+    /** One exchange as text. */
+    public static String text(byte[] req, byte[] resp, boolean open) {
+        List<String> l = lines(req, resp, open).lines.stream().map(Line::shown).toList();
+        return String.join("\n", l.size() <= LINES_MAX ? l : l.subList(0, LINES_MAX)) + (l.size() <= LINES_MAX ? "" : "\n(còn " + (l.size() - LINES_MAX) + " dòng không hiện)");
+    }
+
+    private static Side side(List<Line> l, List<Integer> marked, List<Integer> filled) {
+        BitSet m = new BitSet(), f = new BitSet();
+        marked.forEach(m::set);
+        filled.forEach(f::set);
+        return new Side(l.stream().map(Line::shown).toList(), m, f);
+    }
+
+    // ------------------------------------------------------------------ text
+    private static Text1 lines(byte[] req, byte[] resp, boolean open) {
+        Text1 out = new Text1();
+        message(req, open, Set.of(), out);
+        if (req != null && resp != null) {
+            out.lines.add(new Line("", ""));
+        }
+        message(resp, open, Set.of(), out);
+        return out;
+    }
+
+    private static void message(byte[] msg, boolean open, Set<String> hidden, Text1 out) {
         if (msg == null || msg.length == 0) {
             return;
         }
+        String[] about = head(msg, open, hidden, out.lines);
         int off = HttpBytes.bodyOffset(msg);
-        String head = new String(msg, 0, off < 0 ? Math.min(msg.length, BODY_MAX) : off, StandardCharsets.UTF_8);
-        String[] h = head.split("\r?\n");
+        if (off >= 0 && off < msg.length) {
+            out.lines.add(new Line("", ""));
+            body(msg, about, open, out);
+        }
+    }
+
+    /** @return the type of the body and how it is packed, both in small letters */
+    private static String[] head(byte[] msg, boolean open, Set<String> hidden, List<Line> out) {
+        int off = HttpBytes.bodyOffset(msg);
+        String[] h = new String(msg, 0, off < 0 ? Math.min(msg.length, BODY_MAX) : off, StandardCharsets.UTF_8).split("\r?\n");
         String type = "", coding = "";
         for (int i = 0; i < h.length; i++) {
             if (h[i].isEmpty()) {
@@ -95,34 +166,35 @@ public final class ExchangeDiff {
             } else if ("Content-Encoding".equalsIgnoreCase(name)) {
                 coding = h[i].substring(colon + 1).trim().toLowerCase(Locale.ROOT);
             }
-            String shown = open ? h[i] : !name.isEmpty() && SECRET.matcher(name).matches() ? name + ": (đang ẩn)" : name.isEmpty() ? ActivityLog.redact(h[i]) : h[i];
+            String shown = open ? h[i] : !name.isEmpty() && (SECRET.matcher(name).matches() || hidden.contains(name.toLowerCase(Locale.ROOT))) ? name + ": (đang ẩn)" : name.isEmpty() ? ActivityLog.redact(h[i]) : h[i];
             // the clock of the site differs every time and says nothing
             add(out, shown, "Date".equalsIgnoreCase(name) ? "Date" : h[i]);
         }
+        return new String[] {type, coding};
+    }
+
+    private static void body(byte[] msg, String[] about, boolean open, Text1 out) {
+        int off = HttpBytes.bodyOffset(msg);
         if (off < 0 || off >= msg.length) {
             return;
         }
-        out.add(new Line("", ""));
-        byte[] body = unpack(msg, off, coding);
-        if (body == null || binary(body, type)) {
-            out.add(new Line("(" + Text.nz(type.isEmpty() ? "nội dung nhị phân" : type) + ", " + (msg.length - off) + " byte)",
-                    java.util.Arrays.hashCode(java.util.Arrays.copyOfRange(msg, off, msg.length)) + " " + (msg.length - off)));
+        byte[] body = unpack(msg, off, about[1]);
+        if (body == null || binary(body, about[0])) {
+            out.lines.add(new Line("(" + (about[0].isEmpty() ? "nội dung nhị phân" : about[0]) + ", " + (msg.length - off) + " byte)",
+                    Arrays.hashCode(Arrays.copyOfRange(msg, off, msg.length)) + " " + (msg.length - off)));
             return;
         }
         boolean cut = body.length > BODY_MAX;
-        String text = new String(body, 0, Math.min(body.length, BODY_MAX), StandardCharsets.UTF_8);
-        if (!cut && (text.trim().startsWith("{") || text.trim().startsWith("["))) {
-            try {
-                text = Json.pretty(Json.parse(text));
-            } catch (RuntimeException notJson) {
-                // shown as it came
-            }
-        }
+        int end = Math.min(body.length, BODY_MAX);
+        byte[] json = RawHttp.sorted(body, 0, end, cut);
+        String text = json != null ? new String(json, StandardCharsets.UTF_8) : new String(body, 0, end, StandardCharsets.UTF_8);
         for (String l : text.split("\r?\n", -1)) {
-            add(out, open ? l : ActivityLog.redact(l), l);
+            // the comma only says that another field follows
+            add(out.lines, open ? l : ActivityLog.redact(l), json != null && l.endsWith(",") ? l.substring(0, l.length() - 1) : l);
         }
         if (cut) {
-            out.add(new Line("(cắt bớt, cả nội dung dài " + body.length + " byte)", ""));
+            out.cut = true;
+            out.lines.add(new Line("(chỉ so " + BODY_MAX / (1 << 20) + " MB đầu, cả nội dung dài " + (body.length > BODY_MAX + 1 ? body.length + " byte" : "hơn") + ")", ""));
         }
     }
 
@@ -135,7 +207,7 @@ public final class ExchangeDiff {
         int n = msg.length - off;
         boolean gzip = n > 2 && (msg[off] & 0xff) == 0x1f && (msg[off + 1] & 0xff) == 0x8b;
         if (!gzip) {
-            return coding.isEmpty() || "identity".equals(coding) || printable(msg, off) ? java.util.Arrays.copyOfRange(msg, off, msg.length) : null;
+            return coding.isEmpty() || "identity".equals(coding) || printable(msg, off) ? Arrays.copyOfRange(msg, off, msg.length) : null;
         }
         try (GZIPInputStream in = new GZIPInputStream(new ByteArrayInputStream(msg, off, n))) {
             return in.readNBytes(BODY_MAX + 1);
@@ -164,35 +236,26 @@ public final class ExchangeDiff {
     }
 
     // ------------------------------------------------------------------ comparing
-    private static Both align(List<Line> a, List<Line> b) {
-        int from = 0, n = a.size(), m = b.size();
-        while (from < n && from < m && a.get(from).real.equals(b.get(from).real)) {
-            from++;
-        }
-        while (n > from && m > from && a.get(n - 1).real.equals(b.get(m - 1).real)) {
-            n--;
-            m--;
-        }
-        List<Line> x = new ArrayList<>(a.subList(0, from)), y = new ArrayList<>(b.subList(0, from));
-        List<Integer> mx = new ArrayList<>(), my = new ArrayList<>();
-        int[] pair = pairs(a, b, from, n, m);
-        int different = 0, i = from, j = from;
+    private static Both align(List<Line> a, List<Line> b, boolean cut) {
+        int n = a.size(), m = b.size();
+        Map<String, Integer> ids = new HashMap<>();
+        int[] pair = pairs(ids(a, ids), ids(b, ids));
+        List<Line> x = new ArrayList<>(Math.max(n, m)), y = new ArrayList<>(Math.max(n, m));
+        List<Integer> mx = new ArrayList<>(), my = new ArrayList<>(), fx = new ArrayList<>(), fy = new ArrayList<>();
+        Line none = new Line("", "");
+        int different = 0, i = 0, j = 0;
         while (i < n || j < m) {
             int k = i;
-            while (k < n && pair[k - from] < 0) {
+            while (k < n && pair[k] < 0) {
                 k++;
             }
-            int to = k < n ? pair[k - from] : m;
+            int to = k < n ? pair[k] : m;
             int left = k - i, right = to - j;
             for (int l = 0; l < Math.max(left, right); l++) {
-                if (l < left) {
-                    mx.add(x.size());
-                }
-                if (l < right) {
-                    my.add(y.size());
-                }
-                x.add(l < left ? a.get(i + l) : new Line("", ""));
-                y.add(l < right ? b.get(j + l) : new Line("", ""));
+                (l < left ? mx : fx).add(x.size());
+                (l < right ? my : fy).add(y.size());
+                x.add(l < left ? a.get(i + l) : none);
+                y.add(l < right ? b.get(j + l) : none);
             }
             different += Math.max(left, right);
             i = k;
@@ -202,47 +265,136 @@ public final class ExchangeDiff {
                 y.add(b.get(j++));
             }
         }
-        x.addAll(a.subList(n, a.size()));
-        y.addAll(b.subList(m, b.size()));
-        return new Both(side(x, mx), side(y, my), different);
+        return new Both(side(x, mx, fx), side(y, my, fy), different, x.size(), cut);
     }
 
-    /** For every line of a[from, n) its partner in b, -1 = none; partners are in order. */
-    private static int[] pairs(List<Line> a, List<Line> b, int from, int n, int m) {
-        int p = n - from, q = m - from;
-        int[] out = new int[p];
-        java.util.Arrays.fill(out, -1);
-        if ((long) p * q > EXACT_MAX) {
-            Map<String, List<Integer>> where = new HashMap<>();
-            for (int j = from; j < m; j++) {
-                where.computeIfAbsent(b.get(j).real, k -> new ArrayList<>()).add(j);
-            }
-            int next = from;
-            for (int i = from; i < n; i++) {
-                int at = next;
-                Integer j = where.getOrDefault(a.get(i).real, List.of()).stream().filter(v -> v >= at).findFirst().orElse(null);
-                if (j != null && j - next < 200) {
-                    out[i - from] = j;
-                    next = j + 1;
-                }
-            }
-            return out;
+    private static int[] ids(List<Line> l, Map<String, Integer> ids) {
+        int[] out = new int[l.size()];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = ids.computeIfAbsent(l.get(i).real, k -> ids.size());
         }
+        return out;
+    }
+
+    /** For every line of a its partner in b, -1 = none; partners are in order. */
+    static int[] pairs(int[] a, int[] b) {
+        int[] out = new int[a.length];
+        Arrays.fill(out, -1);
+        Deque<int[]> todo = new ArrayDeque<>();
+        todo.push(new int[] {0, a.length, 0, b.length});
+        long left = EXACT_ALL;
+        while (!todo.isEmpty()) {
+            int[] s = todo.pop();
+            int i = s[0], n = s[1], j = s[2], m = s[3];
+            while (i < n && j < m && a[i] == b[j]) {
+                out[i++] = j++;
+            }
+            while (n > i && m > j && a[n - 1] == b[m - 1]) {
+                out[--n] = --m;
+            }
+            long size = (long) (n - i) * (m - j);
+            if (size == 0) {
+                continue;
+            }
+            if (size <= Math.min(EXACT_MAX, left)) {
+                left -= size;
+                exact(a, i, n, b, j, m, out);
+                continue;
+            }
+            List<int[]> sure = once(a, i, n, b, j, m);
+            if (sure.isEmpty()) {
+                near(a, i, n, b, j, m, out);
+                continue;
+            }
+            for (int[] p : sure) {
+                out[p[0]] = p[1];
+                todo.push(new int[] {i, p[0], j, p[1]});
+                i = p[0] + 1;
+                j = p[1] + 1;
+            }
+            todo.push(new int[] {i, n, j, m});
+        }
+        return out;
+    }
+
+    /** As many partners as there can be. */
+    private static void exact(int[] a, int from, int n, int[] b, int at, int m, int[] out) {
+        int p = n - from, q = m - at;
         int[][] len = new int[p + 1][q + 1];
         for (int i = p - 1; i >= 0; i--) {
             for (int j = q - 1; j >= 0; j--) {
-                len[i][j] = a.get(from + i).real.equals(b.get(from + j).real) ? len[i + 1][j + 1] + 1 : Math.max(len[i + 1][j], len[i][j + 1]);
+                len[i][j] = a[from + i] == b[at + j] ? len[i + 1][j + 1] + 1 : Math.max(len[i + 1][j], len[i][j + 1]);
             }
         }
         for (int i = 0, j = 0; i < p && j < q;) {
-            if (a.get(from + i).real.equals(b.get(from + j).real)) {
-                out[i++] = from + j++;
+            if (a[from + i] == b[at + j]) {
+                out[from + i++] = at + j++;
             } else if (len[i + 1][j] >= len[i][j + 1]) {
                 i++;
             } else {
                 j++;
             }
         }
-        return out;
+    }
+
+    /** Lines that are there exactly once on both sides, as many of them as stand in the same order. */
+    private static List<int[]> once(int[] a, int from, int n, int[] b, int at, int m) {
+        Map<Integer, int[]> seen = new HashMap<>();                        // times in a, times in b, where in b
+        for (int i = from; i < n; i++) {
+            seen.computeIfAbsent(a[i], k -> new int[3])[0]++;
+        }
+        for (int j = at; j < m; j++) {
+            int[] c = seen.get(b[j]);
+            if (c != null) {
+                c[1]++;
+                c[2] = j;
+            }
+        }
+        List<int[]> all = new ArrayList<>();
+        for (int i = from; i < n; i++) {
+            int[] c = seen.get(a[i]);
+            if (c[0] == 1 && c[1] == 1) {
+                all.add(new int[] {i, c[2]});
+            }
+        }
+        int[] last = new int[all.size()], before = new int[all.size()];    // the end of the best row of each length
+        int size = 0;
+        for (int i = 0; i < before.length; i++) {
+            int lo = 0, hi = size;
+            while (lo < hi) {
+                int mid = (lo + hi) >>> 1;
+                if (all.get(last[mid])[1] < all.get(i)[1]) {
+                    lo = mid + 1;
+                } else {
+                    hi = mid;
+                }
+            }
+            before[i] = lo == 0 ? -1 : last[lo - 1];
+            last[lo] = i;
+            size = Math.max(size, lo + 1);
+        }
+        int[][] out = new int[size][];
+        for (int i = size == 0 ? -1 : last[size - 1], k = size - 1; k >= 0; i = before[i], k--) {
+            out[k] = all.get(i);
+        }
+        return Arrays.asList(out);
+    }
+
+    /** A long stretch of lines that come again and again: the next one that is not far away. */
+    private static void near(int[] a, int from, int n, int[] b, int at, int m, int[] out) {
+        Map<Integer, List<Integer>> where = new HashMap<>();
+        for (int j = at; j < m; j++) {
+            where.computeIfAbsent(b[j], k -> new ArrayList<>()).add(j);
+        }
+        int next = at;
+        for (int i = from; i < n; i++) {
+            List<Integer> l = where.get(a[i]);
+            int k = l == null ? -1 : java.util.Collections.binarySearch(l, next);
+            k = k < 0 && l != null ? -k - 1 : k;
+            if (l != null && k < l.size() && l.get(k) - next < 200) {
+                out[i] = l.get(k);
+                next = l.get(k) + 1;
+            }
+        }
     }
 }

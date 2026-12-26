@@ -13,6 +13,29 @@ import themythofcrawl.core.ActivityLog;
 
 /** V_8.2: the activity log masks secrets before storing and keeps clicks / errors in order. */
 class ActivityLogTest {
+    /** V_16.21: every value goes whole, whatever its field or header is called and however it is written. */
+    @Test
+    void wholeValuesOfAnySecretFieldOrHeader() {
+        for (String one : List.of("{\"token\":\"BIMAT-1\"}", "{\"accessToken\" : \"BIMAT 1, 2} x\"}", "{\"new_password\":\"a\\\"BIMAT\",\"x\":1}", "{\"pwd\":\"BIMAT\\\\\"}",
+                "{\"csrfToken\":\"BIMAT", "{\"sessionId\":987654321}", "{\"body\":\"{\\\"token\\\":\\\"BIMAT\\\",\\\"y\\\":1}\"}", "token=BIMAT&x=1",
+                "GET / HTTP/1.1\r\nX-Access-Token: BIMAT\r\nHost: a", "Cookie: a=1; b=BIMAT; c=BIMAT", "X-Auth: BIMAT 2 BIMAT", "Authorization: Digest a=1, b=BIMAT")) {
+            String red = ActivityLog.redact(one);
+            assertFalse(red.contains("BIMAT") || red.contains("987654321"), red);
+            assertEquals(1, red.split("đã che", -1).length - 1, "said once: " + red);
+            assertEquals(red, ActivityLog.redact(red), "hiding it again changes nothing");
+        }
+        assertEquals("{\"password\":\"[đã che]\",\"x\":1}", ActivityLog.redact("{\"password\":\"my pass, word\",\"x\":1}"), "what comes after it stays");
+        for (String keep : List.of("{\"tokenType\":\"none\",\"hasToken\":true,\"token\":null,\"password\":\"\"}", "{\"passwordChangedAt\":\"2026-01-02\"}", "Host: token.example.test", "Lỗi 3 ở API 12")) {
+            assertEquals(keep, ActivityLog.redact(keep));
+        }
+        String big = ("{\"ten\":\"Khách hàng\",\"token\":\"abc\\\"d\",\"n\":12},").repeat(40_000);
+        long t = System.nanoTime();
+        assertFalse(ActivityLog.redact(big).contains("abc"));
+        long ms = (System.nanoTime() - t) / 1_000_000;
+        assertTrue(ms < 4_000, ms + " ms");
+        assertTrue(ActivityLog.redact("\"token\":\"" + "\\\\".repeat(300_000)).length() < 40);
+    }
+
     @Test
     void secretsAreMasked() {
         String raw = "Authorization: Bearer abcdefghijklmnop123 Cookie: SESSION=xyz; other=1 "

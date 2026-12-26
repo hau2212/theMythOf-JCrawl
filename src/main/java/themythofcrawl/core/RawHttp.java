@@ -138,6 +138,142 @@ public final class RawHttp {
         return out.toByteArray();
     }
 
+    /**
+     * The same in lines, and the fields of every object by their name, so that two answers that only write them in another order read the same.
+     * No number or word is written another way; fields of the same name stay as they came. {@code cut}: the end is missing, what is there is
+     * written as far as it goes. null = it is not an object or a list, or it is broken.
+     */
+    static byte[] sorted(byte[] b, int from, int end, boolean cut) {
+        int i = from;
+        while (i < end && space(b[i])) {
+            i++;
+        }
+        while (!cut && end > i && space(b[end - 1])) {
+            end--;
+        }
+        if (i >= end || b[i] != '{' && b[i] != '[') {
+            return null;
+        }
+        try {
+            if (!cut) {
+                Json.parse(new String(b, i, end - i, StandardCharsets.UTF_8));
+            }
+            Sorter s = new Sorter(b, i, end);
+            Part all = s.part();
+            if (!cut && s.at != end) {
+                return null;
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream((end - i) * 5 / 4);
+            s.write(all, 0, out);
+            return out.toByteArray();
+        } catch (RuntimeException | StackOverflowError e) {
+            return null;
+        }
+    }
+
+    /** {@code open} 0 = a word or a number from..to; else its parts, each with the name before it when it is an object. */
+    private record Part(byte open, int from, int to, java.util.List<Field> in) {
+    }
+
+    private record Field(int from, int to, Part value) {
+    }
+
+    private static final class Sorter {
+        private final byte[] b;
+        private final int end;
+        private int at;
+
+        Sorter(byte[] b, int from, int end) {
+            this.b = b;
+            this.end = end;
+            at = from;
+        }
+
+        private void skip() {
+            while (at < end && space(b[at])) {
+                at++;
+            }
+        }
+
+        private void words() {
+            at++;
+            while (at < end && b[at] != '"') {
+                at += b[at] == '\\' ? 2 : 1;
+            }
+            at = Math.min(end, at + 1);
+        }
+
+        Part part() {
+            skip();
+            int from = at;
+            if (at >= end) {
+                return new Part((byte) 0, from, from, null);
+            }
+            byte c = b[at];
+            if (c != '{' && c != '[') {
+                if (c == '"') {
+                    words();
+                } else {
+                    while (at < end && !space(b[at]) && b[at] != ',' && b[at] != '}' && b[at] != ']') {
+                        at++;
+                    }
+                }
+                return new Part((byte) 0, from, at, null);
+            }
+            at++;
+            java.util.List<Field> in = new java.util.ArrayList<>();
+            for (skip(); at < end && b[at] != '}' && b[at] != ']'; skip()) {
+                int name = at, to = at;
+                if (c == '{') {
+                    if (b[at] != '"') {
+                        throw new IllegalArgumentException("no name");
+                    }
+                    words();
+                    to = at;
+                    skip();
+                    if (at < end && b[at++] != ':') {
+                        throw new IllegalArgumentException("no value");
+                    }
+                }
+                in.add(new Field(name, to, part()));
+                skip();
+                if (at < end && b[at] == ',') {
+                    at++;
+                }
+            }
+            at = Math.min(end, at + 1);
+            if (c == '{') {
+                in.sort((x, y) -> java.util.Arrays.compareUnsigned(b, x.from, x.to, b, y.from, y.to));
+            }
+            return new Part(c, from, at, in);
+        }
+
+        void write(Part p, int depth, ByteArrayOutputStream out) {
+            if (p.open == 0) {
+                out.write(b, p.from, p.to - p.from);
+                return;
+            }
+            out.write(p.open);
+            for (int i = 0; i < p.in.size(); i++) {
+                Field f = p.in.get(i);
+                line(out, depth + 1);
+                if (f.to > f.from) {
+                    out.write(b, f.from, f.to - f.from);
+                    out.write(':');
+                    out.write(' ');
+                }
+                write(f.value, depth + 1, out);
+                if (i + 1 < p.in.size()) {
+                    out.write(',');
+                }
+            }
+            if (!p.in.isEmpty()) {
+                line(out, depth);
+            }
+            out.write(p.open == '{' ? '}' : ']');
+        }
+    }
+
     private static void line(ByteArrayOutputStream out, int depth) {
         out.write('\n');
         for (int i = 0; i < depth * 2; i++) {
