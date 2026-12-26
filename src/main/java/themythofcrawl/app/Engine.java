@@ -171,22 +171,22 @@ public final class Engine {
 
     // ---- workspace state (guarded by this)
     Storage storage = new MemoryStorage();
-    private final List<Branch> branches = new ArrayList<>();
-    private final Map<String, String> pathNodeTypes = new LinkedHashMap<>();
+    final List<Branch> branches = new ArrayList<>();
+    final Map<String, String> pathNodeTypes = new LinkedHashMap<>();
     /** V_12.8: colour the user picked per branch (key = Hierarchy.key(path), value = BranchColors key). */
-    private final Map<String, String> pathColors = new LinkedHashMap<>();
-    private final List<GroupCluster> clusters = new ArrayList<>();
+    final Map<String, String> pathColors = new LinkedHashMap<>();
+    final List<GroupCluster> clusters = new ArrayList<>();
     private int nextClusterId = 1;
     private final java.util.Deque<RecentAction> recentActions = new java.util.ArrayDeque<>();
-    private int activeBranchId = 1;
+    int activeBranchId = 1;
     private int nextBranchId = 2;
     int nextGid = 1;
     final LinkedHashMap<Integer, ApiGroup> groups = new LinkedHashMap<>();
     final LinkedHashMap<Integer, ApiGroup> hidden = new LinkedHashMap<>();
     private final Map<String, List<ApiGroup>> copies = new HashMap<>();
-    private final Set<String> seenKeys = new HashSet<>();
-    private final Map<String, Integer> seenGid = new HashMap<>();
-    private final List<String> recentDest = new ArrayList<>();
+    final Set<String> seenKeys = new HashSet<>();
+    final Map<String, Integer> seenGid = new HashMap<>();
+    final List<String> recentDest = new ArrayList<>();
     private volatile List<ApiGroup> snapshot = List.of();
     private int skipped;
     private String lastSkip = "";
@@ -198,6 +198,8 @@ public final class Engine {
     private final RoleDesk roleDesk = new RoleDesk(this);
     private final ApiNumbers numbers = new ApiNumbers(this);
     private final PlaceMoves moves = new PlaceMoves(this);
+    private final Removals removals = new Removals(this);
+    private final BranchEdits edits = new BranchEdits(this);
     private final themythofcrawl.core.Decisions decisions = new themythofcrawl.core.Decisions(this::keepState);
     private final themythofcrawl.core.PushMemory pushes = new themythofcrawl.core.PushMemory(this::keepState);
     boolean stateDirty;
@@ -818,109 +820,24 @@ public final class Engine {
         return b;
     }
 
-    /** Rename one branch (its APIs follow). */
-    public void renameBranch(int id, String name) {
-        Branch b = branch(id);
-        if (b == null) {
-            return;
-        }
-        synchronized (this) {
-            b.rename(name);
-            for (ApiGroup g : allGroups()) {
-                if (g.branchId() == id) {
-                    g.setBranch(id, b.name());
-                    dirtyGroups.add(g);
-                }
-            }
-            stateDirty = true;
-        }
-        changes.structure();
-        log("Đổi tên nhánh thành " + b.label(), null);
+    /** V_16.21: renaming and deleting branches so that it can be taken back exactly. */
+    public BranchEdits edits() {
+        return edits;
+    }
+
+    /** V_16.21: deleting APIs so that it can be taken back exactly. */
+    public Removals removals() {
+        return removals;
     }
 
     /** Rename a folder prefix everywhere (branches, APIs, remembered places), deeper levels kept. */
     public void renamePrefix(String oldPrefix, String newPrefix) {
-        String o = Hierarchy.normalize(oldPrefix);
-        String n = Hierarchy.normalize(newPrefix);
-        synchronized (this) {
-            for (Branch b : branches) {
-                if (Hierarchy.matchesPrefix(b.name(), o)) {
-                    b.rename(Hierarchy.replacePrefix(b.name(), o, n));
-                }
-            }
-            for (ApiGroup g : allGroups()) {
-                if (Hierarchy.matchesPrefix(g.branch(), o)) {
-                    g.setBranch(g.branchId(), Hierarchy.replacePrefix(g.branch(), o, n));
-                    dirtyGroups.add(g);
-                }
-            }
-            List<BranchRule> rs = new ArrayList<>();
-            for (BranchRule r : branchRules) {
-                rs.add(Hierarchy.matchesPrefix(r.prefix(), o) ? new BranchRule(Hierarchy.replacePrefix(r.prefix(), o, n), r.roles()) : r);
-            }
-            branchRules = rs;
-            Map<String, String> updatedTypes = new LinkedHashMap<>();
-            for (Map.Entry<String, String> e : pathNodeTypes.entrySet()) {
-                String k = e.getKey();
-                if (Hierarchy.matchesPrefix(k, o)) {
-                    updatedTypes.put(Hierarchy.key(Hierarchy.replacePrefix(k, o, n)), e.getValue());
-                } else {
-                    updatedTypes.put(k, e.getValue());
-                }
-            }
-            pathNodeTypes.clear();
-            pathNodeTypes.putAll(updatedTypes);
-            Map<String, String> updatedColors = new LinkedHashMap<>();
-            for (Map.Entry<String, String> e : pathColors.entrySet()) {
-                String k = e.getKey();
-                updatedColors.put(Hierarchy.matchesPrefix(k, o) ? Hierarchy.key(Hierarchy.replacePrefix(k, o, n)) : k, e.getValue());
-            }
-            pathColors.clear();
-            pathColors.putAll(updatedColors);
-            for (GroupCluster cl : clusters) {
-                if (Hierarchy.matchesPrefix(cl.branchPath(), o)) {
-                    cl.setBranchPath(Hierarchy.replacePrefix(cl.branchPath(), o, n));
-                }
-            }
-            stateDirty = true;
-        }
-        int places = book.renamePrefix(o, n);
-        book.event(PlacementBook.Action.RENAME, null, null, "", "", o, n, places + " vị trí giữ chỗ cập nhật");
-        changes.structure();
-        log("Đổi tên nhánh '" + o + "' thành '" + n + "' (đổi theo cả nhánh con).", null);
+        edits.rename(oldPrefix, newPrefix);
     }
 
     /** Delete a branch: its APIs too, or they move up to the parent branch. */
     public void deletePrefix(String prefix, boolean deleteApis) {
-        String clean = Hierarchy.normalize(prefix);
-        String parent = Hierarchy.depth(clean) > 1 ? Hierarchy.parent(clean) : Hierarchy.ROOT;
-        if (parent.equalsIgnoreCase(clean)) {
-            parent = Hierarchy.ROOT;
-        }
-        List<ApiGroup> matched;
-        synchronized (this) {
-            branches.removeIf(b -> Hierarchy.matchesPrefix(b.name(), clean));
-            clusters.removeIf(cl -> Hierarchy.matchesPrefix(cl.branchPath(), clean));
-            pathNodeTypes.entrySet().removeIf(e -> Hierarchy.matchesPrefix(e.getKey(), clean));
-            pathColors.entrySet().removeIf(e -> Hierarchy.matchesPrefix(e.getKey(), clean));
-            if (branches.isEmpty()) {
-                branches.add(new Branch(nextBranchId++, parent, null));
-            }
-            if (branch(activeBranchId) == null) {
-                activeBranchId = branches.get(branches.size() - 1).id();
-            }
-            matched = groupsUnder(clean);
-            stateDirty = true;
-        }
-        Branch fallback = findOrCreateBranch(parent, false);
-        if (deleteApis && !matched.isEmpty()) {
-            remove(matched, "xóa cả nhánh " + clean);
-        } else if (!matched.isEmpty()) {
-            moveToBranch(matched, fallback.id(), PlacementBook.Action.MOVE, false,
-                    "nhánh " + clean + " bị xóa, API chuyển lên nhánh cha", true);
-        }
-        changes.structure();
-        log("Đã xóa nhánh '" + clean + "'.", null);
+        edits.delete(prefix, deleteApis);
     }
 
     /** Takes a branch away that holds nothing and leads to nothing; the branch new requests go to stays. */
@@ -1430,7 +1347,7 @@ public final class Engine {
         synchronized (this) {
             m = Json.parseObject(stateJson());
         }
-        for (String k : List.of("seen", "seen_gid", "clusters", "skipped", "hits", "places")) {
+        for (String k : List.of("seen", "seen_gid", "clusters", "skipped", "hits", "places", Removals.STATE)) {
             m.remove(k);
         }
         m.put("next_gid", 1);
@@ -1617,7 +1534,7 @@ public final class Engine {
         return snapshot;
     }
 
-    private void refreshSnapshot() {
+    void refreshSnapshot() {
         snapshot = List.copyOf(groups.values());
     }
 
@@ -4361,13 +4278,20 @@ public final class Engine {
      * captured again next time; copies left of the same endpoint keep its dedup memory.
      */
     public void remove(Collection<ApiGroup> gs, String note) {
+        remove(gs, note, false);
+    }
+
+    /** {@code keep}: their files stay for now, see {@link Removals}. */
+    void remove(Collection<ApiGroup> gs, String note, boolean keep) {
         List<ApiGroup> list = new ArrayList<>(gs);
         synchronized (this) {
             for (ApiGroup g : list) {
                 groups.remove(g.gid());
                 hidden.remove(g.gid());
                 dirtyGroups.remove(g);
-                deletedGids.add(g.gid());
+                if (!keep) {
+                    deletedGids.add(g.gid());
+                }
                 detachFromClusters(g.gid());
             }
             refreshSnapshot();
@@ -4421,34 +4345,30 @@ public final class Engine {
         return new DeletePlan(dups, origins, single);
     }
 
-    /**
-     * V_10.4 "Xóa API": a duplicate capture is simply removed; when a bản gốc is removed and other captures of the
-     * same endpoint remain, the earliest one left becomes the new bản gốc (numbering 1, 2, 3 again).
-     */
+    /** For good, see {@link Removals#forGood}. */
     public int removeSmart(Collection<ApiGroup> gs, String note) {
-        List<ApiGroup> list = new ArrayList<>(gs);
-        Set<Integer> ids = new HashSet<>();
-        Set<String> originKeys = new LinkedHashSet<>();
-        for (ApiGroup g : list) {
-            ids.add(g.gid());
-            if (g.bookKey() != null && isOrigin(g)) {
-                originKeys.add(g.bookKey());
-            }
+        return removals.forGood(gs, note);
+    }
+
+    /** A deleted API is there again ({@code seenAs}: which number its key stood for), or one is where it was: put aside or not. */
+    synchronized void putBack(ApiGroup g, Integer seenAs) {
+        groups.remove(g.gid());
+        hidden.remove(g.gid());
+        (g.hidden() ? hidden : groups).put(g.gid(), g);
+        List<ApiGroup> sorted = new ArrayList<>(groups.values());
+        sorted.sort(Comparator.comparingInt(ApiGroup::gid));
+        groups.clear();
+        sorted.forEach(x -> groups.put(x.gid(), x));
+        refreshSnapshot();
+        if (g.bookKey() != null && !copiesOf(g.bookKey()).contains(g)) {
+            addCopy(g);
+            copies.get(g.bookKey()).sort(Comparator.comparingInt(ApiGroup::gid));
         }
-        for (ApiGroup g : hiddenGroups()) {
-            if (g.foldedInto() != 0 && ids.contains(same.lineOf(g).gid()) && ids.add(g.gid())) {
-                list.add(g);        // V_16.14: the lines inside it are the same API
-            }
+        if (seenAs != null) {
+            seenKeys.add(g.dedupKey());
+            seenGid.put(g.dedupKey(), seenAs);
         }
-        remove(list, note);
-        for (String key : originKeys) {
-            List<ApiGroup> left = copiesOf(key).stream().filter(c -> !ids.contains(c.gid()))
-                    .sorted(Comparator.comparingInt(ApiGroup::dupNo).thenComparingInt(ApiGroup::gid)).toList();
-            if (!left.isEmpty()) {
-                promoteToOrigin(left.get(0));
-            }
-        }
-        return list.size();
+        stateDirty = true;
     }
 
     /** Deleted APIs are captured again the next time (their dedup keys are dropped). */
@@ -4540,6 +4460,8 @@ public final class Engine {
         cancelPending("Xóa toàn bộ");
         remove(allGroups(), "Xóa toàn bộ");
         synchronized (this) {
+            removals.expire(true);
+            edits.forget();
             seenKeys.clear();
             seenGid.clear();
             skipped = 0;
@@ -4836,6 +4758,7 @@ public final class Engine {
         m.put("recent_dest", new ArrayList<>(recentDest));
         m.put("seen", new ArrayList<>(seenKeys));
         same.write(m);
+        put(m, Removals.STATE, removals.gids().isEmpty() ? null : removals.gids());
         put(m, "compare", decisions.toMap());
         put(m, "pushed", pushes.toMap());
         put(m, "pushed_reads", pushes.readsToMap());
@@ -4898,6 +4821,7 @@ public final class Engine {
 
     void openNow(Storage next) {
         cancelPending("Đổi workspace");
+        removals.expire(true);
         synchronized (saver.lock) {
             openLocked(next);
         }
@@ -4948,6 +4872,8 @@ public final class Engine {
             notes.add(bad);
             bridge.err(Text.EXT_NAME + ": " + bad);
         }
+        Set<Integer> going = Removals.of(m);
+        loaded.removeIf(g -> going.contains(g.gid()));
         loaded.sort(Comparator.comparingInt(ApiGroup::gid));
         boolean fresh = m == null && loaded.isEmpty();
         if (m == null) {
@@ -4975,6 +4901,8 @@ public final class Engine {
             recentDest.clear();
             dirtyGroups.clear();
             deletedGids.clear();
+            deletedGids.addAll(going);
+            removals.drop();
             for (Object o : Json.list(m, "branches")) {
                 Map<String, Object> bm = (Map<String, Object>) o;
                 branches.add(new Branch((int) Json.num(bm, "id", 1), Json.str(bm, "name", Hierarchy.DEFAULT_PATH),
@@ -5159,6 +5087,7 @@ public final class Engine {
         same.exec().shutdownNow();
         awaitStopped(4_000L, scheduler, captureExec, sendExec, same.exec());
         saver.stop();
+        removals.expire(true);
         saver.flushQuietly();
         saver.rescue();
         persistActivity();

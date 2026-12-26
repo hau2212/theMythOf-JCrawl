@@ -14,6 +14,7 @@ public final class Quiet {
         } catch (Exception x) {
             throw new IllegalStateException(x);
         }
+        e.removals().expire(true);                           // files of deleted APIs are kept a moment longer; a merge clears them away first
         e.flush();
     }
 }

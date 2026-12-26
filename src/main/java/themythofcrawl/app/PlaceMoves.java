@@ -2,15 +2,13 @@ package themythofcrawl.app;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
-import themythofcrawl.model.GroupCluster;
+import themythofcrawl.model.Branch;
 import themythofcrawl.model.PlaceHint;
 import themythofcrawl.model.Service;
 import themythofcrawl.place.PlacementBook;
@@ -22,10 +20,7 @@ import themythofcrawl.place.PlacementBook;
 public final class PlaceMoves {
     /** How one API stood before the move. */
     private record Before(ApiGroup g, String branch, boolean pending, boolean dupPending, PlaceHint hint, String place, boolean confirmed,
-                          boolean waits, Integer origin, String originBranch, String cluster, boolean hidden) {
-    }
-
-    private record Bundle(String branch, String name, String colour) {
+                          boolean waits, Integer origin, String originBranch, String originAt, boolean hidden) {
     }
 
     /** What a move did. {@code added}: the branches that did not exist before it, the deepest last. {@code path} null = each stayed where it was. */
@@ -35,10 +30,10 @@ public final class PlaceMoves {
         /** APIs that changed their branch (the others were there already). */
         public final int moved;
         private final List<Before> before;
-        private final Map<String, Bundle> bundles;
+        private final Bundles bundles;
         private boolean undone;
 
-        private Done(String path, List<String> added, int moved, List<Before> before, Map<String, Bundle> bundles) {
+        private Done(String path, List<String> added, int moved, List<Before> before, Bundles bundles) {
             this.path = path;
             this.added = added;
             this.moved = moved;
@@ -63,8 +58,8 @@ public final class PlaceMoves {
     public Done move(Collection<ApiGroup> gs, String path, String type, String note) {
         String clean = Hierarchy.normalize(path);
         List<String> added = missing(clean);
-        Map<String, Bundle> bundles = new LinkedHashMap<>();
-        List<Before> before = before(gs, bundles);
+        Bundles bundles = new Bundles(e);
+        List<Before> before = before(gs);
         int n = e.moveToPath(gs, clean, note);
         if (!added.isEmpty() && !Text.blank(type)) {
             e.setPathNodeType(clean, type);
@@ -72,28 +67,33 @@ public final class PlaceMoves {
         return new Done(clean, added, n, before, bundles);
     }
 
+    /** V_16.21: their branch is deleted: up into {@code to}. Whoever waits for a decision goes on waiting. */
+    Done toParent(Collection<ApiGroup> gs, Branch to, String note) {
+        Bundles bundles = new Bundles(e);
+        List<Before> before = before(gs);
+        return new Done(to.name(), List.of(), e.moveToBranch(gs, to.id(), PlacementBook.Action.MOVE, false, note, true), before, bundles);
+    }
+
     /** V_16.21: they are where they belong; one that waits because it is there twice is kept as well. */
     public Done keep(Collection<ApiGroup> gs, String note) {
-        List<Before> before = before(gs, new LinkedHashMap<>());
-        return new Done(null, List.of(), e.confirm(gs, note), before, Map.of());
+        Bundles bundles = new Bundles(e);
+        List<Before> before = before(gs);
+        return new Done(null, List.of(), e.confirm(gs, note), before, bundles);
     }
 
     /** V_16.21: out of the crawl, still in the list of what was found twice. */
     public Done hide(Collection<ApiGroup> gs, String note) {
-        List<Before> before = before(gs, new LinkedHashMap<>());
-        return new Done(null, List.of(), e.hide(gs, note), before, Map.of());
+        Bundles bundles = new Bundles(e);
+        List<Before> before = before(gs);
+        return new Done(null, List.of(), e.hide(gs, note), before, bundles);
     }
 
-    private List<Before> before(Collection<ApiGroup> gs, Map<String, Bundle> bundles) {
+    private List<Before> before(Collection<ApiGroup> gs) {
         List<Before> before = new ArrayList<>();
         for (ApiGroup g : gs) {
             PlacementBook.Record r = Text.blank(g.bookKey()) ? null : e.book().get(g.bookKey());
-            GroupCluster cl = e.clusterOf(g.gid());
-            if (cl != null) {
-                bundles.putIfAbsent(cl.id(), new Bundle(cl.branchPath(), cl.name(), cl.colorKey()));
-            }
             before.add(new Before(g, g.branch(), g.pending(), g.dupPending(), g.placeHint(), r == null ? null : r.place, r != null && r.placeConfirmed,
-                    r != null && r.pending, r == null ? null : r.originGid, r == null ? null : r.originBranch, cl == null ? null : cl.id(), g.hidden()));
+                    r != null && r.pending, r == null ? null : r.originGid, r == null ? null : r.originBranch, r == null ? null : r.originAt, g.hidden()));
         }
         return before;
     }
@@ -105,7 +105,7 @@ public final class PlaceMoves {
         }
         d.undone = true;
         int n = 0;
-        Map<String, List<ApiGroup>> back = new LinkedHashMap<>();
+        List<ApiGroup> back = new ArrayList<>();
         for (Before b : d.before) {
             ApiGroup g = b.g;
             if (g.hidden() && !b.hidden && g.foldedInto() == 0 && e.hiddenGroups().contains(g) && e.show(List.of(g)) > 0) {
@@ -131,21 +131,13 @@ public final class PlaceMoves {
                 r.placeConfirmed = b.confirmed;
                 if (b.origin != null && b.origin.equals(r.originGid)) {
                     r.originBranch = b.originBranch;
+                    r.originAt = b.originAt;
                 }
             }
-            if (b.cluster != null) {
-                back.computeIfAbsent(b.cluster, k -> new ArrayList<>()).add(g);
-            }
+            back.add(g);
             e.touch(g);
         }
-        back.forEach((id, gs) -> {
-            if (e.clusterById(id) != null) {
-                e.addToCluster(id, gs);
-            } else {                                        // the last one that left took the group with it
-                Bundle b = d.bundles.get(id);
-                e.createCluster(b.branch, b.name, b.colour, gs);
-            }
-        });
+        d.bundles.back(back);
         for (int i = d.added.size() - 1; i >= 0; i--) {
             e.dropEmptyBranch(d.added.get(i));
         }

@@ -61,6 +61,8 @@ public final class WsDoc {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+        d.apis.keySet().removeAll(themythofcrawl.app.Removals.of(d.state));   // deleted a moment before JCrawl ended without closing
+        d.state.remove(themythofcrawl.app.Removals.STATE);
         return d;
     }
 

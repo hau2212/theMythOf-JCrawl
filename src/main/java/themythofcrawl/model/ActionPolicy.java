@@ -312,6 +312,26 @@ public final class ActionPolicy {
                 createdAt, updatedAt, createdFrom, lastHitAt, lastHitSummary, hitCount);
     }
 
+    /** V_16.21: the same rule for branches that have other names now; a name made from the branch follows. */
+    public ActionPolicy renamed(java.util.function.UnaryOperator<String> now) {
+        String called = name;
+        for (String b : targetBranches) {
+            called = called.endsWith(" " + b) ? called.substring(0, called.length() - b.length()) + now.apply(b) : called;
+        }
+        return on(targetBranches.stream().map(now).toList(), called);
+    }
+
+    /** The same rule for these branches, under this name. */
+    public ActionPolicy on(Collection<String> branches, String called) {
+        return new ActionPolicy(
+                id, called, description, enabled, priority,
+                scopeType, branches, includeSubBranches, hostPattern,
+                pathMatchType, pathPattern, targetApiGid, methods,
+                stage, proxyEffect, replayMode, spoofStatus, spoofBody,
+                producerGid, producerJsonPath,
+                createdAt, updatedAt, createdFrom, lastHitAt, lastHitSummary, hitCount);
+    }
+
     public ActionPolicy duplicateWithNewId() {
         long now = System.currentTimeMillis();
         String baseName = name();

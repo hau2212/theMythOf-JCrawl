@@ -52,6 +52,13 @@ public final class Logbook {
         perApi.remove(gid);
     }
 
+    /** What {@link #of} gave before {@link #forget}. */
+    synchronized void restore(int gid, List<Line> lines) {
+        if (!lines.isEmpty()) {
+            perApi.put(gid, new ArrayDeque<>(lines));
+        }
+    }
+
     public synchronized void clearAll() {
         system.clear();
         perApi.clear();

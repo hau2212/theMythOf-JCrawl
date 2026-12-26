@@ -562,6 +562,11 @@ public final class ApiGroup {
         }
     }
 
+    public synchronized void setPlaceHistory(List<String> now) {
+        placeHistory.clear();
+        placeHistory.addAll(now);
+    }
+
     public synchronized String popPlace() {
         return placeHistory.isEmpty() ? null : placeHistory.remove(placeHistory.size() - 1);
     }

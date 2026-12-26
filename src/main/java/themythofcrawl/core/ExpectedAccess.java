@@ -49,6 +49,11 @@ public final class ExpectedAccess {
         rules.add(r);
     }
 
+    public synchronized void set(List<Rule> now) {
+        rules.clear();
+        rules.addAll(now);
+    }
+
     public synchronized boolean remove(String branchPrefix) {
         return rules.removeIf(x -> Hierarchy.same(x.branchPrefix(), branchPrefix));
     }

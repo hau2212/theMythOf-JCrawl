@@ -366,6 +366,9 @@ public final class PlacementBook {
             if (r.originBranch != null && Hierarchy.matchesPrefix(r.originBranch, oldPrefix)) {
                 r.originBranch = Hierarchy.replacePrefix(r.originBranch, oldPrefix, newPrefix);
             }
+            if (r.lastFoundAt != null && Hierarchy.matchesPrefix(r.lastFoundAt, oldPrefix)) {
+                r.lastFoundAt = Hierarchy.replacePrefix(r.lastFoundAt, oldPrefix, newPrefix);
+            }
         }
         dirty = true;
         return n;

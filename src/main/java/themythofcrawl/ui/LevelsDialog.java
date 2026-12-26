@@ -107,7 +107,7 @@ final class LevelsDialog {
             }
             String path = Hierarchy.join(parts);
             if (!Hierarchy.same(path, b.name())) {
-                engine.renameBranch(b.id(), path);
+                engine.renamePrefix(b.name(), path);
             }
             d.dispose();
         };

@@ -53,7 +53,7 @@ final class TopMenus {
             Branch b = engine.activeBranch();
             String n = ui.ask("Sửa đường dẫn của nhánh đích (API trong nhánh này đổi theo):", b.name());
             if (n != null && !n.isBlank()) {
-                engine.renameBranch(b.id(), n);
+                engine.renamePrefix(b.name(), n);
             }
         });
         m.item("Đổi loại và icon...", Icons::sliders, () -> ui.editNodeTypeDialog(now));

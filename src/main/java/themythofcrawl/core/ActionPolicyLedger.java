@@ -276,6 +276,19 @@ public final class ActionPolicyLedger {
         return saved;
     }
 
+    /** V_16.21: rule {@code id} is for other branches now; {@code from} its name so far, {@code to} the one that says so. */
+    public void branches(String id, java.util.Collection<String> now, String from, String to) {
+        synchronized (this) {
+            int idx = indexOf(id);
+            if (idx < 0) {
+                return;
+            }
+            ActionPolicy p = policies.get(idx);
+            policies.set(idx, p.on(now, p.rawName().equals(from) ? to : p.rawName()));
+        }
+        fireChanged();
+    }
+
     /** Inserts a policy right at priority 0 (top priority — ideal for ALLOW exceptions). */
     public ActionPolicy createAtTop(ActionPolicy policy) {
         if (policy == null) {

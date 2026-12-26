@@ -59,6 +59,7 @@ final class Saver {
                     return false;
                 }
                 st = e.storage;
+                e.removals().expire(false);
                 e.dirtyGroups.removeIf(g -> !alive(g));        // touched by a send that ended after it was deleted
                 dirty = new ArrayList<>(e.dirtyGroups);
                 e.dirtyGroups.clear();
@@ -309,6 +310,7 @@ final class Saver {
         betweenCaptures(() -> {
             synchronized (lock) {
                 synchronized (e) {
+                    e.removals().drop();
                     e.dirtyGroups.clear();
                     e.deletedGids.clear();
                     e.stateDirty = false;
@@ -350,6 +352,7 @@ final class Saver {
                 if (!savedOnDisk()) {
                     throw new IllegalStateException("Workspace này chỉ có trong bộ nhớ, chưa lưu ra ổ đĩa.");
                 }
+                e.removals().expire(true);
                 if (!flush()) {
                     throw new IllegalStateException("Workspace đang ngừng lưu (" + saveHold.reason() + ") Xử lý việc đó trước.");
                 }
