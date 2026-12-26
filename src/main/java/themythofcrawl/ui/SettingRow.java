@@ -63,12 +63,16 @@ final class SettingRow extends JPanel {
             case NUMBER, TEXT -> field();
             case DO -> button();
             case INFO -> new JLabel(" ");
+            case OWN -> of.own.get();
             case HEAD -> null;
         };
         add(name);
         if (control != null) {
             control.getAccessibleContext().setAccessibleName(of.name);
-            name.setLabelFor(control);
+            if (of.kind != Setting.Kind.OWN) {
+                name.setLabelFor(control);
+            }
+            name.setVisible(!of.whole);
             add(control);
             add(words);
         }
@@ -120,6 +124,9 @@ final class SettingRow extends JPanel {
 
     private JComponent field() {
         JTextField f = new JTextField();
+        if (!of.place.isEmpty()) {
+            f.putClientProperty("JTextField.placeholderText", of.place);
+        }
         f.addActionListener(Ui.safe(e -> keepTyped()));
         f.addFocusListener(new FocusAdapter() {
             @Override
@@ -205,6 +212,8 @@ final class SettingRow extends JPanel {
                 }
                 f.putClientProperty("JComponent.outline", null);
                 wrong = "";
+            } else if (control instanceof Setting.Own o) {
+                o.fill();
             }
         } finally {
             filling = false;
@@ -226,6 +235,9 @@ final class SettingRow extends JPanel {
         boolean can = of.can.getAsBoolean();
         if (control != null) {
             control.setEnabled(can);
+            if (control instanceof Setting.Own o) {
+                wrong = o.missing();
+            }
             words.setText(wrong.isEmpty() ? of.now() : wrong);
             words.setForeground(wrong.isEmpty() ? Theme.current().muted : Theme.current().danger.text());
         }
@@ -272,6 +284,9 @@ final class SettingRow extends JPanel {
 
     /** Keeps what is typed; false when it is wrong, then it stays in the field with the reason. */
     boolean keepTyped() {
+        if (control instanceof Setting.Own o) {
+            o.leave();
+        }
         if (!edited()) {
             return true;
         }
@@ -300,7 +315,7 @@ final class SettingRow extends JPanel {
     static int nameWidth(List<SettingRow> rows) {
         int w = 0;
         for (SettingRow r : rows) {
-            w = Math.max(w, r.control == null ? 0 : r.name.getPreferredSize().width);
+            w = Math.max(w, r.control == null || r.of.whole ? 0 : r.name.getPreferredSize().width);
         }
         return w + 2;
     }
@@ -321,6 +336,14 @@ final class SettingRow extends JPanel {
             at.apply(name, new int[] {pad, top, Math.max(1, width - 2 * pad), nh});
             return top + nh + t.scaled(Theme.SPACE_2);
         }
+        if (of.whole) {
+            int high = ((Setting.Own) control).high(width, false);
+            at.apply(control, new int[] {0, 0, width, high});
+            if (place) {
+                ((Setting.Own) control).high(width, true);
+            }
+            return high + 1;
+        }
         int right = width - pad - bw - gap;                       // the button back to the usual value stands beyond it
         boolean slim = right < pad + nameW + gap + ctl;
         int x = slim ? pad : pad + nameW + gap, y = v;
@@ -335,9 +358,23 @@ final class SettingRow extends JPanel {
             case SWITCH -> best.width;
             case NUMBER -> t.scaled(90);
             case DO -> Math.min(room, Math.max(best.width, 1));
+            case OWN -> room;
             default -> of.wide ? Math.min(room, t.scaled(620)) : Math.min(room, ctl);
         };
         int h = of.kind == Setting.Kind.SWITCH ? best.height : ch;
+        if (control instanceof Setting.Own o) {
+            h = o.high(cw, false);
+            int first = v + (slim ? nh + t.scaled(Theme.SPACE_1) : 0), wh = words.getText().isEmpty() ? 0 : words.heightAt(room);
+            int end = at.apply(control, new int[] {x, first, cw, h});
+            if (place) {
+                o.high(cw, true);
+            }
+            end = at.apply(words, new int[] {x, end + (wh == 0 ? 0 : t.scaled(3)), room, wh});
+            if (of.holds()) {
+                at.apply(back, new int[] {width - pad - bw, first + (ch - bw) / 2, bw, bw});
+            }
+            return end + v + 1;
+        }
         int side = right - (x + Math.max(ctl, cw) + gap);
         boolean below = slim || of.wide || side < t.scaled(170);
         int ww = below ? room : side;

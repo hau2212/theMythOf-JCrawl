@@ -118,6 +118,9 @@ class V1622QueueTest {
             }
         }
         assertNotNull(got, path);
+        for (int i = 0; i < 2000 && t.getState() != Thread.State.TIMED_WAITING; i++) {
+            Thread.sleep(1);                                                          // it waits for the answer: everybody has been told
+        }
         mine[0] = got;
         settle();
         return got;

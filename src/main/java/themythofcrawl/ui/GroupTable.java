@@ -42,7 +42,7 @@ import themythofcrawl.ui.theme.Theme;
  * may come at any time: what is picked and what is seen stay where they are.
  */
 final class GroupTable {
-    enum Look { PLAIN, BOLD, MONO, PATH, CHIP, DOT, SWITCH }
+    enum Look { PLAIN, BOLD, MONO, PATH, CHIP, DOT, SWITCH, GRIP }
 
     /** {@code more}: grey words behind it; {@code key}: what it is sorted by; {@code tip} null = the words that are cut. */
     record Cell(String text, Function<Theme, Theme.Token> tone, Look look, String more, Comparable<?> key, String tip) {
@@ -70,6 +70,11 @@ final class GroupTable {
         /** V_16.21: on or off; {@code words} is what it means, for the tip and for reading it out. */
         static Cell flip(boolean on, String words) {
             return new Cell(on ? "Bật" : "Tắt", null, Look.SWITCH, "", on ? 0 : 1, words);
+        }
+
+        /** V_16.22: where the line is taken to be put somewhere else ({@link GroupTable#movable}). */
+        static Cell grip() {
+            return new Cell("", null, Look.GRIP, "", 0, "Kéo để đổi chỗ, hoặc bấm Alt và mũi tên");
         }
 
         /** The parts that change from call to call are grey. */
@@ -129,6 +134,9 @@ final class GroupTable {
 
         @Override
         public void changeSelection(int row, int column, boolean toggle, boolean extend) {
+            if (taken != null && java.awt.EventQueue.getCurrentEvent() instanceof MouseEvent e && e.getID() == MouseEvent.MOUSE_DRAGGED) {
+                return;                                                       // a line is being moved, not more of them picked
+            }
             int was = getSelectionModel().getLeadSelectionIndex(), to = row;
             if (row >= 0 && row < rows.size() && rows.get(row) instanceof Head) {             // a group row is passed over
                 int step = row < was ? -1 : 1;
@@ -153,7 +161,21 @@ final class GroupTable {
         public String getToolTipText(MouseEvent e) {
             return tip(rowAtPoint(e.getPoint()), modelColumn(this, columnAtPoint(e.getPoint())));
         }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (dropAt >= 0) {
+                int y = dropAt < getRowCount() ? getCellRect(dropAt, 0, true).y : getCellRect(getRowCount() - 1, 0, true).y + getRowHeight();
+                g.setColor(Theme.current().accent.base());
+                g.fillRect(0, Math.max(0, y - 1), getWidth(), 3);
+            }
+        }
     };
+    /** The line that is being moved, and the row it would stand before. */
+    private String taken;
+    private int dropAt = -1;
+    private boolean fixed;
     private List<Column> columns = List.of();
     private List<Line> all = List.of();
     private List<Object> rows = List.of();
@@ -227,6 +249,76 @@ final class GroupTable {
                 sort(of.convertColumnIndexToModel(c));
             }
         }
+    }
+
+    // ------------------------------------------------------------------ lines in an order of their own
+    /** V_16.22: the order of the lines means something: a click on a heading does not sort them. */
+    GroupTable fixed() {
+        fixed = true;
+        return this;
+    }
+
+    /** V_16.22: a line can be dragged; {@code moved} hears which one, and the line it stands before now (null = after the last one). */
+    GroupTable movable(java.util.function.BiConsumer<String, String> moved) {
+        fixed();
+        MouseAdapter m = new MouseAdapter() {
+            private int from;
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                int r = table.rowAtPoint(e.getPoint()), c = table.columnAtPoint(e.getPoint());
+                Line l = line(r);
+                boolean grab = l != null && c >= 0 && SwingUtilities.isLeftMouseButton(e) && !e.isShiftDown() && !e.isControlDown() && !e.isMetaDown()
+                        && l.cells.get(modelColumn(table, c)).look != Look.SWITCH;
+                taken = grab ? l.id : null;
+                from = e.getY();
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                if (taken == null || dropAt < 0 && Math.abs(e.getY() - from) < 6) {
+                    return;
+                }
+                int r = table.rowAtPoint(new Point(4, e.getY())), to = e.getY() < 0 ? 0 : r < 0 ? rows.size() : r;
+                if (r >= 0) {
+                    Rectangle at = table.getCellRect(r, 0, true);
+                    to = e.getY() > at.y + at.height / 2 ? r + 1 : r;
+                }
+                if (to != dropAt) {
+                    dropAt = to;
+                    table.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.MOVE_CURSOR));
+                    table.repaint();
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                String id = taken;
+                int to = dropAt;
+                taken = null;
+                dropAt = -1;
+                if (to >= 0) {
+                    table.setCursor(null);
+                    table.repaint();
+                    Ui.runSafe(table, () -> drop(id, to, moved));
+                }
+            }
+        };
+        table.addMouseListener(m);
+        table.addMouseMotionListener(m);
+        return this;
+    }
+
+    private void drop(String id, int to, java.util.function.BiConsumer<String, String> moved) {
+        Line before = to < rows.size() ? line(to) : null;
+        if (before == null && to < rows.size()) {                                // on a group row: behind the last line above it
+            before = to + 1 < rows.size() ? line(to + 1) : null;
+        }
+        Line above = to > 0 ? line(to - 1) : null;
+        if (before != null && before.id.equals(id) || above != null && above.id.equals(id)) {
+            return;                                                             // where it is
+        }
+        moved.accept(id, before == null ? null : before.id);
     }
 
     // ------------------------------------------------------------------ columns that stay
@@ -455,6 +547,9 @@ final class GroupTable {
 
     /** Up, down, and back to the order it came in. */
     void sort(int c) {
+        if (fixed) {
+            return;
+        }
         if (sorted != c) {
             sorted = c;
             down = false;
@@ -908,7 +1003,7 @@ final class GroupTable {
             of = t;
             column = modelColumn(t, c);
             String name = columns.get(column).name, more = under == null ? null : under.apply(column);
-            setToolTipText(more == null ? "Bấm để xếp theo " + name.toLowerCase(Locale.ROOT) : name + ", " + more + "\nBấm để xếp theo cột này");
+            setToolTipText(fixed ? null : more == null ? "Bấm để xếp theo " + name.toLowerCase(Locale.ROOT) : name + ", " + more + "\nBấm để xếp theo cột này");
             return this;
         }
 

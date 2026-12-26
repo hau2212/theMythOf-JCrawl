@@ -8,14 +8,21 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import themythofcrawl.OldList;
+import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.ActionPolicyLedger;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.Json;
@@ -319,10 +326,10 @@ final class V1622GateRulesTest {
         hold(e, "POST");
         ApiGroup g = crawl(e, SHOP, "POST", "/a");
         e.gate().api(g, ProxyEffect.BLOCK_DROP);
-        String was = e.gate().change(ActionPolicyLedger::resetAllToNone, "bỏ hết");
+        GateRules.Change was = e.gate().change(ActionPolicyLedger::resetAllToNone, "bỏ hết");
         assertEquals(0, e.actionPolicyLedger().size());
         assertEquals(ProxyEffect.PASS_NONE, at(e, "POST", "/a"));
-        e.gate().back(was);
+        assertTrue(was.back());
         assertEquals(ProxyEffect.BLOCK_DROP, at(e, "POST", "/a"));
         assertEquals(ProxyEffect.INTERCEPT_WAIT, at(e, "POST", "/b"));
         e.close();
@@ -520,5 +527,86 @@ final class V1622GateRulesTest {
         assertEquals(ProxyEffect.HOLD_SPOOF, at(e, "PATCH", "/api/a"));
         assertEquals(ProxyEffect.PASS_NONE, at(e, "PATCH", "/a.css"), "only what goes on the tree");
         e.close();
+    }
+
+    // ------------------------------------------------------------------ taking back
+    /** What the rules are, without what they took and when. */
+    private static String said(Engine e) {
+        StringBuilder b = new StringBuilder(e.gate().on() ? "bật" : "tắt");
+        for (ActionPolicy p : e.actionPolicyLedger().all()) {
+            b.append("\n").append(p.id()).append(' ').append(p.enabled()).append(p.paused() ? " nghỉ " : " ").append(p.scopeType()).append(' ').append(p.hostPattern())
+                    .append(p.pathPattern()).append(' ').append(p.methods()).append(' ').append(p.proxyEffect());
+        }
+        return b.toString();
+    }
+
+    /** Hard: any mix of what the page Chặn can do; back step by step, each time to exactly what was there. */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2, 3, 4, 5, 6, 7})
+    void anyMixOfChangesIsTakenBackStepByStep(int part) {
+        for (int seed = part * 1000; seed < part * 1000 + Integer.getInteger("seeds", 60); seed++) {
+            Random r = new Random(seed);
+            Engine e = engine(Prefs.memory());
+            Deque<GateRules.Change> steps = new ArrayDeque<>();
+            Deque<String> was = new ArrayDeque<>();
+            List<String> did = new ArrayList<>();
+            for (int i = 0; i < 25; i++) {
+                String before = said(e);
+                GateRules.Change c = anyChange(e, r, did);
+                assertEquals(before.equals(said(e)), c.none(), () -> did + "\n" + before);
+                if (!c.none()) {
+                    steps.push(c);
+                    was.push(before);
+                }
+                if (r.nextInt(6) == 0 && !steps.isEmpty()) {
+                    did.add("hoàn tác");
+                    assertTrue(steps.pop().back(), did::toString);
+                    assertEquals(was.pop(), said(e), did::toString);
+                }
+            }
+            while (!steps.isEmpty()) {
+                assertTrue(steps.pop().back(), did::toString);
+                assertEquals(was.pop(), said(e), () -> did + ", còn " + steps.size());
+            }
+            assertEquals(0, e.actionPolicyLedger().size());
+            e.close();
+        }
+    }
+
+    private static GateRules.Change anyChange(Engine e, Random r, List<String> did) {
+        ProxyGate.Settings s = e.proxyGate();
+        boolean v = r.nextBoolean();
+        String id = "x" + r.nextInt(4);
+        switch (r.nextInt(7)) {
+            case 0:
+                did.add("cổng " + v);
+                return e.gate().turn(v);
+            case 1:
+                did.add("chung " + v);
+                return e.gate().mainOn(v);
+            case 2:
+                String host = v ? "h" + r.nextInt(3) : "";
+                did.add("host " + host);
+                return e.setProxyGate(new ProxyGate.Settings(s.on(), v ? ProxyGate.Scope.HOST : ProxyGate.Scope.ALL_HOSTS, host, "", "", s.methods(), s.effect()));
+            case 3:
+                ProxyGate.Effect f = ProxyGate.Effect.values()[r.nextInt(3)];
+                did.add("cách " + f);
+                return e.setProxyGate(new ProxyGate.Settings(s.on(), s.scope(), s.host(), s.path(), s.branch(), s.methods(), f));
+            case 4:
+                did.add("bật tắt " + id);
+                return e.gate().change(l -> {
+                    if (l.findById(id) != null) {
+                        l.setEnabled(id, v);
+                    }
+                }, "x");
+            case 5:
+                did.add("xóa " + id);
+                return e.gate().change(l -> l.delete(id, ""), "x");
+            default:
+                ProxyEffect x = ProxyEffect.values()[r.nextInt(ProxyEffect.values().length)];
+                did.add("luật " + id + " " + x);
+                return e.gate().change(l -> l.place(new ActionPolicy(id, id, "", true, 0, ActionPolicy.ScopeType.PATH_PATTERN, List.of(), true, "h", ActionPolicy.PathMatchType.PREFIX,
+                        "/" + id, null, List.of("POST"), ActionPolicy.Stage.PROXY_GATE, x, ActionEngine.ActionMode.NONE, 200, null, null, "", 0, 0, "", 0, "", 0)), "x");
+        }
     }
 }

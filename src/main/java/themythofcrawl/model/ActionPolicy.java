@@ -105,11 +105,11 @@ public final class ActionPolicy {
     }
 
     public enum ProxyEffect {
-        PASS_NONE("Đi thẳng", "Cho request đi thẳng tới site bình thường, không chặn hay giả lập"),
-        ALLOW_EXPLICIT("Cho qua luôn", "Cho phép đi thẳng tới site ngay lập tức, cắt ngang mọi luật chặn bên dưới"),
-        INTERCEPT_WAIT("Chặn chờ duyệt (Đợi tôi bấm Gửi)", "Dừng request tại Proxy và đưa vào hàng chờ để bạn xem/sửa rồi bấm Gửi hoặc Hủy"),
-        HOLD_SPOOF("Giữ ở Proxy (Trả 200 ảo)", "Chặn trước khi tới Server, lưu vào Extension và trả 200 ảo về trình duyệt"),
-        BLOCK_DROP("Chặn, ngắt kết nối", "Chặn và ngắt kết nối ngay tại Proxy, vẫn ghi nhận request vào Extension");
+        PASS_NONE("Không chặn", "Request đi tới site như bình thường."),
+        ALLOW_EXPLICIT("Cho đi thẳng", "Request đi tới site, dù luật ở dưới hay thiết lập chung có chặn."),
+        INTERCEPT_WAIT("Hỏi tôi trước", "Request đứng ở Burp, bạn bấm Gửi hoặc Hủy."),
+        HOLD_SPOOF("Giữ lại, trả 200 giả", "Site không nhận gì, trình duyệt chạy tiếp như đã gửi xong, request nằm lại trên cây."),
+        BLOCK_DROP("Chặn hẳn", "Site không nhận gì, trang báo lỗi mạng, request nằm lại trên cây.");
 
         public final String label;
         public final String description;
@@ -141,12 +141,12 @@ public final class ActionPolicy {
     }
 
     public enum PathMatchType {
-        EXACT("Khớp chính xác"),
-        PREFIX("Tiền tố (/api/...)"),
-        WILDCARD("Wildcard (*)"),
-        TEMPLATE("Template ({id})"),
-        CONTAINS("Chứa chuỗi"),
-        REGEX("Regex");
+        EXACT("Đúng đường dẫn này"),
+        PREFIX("Bắt đầu bằng"),
+        WILDCARD("Có dấu * ở chỗ bất kỳ"),
+        TEMPLATE("Có {id} ở chỗ thay đổi"),
+        CONTAINS("Có chứa chữ này"),
+        REGEX("Khớp regex");
 
         public final String label;
 
@@ -343,6 +343,27 @@ public final class ActionPolicy {
         return this;
     }
 
+    /** The same rule, whatever it took so far, wherever it stands and whether it rests with the whole gate. */
+    public boolean same(ActionPolicy o) {
+        return o != null && says().equals(o.says());
+    }
+
+    private Map<String, Object> says() {
+        Map<String, Object> m = toMap();
+        m.keySet().removeAll(List.of("priority", "created_at", "updated_at", "last_hit_at", "last_hit_summary", "hit_count", "paused"));
+        m.put("enabled", enabled || paused);
+        m.put("methods", methods.stream().sorted().toList());
+        return m;
+    }
+
+    /** What it took so far is what {@code o} took. */
+    public ActionPolicy hits(ActionPolicy o) {
+        hitCount = o.hitCount;
+        lastHitAt = o.lastHitAt;
+        lastHitSummary = o.lastHitSummary;
+        return this;
+    }
+
     /** See the fields of these names. */
     public ActionPolicy marked(boolean oldWay, boolean afterGate, boolean captured) {
         this.oldWay = oldWay;
@@ -475,54 +496,46 @@ public final class ActionPolicy {
         return TS_FMT.format(Instant.ofEpochMilli(epochMs));
     }
 
+    /** The name of a rule that was given none: what it does, and to what. */
     public String defaultDisplayName() {
-        String actionTxt;
-        if (stage == Stage.REPLAY_EXEC) {
-            actionTxt = replayMode.shortTitle();
-        } else {
-            actionTxt = switch (proxyEffect) {
-                case INTERCEPT_WAIT -> "Chặn chờ duyệt";
-                case HOLD_SPOOF -> "Giữ Proxy 200 ảo";
-                case BLOCK_DROP -> "Chặn, ngắt";
-                case ALLOW_EXPLICIT -> "Cho qua (ALLOW)";
-                case PASS_NONE -> "Đi thẳng";
-            };
-        }
-        return actionTxt + " [" + methodsLabel() + "] " + targetSummary();
+        String does = stage == Stage.REPLAY_EXEC ? "Gửi lại bằng cách " + replayMode.shortTitle() : proxyEffect.label;
+        return does + ": " + methodsLabel() + " " + targetSummary();
     }
 
     public String methodsLabel() {
         if (methods.isEmpty() || methods.size() == ALL_METHODS.size()) {
-            return "Mọi Method";
+            return "mọi method";
         }
         return String.join(", ", methods);
     }
 
+    /** Where it counts: "shop.vn/api/orders/{id}", "ở nhánh Orders", "ở mọi nơi". */
+    /** The branches that count: a rule for everything or for one API is asked whatever is being crawled, even with a branch noted in it. */
+    public List<String> onlyIn() {
+        return scopeType == ScopeType.BRANCH || scopeType == ScopeType.PATH_PATTERN ? List.copyOf(targetBranches) : List.of();
+    }
+
     public String targetSummary() {
-        return switch (scopeType) {
-            case GLOBAL -> "Toàn hệ thống";
-            case METHOD_MATRIX -> "Mọi đường dẫn (" + methodsLabel() + ")";
-            case BRANCH -> {
-                if (targetBranches.isEmpty()) {
-                    yield "Mọi nhánh";
-                }
-                String first = targetBranches.iterator().next();
-                String extra = targetBranches.size() > 1 ? " (+" + (targetBranches.size() - 1) + " nhánh)" : "";
-                String sub = includeSubBranches ? " + con" : "";
-                String pfx = !pathPattern.isEmpty() ? " · " + pathPattern : "";
-                yield first + extra + sub + pfx;
-            }
-            case PATH_PATTERN -> {
-                String p = pathPattern.isEmpty() ? "*" : pathPattern;
-                String h = hostPattern.isEmpty() ? "" : hostPattern + " ";
-                yield h + p + " [" + pathMatchType.name() + "]";
-            }
-            case API_EXACT -> {
-                String gidTxt = targetApiGid != null ? Text.apiLabel(targetApiGid) + " " : "";
-                String p = pathPattern.isEmpty() ? "(chưa rõ path)" : pathPattern;
-                yield gidTxt + p;
-            }
+        String path = pathPattern.isEmpty() || "*".equals(pathPattern) ? "" : pathPattern, host = "*".equals(hostPattern) ? "" : hostPattern;
+        String at = switch (path.isEmpty() ? PathMatchType.EXACT : pathMatchType) {
+            case PREFIX -> host + path + (path.endsWith("/") ? "" : "/") + "...";
+            case CONTAINS -> host + (host.isEmpty() ? "" : " ") + "có chứa " + path;
+            case REGEX -> host + (host.isEmpty() ? "" : " ") + "khớp " + path;
+            default -> host + path;
         };
+        if (scopeType == ScopeType.API_EXACT && at.isEmpty()) {
+            return targetApiGid == null ? "(chưa rõ API nào)" : Text.apiLabel(targetApiGid);
+        }
+        if (scopeType == ScopeType.BRANCH && targetBranches.isEmpty()) {
+            return at + (at.isEmpty() ? "" : " ") + "(chưa chọn nhánh)";
+        }
+        List<String> under = onlyIn();
+        if (under.isEmpty()) {
+            return at.isEmpty() ? "ở mọi nơi" : at;
+        }
+        int more = under.size() - 1;
+        String in = "ở nhánh " + under.get(0) + (more > 0 ? " và " + more + " nhánh khác" : "") + (includeSubBranches ? "" : ", không kể nhánh con");
+        return at.isEmpty() ? in : at + " " + in;
     }
 
     public String behaviorSummary() {
@@ -579,8 +592,9 @@ public final class ActionPolicy {
         if (!methods.isEmpty() && !methods.contains(m)) {
             return false;
         }
-        // 2. Host filter (if specified)
-        if (!hostPattern.isEmpty() && !matchesHost(host, hostPattern)) {
+        // 2. Host filter (if specified). What lets one API of a host pass does not do so for the hosts below it.
+        if (!hostPattern.isEmpty() && !(scopeType == ScopeType.API_EXACT && letsPass() && !hostPattern.contains("*")
+                ? hostPattern.trim().equalsIgnoreCase(Text.nz(host).trim()) : matchesHost(host, hostPattern))) {
             return false;
         }
         // 3. Scope-specific filter

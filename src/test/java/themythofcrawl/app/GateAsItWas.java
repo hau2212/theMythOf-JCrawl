@@ -120,7 +120,9 @@ final class GateAsItWas {
                 return false;
             }
             // 2. Host filter (if specified)
-            if (!hostPattern.isEmpty() && !matchesHost(host, hostPattern)) {
+            // The one thing that is meant to be other than it was: what let one API of a host pass did so for every host below it too.
+            boolean oneHost = scopeType == ScopeType.API_EXACT && letsPass() && !hostPattern.contains("*");
+            if (!hostPattern.isEmpty() && !(oneHost ? hostPattern.trim().equalsIgnoreCase(Text.nz(host).trim()) : matchesHost(host, hostPattern))) {
                 return false;
             }
             // 3. Scope-specific filter

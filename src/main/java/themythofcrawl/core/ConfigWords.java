@@ -90,11 +90,11 @@ public final class ConfigWords {
                 "REAL_SEND_FRESH_ID", "Gửi với ID mới", "Đổi ID cùng họ hoặc tạo trước, gửi thật",
                 "FORCE_RAW_SEND", "Gửi y nguyên", "Có thể ra 4xx, bản 200 cũ vẫn còn");
         flip("hold_action_at_proxy", "Giữ lại mọi API thao tác", "Khi crawl, site không bị đổi gì", "hold proxy POST PUT PATCH DELETE");
-        flip("gate_burp_scope", "Chỉ chặn trong Target scope của Burp", "", "");
-        text("gate_hosts", "Chỉ chặn các host", "", "");
-        text("gate_exclude", "Không chặn các host", "", "");
-        text("gate_paths", "Chỉ chặn các đường dẫn", "", "");
-        flip("gate_excel_only", "Chỉ chặn API có trong file chuẩn", "", "");
+        flip("gate_burp_scope", "Chỉ chặn trong Target scope của Burp", "Scope đặt ở Target > Scope settings của Burp", "scope chan cong");
+        text("gate_hosts", "Chỉ chặn các host này", "Cách nhau bằng dấu phẩy, dùng được *.shop.vn. Bỏ trống là mọi host", "danh sach host chan");
+        text("gate_exclude", "Trừ ra", "Host, đường dẫn hoặc loại file, cách nhau bằng dấu phẩy. Các request này luôn đi thẳng", "khong chan bo qua ngoai tru host path file");
+        text("gate_paths", "Chỉ chặn các đường dẫn này", "Cách nhau bằng dấu phẩy, /api/orders tính cả mọi đường dẫn ở dưới nó. Bỏ trống là mọi đường dẫn", "path chan");
+        flip("gate_excel_only", "Chỉ chặn API có trong file chuẩn", "API không có trong file thì đi thẳng", "excel target chan");
         // --- copying, tabs in Repeater
         text("copy_format", "Mẫu khi chép", "Dùng được {stt} {path} {method} {endpoint} {url} {api}", "copy stt path dinh dang");
         pick("copy_stt_fallback", "API không có STT trong file", "", "copy so thu tu",

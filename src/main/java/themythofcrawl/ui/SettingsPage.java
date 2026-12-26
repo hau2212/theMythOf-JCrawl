@@ -112,6 +112,7 @@ final class SettingsPage {
     private final JPanel searchPlace = new JPanel(new BorderLayout());
     private final Deque<Step> steps = new ArrayDeque<>();
     private final Timer ask = new Timer(250, Ui.safe(e -> askPattern()));
+    private final Timer gate = new Timer(200, Ui.safe(e -> load()));
     private final Timer dark = new Timer(2500, Ui.safe(e -> light(null)));
     /** What {@link Config} held when it was read last, by key. */
     private Map<String, Object> now;
@@ -170,9 +171,7 @@ final class SettingsPage {
         Ui.key(search, "ESCAPE", () -> search.setText(""));
         Ui.key(search, "DOWN", list::requestFocusInWindow);
         Ui.key(search, "ENTER", () -> {
-            if (!lines.rows.isEmpty() && lines.rows.get(0).control != null) {
-                lines.rows.get(0).control.requestFocusInWindow();
-            }
+            lines.rows.stream().filter(r -> r.control != null).findFirst().ifPresent(SettingsPage::focus);
         });
         list.addListSelectionListener(e -> {
             if (list.getSelectedValue() instanceof Part p && !list.filling && (p != part || !search.getText().isBlank())) {
@@ -199,6 +198,7 @@ final class SettingsPage {
                 Ui.runSafe(null, panel.isShowing() ? this::load : this::keepTyped);
             }
         });
+        gate.setRepeats(false);
         ask.setRepeats(false);
         dark.setRepeats(false);
         say(null);
@@ -265,10 +265,30 @@ final class SettingsPage {
         lines.validate();
         javax.swing.SwingUtilities.invokeLater(() -> {
             r.scrollRectToVisible(new Rectangle(0, 0, r.getWidth(), r.getHeight()));
-            if (r.control != null) {
-                r.control.requestFocusInWindow();
-            }
+            focus(r);
         });
+    }
+
+    /** The words of this line are other ones now. */
+    void look(String key) {
+        SettingRow r = row(key);
+        if (r != null) {
+            r.look();
+        }
+        arrange();
+    }
+
+    /** Something on the page is higher or lower than before. */
+    void arrange() {
+        lines.revalidate();
+        lines.repaint();
+    }
+
+    private static void focus(SettingRow r) {
+        JComponent c = r.control instanceof Setting.Own o ? o.first() : r.control;
+        if (c != null) {
+            c.requestFocusInWindow();
+        }
     }
 
     private void light(SettingRow on) {
@@ -400,6 +420,13 @@ final class SettingsPage {
         askPatternSoon();
     }
 
+    /** V_16.22: a rule, what it took or the queue changed elsewhere. With many requests a second it is shown five times a second. */
+    void gateChanged() {
+        if (panel.isShowing() && !gate.isRunning() && row(GateLines.ON) != null) {
+            gate.start();
+        }
+    }
+
     /** Keeps what was typed and not confirmed: the page is left. */
     private void keepTyped() {
         for (SettingRow r : List.copyOf(made.values())) {
@@ -418,6 +445,14 @@ final class SettingsPage {
         if (Setting.same(s.get.get(), value)) {
             s.get.get();
             row(s).fill();
+            return null;
+        }
+        if (s.how != null) {
+            Runnable back = s.how.apply(value);
+            ui.syncHeader();
+            if (back != null) {
+                did(s.name, back);
+            }
             return null;
         }
         if ("api_regex_enabled".equals(s.key) && Boolean.TRUE.equals(value)) {
@@ -583,15 +618,31 @@ final class SettingsPage {
         }
         engine.resetCopyCounter();
         now = engine.config().toMap();
-        steps.push(new Step("đếm lại từ 1", Map.of(), Map.of(), () -> {
+        did("đếm lại từ 1", () -> {
             had.forEach((g, n) -> {
                 g.setCopyStt(n);
                 engine.touch(g);
             });
             ui.update(c -> c.copyCounter = Math.max(next, c.copyCounter));
-        }));
+        });
+    }
+
+    /** Something was changed that is more than a value: {@code back} takes it back. What is returned does so before its turn, once. */
+    Runnable did(String what, Runnable back) {
+        Step s = new Step(what, Map.of(), Map.of(), back);
+        steps.push(s);
+        while (steps.size() > UNDO_MOST) {
+            steps.removeLast();
+        }
         load();
-        say("Đã lưu " + Clock.hms() + ": đếm lại từ 1");
+        say("Đã lưu " + Clock.hms() + ": " + what);
+        return () -> {
+            if (steps.remove(s)) {
+                back.run();
+                load();
+                say("Đã hoàn tác: " + what);
+            }
+        };
     }
 
     // ------------------------------------------------------------------ what a line tells or does

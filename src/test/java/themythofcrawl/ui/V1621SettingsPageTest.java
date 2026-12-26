@@ -37,6 +37,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.Prefs;
+import themythofcrawl.core.ProxyGate;
 import themythofcrawl.core.ActivityLog;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.ConfigWords;
@@ -54,8 +55,8 @@ class V1621SettingsPageTest {
     Path dir;
 
     /** Not on the page, and where they are instead. */
-    private static final Map<String, String> ELSEWHERE = Map.of("capture_enabled", "thanh trên: Bắt", "auto_send", "thanh trên: Gửi vai trò", "gate_burp_scope", "Thiết lập chặn",
-            "gate_hosts", "Thiết lập chặn", "gate_exclude", "Thiết lập chặn", "gate_paths", "Thiết lập chặn", "gate_excel_only", "Thiết lập chặn", "copy_stt_chosen", "không phải tùy chọn");
+    private static final Map<String, String> ELSEWHERE = Map.of("capture_enabled", "thanh trên: Bắt", "auto_send", "thanh trên: Gửi vai trò",
+            "hold_action_at_proxy", "Cài đặt > Chặn > Luật riêng", "action_mode", "Chặn và gửi lại", "lock_2xx_strategy", "Chặn và gửi lại", "copy_stt_chosen", "không phải tùy chọn");
     private static final Set<String> PACE = Set.of("send_delay_ms", "send_jitter_pct", "host_concurrency");
 
     @AfterEach
@@ -148,6 +149,14 @@ class V1621SettingsPageTest {
                 case "api_regex" -> List.of("", "^/api/v[0-9]+/", "(?i)/(rest|rpc)/");
                 default -> List.of("{path}", "{stt} {method} {url}");
             };
+            case OWN -> switch (s.key) {
+                case GateLines.ON -> List.of(true, false);
+                case GateLines.WHERE -> List.of(new GateLines.Where(ProxyGate.Scope.HOST, "shop.example.test", "", ""),
+                        new GateLines.Where(ProxyGate.Scope.HOST_PATH, "shop.example.test", "/api/orders", ""), new GateLines.Where(ProxyGate.Scope.ALL_HOSTS, "", "", ""));
+                case GateLines.METHODS -> List.of("GET", "GET, POST, DELETE", "POST, PUT, PATCH, DELETE");
+                case GateLines.EFFECT -> List.of((Object[]) ProxyGate.Effect.values());
+                default -> List.of();
+            };
             default -> List.of();
         };
     }
@@ -202,7 +211,7 @@ class V1621SettingsPageTest {
             w.act(() -> {
                 w.p.rare(true);
                 for (Setting s : w.p.settings()) {
-                    if (!s.holds()) {
+                    if (!s.holds() || s.key.equals("gate_main")) {                          // the same switch as "gate" as long as there is no rule: V1622GatePageTest
                         continue;
                     }
                     w.p.open(s.part);
@@ -224,7 +233,8 @@ class V1621SettingsPageTest {
                         }
                         // the control shows it
                         SettingRow r = w.p.row(s.key);
-                        String shown = r.control instanceof ModernToggleSwitch t ? String.valueOf(t.isOn())
+                        String shown = s.kind == Setting.Kind.OWN ? String.valueOf(v)                  // V1622GatePageTest
+                                : r.control instanceof ModernToggleSwitch t ? String.valueOf(t.isOn())
                                 : r.control instanceof JComboBox<?> b ? ((ConfigWords.Choice) b.getSelectedItem()).value() : ((JTextField) r.control).getText();
                         assertEquals(String.valueOf(v), shown, s.key);
                         if (!before.equals(after)) {
@@ -432,7 +442,7 @@ class V1621SettingsPageTest {
             w.act(() -> {
                 Map<String, Object> fresh = w.all();
                 for (Setting s : w.p.settings()) {
-                    if (s.holds()) {
+                    if (s.holds() && !s.key.equals("gate_main")) {
                         w.p.keep(s, values(s).get(values(s).size() - 1));
                     }
                 }
@@ -467,7 +477,7 @@ class V1621SettingsPageTest {
                 int no = seed;
                 w.act(() -> {
                     Deque<Map<String, Object>> was = new ArrayDeque<>();
-                    List<Setting> all = w.p.settings().stream().filter(s -> s.holds() && !s.key.startsWith("look:font") && !s.key.startsWith("look:mono")).toList();
+                    List<Setting> all = w.p.settings().stream().filter(s -> s.holds() && !s.key.equals("gate_main") && !s.key.startsWith("look:font") && !s.key.startsWith("look:mono")).toList();
                     for (int i = 0; i < 160; i++) {
                         Map<String, Object> before = w.all();
                         int steps = w.p.undoable();
@@ -475,7 +485,8 @@ class V1621SettingsPageTest {
                         if (rnd.nextInt(5) == 0 && !was.isEmpty()) {
                             Map<String, Object> want = was.pop();
                             w.p.undo();
-                            assertEquals(want, w.all(), "seed " + no + ", step " + i);
+                            int at = i;
+                            w.all().forEach((k, v) -> assertEquals(want.get(k), v, "seed " + no + ", step " + at + ", " + k));
                             continue;
                         } else if (rnd.nextInt(25) == 0) {
                             what = "usual";
@@ -499,7 +510,8 @@ class V1621SettingsPageTest {
                     }
                     while (!was.isEmpty() && w.p.undoable() > 0) {
                         w.p.undo();
-                        assertEquals(was.pop(), w.all(), "seed " + no);
+                        Map<String, Object> want = was.pop(), here = w.all();
+                        here.forEach((k, v) -> assertEquals(want.get(k), v, "seed " + no + ", " + k + ", " + was.size() + " left, " + w.p.saved.getText()));
                     }
                 });
             }
@@ -664,7 +676,7 @@ class V1621SettingsPageTest {
                 continue;
             }
             Dimension name = r.name.getPreferredSize(), control = r.control.getPreferredSize();
-            assertTrue(r.name.getWidth() >= name.width, here + " name cut: " + r.name.getWidth() + " of " + name.width);
+            assertTrue(r.of.whole || r.name.getWidth() >= name.width, here + " name cut: " + r.name.getWidth() + " of " + name.width);
             if (!(r.control instanceof JTextField)) {
                 assertTrue(r.control.getWidth() >= Math.min(control.width, r.getWidth() - 40), here + " control cut: " + r.control.getWidth() + " of " + control.width);
             }

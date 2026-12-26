@@ -38,8 +38,9 @@ public record GateScope(boolean burpScope, List<String> hosts, List<String> excl
         if (!active()) {
             return null;
         }
-        if (matchesHost(exclude, host, port)) {
-            return "nằm trong danh sách loại trừ";
+        String left = leftOut(host, port, path);
+        if (left != null) {
+            return "có trong phần trừ ra: " + left;
         }
         boolean hostListed = !hosts.isEmpty() && matchesHost(hosts, host, port);
         if (burpScope || !hosts.isEmpty()) {
@@ -87,6 +88,43 @@ public record GateScope(boolean burpScope, List<String> hosts, List<String> excl
     }
 
     // ------------------------------------------------------------------ matching
+    /**
+     * V_16.22: the entry that leaves this request out, or null. {@code cdn.shop.vn}: the whole host; {@code /health}: a path on every host;
+     * {@code shop.vn/health}: that path of that host; {@code *.css}: files of that kind (and hosts of that name).
+     */
+    String leftOut(String host, int port, String path) {
+        for (String e : exclude) {
+            String s = e;
+            int scheme = s.indexOf("://");
+            if (scheme >= 0) {
+                s = s.substring(scheme + 3);
+            }
+            if (s.isBlank() || s.startsWith("?") || s.startsWith("#")) {
+                continue;
+            }
+            s = Text.stripQuery(s);
+            int slash = s.indexOf('/');
+            String at = slash < 0 ? "" : s.substring(slash);
+            boolean whole = at.isEmpty() || at.equals("/") || at.equals("/*") || at.equals("/**");
+            boolean here = slash == 0 || matchesHost(List.of(slash < 0 ? s : s.substring(0, slash)), host, port);
+            boolean fits = whole && slash != 0 || (s.equals("/") ? Text.stripQuery(Text.nz(path)).length() < 2 : matchesPath(List.of(at), path));   // "/" is the first page
+            if (here && fits || slash < 0 && kind(s, path)) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    /** {@code *.css}: the last part of the path ends so. */
+    private static boolean kind(String s, String path) {
+        if (!s.startsWith("*.") || s.length() < 3 || s.indexOf('.', 2) >= 0 || s.indexOf('*', 1) >= 0) {
+            return false;
+        }
+        String p = Text.stripQuery(Text.nz(path));
+        String last = p.substring(p.lastIndexOf('/') + 1);
+        return last.length() >= s.length() && last.regionMatches(true, last.length() - s.length() + 1, s, 1, s.length() - 1);
+    }
+
     static boolean matchesHost(List<String> list, String host, int port) {
         String h = Text.nz(host).toLowerCase(Locale.ROOT);
         for (String e : list) {

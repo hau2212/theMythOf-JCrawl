@@ -67,6 +67,13 @@ final class CellPaint {
                     text(g, t.muted, f, x.more(), end + 8, h, w - end - 12);
                 }
             }
+            case GRIP -> {
+                g.setColor(t.muted);
+                int d = t.scaled(2), step = t.scaled(5), x0 = (w - d - step) / 2, y0 = (h - d - 2 * step) / 2;
+                for (int i = 0; i < 6; i++) {
+                    g.fillRect(x0 + i % 2 * step, y0 + i / 2 * step, d, d);
+                }
+            }
             case SWITCH -> {
                 if (!x.text().isEmpty()) {
                     themythofcrawl.ui.kit.ModernToggleSwitch.paintSwitch(g, t, 0, 0, t.scaled(30) + 14, h, x.text().equals("Bật"), false, false, true);

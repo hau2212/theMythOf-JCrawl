@@ -4,15 +4,21 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import themythofcrawl.app.Engine;
+import themythofcrawl.app.GateRules;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.ConfigWords.Choice;
 import themythofcrawl.core.CopyFormat;
+import themythofcrawl.core.GateScope;
+import themythofcrawl.core.ProxyGate;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.server.NameStyle;
@@ -65,6 +71,22 @@ final class SettingLines {
         @SuppressWarnings("unchecked")
         Consumer<Object> put = v -> set.accept((T) v);
         return add(s).kept(get::get, put, usual);
+    }
+
+    /** Something the rules of the gate say. */
+    private <T> Setting rule(Setting s, Supplier<T> get, Function<T, GateRules.Change> set) {
+        @SuppressWarnings("unchecked")
+        Function<Object, Runnable> how = v -> back(ui, set.apply((T) v));
+        return add(s).kept(get::get, how);
+    }
+
+    /** Takes a change of the rules back; null when it changed nothing. */
+    static Runnable back(MainPanel ui, GateRules.Change c) {
+        return c.none() ? null : () -> {
+            if (!c.back()) {
+                ui.flash("Luật nào đã đổi lại ở nơi khác thì giữ nguyên");
+            }
+        };
     }
 
     private Setting act(Part part, String key, String name, String button, Supplier<String> says, Runnable run) {
@@ -152,22 +174,72 @@ final class SettingLines {
     // ------------------------------------------------------------------ holding back
     private void gate() {
         Part p = Part.GATE;
-        act(p, "gate", "Đang chặn gì", "Thiết lập chặn...", () -> engine.proxyGate().sentence(), () -> ProxyGateDialog.show(ui)).find("cổng chặn proxy bật tắt host method");
-        act(p, "held", "Hàng chờ duyệt", "Mở hàng chờ...", () -> {
-            int n = engine.proxyQueue().pendingCount();
-            return n == 0 ? "Không có request nào đang chờ" : n + " request đang chờ bạn quyết định";
-        }, () -> ui.queue.show()).find("giữ chờ duyệt");
+        var g = engine.gate();
+        rule(Setting.own(p, GateLines.ON, "Chặn", "cổng chặn proxy bật tắt mở hàng chờ duyệt đang chặn gì", () -> new GateLines.Strip(ui, page)).whole(), g::on, g::turn);
+        rule(Setting.flip(p, "gate_main", "Dùng thiết lập chung", "Tắt thì chỉ còn các luật riêng ở dưới được dùng", "thiết lập chặn chung"), g::mainOn, g::mainOn)
+                .only(() -> !g.mainAlone(), "Chỉ tắt được khi có luật riêng").seldom(() -> !g.mainOn());
+        rule(Setting.own(p, GateLines.WHERE, "Request nào", "chặn host đường dẫn path nhánh phạm vi", () -> new GateLines.Wheres(ui, page)), () -> GateLines.Where.of(engine.proxyGate()),
+                w -> engine.setProxyGate(GateLines.with(engine.proxyGate(), w))).says(this::narrowed);
+        listed(p, "gate_exclude").like("/health, *.css, cdn.shop.vn").says(() -> g.passedBy().isEmpty() ? null : "Vừa bỏ qua " + Text.cut(g.passedBy(), 160));
+        of(p, "gate_burp_scope");
+        of(p, "gate_excel_only").only(() -> engine.targets() != null || now().gateExcelOnly, "Cần nạp file chuẩn trước");
+        listed(p, "gate_hosts").seldom(() -> !now().gateHosts.isBlank());
+        add(Setting.act(p, "gate_hosts_add", "Chỉ chặn các host đã bắt", "Thêm các host đã bắt", () -> {
+            int n = missing().size();
+            return n == 0 ? "Mọi host đã bắt đều có ở dòng trên" : HistoryPane.number(n) + " host đã bắt chưa có ở dòng trên";
+        }, () -> page.keep(page.setting("gate_hosts"), String.join(", ", Stream.concat(GateScope.lines(now().gateHosts).stream(), missing().stream()).toList()))))
+                .only(() -> !missing().isEmpty(), "Chưa có host nào để thêm").seldom(() -> !now().gateHosts.isBlank());
+        listed(p, "gate_paths").seldom(() -> !now().gatePaths.isBlank());
+        rule(Setting.own(p, GateLines.METHODS, "Method", "chặn GET POST PUT PATCH DELETE HEAD OPTIONS", () -> new GateLines.Methods(ui, page)),
+                () -> GateLines.Methods.value(engine.proxyGate().methods()), v -> {
+                    var s = engine.proxyGate();
+                    return engine.setProxyGate(new ProxyGate.Settings(s.on(), s.scope(), s.host(), s.path(), s.branch(), Set.of(v.split(", ")), s.effect()));
+                }).says(() -> engine.proxyGate().methods().isEmpty() || engine.proxyGate().methods().contains("GET")
+                        ? "GET cũng bị giữ, trang mới có thể không tải được" : "Nên để GET không bị giữ, trang mới tải được");
+        rule(Setting.own(p, GateLines.EFFECT, "Khi chặn thì", "hỏi trước giữ lại 200 giả cắt kết nối chặn hẳn", () -> new GateLines.Effects(ui, page)), () -> engine.proxyGate().effect(), e -> {
+            var s = engine.proxyGate();
+            return engine.setProxyGate(new ProxyGate.Settings(s.on(), s.scope(), s.host(), s.path(), s.branch(), s.methods(), e));
+        });
+        add(Setting.own(p, GateList.KEY, "Luật riêng", "luật cho nhánh api đường dẫn thêm luật thứ tự mẫu nhập xuất", () -> new GateList(ui, page)).whole());
+        add(Setting.own(p, GateLines.TRY, "Thử một request", "thử luật kiểm tra mô phỏng", () -> new GateLines.Trial(ui, page)));
+        act(p, "gate_log", "Nhật ký chặn", "Mở nhật ký chặn...", () -> {
+            int n = engine.actionGateAuditLog().size();
+            return n == 0 ? "Chưa có request nào từ lúc mở Burp" : HistoryPane.number(n) + " request từ lúc mở Burp";
+        }, () -> GateLogForm.open(ui)).find("lịch sử chặn đi thẳng");
+        add(Setting.head(p, "Khi hỏi bạn trước"));
+        mine(Setting.flip(p, "queue_auto", "Tự mở hàng chờ", "Có request đứng lại thì cửa sổ Hàng chờ tự hiện", "tự bật cửa sổ hàng chờ"), ui.queue::auto, ui.queue::auto, false);
         of(p, "held_wait_minutes");
         of(p, "held_push_direct");
-        act(p, "again", "Cách gửi lại API thao tác", "Chặn và gửi lại...", () -> "Luật cho từng API, kho ID, kiểm tra trước khi gửi",
-                () -> ActionWorkbenchDialog.show(page.panel, engine, ui.api.currentGroup(), null, ActionWorkbenchDialog.TAB_STRATEGY, () -> {
-                    page.load();
-                    ui.syncHeader();
-                })).find("chế độ luật kiểm tra kho id workbench");
-        of(p, "action_mode").seldom();
-        of(p, "lock_2xx_strategy").seldom();
-        mine(Setting.of(p, "hold_action_at_proxy"), engine.gate()::holdsActions, engine.gate()::holdActions, false).seldom();
         of(p, "held_forward_via_proxy").seldom();
+    }
+
+    /** A list kept in {@link Config}, one entry after the other in one field. */
+    private Setting listed(Part p, String key) {
+        return add(Setting.of(p, key)).kept(() -> String.join(", ", GateScope.lines(String.valueOf(page.value(key)))), null, "").wide();
+    }
+
+    /** Hosts of captured APIs the gate is not limited to yet. */
+    private List<String> missing() {
+        List<String> had = GateScope.lines(now().gateHosts);
+        return engine.groups().stream().map(ApiGroup::host).distinct().sorted().filter(h -> had.stream().noneMatch(h::equalsIgnoreCase)).toList();
+    }
+
+    /** What else a request must be, when one of the lines below says so. */
+    private String narrowed() {
+        Config c = now();
+        List<String> l = new ArrayList<>();
+        if (c.gateBurpScope) {
+            l.add(c.gateHosts.isBlank() ? "trong Scope của Burp" : "trong Scope của Burp hoặc host đã ghi");
+        } else if (!c.gateHosts.isBlank()) {
+            l.add("host đã ghi");
+        }
+        if (!c.gatePaths.isBlank()) {
+            l.add("đường dẫn đã ghi");
+        }
+        if (c.gateExcelOnly) {
+            l.add("API có trong file chuẩn");
+        }
+        return l.isEmpty() ? null : "Và chỉ khi là " + String.join(", ", l);
     }
 
     // ------------------------------------------------------------------ the file of the client, copying

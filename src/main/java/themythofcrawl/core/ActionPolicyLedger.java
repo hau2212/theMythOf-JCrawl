@@ -38,26 +38,33 @@ public final class ActionPolicyLedger {
 
     public static final int TRASH_CAPACITY = 50;
 
+    /** Rules many people need. Each has a number of its own: taken twice it is there once. */
     public enum Preset {
-        WAIT_ALL_ACTIONS(
-                "Chặn chờ duyệt mọi Action (POST/PUT/PATCH/DELETE)",
-                "Tạo luật Toàn cục chặn chờ duyệt mọi POST/PUT/PATCH/DELETE để bấm Gửi thủ công"),
-        ALLOW_AUTH_TELEMETRY(
-                "Cho qua Auth / Login / Telemetry (luôn ưu tiên)",
-                "Chèn ngoại lệ Cho qua ở độ ưu tiên cao nhất cho login, refresh, logout, analytics, health"),
-        HOLD_ALL_DELETES(
-                "Giữ ở Proxy mọi lệnh xóa (DELETE nhận 200 giả)",
-                "Giữ toàn bộ DELETE tại Proxy để không xóa dữ liệu thật trên site khi crawl"),
-        ALLOW_ALL_GET(
-                "Cho qua toàn bộ GET / HEAD / OPTIONS",
-                "Đảm bảo các request đọc (GET/HEAD/OPTIONS) luôn đi thẳng không bao giờ bị chặn");
+        WAIT_ALL_ACTIONS("mau-hoi-truoc", "Hỏi trước với mọi request thay đổi dữ liệu", ScopeType.METHOD_MATRIX, "", ProxyEffect.INTERCEPT_WAIT,
+                "POST", "PUT", "PATCH", "DELETE"),
+        HOLD_ALL_DELETES("mau-giu-delete", "Giữ lại mọi DELETE, trả 200 giả", ScopeType.METHOD_MATRIX, "", ProxyEffect.HOLD_SPOOF, "DELETE"),
+        ALLOW_AUTH_TELEMETRY("mau-dang-nhap", "Cho đi thẳng đăng nhập, làm mới token và đo đạc", ScopeType.PATH_PATTERN,
+                "/(auth|login|logout|refresh|token|health|metrics|telemetry|analytics)(/|$|\\?)", ProxyEffect.ALLOW_EXPLICIT),
+        ALLOW_ALL_GET("mau-doc", "Cho đi thẳng mọi GET, HEAD, OPTIONS", ScopeType.METHOD_MATRIX, "", ProxyEffect.ALLOW_EXPLICIT, "GET", "HEAD", "OPTIONS");
 
-        public final String label;
-        public final String description;
+        public final String id, label;
+        private final ScopeType scope;
+        private final String path;
+        private final ProxyEffect effect;
+        private final List<String> methods;
 
-        Preset(String label, String description) {
+        Preset(String id, String label, ScopeType scope, String path, ProxyEffect effect, String... methods) {
+            this.id = id;
             this.label = label;
-            this.description = description;
+            this.scope = scope;
+            this.path = path;
+            this.effect = effect;
+            this.methods = List.of(methods);
+        }
+
+        ActionPolicy rule() {
+            return new ActionPolicy(id, label, "", true, 0, scope, List.of(), true, "", path.isEmpty() ? PathMatchType.WILDCARD : PathMatchType.REGEX, path, null,
+                    methods, Stage.PROXY_GATE, effect, ActionEngine.ActionMode.NONE, 200, null, null, "", 0, 0, "Mẫu có sẵn", 0L, "", 0);
         }
     }
 
@@ -354,16 +361,30 @@ public final class ActionPolicyLedger {
 
     private static boolean closer(ActionPolicy a, ActionPolicy than) {
         int x = a.scopeType().specificityRank, y = than.scopeType().specificityRank;
-        return x != y ? x < y : a.scopeType() == ScopeType.BRANCH && depth(a) > depth(than);
+        if (x != y || a.scopeType() == ScopeType.BRANCH) {
+            return x < y || x == y && depth(a) > depth(than);
+        }
+        boolean wide = a.scopeType() == ScopeType.METHOD_MATRIX || a.scopeType() == ScopeType.GLOBAL;
+        return wide && !a.methods().isEmpty() && a.methods().size() < than.methods().size() && than.methods().containsAll(a.methods());   // DELETE alone before all four
     }
 
     private static int depth(ActionPolicy p) {
         return p.targetBranches().stream().mapToInt(b -> b.split(Hierarchy.SEP).length).min().orElse(0);
     }
 
-    /** All of it as it was: what an undo needs. */
-    public void restore(String json) {
-        loadJson(json);
+    /** V_16.22: exactly these rules in this order. What stands here again is no longer among the deleted ones. */
+    public void put(List<ActionPolicy> list) {
+        synchronized (this) {
+            policies.clear();
+            Set<String> here = new LinkedHashSet<>();
+            for (ActionPolicy p : list) {
+                policies.add(p.copy());
+                here.add(p.id());
+            }
+            trash.removeIf(d -> here.contains(d.policy().id()));
+            normalizeSequentialPrioritiesLocked();
+            sortAndNormalizeLocked();
+        }
         fireChanged();
     }
 
@@ -384,45 +405,16 @@ public final class ActionPolicyLedger {
         return created;
     }
 
+    /** One that lets pass goes before all others, one that holds where a rule of its kind goes. */
     public ActionPolicy applyPreset(Preset preset) {
         if (preset == null) {
             return null;
         }
-        long now = System.currentTimeMillis();
-        return switch (preset) {
-            case WAIT_ALL_ACTIONS -> upsert(new ActionPolicy(
-                    null, "Chặn chờ duyệt mọi Action (POST/PUT/PATCH/DELETE)",
-                    preset.description, true, policies.size(),
-                    ScopeType.METHOD_MATRIX, List.of(), true, "",
-                    PathMatchType.WILDCARD, "", null,
-                    List.of("POST", "PUT", "PATCH", "DELETE"),
-                    Stage.PROXY_GATE, ProxyEffect.INTERCEPT_WAIT, ActionEngine.ActionMode.NONE,
-                    200, null, null, "", now, now, "Preset", 0L, "", 0));
-            case ALLOW_AUTH_TELEMETRY -> createAtTop(new ActionPolicy(
-                    null, "Cho qua Auth / Login / Telemetry (ALLOW)",
-                    preset.description, true, 0,
-                    ScopeType.PATH_PATTERN, List.of(), true, "",
-                    PathMatchType.REGEX, "/(auth|login|logout|refresh|token|health|metrics|telemetry|analytics)(/|$|\\?)",
-                    null, List.of(),
-                    Stage.PROXY_GATE, ProxyEffect.ALLOW_EXPLICIT, ActionEngine.ActionMode.NONE,
-                    200, null, null, "", now, now, "Preset", 0L, "", 0));
-            case HOLD_ALL_DELETES -> upsert(new ActionPolicy(
-                    null, "Giữ ở Proxy mọi lệnh DELETE (200 ảo)",
-                    preset.description, true, policies.size(),
-                    ScopeType.METHOD_MATRIX, List.of(), true, "",
-                    PathMatchType.WILDCARD, "", null,
-                    List.of("DELETE"),
-                    Stage.PROXY_GATE, ProxyEffect.HOLD_SPOOF, ActionEngine.ActionMode.NONE,
-                    200, null, null, "", now, now, "Preset", 0L, "", 0));
-            case ALLOW_ALL_GET -> createAtTop(new ActionPolicy(
-                    null, "Cho qua toàn bộ GET / HEAD / OPTIONS",
-                    preset.description, true, 0,
-                    ScopeType.METHOD_MATRIX, List.of(), true, "",
-                    PathMatchType.WILDCARD, "", null,
-                    List.of("GET", "HEAD", "OPTIONS"),
-                    Stage.PROXY_GATE, ProxyEffect.ALLOW_EXPLICIT, ActionEngine.ActionMode.NONE,
-                    200, null, null, "", now, now, "Preset", 0L, "", 0));
-        };
+        ActionPolicy p = place(preset.rule());
+        if (preset.effect == ProxyEffect.ALLOW_EXPLICIT) {
+            moveToTop(p.id());
+        }
+        return findById(p.id());
     }
 
     public int importJson(String json, boolean replaceAll) {

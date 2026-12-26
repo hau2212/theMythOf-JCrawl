@@ -26,7 +26,7 @@ final class QueueWindow {
 
     QueueWindow(MainPanel ui) {
         this.ui = ui;
-        ui.engine.proxyQueue().setAutoOpenWindow("on".equals(ui.uiPrefs.get(QueuePane.AUTO)));
+        ui.engine.proxyQueue().setAutoOpenWindow(auto());
     }
 
     /** The queue or the rules changed. */
@@ -39,6 +39,20 @@ final class QueueWindow {
         } else if (more && ui.engine.proxyQueue().isAutoOpenWindow() && !java.awt.GraphicsEnvironment.isHeadless()) {
             show(false);
         }
+    }
+
+    /** It opens by itself when a request waits. */
+    boolean auto() {
+        return "on".equals(ui.uiPrefs.get(QueuePane.AUTO));
+    }
+
+    void auto(boolean on) {
+        ui.uiPrefs.set(QueuePane.AUTO, on ? "on" : "off");
+        ui.engine.proxyQueue().setAutoOpenWindow(on);
+        if (pane != null) {
+            pane.auto.setOn(on, false);
+        }
+        ui.settings.load();
     }
 
     void keepTyped() {

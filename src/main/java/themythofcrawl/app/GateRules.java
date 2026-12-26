@@ -3,10 +3,15 @@ package themythofcrawl.app;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -97,10 +102,12 @@ public final class GateRules {
     }
 
     // ------------------------------------------------------------------ asking
-    /** What would become of this request; nothing is written down. {@code branch} null = the one being crawled. */
+    /** What would become of this request; nothing is written down. {@code host} may have a port, {@code branch} null = the one being crawled. */
     public Look look(String method, String host, String path, String branch) {
-        return look(Text.nz(method).trim().toUpperCase(Locale.ROOT), Text.nz(host), 443, path, Text.blank(host) ? null : "https://" + host + Text.nz(path),
-                Text.blank(branch) ? e.activeBranch().name() : branch);
+        String h = Text.nz(host).trim();
+        int colon = h.lastIndexOf(':'), port = colon > 0 && h.substring(colon + 1).matches("\\d{1,5}") ? Integer.parseInt(h.substring(colon + 1)) : 443;
+        return look(Text.nz(method).trim().toUpperCase(Locale.ROOT), colon > 0 && !h.endsWith("]") ? h.substring(0, colon) : h, port, path,
+                h.isEmpty() ? null : (port == 80 ? "http://" : "https://") + h + Text.nz(path), Text.blank(branch) ? e.activeBranch().name() : branch);
     }
 
     private Look look(String method, String host, int port, String path, String url, String branch) {
@@ -189,12 +196,15 @@ public final class GateRules {
     }
 
     /** Off: every rule that stops requests rests, nothing is lost. On: they work again; with none of them, the general gate does. */
-    public void turn(boolean on) {
+    public Change turn(boolean on) {
+        List<ActionPolicy> was = rules().all();
+        boolean had = on();
         rules().pause(!on);
         if (on && !on()) {
             ProxyGate.write(rules(), ProxyGate.read(rules()).withOn(true));
         }
         saved(on ? "Đã bật chặn: " + ProxyGate.read(rules()).sentence() : "Đã tắt chặn, mọi request đi thẳng tới site. Các luật vẫn còn.", null);
+        return new Change(was, rules().all(), had);
     }
 
     // ------------------------------------------------------------------ one API, one branch
@@ -245,6 +255,7 @@ public final class GateRules {
         String called = Text.apiLabel(g.gid());
         if (effect != null) {
             own(g.method(), g.host(), g.path(), e.sameApi().template(g), g.gid(), called, effect);
+            saved(called + ": " + words(effect) + ".", g.gid());
             return;
         }
         List<ActionPolicy> gone = rules().all().stream().filter(p -> p.stage().appliesToProxy() && takes(g, p)).toList();
@@ -260,8 +271,45 @@ public final class GateRules {
      * the name of something in ({@code /step/1}) stays as it is.
      */
     public void call(String method, String host, String path, ProxyEffect effect) {
-        String clean = Text.stripQuery(path), all = e.sameApi().spread(host, clean);
-        own(method, host, clean, all, null, method.toUpperCase(Locale.ROOT) + " " + Text.shortPath(all, 60), effect);
+        String clean = Text.stripQuery(path), all = e.sameApi().spread(host, clean), called = method.toUpperCase(Locale.ROOT) + " " + Text.shortPath(all, 60);
+        own(method, host, clean, all, null, called, effect);
+        saved(called + ": " + (effect == null ? "theo thiết lập chung" : words(effect)) + ".", null);
+    }
+
+    /** {@link #call} for many at once, each with method, host and path. */
+    public Change calls(List<String[]> of, ProxyEffect effect) {
+        return change(r -> of.forEach(c -> {
+            String clean = Text.stripQuery(c[2]), all = e.sameApi().spread(c[1], clean);
+            own(c[0], c[1], clean, all, null, c[0] + " " + Text.shortPath(all, 60), effect);
+        }), of.size() + " request: " + (effect == null ? "theo thiết lập chung" : words(effect)) + ".");
+    }
+
+    /** {@link #api} for many at once. */
+    public Change apis(List<ApiGroup> of, ProxyEffect effect) {
+        return change(r -> {
+            Map<String, List<ActionPolicy>> single = r.all().stream().filter(p -> p.stage().appliesToProxy() && p.scopeType() == ScopeType.API_EXACT && p.methods().size() == 1)
+                    .collect(Collectors.groupingBy(p -> key(p.methods().iterator().next(), p.hostPattern())));
+            Set<String> gone = new LinkedHashSet<>();
+            Map<String, ActionPolicy> fresh = new LinkedHashMap<>();
+            for (ApiGroup g : of) {
+                ActionPolicy p = effect == null ? null : made(g, effect);
+                single.getOrDefault(key(g.method(), g.host()), List.of()).stream()
+                        .filter(x -> p == null ? takes(g, x) : own(g, x) || x.pathPattern().equalsIgnoreCase(p.pathPattern())).forEach(x -> gone.add(x.id()));
+                if (p != null) {
+                    fresh.put(p.id(), p);
+                }
+            }
+            r.bulkDelete(gone, "Đổi luật của " + of.size() + " API");
+            if (!fresh.isEmpty()) {
+                List<ActionPolicy> next = new ArrayList<>(fresh.values());
+                r.all().stream().filter(p -> !fresh.containsKey(p.id())).forEach(next::add);
+                r.put(next);
+            }
+        }, (of.size() == 1 ? Text.apiLabel(of.get(0).gid()) : of.size() + " API") + ": " + (effect == null ? "theo thiết lập chung" : words(effect)) + ".");
+    }
+
+    private static String key(String method, String host) {
+        return (method + " " + host).toLowerCase(Locale.ROOT);
     }
 
     private void own(String method, String host, String path, String template, Integer gid, String called, ProxyEffect effect) {
@@ -272,7 +320,6 @@ public final class GateRules {
             rules().place(rule(id(method, host, template), "", ScopeType.API_EXACT, List.of(), host, PathMatchType.TEMPLATE, template, gid,
                     List.of(method.toUpperCase(Locale.ROOT)), effect));
         }
-        saved(called + ": " + (effect == null ? "theo thiết lập chung" : words(effect)) + ".", gid);
     }
 
     /** The same rule on two computers has the same number, and a number of an API of another workspace is no other one's. */
@@ -337,6 +384,41 @@ public final class GateRules {
         };
     }
 
+    /** The rule {@link #api} would make for this API. */
+    public ActionPolicy made(ApiGroup g, ProxyEffect effect) {
+        String t = e.sameApi().template(g);
+        return rule(id(g.method(), g.host(), t), "", ScopeType.API_EXACT, List.of(), g.host(), PathMatchType.TEMPLATE, t, g.gid(),
+                List.of(g.method().toUpperCase(Locale.ROOT)), effect);
+    }
+
+    /** The APIs on the tree this rule takes, as if each were called in the branch it is in. */
+    public List<ApiGroup> fits(ActionPolicy p) {
+        ActionPolicy on = p.copy();
+        on.setEnabled(true);
+        return e.groups().stream().filter(g -> on.matches(g.branch(), g.host(), g.method(), g.path(), g.gid(), rules().known(g.host(), g.path()))).toList();
+    }
+
+    /** No rule but the general setting stops anything, or would with the gate on: then the two are the same switch. */
+    public boolean mainAlone() {
+        return rules().all().stream().noneMatch(p -> !p.id().equals(ProxyGate.ID) && (p.stops() || p.paused()));
+    }
+
+    /** The general setting counts beside the rules; while the whole gate is off: it would. */
+    public boolean mainOn() {
+        ActionPolicy p = rules().findById(ProxyGate.ID);
+        return p != null && (p.enabled() || p.paused() && !on()) || mainAlone();
+    }
+
+    public Change mainOn(boolean v) {
+        boolean off = !on();
+        return change(r -> {
+            ProxyGate.write(r, ProxyGate.read(r).withOn(v && !off));
+            if (off) {                                                             // comes on, or stays off, with the switch of all
+                r.upsert(r.findById(ProxyGate.ID).resting(v));
+            }
+        }, "Thiết lập chặn chung: " + (v ? "bật" : "tắt") + ".");
+    }
+
     private static ActionPolicy rule(String id, String name, ScopeType scope, Collection<String> branches, String host, PathMatchType how, String path,
             Integer gid, Collection<String> methods, ProxyEffect effect) {
         return new ActionPolicy(id, name, "", true, 0, scope, branches, true, host, how, path, gid, methods, Stage.PROXY_GATE, effect,
@@ -359,17 +441,120 @@ public final class GateRules {
         saved((on ? "Bật" : "Tắt") + " giữ lại mọi API thao tác.", null);
     }
 
-    /** Changes the list and keeps it; {@code said} goes to the log. Returns the list as it was, for {@link #back}. */
-    public String change(Consumer<ActionPolicyLedger> how, String said) {
-        String was = rules().toJson();
+    /** Changes the list and keeps it; {@code said} goes to the log. */
+    public Change change(Consumer<ActionPolicyLedger> how, String said) {
+        List<ActionPolicy> was = rules().all();
         how.accept(rules());
-        saved(said, null);
-        return was;
+        Change c = new Change(was, rules().all(), null);
+        if (!c.none()) {
+            saved(said, null);
+        }
+        return c;
     }
 
-    public void back(String was) {
-        rules().restore(was);
-        saved("Đã trả các luật chặn về như trước.", null);
+    /** What one change did to the list, for taking it back. */
+    public final class Change {
+        private final Map<String, ActionPolicy> was, is;
+        /** Not null: the whole gate was switched, and it was on or off before. */
+        private final Boolean hadOn;
+
+        private Change(List<ActionPolicy> was, List<ActionPolicy> is, Boolean hadOn) {
+            this.was = byId(was);
+            this.is = byId(is);
+            this.hadOn = hadOn;
+        }
+
+        /** Nothing is other than before. */
+        public boolean none() {
+            return alike(was, is);
+        }
+
+        /** How many rules are there now that were not before, or gone (below 0). */
+        public int more() {
+            return is.size() - was.size();
+        }
+
+        /** Takes back what this change did and nothing else; a rule that was changed again since then stays as it is, and false says so. */
+        public boolean back() {
+            Map<String, ActionPolicy> now = byId(rules().all()), then = new LinkedHashMap<>(now);
+            if (alike(is, now)) {                                        // nothing happened in between
+                rules().put(was.values().stream().map(p -> now.containsKey(p.id()) ? p.copy().hits(now.get(p.id())) : p.copy()).toList());
+                saved("Đã trả các luật chặn về như trước.", null);
+                return true;
+            }
+            boolean rest = now.values().stream().anyMatch(ActionPolicy::paused), all = true, asLeft = List.copyOf(now.keySet()).equals(List.copyOf(is.keySet()));
+            Set<String> ids = new LinkedHashSet<>(was.keySet());
+            ids.addAll(is.keySet());
+            for (String id : ids) {
+                ActionPolicy a = was.get(id), b = is.get(id), c = now.get(id);
+                if (exact(a, b)) {
+                    continue;
+                }
+                if (!same(b, c)) {
+                    all = false;
+                } else if (a == null) {
+                    then.remove(id);
+                } else {
+                    ActionPolicy p = a.copy();
+                    if (c != null) {
+                        p.hits(c);
+                    }
+                    if (rest ? p.stops() : p.paused()) {              // on and off with the whole gate, as it is now
+                        p.pause(rest);
+                    }
+                    then.put(id, p);
+                }
+            }
+            if (hadOn != null) {
+                then.replaceAll((id, p) -> {                             // all rest as before; what came since then goes with the gate
+                    ActionPolicy a = was.get(id), copy = p.copy();
+                    boolean pause = a != null && (a.stops() || a.paused()) ? a.paused() : !hadOn;
+                    if (pause ? copy.stops() : copy.paused()) {
+                        copy.pause(pause);
+                    }
+                    return copy.hits(p);
+                });
+            }
+            List<String> before = List.copyOf(was.keySet());
+            List<String> order = new ArrayList<>();
+            if (asLeft) {
+                before.stream().filter(then::containsKey).forEach(order::add);
+                then.keySet().stream().filter(id -> !order.contains(id)).forEach(order::add);
+            } else {
+                now.keySet().stream().filter(then::containsKey).forEach(order::add);
+                for (String id : then.keySet()) {
+                    if (!order.contains(id)) {
+                        int at = before.indexOf(id) - 1;
+                        while (at >= 0 && !order.contains(before.get(at))) {
+                            at--;
+                        }
+                        order.add(at < 0 ? 0 : order.indexOf(before.get(at)) + 1, id);
+                    }
+                }
+            }
+            rules().put(order.stream().map(then::get).toList());
+            saved("Đã trả các luật chặn về như trước.", null);
+            return all;
+        }
+    }
+
+    private static boolean same(ActionPolicy a, ActionPolicy b) {
+        return a == null ? b == null : a.same(b);
+    }
+
+    /** {@link #same}, and both rest with the gate or neither does. */
+    private static boolean exact(ActionPolicy a, ActionPolicy b) {
+        return same(a, b) && (a == null || a.paused() == b.paused());
+    }
+
+    private static boolean alike(Map<String, ActionPolicy> a, Map<String, ActionPolicy> b) {
+        return List.copyOf(a.keySet()).equals(List.copyOf(b.keySet())) && a.values().stream().allMatch(p -> exact(p, b.get(p.id())));
+    }
+
+    private static Map<String, ActionPolicy> byId(List<ActionPolicy> l) {
+        Map<String, ActionPolicy> m = new LinkedHashMap<>();
+        l.forEach(p -> m.put(p.id(), p));
+        return m;
     }
 
     private void saved(String said, Integer gid) {

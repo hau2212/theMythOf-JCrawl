@@ -5,9 +5,11 @@ import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import javax.swing.Icon;
+import javax.swing.JComponent;
 
 import themythofcrawl.core.ConfigWords;
 
@@ -42,8 +44,28 @@ final class Setting {
         }
     }
 
-    /** DO: a button that opens something; INFO: only words. */
-    enum Kind { SWITCH, CHOICE, NUMBER, TEXT, DO, INFO, HEAD }
+    /** DO: a button that opens something; INFO: only words; OWN: a control made for just this line ({@link Own}). */
+    enum Kind { SWITCH, CHOICE, NUMBER, TEXT, DO, INFO, HEAD, OWN }
+
+    /** V_16.22: the control of a line that needs more than a switch, a list or a field. */
+    interface Own extends SettingsPage.Fits {
+        /** Shows what is stored; what is chosen or typed and not complete yet stays. */
+        void fill();
+
+        /** The page is left: keeps what is complete and forgets the rest. */
+        default void leave() {
+        }
+
+        /** Why what is on it is not kept yet; "" = it is. */
+        default String missing() {
+            return "";
+        }
+
+        /** What the keyboard starts with. */
+        default JComponent first() {
+            return null;
+        }
+    }
 
     final Part part;
     final Kind kind;
@@ -58,6 +80,10 @@ final class Setting {
     /** Only the search finds it: it leads to a page of Hỗ trợ. */
     boolean sought;
     boolean wide;
+    /** OWN: over the whole width, without the name at the left. */
+    boolean whole;
+    Supplier<? extends JComponent> own;
+    String place = "";
     int least, most;
     String unit = "";
     List<ConfigWords.Choice> choices = List.of();
@@ -65,6 +91,8 @@ final class Setting {
     Consumer<Object> set = v -> { };
     /** The value it has on a new machine; null when there is nothing to go back to. */
     Object usual;
+    /** Instead of {@link #set}: keeps a value and returns what takes that back. */
+    Function<Object, Runnable> how;
     /** What it does right now, when that is more than {@link #hint} says. */
     Supplier<String> says;
     BooleanSupplier can = () -> true;
@@ -120,6 +148,14 @@ final class Setting {
         return s;
     }
 
+    /** {@code make}: a component that is an {@link Own} too. */
+    static Setting own(Part part, String key, String name, String find, Supplier<? extends JComponent> make) {
+        Setting s = new Setting(part, Kind.OWN, key, name).words("", find);
+        s.own = make;
+        s.set = null;
+        return s;
+    }
+
     static Setting head(Part part, String name) {
         return new Setting(part, Kind.HEAD, "head:" + name, name);
     }
@@ -155,6 +191,17 @@ final class Setting {
         return this;
     }
 
+    Setting whole() {
+        whole = true;
+        return this;
+    }
+
+    /** What stands in an empty field. */
+    Setting like(String example) {
+        place = example;
+        return this;
+    }
+
     Setting says(Supplier<String> now) {
         says = now;
         return this;
@@ -173,8 +220,15 @@ final class Setting {
         return this;
     }
 
+    /** Kept by {@code how}, which returns what takes it back, or null when nothing is other than before. There is no usual value. */
+    Setting kept(Supplier<Object> get, Function<Object, Runnable> how) {
+        this.get = get;
+        this.how = how;
+        return this;
+    }
+
     boolean holds() {
-        return kind != Kind.DO && kind != Kind.INFO && kind != Kind.HEAD;
+        return kind != Kind.DO && kind != Kind.INFO && kind != Kind.HEAD && (kind != Kind.OWN || set != null || how != null);
     }
 
     boolean changed() {

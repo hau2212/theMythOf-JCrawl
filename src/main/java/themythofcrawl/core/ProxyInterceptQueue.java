@@ -96,7 +96,7 @@ public final class ProxyInterceptQueue {
             this.path = path == null ? "/" : path;
             this.url = url != null ? url : (service != null ? service.protocol() + "://" + service.hostLabel() + this.path : this.path);
             this.branchName = branchName == null ? "" : branchName;
-            this.reason = reason == null ? "Chặn chờ duyệt" : reason;
+            this.reason = reason == null ? "Chặn" : reason;
             this.spoofResponse = spoofResponse;
             this.originalRequest = originalRequest == null ? new byte[0] : Arrays.copyOf(originalRequest, originalRequest.length);
             this.createdAtMs = System.currentTimeMillis();

@@ -3,6 +3,7 @@ package themythofcrawl.ui;
 import java.util.List;
 
 import themythofcrawl.app.Engine;
+import themythofcrawl.app.GateRules;
 import themythofcrawl.core.GateScope;
 import themythofcrawl.core.ProxyGate;
 import themythofcrawl.core.Text;
@@ -31,7 +32,7 @@ final class GateWords {
 
     private static String methods(ProxyGate.Settings s) {
         List<String> l = ProxyGate.ordered(s.methods());
-        return l.isEmpty() ? "mọi method" : String.join(", ", l);
+        return l.isEmpty() || l.containsAll(ActionPolicy.ALL_METHODS) ? "mọi method" : String.join(", ", l);
     }
 
     private static String to(ProxyGate.Settings s) {
@@ -57,12 +58,30 @@ final class GateWords {
 
     /** What a rule does, for a table. */
     static String label(ProxyEffect e) {
+        return e.label;
+    }
+
+    /** What becomes of a request, for a {@link themythofcrawl.ui.kit.Sentence}. */
+    static String[] look(Engine e, GateRules.Look l) {
+        String past = l.passedBy() == null ? "" : " Thiết lập chung bỏ qua request này: " + l.passedBy() + ".";
+        if (!e.gate().on()) {
+            return new String[] {"Sẽ ", "đi thẳng tới site", " vì Chặn đang tắt."};
+        }
+        if (l.rule() == null) {
+            return new String[] {"Sẽ ", "đi thẳng tới site", (past.isEmpty() ? ", không luật nào khớp." : ".") + past};
+        }
+        int no = GateList.number(e, l.rule().id());
+        String by = ProxyGate.ID.equals(l.rule().id()) ? "thiết lập chung" : "luật " + (no > 0 ? no : "\"" + l.rule().name() + "\"");
+        return l.file() ? new String[] {"Sẽ ", "đi thẳng tới site", " vì là file tĩnh, dù khớp ", by, "." + past}
+                : new String[] {"Sẽ ", will(l.effect()), " vì khớp ", by, "." + past};
+    }
+
+    private static String will(ProxyEffect e) {
         return switch (e) {
-            case INTERCEPT_WAIT -> "Hỏi tôi trước";
-            case HOLD_SPOOF -> "Giữ lại, trả 200 giả";
-            case BLOCK_DROP -> "Chặn hẳn";
-            case ALLOW_EXPLICIT -> "Cho đi thẳng";
-            case PASS_NONE -> "Không chặn";
+            case INTERCEPT_WAIT -> "đứng lại hỏi bạn trước";
+            case HOLD_SPOOF -> "bị giữ lại, trình duyệt nhận 200 giả";
+            case BLOCK_DROP -> "bị cắt kết nối";
+            case ALLOW_EXPLICIT, PASS_NONE -> "đi thẳng tới site";
         };
     }
 

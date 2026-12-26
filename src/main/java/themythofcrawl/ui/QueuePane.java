@@ -182,11 +182,8 @@ final class QueuePane {
             pinned(on);
             pinned.accept(on);
         }));
-        auto.setOn("on".equals(ui.uiPrefs.get(AUTO)), false);
-        auto.onChange(on -> {
-            ui.uiPrefs.set(AUTO, on ? "on" : "off");
-            queue.setAutoOpenWindow(on);
-        });
+        auto.setOn(ui.queue.auto(), false);
+        auto.onChange(ui.queue::auto);
         pretty.addActionListener(Ui.safe(e -> json()));
         back.addActionListener(Ui.safe(e -> {
             if (shown != null) {

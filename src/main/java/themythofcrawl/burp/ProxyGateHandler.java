@@ -163,7 +163,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
         String path = rl != null ? rl[1] : req.path();
         String branchName = engine.activeBranch().name();
         long waitMs = holdWaitMs();
-        engine.log("Chặn chờ duyệt [" + method + " " + path + "] (" + outcome.reason()
+        engine.log("Đứng chờ bạn [" + method + " " + path + "] (" + outcome.reason()
                 + "), mở Hàng chờ để bấm Gửi tới site hoặc Hủy (chờ tối đa " + minutes(waitMs) + ").", null);
         ProxyInterceptQueue.Resolution res = engine.proxyQueue().enqueueAndAwait(
                 service, method, path, url, branchName, outcome.reason(),
@@ -182,7 +182,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
                 return release(req, service, raw, finalBytes, wasEdited, method, path, url, outcome, true, stage);
             }
             case HOLD_AND_SPOOF -> {
-                engine.recordGateAuditOutcome(outcome.auditSeq(), "Giữ lại + trả 200 ảo");
+                engine.recordGateAuditOutcome(outcome.auditSeq(), "Đã giữ lại, trả 200 giả");
                 keepOnTree(service, finalBytes, url, outcome.rule(), "Proxy-Wait[" + outcome.reason() + "]");
                 stage[0] = Stage.RELEASED;
                 if (actions.supportsSpoof() && res.spoofResponse() != null) {

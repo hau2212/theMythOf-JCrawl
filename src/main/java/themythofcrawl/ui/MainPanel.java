@@ -433,6 +433,7 @@ public final class MainPanel {
             treeTab.onProxyQueueChanged(treeActive);
             api.onProxyQueueChanged(apiActive);
             queue.changed();
+            settings.gateChanged();
         });
         engine.proxyQueue().addListener(proxyQueueListener);
 
@@ -440,6 +441,7 @@ public final class MainPanel {
             top.syncGate();
             treeTab.syncPicked();
             queue.changed();
+            settings.gateChanged();
         });
         engine.actionEngine().policyLedger().addListener(policyLedgerListener);
 

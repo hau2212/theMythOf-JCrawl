@@ -286,8 +286,8 @@ public final class Engine {
         return themythofcrawl.core.ProxyGate.read(actionEngine.policyLedger());
     }
 
-    public void setProxyGate(themythofcrawl.core.ProxyGate.Settings s) {
-        gate.change(rules -> themythofcrawl.core.ProxyGate.write(rules, s), s.sentence());
+    public GateRules.Change setProxyGate(themythofcrawl.core.ProxyGate.Settings s) {
+        return gate.change(rules -> themythofcrawl.core.ProxyGate.write(rules, s), s.sentence());
     }
 
     /** What the Proxy does right now, in two or three words, for the top bar. */
