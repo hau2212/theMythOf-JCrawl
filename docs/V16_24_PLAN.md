@@ -1,6 +1,7 @@
 # V_16.24: khung Request / Response co giãn được và 5 nâng cấp của Theo nhánh
 
-**Trạng thái: mới là kế hoạch, chưa viết dòng code nào.** Chờ bạn chọn ở mục 11. Bản này nối tiếp V_16.23_beta.
+**Trạng thái: mới là kế hoạch, chưa viết dòng code nào.** Bạn đã chọn ngày 27/12/2026: **Khung 1**, **Tiến độ 2**, "đã test" là **gửi đủ mọi vai trò đang bật**. Còn chờ một phần ở mục 11.
+Bản này nối tiếp V_16.23_beta.
 
 Bản vẽ bấm thử được: thư mục `docs/mockups/v16_24/ve/` (mở file `.dc.html` bằng trình duyệt). Ảnh chụp: `docs/mockups/v16_24/anh/`. Mọi tên, đường dẫn và giá trị
 trong bản vẽ là dữ liệu giả.
@@ -178,14 +179,12 @@ Sau bước 1 tôi gửi một bản chạy thử để bạn kéo thử trong B
 
 **Chỉ Burp thật mới chứng minh được:** khung soạn của Burp chịu co tới 120 px, giữ chữ đang gõ khi đổi hướng, và hai phím tắt mới không đụng phím của Burp. Ba bước này vào `BURP_CHECKLIST.md`.
 
-## 11. Cần bạn chọn
+## 11. Đã chọn và còn chờ
 
-| Phần | Lựa chọn | Đề xuất |
-|---|---|---|
-| Khung Request / Response | Khung 1, 2, 3 | Khung 1 |
-| Kiểu hiện tiến độ | Tiến độ 1, 2, 3 | Tiến độ 2 |
-| Thế nào là "đã test" | Mọi vai trò đang bật, hoặc ít nhất một vai trò | Mọi vai trò đang bật |
-| Đi theo nhánh đang bắt | Mặc định bật hoặc tắt | Bật |
-| `Ctrl+Alt+1` | Đầy đủ / dải hẹp, hoặc giữ như cũ là hiện / ẩn | Đầy đủ / dải hẹp |
-
-Trộn được, ví dụ "khung 1, tiến độ 2, mọi vai trò, còn lại theo đề xuất".
+| Phần | Chọn |
+|---|---|
+| Khung Request / Response | **Khung 1**, ba nút ở góc khung |
+| Kiểu hiện tiến độ | **Tiến độ 2**, số và vạch |
+| Thế nào là "đã test" | **Gửi đủ mọi vai trò đang bật** |
+| Đi theo nhánh đang bắt, mặc định bật hay tắt | Chờ bạn. Đề xuất: bật |
+| `Ctrl+Alt+1` | Bạn chưa nhắc, nên theo đề xuất: đầy đủ / dải hẹp |
