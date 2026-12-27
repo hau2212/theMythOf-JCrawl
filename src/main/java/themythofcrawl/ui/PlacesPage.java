@@ -522,7 +522,7 @@ final class PlacesPage {
                 continue;
             }
             lines.put(id(g), g);
-            List<Cell> c = new ArrayList<>(List.of(Cell.of(String.valueOf(g.gid())).by(g.gid()), Cell.method(g.method()), Cell.path(g.shownPath()), branch(g.branch()),
+            List<Cell> c = new ArrayList<>(List.of(Cell.api(g.gid()), Cell.method(g.method()), Cell.path(g.shownPath()), branch(g.branch()),
                     new Cell(proposal(a), t -> t.accent, GroupTable.Look.PLAIN, more(g, a), null, tip(a))));
             if (wide()) {
                 c.add(Cell.in(CarryDialogs.when(g.createdMillis()), t -> t.neutral).by(g.createdMillis()));
@@ -585,7 +585,7 @@ final class PlacesPage {
                 boolean org = engine.isOrigin(g);
                 String tag = g.hasTag(ApiTagCatalog.TAG_REFRESH) ? "Tải lại" : g.suspectedRefresh() ? "Có thể tải lại" : "";
                 List<Cell> c = new ArrayList<>(List.of(new Cell(which(engine, g), org ? t -> t.orig : null, GroupTable.Look.PLAIN, "", org ? 0 : g.dupNo()),
-                        Cell.of(String.valueOf(g.gid())).by(g.gid()), branch(g.branch()), Cell.chip(s.label, s.tone, null).by(s.ordinal()), Cell.of(tag)));
+                        Cell.api(g.gid()), branch(g.branch()), Cell.chip(s.label, s.tone, null).by(s.ordinal()), Cell.of(tag)));
                 if (wide()) {
                     c.add(Cell.of(Text.nz(engine.numbers().of(g))));
                     c.add(Cell.in(CarryDialogs.when(g.createdMillis()), t -> t.neutral).by(g.createdMillis()));
@@ -711,7 +711,7 @@ final class PlacesPage {
             }
             lines.put("e" + e.id(), e);
             List<Cell> c = new ArrayList<>(List.of(Cell.in(time(e.time()), t -> t.neutral).by(e.id()), Cell.in(words(e.action()), tone(e.action())),
-                    e.gid() == null ? Cell.of("") : Cell.of(String.valueOf(e.gid())).by(e.gid()), Cell.method(e.method()), Cell.path(e.path()),
+                    e.gid() == null ? Cell.of("") : Cell.api(e.gid()), Cell.method(e.method()), Cell.path(e.path()),
                     Text.blank(e.src()) ? Cell.of("") : branch(e.src()), Text.blank(e.dst()) ? Cell.of("") : branch(e.dst())));
             if (wide) {
                 c.add(Cell.in(note(e.note()), t -> t.neutral));

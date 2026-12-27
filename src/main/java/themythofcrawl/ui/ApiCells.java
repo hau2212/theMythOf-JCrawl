@@ -70,9 +70,12 @@ final class ApiCells {
         Object v = model.getValueAt(r, c);
         String s = v == null ? "" : String.valueOf(v);
         return switch (c) {
+            case GroupTableModel.GID_COL -> Cell.api(g.gid());
+            case GroupTableModel.LENGTH_COL -> Cell.length(g.origLength());
+            case GroupTableModel.TIMES_COL -> Cell.number(s, null);
             case GroupTableModel.METHOD_COL -> Cell.method(g.method());
             case GroupTableModel.URL_COL -> Cell.path(g.shownPath());
-            case GroupTableModel.STATUS_COL -> status(g.origStatus());
+            case GroupTableModel.STATUS_COL -> Cell.status(g.origStatus());
             case GroupTableModel.TIME_COL -> Cell.of(when(g));
             case GroupTableModel.AUDIT_COL -> verdict(g);
             case GroupTableModel.EXCEL_COL -> Cell.in(s, model.ofList(g) ? t -> t.success : t -> t.neutral);
@@ -84,14 +87,22 @@ final class ApiCells {
         };
     }
 
-    static Cell status(Integer st) {
-        return st == null ? Cell.of("") : Cell.in(String.valueOf(st), st >= 200 && st < 300 ? t -> t.success : st < 400 ? t -> t.info : t -> t.danger).by(st);
+    /** Whose words are numbers, see {@link Cell#number}. */
+    static final java.util.Set<Integer> NUMBERS = java.util.Set.of(GroupTableModel.GID_COL, GroupTableModel.LENGTH_COL, GroupTableModel.TIMES_COL);
+
+    /** How its roles fared; what else there is to know about it stands grey beside it. */
+    static Cell verdict(ApiGroup g) {
+        Cell c = fared(g);
+        return new Cell(c.text(), c.tone(), c.look(), GroupTableModel.beside(g), null, c.tip());
     }
 
-    /** How its roles fared, as a chip; what else there is to know about it stands grey beside it. */
-    static Cell verdict(ApiGroup g) {
-        return new Cell(ApiLook.words(g), t -> Audit.level(g) == AuditLevel.NONE ? t.neutral : t.audit(Audit.level(g)), GroupTable.Look.CHIP,
-                GroupTableModel.beside(g), null, roles(g));
+    /** V_16.23, on every page: only what asks for a look is a chip, everything else plain words. */
+    static Cell fared(ApiGroup g) {
+        return new Cell(ApiLook.words(g), t -> ink(t, g), Audit.level(g).flagged() ? GroupTable.Look.CHIP : GroupTable.Look.PLAIN, "", null, roles(g));
+    }
+
+    static Theme.Token ink(Theme t, ApiGroup g) {
+        return Audit.level(g) == AuditLevel.NONE ? t.neutral : t.audit(Audit.level(g));
     }
 
     /** One line for each role, as the tooltip of what is said about the API. */
@@ -189,9 +200,15 @@ final class ApiCells {
     /** The names of the columns, with the direction on the one it is sorted by. */
     static final class Top extends JComponent implements TableCellRenderer, ThemedTree.ExtensionRenderer {
         private static final long serialVersionUID = 1L;
+        private final transient java.util.function.IntPredicate numbers;
         private transient JTable of;
         private int column;
         private String name = "";
+
+        /** {@code numbers}: this column, as it stands now, holds numbers. */
+        Top(java.util.function.IntPredicate numbers) {
+            this.numbers = numbers;
+        }
 
         @Override
         public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focused, int r, int c) {
@@ -217,7 +234,7 @@ final class ApiCells {
                 case DESCENDING -> -1;
                 default -> 0;
             };
-            CellPaint.head(g, this, Theme.of(of.getBackground(), of.getForeground()), getWidth(), getHeight(), name, column, arrow);
+            CellPaint.head(g, this, Theme.of(of.getBackground(), of.getForeground()), getWidth(), getHeight(), name, column, arrow, numbers.test(column));
             g.dispose();
         }
     }

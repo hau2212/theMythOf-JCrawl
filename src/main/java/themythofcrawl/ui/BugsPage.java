@@ -364,7 +364,7 @@ final class BugsPage {
         List<Cell> c = new ArrayList<>();
         c.add(Cell.chip(b.severity().label, t -> tone(t, b.severity()), null).by(b.severity().ordinal()));
         c.add(first.isEmpty() ? Cell.of(b.type().label) : new Cell(first, null, GroupTable.Look.PLAIN, b.type().label, null, b.type().label + "\n" + b.note()));
-        c.add(Cell.of(String.valueOf(g.gid())).by(g.gid()));
+        c.add(Cell.api(g.gid()));
         c.add(Cell.method(g.method()));
         c.add(Cell.path(g.shownPath()));
         c.add(Cell.of(b.role()));

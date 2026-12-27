@@ -423,7 +423,7 @@ final class KindsForm {
                 int right = getWidth() - t.scaled(10) - fm.stringWidth(end);
                 g.setColor(t.muted);
                 g.drawString(end, right, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
-                Icon i = Icons.nodeIcon(kind, t, 16);
+                Icon i = Icons.kindIcon(kind, t, 16);
                 i.paintIcon(this, g, t.scaled(12), (getHeight() - i.getIconHeight()) / 2);
                 BranchForm.words(g, kind.label(), t.scaled(12) + t.scaled(26), new Rectangle(0, 0, right - t.scaled(4), getHeight()), on ? t.boldFont : t.baseFont, t);
             } finally {

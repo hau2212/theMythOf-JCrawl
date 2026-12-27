@@ -148,8 +148,8 @@ final class PushForm {
                     : known.get(i).ordinal() >= PushLook.Kind.MISSING.ordinal() ? Cell.in(PushLook.words(known.get(i)), t -> t.neutral)
                     : Cell.chip(PushLook.words(known.get(i)), PushLook.tone(known.get(i)));
             Function<Theme, Theme.Token> edge = h != null ? h.isEmpty() ? t -> t.success : t -> t.danger : null;
-            l.add(new TickTable.Row<>(i, job == null && (h == null || !h.isEmpty()), List.of(Cell.chip(r.method(), t -> t.method(r.method())),
-                    Cell.mono((hosts ? host(r) : "") + r.pathQuery()), st == 0 ? Cell.of("") : Cell.in(String.valueOf(st), r.ok() ? t -> t.success : t -> t.danger),
+            l.add(new TickTable.Row<>(i, job == null && (h == null || !h.isEmpty()), List.of(Cell.method(r.method()),
+                    Cell.mono((hosts ? host(r) : "") + r.pathQuery()), Cell.status(st),
                     Cell.of(r.requestTimeMs() > 0 ? SHOW.format(Instant.ofEpochMilli(r.requestTimeMs()).atZone(ZoneId.systemDefault())) : "không rõ"),
                     Cell.in(r.source() == null ? "" : r.source(), t -> t.neutral), state), edge));
         }

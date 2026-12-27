@@ -458,7 +458,7 @@ final class BranchPicker {
         @Override
         public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean sel, boolean focus) {
             super.getListCellRendererComponent(l, v instanceof NodeType nt ? nt.label() : v, i, sel, focus);
-            setIcon(v instanceof NodeType nt ? Icons.nodeIcon(nt, Theme.current(), 14, null) : null);
+            setIcon(v instanceof NodeType nt ? Icons.kindIcon(nt, Theme.current(), 14) : null);
             return this;
         }
     }

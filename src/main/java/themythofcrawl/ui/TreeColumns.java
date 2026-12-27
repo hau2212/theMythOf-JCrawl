@@ -182,7 +182,7 @@ public final class TreeColumns {
     private static final String DEEP_KEY = "tmoc.tree.columns.deep";
     /** Who gives way first, and down to what, when there is not room for everybody; the path keeps its letters the longest. */
     private static final Col[] GIVES = {Col.VERDICT, Col.PATH, Col.ROLES, Col.LENGTH, Col.EXCEL, Col.STATUS, Col.METHOD, Col.TREE};
-    private static final int[][] DOWN_TO = {{230, 300, 90, 60, 60, 50, 66, 78}, {150, 200, 90, 60, 60, 50, 66, 78}};
+    private static final int[][] DOWN_TO = {{230, 300, 146, 60, 60, 50, 66, 78}, {150, 200, 90, 60, 60, 50, 66, 78}};
 
     /** How many levels down the deepest API of the tree is: the first column keeps room for its name. */
     static void deepest(JTree tree, int level) {

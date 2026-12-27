@@ -264,7 +264,7 @@ final class SendForm {
         has.forEach((n, c) -> {
             List<Cell> cells = new ArrayList<>(List.of(Cell.of(words(n))));
             if (many) {
-                cells.add(Cell.of(HistoryPane.number(c)));
+                cells.add(Cell.number(HistoryPane.number(c)));
             }
             if (look) {
                 cells.add(see.containsKey(n) ? Cell.in(HistoryPane.number(see.get(n)), t -> t.danger) : Cell.of(""));
@@ -321,8 +321,8 @@ final class SendForm {
         for (ApiGroup g : can.keySet()) {
             int n = of(g, who).size();
             boolean act = ActionEngine.isActionMethod(g.method());
-            l.add(new TickTable.Row<>(g.gid(), n > 0, List.of(Cell.of(String.valueOf(g.gid())), Cell.chip(g.method(), t -> t.method(g.method())), Cell.mono((hosts ? host(g) : "") + g.path()),
-                    Cell.of(n == 0 ? "" : String.valueOf(n))), send && act ? t -> t.warning : null));
+            l.add(new TickTable.Row<>(g.gid(), n > 0, List.of(Cell.api(g.gid()), Cell.method(g.method()), Cell.mono((hosts ? host(g) : "") + g.path()),
+                    Cell.number(n == 0 ? "" : String.valueOf(n))), send && act ? t -> t.warning : null));
         }
         apis.show(l);
         SiteSend.Plan p = plan();

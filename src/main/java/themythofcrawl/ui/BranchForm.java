@@ -207,7 +207,7 @@ final class BranchForm {
     }
 
     private void drawKind(Graphics2D g, Theme t, String id, Rectangle in, boolean on) {
-        Icon icon = Icons.nodeIcon(kind(id), t, 16);
+        Icon icon = Icons.kindIcon(kind(id), t, 16);
         icon.paintIcon(kinds, g, t.scaled(8), (in.height - icon.getIconHeight()) / 2);
         words(g, kindName(id), t.scaled(8) + icon.getIconWidth() + t.scaled(8), in, on ? t.boldFont : t.baseFont, t);
     }

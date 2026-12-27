@@ -11,9 +11,9 @@ import java.util.List;
 public final class WorkScope {
     /** What happens to the rest of the tree when a branch is picked. */
     public enum Mode {
-        DIM("Làm xám phần còn lại"),
-        HIDE("Ẩn phần còn lại"),
-        NONE("Không làm gì");
+        /** Also for "HIDE" of older versions: V_16.23 shows only the chosen branch beside the list anyway. */
+        DIM("Làm xám"),
+        NONE("Để nguyên");
 
         public final String label;
 

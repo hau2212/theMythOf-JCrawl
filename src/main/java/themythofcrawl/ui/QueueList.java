@@ -271,7 +271,8 @@ final class QueueList extends JList<QueueList.Row> {
                 g.drawString(time, right, first - fm.getHeight() / 2 + fm.getAscent());
 
                 int x = t.scaled(BOX + 4);
-                x = chip(g, t, t.method(p.method()), p.method(), x, first) + t.scaled(Theme.SPACE_2);
+                line(g, t.smallBoldFont, t.method(p.method()).text(), p.method(), x, first, Integer.MAX_VALUE);
+                x += g.getFontMetrics(t.smallBoldFont).stringWidth(p.method()) + t.scaled(Theme.SPACE_2);
                 line(g, t.monoFont, t.fg, p.path(), x, first, right - t.scaled(Theme.SPACE_2) - x);
                 line(g, t.smallFont, t.muted, row.where() + (row.known().isEmpty() ? "" : ", " + row.known()), t.scaled(BOX + 4), second, w - pad - t.scaled(BOX + 4));
                 if (focus && isFocusOwner()) {
@@ -281,19 +282,6 @@ final class QueueList extends JList<QueueList.Row> {
             } finally {
                 g.dispose();
             }
-        }
-
-        private int chip(Graphics2D g, Theme t, Theme.Token k, String s, int x, int middle) {
-            g.setFont(t.smallBoldFont);
-            FontMetrics fm = g.getFontMetrics();
-            int w = fm.stringWidth(s) + 2 * t.scaled(6), h = t.scaled(18);
-            g.setColor(k.fill());
-            g.fillRoundRect(x, middle - h / 2, w, h, 6, 6);
-            g.setColor(k.border());
-            g.drawRoundRect(x, middle - h / 2, w - 1, h - 1, 6, 6);
-            g.setColor(k.text());
-            g.drawString(s, x + t.scaled(6), middle - fm.getHeight() / 2 + fm.getAscent());
-            return x + w;
         }
 
         private void line(Graphics2D g, java.awt.Font f, Color c, String s, int x, int middle, int room) {

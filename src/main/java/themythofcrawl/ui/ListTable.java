@@ -82,7 +82,6 @@ final class ListTable {
     private ApiList.Ask ask = ApiList.Ask.START;
     private ApiList.Shown shown = new ApiList.Shown(List.of(), List.of(), 0);
     private List<Object> rows = List.of();
-    private List<ApiList.Group> under = List.of();
     private List<String> cols = List.of();
     private boolean manage, oneHost = true, filling, laying, numbers;
     private int hover = -1, hoverPiece = -1;
@@ -98,7 +97,7 @@ final class ListTable {
         ListPaint paint = new ListPaint(this);
         for (Half h : new Half[] {fixed, table}) {
             Ui.style(h);
-            h.rowHeight(Theme.current().scaled(30));
+            RowSize.follow(h, () -> heights(h));
             h.setDefaultRenderer(Object.class, paint.new Cell());
             h.setExtensionHeaderRenderer(paint.new Head());
             h.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
@@ -159,35 +158,25 @@ final class ListTable {
         this.manage = manage;
         oneHost = f == null || f.data.rows().stream().map(r -> r.host).filter(h -> !h.isEmpty()).distinct().limit(2).count() < 2;
         List<Object> now = new ArrayList<>();
-        List<ApiList.Group> of = new ArrayList<>();
         for (ApiList.Group g : s.groups()) {
             if (!g.title().isEmpty()) {
                 now.add(g);
-                of.add(g);
             }
             if (g.title().isEmpty() || !closed(g)) {
                 for (Row r : g.rows()) {
                     now.add(r);
-                    of.add(g);
                 }
             }
         }
         filling = true;
         try {
             rows = now;
-            under = of;
             if (!columns.equals(cols)) {
                 structure(columns);
             }
             for (Half h : new Half[] {fixed, table}) {
                 ((AbstractTableModel) h.getModel()).fireTableDataChanged();
-                int line = Theme.current().scaled(30), head = Theme.current().scaled(34), gap = Theme.current().scaled(ListPaint.GAP);
-                h.rowHeight(line);
-                for (int i = 0; i < now.size(); i++) {
-                    if (now.get(i) instanceof ApiList.Group) {
-                        h.rowHeight(i, i == 0 ? head : head + gap);
-                    }
-                }
+                heights(h);
             }
             int lead = -1;
             for (int i = 0; i < now.size(); i++) {
@@ -396,13 +385,19 @@ final class ListTable {
         return k == null ? t.slate : k;
     }
 
-    Icon icon(Theme t, ApiList.Group g, int size) {
-        return branches.icon(t, g.branch(), size);
+    /** A group row is a little higher, and has some air above it. */
+    private void heights(Half h) {
+        h.rowHeight(RowSize.row());
+        int gap = RowSize.gapPx();
+        for (int i = 0; i < rows.size(); i++) {
+            if (rows.get(i) instanceof ApiList.Group) {
+                h.rowHeight(i, i == 0 ? RowSize.head() : RowSize.head() + gap);
+            }
+        }
     }
 
-    Color lane(Theme t, int row) {
-        ApiList.Group g = row < under.size() ? under.get(row) : null;
-        return g == null || g.title().isEmpty() ? t.surface : tone(t, g).base();
+    Icon icon(Theme t, ApiList.Group g, int size) {
+        return branches.icon(t, g.branch(), size);
     }
 
     // ------------------------------------------------------------------ widths

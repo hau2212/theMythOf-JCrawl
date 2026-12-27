@@ -102,7 +102,7 @@ final class GateList extends ListLine {
                 Cell.flip(p.enabled(), p.paused() ? "Đang nghỉ cùng với Chặn. Bấm để chỉ bật luật này" : "Bấm để bật hoặc tắt"),
                 ms.size() == 1 ? Cell.method(ms.get(0)) : Cell.of(every ? "Mọi method" : String.join(", ", ms)),
                 new Cell(name.isEmpty() ? at : name, null, GroupTable.Look.PLAIN, name.isEmpty() ? in : where, null, tip),
-                Cell.in(p.proxyEffect().label, t -> GateWords.tone(t, p.proxyEffect())), new Cell(p.hitCount() == 0 ? "" : HistoryPane.number(p.hitCount()), null, GroupTable.Look.PLAIN, "", null, hit),
+                Cell.in(p.proxyEffect().label, t -> GateWords.tone(t, p.proxyEffect())), new Cell(p.hitCount() == 0 ? "" : HistoryPane.number(p.hitCount()), null, GroupTable.Look.NUMBER, "", null, hit),
                 Cell.grip()), tip, t -> GateWords.tone(t, p.proxyEffect()));
     }
 

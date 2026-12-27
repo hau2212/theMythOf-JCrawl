@@ -390,7 +390,7 @@ final class MatrixPage {
     private Line line(AccessMatrix.Row r, boolean hosts) {
         ApiGroup g = r.group();
         List<Cell> c = new ArrayList<>();
-        c.add(Cell.of(id(g)).by(g.gid()));
+        c.add(Cell.api(g.gid()));
         c.add(Cell.method(g.method()));
         if (hosts) {
             c.add(Cell.in(g.service().hostLabel(), t -> t.neutral));

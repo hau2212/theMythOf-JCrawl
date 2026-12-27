@@ -1,10 +1,8 @@
 package themythofcrawl.ui;
 
-import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Composite;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -35,14 +33,15 @@ import javax.swing.Icon;
 import javax.swing.ImageIcon;
 
 import themythofcrawl.core.AuditLevel;
+import themythofcrawl.core.IconStyle;
 import themythofcrawl.model.NodeTypeCatalog;
 import themythofcrawl.ui.theme.FontManager;
 import themythofcrawl.ui.theme.Theme;
 
 /**
- * Icons v2 — Sharp geometric 16x16 optical-grid Java2D vector icon pack inspired by JetBrains
- * New UI (expui) and Lucide/Tabler, tailored to the sharp rectangular (arc = 0) aesthetic.
- * Zero dependency on OS emoji fonts, zero raw Color construction, 100% theme-aware.
+ * Every icon of the extension, drawn on a field of 16 x 16 with the one line of {@link Glyphs}. No emoji fonts, no colours of its own.
+ * V_16.23: the pictures of the kinds of branches stand in {@link Glyphs}; {@link #nodeIcon} draws them the way the user chose
+ * ({@link IconStyle}), in the trees, the tables and the dialogs alike.
  */
 public final class Icons {
     private Icons() {
@@ -51,11 +50,10 @@ public final class Icons {
     private static final int MAX_CACHE = 2048;
     private static final Map<String, Icon> CACHE = new HashMap<>();
 
-    private static final Stroke STROKE_SHARP = new BasicStroke(1.38f, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER, 10f);
-    private static final Stroke STROKE_BOLD = new BasicStroke(1.65f, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER, 10f);
-    private static final Stroke STROKE_DASH = new BasicStroke(1.25f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
+    /** V_16.23: the line of {@link Glyphs} for every icon: one thickness, round ends, nothing filled in behind it. */
+    private static final Stroke STROKE_BOLD = new BasicStroke(1.75f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+    private static final Stroke STROKE_DASH = new BasicStroke(1.4f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND,
             10f, new float[] {2.4f, 2.0f}, 0f);
-    private static final AlphaComposite WASH_ALPHA = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.14f);
 
     static {
         Theme.addListener(Icons::clearCache);
@@ -124,7 +122,7 @@ public final class Icons {
                 double k = sz / 16.0;
                 g.scale(k, k);
                 g.setColor(col);
-                g.setStroke(STROKE_SHARP);
+                g.setStroke(Glyphs.LINE);
                 p.paint(g, col);
                 g.setTransform(saved);
             }
@@ -133,12 +131,9 @@ public final class Icons {
         return made;
     }
 
-    /** Paints a subtle 14% duotone tint inside a closed geometric shape using only the icon color. */
-    private static void wash(Graphics2D g, Shape s) {
-        Composite prev = g.getComposite();
-        g.setComposite(WASH_ALPHA);
-        g.fill(s);
-        g.setComposite(prev);
+    /** V_16.23: a picture of {@link Glyphs}. */
+    static Icon line(String kind, Color color, int size) {
+        return grid16("line-" + kind, color, size, (g, col) -> Glyphs.draw(g, kind));
     }
 
     private static void line(Graphics2D g, double x1, double y1, double x2, double y2) {
@@ -328,7 +323,6 @@ public final class Icons {
             Rectangle2D back = new Rectangle2D.Double(2.5, 2, 7.5, 9.5);
             Rectangle2D front = new Rectangle2D.Double(5.5, 4.5, 8, 9.5);
             g.draw(back);
-            wash(g, front);
             g.draw(front);
         });
     }
@@ -362,7 +356,6 @@ public final class Icons {
     public static Icon send(Color color, int size) {
         return grid16("send", color, size, (g, col) -> {
             Path2D p = poly(true, 2.5, 2.5, 14, 8, 2.5, 13.5, 5, 8);
-            wash(g, p);
             g.draw(p);
             line(g, 5, 8, 10.5, 8);
         });
@@ -374,8 +367,6 @@ public final class Icons {
         return grid16("sendAll", color, size, (g, col) -> {
             Path2D p1 = poly(true, 1.8, 3, 8.2, 8, 1.8, 13);
             Path2D p2 = poly(true, 7.8, 3, 14.2, 8, 7.8, 13);
-            wash(g, p1);
-            wash(g, p2);
             g.draw(p1);
             g.draw(p2);
         });
@@ -386,7 +377,6 @@ public final class Icons {
     public static Icon stop(Color color, int size) {
         return grid16("stop", color, size, (g, col) -> {
             Rectangle2D r = new Rectangle2D.Double(3, 3, 10, 10);
-            wash(g, r);
             g.draw(r);
             fillRect(g, 5.5, 5.5, 5, 5);
         });
@@ -406,57 +396,23 @@ public final class Icons {
     public static Icon folder(Color color) { return folder(color, 14); }
 
     public static Icon folder(Color color, int size) {
-        return grid16("folder", color, size, (g, col) -> {
-            Path2D p = poly(true, 1.8, 3, 6.4, 3, 8, 5, 14.2, 5, 14.2, 13.2, 1.8, 13.2);
-            wash(g, p);
-            g.draw(p);
-        });
-    }
-
-    public static Icon folderOpen(Color color, int size) {
-        return grid16("folderOpen", color, size, (g, col) -> {
-            Path2D back = poly(false, 2, 12.5, 2, 3, 6.4, 3, 8, 5, 13.5, 5, 13.5, 7);
-            Path2D front = poly(true, 2, 13, 3.6, 7, 14.6, 7, 13, 13);
-            g.draw(back);
-            wash(g, front);
-            g.draw(front);
-        });
+        return line("folder", color, size);
     }
 
     public static Icon api(Color color) { return api(color, 14); }
 
     public static Icon api(Color color, int size) {
-        return grid16("api", color, size, (g, col) -> {
-            Rectangle2D outer = new Rectangle2D.Double(2, 2.5, 12, 11);
-            wash(g, outer);
-            g.draw(outer);
-            line(g, 2, 5.5, 14, 5.5);
-            g.draw(poly(false, 6.2, 7.5, 4.3, 9.5, 6.2, 11.5));
-            g.draw(poly(false, 9.8, 7.5, 11.7, 9.5, 9.8, 11.5));
-            line(g, 8.5, 7.3, 7.5, 11.7);
-        });
+        return line("api", color, size);
     }
 
     public static Icon role(Color color) { return role(color, 14); }
 
     public static Icon role(Color color, int size) {
-        return grid16("role", color, size, (g, col) -> {
-            Ellipse2D head = new Ellipse2D.Double(5.2, 2.2, 5.6, 5.6);
-            wash(g, head);
-            g.draw(head);
-            Path2D body = poly(true, 2.5, 13.8, 2.5, 11, 5, 9.4, 11, 9.4, 13.5, 11, 13.5, 13.8);
-            wash(g, body);
-            g.draw(body);
-        });
+        return line("user", color, size);
     }
 
     public static Icon users(Color color, int size) {
-        return grid16("users", color, size, (g, col) -> {
-            oval(g, 3, 2.5, 4.6, 4.6);
-            g.draw(poly(false, 1.5, 13.5, 1.5, 10.6, 3.5, 9.2, 7.2, 9.2, 9.2, 10.6, 9.2, 13.5));
-            oval(g, 9.2, 3.2, 3.8, 3.8);
-            g.draw(poly(false, 10.5, 9.4, 12.8, 9.4, 14.5, 10.8, 14.5, 13.5));
-        });
+        return line("users", color, size);
     }
 
     // ------------------------------------------------------------------ semantic & audit icons
@@ -474,7 +430,6 @@ public final class Icons {
         return !boxed ? check(color, size) : grid16(on ? "tickOn" : "tickOff", color, size, (g, col) -> {
             RoundRectangle2D box = new RoundRectangle2D.Double(1.5, 1.5, 13, 13, 3.5, 3.5);
             if (on) {
-                wash(g, box);
             }
             g.draw(box);
             if (on) {
@@ -489,7 +444,6 @@ public final class Icons {
     public static Icon warn(Color color, int size) {
         return grid16("warn", color, size, (g, col) -> {
             Path2D tri = poly(true, 8, 2, 14.5, 13.5, 1.5, 13.5);
-            wash(g, tri);
             g.draw(tri);
             line(g, 8, 6, 8, 9.5);
             fillRect(g, 7.3, 11, 1.4, 1.4);
@@ -499,7 +453,6 @@ public final class Icons {
     public static Icon alertMark(Color color, int size) {
         return grid16("alertMark", color, size, (g, col) -> {
             Rectangle2D r = new Rectangle2D.Double(2, 2, 12, 12);
-            wash(g, r);
             g.draw(r);
             line(g, 8, 4.8, 8, 9.2);
             fillRect(g, 7.2, 10.8, 1.6, 1.6);
@@ -521,7 +474,6 @@ public final class Icons {
     public static Icon info(Color color, int size) {
         return grid16("info", color, size, (g, col) -> {
             Rectangle2D r = new Rectangle2D.Double(2, 2, 12, 12);
-            wash(g, r);
             g.draw(r);
             fillRect(g, 7.2, 4.5, 1.6, 1.6);
             line(g, 8, 7.4, 8, 11.6);
@@ -544,7 +496,6 @@ public final class Icons {
             line(g, 3, 2, 13, 2);
             line(g, 3, 14, 13, 14);
             Path2D p = poly(true, 4, 2, 12, 2, 8, 8, 12, 14, 4, 14, 8, 8);
-            wash(g, p);
             g.draw(p);
         });
     }
@@ -568,7 +519,6 @@ public final class Icons {
         return grid16("dup", color, size, (g, col) -> {
             rect(g, 2, 2, 8.2, 8.2);
             Rectangle2D front = new Rectangle2D.Double(5.8, 5.8, 8.2, 8.2);
-            wash(g, front);
             g.draw(front);
         });
     }
@@ -577,7 +527,6 @@ public final class Icons {
     public static Icon originCrown(Color color, int size) {
         return grid16("originCrown", color, size, (g, col) -> {
             Path2D p = poly(true, 2, 12.5, 2, 5, 5.5, 8, 8, 3.5, 10.5, 8, 14, 5, 14, 12.5);
-            wash(g, p);
             g.draw(p);
             line(g, 2, 14, 14, 14);
         });
@@ -610,7 +559,6 @@ public final class Icons {
             line(g, 2.2, 4, 13.8, 4);
             rect(g, 5.5, 1.8, 5, 2.2);
             Rectangle2D body = new Rectangle2D.Double(3.5, 4, 9, 10.2);
-            wash(g, body);
             g.draw(body);
             line(g, 6.5, 6.8, 6.5, 11.8);
             line(g, 9.5, 6.8, 9.5, 11.8);
@@ -649,7 +597,6 @@ public final class Icons {
     public static Icon filter(Color color, int size) {
         return grid16("filter", color, size, (g, col) -> {
             Path2D p = poly(true, 2, 2.5, 14, 2.5, 9.5, 8.2, 9.5, 13.5, 6.5, 12.2, 6.5, 8.2);
-            wash(g, p);
             g.draw(p);
         });
     }
@@ -657,19 +604,11 @@ public final class Icons {
     public static Icon export(Color color) { return export(color, 14); }
 
     public static Icon export(Color color, int size) {
-        return grid16("export", color, size, (g, col) -> {
-            line(g, 8, 2.5, 8, 10.2);
-            g.draw(poly(false, 4.8, 5.7, 8, 2.5, 11.2, 5.7));
-            g.draw(poly(false, 2.2, 10, 2.2, 13.8, 13.8, 13.8, 13.8, 10));
-        });
+        return line("upload", color, size);
     }
 
     public static Icon download(Color color, int size) {
-        return grid16("download", color, size, (g, col) -> {
-            line(g, 8, 2.2, 8, 10);
-            g.draw(poly(false, 4.8, 6.8, 8, 10, 11.2, 6.8));
-            g.draw(poly(false, 2.2, 10.5, 2.2, 13.8, 13.8, 13.8, 13.8, 10.5));
-        });
+        return line("download", color, size);
     }
 
     public static Icon excel(Color color) { return excel(color, 14); }
@@ -677,7 +616,6 @@ public final class Icons {
     public static Icon excel(Color color, int size) {
         return grid16("excel", color, size, (g, col) -> {
             Rectangle2D box = new Rectangle2D.Double(2, 2, 12, 12);
-            wash(g, box);
             g.draw(box);
             line(g, 2, 6, 14, 6);
             line(g, 2, 10, 14, 10);
@@ -688,14 +626,7 @@ public final class Icons {
     public static Icon document(Color color) { return document(color, 14); }
 
     public static Icon document(Color color, int size) {
-        return grid16("doc", color, size, (g, col) -> {
-            Path2D p = poly(true, 3, 1.8, 10, 1.8, 13, 4.8, 13, 14.2, 3, 14.2);
-            wash(g, p);
-            g.draw(p);
-            g.draw(poly(false, 10, 1.8, 10, 4.8, 13, 4.8));
-            line(g, 5.2, 8, 10.8, 8);
-            line(g, 5.2, 11, 9.5, 11);
-        });
+        return line("page", color, size);
     }
 
     public static Icon save(Color color) { return save(color, 14); }
@@ -703,7 +634,6 @@ public final class Icons {
     public static Icon save(Color color, int size) {
         return grid16("save", color, size, (g, col) -> {
             Path2D p = poly(true, 2.2, 2.2, 11.2, 2.2, 13.8, 4.8, 13.8, 13.8, 2.2, 13.8);
-            wash(g, p);
             g.draw(p);
             rect(g, 4.8, 2.2, 5.2, 3.8);
             rect(g, 4.5, 9, 7, 4.8);
@@ -715,7 +645,6 @@ public final class Icons {
     public static Icon window(Color color, int size) {
         return grid16("window", color, size, (g, col) -> {
             Rectangle2D r = new Rectangle2D.Double(2, 4.2, 9.8, 9.6);
-            wash(g, r);
             g.draw(r);
             line(g, 2, 6.8, 11.8, 6.8);
             g.draw(poly(false, 5, 2.2, 14, 2.2, 14, 10.5));
@@ -727,7 +656,6 @@ public final class Icons {
     public static Icon pin(Color color, int size) {
         return grid16("pin", color, size, (g, col) -> {
             Path2D head = poly(true, 4.5, 2.2, 11.5, 2.2, 10.5, 7, 12.5, 9, 3.5, 9, 5.5, 7);
-            wash(g, head);
             g.draw(head);
             line(g, 8, 9, 8, 14.2);
         });
@@ -738,7 +666,6 @@ public final class Icons {
     public static Icon gear(Color color, int size) {
         return grid16("gear", color, size, (g, col) -> {
             Ellipse2D ring = new Ellipse2D.Double(4.2, 4.2, 7.6, 7.6);
-            wash(g, ring);
             g.draw(ring);
             oval(g, 6.5, 6.5, 3, 3);
             for (int i = 0; i < 8; i++) {
@@ -780,13 +707,7 @@ public final class Icons {
     public static Icon search(Color color) { return search(color, 14); }
 
     public static Icon search(Color color, int size) {
-        return grid16("search", color, size, (g, col) -> {
-            Ellipse2D lens = new Ellipse2D.Double(2.3, 2.3, 8.6, 8.6);
-            wash(g, lens);
-            g.draw(lens);
-            g.setStroke(STROKE_BOLD);
-            line(g, 9.8, 9.8, 13.7, 13.7);
-        });
+        return line("search", color, size);
     }
 
     public static Icon target(Color color) { return target(color, 14); }
@@ -843,7 +764,6 @@ public final class Icons {
     public static Icon edit(Color color, int size) {
         return grid16("edit", color, size, (g, col) -> {
             Path2D p = poly(true, 2.5, 13.5, 3.2, 9.8, 10.6, 2.4, 13.6, 5.4, 6.2, 12.8);
-            wash(g, p);
             g.draw(p);
             line(g, 8.8, 4.2, 11.8, 7.2);
         });
@@ -894,7 +814,6 @@ public final class Icons {
         return grid16("compass", color, size, (g, col) -> {
             oval(g, 2, 2, 12, 12);
             Path2D needle = poly(true, 10.8, 5.2, 9.2, 9.2, 5.2, 10.8, 6.8, 6.8);
-            wash(g, needle);
             g.draw(needle);
         });
     }
@@ -904,7 +823,6 @@ public final class Icons {
     public static Icon clock(Color color, int size) {
         return grid16("clock", color, size, (g, col) -> {
             Ellipse2D face = new Ellipse2D.Double(2, 2, 12, 12);
-            wash(g, face);
             g.draw(face);
             g.draw(poly(false, 8, 4.6, 8, 8.2, 10.8, 9.8));
         });
@@ -915,7 +833,6 @@ public final class Icons {
     public static Icon bolt(Color color, int size) {
         return grid16("bolt", color, size, (g, col) -> {
             Path2D p = poly(true, 9, 1.8, 3.2, 8.8, 7.6, 8.8, 6.8, 14.2, 12.8, 7.2, 8.4, 7.2);
-            wash(g, p);
             g.draw(p);
         });
     }
@@ -923,13 +840,7 @@ public final class Icons {
     public static Icon globe(Color color) { return globe(color, 14); }
 
     public static Icon globe(Color color, int size) {
-        return grid16("globe", color, size, (g, col) -> {
-            Ellipse2D c = new Ellipse2D.Double(2, 2, 12, 12);
-            wash(g, c);
-            g.draw(c);
-            oval(g, 5.2, 2, 5.6, 12);
-            line(g, 2.2, 8, 13.8, 8);
-        });
+        return line("globe", color, size);
     }
 
     public static Icon clean(Color color) { return clean(color, 14); }
@@ -938,7 +849,6 @@ public final class Icons {
         return grid16("clean", color, size, (g, col) -> {
             line(g, 9.5, 2.2, 6.5, 7);
             Path2D broom = poly(true, 3.5, 7, 10.5, 7, 13, 13.5, 2, 13.5);
-            wash(g, broom);
             g.draw(broom);
             line(g, 6, 10.5, 5.5, 13.5);
             line(g, 9, 10.5, 9.5, 13.5);
@@ -987,60 +897,19 @@ public final class Icons {
     }
 
     public static Icon cluster(Color color, int size) {
-        return grid16("cluster", color, size, (g, col) -> {
-            Stroke prev = g.getStroke();
-            g.setStroke(STROKE_DASH);
-            rect(g, 1.8, 1.8, 12.4, 12.4);
-            g.setStroke(prev);
-            Rectangle2D a = new Rectangle2D.Double(4, 4, 3.3, 3.3);
-            Rectangle2D b = new Rectangle2D.Double(8.7, 4, 3.3, 3.3);
-            Rectangle2D c = new Rectangle2D.Double(4, 8.7, 8, 3.3);
-            wash(g, a);
-            wash(g, b);
-            wash(g, c);
-            g.draw(a);
-            g.draw(b);
-            g.draw(c);
-        });
+        return line("cluster", color, size);
     }
 
     public static Icon focus(Color color, int size) {
-        return grid16("focus", color, size, (g, col) -> {
-            g.draw(poly(false, 2.2, 5.5, 2.2, 2.2, 5.5, 2.2));
-            g.draw(poly(false, 10.5, 2.2, 13.8, 2.2, 13.8, 5.5));
-            g.draw(poly(false, 13.8, 10.5, 13.8, 13.8, 10.5, 13.8));
-            g.draw(poly(false, 5.5, 13.8, 2.2, 13.8, 2.2, 10.5));
-            fillRect(g, 6.5, 6.5, 3, 3);
-        });
+        return line("focus", color, size);
     }
 
     public static Icon tag(Color color, int size) {
-        return grid16("tag", color, size, (g, col) -> {
-            Path2D p = poly(true, 2.2, 2.2, 8.2, 2.2, 13.8, 7.8, 7.8, 13.8, 2.2, 8.2);
-            wash(g, p);
-            g.draw(p);
-            fillRect(g, 4.6, 4.6, 1.8, 1.8);
-        });
+        return line("tag", color, size);
     }
 
     public static Icon star(Color color, int size) {
-        return grid16("star", color, size, (g, col) -> {
-            Path2D p = new Path2D.Double();
-            for (int i = 0; i < 10; i++) {
-                double a = -Math.PI / 2.0 + i * Math.PI / 5.0;
-                double r = (i % 2 == 0) ? 6.2 : 2.8;
-                double px = 8 + Math.cos(a) * r;
-                double py = 8.2 + Math.sin(a) * r;
-                if (i == 0) {
-                    p.moveTo(px, py);
-                } else {
-                    p.lineTo(px, py);
-                }
-            }
-            p.closePath();
-            wash(g, p);
-            g.draw(p);
-        });
+        return line("star", color, size);
     }
 
     public static Icon compare(Color color, int size) {
@@ -1056,7 +925,6 @@ public final class Icons {
     public static Icon workbench(Color color, int size) {
         return grid16("workbench", color, size, (g, col) -> {
             Rectangle2D box = new Rectangle2D.Double(1.8, 2.2, 12.4, 11.6);
-            wash(g, box);
             g.draw(box);
             line(g, 1.8, 5.4, 14.2, 5.4);
             line(g, 6.2, 5.4, 6.2, 13.8);
@@ -1068,7 +936,6 @@ public final class Icons {
     public static Icon strategyShield(Color color, int size) {
         return grid16("stratShield", color, size, (g, col) -> {
             Path2D p = poly(true, 8, 1.8, 13.8, 4.2, 13, 10.4, 8, 14.2, 3, 10.4, 2.2, 4.2);
-            wash(g, p);
             g.draw(p);
             line(g, 6, 8, 10, 8);
         });
@@ -1078,8 +945,6 @@ public final class Icons {
         return grid16("stratSwap", color, size, (g, col) -> {
             Rectangle2D a = new Rectangle2D.Double(1.8, 2.2, 5.2, 5.2);
             Rectangle2D b = new Rectangle2D.Double(9, 8.6, 5.2, 5.2);
-            wash(g, a);
-            wash(g, b);
             g.draw(a);
             g.draw(b);
             g.draw(poly(false, 8.8, 4.2, 12.2, 4.2, 12.2, 7));
@@ -1091,8 +956,6 @@ public final class Icons {
         return grid16("stratChain", color, size, (g, col) -> {
             Rectangle2D left = new Rectangle2D.Double(1.6, 5, 4.4, 6);
             Rectangle2D right = new Rectangle2D.Double(10, 5, 4.4, 6);
-            wash(g, left);
-            wash(g, right);
             g.draw(left);
             g.draw(right);
             line(g, 6, 8, 10, 8);
@@ -1105,7 +968,6 @@ public final class Icons {
             Rectangle2D top = new Rectangle2D.Double(2, 2.2, 12, 3.4);
             Rectangle2D mid = new Rectangle2D.Double(2, 6.3, 12, 3.4);
             Rectangle2D bot = new Rectangle2D.Double(2, 10.4, 12, 3.4);
-            wash(g, top);
             g.draw(top);
             g.draw(mid);
             g.draw(bot);
@@ -1118,7 +980,6 @@ public final class Icons {
     public static Icon displayMode(Color color, int size) {
         return grid16("displayMode", color, size, (g, col) -> {
             Rectangle2D box = new Rectangle2D.Double(1.8, 2.5, 12.4, 11);
-            wash(g, box);
             g.draw(box);
             line(g, 5.8, 2.5, 5.8, 13.5);
             line(g, 7.8, 6, 12.2, 6);
@@ -1131,7 +992,6 @@ public final class Icons {
     public static Icon palette(Color color, int size) {
         return grid16("palette", color, size, (g, col) -> {
             Rectangle2D r = new Rectangle2D.Double(2, 2, 12, 12);
-            wash(g, r);
             g.draw(r);
             fillRect(g, 4.2, 4.2, 2.6, 2.6);
             fillRect(g, 9.2, 4.2, 2.6, 2.6);
@@ -1144,323 +1004,49 @@ public final class Icons {
         return grid16("playTest", color, size, (g, col) -> {
             rect(g, 2, 2, 12, 12);
             Path2D tri = poly(true, 6.2, 4.8, 11.4, 8, 6.2, 11.2);
-            wash(g, tri);
             g.draw(tri);
         });
     }
 
     // ------------------------------------------------------------------ 42 Node Vector Icons
-    public static Icon link(Color color, int size) {
-        return grid16("link", color, size, (g, col) -> {
-            rect(g, 1.8, 5.5, 5.4, 5);
-            rect(g, 8.8, 5.5, 5.4, 5);
-            line(g, 5.5, 8, 10.5, 8);
-        });
-    }
-
-    public static Icon buttonNode(Color color, int size) {
-        return grid16("btnNode", color, size, (g, col) -> {
-            Rectangle2D r = new Rectangle2D.Double(1.8, 4.2, 12.4, 7.6);
-            wash(g, r);
-            g.draw(r);
-            line(g, 4.8, 8, 11.2, 8);
-        });
-    }
-
-    public static Icon iconNode(Color color, int size) {
-        return grid16("icNode", color, size, (g, col) -> {
-            Path2D d = poly(true, 8, 2, 14, 8, 8, 14, 2, 8);
-            wash(g, d);
-            g.draw(d);
-            fillRect(g, 7, 7, 2, 2);
-        });
-    }
-
-    public static Icon tabNode(Color color, int size) {
-        return grid16("tabNode", color, size, (g, col) -> {
-            Path2D tab = poly(true, 2, 3, 7.2, 3, 8.4, 5.5, 14, 5.5, 14, 13, 2, 13);
-            wash(g, tab);
-            g.draw(tab);
-            line(g, 2, 5.8, 14, 5.8);
-        });
-    }
-
-    public static Icon modalNode(Color color, int size) {
-        return grid16("modalNode", color, size, (g, col) -> {
-            Rectangle2D r = new Rectangle2D.Double(2, 2.4, 12, 11.2);
-            wash(g, r);
-            g.draw(r);
-            line(g, 2, 5.6, 14, 5.6);
-            fillRect(g, 11.2, 3.6, 1.4, 1.2);
-            line(g, 4.2, 8.8, 11.8, 8.8);
-            line(g, 4.2, 11.2, 9.2, 11.2);
-        });
-    }
-
-    public static Icon formNode(Color color, int size) {
-        return grid16("formNode", color, size, (g, col) -> {
-            Rectangle2D r = new Rectangle2D.Double(2, 2, 12, 12);
-            wash(g, r);
-            g.draw(r);
-            rect(g, 4.2, 4.2, 7.6, 2.4);
-            rect(g, 4.2, 8.2, 7.6, 2.4);
-            line(g, 7.5, 12.2, 11.8, 12.2);
-        });
-    }
-
-    public static Icon bell(Color color, int size) {
-        return grid16("bell", color, size, (g, col) -> {
-            Path2D b = poly(true, 3, 11.2, 4.2, 5.5, 6.2, 3, 9.8, 3, 11.8, 5.5, 13, 11.2);
-            wash(g, b);
-            g.draw(b);
-            line(g, 2, 11.2, 14, 11.2);
-            line(g, 6.8, 13.4, 9.2, 13.4);
-        });
-    }
-
-    public static Icon cart(Color color, int size) {
-        return grid16("cart", color, size, (g, col) -> {
-            g.draw(poly(false, 1.8, 3, 4, 3, 5.4, 10.5, 12.6, 10.5, 14, 5, 4.6, 5));
-            fillRect(g, 5.6, 12.4, 2, 2);
-            fillRect(g, 10.8, 12.4, 2, 2);
-        });
-    }
-
     public static Icon lock(Color color, int size) {
-        return grid16("lock", color, size, (g, col) -> {
-            Rectangle2D body = new Rectangle2D.Double(3, 7, 10, 7);
-            wash(g, body);
-            g.draw(body);
-            g.draw(poly(false, 5, 7, 5, 3.8, 6.5, 2.2, 9.5, 2.2, 11, 3.8, 11, 7));
-            fillRect(g, 7.2, 9.5, 1.6, 2.4);
-        });
+        return line("lock", color, size);
     }
 
     public static Icon key(Color color, int size) {
-        return grid16("key", color, size, (g, col) -> {
-            Rectangle2D head = new Rectangle2D.Double(2, 5.5, 5, 5);
-            wash(g, head);
-            g.draw(head);
-            line(g, 7, 8, 14, 8);
-            line(g, 11.2, 8, 11.2, 10.8);
-            line(g, 13.5, 8, 13.5, 10.2);
-        });
-    }
-
-    public static Icon database(Color color, int size) {
-        return grid16("db", color, size, (g, col) -> {
-            Rectangle2D r1 = new Rectangle2D.Double(2.5, 2.2, 11, 3.6);
-            Rectangle2D r2 = new Rectangle2D.Double(2.5, 6.2, 11, 3.6);
-            Rectangle2D r3 = new Rectangle2D.Double(2.5, 10.2, 11, 3.6);
-            wash(g, r1);
-            g.draw(r1);
-            g.draw(r2);
-            g.draw(r3);
-        });
+        return line("key", color, size);
     }
 
     public static Icon shield(Color color, int size) {
-        return grid16("shield", color, size, (g, col) -> {
-            Path2D p = poly(true, 8, 1.8, 13.8, 4, 13, 10.2, 8, 14.2, 3, 10.2, 2.2, 4);
-            wash(g, p);
-            g.draw(p);
-            g.draw(poly(false, 5.6, 8.2, 7.4, 10, 10.8, 6.2));
-        });
-    }
-
-    public static Icon terminal(Color color, int size) {
-        return grid16("term", color, size, (g, col) -> {
-            Rectangle2D r = new Rectangle2D.Double(1.8, 2.5, 12.4, 11);
-            wash(g, r);
-            g.draw(r);
-            g.draw(poly(false, 4.2, 6, 6.8, 8.2, 4.2, 10.4));
-            line(g, 8.2, 10.4, 11.8, 10.4);
-        });
+        return line("shield", color, size);
     }
 
     public static Icon sidebar(Color color, int size) {
-        return grid16("sidebar", color, size, (g, col) -> {
-            Rectangle2D r = new Rectangle2D.Double(2, 2.2, 12, 11.6);
-            wash(g, r);
-            g.draw(r);
-            line(g, 6.2, 2.2, 6.2, 13.8);
-            line(g, 3.6, 5, 4.8, 5);
-            line(g, 3.6, 7.8, 4.8, 7.8);
-        });
+        return line("sidebar", color, size);
     }
 
     public static Icon menu(Color color, int size) {
-        return grid16("menu", color, size, (g, col) -> {
-            g.setStroke(STROKE_BOLD);
-            line(g, 2.5, 4, 13.5, 4);
-            line(g, 2.5, 8, 13.5, 8);
-            line(g, 2.5, 12, 10.5, 12);
-        });
-    }
-
-    public static Icon home(Color color, int size) {
-        return grid16("home", color, size, (g, col) -> {
-            Path2D p = poly(true, 2, 7.6, 8, 2.2, 14, 7.6, 12.5, 7.6, 12.5, 13.8, 3.5, 13.8, 3.5, 7.6);
-            wash(g, p);
-            g.draw(p);
-            rect(g, 6.6, 9.6, 2.8, 4.2);
-        });
+        return line("menu", color, size);
     }
 
     public static Icon layers(Color color, int size) {
-        return grid16("layers", color, size, (g, col) -> {
-            Path2D top = poly(true, 8, 2.2, 14, 5.6, 8, 9, 2, 5.6);
-            wash(g, top);
-            g.draw(top);
-            g.draw(poly(false, 2, 8.8, 8, 12.2, 14, 8.8));
-            g.draw(poly(false, 2, 11.6, 8, 14.4, 14, 11.6));
-        });
-    }
-
-    public static Icon sitemap(Color color, int size) {
-        return grid16("sitemap", color, size, (g, col) -> {
-            Rectangle2D top = new Rectangle2D.Double(6, 2, 4, 3.2);
-            wash(g, top);
-            g.draw(top);
-            rect(g, 2, 10.8, 3.4, 3);
-            rect(g, 6.3, 10.8, 3.4, 3);
-            rect(g, 10.6, 10.8, 3.4, 3);
-            line(g, 8, 5.2, 8, 10.8);
-            line(g, 3.7, 8, 12.3, 8);
-            line(g, 3.7, 8, 3.7, 10.8);
-            line(g, 12.3, 8, 12.3, 10.8);
-        });
-    }
-
-    public static Icon inputNode(Color color, int size) {
-        return grid16("inputNode", color, size, (g, col) -> {
-            Rectangle2D r = new Rectangle2D.Double(1.8, 4.2, 12.4, 7.6);
-            wash(g, r);
-            g.draw(r);
-            line(g, 5, 6, 5, 10);
-        });
-    }
-
-    public static Icon dropdownNode(Color color, int size) {
-        return grid16("dropNode", color, size, (g, col) -> {
-            Rectangle2D r = new Rectangle2D.Double(1.8, 3.5, 12.4, 9);
-            wash(g, r);
-            g.draw(r);
-            line(g, 9.6, 3.5, 9.6, 12.5);
-            g.draw(poly(false, 10.8, 7.2, 12, 8.8, 13.2, 7.2));
-            line(g, 3.8, 8, 7.8, 8);
-        });
-    }
-
-    public static Icon toggleNode(Color color, int size) {
-        return grid16("toggleNode", color, size, (g, col) -> {
-            Rectangle2D r = new Rectangle2D.Double(1.8, 4.8, 12.4, 6.4);
-            wash(g, r);
-            g.draw(r);
-            fillRect(g, 9.2, 6.2, 3.6, 3.6);
-        });
-    }
-
-    public static Icon creditCard(Color color, int size) {
-        return grid16("card", color, size, (g, col) -> {
-            Rectangle2D r = new Rectangle2D.Double(1.8, 3.4, 12.4, 9.2);
-            wash(g, r);
-            g.draw(r);
-            line(g, 1.8, 6.5, 14.2, 6.5);
-            line(g, 4, 10, 7.4, 10);
-        });
-    }
-
-    public static Icon receipt(Color color, int size) {
-        return grid16("receipt", color, size, (g, col) -> {
-            Path2D p = poly(true, 3, 2, 13, 2, 13, 14, 10.8, 12.4, 8, 14, 5.2, 12.4, 3, 14);
-            wash(g, p);
-            g.draw(p);
-            line(g, 5.2, 5.5, 10.8, 5.5);
-            line(g, 5.2, 8.5, 9.2, 8.5);
-        });
-    }
-
-    public static Icon mail(Color color, int size) {
-        return grid16("mail", color, size, (g, col) -> {
-            Rectangle2D r = new Rectangle2D.Double(1.8, 3.2, 12.4, 9.6);
-            wash(g, r);
-            g.draw(r);
-            g.draw(poly(false, 2.2, 3.8, 8, 8.6, 13.8, 3.8));
-        });
+        return line("layers", color, size);
     }
 
     public static Icon chat(Color color, int size) {
-        return grid16("chat", color, size, (g, col) -> {
-            Path2D p = poly(true, 2, 2.5, 14, 2.5, 14, 11.2, 6.8, 11.2, 3.2, 14, 3.2, 11.2, 2, 11.2);
-            wash(g, p);
-            g.draw(p);
-            line(g, 4.6, 5.8, 11.4, 5.8);
-            line(g, 4.6, 8.4, 9.2, 8.4);
-        });
+        return line("chat", color, size);
     }
 
     public static Icon calendar(Color color, int size) {
-        return grid16("calendar", color, size, (g, col) -> {
-            Rectangle2D r = new Rectangle2D.Double(2, 3.5, 12, 10.5);
-            wash(g, r);
-            g.draw(r);
-            line(g, 2, 6.8, 14, 6.8);
-            line(g, 5.2, 1.8, 5.2, 4.5);
-            line(g, 10.8, 1.8, 10.8, 4.5);
-            fillRect(g, 4.5, 9, 2, 2);
-            fillRect(g, 8.5, 9, 2, 2);
-        });
+        return line("calendar", color, size);
     }
 
     public static Icon chart(Color color, int size) {
-        return grid16("chart", color, size, (g, col) -> {
-            line(g, 2, 13.8, 14, 13.8);
-            Rectangle2D b1 = new Rectangle2D.Double(3, 8.5, 2.4, 5.3);
-            Rectangle2D b2 = new Rectangle2D.Double(6.8, 5, 2.4, 8.8);
-            Rectangle2D b3 = new Rectangle2D.Double(10.6, 2.5, 2.4, 11.3);
-            wash(g, b1);
-            wash(g, b2);
-            wash(g, b3);
-            g.draw(b1);
-            g.draw(b2);
-            g.draw(b3);
-        });
+        return line("chart", color, size);
     }
 
     public static Icon server(Color color, int size) {
-        return grid16("server", color, size, (g, col) -> {
-            Rectangle2D top = new Rectangle2D.Double(2, 2.4, 12, 4.8);
-            Rectangle2D bot = new Rectangle2D.Double(2, 8.8, 12, 4.8);
-            wash(g, top);
-            wash(g, bot);
-            g.draw(top);
-            g.draw(bot);
-            fillRect(g, 4, 4.2, 1.5, 1.4);
-            fillRect(g, 4, 10.6, 1.5, 1.4);
-            line(g, 7.5, 4.8, 12, 4.8);
-            line(g, 7.5, 11.2, 12, 11.2);
-        });
-    }
-
-    public static Icon webhook(Color color, int size) {
-        return grid16("webhook", color, size, (g, col) -> {
-            oval(g, 6, 2, 4, 4);
-            oval(g, 2, 10, 4, 4);
-            oval(g, 10, 10, 4, 4);
-            line(g, 7.2, 5.8, 4.6, 10.2);
-            line(g, 8.8, 5.8, 11.4, 10.2);
-            line(g, 6, 12, 10, 12);
-        });
-    }
-
-    public static Icon flag(Color color, int size) {
-        return grid16("flag", color, size, (g, col) -> {
-            line(g, 3.2, 2, 3.2, 14.2);
-            Path2D f = poly(true, 3.2, 2.4, 13.4, 2.4, 11.2, 5.8, 13.4, 9.2, 3.2, 9.2);
-            wash(g, f);
-            g.draw(f);
-        });
+        return line("server", color, size);
     }
 
     // ------------------------------------------------------------------ NodeType resolution & custom icons
@@ -1475,99 +1061,86 @@ public final class Icons {
         return t.tokenForColorKey(nt.colorKey(), nt.customHex());
     }
 
-    /** Resolves a NodeType's icon (embedded data-URI or file image, monogram 3 styles, or 42 vector icons). */
+    private static volatile IconStyle style = IconStyle.LINE;
+
+    /** V_16.23: how the kinds of branches are drawn from now on, everywhere. */
+    static void style(IconStyle s) {
+        style = s;
+    }
+
+    static IconStyle style() {
+        return style;
+    }
+
+    /** What a branch of this kind looks like, in its own colour. */
     public static Icon nodeIcon(NodeTypeCatalog.NodeType nt, Theme t, int size) {
         return nodeIcon(nt, t, size, null);
     }
 
-    /** V_16.15: the icon of a branch type in the colour of the branch's cluster ({@code colour} null = the type's own). */
+    /** V_16.15: in the colour of the branch's cluster ({@code colour} null = the kind's own). A picture or letters the user gave stay as they are. */
     public static Icon nodeIcon(NodeTypeCatalog.NodeType nt, Theme t, int size, Theme.Token colour) {
-        if (nt == null) {
-            return folder((colour != null ? colour : t.info).text(), size);
-        }
+        return nodeIcon(nt, t, size, colour, style);
+    }
+
+    /** V_16.23: where the name of the kind stands beside it: a picture, also when the user chose words. */
+    static Icon kindIcon(NodeTypeCatalog.NodeType nt, Theme t, int size) {
+        return nodeIcon(nt, t, size, null, style == IconStyle.WORD ? IconStyle.LINE : style);
+    }
+
+    private static Icon nodeIcon(NodeTypeCatalog.NodeType nt, Theme t, int size, Theme.Token colour, IconStyle how) {
         Theme.Token tok = colour != null ? colour : tokenForNodeType(t, nt);
-        if ("image".equals(nt.iconKind()) && nt.imagePath() != null && !nt.imagePath().isBlank()) {
+        if (nt != null && "image".equals(nt.iconKind()) && nt.imagePath() != null && !nt.imagePath().isBlank()) {
             Icon img = imageIcon(nt.imagePath(), size);
             if (img != null) {
                 return img;
             }
         }
-        if ("monogram".equals(nt.iconKind()) && nt.monogram() != null && !nt.monogram().isBlank()) {
+        if (nt != null && "monogram".equals(nt.iconKind()) && nt.monogram() != null && !nt.monogram().isBlank()) {
             return monogramIcon(nt.monogram(), tok, nt.monogramStyle(), size);
         }
-        Icon vec = vectorIcon(nt.iconKind(), tok.text(), nt.boxed() ? Math.max(10, size - 4) : size);
-        if (nt.boxed()) {
-            return boxedIcon(vec, tok, size);
-        }
-        return vec;
-    }
-
-    public static Icon vectorIcon(String kind, Color color, int size) {
-        if (kind == null) {
-            return folder(color, size);
-        }
-        return switch (kind.toLowerCase(Locale.ROOT)) {
-            case "folder-open" -> folderOpen(color, size);
-            case "page" -> document(color, size);
-            case "tab" -> tabNode(color, size);
-            case "sidebar" -> sidebar(color, size);
-            case "menu" -> menu(color, size);
-            case "link" -> link(color, size);
-            case "home" -> home(color, size);
-            case "layers" -> layers(color, size);
-            case "sitemap" -> sitemap(color, size);
-            case "button" -> buttonNode(color, size);
-            case "icon" -> iconNode(color, size);
-            case "modal" -> modalNode(color, size);
-            case "form" -> formNode(color, size);
-            case "input" -> inputNode(color, size);
-            case "search" -> search(color, size);
-            case "dropdown" -> dropdownNode(color, size);
-            case "toggle" -> toggleNode(color, size);
-            case "upload" -> export(color, size);
-            case "download" -> download(color, size);
-            case "user" -> role(color, size);
-            case "users" -> users(color, size);
-            case "cart" -> cart(color, size);
-            case "credit-card" -> creditCard(color, size);
-            case "receipt" -> receipt(color, size);
-            case "bell" -> bell(color, size);
-            case "mail" -> mail(color, size);
-            case "chat" -> chat(color, size);
-            case "calendar" -> calendar(color, size);
-            case "chart" -> chart(color, size);
-            case "api" -> api(color, size);
-            case "database" -> database(color, size);
-            case "server" -> server(color, size);
-            case "terminal" -> terminal(color, size);
-            case "code" -> codeBraces(color, size);
-            case "webhook" -> webhook(color, size);
-            case "lock" -> lock(color, size);
-            case "key" -> key(color, size);
-            case "shield" -> shield(color, size);
-            case "star" -> star(color, size);
-            case "flag" -> flag(color, size);
-            case "tag" -> tag(color, size);
-            case "globe" -> globe(color, size);
-            case "cluster" -> cluster(color, size);
-            case "focus" -> focus(color, size);
-            default -> folder(color, size);
+        String kind = nt == null ? "folder" : nt.iconKind();
+        return switch (how) {
+            case TILE -> tile(kind, tok, Math.round(size * 1.25f));
+            case WORD -> word(nt == null ? "Thư mục" : nt.label(), t, tok);
+            default -> nt != null && nt.boxed() ? boxedVectorIcon(kind, tok, size) : vectorIcon(kind, tok.text(), size);
         };
     }
 
-    private static Icon boxedIcon(Icon inner, Theme.Token tok, int size) {
+    /** "Ô màu": the picture on a full ground. */
+    private static Icon tile(String kind, Theme.Token tok, int size) {
+        Icon inner = vectorIcon(kind, tok.onSolid(), Math.max(9, Math.round(size * 0.66f)));
         return new Drawn(size, size) {
             @Override
             void draw(Component c, Graphics2D g, int x, int y) {
-                g.setColor(tok.fill());
-                g.fillRect(x, y, size - 1, size - 1);
-                g.setColor(tok.border());
-                g.drawRect(x, y, size - 1, size - 1);
-                int ix = x + (size - inner.getIconWidth()) / 2;
-                int iy = y + (size - inner.getIconHeight()) / 2;
-                inner.paintIcon(c, g, ix, iy);
+                g.setColor(tok.solidFill());
+                g.fillRoundRect(x, y, size, size, size * 2 / 5, size * 2 / 5);
+                inner.paintIcon(c, g, x + (size - inner.getIconWidth()) / 2, y + (size - inner.getIconHeight()) / 2);
             }
         };
+    }
+
+    /** "Chữ": all of one width, so that the names behind them stand in one line. "Button / Nút bấm" is written "Button". */
+    private static Icon word(String label, Theme t, Theme.Token tok) {
+        int cut = label.indexOf('/'), w = t.scaled(70), h = t.scaled(18);
+        String says = (cut > 0 ? label.substring(0, cut) : label).trim();
+        return new Drawn(w, h) {
+            @Override
+            void draw(Component c, Graphics2D g, int x, int y) {
+                FontManager.applyTextHints(g);
+                g.setColor(tok.solidFill());
+                g.fillRoundRect(x, y, w, h, t.scaled(8), t.scaled(8));
+                g.setFont(t.smallBoldFont);
+                FontMetrics fm = g.getFontMetrics();
+                String s = themythofcrawl.ui.kit.BarButton.clip(says, fm, w - t.scaled(8));
+                g.setColor(tok.onSolid());
+                g.drawString(s, x + (w - fm.stringWidth(s)) / 2, y + (h - fm.getHeight()) / 2 + fm.getAscent());
+            }
+        };
+    }
+
+    /** The picture of a kind; one that nobody knows is a folder. */
+    public static Icon vectorIcon(String kind, Color color, int size) {
+        return line(kind == null ? "folder" : kind.toLowerCase(Locale.ROOT), color, size);
     }
 
     public static synchronized Icon monogramIcon(String letters, Theme.Token tok, String style, int size) {
@@ -1734,31 +1307,17 @@ public final class Icons {
     public static Icon upload(Color c) { return upload(c, 14); }
     public static Icon upload(Color c, int size) { return vectorIcon("upload", c, size); }
     public static Icon download(Theme t) { return download(t.fg, 14); }
+    /** On a light ground with an edge, for a kind the user asked that for. */
     public static Icon boxedVectorIcon(String kind, Theme.Token tok, int size) {
         Icon inner = vectorIcon(kind, tok.text(), Math.max(10, size - 4));
-        return new Icon() {
+        return new Drawn(size, size) {
             @Override
-            public void paintIcon(Component c, Graphics g, int x, int y) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                try {
-                    g2.setColor(tok.fill());
-                    g2.fillRect(x, y, size - 1, size - 1);
-                    g2.setColor(tok.border());
-                    g2.drawRect(x, y, size - 1, size - 1);
-                    inner.paintIcon(c, g2, x + (size - inner.getIconWidth()) / 2, y + (size - inner.getIconHeight()) / 2);
-                } finally {
-                    g2.dispose();
-                }
-            }
-
-            @Override
-            public int getIconWidth() {
-                return size;
-            }
-
-            @Override
-            public int getIconHeight() {
-                return size;
+            void draw(Component c, Graphics2D g, int x, int y) {
+                g.setColor(tok.fill());
+                g.fillRoundRect(x, y, size - 1, size - 1, size / 3, size / 3);
+                g.setColor(tok.border());
+                g.drawRoundRect(x, y, size - 1, size - 1, size / 3, size / 3);
+                inner.paintIcon(c, g, x + (size - inner.getIconWidth()) / 2, y + (size - inner.getIconHeight()) / 2);
             }
         };
     }

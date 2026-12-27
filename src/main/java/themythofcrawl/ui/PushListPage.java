@@ -250,9 +250,9 @@ final class PushListPage {
             Cell state = state(i, round, places.get(twins.get(i.id())), k == null ? PushLook.Kind.NO_ROUND : k.kind());
             int st = i.status();
             Function<Theme, Theme.Token> edge = i.included() ? t -> t.teal : twins.containsKey(i.id()) ? t -> t.dup : null;
-            l.add(new TickTable.Row<>(i.id(), true, List.of(Cell.of(String.valueOf(places.get(i.id()))), Cell.of(k == null ? "" : k.number()),
-                    Cell.chip(i.method(), t -> t.method(i.method())), Cell.mono((hosts ? i.host() : "") + i.pathQuery()),
-                    st == 0 ? Cell.of("") : Cell.in(String.valueOf(st), i.ok() ? t -> t.success : t -> t.danger), Cell.of(HistoryPane.number(i.response().length)),
+            l.add(new TickTable.Row<>(i.id(), true, List.of(Cell.number(String.valueOf(places.get(i.id()))), Cell.of(k == null ? "" : k.number()),
+                    Cell.method(i.method()), Cell.mono((hosts ? i.host() : "") + i.pathQuery()),
+                    Cell.status(st), Cell.number(HistoryPane.number(i.response().length)),
                     Cell.of(i.timeMs() > 0 ? at(SHOW, i.timeMs()) : "không rõ"), state, Cell.of(i.note())), edge));
         }
         filling = true;

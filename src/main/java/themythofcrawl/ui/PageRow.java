@@ -44,7 +44,7 @@ final class PageRow {
         this.send.addActionListener(Ui.safe(e -> send.run()));
         more.setToolTipText("Mọi việc khác với mục đang chọn");
         more.opens(menu);
-        row.left(ui.newTreeViewSwitch());
+        row.left(ui.newTreeViewSwitch(), LookPanel.button(ui));
         panel.add(row, BorderLayout.CENTER);
     }
 

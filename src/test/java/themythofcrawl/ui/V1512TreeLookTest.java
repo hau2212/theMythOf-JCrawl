@@ -26,7 +26,7 @@ class V1512TreeLookTest {
 
     @Test
     void theHeadingIsTintedAndItsWordsAreReadable() {
-        assertTrue(BranchColorPainter.HEAD_TINT > 0.05, "visible, not the old near-invisible tint");
+        assertTrue(HeadPaint.TINT > 0.05, "visible, not the old near-invisible tint");
         Theme light = Theme.of(Color.WHITE, Color.BLACK);
         Theme dark = Theme.of(new Color(30, 31, 34), new Color(220, 220, 220));
         for (Theme th : List.of(light, dark)) {
@@ -44,6 +44,6 @@ class V1512TreeLookTest {
     }
 
     private static Color head(Theme th, Color cluster) {
-        return Theme.mix(Theme.mix(th.bg, th.fg, 0.07), cluster, BranchColorPainter.HEAD_TINT * 1.5);
+        return Theme.mix(Theme.mix(th.bg, th.fg, 0.07), cluster, HeadPaint.TINT * 1.5);
     }
 }

@@ -435,6 +435,7 @@ public final class MainPanel {
         engine.actionEngine().policyLedger().addListener(policyLedgerListener);
 
         carry.start();
+        RowSize.keeper((size, wheel) -> LookPanel.keep(this, size, wheel));
         syncHeader();
         api.reloadAll();
         timer = new Timer(TICK_MS, e -> tick(false));
@@ -750,6 +751,7 @@ public final class MainPanel {
 
     public void dispose() {
         watching = false;
+        RowSize.keeper(null);
         carry.stop();
         engine.setScopeAsk(null);
         web.sheets.stop();
@@ -861,6 +863,9 @@ public final class MainPanel {
     }
 
     void syncHeader() {
+        RowSize.use(engine.config().treeSize());
+        Icons.style(themythofcrawl.core.IconStyle.of(engine.config().treeIcons));
+        HeadPaint.style(themythofcrawl.core.BranchColors.Style.of(engine.config().treeColorStyle));
         top.sync();
         syncPicked();
         queue.changed();
@@ -2117,7 +2122,16 @@ public final class MainPanel {
     }
 
     static JScrollPane scroll(JComponent c) {
-        JScrollPane s = new JScrollPane(c);
+        JScrollPane s = new JScrollPane(c) {
+            @Override
+            protected void processMouseWheelEvent(java.awt.event.MouseWheelEvent e) {
+                if (e.isControlDown() && e.getPreciseWheelRotation() != 0 && RowSize.turn(c, e.getPreciseWheelRotation())) {
+                    e.consume();
+                } else {
+                    super.processMouseWheelEvent(e);
+                }
+            }
+        };
         s.getVerticalScrollBar().setUnitIncrement(16);
         return s;
     }

@@ -234,16 +234,15 @@ final class TimePage {
     private Line line(TimeLog.Run r, ApiGroup g, boolean hosts) {
         List<Cell> c = new ArrayList<>();
         c.add(Cell.of(g.createdMillis() > 0 ? CLOCK.format(at(g.createdMillis())) : Text.nz(g.created())).by(g.createdMillis()));
-        c.add(Cell.of(id(g)).by(g.gid()));
+        c.add(Cell.api(g.gid()));
         c.add(Cell.method(g.method()));
         if (hosts) {
             c.add(Cell.in(g.service().hostLabel(), t -> t.neutral));
         }
         c.add(Cell.path(g.shownPath()));
-        Integer st = g.origStatus();
-        c.add(st == null ? Cell.of("") : Cell.in(String.valueOf(st), st >= 200 && st < 300 ? t -> t.success : st < 400 ? t -> t.info : t -> t.danger).by(st));
-        c.add(Cell.chip(ApiLook.words(g), t -> Audit.level(g) == AuditLevel.NONE ? t.neutral : t.audit(Audit.level(g)), roles(g)));
-        return new Line(id(g), r.id(), c, null, t -> tone(t, r.branch()));
+        c.add(Cell.status(g.origStatus()));
+        c.add(ApiCells.fared(g));
+        return new Line(id(g), r.id(), c, null);
     }
 
     /** One line for each role, as the tooltip of what is said about the API. */

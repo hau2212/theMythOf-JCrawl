@@ -48,7 +48,7 @@ final class MergeDialog {
         frame = new DialogFrame(ui, "Gợi ý gộp API", l.size() + " nhóm có path chỉ khác nhau ở một đoạn. Có thể là một API với id dạng chữ.", 900);
         frame.add(DialogFrame.note("Chỉ chọn khi phần thay đổi đúng là id (tên người, mã đơn...). Nếu đó là tên chức năng thì để riêng, gộp nhầm sẽ che mất API.", t -> t.warning));
         table = new TickTable<>("Các nhóm gợi ý", new String[] {"Gộp thành", "Số API", "Phần thay đổi"}, new int[] {400, 70, 340}, this::said);
-        table.show(l.stream().map(s -> new TickTable.Row<>(s.line(), true, List.of(TickTable.Cell.mono(s.line()), TickTable.Cell.of(String.valueOf(s.paths().size())),
+        table.show(l.stream().map(s -> new TickTable.Row<>(s.line(), true, List.of(TickTable.Cell.mono(s.line()), TickTable.Cell.number(String.valueOf(s.paths().size())),
                 TickTable.Cell.of(String.join(", ", values(s)))))).toList());
         var sp = MainPanel.scroll(table.table);
         sp.setPreferredSize(new Dimension(10, Theme.current().scaled(Math.min(360, 40 + 28 * Math.max(4, l.size())))));

@@ -53,7 +53,7 @@ class V129HotfixTest {
                 ThemedTree.Lanes l = look.lanes(th);
                 for (int level = 1; level < 6; level++) {
                     int arrow = tree.nodeX(level) - look.arrowBack(th), half = th.scaled(4);
-                    assertTrue(arrow - half > (page ? th.scaled(BranchColorPainter.STRIP) : 0), "level " + level + ": the arrow is not under the colour, x=" + arrow);
+                    assertTrue(arrow - half > (page ? th.scaled(HeadPaint.STRIP) : 0), "level " + level + ": the arrow is not under the colour, x=" + arrow);
                     assertTrue(arrow + half <= tree.nodeX(level), "level " + level + ": the arrow does not touch the name");
                     assertTrue(l.arrowWidth() >= 2 * half, "it can be hit");
                     if (!page) {

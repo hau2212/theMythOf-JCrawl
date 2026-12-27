@@ -22,6 +22,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableCellRenderer;
 
+import themythofcrawl.ui.GroupTable.Look;
 import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.ThemedTable;
 import themythofcrawl.ui.kit.ThemedTree;
@@ -33,29 +34,55 @@ import themythofcrawl.ui.theme.Theme;
  */
 final class TickTable<K> {
     /** {@code tone}: null = plain; {@code chip}: with an edge around it; {@code mono}: a path or a host; {@code link}: words after it to click. */
-    record Cell(String text, Function<Theme, Theme.Token> tone, boolean chip, boolean mono, String link) {
-        Cell(String text, Function<Theme, Theme.Token> tone, boolean chip, boolean mono) {
-            this(text, tone, chip, mono, "");
+    record Cell(String text, Function<Theme, Theme.Token> tone, Look look, String link) {
+        private Cell(String text, Function<Theme, Theme.Token> tone, Look look) {
+            this(text, tone, look, "");
         }
 
         Cell link(String words) {
-            return new Cell(text, tone, chip, mono, words);
+            return new Cell(text, tone, look, words);
+        }
+
+        boolean chip() {
+            return look == Look.CHIP;
+        }
+
+        boolean mono() {
+            return look == Look.MONO;
         }
 
         static Cell of(String s) {
-            return new Cell(s, null, false, false);
+            return new Cell(s, null, Look.PLAIN);
         }
 
         static Cell mono(String s) {
-            return new Cell(s, null, false, true);
+            return new Cell(s, null, Look.MONO);
         }
 
         static Cell chip(String s, Function<Theme, Theme.Token> tone) {
-            return new Cell(s, tone, true, false);
+            return new Cell(s, tone, Look.CHIP);
         }
 
         static Cell in(String s, Function<Theme, Theme.Token> tone) {
-            return new Cell(s, tone, false, false);
+            return new Cell(s, tone, Look.PLAIN);
+        }
+
+        /** V_16.23: these look as in {@link GroupTable.Cell}. */
+        static Cell method(String m) {
+            return new Cell(m, null, Look.METHOD);
+        }
+
+        static Cell number(String s) {
+            return new Cell(s, null, Look.NUMBER);
+        }
+
+        static Cell api(int gid) {
+            return number(String.valueOf(gid));
+        }
+
+        /** 0 = nothing came back. */
+        static Cell status(int code) {
+            return code <= 0 ? of("") : new Cell(String.valueOf(code), null, Look.STATUS);
         }
     }
 
@@ -98,13 +125,13 @@ final class TickTable<K> {
                 }
                 Cell x = rows.get(r).cells.get(c - 1);
                 FontMetrics fm = getFontMetrics(font(x, Theme.current()));
-                int w = getCellRect(r, c, false).width - (x.chip ? 24 : 12);
+                int w = getCellRect(r, c, false).width - (x.chip() ? 24 : 12);
                 return fm.stringWidth(x.text) > w && (most == 1 || lines(x.text, fm, w, Integer.MAX_VALUE).size() > most) ? x.text : null;
             }
         };
         model.fireTableStructureChanged();
         Ui.style(table);
-        table.rowHeight(Theme.current().scaled(28));
+        RowSize.follow(table, this::heights);
         table.setExtensionHeaderRenderer(new Head());
         table.getTableHeader().setReorderingAllowed(false);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
@@ -235,7 +262,6 @@ final class TickTable<K> {
     /** V_16.21: for a page: a click picks rows and shows them ({@code picked} hears of it), the box ticks, what is typed in needs a double click or F2. */
     TickTable<K> page(Runnable picked) {
         page = true;
-        table.rowHeight(Theme.current().scaled(30));
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && !filling) {
                 picked.run();
@@ -266,15 +292,18 @@ final class TickTable<K> {
     }
 
     private void heights() {
+        if (table.getRowHeight() != RowSize.row()) {
+            table.rowHeight(RowSize.row());
+        }
         if (most == 1) {
             return;
         }
         Theme t = Theme.current();
         for (int r = 0; r < rows.size(); r++) {
-            int h = t.scaled(least);
+            int h = Math.max(RowSize.row(), t.scaled(least));
             for (int c = 1; c <= columns.length; c++) {
                 Cell x = rows.get(r).cells.get(c - 1);
-                if (!x.chip && !x.mono) {
+                if (!x.chip() && !x.mono()) {
                     FontMetrics fm = table.getFontMetrics(font(x, t));
                     h = Math.max(h, lines(x.text, fm, table.getColumnModel().getColumn(c).getWidth() - 2 * PAD, most).size() * fm.getHeight() + t.scaled(14));
                 }
@@ -337,7 +366,17 @@ final class TickTable<K> {
 
     private int linkFrom(Cell c, Theme t) {
         int w = table.getFontMetrics(font(c, t)).stringWidth(c.text);
-        return c.text.isEmpty() ? PAD : c.chip ? 4 + w + 14 + Theme.SPACE_2 : PAD + w + Theme.SPACE_2;
+        return c.text.isEmpty() ? PAD : c.chip() ? 4 + w + 14 + Theme.SPACE_2 : PAD + w + Theme.SPACE_2;
+    }
+
+    /** Numbers stand at the right edge, and so does the name of their column. */
+    private boolean numbers(int column) {
+        for (Row<K> r : rows) {
+            if (!r.cells.get(column).text.isEmpty()) {
+                return r.cells.get(column).look == Look.NUMBER;
+            }
+        }
+        return false;
     }
 
     List<Row<K>> rows() {
@@ -439,7 +478,13 @@ final class TickTable<K> {
     }
 
     private static Font font(Cell c, Theme t) {
-        return c.mono ? t.monoFont : c.chip ? t.smallFont : t.baseFont;
+        return switch (c.look) {
+            case MONO -> t.monoFont;
+            case CHIP -> t.smallFont;
+            case METHOD -> t.smallBoldFont;
+            case STATUS -> t.boldFont;
+            default -> t.baseFont;
+        };
     }
 
     private final class Model extends AbstractTableModel {
@@ -517,9 +562,15 @@ final class TickTable<K> {
                 Cell c = r.cells.get(column - 1);
                 Theme.Token k = c.tone == null ? null : c.tone.apply(t);
                 Font f = font(c, t);
-                if (c.chip) {
+                if (c.chip()) {
                     CompareTable.chip(g, k == null ? t.neutral : k, f, c.text, 4, h, w - 8);
-                } else if (most > 1 && !c.mono) {
+                } else if (c.look == Look.METHOD) {
+                    CellPaint.method(g, r.can ? CellPaint.methodInk(t, c.text) : t.muted, t, c.text, PAD, h, w - 2 * PAD);
+                } else if (c.look == Look.NUMBER) {
+                    CellPaint.right(g, k == null ? t.muted : k.text(), f, c.text, PAD, w - PAD, h);
+                } else if (c.look == Look.STATUS) {
+                    CellPaint.text(g, r.can ? t.statusColor(Integer.parseInt(c.text)) : t.muted, f, c.text, PAD, h, w - 2 * PAD);
+                } else if (most > 1 && !c.mono()) {
                     FontMetrics fm = g.getFontMetrics(f);
                     g.setFont(f);
                     g.setColor(k != null ? k == t.neutral ? t.muted : k.text() : t.fg);
@@ -533,7 +584,7 @@ final class TickTable<K> {
                     FontMetrics fm = g.getFontMetrics(f);
                     g.setFont(f);
                     g.setColor(k != null ? k == t.neutral ? t.muted : k.text() : r.can ? t.fg : t.muted);
-                    String s = c.mono ? CompareTable.clipLeft(c.text, fm, w - 12) : BarButton.clip(c.text, fm, w - 12);
+                    String s = c.mono() ? CompareTable.clipLeft(c.text, fm, w - 12) : BarButton.clip(c.text, fm, w - 12);
                     g.drawString(s, 6, (h - fm.getHeight()) / 2 + fm.getAscent());
                 }
                 if (!c.link.isEmpty()) {
@@ -559,7 +610,7 @@ final class TickTable<K> {
         @Override
         public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focused, int r, int c) {
             if (c != 0) {
-                return words.getTableCellRendererComponent(t, v, sel, focused, r, c);
+                return words.right(numbers(c - 1)).getTableCellRendererComponent(t, v, sel, focused, r, c);
             }
             of = t;
             return this;

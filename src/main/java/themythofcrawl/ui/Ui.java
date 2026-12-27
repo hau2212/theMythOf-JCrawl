@@ -613,7 +613,7 @@ public final class Ui {
     /** Taller rows, hairline row separators, no vertical grid, bold left header with sort glyph, row hover. */
     public static void style(themythofcrawl.ui.kit.ThemedTable t) {
         Theme th = Theme.current();
-        t.rowHeight(Theme.ROW_TABLE);
+        RowSize.follow(t);
         t.gridLines(true, false, new Dimension(0, 1));
         t.setFillsViewportHeight(true);
         t.setGridColor(Theme.of(t.getBackground(), t.getForeground()).grid);

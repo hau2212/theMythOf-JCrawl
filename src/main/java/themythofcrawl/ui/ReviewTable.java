@@ -125,7 +125,7 @@ final class ReviewTable {
         Ui.style(table);
         table.setAutoCreateColumnsFromModel(false);
         table.gridLines(false, false, new Dimension(0, 0));
-        table.rowHeight(t.scaled(30));
+        RowSize.follow(table, this::heights);
         table.setExtensionHeaderRenderer(new Head());
         table.setDefaultRenderer(Object.class, new Cell());
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
@@ -1111,7 +1111,7 @@ final class ReviewTable {
 
     private void heights() {
         Theme t = Theme.current();
-        int base = t.scaled(blocks() ? 24 : 30);
+        int base = blocks() ? t.scaled(24) : RowSize.row();
         if (fixed()) {
             if (table.getRowHeight() != base || edited) {
                 table.rowHeight(base);
@@ -1325,7 +1325,7 @@ final class ReviewTable {
             if (q != null) {
                 pictures(g, t, q, col, w, h, out);
             } else if (col.equals(Columns.METHOD) && !s.isEmpty() && !out) {
-                CompareTable.chip(g, t.method(s.split("[ ,/]")[0]), t.smallBoldFont, s, PAD - 2, h, w - PAD - 2);
+                CellPaint.method(g, t.method(s.split("[ ,/]")[0]).text(), t, s, PAD, h, w - 2 * PAD);
             } else {
                 Theme.Token tone = tone(t, raw);
                 Font f = Boolean.TRUE.equals(own.bold()) ? t.boldFont : col.equals(Columns.PATH) ? t.monoFont : t.baseFont;

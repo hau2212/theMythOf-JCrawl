@@ -34,7 +34,7 @@ class V1615TopFrameTest {
                         }
                         assertEquals(r == 0 ? 0 : th.scaled(s.e.config().treeSize().gap()), gap, n.label);
                         int band = TreeSite.rgb(s.bt.look().tint(th, n, false)), y = b.y + gap + 2;
-                        for (int x = th.scaled(BranchColorPainter.STRIP); x < img.getWidth(); x++) {
+                        for (int x = th.scaled(HeadPaint.STRIP); x < img.getWidth(); x++) {
                             assertEquals(band, img.getRGB(x, y) & 0xffffff, n.label + ": a hole at x=" + x + ", picked=" + picked);
                         }
                         if (gap > 0) {

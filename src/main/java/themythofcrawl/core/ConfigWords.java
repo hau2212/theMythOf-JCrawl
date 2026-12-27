@@ -103,19 +103,25 @@ public final class ConfigWords {
         flip("include_feature_in_tab", "Thêm mã của nhánh", "F01-G01 thay vì G01", "repeater tab");
         number("short_path_len", "Độ dài tối đa của đường dẫn", 8, 200, "ký tự", "Dài hơn thì rút gọn", "repeater tab path");
         // --- the tree
-        pick("tree_spacing", "Khoảng cách dòng của cây", "Độ cao của dòng nhánh và dòng API", "thoáng gọn",
-                "COMPACT", "Gọn", "", "NORMAL", "Vừa", "", "WIDE", "Thoáng", "");
-        pick("tree_color_style", "Màu của cây", "Vạch dọc theo từng cấp, dải ngang ở dòng nhánh", "tô màu nhánh",
-                "OFF", "Không màu", "", "RAIL", "Chỉ vạch dọc", "", "RAIL_TINT", "Vạch dọc và dải ngang", "");
+        pick("tree_spacing", "Khoảng cách dòng", "Cho danh sách nhánh và mọi bảng. Kéo tay từng số ở nút Hiển thị của trang Thu thập", "thoáng gọn khít cao dòng thụt",
+                "COMPACT", "Khít", "", "NORMAL", "Vừa", "", "WIDE", "Thoáng", "", "CUSTOM", "Tự chỉnh", "Ba số bạn đã kéo");
+        number("tree_row", "Cao mỗi dòng", TreeSpacing.ROW_LEAST, TreeSpacing.ROW_MOST, "px", "", "khoảng cách dòng");
+        number("tree_indent", "Thụt mỗi cấp", TreeSpacing.INDENT_LEAST, TreeSpacing.INDENT_MOST, "px", "", "khoảng cách dòng");
+        number("tree_gap", "Cách giữa các tên", TreeSpacing.GAP_LEAST, TreeSpacing.GAP_MOST, "px", "", "khoảng cách dòng");
+        pick("tree_icons", "Icon của nhánh", "Ở mọi cây, bảng và hộp thoại", "kiểu icon nét ô màu chữ",
+                "LINE", IconStyle.LINE.label, IconStyle.LINE.says, "TILE", IconStyle.TILE.label, IconStyle.TILE.says, "WORD", IconStyle.WORD.label, IconStyle.WORD.says);
+        flip("tree_statics", "Gộp file tĩnh thành một dòng", "Ảnh, font, css, js trong một nhánh. Bấm vào dòng đó để mở", "gom css js font ảnh");
+        pick("tree_color_style", "Màu của nhánh", "Mỗi cụm chức năng một màu", "tô màu nhánh",
+                "OFF", BranchColors.Style.OFF.label, "", "RAIL", BranchColors.Style.RAIL.label, "", "RAIL_TINT", BranchColors.Style.RAIL_TINT.label, "");
         pick("tree_branch_color", "Màu lấy theo", "", "tô màu nhánh",
                 "CLUSTER", "Cụm chức năng", "Mỗi cụm một màu",
                 "ICON", "Icon của nhánh", "Nhánh cùng loại thì cùng màu",
                 "CUSTOM", "Màu tôi chọn", "Chuột phải vào nhánh, chọn Màu nhánh");
         pick("tree_cluster_level", "Cụm chức năng nằm ở", "Mỗi nhánh ở cấp này có một màu riêng", "cấp màu nhánh",
                 "1", "Nhánh trên cùng", "", "2", "Ngay dưới nhánh trên cùng", "", "3", "Cấp 3", "", "4", "Cấp 4", "");
-        pick("tree_work_mode", "Khi chọn một nhánh", "Để tập trung vào nhánh đang làm", "xám mờ ẩn tập trung",
-                "DIM", "Làm xám phần còn lại", "", "HIDE", "Ẩn phần còn lại", "", "NONE", "Không làm gì", "");
-        flip("tree_chains", "Gộp nhánh chỉ có một con", "Viết A > B > C trên một dòng, đường dẫn thật không đổi", "chung một dòng cây");
+        pick("tree_work_mode", "Nhánh không chọn", "Khi đang chọn một nhánh hoặc một API", "xám mờ ẩn tập trung phần còn lại",
+                "DIM", "Làm xám", "", "NONE", "Để nguyên", "");
+        flip("tree_chains", "Gộp nhánh chỉ có một con", "Ở hộp chọn nhánh: viết A > B > C trên một dòng, đường dẫn thật không đổi", "chung một dòng cây");
         flip("tree_api_row", "Gom API của nhánh vào một dòng", "Khi nhánh đó còn có nhánh con", "dòng riêng cây");
         flip("tree_accordion", "Chỉ mở một nhánh", "Mở nhánh này thì đóng các nhánh bên cạnh", "cây đóng mở");
     }

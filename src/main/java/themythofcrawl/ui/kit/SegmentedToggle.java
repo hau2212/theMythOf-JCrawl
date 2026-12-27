@@ -125,6 +125,15 @@ public class SegmentedToggle extends JPanel {
         }
     }
 
+    /** V_16.23: none of them is the chosen one (it is something that has no button here). */
+    public void none() {
+        selectedIndex = -1;
+        for (SegmentButton b : buttons) {
+            b.setSelected(false);
+        }
+        repaint();
+    }
+
     public void setOptionText(int idx, String text) {
         if (idx >= 0 && idx < buttons.size()) {
             buttons.get(idx).setLabelText(text);

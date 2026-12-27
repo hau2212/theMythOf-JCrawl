@@ -414,15 +414,15 @@ final class ApiPane {
             Function<Theme, Theme.Token> tone = tone(g, r);
             c.add(new Cell(name(r), null, GroupTable.Look.PLAIN, "", null, slim || Text.blank(r.tabName()) ? null : name(r) + "\nTab trong Repeater: " + r.tabName()));
             if (slim) {
-                c.add(r.status() == null ? Cell.of("") : Cell.in(String.valueOf(r.status()), tone).by(r.status()));
+                c.add(Cell.status(r.status(), tone));
                 out.add(new Line(id(r), "", c, name(r) + ": " + ApiLook.verdict(g, r) + dot(ApiLook.why(g, r, crawled)), tone));
                 continue;
             }
             c.add(Cell.dot(ApiLook.verdict(g, r), tone, ""));
-            c.add(r.status() == null ? Cell.of("") : Cell.of(String.valueOf(r.status())).by(r.status()));
-            c.add(r.length() == null ? Cell.of("") : Cell.of(String.valueOf(r.length())).by(r.length()));
-            c.add(r.elapsedMs() == null || r.elapsedMs() <= 0 ? Cell.of("") : Cell.of(r.elapsedMs() + " ms").by(r.elapsedMs()));
-            c.add(r.sentCount() == 0 ? Cell.of("") : new Cell(String.valueOf(r.sentCount()), null, GroupTable.Look.PLAIN, "", r.sentCount(),
+            c.add(Cell.status(r.status(), tone));
+            c.add(Cell.length(r.length()));
+            c.add(r.elapsedMs() == null || r.elapsedMs() <= 0 ? Cell.of("") : Cell.number(r.elapsedMs() + " ms", r.elapsedMs()));
+            c.add(r.sentCount() == 0 ? Cell.of("") : new Cell(String.valueOf(r.sentCount()), null, GroupTable.Look.NUMBER, "", r.sentCount(),
                     Text.blank(r.sentNote()) ? null : r.sentNote()));
             String why = ApiLook.why(g, r, crawled);
             boolean look = Audit.level(g, r) == AuditLevel.WARN || ApiLook.broken(r);

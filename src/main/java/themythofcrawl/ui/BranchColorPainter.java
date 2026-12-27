@@ -22,7 +22,6 @@ import themythofcrawl.app.Engine;
 import themythofcrawl.core.BranchColors;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.Hierarchy;
-import themythofcrawl.core.IconStyle;
 import themythofcrawl.core.TreeSpacing;
 import themythofcrawl.core.WorkScope;
 import themythofcrawl.model.ApiGroup;
@@ -46,14 +45,8 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     /** The time, a seam for tests. */
     static java.util.function.LongSupplier now = System::currentTimeMillis;
 
-    /** How much of the colour of its cluster the ground of a heading has. */
-    static final double HEAD_TINT = 0.09;
-    /** The strip at the left edge of a heading. */
-    static final int STRIP = 3;
     /** Room at both sides of a picked row in the list of branches. */
     static final int SIDE = 6;
-    /** How much taller a heading is than a row. */
-    static final int HEAD_MORE = 6;
     /** How far a role is pushed in below its API; the same whatever the step of the branches is. */
     static final int ROLE_STEP = 18;
     private static final double GREY_LINE = 0.24;
@@ -156,11 +149,7 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     }
 
     TreeSpacing.Size size() {
-        return config().treeSize();
-    }
-
-    IconStyle icons() {
-        return IconStyle.of(config().treeIcons);
+        return RowSize.shown(config().treeSize());
     }
 
     // ------------------------------------------------------------------ rows
@@ -177,7 +166,7 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     /** Height of the row including the space above it; never less than its words need. */
     int height(Theme th, Node n) {
         int words = Fonts.height(heading(n) ? th.branchFont : th.boldFont) + th.scaled(6);
-        return gap(th, n) + Math.max(th.scaled(size().row() + (heading(n) ? HEAD_MORE : 0)), words);
+        return gap(th, n) + Math.max(th.scaled(size().row() + (heading(n) ? HeadPaint.MORE : 0)), words);
     }
 
     /** Heights of the fonts, asked for with every row. */
@@ -239,9 +228,7 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         if (!heading(n)) {
             return th.bg;
         }
-        Color ground = Theme.mix(th.bg, th.fg, th.dark ? 0.07 : 0.045);
-        Theme.Token t = grey || BranchColors.Style.of(config().treeColorStyle) != BranchColors.Style.RAIL_TINT ? null : tokenOf(th, (String) n.payload);
-        return t == null || t == th.slate ? ground : Theme.mix(ground, t.base(), th.dark ? HEAD_TINT * 1.5 : HEAD_TINT);
+        return HeadPaint.ground(th, grey ? null : tokenOf(th, (String) n.payload), BranchColors.Style.of(config().treeColorStyle));
     }
 
     /** {@code ink}, moved just enough to be readable (4.5:1) on this row. */
@@ -346,22 +333,19 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
 
     /** A row of the page: from edge to edge, with a line below it like in every table. */
     private void wide(Graphics2D g, Theme th, Node n, Color under, boolean picked, boolean grey, int w, int top, int h) {
-        g.setColor(under);
-        g.fillRect(0, top, w, h);
-        if (picked) {
-            g.setColor(th.rowPickEdge);
-            g.drawLine(0, top, w, top);
-            g.drawLine(0, top + h - 1, w, top + h - 1);
+        if (heading(n) && !picked) {
+            HeadPaint.back(g, th, under, w, top, h, top <= 0);
         } else {
-            g.setColor(th.grid);
+            g.setColor(under);
+            g.fillRect(0, top, w, h);
+            g.setColor(picked ? th.rowPickEdge : th.grid);
             g.drawLine(0, top + h - 1, w, top + h - 1);
-            if (heading(n) && top > 0) {
+            if (picked) {
                 g.drawLine(0, top, w, top);
             }
         }
         if (heading(n) && !off()) {
-            g.setColor(grey ? greyLane(th) : iconToken(th, (String) n.payload).base());
-            g.fillRect(0, top, th.scaled(STRIP), h);
+            HeadPaint.strip(g, th, grey ? greyLane(th) : iconToken(th, (String) n.payload).base(), top, h);
         }
     }
 
@@ -458,7 +442,7 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     private static final Stroke[] ARROW = {new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND),
         new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)};
 
-    private static void arrow(Graphics2D g, Theme th, int cx, int cy, boolean open, Color c) {
+    static void arrow(Graphics2D g, Theme th, int cx, int cy, boolean open, Color c) {
         int r = th.scaled(3);
         Stroke s = g.getStroke();
         g.setStroke(ARROW[th.scale > 1.2f ? 1 : 0]);

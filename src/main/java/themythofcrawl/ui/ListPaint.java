@@ -16,6 +16,7 @@ import javax.swing.JComponent;
 import javax.swing.JTable;
 import javax.swing.table.TableCellRenderer;
 
+import themythofcrawl.core.Hierarchy;
 import themythofcrawl.project.ApiList;
 import themythofcrawl.project.Columns;
 import themythofcrawl.project.CoverageStats;
@@ -27,7 +28,7 @@ import themythofcrawl.ui.theme.Theme;
 /** V_16.17: how the table of the APIs looks: rows under the coloured row of their group, and a header with the progress of each account. */
 final class ListPaint {
     /** White space above a group, the lane along its rows. */
-    static final int GAP = 8, LANE = 5, PAD = 8;
+    static final int LANE = 5, PAD = 8;
 
     private final ListTable of;
 
@@ -107,9 +108,9 @@ final class ListPaint {
                 g.fillRect(0, 0, w, h);
                 String col = of.column(table, column);
                 int left = frozen && column == 0 ? LANE : 0;
-                if (left > 0) {
+                if (left > 0 && of.view() == ApiList.View.FILE) {
                     g.setColor(lane(t, r));
-                    g.fillRect(0, 0, of.view() == ApiList.View.FILE ? 3 : LANE, h);
+                    g.fillRect(0, 0, t.scaled(HeadPaint.STRIP), h);
                 }
                 cell(g, t, r, col, left);
                 if (on) {
@@ -126,46 +127,21 @@ final class ListPaint {
         }
 
         private Color lane(Theme t, Row r) {
-            if (of.view() != ApiList.View.FILE) {
-                return of.lane(t, row);
-            }
             return !of.facts().list.wrong(r).isEmpty() ? t.danger.base() : !r.source.inList() ? t.dup.base() : CoverageStats.never(r) ? t.neutral.base() : t.success.base();
         }
 
         private void group(Graphics2D g, Theme t, ApiList.Group k, boolean frozen) {
-            int gap = row == 0 ? 0 : t.scaled(GAP), w = getWidth(), h = getHeight();
-            Theme.Token tone = of.tone(t, k);
-            g.setColor(t.surface);
-            g.fillRect(0, 0, w, h);
-            g.setColor(of.hovered(row) ? tone.fillStrong() : tone.fill());
-            g.fillRect(0, gap, w, h - gap);
-            g.setColor(tone.base());
-            g.fillRect(0, gap, w, 2);
+            int gap = row == 0 ? 0 : RowSize.gapPx(), w = getWidth(), h = getHeight();
             if (!frozen) {
+                HeadPaint.rest(g, t, of.tone(t, k), w, h, gap, row == 0);
                 return;
             }
-            if (column == 0) {
-                g.fillRect(0, gap, LANE, h - gap);
-            }
-            Rectangle me = table.getCellRect(row, column, true);
-            g.translate(-me.x, gap);
-            int x = LANE + PAD, high = h - gap;
-            Icon open = of.closed(k) ? Icons.chevronRight(t.muted, t.scaled(12)) : Icons.chevronDown(t.muted, t.scaled(12));
-            open.paintIcon(this, g, x, (high - open.getIconHeight()) / 2 + 1);
-            x += t.scaled(20);
-            if (!k.branch().isEmpty()) {
-                Icon i = of.icon(t, k, t.scaled(14));
-                i.paintIcon(this, g, x, (high - i.getIconHeight()) / 2 + 1);
-                x += t.scaled(20);
-            }
-            int end = table.getWidth() - PAD;
-            String count = k.rows().size() + " API", look = k.look() == 0 ? "" : k.look() + " cần xem";
-            int need = g.getFontMetrics(t.baseFont).stringWidth(count) + 20 + (look.isEmpty() ? 0 : g.getFontMetrics(t.smallFont).stringWidth(look) + 22);
-            x = words(g, t.fg, t.boldFont, k.title(), x, high + 2, Math.max(40, end - x - need)) + 10;
-            x = words(g, t.muted, t.baseFont, count, x, high + 2, end - x) + 10;
-            if (!look.isEmpty()) {
-                CompareTable.chip(g, t.danger, t.smallFont, look, x, high + 2, end - x);
-            }
+            boolean branch = !k.branch().isEmpty();
+            List<String> way = branch ? Hierarchy.split(k.title()) : List.of();
+            HeadPaint.table(g, t, new HeadPaint.Head(way.size() < 2 ? "" : String.join(Hierarchy.SEP, way.subList(0, way.size() - 1)) + Hierarchy.SEP,
+                    way.isEmpty() ? k.title() : way.get(way.size() - 1), k.rows().size() + " API", k.look() == 0 ? "" : k.look() + " cần xem", t.warning,
+                    branch ? of.tone(t, k) : null, branch ? of.icon(t, k, t.scaled(HeadPaint.ICON)) : null, false, of.closed(k)),
+                    table.getCellRect(row, column, true).x, table.getWidth(), w, h, gap, row == 0);
         }
 
         private void cell(Graphics2D g, Theme t, Row r, String col, int left) {
@@ -177,8 +153,7 @@ final class ListPaint {
             }
             switch (col) {
                 case Columns.STT -> words(g, r.sttTwice ? t.warning.text() : r.source.inList() ? t.fg : t.dup.text(), t.baseFont, r.stt, left + PAD, h, room - left);
-                case Columns.METHOD -> CompareTable.chip(g, r.method.contains(",") || r.method.isEmpty() ? t.neutral : t.method(r.method), t.smallBoldFont,
-                        r.method.isEmpty() ? "mọi" : r.method, 4, h, w - 4);
+                case Columns.METHOD -> CellPaint.method(g, CellPaint.methodInk(t, r.method), t, r.method.isEmpty() ? "mọi" : r.method, PAD, h, room);
                 case Columns.PATH -> path(g, t, r.path, r.hosts.size() > 1 || !of.oneHost() ? r.host : "");
                 case Columns.QA -> asked(g, t, ListCells.asked(r), room);
                 case Columns.BUGS -> {

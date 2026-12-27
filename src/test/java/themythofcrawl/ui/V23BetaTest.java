@@ -171,7 +171,7 @@ final class V23BetaTest {
             try {
                 ui.tick(true);
                 JTable tbl = ui.roles.roleTable();
-                assertEquals(Theme.current().scaled(30), tbl.getRowHeight());
+                assertEquals(RowSize.row(), tbl.getRowHeight());
                 assertEquals("Bật", tbl.getValueAt(1, 1));
                 assertEquals("Tắt", tbl.getValueAt(2, 1));
 

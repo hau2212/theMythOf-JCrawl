@@ -24,6 +24,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
@@ -81,8 +82,8 @@ abstract class CallPane<R> extends JPanel {
         Ui.style(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
-        table.rowHeight(Theme.current().scaled(30));
-        table.setExtensionHeaderRenderer(new ApiCells.Top());
+        RowSize.follow(table);
+        table.setExtensionHeaderRenderer(new ApiCells.Top(c -> columns[table.convertColumnIndexToModel(c)].name().equals("Độ dài")));
         Cell cell = new Cell();
         for (int i = 0; i < columns.length; i++) {
             TableColumn c = table.getColumnModel().getColumn(i);
@@ -342,10 +343,13 @@ abstract class CallPane<R> extends JPanel {
                 out = line;
             } else {
                 text.setText(s);
-                text.setFont(c == columns.length - 1 && row != null && notable(row) ? th.smallBoldFont : th.baseFont);
+                boolean note = c == columns.length - 1 && row != null && notable(row), method = columns[c].name().equals("Method"),
+                        code = columns[c].name().equals("Mã") && v instanceof Integer, size = columns[c].name().equals("Độ dài");
+                text.setFont(note || method ? th.smallBoldFont : code ? th.boldFont : th.baseFont);
                 text.setBorder(pad);
-                text.setForeground(row != null && bad(row, c) ? th.danger.text()
-                        : c == columns.length - 1 && row != null && notable(row) ? th.warning.text() : th.fg);
+                text.setHorizontalAlignment(size ? SwingConstants.RIGHT : SwingConstants.LEADING);
+                text.setForeground(code ? th.statusColor((Integer) v) : row != null && bad(row, c) ? th.danger.text() : note ? th.warning.text()
+                        : method && !s.isEmpty() ? CellPaint.methodInk(th, s) : size ? th.muted : th.fg);
             }
             String tip = row == null ? null : tip(row, c);
             out.setToolTipText(tip != null ? tip : s.isEmpty() ? null : s);

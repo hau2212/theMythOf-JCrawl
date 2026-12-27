@@ -57,7 +57,9 @@ class V1621SettingsPageTest {
 
     /** Not on the page, and where they are instead. */
     private static final Map<String, String> ELSEWHERE = Map.of("capture_enabled", "thanh trên: Bắt", "auto_send", "thanh trên: Gửi vai trò",
-            "hold_action_at_proxy", "Cài đặt > Chặn > Luật riêng", "copy_stt_chosen", "không phải tùy chọn");
+            "hold_action_at_proxy", "Cài đặt > Chặn > Luật riêng", "copy_stt_chosen", "không phải tùy chọn",
+            "tree_row", "nút Hiển thị", "tree_indent", "nút Hiển thị", "tree_gap", "nút Hiển thị",
+            "tree_api_row", "V_16.23: API không còn nằm trong danh sách nhánh");
     private static final Set<String> PACE = Set.of("send_delay_ms", "send_jitter_pct", "host_concurrency");
 
     @AfterEach
@@ -798,7 +800,7 @@ class V1621SettingsPageTest {
             w.act(() -> {
                 w.p.keep(w.p.setting("tree_spacing"), "WIDE");
                 ActivityLog.Event last = ActivityLog.recent(20).stream().filter(e -> e.kind() == ActivityLog.Kind.CONFIG).reduce((a, b) -> b).orElseThrow();
-                assertEquals("Đổi cài đặt: Khoảng cách dòng của cây: Vừa thành Thoáng", last.text());
+                assertEquals("Đổi cài đặt: Khoảng cách dòng: Vừa thành Thoáng", last.text());
                 w.p.keep(w.p.setting("look:buttons"), UiDisplayMode.ICON_ONLY.id);
                 last = ActivityLog.recent(20).stream().filter(e -> e.kind() == ActivityLog.Kind.CONFIG).reduce((a, b) -> b).orElseThrow();
                 assertEquals("Đổi cài đặt: Nút hiện thế nào thành Chỉ icon", last.text());

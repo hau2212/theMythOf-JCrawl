@@ -134,7 +134,7 @@ class V1621TimeLogTest {
 
     @Test
     void whatTheRolesSaidInWords() {
-        assertEquals("Lúc crawl gọi được", ApiLook.words(with()));
+        assertEquals("Chưa gửi", ApiLook.words(with()));
         assertEquals("Chưa gửi", ApiLook.words(with(role("a", null, ResultState.NOT_SENT), role("b", null, ResultState.NOT_SENT))));
         assertEquals("Đang gửi", ApiLook.words(with(role("a", null, ResultState.QUEUED))));
         assertEquals("1 gọi được", ApiLook.words(with(done("a", 200))));

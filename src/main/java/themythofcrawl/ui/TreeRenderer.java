@@ -26,6 +26,7 @@ import themythofcrawl.core.AuditLevel;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.ProxyInterceptQueue.PendingRequest;
 import themythofcrawl.core.Text;
+import themythofcrawl.core.TreeSpacing;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.ApiTagCatalog;
 import themythofcrawl.model.GroupCluster;
@@ -97,6 +98,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         private boolean dim;
         private boolean columns;
         private TreeColumns.Fit fit;
+        private themythofcrawl.core.IconStyle icons;
+        private TreeSpacing.Size size;
+        private boolean acting;
         private int at;
         private int room;
 
@@ -204,7 +208,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             said = value == null ? "" : String.valueOf(value);
             return this;
         }
-        active = rowOf(tree, n);
+        active = rowOf(tree, n, showsActions);
         part = selected && n.chain().size() > 1 && !n.branch().equals(n.payload) ? n.chain().indexOf(n.branch()) : -1;
         // V_12.8: the full path on hover (long names are shortened on the row); V_16.21: also what found no room on an API row
         setToolTipText(n.kind == Node.Kind.FOLDER && n.payload instanceof String p ? p : active.more);
@@ -276,7 +280,13 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
     }
 
     // =================================================================== laying out
+    /** As the row under the mouse is laid out: that is the one that is asked what is where. */
     private Row rowOf(JTree tree, Node n) {
+        return rowOf(tree, n, true);
+    }
+
+    /** {@code acting}: the row shows what can be done with it at its right end, so there is less room for the rest. */
+    private Row rowOf(JTree tree, Node n, boolean acting) {
         Theme th = themeOf(tree);
         int gen = Theme.generation();
         BranchColorPainter p = BranchColorPainter.of(tree);
@@ -284,7 +294,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         TreeColumns.Fit fit = TreeColumns.fit(tree, th);
         int at = TreeColumns.nodeX(tree, n.getLevel()), room = tree instanceof ThemedTree t && t.fits() && tree.getWidth() > 0 ? tree.getWidth() : 0;
         State s = state(n);
-        if (n.renderCache instanceof Row r && r.theme == th && r.gen == gen && r.dim == dim && r.columns == columns && r.at == at
+        if (n.renderCache instanceof Row r && r.theme == th && r.gen == gen && r.dim == dim && r.columns == columns && r.icons == Icons.style() && (r.acting == acting || r.api == null) && size(p).equals(r.size) && r.at == at
                 && r.room == room && (!columns || r.fit == fit) && Objects.equals(r.state, s)) {
             return r;
         }
@@ -295,6 +305,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         r.state = s;
         r.dim = dim;
         r.columns = columns;
+        r.icons = Icons.style();
+        r.acting = acting;
+        r.size = size(p);
         r.fit = fit;
         r.at = at;
         r.room = room;
@@ -427,6 +440,10 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         return look != null ? look.size().gap() / 2 + 1 : engine != null ? engine.config().treeSize().gap() / 2 + 1 : 5;
     }
 
+    private static TreeSpacing.Size size(BranchColorPainter p) {
+        return p == null ? TreeSpacing.NORMAL.size : p.size();
+    }
+
     static String shortName(String name) {
         return shortName(name, MAX_NAME_CHARS);
     }
@@ -451,13 +468,14 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
     }
 
     private static Icon bundleIcon(Node n, Theme th) {
-        return n.kind == Node.Kind.STATICS ? Icons.document(th.muted, th.scaled(14)) : Icons.cluster(bundleInk(n, th).text(), th.scaled(14));
+        return n.kind == Node.Kind.STATICS ? Icons.vectorIcon("file", th.muted, th.scaled(16)) : Icons.cluster(bundleInk(n, th).text(), th.scaled(16));
     }
 
     /** V_15.12: short words of a verdict; the colour says how bad it is. */
     static String compactVerdict(String raw) {
         String s = Icons.stripLeadingSymbol(raw == null ? "" : raw).trim();
-        return s.startsWith("Chưa gửi") ? "Chưa gửi" : s.replace("Tài khoản crawl · ", "");
+        // V_16.23: "2 cần xem", as on the other pages; how many APIs there are stands beside it
+        return s.startsWith("Chưa gửi") ? "Chưa gửi" : s.replace("Tài khoản crawl · ", "").replaceFirst("^(\\d+)/\\d+ (?=cần xem)", "$1 ");
     }
 
     static String compactPending(ApiGroup g) {
@@ -597,21 +615,34 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         r.zones.add(new Zone(r.squaresX, r.squaresX + r.squaresRoom, BranchTree.Chip.ROLES));
 
         int last = r.fit.width(TreeColumns.Col.VERDICT), one = th.scaled(24);
-        r.actions = last >= th.scaled(230) ? ACTIONS : last >= th.scaled(150) ? FEW : new BranchTree.Chip[0];
+        r.actions = !r.acting ? new BranchTree.Chip[0] : last >= th.scaled(230) ? ACTIONS : last >= th.scaled(150) ? FEW : new BranchTree.Chip[0];
         r.actionsX = r.fit.end(TreeColumns.Col.VERDICT) - r.at - th.scaled(4) - one * r.actions.length;
         for (int i = 0; i < r.actions.length; i++) {
             r.zones.add(new Zone(r.actionsX + i * one + 2, r.actionsX + (i + 1) * one - 3, r.actions[i]));
         }
         List<Chip> chips = new ArrayList<>();
         notes(th, g, chips);
-        chips(th, r, chips, col(th, r, TreeColumns.Col.VERDICT), r.actionsX - th.scaled(4));
+        int x = col(th, r, TreeColumns.Col.VERDICT), limit = r.actionsX - th.scaled(4);
+        if (!Audit.level(g).flagged()) {                 // nothing to look at: plain words, not a chip
+            FontMetrics fm = getFontMetrics(th.baseFont);
+            String said = ApiLook.words(g);
+            int wide = fm.stringWidth(said) + th.scaled(10);
+            int next = chips.isEmpty() ? 0 : chipWidth(th, chips.get(0)) + (chips.size() == 1 ? 0 : th.scaled(5) + plus(th, getFontMetrics(th.smallBoldFont), chips.size() - 1));
+            if (r.room == 0 || chips.isEmpty() || x + wide + next <= limit) {
+                r.words.add(new Word(r.room == 0 ? said : BarButton.clip(said, fm, limit - x), th.baseFont, ApiCells.ink(th, g).text(), x));
+                x += wide;
+            } else {
+                r.also(said);                            // what was said about it matters more than that all is well
+            }
+        }
+        chips(th, r, chips, x, limit);
     }
 
     /** Everything about an API that asks for something, or that was said about it; what matters most first. */
     private void notes(Theme th, ApiGroup g, List<Chip> to) {
         AuditLevel l = Audit.level(g);
         if (l.flagged()) {
-            to.add(new Chip(compactVerdict(Audit.summary(g)), th.audit(l), null, BranchTree.Chip.VERDICT));
+            to.add(new Chip(ApiLook.words(g), th.audit(l), null, BranchTree.Chip.VERDICT));
         }
         if (g.pending()) {
             to.add(new Chip(compactPending(g), th.warning, null, null));
@@ -820,7 +851,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
                         : new PathPaint.Ink(readable(th, th.fg, ground), soft, readable(th, th.warning.text(), ground)));
             }
             if (r.squares != null) {
-                RoleStrip.paint(g, th, r.squares, r.squaresX, r.squaresRoom, h, r.dim, ApiLook.words(r.squares), soft);
+                RoleStrip.paint(g, th, r.squares, r.squaresX, r.squaresRoom, h, r.dim);
             }
             for (Chip c : r.chips) {
                 CompareTable.chip(g, r.dim ? th.neutral : c.look, th.smallBoldFont, c.text, c.x, h, c.w + 2);

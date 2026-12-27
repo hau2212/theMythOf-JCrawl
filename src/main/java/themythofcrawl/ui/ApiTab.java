@@ -169,14 +169,14 @@ final class ApiTab {
     // =================================================================== the table
     private ColumnMemory columns() {
         Ui.style(table);
-        table.rowHeight(Theme.current().scaled(30));
+        RowSize.follow(table);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         table.setFillsViewportHeight(true);
         table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
         table.setAutoCreateRowSorter(true);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         table.getAccessibleContext().setAccessibleName("Các API");
-        ((ThemedTable) table).setExtensionHeaderRenderer(new ApiCells.Top());
+        ((ThemedTable) table).setExtensionHeaderRenderer(new ApiCells.Top(c -> ApiCells.NUMBERS.contains(table.convertColumnIndexToModel(c))));
         TableRowSorter<?> sorter = (TableRowSorter<?>) table.getRowSorter();
         sorter.setComparator(GroupTableModel.EXCEL_COL, ApiNumbers.ORDER);
         Theme t = Theme.current();

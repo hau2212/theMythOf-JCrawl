@@ -662,9 +662,9 @@ final class ComposerForm {
             Sent x = list.get(i);
             boolean kept = x.by().equals("Đang lưu");
             l.add(new Line(id(i), "", List.of(Cell.of(x.at() <= 0 ? "" : Clock.hms(x.at())).by(x.at()), Cell.of(x.by()),
-                    x.status() == null ? Cell.in("Lỗi", t -> t.danger) : Cell.in(String.valueOf(x.status()), of(x.status())).by(x.status()),
-                    Cell.of(x.response() == null ? "" : HistoryPane.number(x.length())).by(x.length()),
-                    Cell.of(kept ? "" : HistoryPane.number((int) Math.min(Integer.MAX_VALUE, x.ms())) + " ms").by(x.ms()), Cell.of(x.status() == null ? x.error() : x.note())), null));
+                    x.status() == null ? Cell.in("Lỗi", t -> t.danger) : Cell.status(x.status()),
+                    Cell.number(x.response() == null ? "" : HistoryPane.number(x.length()), x.length()),
+                    Cell.number(kept ? "" : HistoryPane.number((int) Math.min(Integer.MAX_VALUE, x.ms())) + " ms", x.ms()), Cell.of(x.status() == null ? x.error() : x.note())), null));
         }
         sends.show(l);
         if (sends.current() == null && !list.isEmpty()) {
@@ -674,10 +674,6 @@ final class ComposerForm {
         if (list.isEmpty()) {
             picked();
         }
-    }
-
-    private static Function<Theme, Theme.Token> of(int status) {
-        return status < 300 ? t -> t.success : status < 400 ? t -> t.info : status < 500 ? t -> t.warning : t -> t.danger;
     }
 
     /** By a role, whose name is written as it is. */
@@ -704,7 +700,7 @@ final class ComposerForm {
         boolean sent = part.selectedIndex() == 1;
         JPanel ends = (JPanel) resp.component().getParent();
         ((java.awt.CardLayout) ends.getLayout()).show(ends, sent ? "1" : "0");
-        got.setForeground(x == null ? t.muted : x.status() == null ? t.danger.text() : of(x.status()).apply(t).text());
+        got.setForeground(x == null ? t.muted : x.status() == null ? t.danger.text() : t.statusColor(x.status()));
         got.setText(x == null ? "Chưa có response. Bấm Gửi hoặc Ctrl+Enter" : x.status() == null ? "Lỗi: " + x.error()
                 : x.status() + ", " + HistoryPane.number(x.length()) + " byte" + ", " + (named(x) ? x.by() : x.by().substring(0, 1).toLowerCase(Locale.ROOT) + x.by().substring(1)));
         got.setToolTipText(got.getText());

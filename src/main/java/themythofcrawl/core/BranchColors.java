@@ -25,8 +25,8 @@ public final class BranchColors {
     /** How much colour the tree shows. */
     public enum Style {
         OFF("Không màu"),
-        RAIL("Chỉ vạch dọc"),
-        RAIL_TINT("Vạch dọc và tô ngang dòng nhánh");
+        RAIL("Icon và vạch"),
+        RAIL_TINT("Icon, vạch và nền dòng nhánh");
 
         public final String label;
 

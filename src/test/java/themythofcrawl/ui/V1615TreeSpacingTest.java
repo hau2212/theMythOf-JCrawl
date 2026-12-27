@@ -63,7 +63,7 @@ class V1615TreeSpacingTest {
             boolean head = s.bt.look().heading(n);
             int gap = head && r > 0 ? th.scaled(size.gap()) : 0;
             assertEquals(gap, s.bt.look().gap(th, n), at + " " + n.label);
-            assertEquals(gap + th.scaled(size.row() + (head ? BranchColorPainter.HEAD_MORE : 0)), b.height, at + " " + n.label);
+            assertEquals(gap + th.scaled(size.row() + (head ? HeadPaint.MORE : 0)), b.height, at + " " + n.label);
             assertEquals(y, b.y, "no holes, no overlap");
             y += b.height;
             assertEquals(TreeColumns.nodeX(s.tree, n.getLevel()), b.x, "content starts at the indentation of its level");
@@ -93,7 +93,7 @@ class V1615TreeSpacingTest {
             s.set(c -> {
                 c.treeSpacing = "WIDE";
                 c.treeClusterLevel = 3;
-                c.treeWorkMode = "HIDE";
+                c.treeWorkMode = "NONE";
                 c.treeChains = false;
                 c.treeApiRow = true;
                 c.treeRow = 41;
@@ -105,7 +105,9 @@ class V1615TreeSpacingTest {
             themythofcrawl.core.Config back = themythofcrawl.core.Config.fromMap(s.e.config().toMap());
             assertEquals("WIDE", back.treeSpacing);
             assertEquals(3, back.treeClusterLevel);
-            assertEquals("HIDE", back.treeWorkMode);
+            assertEquals("NONE", back.treeWorkMode);
+            back.treeWorkMode = "HIDE";          // of an older version
+            assertEquals("DIM", themythofcrawl.core.Config.fromMap(back.toMap()).treeWorkMode);
             assertEquals(false, back.treeChains);
             assertEquals(true, back.treeApiRow);
             assertEquals(List.of(41, 13, 19), List.of(back.treeRow, back.treeIndent, back.treeGap));

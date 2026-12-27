@@ -32,7 +32,7 @@ final class RestoreOkForm {
         go = Ui.solidPrimary("Lấy lại", null, this::take);
         List<TickTable.Row<Integer>> l = new ArrayList<>();
         for (ApiGroup g : all) {
-            l.add(new TickTable.Row<>(g.gid(), true, List.of(Cell.of(String.valueOf(g.gid())), Cell.chip(g.method(), t -> t.method(g.method())), Cell.mono(g.shownPath()),
+            l.add(new TickTable.Row<>(g.gid(), true, List.of(Cell.api(g.gid()), Cell.method(g.method()), Cell.mono(g.shownPath()),
                     Cell.chip(g.origStatus() == null ? "Lỗi kết nối" : String.valueOf(g.origStatus()), t -> t.danger), Cell.chip(String.valueOf(g.firstOkStatus()), t -> t.success))));
         }
         table.show(l);

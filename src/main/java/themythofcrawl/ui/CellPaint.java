@@ -22,8 +22,8 @@ final class CellPaint {
     static Font font(GroupTable.Cell c, Theme t) {
         return switch (c.look()) {
             case MONO, PATH -> t.monoFont;
-            case CHIP -> t.smallBoldFont;
-            case BOLD -> t.boldFont;
+            case CHIP, METHOD -> t.smallBoldFont;
+            case BOLD, STATUS -> t.boldFont;
             default -> t.baseFont;
         };
     }
@@ -67,6 +67,9 @@ final class CellPaint {
                     text(g, t.muted, f, x.more(), end + 8, h, w - end - 12);
                 }
             }
+            case METHOD -> method(g, faint ? t.muted : ink, t, x.text(), 7, h, w - 14);
+            case NUMBER -> right(g, k == null ? t.muted : ink, f, x.text(), 7, w - 7, h);
+            case STATUS -> text(g, faint ? t.muted : k != null ? ink : t.statusColor(code(x.text())), f, x.text(), 7, h, w - 14);
             case GRIP -> {
                 g.setColor(t.muted);
                 int d = t.scaled(2), step = t.scaled(5), x0 = (w - d - step) / 2, y0 = (h - d - 2 * step) / 2;
@@ -87,6 +90,29 @@ final class CellPaint {
             }
         }
         rim(g, t, w, h, on, column == 0 && lane == null);
+    }
+
+    /** V_16.23 a method, wherever there is one: coloured words. */
+    static void method(Graphics2D g, Color ink, Theme t, String m, int x, int h, int room) {
+        text(g, ink, t.smallBoldFont, m, x, h, room);
+    }
+
+    /** Several methods at once, or none, have no colour of their own. */
+    static Color methodInk(Theme t, String m) {
+        return m.isEmpty() || m.indexOf(',') >= 0 || m.indexOf(' ') >= 0 ? t.muted : t.method(m).text();
+    }
+
+    /** A number, ending at {@code end}. */
+    static void right(Graphics2D g, Color ink, Font f, String s, int from, int end, int h) {
+        text(g, ink, f, s, Math.max(from, end - g.getFontMetrics(f).stringWidth(s)), h, end - from + 1);
+    }
+
+    private static int code(String s) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     /** The lines around a picked row; the one between two rows is drawn by the table itself. */
@@ -142,12 +168,12 @@ final class CellPaint {
     }
 
     /** The name of a column; {@code arrow} 0 = the table is not sorted by it, 1 = small ones first, -1 = big ones first. */
-    static void head(Graphics2D g, java.awt.Component on, Theme t, int w, int h, String name, int column, int arrow) {
-        head(g, on, t, w, h, name, null, column, arrow);
+    static void head(Graphics2D g, java.awt.Component on, Theme t, int w, int h, String name, int column, int arrow, boolean right) {
+        head(g, on, t, w, h, name, null, column, arrow, right);
     }
 
-    /** {@code under}: a grey line below the name. A name that is too long takes that line too. */
-    static void head(Graphics2D g, java.awt.Component on, Theme t, int w, int h, String name, String under, int column, int arrow) {
+    /** {@code under}: a grey line below the name. A name that is too long takes that line too. {@code right}: over numbers. */
+    static void head(Graphics2D g, java.awt.Component on, Theme t, int w, int h, String name, String under, int column, int arrow, boolean right) {
         g.setColor(t.surfaceAlt);
         g.fillRect(0, 0, w, h);
         FontMetrics fm = g.getFontMetrics(t.boldFont);
@@ -159,21 +185,22 @@ final class CellPaint {
             second = name.substring(cut).stripLeading();
         }
         g.setFont(t.boldFont);
-        g.setColor(t.fg);
+        g.setColor(t.muted);
         String s = BarButton.clip(first, fm, room);
         if (second != null) {
             FontMetrics low = g.getFontMetrics(cut > 0 ? t.boldFont : t.smallFont);
             y = (h - fm.getHeight() - low.getHeight()) / 2;
             g.setFont(low.getFont());
-            g.setColor(cut > 0 ? t.fg : t.muted);
+            g.setColor(t.muted);
             g.drawString(BarButton.clip(second, low, w - 12), 7, y + fm.getHeight() + low.getAscent());
             g.setFont(t.boldFont);
-            g.setColor(t.fg);
+            g.setColor(t.muted);
         }
-        g.drawString(s, 7, y + fm.getAscent());
+        int x = right && second == null ? Math.max(7, w - 7 - fm.stringWidth(s) - (arrow != 0 ? t.scaled(11) + 4 : 0)) : 7;
+        g.drawString(s, x, y + fm.getAscent());
         if (arrow != 0) {
             var i = arrow < 0 ? Icons.chevronDown(t.accent.text(), t.scaled(11)) : Icons.chevronUp(t.accent.text(), t.scaled(11));
-            i.paintIcon(on, g, 7 + fm.stringWidth(s) + 4, y + (fm.getHeight() - i.getIconHeight()) / 2);
+            i.paintIcon(on, g, x + fm.stringWidth(s) + 4, y + (fm.getHeight() - i.getIconHeight()) / 2);
         }
         g.setColor(t.border);
         g.drawLine(0, h - 1, w, h - 1);

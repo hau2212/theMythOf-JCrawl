@@ -143,7 +143,7 @@ final class CopiesForm {
             ApiGroup g = l.get(i);
             PlacesPage.Seen s = PlacesPage.seen(g);
             String stt = engine.numbers().of(g);
-            out.add(new Line(id(g), "", List.of((engine.isOrigin(g) ? Cell.in("Bản gốc", t -> t.accent) : Cell.of(PlacesPage.which(engine, g))).by(i), Cell.of(String.valueOf(g.gid())).by(g.gid()),
+            out.add(new Line(id(g), "", List.of((engine.isOrigin(g) ? Cell.in("Bản gốc", t -> t.accent) : Cell.of(PlacesPage.which(engine, g))).by(i), Cell.api(g.gid()),
                     Cell.of(Hierarchy.normalize(g.branch())), Cell.chip(s.label, s.tone, null), Cell.of(stt), Cell.of(tags(g)), Cell.of(CarryDialogs.when(g.createdMillis())).by(g.createdMillis())), null));
         }
         table.show(out);

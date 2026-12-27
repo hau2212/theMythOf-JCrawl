@@ -171,7 +171,10 @@ class V1621TreeFitTest {
                     Rectangle b = s.tree.getRowBounds(row(s, g));
                     TreeColumns.Fit f = TreeColumns.fit(s.tree, s.th());
                     int y = b.y + b.height / 2;
-                    Object[] first = s.bt.chipAt(f.start(Col.VERDICT) + 8, y);
+                    Object[] first = null;                 // V_16.23: behind the words, which are not a chip while all is well
+                    for (int x = f.start(Col.VERDICT); first == null && x < wide; x++) {
+                        first = s.bt.chipAt(x, y);
+                    }
                     assertNotNull(first, "the first chip of the last column at " + wide);
                     assertEquals(BranchTree.Chip.DUP, first[0], "all is well with it, so what is known about it stands first, at " + wide);
                     boolean origin = false;
@@ -299,6 +302,7 @@ class V1621TreeFitTest {
                     s.tree.setSize(w, s.tree.getHeight());
                     s.tree.doLayout();
                     Rectangle b = s.tree.getRowBounds(row(s, g));
+                    s.bt.look().hover(row(s, g));             // the row under the mouse is the one that is asked
                     java.util.Set<BranchTree.Chip> can = new java.util.LinkedHashSet<>();
                     for (int x = 0; x < w; x += 2) {
                         Object[] hit = s.bt.chipAt(x, b.y + b.height / 2);

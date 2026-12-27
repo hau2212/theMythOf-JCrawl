@@ -235,7 +235,7 @@ final class ScopeForm {
                 if (onlyPicked && !on.contains(g.gid()) || onlyOwn && g.roleOverrides().isEmpty() || !fits(q, Text.apiLabel(g.gid()) + " " + g.method() + " " + path + " " + g.branch())) {
                     continue;
                 }
-                l.add(new TickTable.Row<>(g.gid(), true, List.of(Cell.of(String.valueOf(g.gid())), Cell.chip(g.method(), t -> t.method(g.method())), Cell.mono(path), Cell.of(g.branch()), own(g.roleOverrides()))));
+                l.add(new TickTable.Row<>(g.gid(), true, List.of(Cell.api(g.gid()), Cell.method(g.method()), Cell.mono(path), Cell.of(g.branch()), own(g.roleOverrides()))));
             }
             apis.show(l);
         } else {
@@ -265,7 +265,7 @@ final class ScopeForm {
                 if (onlyPicked && !on.contains(p) || onlyOwn && its == null || !fits(q, p)) {
                     continue;
                 }
-                l.add(new TickTable.Row<>(p, true, List.of(Cell.of(p), Cell.of(String.valueOf(all.get(p))), own(its))));
+                l.add(new TickTable.Row<>(p, true, List.of(Cell.of(p), Cell.number(String.valueOf(all.get(p))), own(its))));
             }
             branches.show(l);
         }

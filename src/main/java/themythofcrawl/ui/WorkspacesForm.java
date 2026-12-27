@@ -160,7 +160,7 @@ final class WorkspacesForm {
 
     private Line line(Row r) {
         String more = r.dir().equals(open) ? r.what().isEmpty() ? "đang mở" : r.what() + ", đang mở" : r.what();
-        return new Line(r.id(), r.project().toString(), List.of(Cell.bold(r.name(), more).by(Text.fold(r.name())), Cell.of(HistoryPane.number(r.apis())).by(r.apis()),
+        return new Line(r.id(), r.project().toString(), List.of(Cell.bold(r.name(), more).by(Text.fold(r.name())), Cell.number(HistoryPane.number(r.apis()), r.apis()),
                 Cell.of(r.saved() == 0 ? "Chưa lưu" : OverviewPage.when(r.saved())).by(-r.saved()), Cell.of(r.dir().getFileName().toString().equals(Workspaces.safe(r.name())) ? "" : r.dir().getFileName().toString())), r.dir().toString());
     }
 

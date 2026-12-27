@@ -291,7 +291,7 @@ final class V22BetaTest {
             try {
                 ui.tick(true);
                 JTable roleTable = ui.roles.roleTable();
-                assertEquals(Theme.current().scaled(30), roleTable.getRowHeight());
+                assertEquals(RowSize.row(), roleTable.getRowHeight());
                 assertEquals("Token", roleTable.getValueAt(1, 3));
                 assertEquals("Cookie SESSION", roleTable.getValueAt(2, 3));
             } finally {

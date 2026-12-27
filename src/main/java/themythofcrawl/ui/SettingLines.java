@@ -325,12 +325,13 @@ final class SettingLines {
     private void look() {
         Part p = Part.LOOK;
         of(p, "tree_spacing");
+        of(p, "tree_icons");
         of(p, "tree_color_style");
         of(p, "tree_branch_color").seldom();
         of(p, "tree_cluster_level").seldom();
         of(p, "tree_work_mode");
-        of(p, "tree_chains");
-        of(p, "tree_api_row").seldom();
+        of(p, "tree_statics");
+        of(p, "tree_chains").seldom();
         of(p, "tree_accordion").seldom();
         mine(Setting.flip(p, "look:start_closed", "Mở JCrawl thì thu hết cây", "Tắt thì cây mở như lần trước", "cây thu gọn đóng"),
                 () -> UiPrefs.treeStartCollapsed(ui.uiPrefs), v -> UiPrefs.setTreeStartCollapsed(ui.uiPrefs, v), false).seldom();

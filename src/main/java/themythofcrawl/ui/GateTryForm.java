@@ -87,7 +87,7 @@ final class GateTryForm extends GateBoard {
             String will = through ? "Đi thẳng" : e.label, resend = Resend.of(engine.effectiveActionMode(g)).label;
             out.add(new Row(Kind.of(e), ActionEngine.isDestructiveOrMutating(g.method(), g.path()),
                     Text.fold(Text.apiLabel(g.gid()) + " " + g.method() + " " + g.host() + g.path() + " " + g.branch() + " " + will + " " + by + " " + Text.nz(tip)).toLowerCase(Locale.ROOT),
-                    new Line(String.valueOf(g.gid()), "", List.of(Cell.of(String.valueOf(g.gid())).by((long) g.gid()), Cell.method(g.method()),
+                    new Line(String.valueOf(g.gid()), "", List.of(Cell.api(g.gid()), Cell.method(g.method()),
                             new Cell(g.path(), null, Look.PATH, "", null, g.host() + g.path()), Cell.of(g.branch()), new Cell(will, t -> GateWords.tone(t, e), Look.DOT, "", null, null),
                             new Cell(by, null, Look.PLAIN, "", null, tip), Cell.of(resend)), null)));
         }

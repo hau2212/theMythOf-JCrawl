@@ -1205,7 +1205,7 @@ final class CarryDialogs {
     }
 
     static void style(ThemedTable t, int... widths) {
-        t.rowHeight(Theme.current().scaled(26));
+        RowSize.follow(t);
         t.gridLines(true, false, null);
         t.getTableHeader().setReorderingAllowed(false);
         DefaultTableCellRenderer r = new DefaultTableCellRenderer() {

@@ -20,24 +20,6 @@ final class RoleStrip {
         return l == AuditLevel.NONE ? th.dotNone : th.audit(l).base();
     }
 
-    /** V_16.23: the squares, and behind them how many could call it, when there is room for the words. */
-    static void paint(Graphics2D g, Theme th, ApiGroup api, int x, int room, int h, boolean dim, String words, Color ink) {
-        g.setFont(th.baseFont);
-        java.awt.FontMetrics fm = g.getFontMetrics();
-        int sq = Math.max(8, th.scaled(10)), step = sq + Math.max(2, th.scaled(3)), all = api.results().size(), gap = all == 0 ? 0 : th.scaled(6), say = fm.stringWidth(words);
-        boolean both = !words.isEmpty() && all * step + gap + say <= room;
-        if (all == 0 || !both) {
-            if (all == 0) {
-                CellPaint.text(g, ink, th.baseFont, words, x, h, room);
-            } else {
-                paint(g, th, api, x, room, h, dim);
-            }
-            return;
-        }
-        paint(g, th, api, x, all * step, h, dim);
-        CellPaint.text(g, ink, th.baseFont, words, x + all * step + gap, h, say + 2);
-    }
-
     /** When there is no room for all of them, how many are missing is said behind the last one. */
     static void paint(Graphics2D g, Theme th, ApiGroup api, int x, int room, int h, boolean dim) {
         List<RoleResult> all = api.results();

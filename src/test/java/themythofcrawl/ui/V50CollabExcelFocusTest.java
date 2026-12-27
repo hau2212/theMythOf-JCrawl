@@ -101,7 +101,7 @@ class V50CollabExcelFocusTest {
                 // Focus Mode 2.0 on parent branch with recursive=true must show BOTH parent & child APIs, hiding unrelated Users branch
                 mp.treeTab.setFocusBranch("Toppage > Orders", true);
                 assertTrue(mp.treeTab.tree.focusRecursive(), "Focus Mode 2.0 must default to recursive=true");
-                mp.treeTab.tree.tree.setSelectionRow(0);
+                mp.treeTab.tree.tree.setSelectionInterval(0, mp.treeTab.tree.tree.getRowCount() - 1);
                 List<ApiGroup> visibleUnderFocus = mp.treeTab.tree.selectedGroups();
                 assertEquals(2, visibleUnderFocus.size(), "Parent + child branch APIs must both be visible under Focus Mode 2.0");
                 assertTrue(visibleUnderFocus.stream().anyMatch(g -> g.path().contains("/orders/101")),

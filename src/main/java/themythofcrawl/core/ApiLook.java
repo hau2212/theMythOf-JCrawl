@@ -140,8 +140,7 @@ public enum ApiLook {
     public static String words(ApiGroup g) {
         List<RoleResult> all = g.results();
         if (all.isEmpty()) {
-            Integer st = g.origStatus();
-            return st == null ? "Chưa có response" : st >= 200 && st < 300 ? "Lúc crawl gọi được" : "Lúc crawl trả " + st;
+            return g.origStatus() == null ? "Chưa có response" : "Chưa gửi";        // what the site said while crawling is the "Mã" beside it
         }
         int ok = 0, blocked = 0, bad = 0, moved = 0, other = 0, waits = 0;
         for (RoleResult r : all) {

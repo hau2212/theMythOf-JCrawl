@@ -6,8 +6,8 @@ Bản này nối tiếp V_16.22_beta.
 | Bước | Trạng thái |
 |---|---|
 | 1. Sửa gốc lỗi vẽ cây và bảng | Xong, có bộ thử `V1623ForeignThemeTest` |
-| 2. Kiểu C, icon Nét, bảng Hiển thị, gom file tĩnh | Đang làm |
-| 3. Thanh 1 và Gửi 1 | Chưa |
+| 2. Kiểu C, icon Nét, bảng Hiển thị, một cách vẽ cho mọi trang | Xong, có bộ thử `V1623OneLookTest` |
+| 3. Thanh 1 và Gửi 1 | Đang làm |
 | 4. So 1 và bỏ che | Chưa |
 | 5. Giấy tờ, ảnh, build đầy đủ | Chưa |
 

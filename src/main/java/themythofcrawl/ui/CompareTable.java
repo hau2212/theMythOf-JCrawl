@@ -88,7 +88,7 @@ final class CompareTable {
         this.changed = changed;
         this.picked = picked;
         Ui.style(table);
-        table.rowHeight(Theme.current().scaled(29));
+        RowSize.follow(table);
         table.setExtensionHeaderRenderer(new Head());
         table.getTableHeader().setReorderingAllowed(false);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
@@ -491,7 +491,7 @@ final class CompareTable {
                             box(g, t, (getWidth() - boxSize(t)) / 2, (getHeight() - boxSize(t)) / 2, boxSize(t), ticked.contains(l.api().key()) ? 1 : 0, locked);
                         }
                     }
-                    case METHOD -> chip(g, l.api().method().isEmpty() ? t.neutral : t.method(l.api().method()), t.smallBoldFont, l.method(), 4, getHeight(), getWidth() - 4);
+                    case METHOD -> CellPaint.method(g, CellPaint.methodInk(t, l.api().method()), t, l.method(), 7, getHeight(), getWidth() - 10);
                     case PATH -> path(g, t, l);
                     default -> {
                         var tone = l.tones().get(column - FIRST);

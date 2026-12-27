@@ -132,6 +132,7 @@ public final class BranchTree {
             tree.setShowsRootHandles(false);
             tree.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 8, 8, 0));
             look.install((ThemedTree) tree);
+            RowSize.follow(tree, ((ThemedTree) tree)::remeasure);
         }
         tree.addTreeSelectionListener(e -> {
             for (TreePath p : e.getPaths()) {

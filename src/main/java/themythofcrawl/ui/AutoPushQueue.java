@@ -119,8 +119,8 @@ final class AutoPushQueue {
         for (AutoPushService.Pending p : all) {
             now.add(p.id());
             l.add(new TickTable.Row<>(p.id(), true, List.of(Cell.of(HMS.format(Instant.ofEpochMilli(p.atMs()).atZone(ZoneId.systemDefault()))),
-                    Cell.chip(p.method(), t -> t.method(p.method())), Cell.mono((hosts ? p.service().hostLabel() : "") + p.path()),
-                    p.status() == 0 ? Cell.of("") : Cell.in(String.valueOf(p.status()), t -> p.status() < 400 ? t.success : t.danger), Cell.in(p.reason(), t -> t.warning)), t -> t.teal));
+                    Cell.method(p.method()), Cell.mono((hosts ? p.service().hostLabel() : "") + p.path()),
+                    Cell.status(p.status()), Cell.in(p.reason(), t -> t.warning)), t -> t.teal));
         }
         Set<Long> on = table.ticked();
         on.retainAll(now);

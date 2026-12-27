@@ -178,7 +178,7 @@ final class CompareDialogs {
                 if (shown && (q.isEmpty() || (p == null ? h.name().contains(q) : p.matcher(h.name()).matches()))) {
                     rows.add(new Row<>(h.name(), true, List.of(Cell.mono(h.name() + (fresh.contains(h.name()) ? " (mới)" : "")),
                             h.scope() ? Cell.chip("Trong scope", t -> t.success) : Cell.in("Ngoài scope", t -> t.neutral),
-                            Cell.of(f.format(h.requests())), Cell.of(f.format(h.apis())))));
+                            Cell.number(f.format(h.requests())), Cell.number(f.format(h.apis())))));
                 }
             }
             table.show(rows);
@@ -306,8 +306,8 @@ final class CompareDialogs {
                         : status >= 400 ? Cell.chip("Chỉ có bản bị từ chối", t -> t.warning)
                         : CompareLine.when(e.timeMs()).contains("/") ? Cell.in("Bản lưu " + CompareLine.when(e.timeMs()), t -> t.neutral) : Cell.of("");
                 boolean can = e != null && !waits;
-                rows.add(new Row<>(x.key(), can, List.of(Cell.chip(x.method(), t -> t.method(x.method())), Cell.mono(x.template()),
-                        status >= 400 ? Cell.in(String.valueOf(status), t -> t.danger) : Cell.of(status == 0 ? "" : String.valueOf(status)), note)));
+                rows.add(new Row<>(x.key(), can, List.of(Cell.method(x.method()), Cell.mono(x.template()),
+                        Cell.status(status), note)));
                 if (can && status < 400 && (x.sent() < 0 || all.size() == 1)) {
                     on.add(x.key());
                 }

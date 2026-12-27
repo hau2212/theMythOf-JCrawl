@@ -754,7 +754,13 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
         private Color cachedFg;
         private SortOrder sortOrder = SortOrder.UNSORTED;
         private Color bg;
-        private Color fg;
+        private boolean right;
+
+        /** V_16.23: the next name stands at the right edge, over numbers. */
+        HeaderRenderer right(boolean yes) {
+            right = yes;
+            return this;
+        }
 
         private Theme resolveHeaderTheme(Color b, Color f) {
             int gen = Theme.generation();
@@ -779,7 +785,6 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
                     hfg != null ? hfg : (table != null ? table.getForeground() : null));
             this.theme = th;
             this.bg = th.surfaceAlt;
-            this.fg = th.fg;
 
             String title = value == null ? "" : String.valueOf(value);
             if (title.length() > hBuf.length) {
@@ -878,9 +883,9 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
                     }
                 }
                 if (drawLen > 0) {
-                    g2.setColor(fg != null ? fg : th.fg);
+                    g2.setColor(th.muted);                    // V_16.23: the names of columns are grey on every page
                     int ty = (h - fm.getHeight()) / 2 + fm.getAscent();
-                    g2.drawChars(hBuf, 0, drawLen, padL, ty);
+                    g2.drawChars(hBuf, 0, drawLen, right ? Math.max(padL, w - padR - arrowW - arrowGap - fm.charsWidth(hBuf, 0, drawLen)) : padL, ty);
                 }
                 if (sortOrder != SortOrder.UNSORTED && w > padL + arrowW) {
                     int ax = w - padR - arrowW;

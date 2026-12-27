@@ -349,7 +349,7 @@ final class TagForm {
         for (TagDesk.Row r : in) {
             ApiGroup g = r.first();
             String more = after ? String.join(", ", r.after()) : r.tags().stream().map(this::name).collect(Collectors.joining(", "));
-            List<Cell> c = new ArrayList<>(List.of(g == null ? Cell.in("Đã xóa", t -> t.neutral).by(Integer.MAX_VALUE) : Cell.of(String.valueOf(g.gid())).by(g.gid()), Cell.method(r.method()),
+            List<Cell> c = new ArrayList<>(List.of(g == null ? Cell.in("Đã xóa", t -> t.neutral).by(Integer.MAX_VALUE) : Cell.api(g.gid()), Cell.method(r.method()),
                     Cell.path(r.path()), Cell.of(Hierarchy.normalize(r.branch())), Cell.of(more), Cell.of(String.valueOf(r.captures().size())).by(r.captures().size())));
             if (after) {
                 c.add(Cell.of(r.again() == 0 ? "" : r.again() + " lần").by(r.again()));

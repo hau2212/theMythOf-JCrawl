@@ -42,7 +42,8 @@ import themythofcrawl.ui.theme.Theme;
  * may come at any time: what is picked and what is seen stay where they are.
  */
 final class GroupTable {
-    enum Look { PLAIN, BOLD, MONO, PATH, CHIP, DOT, SWITCH, GRIP }
+    /** V_16.23: METHOD, NUMBER and STATUS look the same in the tree, in every table and in every dialog. */
+    enum Look { PLAIN, BOLD, MONO, PATH, CHIP, DOT, SWITCH, GRIP, METHOD, NUMBER, STATUS }
 
     /** {@code more}: grey words behind it; {@code key}: what it is sorted by; {@code tip} null = the words that are cut. */
     record Cell(String text, Function<Theme, Theme.Token> tone, Look look, String more, Comparable<?> key, String tip) {
@@ -86,8 +87,34 @@ final class GroupTable {
             return new Cell(s, tone, Look.CHIP, "", null, tip);
         }
 
+        /** Coloured words, no box: there is one on every row, and what is to be looked at is what stands in a box. */
         static Cell method(String m) {
-            return new Cell(m, t -> t.method(m), Look.CHIP, "", null);
+            return new Cell(m, t -> t.method(m), Look.METHOD, "", null);
+        }
+
+        /** At the right edge of its column, so that ones stand under ones. */
+        static Cell number(String s, Comparable<?> key) {
+            return new Cell(s, null, Look.NUMBER, "", key);
+        }
+
+        /** The number of an API. */
+        static Cell api(int gid) {
+            return number(String.valueOf(gid), gid);
+        }
+
+        /** How many bytes, "" = not known. */
+        static Cell length(Integer n) {
+            return n == null ? number("", null) : number(HistoryPane.number(n), n);
+        }
+
+        /** What the site answered with, "" = nothing. */
+        static Cell status(Integer code) {
+            return status(code, null);
+        }
+
+        /** {@code tone}: how it is judged says more than the code itself. */
+        static Cell status(Integer code, Function<Theme, Theme.Token> tone) {
+            return code == null || code <= 0 ? of("") : new Cell(String.valueOf(code), tone, Look.STATUS, "", code);
         }
 
         static Cell dot(String s, Function<Theme, Theme.Token> tone, String more) {
@@ -117,7 +144,6 @@ final class GroupTable {
     record Group(String before, String name, String more, String chip, Theme.Token tone, java.util.function.IntFunction<javax.swing.Icon> icon, boolean grey) {
     }
 
-    private static final int LANE = CellPaint.LANE;
 
     private static final class Head {
         final String name;
@@ -198,7 +224,7 @@ final class GroupTable {
     GroupTable(String name, Runnable picked) {
         this.picked = picked;
         Ui.style(table);
-        table.rowHeight(Theme.current().scaled(30));
+        RowSize.follow(table, this::heights);
         table.setExtensionHeaderRenderer(new Top());
         table.getTableHeader().setReorderingAllowed(false);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
@@ -340,7 +366,7 @@ final class GroupTable {
             }
         };
         Ui.style(still);
-        still.rowHeight(table.getRowHeight());
+        RowSize.follow(still, () -> still.rowHeight(RowSize.row()));
         still.setExtensionHeaderRenderer(new Top());
         still.getTableHeader().setReorderingAllowed(false);
         still.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
@@ -470,6 +496,26 @@ final class GroupTable {
     GroupTable heads(Function<String, Group> look) {
         heads = look;
         return this;
+    }
+
+    /** Numbers stand at the right edge, and so does the name of their column. */
+    private boolean numbers(int column) {
+        for (Object r : rows) {
+            if (r instanceof Line l && !l.cells.get(column).text.isEmpty()) {
+                return l.cells.get(column).look == Look.NUMBER;
+            }
+        }
+        return false;
+    }
+
+    /** A group row with a look of its own has some air above it. */
+    private void heights() {
+        table.rowHeight(RowSize.row());
+        for (int r = 0; heads != null && r < rows.size(); r++) {
+            if (rows.get(r) instanceof Head) {
+                table.rowHeight(r, RowSize.head() + (r == 0 ? 0 : RowSize.gapPx()));
+            }
+        }
     }
 
     /** V_16.21: these lines are drawn in grey; they work like the others. */
@@ -690,14 +736,7 @@ final class GroupTable {
                     lead = id.equals(was) || lead < 0 ? r : lead;
                 }
             }
-            if (heads != null) {
-                int high = Theme.current().scaled(36);
-                for (int r = 0; r < now.size(); r++) {
-                    if (now.get(r) instanceof Head) {
-                        table.rowHeight(r, high);
-                    }
-                }
-            }
+            heights();
             if (lead < 0 && !free && !now.isEmpty()) {            // the one that took its place
                 int r = Math.max(0, Math.min(at, now.size() - 1));
                 lead = now.get(r) instanceof Line ? r : next(r, 1);
@@ -929,52 +968,10 @@ final class GroupTable {
             }
         }
 
-        /** The branch, as its row in the tree looks: its colour as ground, a line above and an edge at the left. */
+        /** The branch, as its row on "Theo nhánh" looks. */
         private void band(Graphics2D g, Theme t, String name, Group k) {
-            Theme.Token tone = k.grey ? t.neutral : k.tone;
-            int gap = row == 0 ? 0 : t.scaled(6), w = getWidth(), h = getHeight(), high = h - gap;
-            g.setColor(t.surface);
-            g.fillRect(0, 0, w, gap);
-            g.setColor(k.grey ? t.surfaceAlt : AuditRenderer.isHovered(of, row) ? tone.fillStrong() : tone.fill());
-            g.fillRect(0, gap, w, high);
-            g.setColor(tone.base());
-            g.fillRect(0, gap, w, 2);
-            Rectangle me = of.getCellRect(row, column, true);
-            g.translate(-me.x, gap);
-            if (column == 0) {
-                g.fillRect(0, 0, LANE, high);
-            }
-            Color soft = Theme.ensureContrast(t.muted, k.grey ? t.surfaceAlt : tone.fill(), 4.5, !t.dark);
-            int x = LANE + 7;
-            var open = closed.contains(name) ? Icons.chevronRight(soft, t.scaled(12)) : Icons.chevronDown(soft, t.scaled(12));
-            open.paintIcon(this, g, x, (high - open.getIconHeight()) / 2 + 1);
-            x += t.scaled(20);
-            if (k.icon != null) {
-                var i = k.icon.apply(t.scaled(14));
-                i.paintIcon(this, g, x, (high - i.getIconHeight()) / 2 + 1);
-                x += t.scaled(20);
-            }
-            FontMetrics bold = g.getFontMetrics(t.boldFont), plain = g.getFontMetrics(t.baseFont);
-            int chip = k.chip.isEmpty() ? 0 : g.getFontMetrics(t.smallFont).stringWidth(k.chip) + 32;
-            int room = of.getWidth() - 10 - x - plain.stringWidth(k.more) - 10 - chip, own = bold.stringWidth(k.name);
-            if (!k.before.isEmpty() && room - own > 60) {                 // the branch itself is never cut before the ones above it
-                x = words(g, soft, t.baseFont, CompareTable.clipLeft(k.before, plain, room - own), x, high, room - own);
-                room = of.getWidth() - 10 - x - plain.stringWidth(k.more) - 10 - chip;
-            }
-            x = words(g, k.grey ? soft : t.fg, t.boldFont, k.name, x, high, Math.max(60, room)) + 10;
-            x = words(g, soft, t.baseFont, k.more, x, high, of.getWidth() - x) + 10;
-            if (chip > 0) {
-                CompareTable.chip(g, k.grey ? t.neutral : t.warning, t.smallFont, k.chip, x, high + 2, of.getWidth() - x);
-            }
-        }
-
-        private int words(Graphics2D g, Color c, Font f, String s, int x, int high, int room) {
-            FontMetrics fm = g.getFontMetrics(f);
-            String say = BarButton.clip(s, fm, Math.max(0, room));
-            g.setFont(f);
-            g.setColor(c);
-            g.drawString(say, x, (high + 2 - fm.getHeight()) / 2 + fm.getAscent());
-            return x + fm.stringWidth(say);
+            HeadPaint.table(g, t, new HeadPaint.Head(k.before, k.name, k.more, k.chip, t.warning, k.tone, k.icon == null ? null : k.icon.apply(t.scaled(HeadPaint.ICON)), k.grey,
+                    closed.contains(name)), of.getCellRect(row, column, true).x, of.getWidth(), getWidth(), getHeight(), row == 0 ? 0 : RowSize.gapPx(), row == 0);
         }
 
         /** Its name goes on over all columns. */
@@ -1018,7 +1015,7 @@ final class GroupTable {
             CompareTable.quality(g);
             Theme t = Theme.of(of.getBackground(), of.getForeground());
             CellPaint.head(g, this, t, getWidth(), getHeight(), columns.get(column).name, under == null ? null : under.apply(column), column,
-                    sorted != column ? 0 : down ? -1 : 1);
+                    sorted != column ? 0 : down ? -1 : 1, numbers(column));
             g.dispose();
         }
     }

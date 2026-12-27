@@ -727,10 +727,23 @@ public final class UiPreview {
                                 ui[0].api.select(g, null);
                             });
                         }
+                        if (System.getProperty("icons") != null || System.getProperty("spacing") != null) {   // V_16.23: -Dicons=TILE -Dspacing=WIDE
+                            ui[0].update(cfg -> {
+                                cfg.treeIcons = System.getProperty("icons", cfg.treeIcons);
+                                cfg.treeSpacing = System.getProperty("spacing", cfg.treeSpacing);
+                            });
+                        }
                     });
+                    if (Boolean.getBoolean("look")) {                 // V_16.23: with "Hiển thị" open
+                        SwingUtilities.invokeAndWait(() -> press(ui[0].root(), "Hiển thị"));
+                    }
                     Thread.sleep(900);
-                    shot(fr[0], out.resolve("only_" + only.replaceAll("[^\\p{L}0-9]+", "_")
-                            + System.getProperty("suffix", "") + ".png").toFile());
+                    java.io.File to = out.resolve("only_" + only.replaceAll("[^\\p{L}0-9]+", "_") + System.getProperty("suffix", "") + ".png").toFile();
+                    if (Boolean.getBoolean("look")) {                 // what stands over the window too
+                        ImageIO.write(new java.awt.Robot().createScreenCapture(fr[0].getBounds()), "png", to);
+                    } else {
+                        shot(fr[0], to);
+                    }
                 }
             }
             System.exit(0);
@@ -1093,5 +1106,21 @@ public final class UiPreview {
             img[0] = b;
         });
         ImageIO.write(img[0], "png", file);
+    }
+
+    /** Presses the button with these words that is on the screen. */
+    private static boolean press(java.awt.Component c, String words) {
+        if (c instanceof javax.swing.AbstractButton b && words.equals(b.getText()) && b.isShowing()) {
+            b.doClick();
+            return true;
+        }
+        if (c instanceof java.awt.Container k) {
+            for (java.awt.Component x : k.getComponents()) {
+                if (press(x, words)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }
