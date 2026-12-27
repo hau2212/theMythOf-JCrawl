@@ -59,11 +59,13 @@ def tabs(on="Khách hàng", tools=""):
 
 
 def mini(kind):
-    y, n, g, l = "background:#FFF6C2;outline:1px solid #B45309", "background:#1F3A5F", "background:#dfe5ec", "background:#c3ccd6"
+    y, n, g, l = "background:#FCD34D", "background:#1E293B", "background:#dfe5ec", "background:#c3ccd6"
+    top = f'<span style="display:flex;gap:3px;height:15px"><span style="flex:3;display:flex;flex-direction:column;gap:3px"><i style="height:4px;{n}"></i><i style="height:4px;width:75%;{l}"></i></span><i style="flex:2;{y}"></i></span>'
     if kind == 1:
-        return f'<span class="mini" style="flex-direction:row"><span style="flex:2;display:flex;flex-direction:column;gap:3px"><i style="height:8px;{n}"></i><i style="height:5px;width:80%;{l}"></i><i style="flex:1;{g}"></i></span><i style="flex:1;{y}"></i></span>'
+        tab = "".join(f'<i style="width:16px;height:7px;{n if k == 1 else l}"></i>' for k in range(4))
+        return f'<span class="mini">{top}<i style="flex:1;{g}"></i><span style="display:flex;gap:3px">{tab}</span></span>'
     if kind == 2:
-        return f'<span class="mini"><i style="height:7px;{n}"></i><i style="height:5px;width:70%;{l}"></i><i style="height:14px;{y}"></i><i style="flex:1;{g}"></i></span>'
+        return f'<span class="mini">{top}<i style="height:14px;{g}"></i>{top}<i style="flex:1;{g}"></i></span>'
     r = "".join(f'<span style="flex:1;display:flex;gap:3px"><i style="flex:1;{l}"></i><i style="flex:2;{l}"></i><i style="flex:2;{g}"></i><i style="flex:2;{y}"></i></span>' for _ in range(3))
     return f'<span class="mini"><i style="height:7px;{n}"></i>{r}</span>'
 
@@ -108,9 +110,9 @@ def khach_hang():
 <span class="n">2</span><span>Giữ câu 1, câu 2 đang hỏi, kể cả chữ khách đang ghi dở</span><span></span>
 <span class="n">2</span><span>Câu 3, câu 4 khách vừa trả lời: đọc về JCrawl trước, trong file vẫn còn</span><span></span>
 <span class="n">2</span><span>Câu 5, câu 6 đã xong: nằm ở sheet Đã xong</span><span></span></div>
-<div><h3 style="margin: 0 0 8px; font-size: 13px">Cách sắp xếp</h3><div class="lay"><button type="button" class="{{{{l1}}}}" onClick="{{{{s1}}}}">{mini(1)}<b class="b">Hai bên</b><span class="mut">Ảnh bên trái, ô vàng bên phải</span></button><button type="button" class="{{{{l2}}}}" onClick="{{{{s2}}}}">{mini(2)}<b class="b">Từng khối</b><span class="mut">Ô vàng ở trên, ảnh to nhất</span></button><button type="button" class="{{{{l3}}}}" onClick="{{{{s3}}}}">{mini(3)}<b class="b">Bảng ngang</b><span class="mut">Lọc, sắp xếp được, ảnh nhỏ hơn</span></button></div></div>
-<div style="display: flex; align-items: center; gap: 12px"><b class="b">Cỡ ảnh</b><span class="seg"><button type="button">Vừa</button><button type="button" class="on">Lớn</button><button type="button">Rất lớn</button></span><span class="mut">Vừa màn hình laptop, khách không phải kéo ngang</span></div>
-<div class="warnb"><span class="grow"><b class="b">Câu 7, ảnh 3: chữ sẽ nhỏ.</b> Ảnh rộng 1.920 điểm, vào file còn 45%.</span><button type="button" class="bt">{ui("crop")}Cắt lấy phần chính</button></div>
+<div><h3 style="margin: 0 0 8px; font-size: 13px">Cách sắp xếp</h3><div class="lay"><button type="button" class="{{{{l1}}}}" onClick="{{{{s1}}}}">{mini(1)}<b class="b">Mỗi câu một trang</b><span class="mut">Ô vàng đứng yên khi cuộn ảnh</span></button><button type="button" class="{{{{l2}}}}" onClick="{{{{s2}}}}">{mini(2)}<b class="b">Một trang</b><span class="mut">Mọi câu nối nhau, cuộn một mạch</span></button><button type="button" class="{{{{l3}}}}" onClick="{{{{s3}}}}">{mini(3)}<b class="b">Bảng</b><span class="mut">Lọc được, ảnh lớn ở sheet riêng</span></button></div></div>
+<span class="mut">Ảnh luôn rộng hết trang và giữ nguyên bản gốc, khách không phải kéo giãn hay kéo ngang.</span>
+<div class="warnb"><span class="grow"><b class="b">Câu 7, ảnh 3: chữ sẽ nhỏ.</b> Ảnh rộng 1.920 điểm, chữ vào file còn 61%.</span><button type="button" class="bt">{ui("crop")}Cắt lấy phần chính</button></div>
 </div>
 <footer><span class="mut">Bản trước được lưu lại, quay về được.</span><span class="sp"></span><button type="button" class="bt" onClick="{{{{shut}}}}">Hủy</button><button type="button" class="bt">Duyệt từng ô...</button><button type="button" class="bt pri" onClick="{{{{shut}}}}">{ui("sync")}Cập nhật file</button></footer></section></div></sc-if>"""
     bar = f"""<div class="bar"><button type="button" class="rec"><i></i>Đang bắt</button><button type="button" class="dest"><span>Toppage<span class="sep">/</span>Đơn hàng<span class="sep">/</span><b>Chi tiết</b></span>{ui("down", 14)}</button><span class="sp"></span><button type="button" class="bt">15 API</button>{ib("find", "Tìm API, nhánh, lệnh (Ctrl+K)")}</div>"""
@@ -150,17 +152,21 @@ def vong():
 
 def mau(n, title, say):
     body = f'<div style="background: #fff; color: #1c1f23; font: 15px/22px \'Be Vietnam Pro\', system-ui, sans-serif; min-height: 100vh"><p style="margin: 0; padding: 14px 18px"><b style="font-weight: 600">{title}.</b> {say}</p><img src="{b64(f"anh/mau{n}.png")}" alt="{title}" style="display: block; width: 1540px; border-top: 1px solid #cfd4da"></div>'
-    return page(title, body, "{}", "", 1540, 780)
+    return page(title, body, "{}", "", 1540, 928)
 
 
 FILES = {
     "GKVong.dc.html": (vong(), "Vòng là gì, và một file chung", 0, 0, 1120, 440, True),
     "GKLanDau.dc.html": (lan_dau(), "Lần đầu: online hay gửi file", 1200, 0, 1120, 430, True),
     "GKTrang.dc.html": (khach_hang(), "Trang Khách hàng mới", 0, 560, 1600, 820, True),
-    "GKMau1.dc.html": (mau(1, "Mẫu 1. Hai bên", "Ô vàng luôn đứng cạnh ảnh, câu có 8 ảnh vẫn thấy. Đề xuất dùng mẫu này."), "Mẫu file 1. Hai bên", 0, 1720, 1540, 780, False),
-    "GKMau1b.dc.html": (mau("1_8_anh", "Mẫu 1, câu có 8 ảnh", "Cuộn tới ảnh thứ 6, ô vàng của câu 7 vẫn đứng cạnh."), "Mẫu file 1, câu có 8 ảnh", 1620, 1720, 1540, 780, False),
-    "GKMau2.dc.html": (mau(2, "Mẫu 2. Từng khối", "Ô vàng ngay dưới câu hỏi, ảnh to nhất. Cuộn dài hơn."), "Mẫu file 2. Từng khối", 0, 2620, 1540, 780, False),
-    "GKMau3.dc.html": (mau(3, "Mẫu 3. Bảng ngang", "Lọc và sắp xếp được. Ảnh nhỏ hơn, chỉ ảnh đầu nằm trong dòng."), "Mẫu file 3. Bảng ngang", 1620, 2620, 1540, 780, False),
+    "GKMauB.dc.html": (mau("B", "Mẫu B. Mỗi câu một trang", "Mở file là thấy danh sách, bấm Mở câu để tới trang của câu đó. Đề xuất dùng mẫu này."), "Mẫu B. Mỗi câu một trang", 0, 1720, 1540, 928, False),
+    "GKMauBcuon.dc.html": (mau("B_cuon", "Mẫu B, câu có 8 ảnh", "Đang xem ảnh thứ 5, câu hỏi và ô vàng vẫn đứng yên ở trên."), "Mẫu B, câu có 8 ảnh", 1620, 1720, 1540, 928, False),
+    "GKMauBdienthoai.dc.html": (mau("B_dien_thoai", "Mẫu B, ảnh điện thoại", "Hai ảnh dọc đứng cạnh nhau, dễ so trước và sau."), "Mẫu B, ảnh điện thoại", 3240, 1720, 1540, 928, False),
+    "GKMauA.dc.html": (mau("A", "Mẫu A. Một trang", "Mọi câu nối nhau từ trên xuống, trên cùng có cách trả lời và một ví dụ."), "Mẫu A. Một trang", 0, 2740, 1540, 928, False),
+    "GKMauA8anh.dc.html": (mau("A_8_anh", "Mẫu A, câu có 8 ảnh", "Ô vàng nằm cạnh câu hỏi, ảnh rộng hết trang ở dưới. Ở mỗi ảnh có nút về lại ô vàng."), "Mẫu A, câu có 8 ảnh", 1620, 2740, 1540, 928, False),
+    "GKMauAdatraloi.dc.html": (mau("A_da_tra_loi", "Mẫu A, khách đã ghi", "Ghi xong thì ô vàng tự chuyển xanh, số câu ở trên tự tăng."), "Mẫu A, khách đã ghi", 3240, 2740, 1540, 928, False),
+    "GKMauC.dc.html": (mau("C", "Mẫu C. Bảng", "Mỗi câu một dòng, lọc được. Ảnh trong dòng chỉ để nhận ra câu."), "Mẫu C. Bảng", 0, 3760, 1540, 928, False),
+    "GKMauCanhlon.dc.html": (mau("C_anh_lon", "Mẫu C, sheet Ảnh", "Bấm Xem 8 ảnh cỡ lớn thì tới đây, có nút về lại ô vàng."), "Mẫu C, sheet Ảnh", 1620, 3760, 1540, 928, False),
 }
 if __name__ == "__main__":
     idx = {"boards": {}}

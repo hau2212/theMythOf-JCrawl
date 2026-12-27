@@ -1,10 +1,10 @@
 # V_16.25: gửi câu hỏi cho khách bằng một file dùng mãi, ảnh to nét, ô trả lời rõ ràng
 
-**Trạng thái: mới là kế hoạch, chưa viết dòng code nào.** Viết ngày 27/12/2026, chờ bạn xem và chọn ở mục 13.
+**Trạng thái: mới là kế hoạch, chưa viết dòng code nào.** Viết ngày 27/12/2026, chờ bạn xem và chọn ở mục 13. Ba file mẫu đã làm lại từ đầu vì bản đầu chưa đạt.
 
 | Xem gì | Ở đâu |
 |---|---|
-| Ba file Excel mẫu, mở thử được ngay | [`mau1_hai_ben.xlsx`](mockups/gui_khach/mau1_hai_ben.xlsx), [`mau2_the_doc.xlsx`](mockups/gui_khach/mau2_the_doc.xlsx), [`mau3_bang_ngang.xlsx`](mockups/gui_khach/mau3_bang_ngang.xlsx) |
+| Ba file Excel mẫu, mở thử được ngay | [`mau_A_mot_trang.xlsx`](mockups/gui_khach/mau_A_mot_trang.xlsx), [`mau_B_moi_cau_mot_trang.xlsx`](mockups/gui_khach/mau_B_moi_cau_mot_trang.xlsx), [`mau_C_bang.xlsx`](mockups/gui_khach/mau_C_bang.xlsx) |
 | Bản vẽ trang Khách hàng, bấm thử được | `docs/mockups/gui_khach/ve/` (mở file `.dc.html` bằng trình duyệt) |
 | Ảnh chụp | `docs/mockups/gui_khach/anh/` |
 
@@ -96,18 +96,35 @@ Không mất gì. Lần đầu bấm Cập nhật, JCrawl hỏi có gom câu ch�
 
 ## 5. Sắp xếp trong file: ba cách
 
-| | Mẫu 1. Hai bên (đề xuất) | Mẫu 2. Từng khối | Mẫu 3. Bảng ngang |
+| | Mẫu A. Một trang | Mẫu B. Mỗi câu một trang (đề xuất) | Mẫu C. Bảng |
 |---|---|---|---|
-| Hình dung | Câu hỏi và ảnh bên trái, ô vàng chạy dọc bên phải | Câu hỏi, ô vàng ngay dưới, rồi ảnh thật to | Mỗi câu một dòng, như hiện nay |
-| Câu có 8 ảnh | Ảnh xếp dọc, **ô vàng luôn đứng cạnh** | Ảnh xếp dọc, phải cuộn lên lại để trả lời | Chỉ ảnh đầu trong dòng, 7 ảnh kia ở sheet Ảnh |
-| Ảnh rộng | 860 điểm | 1.200 điểm | 600 điểm |
-| Lọc, sắp xếp | Không, có sheet Mục lục | Không, có sheet Mục lục | Có |
-| Hợp khi | Có ảnh, khách đọc rồi trả lời ngay | Ảnh nhiều chi tiết nhỏ | Nhiều câu ngắn, ít ảnh |
-| Ảnh chụp | `anh/mau1.png`, `anh/mau1_8_anh.png` | `anh/mau2.png` | `anh/mau3.png` |
+| Hình dung | Mọi câu nối nhau từ trên xuống. Mỗi câu một khối: câu hỏi bên trái, ô vàng bên phải, ảnh rộng hết khối ở dưới | Mở file là thấy danh sách câu hỏi. Bấm **Mở câu 7** thì tới trang riêng của câu đó | Mỗi câu một dòng, như hiện nay |
+| Câu có 8 ảnh | Cuộn một mạch. Ở mỗi ảnh có nút **Trả lời câu 7** để về ô vàng | **Câu hỏi và ô vàng đứng yên ở trên**, chỉ ảnh cuộn ở dưới | Trong dòng là ảnh đầu, nhỏ. Bấm **Xem 8 ảnh cỡ lớn** thì sang sheet Ảnh |
+| Ảnh rộng | 1.174 điểm | 1.174 điểm | 400 điểm trong bảng, 1.174 điểm ở sheet Ảnh |
+| Lọc | Không, có sheet Danh sách | Không, có sheet Danh sách | Có |
+| Hợp khi | Mỗi câu một hai ảnh | Câu có nhiều ảnh, như câu 8 ảnh của bạn | Nhiều câu ngắn, ít ảnh |
+| Chỗ yếu | Câu nhiều ảnh thì phải cuộn dài | 30 câu là 30 tab, nên phải đi bằng danh sách | Ảnh và ô trả lời nằm ở hai sheet |
+| Ảnh chụp | `anh/mauA.png`, `anh/mauA_8_anh.png` | `anh/mauB.png`, `anh/mauB_cuon.png`, `anh/mauB_dien_thoai.png` | `anh/mauC.png`, `anh/mauC_anh_lon.png` |
 
-Cả ba file có cùng các sheet: **Hỏi đáp** (mở lên là thấy), **Mục lục** (bấm số câu để tới, có Đã / Chưa trả lời), **Đã xong**, **Ảnh đầy đủ**. Chọn một lần, dự án nhớ. Đổi mẫu lúc nào cũng được, câu trả lời của khách đi theo.
+Giống nhau ở cả ba mẫu:
 
-Cách "mỗi câu một sheet" đã cân nhắc và bỏ: 30 câu là 30 tab, khách khó thấy còn câu nào.
+- Trên cùng có **cách trả lời trong ba dòng** và **một ví dụ đã trả lời**, để khách thấy phải ghi thế nào. JCrawl không đọc nhầm ví dụ đó.
+- Dòng tên đứng yên khi cuộn, luôn hiện **Đã trả lời 1 trong 6 câu** (tự đếm). Riêng trang câu hỏi của Mẫu B thì chỗ đó là nút sang câu kế tiếp, số đếm nằm ở Danh sách.
+- Sheet **Đã xong** để xem lại, sheet **Ảnh gốc** khi có ảnh đã cắt.
+- Vừa bề ngang màn laptop 1366 và màn 1920 đặt cỡ chữ 150%, không phải kéo ngang. In ra vừa khổ A4 nằm.
+
+Chọn một lần, dự án nhớ. Đổi mẫu lúc nào cũng được, câu trả lời của khách đi theo.
+
+### Bản mẫu đầu sai ở đâu, bản này sửa gì
+
+| Bản đầu | Bản này |
+|---|---|
+| Mảng vàng và xanh đậm quá lớn, nhìn rối | Nền xám nhạt, khối trắng. Vàng chỉ có ở ô trả lời, xanh lá chỉ có ở câu đã trả lời |
+| Ô trả lời là nhiều ô gộp lại, dán chữ hay bị lỗi | **Không gộp ô nào.** [Hướng dẫn nhập liệu của MCW](https://www.mcw.edu/-/media/MCW/Departments/Quantitative-Health-Sciences/guidlines-collectingdataviaexcel.pdf) cũng khuyên tránh ô gộp |
+| Ảnh rộng 860 điểm | 1.174 điểm, rộng hết trang |
+| Không có ví dụ | Có ví dụ một câu đã trả lời |
+| Ảnh minh họa không khớp câu hỏi | 8 ảnh giỏ hàng đúng theo câu hỏi |
+| Lần mở đầu có thể trống ở ô tự tính | Kết quả đã tính sẵn trong file |
 
 ## 6. Ảnh to và nét
 
@@ -118,34 +135,38 @@ Cách "mỗi câu một sheet" đã cân nhắc và bỏ: 30 câu là 30 tab, kh
 | | Bây giờ | Mới |
 |---|---|---|
 | Chất lượng | Bị nén lại thành JPEG 1600 x 900 | **Giữ nguyên file ảnh gốc** |
-| Chỗ để ảnh | Đặt sẵn là ở sheet Ảnh riêng (rộng tối đa 960 điểm), khách phải nhảy qua lại giữa ảnh và ô trả lời | Ngay cạnh ô trả lời |
-| Rộng, khi chọn để ảnh trong dòng | 480 điểm, chữ còn **25%** cỡ thật | 860 điểm, chữ còn 45%. Cắt lấy phần chính thì còn **86%** |
-| Nhiều ảnh trong một câu | Trong dòng thì mỗi ảnh một cột: 8 ảnh kéo ngang khoảng 4.400 điểm, cột trả lời bị đẩy ra ngoài màn hình | Xếp dọc, không kéo ngang |
-| Ảnh cao (chụp điện thoại) | Cần dòng cao 728, mà [Excel chỉ cho tối đa 409](https://support.microsoft.com/en-us/excel/excel-specifications-and-limits), nên tính ra ảnh đè lên câu sau | Ảnh trải trên nhiều dòng thấp, không đè |
+| Chỗ để ảnh | Đặt sẵn là ở sheet Ảnh riêng (rộng tối đa 960 điểm), khách phải nhảy qua lại giữa ảnh và ô trả lời | Ngay dưới câu hỏi và ô trả lời |
+| Rộng, khi chọn để ảnh trong dòng | 480 điểm, chữ còn **25%** cỡ thật | 1.174 điểm, chữ còn **61%**. Cắt lấy phần chính thì **đúng cỡ thật** |
+| Ảnh chụp màn laptop 1366 | Chữ còn 35% | Chữ còn **86%** |
+| Nhiều ảnh trong một câu | Trong dòng thì mỗi ảnh một cột: 8 ảnh kéo ngang khoảng 4.400 điểm, cột trả lời bị đẩy ra ngoài màn hình | Xếp dọc, không kéo ngang. Hai ảnh điện thoại liền nhau thì đứng cạnh nhau |
+| Ảnh cao (chụp điện thoại) | Cần dòng cao 728, mà [Excel chỉ cho tối đa 409](https://support.microsoft.com/en-us/excel/excel-specifications-and-limits), nên tính ra ảnh đè lên câu sau | Ảnh trải trên nhiều dòng thấp, không đè, cuộn cũng êm hơn |
 
 Ảnh so sánh: `anh/net_truoc_sau.png`. File hiện nay: `anh/nay_1.png`, `anh/nay_2.png`.
 
 ### Cách làm
 
 - **Ảnh gốc, không nén lại.** Ảnh rộng hơn 2.560 điểm mới thu nhỏ, bằng cách thu giữ nét, lưu PNG.
-- **Cỡ ảnh:** Vừa (640), **Lớn (860, đặt sẵn)**, Rất lớn (1.200). Cỡ Lớn vừa màn laptop 1366, khách không phải kéo ngang.
-- **Báo trước chữ nhỏ.** Ảnh vào file mà còn dưới 60% cỡ thật thì hộp cập nhật nói rõ câu nào, ảnh nào, kèm nút **Cắt lấy phần chính**. JCrawl đề nghị sẵn vùng cắt, bạn sửa được. Không tự cắt khi bạn chưa đồng ý.
-- **Ảnh đã cắt** có dòng **Xem ảnh đầy đủ**, bấm là tới ảnh nguyên cỡ.
-- **Mỗi ảnh có dòng chú thích** "Câu 7, ảnh 6 trong 8: giỏ trống", nên cuộn tới đâu cũng biết đang ở câu nào.
+- **Không bắt bạn chọn cỡ.** Ảnh luôn rộng hết trang, cao tối đa 800 điểm. Ảnh nhỏ hơn thì giữ cỡ thật, không phóng to cho vỡ.
+- **Báo trước chữ nhỏ.** Chữ trong ảnh còn dưới 70% cỡ thật thì hộp cập nhật nói rõ câu nào, ảnh nào, kèm nút **Cắt lấy phần chính**. JCrawl đề nghị sẵn vùng cắt, bạn sửa được. Không tự cắt khi bạn chưa đồng ý. Ảnh điện thoại thì tính theo bề ngang màn điện thoại, vì ảnh chụp ở đó luôn to gấp hai, gấp ba.
+- **Ảnh đã cắt** có nút **Xem ảnh gốc**, bấm là tới ảnh nguyên cỡ.
+- **Mỗi ảnh có dòng chú thích** "Ảnh 5/8 Giỏ trống", nên cuộn tới đâu cũng biết đang ở ảnh nào.
 - **Dung lượng:** cùng một ảnh dùng hai chỗ chỉ lưu một lần. Câu đã xong không mang ảnh theo nữa. File quá 15 MB thì báo trước, vì nhiều hộp mail không nhận.
 
 ## 7. Khách nhìn là biết ghi vào đâu
 
 | Dấu hiệu | Chi tiết |
 |---|---|
-| Một màu riêng | **Ô vàng viền cam** chỉ dùng cho chỗ trả lời, không dùng cho thứ gì khác |
-| Chữ ngay trên ô | "TRẢ LỜI CÂU 1 VÀO Ô VÀNG" |
-| Tự đổi màu | Ghi xong ô chuyển **xanh lá**, chữ đổi thành "CÂU 1 ĐÃ TRẢ LỜI". Ảnh: `anh/mau1_da_tra_loi.png` |
-| Đếm sẵn | Dòng trên cùng luôn hiện "Còn 3 câu chưa trả lời" |
-| Nhắc khi bấm vào ô | "Ghi câu trả lời vào ô này. Xuống dòng: Alt+Enter." |
-| Chỗ khác không gõ được | Khóa nhẹ, không mật khẩu. Khách vẫn dán được ảnh, vẫn kéo cột, dòng |
+| Một màu riêng | **Ô vàng** chỉ dùng cho chỗ trả lời, không dùng cho thứ gì khác. [Tô nền ô cần điền](https://gov.texas.gov/uploads/files/organization/disabilities/16_excelforms_01.pdf) giúp người dùng tìm ra nó |
+| Chữ ngay trên ô | "Trả lời câu 1 vào ô vàng bên dưới" |
+| Tự đổi màu | Ghi xong ô chuyển **xanh lá**, chữ đổi thành "Câu 1 đã trả lời", số câu cũng xanh. Ảnh: `anh/mauA_da_tra_loi.png` |
+| Đếm sẵn | "Đã trả lời 2 trong 6 câu" |
+| Nhắc khi bấm vào ô | "Ghi câu trả lời vào ô này. Muốn xuống dòng thì bấm Alt+Enter." |
+| Mở trang câu hỏi (Mẫu B) | Con trỏ nằm sẵn trong ô vàng, khách gõ được ngay |
+| Chỗ khác không gõ được | Khóa nhẹ, không mật khẩu. Chỉ ô trả lời và ô người trả lời gõ được. Khách vẫn dán được ảnh, vẫn kéo cột, dòng |
 
-**JCrawl nhận ra câu trả lời bằng gì:** mỗi ô vàng có một dấu ẩn riêng gắn với mã câu hỏi, không dựa vào vị trí cột hay màu. Đã thử: ghi câu trả lời vào Mẫu 1, mở và lưu lại bằng LibreOffice (chưa phải Excel thật), mã câu, chữ khách ghi và 5 ảnh vẫn còn đủ. Cũng thấy rằng nếu chỉ đọc theo cột thì dòng chữ hướng dẫn bị hiểu nhầm là câu trả lời, nên dấu ẩn là bắt buộc.
+**JCrawl nhận ra câu trả lời bằng gì:** mỗi dòng có ô vàng mang một dấu ẩn gắn với mã câu hỏi, không dựa vào số dòng, tên sheet hay màu. Cả ba mẫu dùng chung một cách đọc.
+
+Đã thử: ghi câu trả lời hai dòng vào câu 7 ở cả ba mẫu, mở và lưu lại bằng LibreOffice (chưa phải Excel thật), rồi đọc bằng chính phần đọc Excel của JCrawl. Đủ 6 câu, đúng chữ khách ghi, đúng tên người trả lời, đủ ảnh, câu ví dụ không bị đọc nhầm. Ô vàng tự chuyển xanh và số đếm tự tăng.
 
 Khách ghi ra ngoài ô vàng (sau khi tự mở khóa) thì chữ đó không bị bỏ: JCrawl hiện "Khách ghi ở chỗ khác" và đoán câu gần nhất để bạn xác nhận. Ảnh khách dán vào được gắn với câu đang ở ngang nó.
 
@@ -179,8 +200,8 @@ Không bỏ chức năng nào đang có: Hoàn tác, Hỏi lại, câu lạc ph�
 | Bước | Việc | Xong bước này bạn có |
 |---|---|---|
 | 1 | Sửa danh sách hiện chữ thô, mọi màn | Trang hiện tại dùng được, có bản chạy thử ngay |
-| 2 | Phần ghi Excel: ô gộp, tự đổi màu, lời nhắc trong ô, ảnh trải nhiều dòng, ảnh gốc, dấu ẩn cho ô trả lời | File gửi theo cách cũ cũng có ảnh nét |
-| 3 | Mẫu 1, 2, 3, Mục lục, Đã xong, Ảnh đầy đủ, và phần đọc lại | Chọn được cách sắp xếp |
+| 2 | Phần ghi Excel: tự đổi màu, lời nhắc trong ô, nền cả cột, ẩn đường kẻ và tên cột, ảnh trải nhiều dòng, ảnh gốc, dấu ẩn cho ô trả lời, kết quả tính sẵn | File gửi theo cách cũ cũng có ảnh nét |
+| 3 | Mẫu A, B, C, Danh sách, Đã xong, Ảnh gốc, và phần đọc lại | Chọn được cách sắp xếp |
 | 4 | Một file chung: đọc, lưu, ghép, ghi, đọc lại, quay về bản cũ | Cập nhật vào một file |
 | 5 | Trang Khách hàng mới, màn lần đầu, gom các vòng cũ | Đủ như bản vẽ |
 | 6 | Giấy tờ, checklist, ảnh sáng và tối, build đầy đủ | Bản chạy thử V_16.25 |
@@ -196,7 +217,8 @@ Bước 1 không phụ thuộc gì, có thể làm trước cả V_16.24.
 | Ghi giữa chừng bị ngắt | Ngắt ở từng bước: hết dung lượng, file bị khóa, tắt Burp. Mở lại phải còn file dùng được |
 | Hai bên cùng ghi | Bản trùng của OneDrive, hai máy trong nhóm, file mail cũ về trễ, theo mọi thứ tự |
 | Ảnh | 0, 1, 8, 40 ảnh một câu. Ảnh ngang, dọc, rất dài, trong suốt, hỏng. So từng điểm ảnh với bản gốc, không ảnh nào đè ảnh nào |
-| Đổi mẫu | 1 sang 2 sang 3 rồi về 1: câu trả lời và ảnh khách dán còn nguyên |
+| Đổi mẫu | A sang B sang C rồi về A: câu trả lời và ảnh khách dán còn nguyên |
+| File đúng chuẩn | Mọi phần bên trong file qua được bộ kiểm chuẩn của định dạng .xlsx, mọi nút trỏ tới sheet có thật, không ô nào báo lỗi công thức |
 | Vòng cũ | File tạo từ V_11.6 đến V_16.23 vẫn đọc được, gom được |
 | Nặng | 300 câu, 1.000 ảnh: bấm nút là màn hình vẫn trả lời, có thanh tiến độ, dừng được |
 | File xuất khác | Giống từng byte với bản trước ở mọi file không gửi khách |
@@ -204,7 +226,7 @@ Bước 1 không phụ thuộc gì, có thể làm trước cả V_16.24.
 **Chỉ thử tay mới biết được, sẽ ghi vào `BURP_CHECKLIST.md`:**
 
 1. Burp thật: danh sách đúng sau khi đổi giao diện.
-2. Excel thật và Excel trên web: ô vàng dài bấm vào gõ có bị nhảy lên đầu không, đổi màu xanh, dán ảnh, khóa nhẹ. Có người báo Excel trên web từng [hiện ô đã mở khóa như đang bị khóa](https://techcommunity.microsoft.com/discussions/excelgeneral/protected-sheets-with-unlocked-cells-shows-all-cells-as-protected-in-excel-onlin/4012476). Nếu gặp thì chuyển sang không khóa, chỉ dựa vào màu.
+2. Excel thật và Excel trên web: phần đứng yên khi cuộn, đổi màu xanh, các nút bấm, dán ảnh, khóa nhẹ. Có người báo Excel trên web từng [hiện ô đã mở khóa như đang bị khóa](https://techcommunity.microsoft.com/discussions/excelgeneral/protected-sheets-with-unlocked-cells-shows-all-cells-as-protected-in-excel-onlin/4012476). Nếu gặp thì chuyển sang không khóa, chỉ dựa vào màu.
 3. OneDrive thật: ghi đè xong đường dẫn cũ còn mở được. Theo [người dùng báo lại](https://learn.microsoft.com/en-us/answers/questions/5407650/replace-a-file-without-breaking-the-sharepoint-lin) thì ghi đè tại chỗ giữ được đường dẫn, còn xóa rồi tạo lại thì mất. Tôi chưa tự thử được.
 4. OneDrive thật: khách đang mở trên web mà JCrawl ghi thì ra sao.
 
@@ -220,7 +242,7 @@ Mục 3 và 4 quyết định cách làm bước 4, nên tôi sẽ đưa bạn m
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
-| 1 | Sắp xếp trong file: Mẫu 1, 2 hay 3? | **Mẫu 1**, hai mẫu kia vẫn chọn được |
+| 1 | Sắp xếp trong file: Mẫu A, B hay C? | **Mẫu B**, hai mẫu kia vẫn chọn được |
 | 2 | Một file dùng mãi có phải là cách đặt sẵn không? | **Có**, cách mỗi lần một file để làm lựa chọn phụ |
 | 3 | Khách của bạn thường làm online hay nhận file? | Làm cả hai, câu trả lời chỉ để biết thử kỹ bên nào trước |
 | 4 | Sửa lỗi danh sách (bước 1) trước, không đợi phần còn lại? | **Có** |
