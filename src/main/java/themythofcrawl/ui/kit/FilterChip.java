@@ -30,6 +30,7 @@ public final class FilterChip extends JButton implements OneRow.Slim {
     /** {@code tone} null = no dot. */
     public FilterChip(String text, Function<Theme, Theme.Token> tone) {
         super(text);
+        FocusRing.on(this);
         this.tone = tone;
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         setRolloverEnabled(true);
@@ -133,7 +134,7 @@ public final class FilterChip extends JButton implements OneRow.Slim {
         g.fillRoundRect(0, 0, w - 1, h - 1, h, h);
         g.setColor(on ? t.accent.border() : t.border);
         g.drawRoundRect(0, 0, w - 1, h - 1, h, h);
-        if (isFocusOwner()) {
+        if (FocusRing.shows(this)) {
             g.setColor(t.info.base());
             g.setStroke(new BasicStroke(t.scaled(2)));
             g.drawRoundRect(1, 1, w - 3, h - 3, h - 2, h - 2);

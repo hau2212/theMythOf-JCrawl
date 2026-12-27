@@ -301,6 +301,15 @@ public class ThemedTable extends JTable {
     }
 
     @Override
+    public void addNotify() {
+        super.addNotify();
+        KeepRow.on(this, () -> {
+            int r = getSelectionModel().getLeadSelectionIndex();
+            return r >= 0 && r < getRowCount() && isRowSelected(r) ? getCellRect(r, 0, true) : null;
+        });
+    }
+
+    @Override
     public void updateUI() {
         super.updateUI();
         if (!ready || updatingUi) {

@@ -222,12 +222,12 @@ class V1621ApiPageTest {
             });
             assertEquals(Set.of(a, b), Set.copyOf(ListWorld.get(p::selectedGroups)));
             assertSame(b, ListWorld.get(p::currentGroup), "below is the one picked last");
-            assertEquals("Gửi 2 mục chọn", ListWorld.get(p.barRow.send::getText));
+            assertEquals("Gửi 2 mục", ListWorld.get(p.barRow.send::getText));
             w.act(() -> p.find("cart"));
             assertEquals(Set.of(a, b), Set.copyOf(ListWorld.get(p::selectedGroups)));
             w.act(() -> p.find("items"));
             assertEquals(List.of(b), ListWorld.get(p::selectedGroups), "what is filtered away is no longer picked: nothing unseen gets sent");
-            assertEquals("Gửi 1 mục chọn", ListWorld.get(p.barRow.send::getText));
+            assertEquals("Gửi 1 mục", ListWorld.get(p.barRow.send::getText));
             w.act(() -> p.find(""));
             assertEquals(List.of(b), ListWorld.get(p::selectedGroups));
             for (int i = 0; i < 25; i++) {
@@ -412,6 +412,8 @@ class V1621ApiPageTest {
             assertNull(ListWorld.get(p.pane::held));
             w.act(() -> p.showGroup(api(w.t.engine, "/api/v1/cart")));
             assertEquals("/api/v1/cart", ListWorld.get(p::currentGroup).path());
+            assertFalse(ListWorld.get(() -> ListWorld.texts(p.pane.panel)).contains("Gửi lại mọi vai trò"), "V_16.23: the row is closed until it is asked for");
+            w.act(() -> p.pane.bar.open(true));
             assertTrue(ListWorld.get(() -> ListWorld.texts(p.pane.panel)).contains("Gửi lại mọi vai trò"));
         } finally {
             w.t.close();

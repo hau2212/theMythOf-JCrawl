@@ -315,6 +315,7 @@ final class ClientPage {
         }
         stale = false;
         if (store == null) {
+            later.clear();
             fill();
             return;
         }
@@ -345,6 +346,10 @@ final class ClientPage {
             if (again) {
                 again = false;
                 read();
+            } else {
+                List<Runnable> now = List.copyOf(later);
+                later.clear();
+                now.forEach(Runnable::run);
             }
         });
     }
@@ -408,6 +413,18 @@ final class ClientPage {
     boolean ready() {
         return project != null && !first && !stale && !reading;
     }
+
+    /** V_16.23: now, or as soon as it is known what has gone out before. */
+    void whenReady(Runnable then) {
+        if (ready()) {
+            then.run();
+            return;
+        }
+        later.add(then);
+        wake();
+    }
+
+    private final List<Runnable> later = new ArrayList<>();
 
     /** Questions that may go out now: not in a round that is still open, unless they were asked again since. */
     List<Questions.Ask> candidates() {

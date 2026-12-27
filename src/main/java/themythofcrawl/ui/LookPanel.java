@@ -79,7 +79,7 @@ final class LookPanel {
         load();
     }
 
-    private void under(Component c) {
+    void under(Component c) {
         BarButton.drop(popup, c);
         row.requestFocusInWindow();
     }

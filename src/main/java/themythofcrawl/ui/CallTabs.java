@@ -2,79 +2,70 @@ package themythofcrawl.ui;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.GridBagLayout;
 
-import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 
+import themythofcrawl.core.ProxyInterceptQueue.PendingRequest;
 import themythofcrawl.model.ApiGroup;
+import themythofcrawl.ui.kit.EmptyState;
 import themythofcrawl.ui.kit.SegmentedToggle;
-import themythofcrawl.ui.theme.Theme;
 
 /**
- * V_16.14: below the messages of an API: "Request, response", the calls in Burp's history and what was replaced. The same in "Bảng API"
- * and under the tree. The two lists are built when they are opened first.
+ * V_16.14: under the APIs of "Theo nhánh", the API that is picked: its messages, its calls in Burp's history and what was replaced. The two
+ * lists are built when they are opened first. V_16.23: the lines above them are the ones of "Bảng API" ({@link CallBar}, {@link HeldBar}).
  */
 final class CallTabs extends JPanel {
     private static final long serialVersionUID = 1L;
     static final int MESSAGES = 0, HISTORY = 1, OLD = 2;
     private static final String[] CARDS = {"messages", "history", "old"};
+    private static final String NONE = "none";
 
     private final transient MainPanel ui;
-    final SegmentedToggle toggle = new SegmentedToggle(
-            new SegmentedToggle.Option("Request, response", "Nội dung đang lưu trong JCrawl", t -> t.accent, null),
-            new SegmentedToggle.Option("Trong Burp history", "Các lần trình duyệt gọi API này trong Proxy history, chọn một bản để thay", t -> t.accent, null),
-            new SegmentedToggle.Option("Bản cũ", "Các bản đã bị thay, dùng lại được", t -> t.accent, null));
-    final ApiPathLine template;
+    final transient CallBar bar;
+    final transient HeldBar heldBar;
+    final SegmentedToggle toggle;
     private final CardLayout cards = new CardLayout();
     private final JPanel body = new JPanel(cards);
-    private final JPanel bar = new JPanel(new BorderLayout(Theme.SPACE_2, 0)) {
-        private static final long serialVersionUID = 1L;
-
-        @Override
-        public void updateUI() {
-            super.updateUI();
-            Theme t = Theme.current();
-            setBackground(t.surfaceAlt);
-            setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, t.border), BorderFactory.createEmptyBorder(2, 4, 2, 4)));
-        }
-    };
     HistoryPane history;
     VersionsPane versions;
     private transient ApiGroup api;
 
-    CallTabs(MainPanel ui, JComponent messages) {
+    CallTabs(MainPanel ui, JComponent messages, CallBar.Acts acts, HeldBar heldBar) {
         super(new BorderLayout());
         this.ui = ui;
-        toggle.setFixedHeight(22);
-        template = new ApiPathLine(ui);
-        bar.add(toggle, BorderLayout.WEST);
-        bar.add(template, BorderLayout.CENTER);
-        javax.swing.JButton mark = Ui.button("Đánh dấu {id}", t -> Icons.edit(t.dup.text()),
-                "Bôi phần thay đổi trong đường dẫn (session, tên, mã) để các đường dẫn đó là một API", () -> {
-                    if (api != null) {
-                        MarkDialog.open(ui, java.util.List.of(api));
-                    }
-                });
-        bar.add(mark, BorderLayout.EAST);
+        this.heldBar = heldBar;
+        bar = new CallBar(ui, acts, this::open, CallBar.MESSAGES, CallBar.HISTORY, CallBar.OLD);
+        toggle = bar.toggle;
+        bar.look(MESSAGES);
+        JPanel none = new JPanel(new GridBagLayout());
+        none.add(new EmptyState(t -> Icons.api(t.muted, 26), "Bấm một API ở trên",
+                "Ở đây hiện request, response của API hoặc của từng vai trò, và các lần gọi trong Burp history. Sửa và gửi lại được ngay tại chỗ."));
+        body.add(none, NONE);
         body.add(messages, CARDS[MESSAGES]);
-        add(bar, BorderLayout.NORTH);
+        JPanel north = new JPanel(new BorderLayout());
+        north.setOpaque(false);
+        north.add(bar.panel, BorderLayout.NORTH);
+        north.add(heldBar.panel, BorderLayout.SOUTH);
+        add(north, BorderLayout.NORTH);
         add(body, BorderLayout.CENTER);
-        toggle.onChange(this::open);
-        bar.setVisible(false);
+        heldBar.panel.setVisible(false);
     }
 
-    /** Null = nothing, or something that is no API (a held request): only the messages. EDT. */
+    /** Null = nothing is picked. EDT. */
     void show(ApiGroup g) {
         api = g;
-        bar.setVisible(g != null);
+        heldBar.panel.setVisible(false);
+        bar.panel.setVisible(true);
+        bar.show(g);
         if (g == null) {
-            toggle.setSelectedIndex(MESSAGES, false);
-            cards.show(body, CARDS[MESSAGES]);
+            bar.look(MESSAGES);
+            cards.show(body, NONE);
             return;
         }
         counts();
-        template.show(g);
+        cards.show(body, CARDS[toggle.selectedIndex()]);
         if (history != null) {
             history.show(g);
         }
@@ -83,14 +74,23 @@ final class CallTabs extends JPanel {
         }
     }
 
+    /** A request that is held is no API yet: only its messages, and what is decided about it. */
+    void held(PendingRequest pr) {
+        api = null;
+        bar.look(MESSAGES);
+        bar.panel.setVisible(false);
+        heldBar.show(pr);
+        heldBar.panel.setVisible(true);
+        cards.show(body, CARDS[MESSAGES]);
+    }
+
     private void counts() {
-        int n = api == null ? -1 : ui.burpHistory.times(api);
-        toggle.setOptionText(HISTORY, n <= 0 ? "Trong Burp history" : "Trong Burp history " + n);
-        toggle.setOptionText(OLD, "Bản cũ " + VersionsPane.old(api).size());
+        bar.count(HISTORY, api == null ? -1 : ui.burpHistory.times(api));
+        bar.count(OLD, api == null ? 0 : VersionsPane.old(api).size());
     }
 
     void open(int tab) {
-        toggle.setSelectedIndex(tab, false);
+        bar.look(tab);
         if (tab == HISTORY && history == null) {
             history = new HistoryPane(ui);
             history.show(api);
@@ -110,7 +110,7 @@ final class CallTabs extends JPanel {
             return;
         }
         counts();
-        template.changed();
+        bar.path.changed();
         if (history != null) {
             history.changed();
         }

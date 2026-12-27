@@ -25,6 +25,7 @@ public final class LinkButton extends JButton {
     public LinkButton(String words, Function<Theme, Theme.Token> token, Runnable run) {
         super(words);
         this.token = token;
+        FocusRing.on(this);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         setRolloverEnabled(true);
         addActionListener(e -> run.run());
@@ -73,10 +74,10 @@ public final class LinkButton extends JButton {
             String s = BarButton.clip(getText(), fm, getWidth() - 2 * PAD);
             int y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
             g2.drawString(s, PAD, y);
-            if (isEnabled() && (getModel().isRollover() || isFocusOwner())) {
+            if (isEnabled() && (getModel().isRollover() || FocusRing.shows(this))) {
                 g2.drawLine(PAD, y + 2, PAD + fm.stringWidth(s), y + 2);
             }
-            if (isFocusOwner()) {
+            if (FocusRing.shows(this)) {
                 g2.drawRect(0, 0, getWidth() - 1, getHeight() - 1);
             }
         } finally {

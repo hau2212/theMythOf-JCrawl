@@ -57,7 +57,7 @@ final class ApiTab {
     enum Pane { TREE, DETAIL, TOOLBAR }
 
     final JPanel panel = new JPanel(new BorderLayout());
-    final PageRow barRow;
+    final PageTools barRow;
     final OneRow filters = new OneRow(Theme.BAR_PAGE);
     final SearchField search = new SearchField("Tìm số API, path, host", 22);
     final ApiChips chips = new ApiChips(() -> setKind(this.chips.on()));
@@ -106,13 +106,11 @@ final class ApiTab {
         groupModel.times(ui.burpHistory::times);
         groupModel.editStt((g, text) -> SttDialog.typed(ui, g, text));
 
-        // the two bars
-        barRow = new PageRow(ui, () -> ui.send(selectedGroups()), "Gửi tới site các API đang chọn, bằng mọi vai trò đang bật", () -> menus.page());
-        CrawlRoleButton role = new CrawlRoleButton(ui, true), roleShort = new CrawlRoleButton(ui, false);
+        // its buttons in the bar at the top, and the bar for looking things up
+        barRow = new PageTools(ui, () -> ui.send(selectedGroups()), "Gửi tới site các API đang chọn, bằng mọi vai trò đang bật", () -> menus.page());
         BarButton export = new BarButton("Xuất").glyph(Icons::export).opens(() -> menus.export());
         export.setToolTipText("Xuất Excel, báo cáo hoặc ma trận");
-        barRow.row.right(role, roleShort, export, barRow.send, barRow.more)
-                .fold("export", export).foldInto("role", roleShort, role).fold("roleShort", roleShort);
+        barRow.with(export);
         search.setToolTipText("Tìm số API, đường dẫn, nhánh, STT, nhãn (Ctrl+F)");
         search.setPreferredSize(new Dimension(Theme.current().scaled(230), Theme.current().scaled(Theme.CONTROL)));
         search.onChange(q -> typing.restart());
@@ -155,7 +153,6 @@ final class ApiTab {
         main.setMinimumSize(new Dimension(Theme.current().scaled(200), Theme.current().scaled(90)));
 
         JPanel north = new JPanel(new BorderLayout());
-        north.add(barRow.panel, BorderLayout.NORTH);
         north.add(toolbarPane, BorderLayout.CENTER);
         north.add(markStrip, BorderLayout.SOUTH);
         panel.add(north, BorderLayout.NORTH);
@@ -857,9 +854,9 @@ final class ApiTab {
         return !paneVisible(Pane.TOOLBAR);
     }
 
-    /** Decides what stands on the bar at this window width, also before it is on screen. */
-    void applyResponsiveChrome(int width) {
-        barRow.row.fit(width);
+    /** There is no room for "Xuất" in the bar at the top. */
+    boolean exportFolded() {
+        return barRow.folded();
     }
 
     JPopupMenu layoutMenu() {

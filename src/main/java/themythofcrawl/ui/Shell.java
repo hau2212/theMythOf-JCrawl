@@ -108,7 +108,7 @@ final class Shell {
         }
     };
     /** Things the status bar can say, in the order they stand; the last ones go first when there is no room. */
-    enum Slot { QUEUE, CARRY, ROUND, AUTO_PUSH, ROUTE, WEB, VERSION }
+    enum Slot { TOP, QUEUE, SENDS, GATE, CARRY, ROUND, AUTO_PUSH, ROUTE, WEB, VERSION }
 
     /** The pages of the area; not there when the area has only one (its name is on the rail already). */
     final OneRow pageBar = new OneRow(Theme.BAR_PAGE);

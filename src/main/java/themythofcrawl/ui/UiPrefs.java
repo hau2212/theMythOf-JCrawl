@@ -20,7 +20,7 @@ public final class UiPrefs {
     public static final String KEY_FONT_MONO = "tmoc.ui.fontMono";
     public static final String KEY_DISPLAY_MODE = "tmoc.ui.displayMode";
     public static final String KEY_RAIL_COLLAPSED = "tmoc.ui.railCollapsed";
-    public static final String KEY_TOP_COMPACT = "tmoc.ui.topCompact";
+    public static final String KEY_TOP_OPEN = "tmoc.ui.topOpen";
     public static final String KEY_COLUMNS_PREFIX = "tmoc.ui.columns.";
 
     public static final int[] FONT_SCALE_CHOICES = {90, 100, 110, 115, 120};
@@ -196,16 +196,14 @@ public final class UiPrefs {
         }
     }
 
-    public static boolean topCompact(Prefs prefs) {
-        if (prefs == null) {
-            return false;
-        }
-        return "true".equalsIgnoreCase(prefs.get(KEY_TOP_COMPACT));
+    /** V_16.23: the row with the switches below the line at the top; closed until the user opens it. */
+    public static boolean topOpen(Prefs prefs) {
+        return prefs != null && "true".equalsIgnoreCase(prefs.get(KEY_TOP_OPEN));
     }
 
-    public static void setTopCompact(Prefs prefs, boolean compact) {
+    public static void setTopOpen(Prefs prefs, boolean on) {
         if (prefs != null) {
-            prefs.set(KEY_TOP_COMPACT, Boolean.toString(compact));
+            prefs.set(KEY_TOP_OPEN, Boolean.toString(on));
         }
     }
 

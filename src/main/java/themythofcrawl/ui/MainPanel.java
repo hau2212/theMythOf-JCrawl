@@ -50,7 +50,6 @@ import themythofcrawl.model.RoleScopes;
 import themythofcrawl.store.FileStorage;
 import themythofcrawl.store.Workspaces;
 import themythofcrawl.ui.kit.SearchField;
-import themythofcrawl.ui.kit.SegmentedToggle;
 import themythofcrawl.ui.kit.ToastPane;
 import themythofcrawl.ui.theme.Theme;
 
@@ -77,6 +76,8 @@ public final class MainPanel {
     /** V_16.15: the first row (Bắt, Gửi vai trò, Chặn, Nhánh đích, counts, menu). */
     final TopBar top;
     final java.util.List<CrawlRoleButton> crawlRoles = new java.util.ArrayList<>();
+    /** V_16.23: the lines above the messages of a call; the row they open is open or closed in all of them. */
+    final java.util.List<CallBar> callBars = new java.util.ArrayList<>();
     private static final java.util.WeakHashMap<Engine, java.lang.ref.WeakReference<MainPanel>> BY_ENGINE =
             new java.util.WeakHashMap<>();
 
@@ -107,7 +108,6 @@ public final class MainPanel {
     final QueueWindow queue;
     private Runnable proxyQueueListener;
     private Runnable policyLedgerListener;
-    private boolean userTopCompact;
     private int lastChromeWidth = 1280;
 
     private final JPanel main = new JPanel(new BorderLayout());
@@ -127,7 +127,6 @@ public final class MainPanel {
     private static final String[] VIEW_CARDS = {"branch", "time", "api"};
     /** V_16.12 Dự án > Đẩy lên server: the push list and the "Tự đẩy đang hỏi" queue on one page. */
     PushPage pushPage;
-    private final List<SegmentedToggle> viewSwitches = new ArrayList<>();
     private final Timer timer;
     private JFrame window;
     private Predicate<String> confirmHook;
@@ -266,9 +265,7 @@ public final class MainPanel {
         UiPrefs.applyStartup(this.uiPrefs);
         TreeColumns.load(this.uiPrefs);
         Ui.errorSink = msg -> engine.log("Lỗi giao diện: " + msg, null);
-        this.userTopCompact = UiPrefs.topCompact(this.uiPrefs);
         top = new TopBar(this);
-        top.collapse(userTopCompact);
         main.add(top.panel, BorderLayout.NORTH);
         spotlight = new SpotlightDialog(this);
         toastPane.setModalOverlay(spotlight);
@@ -285,6 +282,7 @@ public final class MainPanel {
         treeTab.side.like(api.side);
         places = new PlacesPage(this);
         matrix = new MatrixPage(this);
+        top.pages(treeTab.bar, history.bar, api.barRow);
         bugs = new BugsPage(this);
         tracking = new TrackingService(this);
         autoPush = new AutoPushService(this);
@@ -360,7 +358,10 @@ public final class MainPanel {
         shell.foldPages();
         tracking.addListener(pushListPage::serverChanged);
         compare.onChange(shell::sync);
-        tabs.addChangeListener(e -> shell.sync());
+        tabs.addChangeListener(e -> {
+            shell.sync();
+            top.page();
+        });
         tabs.addChangeListener(e -> {
             int i = tabs.getSelectedIndex();
             if (i >= 0) {
@@ -384,6 +385,7 @@ public final class MainPanel {
         main.add(body, BorderLayout.CENTER);
         main.add(shell.statusBar, BorderLayout.SOUTH);
         shell.sync();
+        top.page();
         root.add(toastPane, BorderLayout.CENTER);
         Ui.fastScroll(root);
         root.addComponentListener(new java.awt.event.ComponentAdapter() {
@@ -459,6 +461,7 @@ public final class MainPanel {
         top.panel.setVisible(on);
         main.revalidate();
         main.repaint();
+        switches();
     }
 
     boolean isTreeTabActive() {
@@ -480,24 +483,6 @@ public final class MainPanel {
             return collectView == VIEW_TIME ? history.panel : collectView == VIEW_API ? api.panel : treeTab.panel;
         }
         return sel;
-    }
-
-    /**
-     * V_9.3 / V_16.12: the "Theo nhánh | Theo thời gian | Bảng API" switch of the Thu thập page (one per toolbar, kept in
-     * sync). The three views show the same APIs, so they are one page with one switch.
-     */
-    SegmentedToggle newTreeViewSwitch() {
-        SegmentedToggle sw = new SegmentedToggle(
-                new SegmentedToggle.Option("Theo nhánh", "Cây nhánh: API xếp theo nơi bạn crawl (Alt+1)", t -> t.accent, null),
-                new SegmentedToggle.Option("Theo thời gian", "Mọi API theo thứ tự bắt được, mới nhất ở trên",
-                        t -> t.accent, null),
-                new SegmentedToggle.Option("Bảng API", "Bảng API kiểu Burp HTTP history: lọc, gửi, Repeater, kết quả từng vai trò",
-                        t -> t.accent, null));
-        sw.setFixedHeight(Theme.CONTROL);
-        sw.setSelectedIndex(collectView);
-        sw.onChange(this::showView);
-        viewSwitches.add(sw);
-        return sw;
     }
 
     /** Older callers: tree by branch ({@code false}) or by time ({@code true}). */
@@ -524,14 +509,10 @@ public final class MainPanel {
         }
         collectView = v;
         ((java.awt.CardLayout) treeViews.getLayout()).show(treeViews, VIEW_CARDS[v]);
-        for (SegmentedToggle sw : viewSwitches) {
-            if (sw.selectedIndex() != v) {
-                sw.setSelectedIndex(v, false);
-            }
-        }
         if (shell != null) {
             shell.sync();
         }
+        top.page();
         tick(true);
     }
 
@@ -678,6 +659,22 @@ public final class MainPanel {
         syncStatusBar();
     }
 
+    /** V_16.23: what is set in the row of the top bar that is closed most of the time; at once when it changes. */
+    void switches() {
+        if (shell == null) {
+            return;
+        }
+        shell.status(Shell.Slot.TOP, headerVisible() ? null : "Hiện thanh trên", "Thanh trên cùng đang ẩn: bắt, gửi, đổi kiểu xem (Ctrl+Alt+H)", () -> {
+            setHeaderVisible(true);
+            api.saveLayout();
+        });
+        shell.status(Shell.Slot.SENDS, engine.config().autoSend ? "Tự gửi vai trò" : "Không tự gửi vai trò", "Bấm để mở hàng nút có công tắc này", () -> {
+            setHeaderVisible(true);
+            top.open(true);
+        });
+        shell.status(Shell.Slot.GATE, engine.proxyGateHeaderLabel(), engine.proxyQueue().pendingCount() > 0 ? "Bấm để mở Hàng chờ" : "Bấm để mở thiết lập chặn", top::toGate);
+    }
+
     /** What is going on beside the picked path; the counts and the switches are on the top bar. */
     void syncStatusBar() {
         Config c = engine.config();
@@ -802,27 +799,12 @@ public final class MainPanel {
     }
 
     // =================================================================== header
-    boolean isHeaderCompact() {
-        return top.compact();
-    }
-
-    /** The user wants only the three switches and the menu on the first row; remembered. */
-    void setTopCompact(boolean compact) {
-        userTopCompact = compact;
-        UiPrefs.setTopCompact(uiPrefs, compact);
-        top.collapse(compact);
-        updateResponsiveChrome(root.getWidth() > 0 ? root.getWidth() : lastChromeWidth);
-    }
-
     /** The bars always are one row: at this width, what has no room goes into the menus. */
     void updateResponsiveChrome(int width) {
         if (width > 0) {
             lastChromeWidth = width;
         }
         top.fit(lastChromeWidth);
-        if (api != null) {
-            api.applyResponsiveChrome(lastChromeWidth);
-        }
     }
 
     void setDisplayMode(UiDisplayMode m) {
@@ -1829,6 +1811,8 @@ public final class MainPanel {
         registerRootShortcut("ctrl alt 3", "tmoc.layout.toolbar", () -> {
             if (isTreeTabActive()) {
                 treeTab.setToolbarVisible(!treeTab.toolbarVisible());
+            } else if (isShowing(history.panel)) {
+                history.setFiltersVisible(!history.filtersVisible());
             } else {
                 api.togglePane(ApiTab.Pane.TOOLBAR);
             }
@@ -1836,6 +1820,10 @@ public final class MainPanel {
         registerRootShortcut("ctrl alt H", "tmoc.layout.header", () -> {
             setHeaderVisible(!headerVisible());
             api.saveLayout();
+        });
+        registerRootShortcut("ctrl alt B", "tmoc.layout.top", () -> {
+            setHeaderVisible(true);
+            top.open(!top.open());
         });
         registerRootShortcut("ctrl alt M", "tmoc.layout.rail", () -> shell.setRailCollapsed(!shell.railCollapsed()));
         registerRootShortcut("ctrl alt 0", "tmoc.layout.max", () -> {

@@ -104,4 +104,33 @@ class V1620SetsDialogTest {
             assertEquals(1, x.ui.clientPage.next() - 1, "one round, with its copy in the folder of the set");
         }
     }
+
+    /** V_16.23: what went to the client is read again every minute; a file is not left out because the button was pressed just then. */
+    @Test
+    void noFileIsLeftOutWhileTheRoundsAreReadAgain() throws Exception {
+        try (ExportDeskWorld x = new ExportDeskWorld(dir)) {
+            ExportPage p = x.ui.exportPage;
+            x.w.act(() -> p.open("set:" + ExportSet.WEEKLY));
+            for (int i = 0; i < 500 && !ListWorld.get(x.ui.clientPage::ready); i++) {
+                Thread.sleep(10);
+            }
+            x.w.act(() -> {
+                p.designs.keep(p.designs.set(ExportSet.WEEKLY).designs(List.of(ExportSpec.ASK, ExportSpec.REPORT)));
+                p.show();
+            });
+            FakeTracking.edt(() -> {
+                x.ui.clientPage.read();
+                p.show();
+                assertEquals("Duyệt và xuất 2 file...", p.go.getText());
+                p.go.doClick(0);
+                p.go.doClick(0);                  // pressed twice: still one after the other, once
+            });
+            ReviewDialog one = next(x, null);
+            assertNotNull(one);
+            assertEquals(ExportSpec.ASK, one.desk.spec().id());
+            FakeTracking.edt(() -> one.f.close());
+            x.w.idle();
+            assertNull(ListWorld.get(() -> p.review));
+        }
+    }
 }

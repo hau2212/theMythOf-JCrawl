@@ -37,9 +37,11 @@ public final class BarGroup extends JPanel implements OneRow.Elastic, OneRow.Sli
     private final Function<Theme, Theme.Token> colour;
     private JComponent head;
     private final Component middle;
-    private int roomy;
+    private int roomy, steady;
     /** Only the icon at the front, for lack of room. */
     private boolean slim;
+    /** V_16.23: no box and no colour, only a grey name ahead of things that have a box of their own. */
+    private boolean plain;
 
     /** {@code middle} takes the free width (may be null); {@code rest} stands after it. */
     public BarGroup(String name, BiFunction<Color, Integer, Icon> glyph, Function<Theme, Theme.Token> colour, Component middle,
@@ -71,9 +73,21 @@ public final class BarGroup extends JPanel implements OneRow.Elastic, OneRow.Sli
         return this;
     }
 
+    /** V_16.23: a row with several of these: the names are grey, the switches count. */
+    public BarGroup plain() {
+        plain = true;
+        return this;
+    }
+
     /** Likes to be at least this wide when there is room, so it does not jump with every other name. */
     public BarGroup roomy(int px) {
         roomy = px;
+        return this;
+    }
+
+    /** V_16.23: this wide when there is room, whatever name is in it: what stands behind it does not move when the name changes. */
+    public BarGroup steady(int px) {
+        steady = px;
         return this;
     }
 
@@ -84,6 +98,9 @@ public final class BarGroup extends JPanel implements OneRow.Elastic, OneRow.Sli
 
     @Override
     public int bestWidth() {
+        if (steady > 0) {
+            return Math.max(leastWidth(), Theme.current().scaled(steady));
+        }
         return Math.max(roomy == 0 ? 0 : Theme.current().scaled(roomy), around() + (middle instanceof OneRow.Elastic e ? e.bestWidth() : 0));
     }
 
@@ -122,6 +139,9 @@ public final class BarGroup extends JPanel implements OneRow.Elastic, OneRow.Sli
 
     @Override
     protected void paintComponent(Graphics g0) {
+        if (plain) {
+            return;
+        }
         Theme t = Theme.current();
         Graphics2D g = (Graphics2D) g0.create();
         try {
@@ -145,6 +165,9 @@ public final class BarGroup extends JPanel implements OneRow.Elastic, OneRow.Sli
 
     private int nameWidth(boolean slim) {
         Theme t = Theme.current();
+        if (plain) {
+            return t.scaled(Theme.SPACE_2) + (slim ? t.scaled(14) : getFontMetrics(t.baseFont).stringWidth(name));
+        }
         return 2 * t.scaled(PAD) + (slim ? t.scaled(14) : t.scaled(20) + getFontMetrics(t.boldFont).stringWidth(name));
     }
 
@@ -152,7 +175,36 @@ public final class BarGroup extends JPanel implements OneRow.Elastic, OneRow.Sli
         return new Dimension(nameWidth(slim), Theme.current().scaled(Theme.CONTROL));
     }
 
+    private void paintPlain(JComponent c, Graphics g0) {
+        Theme t = Theme.current();
+        Graphics2D g = (Graphics2D) g0.create();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            Color ink = c instanceof JButton b && b.getModel().isRollover() ? t.accent.text() : t.muted;
+            g.setColor(ink);
+            g.setFont(t.baseFont);
+            FontMetrics fm = g.getFontMetrics();
+            int y = (c.getHeight() - fm.getHeight()) / 2 + fm.getAscent(), w = slim ? t.scaled(14) : fm.stringWidth(name);
+            if (slim) {
+                Icon ic = glyph.apply(ink, t.scaled(14));
+                ic.paintIcon(c, g, 0, (c.getHeight() - ic.getIconHeight()) / 2);
+            } else {
+                g.drawString(name, 0, y);
+            }
+            if (FocusRing.shows(c)) {
+                g.drawLine(0, y + 2, w, y + 2);
+            }
+        } finally {
+            g.dispose();
+        }
+    }
+
     private void paintName(JComponent c, Graphics g0) {
+        if (plain) {
+            paintPlain(c, g0);
+            return;
+        }
         Theme t = Theme.current();
         Color ink = colour.apply(t).text();
         Graphics2D g = (Graphics2D) g0.create();
@@ -169,7 +221,7 @@ public final class BarGroup extends JPanel implements OneRow.Elastic, OneRow.Sli
             if (!slim) {
                 g.drawString(name, x, y);
             }
-            if (c.isFocusOwner()) {
+            if (FocusRing.shows(c)) {
                 g.drawLine(slim ? t.scaled(PAD) : x, y + 2, slim ? t.scaled(PAD) + t.scaled(14) : x + fm.stringWidth(name), y + 2);
             }
         } finally {
@@ -210,6 +262,7 @@ public final class BarGroup extends JPanel implements OneRow.Elastic, OneRow.Sli
     private final class Live extends JButton {
         Live() {
             super(name);
+            FocusRing.on(this);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             addChangeListener(e -> BarGroup.this.repaint());
         }

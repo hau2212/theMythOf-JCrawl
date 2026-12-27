@@ -127,7 +127,7 @@ class V1621TimePageTest {
             List<ApiGroup> two = w.t.engine.groups().stream().filter(g -> g.branch().equals(ListWorld.CART)).limit(2).toList();
             w.act(() -> p.pick(two));
             assertEquals(2, ListWorld.get(p::pickedApis).size());
-            assertEquals("Gửi 2 mục chọn", ListWorld.get(p.bar.send::getText));
+            assertEquals("Gửi 2 mục", ListWorld.get(p.bar.send::getText));
             for (int i = 0; i < 30; i++) {
                 ListWorld.cap(w.t.engine, ListWorld.USER, "GET", "/api/v1/more/" + ListWorld.word(i), 200);
             }

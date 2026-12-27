@@ -2,7 +2,6 @@ package themythofcrawl.ui;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
-import java.awt.Component;
 import java.awt.Dimension;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -12,8 +11,6 @@ import java.util.Map;
 import java.util.function.Function;
 
 import javax.swing.BorderFactory;
-import javax.swing.JComponent;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JSplitPane;
@@ -34,8 +31,6 @@ import themythofcrawl.ui.GroupTable.Cell;
 import themythofcrawl.ui.GroupTable.Column;
 import themythofcrawl.ui.GroupTable.Line;
 import themythofcrawl.ui.kit.BarButton;
-import themythofcrawl.ui.kit.OneRow;
-import themythofcrawl.ui.kit.Pill;
 import themythofcrawl.ui.kit.SegmentedToggle;
 import themythofcrawl.ui.theme.Theme;
 
@@ -47,16 +42,19 @@ import themythofcrawl.ui.theme.Theme;
 final class ApiPane {
     enum View {
         ROLES("Theo vai trò", "Mỗi vai trò gọi được hay bị chặn"),
-        MESSAGES("Request và response", "Vai trò đang chọn đã gửi gì và nhận gì"),
+        MESSAGES(CallBar.MESSAGES),
         DIFF("Khác với lúc crawl", "So request, response của vai trò đang chọn với lúc crawl"),
-        HISTORY("Burp history", "Các lần trình duyệt gọi API này trong Proxy history, chọn một bản để thay"),
-        OLD("Bản cũ", "Các bản đã bị thay, dùng lại được");
+        HISTORY(CallBar.HISTORY),
+        OLD(CallBar.OLD);
 
-        final String label, tip;
+        final CallBar.Part part;
 
         View(String label, String tip) {
-            this.label = label;
-            this.tip = tip;
+            this(new CallBar.Part(label, tip));
+        }
+
+        View(CallBar.Part part) {
+            this.part = part;
         }
     }
 
@@ -66,11 +64,9 @@ final class ApiPane {
     private static final List<Column> SLIM = List.of(new Column("Vai trò", 150, 80, 0), new Column("Mã", 58, 48, 80));
 
     final JPanel panel = new JPanel(new BorderLayout());
-    final OneRow head = new OneRow(Theme.BAR_PAGE), heldHead = new OneRow(Theme.BAR_PAGE);
-    final SegmentedToggle toggle = new SegmentedToggle(java.util.Arrays.stream(View.values())
-            .map(v -> new SegmentedToggle.Option(v.label, v.tip, t -> t.accent, null)).toArray(SegmentedToggle.Option[]::new));
-    final BarButton see = new BarButton("").before("Xem:"), mark = new BarButton("Đánh dấu {id}").glyph(Icons::edit),
-            send = new BarButton("").glyph(Icons::send).look(BarButton.Look.TINT, t -> t.send), more = new BarButton("Thao tác");
+    final CallBar bar;
+    final SegmentedToggle toggle;
+    final BarButton send;
     final ApiPathLine template;
     final GroupTable roles = new GroupTable("Kết quả của từng vai trò", this::picked).free();
     final ComparePane diff = new ComparePane("Lúc crawl", "Vai trò");
@@ -79,14 +75,11 @@ final class ApiPane {
 
     private final MainPanel ui;
     private final Engine engine;
-    private final Runnable close;
-    private final JLabel number = Ui.bold(" "), heldPath = Ui.bold(" "), got = Ui.muted("");
-    private final Pill method = Pill.badge("GET", t -> t.method("GET")), heldMethod = Pill.badge("GET", t -> t.method("GET"));
-    private final JPanel north = new JPanel(new BorderLayout()), heldBar, headBar;
+    private final HeldBar heldBar;
+    private final MessagePair pair;
     private final CardLayout cards = new CardLayout(), rightCards = new CardLayout();
     private final JPanel body = new JPanel(cards), right = new JPanel(rightCards);
     private final JSplitPane beside;
-    private final OneRow edits = new OneRow(36);
     private final TypedViewer req;
     private final UiHost.Viewer resp;
     private final Map<String, RoleResult> lines = new HashMap<>();
@@ -103,76 +96,20 @@ final class ApiPane {
     ApiPane(MainPanel ui, Runnable close) {
         this.ui = ui;
         this.engine = ui.engine;
-        this.close = close;
-        req = new TypedViewer(ui.host.requestViewer(true));
-        resp = ui.host.responseViewer();
-        template = new ApiPathLine(ui);
-        toggle.setFixedHeight(Theme.CONTROL);
-        toggle.onChange(i -> open(View.values()[i]));
-        see.setToolTipText("Đổi phần đang xem của API này");
-        see.opens(this::viewMenu);
-        mark.setToolTipText("Bôi phần thay đổi trong đường dẫn (session, tên, mã) để các đường dẫn đó là một API");
-        mark.addActionListener(Ui.safe(e -> MarkDialog.open(ui, List.of(api))));
-        send.addActionListener(Ui.safe(e -> send()));
-        more.setToolTipText("Mọi việc khác với API này và vai trò đang chọn");
-        more.opens(() -> ui.api.menus.detail().menu());
-        BarButton x = BarButton.icon(ListSide::x, "Đóng khung chi tiết");
-        x.setToolTipText("Đóng khung chi tiết. Bấm hai lần vào một API để mở lại (Ctrl+Alt+2)");
-        x.addActionListener(Ui.safe(e -> close.run()));
-        for (BarButton b : List.of(see, mark, send, more, x)) {
-            b.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
-        }
-        head.left(number, method).middle(template).right(toggle, see, mark, send, more, x)
-                .squeeze("mark", mark).fold("path", template).foldInto("views", see, toggle).again(template).fold("path again", template).squeeze("send", send);
-        headBar = ListPage.framed(head, t -> t.surfaceAlt);
-
-        BarButton go = new BarButton("Gửi tới site").glyph(Icons::send).look(BarButton.Look.SOLID, t -> t.send);
-        go.addActionListener(Ui.safe(e -> resolve(ResolutionKind.FORWARD)));
-        BarButton draft = new BarButton("Giữ trên cây").glyph(Icons::strategyShield).look(BarButton.Look.TINT, t -> t.warning);
-        draft.setToolTipText("Site không nhận gì. Request nằm lại trên cây, trình duyệt nhận 200 giả");
-        draft.addActionListener(Ui.safe(e -> resolve(ResolutionKind.HOLD_AND_SPOOF)));
-        BarButton drop = new BarButton("Hủy request").glyph(Icons::stop).look(BarButton.Look.TINT, t -> t.danger);
-        drop.addActionListener(Ui.safe(e -> resolve(ResolutionKind.DROP)));
-        BarButton queue = new BarButton("Hàng chờ...").glyph(Icons::hourglass);
-        queue.setToolTipText("Mở cửa sổ Hàng chờ");
-        queue.addActionListener(Ui.safe(e -> ui.queue.show()));
-        BarButton pretty = new BarButton("Định dạng JSON").glyph(Icons::codeBraces);
-        pretty.addActionListener(Ui.safe(e -> pretty()));
-        BarButton hx = BarButton.icon(ListSide::x, "Đóng, request vẫn chờ duyệt");
-        hx.addActionListener(Ui.safe(e -> held(null)));
-        Pill waits = Pill.badge("Chờ duyệt, chưa gửi", t -> t.danger);
-        for (BarButton b : List.of(go, draft, drop, queue, pretty, hx)) {
-            b.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
-        }
-        heldHead.left(waits, heldMethod).middle(heldPath).right(go, draft, drop, pretty, queue, hx)
-                .squeeze("more", queue, pretty).fold("path", heldPath).squeeze("all", draft, drop).fold("waits", waits);
-        heldBar = ListPage.framed(heldHead, t -> t.danger.fill());
-
+        pair = new MessagePair(ui);
+        req = pair.req;
+        resp = pair.resp;
+        bar = new CallBar(ui, new Acts(close), i -> open(View.values()[i]), java.util.Arrays.stream(View.values()).map(v -> v.part).toArray(CallBar.Part[]::new)).unlisted();
+        toggle = bar.toggle;
+        send = bar.send;
+        template = bar.path;
+        heldBar = new HeldBar(ui, this::resolve, this::pretty, () -> held(null));
+        JPanel north = new JPanel(new BorderLayout());
         north.setOpaque(false);
-        north.add(headBar, BorderLayout.NORTH);
-        north.add(heldBar, BorderLayout.SOUTH);
+        north.add(bar.panel, BorderLayout.NORTH);
+        north.add(heldBar.panel, BorderLayout.SOUTH);
         panel.add(north, BorderLayout.NORTH);
-
-        // the messages: what can be done with the request stands above it
-        BarButton keep = new BarButton("Lưu sửa").glyph(Icons::save);
-        keep.setToolTipText("Giữ request vừa sửa cho vai trò này, chưa gửi");
-        keep.addActionListener(Ui.safe(e -> keep()));
-        BarButton back = new BarButton("Khôi phục").glyph(Icons::undo);
-        back.setToolTipText("Bỏ phần đã sửa của vai trò này, dùng lại request ban đầu");
-        back.addActionListener(Ui.safe(e -> restore()));
-        BarButton json = new BarButton("Định dạng JSON").glyph(Icons::codeBraces);
-        json.setToolTipText("Xuống dòng, thụt lề body JSON của request");
-        json.addActionListener(Ui.safe(e -> pretty()));
-        for (BarButton b : List.of(keep, back, json)) {
-            b.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
-        }
-        edits.left(Ui.bold("Request")).right(json, back, keep).squeeze("words", json, back, keep);
-        OneRow answer = new OneRow(36);
-        answer.left(Ui.bold("Response"), got).fold("got", got);
-        JSplitPane messages = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, side(edits, req.component()), side(answer, resp.component()));
-        messages.setResizeWeight(0.5);
-        messages.setBorder(BorderFactory.createEmptyBorder());
-        right.add(messages, View.MESSAGES.name());
+        right.add(pair.panel, View.MESSAGES.name());
         right.add(diff, View.DIFF.name());
 
         JPanel left = new JPanel(new BorderLayout());
@@ -205,17 +142,67 @@ final class ApiPane {
         for (View v : List.of(View.ROLES, View.MESSAGES, View.DIFF)) {
             view = v.name().equals(was) ? v : view;
         }
-        toggle.setSelectedIndex(view.ordinal(), false);
+        bar.look(view.ordinal());
         show(null);
     }
 
-    private static JComponent side(OneRow bar, Component viewer) {
-        JPanel p = new JPanel(new BorderLayout());
-        p.add(ListPage.framed(bar, t -> t.surface), BorderLayout.NORTH);
-        p.add(viewer, BorderLayout.CENTER);
-        p.setMinimumSize(new Dimension(Theme.current().scaled(120), 0));
-        p.setPreferredSize(new Dimension(Theme.current().scaled(300), 0));
-        return p;
+    /** The buttons above the messages. */
+    private final class Acts implements CallBar.Acts {
+        private final Runnable close;
+
+        Acts(Runnable close) {
+            this.close = close;
+        }
+
+        @Override
+        public void send() {
+            ApiPane.this.send();
+        }
+
+        @Override
+        public void save() {
+            keep();
+        }
+
+        @Override
+        public void json() {
+            pretty();
+        }
+
+        @Override
+        public void restore() {
+            ApiPane.this.restore();
+        }
+
+        /** The one whose messages are shown first, then the others that are picked. */
+        @Override
+        public List<RoleResult> roles() {
+            List<RoleResult> out = new ArrayList<>(pickedRoles());
+            if (view == View.MESSAGES || view == View.DIFF) {
+                if (shown != null) {
+                    out.remove(shown);
+                    out.add(0, shown);
+                }
+            }
+            return out;
+        }
+
+        @Override
+        public void after() {
+            asked = List.of();
+            changed();
+            ui.syncHeader();
+        }
+
+        @Override
+        public JPopupMenu all() {
+            return ui.api.menus.detail().menu();
+        }
+
+        @Override
+        public void close() {
+            close.run();
+        }
     }
 
     private void keys() {
@@ -241,8 +228,6 @@ final class ApiPane {
         boolean other = g != api;
         api = g;
         if (g == null) {
-            number.setText("Chưa chọn API");
-            number.setToolTipText(null);
             lines.clear();
             shown = null;
             roles.show(List.of());
@@ -251,23 +236,13 @@ final class ApiPane {
             compared = List.of();
             if (written) {
                 written = false;
-                req.show(null, new byte[0]);
-                resp.show(null, new byte[0]);
+                pair.clear();
             }
-        } else {
-            number.setText(Text.apiLabel(g.gid()));
-            number.setToolTipText(g.branch());
-            method.setText(g.method());
-            method.setToken(t -> t.method(g.method()));
-            if (other) {
-                roles.table.clearSelection();
-                shown = null;
-            }
+        } else if (other) {
+            roles.table.clearSelection();
+            shown = null;
         }
-        for (Component c : List.of(method, template, toggle, see, mark, send, more)) {
-            head.want(c, g != null);
-        }
-        template.show(g);
+        bar.show(g);
         lists();
         counts();
         arrange();
@@ -311,20 +286,12 @@ final class ApiPane {
     }
 
     private void counts() {
-        int n = api == null ? -1 : ui.burpHistory.times(api), old = api == null ? 0 : VersionsPane.old(api).size();
-        toggle.setOptionText(View.HISTORY.ordinal(), named(View.HISTORY, n));
-        toggle.setOptionText(View.OLD.ordinal(), named(View.OLD, old));
-        see.setText(named(view, view == View.HISTORY ? n : view == View.OLD ? old : 0));
-        head.revalidate();
-    }
-
-    private static String named(View v, int n) {
-        return n <= 0 ? v.label : v.label + " " + n;
+        bar.count(View.HISTORY.ordinal(), api == null ? -1 : ui.burpHistory.times(api));
+        bar.count(View.OLD.ordinal(), api == null ? 0 : VersionsPane.old(api).size());
     }
 
     void open(View v) {
         view = v;
-        toggle.setSelectedIndex(v.ordinal(), false);
         if (v != View.HISTORY && v != View.OLD) {                   // the two lists are looked at now and then, not for every API
             ui.uiPrefs.set(KEY_VIEW, v.name());
         }
@@ -338,30 +305,17 @@ final class ApiPane {
             lists();
         }
         counts();
+        bar.look(v.ordinal());
         arrange();
         ui.burpHistory.poke();
     }
 
-    private JPopupMenu viewMenu() {
-        ClusterMenu m = ClusterMenu.popup();
-        for (View v : View.values()) {
-            m.pick(toggle.optionText(v.ordinal()), null, v == view, () -> open(v)).setToolTipText(v.tip);
-        }
-        return m.menu();
-    }
-
     private void arrange() {
         boolean lone = held != null, two = lone || view == View.MESSAGES || view == View.DIFF;
-        headBar.setVisible(!lone);
-        heldBar.setVisible(lone);
+        bar.panel.setVisible(!lone);
+        heldBar.panel.setVisible(lone);
         cards.show(body, !lone && api == null ? "none" : !lone && (view == View.HISTORY || view == View.OLD) ? view.name() : "main");
         rightCards.show(right, !lone && view == View.DIFF ? View.DIFF.name() : View.MESSAGES.name());
-        edits.setVisible(true);
-        for (Component c : edits.getComponents()) {
-            if (c instanceof BarButton b) {
-                edits.want(b, !lone);
-            }
-        }
         beside.getLeftComponent().setVisible(!lone);
         right.setVisible(two);
         beside.setDividerSize(two && !lone ? 6 : 0);
@@ -524,10 +478,7 @@ final class ApiPane {
             answered = now;
             resp.show(g.service(), engine.responseOf(g, r));
         }
-        got.setText(g.bare() && r.original() ? Engine.NO_REQUEST : (r.editedSince() ? "Request vừa sửa, chưa gửi. Lần gửi trước: " : "") + ApiLook.verdict(g, r)
-                + (r.status() == null ? "" : ", " + r.status()) + (r.length() == null ? "" : ", " + r.length() + " byte")
-                + (r.elapsedMs() == null || r.elapsedMs() <= 0 ? "" : ", " + r.elapsedMs() + " ms"));
-        got.revalidate();
+        pair.about(g, r);
     }
 
     private static List<Object> signs(Object... of) {
@@ -627,6 +578,7 @@ final class ApiPane {
         List<RoleResult> rs = toSend();
         send.setText(rs.isEmpty() ? "Gửi lại mọi vai trò" : rs.size() > 1 ? "Gửi lại " + rs.size() + " vai trò"
                 : rs.get(0).original() ? "Gửi lại request gốc" : "Gửi lại bằng " + Text.cut(rs.get(0).roleName(), 24));
+        bar.row.revalidate();
         send.setToolTipText(rs.isEmpty() ? "Gửi API này tới site bằng mọi vai trò đang bật" : rs.size() == 1 && view == View.MESSAGES
                 ? "Gửi request đang hiện ở khung Request tới site, gồm cả phần vừa sửa" : "Gửi API này tới site bằng các vai trò đang chọn");
     }
@@ -661,18 +613,14 @@ final class ApiPane {
         asked = List.of();
         answered = List.of();
         if (pr != null) {
-            String host = pr.service() == null ? "" : pr.service().hostLabel();
-            heldMethod.setText(pr.method());
-            heldMethod.setToken(t -> t.method(pr.method()));
-            heldPath.setText(Text.shortPath(pr.path(), 60) + (Text.blank(pr.branchName()) ? "" : ", nhánh " + themythofcrawl.core.Hierarchy.leaf(pr.branchName())));
+            heldBar.show(pr);
             written = true;
-            heldPath.setToolTipText((host.isEmpty() ? "" : host + "\n") + pr.path() + "\n" + pr.branchName() + (Text.blank(pr.reason()) ? "" : "\n" + pr.reason()));
             req.show(pr.service(), pr.originalRequest());
             if (pr.draft() != null) {
                 req.put(pr.service(), pr.draft());
             }
             resp.show(pr.service(), TreeTab.heldPreviewBytes(pr));
-            got.setText("Chưa gửi tới site");
+            pair.say("đang giữ, sửa ở đây được rồi bấm Gửi tới site", null, "Chưa gửi tới site");
         }
         arrange();
         ui.api.heldShown(pr);

@@ -17,7 +17,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
-import javax.swing.JSplitPane;
 import javax.swing.SwingUtilities;
 
 import themythofcrawl.app.Engine;
@@ -32,7 +31,6 @@ import themythofcrawl.core.WorkScope;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.RoleResult;
 import themythofcrawl.ui.kit.BarButton;
-import themythofcrawl.ui.kit.Pill;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -44,9 +42,6 @@ import themythofcrawl.ui.theme.Theme;
  * </ul>
  */
 final class TreeTab {
-    private static final String CARD_API = "api";
-    private static final String CARD_HELD = "held";
-
     final JPanel panel = new JPanel(new BorderLayout());
     private final JPanel content = new JPanel(new BorderLayout());
     private final JPanel placeholder = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 40));
@@ -58,28 +53,15 @@ final class TreeTab {
     final BranchSide side;
     final BranchHead head;
     final ApiBlank blank;
-    final PageRow bar;
-    private final JButton windowBtn;
-    final JButton more;
-    private final JPanel topHeaderStack;
+    final PageTools bar;
+    private final BarButton windowBtn;
+    private final JPanel top = new JPanel(new BorderLayout());
     private final CardLayout cards = new CardLayout();
     private final JPanel middle = new JPanel(cards);
 
-    private static final String NOTHING = " Request: chọn một API, một vai trò hoặc một request đang chờ duyệt ở trên";
-    private final JLabel reqLabel = Ui.bold(NOTHING);
-    private final JLabel respLabel = Ui.bold(" Response");
+    private final MessagePair pair;
     private final TypedViewer req;
     private final UiHost.Viewer resp;
-
-    // Contextual inline action bar right above the Request/Response editors
-    private final CardLayout inlineCardLayout = new CardLayout();
-    private final JPanel inlineActionBar = new JPanel(inlineCardLayout);
-    private final Pill heldBadge = new Pill("Chờ duyệt · Chưa gửi", t -> t.danger, t -> Icons.strategyShield(t.danger.text(), 12));
-    private final JLabel heldMeta = Ui.muted("");
-    private final JButton quickSendBtn;
-    private final JButton quickSaveBtn;
-    private final JButton quickActionBtn;
-    private final JButton quickComposerBtn;
 
     final MarkDialogs.Strip markStrip;
     final CallTabs callTabs;
@@ -112,161 +94,18 @@ final class TreeTab {
         blank = new ApiBlank(ui);
         head = new BranchHead(ui, this::look).reveal(p -> tree.selectHeld(p.id()));
 
-        bar = new PageRow(ui, this::sendSelectedItems,
+        bar = new PageTools(ui, this::sendSelectedItems,
                 "Gửi tới site các mục đang chọn, bằng mọi vai trò đang bật (gồm cả request chờ duyệt)", this::menu);
-        more = bar.more;
-        // V_16.15: the view tools are icons (their names are in the tooltips); the picked path is in the status bar
-        BarButton open = PageRow.tool(Icons::chevronsDown, "Mở hết", "mở mọi nhánh và nhóm ở bên phải", () -> tree.expandFolders(true));
-        BarButton close = PageRow.tool(Icons::chevronsUp, "Thu hết", "thu gọn mọi nhánh ở bên phải", () -> tree.expandFolders(false));
-        windowBtn = PageRow.tool(Icons::window, "Mở cửa sổ riêng", "tách trang này ra một cửa sổ, kéo sang màn hình thứ 2 được", this::toggleWindow);
-        CrawlRoleButton role = new CrawlRoleButton(ui, true);
-        CrawlRoleButton roleShort = new CrawlRoleButton(ui, false);
-        bar.row.left(open, close, windowBtn).right(role, roleShort, bar.send, more)
-                .foldInto("role", roleShort, role).fold("window", windowBtn).fold("roleShort", roleShort).fold("open", open, close);
-
-        JPanel topStack = new JPanel(new BorderLayout());
-        topStack.setOpaque(false);
-        topStack.add(bar.panel, BorderLayout.NORTH);
+        windowBtn = window();
+        bar.with(open(), close(), windowBtn);
         markStrip = new MarkDialogs.Strip(ui);
-        topStack.add(markStrip, BorderLayout.CENTER);
-        this.topHeaderStack = topStack;
+        top.setOpaque(false);
+        top.add(markStrip, BorderLayout.CENTER);
 
-        // Editable Request viewer right inside TreeTab (Tree-First inline quick edit!)
-        req = new TypedViewer(ui.host.requestViewer(true));
-        resp = ui.host.responseViewer();
-
-        // ---- Card 1: Normal API / Role inline quick-edit & quick-send bar
-        quickSendBtn = Ui.solidSend("Gửi ngay", t -> Icons.send(t.send.onSolid(), 12), null);
-        quickSendBtn.setToolTipText("Gửi trực tiếp nội dung Request đang hiển thị (kể cả phần bạn vừa sửa tại chỗ)");
-        quickSendBtn.addActionListener(Ui.safe(e -> quickSendCurrent()));
-
-        quickSaveBtn = Ui.tonalBtn("Lưu request", t -> Icons.check(t.success.text(), 12), t -> t.success);
-        quickSaveBtn.setToolTipText("Lưu request vừa sửa (thêm / xóa / sửa header, body, path). Dòng Tài khoản crawl: sửa request gốc,"
-                + " mọi vai trò dựng lại từ đó; bản lúc bắt được giữ để khôi phục. Dòng vai trò: chỉ sửa request của vai trò đó.");
-        quickSaveBtn.addActionListener(Ui.safe(e -> quickSaveEdit()));
-
-        JButton fmtJsonApiBtn = Ui.secondaryBtn("Định dạng JSON", null);
-        fmtJsonApiBtn.setToolTipText("Định dạng đẹp JSON Body và cập nhật Content-Length");
-        fmtJsonApiBtn.addActionListener(Ui.safe(e -> formatCurrentRequestJson()));
-
-        JButton resetApiBtn = Ui.secondaryBtn("Khôi phục", t -> Icons.undo(t.muted, 12));
-        resetApiBtn.setToolTipText("Dòng Tài khoản crawl đã sửa: đưa về đúng request lúc bắt. Dòng khác: bỏ thay đổi chưa lưu.");
-        resetApiBtn.addActionListener(Ui.safe(e -> restoreOriginalRequest()));
-
-        JButton[] qaRef = new JButton[1];
-        quickActionBtn = Ui.secondaryBtn("Chặn & gửi lại", t -> Icons.withChevron(Icons.strategyShield(t.accent.text(), 12), t.fg));
-        quickActionBtn.setToolTipText("API này: chờ duyệt, giữ lại hay cho đi thẳng, và gửi lại với ID khác");
-        quickActionBtn.addActionListener(Ui.safe(e -> {
-            if (shownGroup != null) {
-                ActionMenus.forApi(ui, shownGroup, shown != null ? List.of(shown) : List.of(), this::onSelected).below(qaRef[0]);
-            } else {
-                ClusterMenu m = ClusterMenu.popup();
-                ActionMenus.general(m, ui, qaRef[0], null);
-                m.below(qaRef[0]);
-            }
-        }));
-        qaRef[0] = quickActionBtn;
-
-        quickComposerBtn = Ui.secondaryBtn("Soạn request...", t -> Icons.edit(t.info.text(), 12));
-        quickComposerBtn.setToolTipText("Sửa rồi gửi thử bằng một hay nhiều vai trò, tới địa chỉ khác, so các lần gửi, rồi mới lưu");
-        quickComposerBtn.addActionListener(Ui.safe(e -> {
-            if (shownGroup != null) {
-                ComposerForm.open(panel, engine, shownGroup, shown, () -> {
-                    ui.syncHeader();
-                    if (shownGroup != null && shown != null) {
-                        showEntry(shownGroup, shown);
-                    }
-                });
-            }
-        }));
-
-        JPanel apiQuickCard = new JPanel(new BorderLayout(6, 0)) {
-            @Override
-            public void updateUI() {
-                super.updateUI();
-                Theme t = Theme.current();
-                setBackground(t.surfaceAlt);
-                setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(1, 0, 1, 0, t.border),
-                        BorderFactory.createEmptyBorder(3, 6, 3, 6)));
-            }
-        };
-        apiQuickCard.setOpaque(true);
-        apiQuickCard.setBackground(Theme.current().surfaceAlt);
-        apiQuickCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 1, 0, Theme.current().border),
-                BorderFactory.createEmptyBorder(3, 6, 3, 6)));
-        apiQuickCard.add(Ui.flow(FlowLayout.LEFT, quickSendBtn, quickSaveBtn, fmtJsonApiBtn, resetApiBtn), BorderLayout.WEST);
-        apiQuickCard.add(Ui.flow(FlowLayout.RIGHT, quickActionBtn, quickComposerBtn), BorderLayout.EAST);
-
-        // ---- Card 2: Live HELD_PENDING inline quick-resolve bar (NO popup needed!)
-        JButton heldForwardBtn = Ui.solidSend("Gửi tới site", t -> Icons.send(t.send.onSolid(), 12), null);
-        heldForwardBtn.setToolTipText("Gửi ngay request này tới site, kèm mọi chỉnh sửa bên dưới");
-        heldForwardBtn.addActionListener(Ui.safe(e -> resolveShownHeld(ResolutionKind.FORWARD)));
-
-        JButton heldSaveDraftBtn = Ui.tonalBtn("Giữ trên cây",
-                t -> Icons.strategyShield(t.warning.text(), 12), t -> t.warning);
-        heldSaveDraftBtn.setToolTipText("Lưu request vào Cây để xem/gửi sau, không gửi tới site ngay");
-        heldSaveDraftBtn.addActionListener(Ui.safe(e -> resolveShownHeld(ResolutionKind.HOLD_AND_SPOOF)));
-
-        JButton heldDropBtn = Ui.dangerBtn("Hủy request", t -> Icons.stop(t.danger.text(), 12));
-        heldDropBtn.setToolTipText("Hủy request tại Proxy: không gửi tới site và không lưu");
-        heldDropBtn.addActionListener(Ui.safe(e -> resolveShownHeld(ResolutionKind.DROP)));
-
-        JButton heldFmtBtn = Ui.secondaryBtn("JSON", null);
-        heldFmtBtn.setToolTipText("Định dạng đẹp JSON Body và cập nhật Content-Length");
-        heldFmtBtn.addActionListener(Ui.safe(e -> formatCurrentRequestJson()));
-
-        JButton heldQueueBtn = Ui.secondaryBtn("Hàng chờ...", t -> Icons.strategyShield(t.muted, 12));
-        heldQueueBtn.setToolTipText("Mở cửa sổ Hàng chờ");
-        heldQueueBtn.addActionListener(Ui.safe(e -> ui.queue.show()));
-
-        JPanel heldQuickCard = new JPanel(new BorderLayout(8, 0)) {
-            @Override
-            public void updateUI() {
-                super.updateUI();
-                Theme t = Theme.current();
-                setBackground(t.danger.fill());
-                setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(1, 0, 1, 0, t.danger.border()),
-                        BorderFactory.createEmptyBorder(3, 6, 3, 6)));
-            }
-        };
-        heldQuickCard.setOpaque(true);
-        heldQuickCard.setBackground(Theme.current().danger.fill());
-        heldQuickCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 1, 0, Theme.current().danger.border()),
-                BorderFactory.createEmptyBorder(3, 6, 3, 6)));
-
-        heldMeta.setMinimumSize(new Dimension(0, 18));
-        JPanel heldLeft = new JPanel(new BorderLayout(6, 0));
-        heldLeft.setOpaque(false);
-        heldLeft.setMinimumSize(new Dimension(0, 22));
-        heldLeft.add(heldBadge, BorderLayout.WEST);
-        heldLeft.add(heldMeta, BorderLayout.CENTER);
-
-        heldQuickCard.add(heldLeft, BorderLayout.CENTER);
-        heldQuickCard.add(Ui.flow(FlowLayout.RIGHT, heldForwardBtn, heldSaveDraftBtn, heldDropBtn, heldFmtBtn, heldQueueBtn),
-                BorderLayout.EAST);
-
-        inlineActionBar.add(apiQuickCard, CARD_API);
-        inlineActionBar.add(heldQuickCard, CARD_HELD);
-        inlineCardLayout.show(inlineActionBar, CARD_API);
-
-        JPanel rq = new JPanel(new BorderLayout());
-        rq.add(reqLabel, BorderLayout.NORTH);
-        rq.add(req.component(), BorderLayout.CENTER);
-        JPanel rs = new JPanel(new BorderLayout());
-        rs.add(respLabel, BorderLayout.NORTH);
-        rs.add(resp.component(), BorderLayout.CENTER);
-        JSplitPane viewers = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, rq, rs);
-        viewers.setResizeWeight(0.5);
-
-
-        JPanel bottomPane = new JPanel(new BorderLayout(0, 0));
-        bottomPane.add(inlineActionBar, BorderLayout.NORTH);
-        callTabs = new CallTabs(ui, viewers);
-        bottomPane.add(callTabs, BorderLayout.CENTER);
+        pair = new MessagePair(ui);
+        req = pair.req;
+        resp = pair.resp;
+        callTabs = new CallTabs(ui, pair.panel, new Acts(), new HeldBar(ui, this::resolveShownHeld, this::formatCurrentRequestJson, this::closeHeld));
 
         tree.sections();
         tree.onRebuilt(this::work);                 // a branch that is worked on may have another name now
@@ -279,9 +118,9 @@ final class TreeTab {
         main.add(head.panel, BorderLayout.NORTH);
         main.add(middle, BorderLayout.CENTER);
         main.setMinimumSize(new Dimension(Theme.current().scaled(200), Theme.current().scaled(90)));
-        bottomPane.setMinimumSize(new Dimension(0, 120));
-        viewers.setPreferredSize(new Dimension(600, 200));
-        lower = new SideSplit(ui.uiPrefs, KEY_DETAIL, main, bottomPane, true);
+        callTabs.setMinimumSize(new Dimension(0, Theme.current().scaled(120)));
+        pair.panel.setPreferredSize(new Dimension(600, 200));
+        lower = new SideSplit(ui.uiPrefs, KEY_DETAIL, main, callTabs, true);
         side = new BranchSide(ui, false, false, lower.split).onPick(this::picked).onEverything(() -> look(List.of(), head.deep())).onGone(left -> look(left, head.deep()));
         if ("0".equals(ui.uiPrefs.get(KEY_DETAIL_BEFORE)) && ui.uiPrefs.get(KEY_DETAIL + "side") == null) {
             lower.open(false);                       // closed in an older version
@@ -289,14 +128,27 @@ final class TreeTab {
         if ("0".equals(ui.uiPrefs.get(KEY_SIDE))) {
             side.show(false);
         }
-        content.add(topHeaderStack, BorderLayout.NORTH);
+        content.add(top, BorderLayout.NORTH);
         content.add(side.split, BorderLayout.CENTER);
         placeholder.add(new JLabel("Trang này đang mở ở cửa sổ riêng."));
         placeholder.add(Ui.secondaryBtn("Gắn lại vào tab", null));
         ((JButton) placeholder.getComponent(1)).addActionListener(Ui.safe(e -> closeWindow()));
         panel.add(content, BorderLayout.CENTER);
         syncPicked();
-        syncQuickButtons();
+        callTabs.show(null);
+    }
+
+    // V_16.15: the view tools are icons (their names are in the tooltips); the picked path is in the status bar
+    private BarButton open() {
+        return PageTools.tool(Icons::chevronsDown, "Mở hết", "mở mọi nhánh và nhóm ở bên phải", () -> tree.expandFolders(true));
+    }
+
+    private BarButton close() {
+        return PageTools.tool(Icons::chevronsUp, "Thu hết", "thu gọn mọi nhánh ở bên phải", () -> tree.expandFolders(false));
+    }
+
+    private BarButton window() {
+        return PageTools.tool(Icons::window, "Mở cửa sổ riêng", "tách trang này ra một cửa sổ, kéo sang màn hình thứ 2 được", this::toggleWindow);
     }
 
     // =================================================================== which branch is shown
@@ -407,11 +259,51 @@ final class TreeTab {
         syncPicked();
     }
 
-    private void syncQuickButtons() {
-        boolean hasApi = shownGroup != null && shownHeld == null;
-        quickSendBtn.setEnabled(hasApi);
-        quickSaveBtn.setEnabled(hasApi);
-        quickComposerBtn.setEnabled(hasApi);
+    /** The buttons above the messages. */
+    private final class Acts implements CallBar.Acts {
+        @Override
+        public void send() {
+            quickSendCurrent();
+        }
+
+        @Override
+        public void save() {
+            quickSaveEdit();
+        }
+
+        @Override
+        public void json() {
+            formatCurrentRequestJson();
+        }
+
+        @Override
+        public void restore() {
+            restoreOriginalRequest();
+        }
+
+        @Override
+        public List<RoleResult> roles() {
+            return shown == null ? List.of() : List.of(shown);
+        }
+
+        @Override
+        public void after() {
+            ui.syncHeader();
+            if (shownGroup != null && shown != null) {
+                showEntry(shownGroup, shown);
+            }
+        }
+
+        @Override
+        public JPopupMenu all() {
+            ui.useSource(tree);
+            return ApiMenus.forApis(ui, ApiTab.listOf(shownGroup), new ApiMenus.At(callTabs.bar.more, 16, 16, shown == null || shown.original() ? List.of() : roles(), this::after)).menu();
+        }
+
+        @Override
+        public void close() {
+            setDetailVisible(false);
+        }
     }
 
     private byte[] currentEditorBytes(byte[] fallback) {
@@ -437,7 +329,7 @@ final class TreeTab {
                 return;
             }
             if (shownHeld != null && heldSel.contains(shownHeld)) {
-                heldGone(r.done() > 0);
+                heldGone();
             }
             build();
         }
@@ -455,7 +347,7 @@ final class TreeTab {
         }
         HeldSend.Result r = HeldSend.go(ui, List.of(pr), kind, this::keepHeld);
         if (!r.stopped()) {
-            heldGone(r.done() > 0 && HeldSend.sends(kind));
+            heldGone();
             build();
         }
     }
@@ -468,10 +360,25 @@ final class TreeTab {
         }
     }
 
-    private void heldGone(boolean sent) {
+    private void heldGone() {
         shownHeld = null;
-        inlineCardLayout.show(inlineActionBar, CARD_API);
-        respLabel.setText(sent ? " Response: đang gửi tới site..." : " Response");
+        nothing();
+    }
+
+    /** Nothing is picked: what was in the viewers belongs to nothing any more. */
+    private void nothing() {
+        shownGroup = null;
+        shown = null;
+        pair.clear();
+        callTabs.show(null);
+    }
+
+    /** The user looks away from a held request; it goes on waiting. */
+    private void closeHeld() {
+        keepHeld();
+        shownHeld = null;
+        nothing();
+        tree.tree.clearSelection();
     }
 
     private void quickSendCurrent() {
@@ -491,20 +398,21 @@ final class TreeTab {
     }
 
     private void sendAdHocAsync(ApiGroup g, RoleResult r, byte[] payload) {
-        quickSendBtn.setEnabled(false);
-        respLabel.setText(" Response: đang gửi tới site...");
+        callTabs.bar.send.setEnabled(false);
+        pair.answer(null, "đang gửi tới site...");
         Thread t = new Thread(() -> {
             Engine.AdHocSendResult res = engine.sendAdHocRequest(g.service(), payload, null, g, ActionEngine.ActionMode.NONE);
             SwingUtilities.invokeLater(() -> {
-                quickSendBtn.setEnabled(shownGroup != null);
-                if (res.error() != null && !res.error().isEmpty()) {
-                    respLabel.setText(" Response: không gửi được, " + res.error());
-                    resp.show(g.service(), ("Loi gui request: " + asciiSafe(res.error()))
-                            .getBytes(StandardCharsets.ISO_8859_1));
-                } else {
-                    respLabel.setText(" Response vừa gửi: mã " + res.status() + ", "
-                            + HistoryPane.number(res.response() != null ? res.response().length : 0) + " byte, " + HistoryPane.number((int) Math.min(Integer.MAX_VALUE, res.elapsedMs())) + " ms");
-                    resp.show(g.service(), res.response());
+                callTabs.bar.send.setEnabled(true);
+                if (shownGroup == g && shown == r) {                 // something else may be looked at by now
+                    if (res.error() != null && !res.error().isEmpty()) {
+                        pair.answer(null, "không gửi được: " + res.error());
+                        resp.show(g.service(), ("Loi gui request: " + asciiSafe(res.error())).getBytes(StandardCharsets.ISO_8859_1));
+                    } else {
+                        pair.answer(res.status(), "vừa gửi, " + HistoryPane.number(res.response() != null ? res.response().length : 0) + " byte, "
+                                + HistoryPane.number((int) Math.min(Integer.MAX_VALUE, res.elapsedMs())) + " ms");
+                        resp.show(g.service(), res.response());
+                    }
                 }
                 ui.flash("Đã gửi nhanh " + g.method() + " " + Text.shortPath(g.path(), 36)
                         + ": HTTP " + res.status());
@@ -589,7 +497,7 @@ final class TreeTab {
     private JPopupMenu menu() {
         BranchTree of = used();
         ui.useSource(of);
-        ClusterMenu m = TreeMenus.menu(ui, of, more, 16, 16);
+        ClusterMenu m = TreeMenus.menu(ui, of, bar.at(), 16, 16);
         if (m == null) {
             m = ClusterMenu.popup();
         }
@@ -599,6 +507,7 @@ final class TreeTab {
         all.item("Thu hết", Icons::chevronsUp, "bên phải", () -> tree.expandFolders(false));
         all.check("Danh sách nhánh bên trái", "Ctrl+Alt+1", side.shown(), on -> toggleSide());
         all.check("Khung chi tiết", "Ctrl+Alt+2", detailVisible(), on -> toggleDetail());
+        ui.top.lines(all);
         all.item(window == null ? "Mở trang này ở cửa sổ riêng" : "Gắn lại vào tab", Icons::window, this::toggleWindow);
         side.lines(all.sub("Danh sách nhánh", Icons::layers));
         all.cluster(Theme.Cluster.MINOR);
@@ -609,8 +518,8 @@ final class TreeTab {
         }).setToolTipText("Mỗi nhánh có thêm 1 dòng mờ: API trong danh sách chuẩn mà tài khoản đang mở chưa gọi");
         all.cluster(Theme.Cluster.MINOR);
         all.item("Hướng dẫn chặn và gửi lại...", Icons::info,
-                () -> Ui.popover(more, "Chặn và gửi lại", Help.GATE));
-        all.item("Hướng dẫn chọn nhiều...", Icons::info, () -> Ui.popover(more, "Chọn nhiều", Help.SELECT));
+                () -> Ui.popover(bar.at(), "Chặn và gửi lại", Help.GATE));
+        all.item("Hướng dẫn chọn nhiều...", Icons::info, () -> Ui.popover(bar.at(), "Chọn nhiều", Help.SELECT));
         return m.menu();
     }
 
@@ -646,21 +555,13 @@ final class TreeTab {
         shownHeld = pr;
         shownGroup = null;
         shown = null;
-        callTabs.show(null);
-        String host = pr.service() != null ? pr.service().hostLabel() : "";
-        String meta = pr.method() + " " + Text.shortPath(pr.path(), 34)
-                + (host.isEmpty() ? "" : " · " + host) + " · " + pr.reason();
-        heldMeta.setText(meta);
-        heldMeta.setToolTipText(meta);
-        inlineCardLayout.show(inlineActionBar, CARD_HELD);
-        reqLabel.setText(" Request đang giữ, sửa ở đây được rồi bấm Gửi tới site: " + pr.url());
-        respLabel.setText(" Response: chưa có, request chưa được gửi tới site");
+        callTabs.held(pr);
+        pair.say("đang giữ, sửa ở đây được rồi bấm Gửi tới site", null, "Chưa gửi tới site");
         req.show(pr.service(), pr.originalRequest());
         if (pr.draft() != null) {
             req.put(pr.service(), pr.draft());
         }
         resp.show(pr.service(), heldPreviewBytes(pr));
-        syncQuickButtons();
     }
 
     /**
@@ -685,7 +586,7 @@ final class TreeTab {
                 + "Thao tac nhanh ngay phia tren:\n"
                 + "  1. Sua truc tiep Raw HTTP ben trai (neu can)\n"
                 + "  2. Bam 'Gui toi site' de gui that\n"
-                + "  3. Bam 'Luu nhap' de giu lai tren Cay (khong gui)\n"
+                + "  3. Bam 'Giu tren cay' de giu lai, khong gui\n"
                 + "  4. Bam 'Huy request' de huy han\n";
         return preview.getBytes(StandardCharsets.ISO_8859_1);
     }
@@ -755,15 +656,10 @@ final class TreeTab {
         ui.project.setDoing(g);
         shown = r;
         callTabs.show(g);
-        inlineCardLayout.show(inlineActionBar, CARD_API);
-        Object st = r.status() != null ? r.status() : r.state();
-        reqLabel.setText(g.bare() ? " Request: " + Engine.NO_REQUEST
-                : " Request của " + r.roleName() + ", sửa ở đây được: " + Text.apiLabel(g.gid()) + ", " + g.endpoint());
-        respLabel.setText(" Response của " + r.roleName() + ": " + (r.status() != null ? "mã " + st : st) + (r.length() != null ? ", độ dài " + HistoryPane.number(r.length()) : ""));
+        pair.about(g, r);
         req.show(g.service(), engine.editedRequestOf(g, r));
         resp.show(g.service(), engine.responseOf(g, r));
         shownState = r.state() + "/" + r.responseBlob();
-        syncQuickButtons();
     }
 
     /** A response that arrives for the entry below the tree is shown without re-selecting it. */
@@ -793,14 +689,7 @@ final class TreeTab {
             boolean stillPending = pending.stream().anyMatch(p -> p.id() == id);
             if (!stillPending) {
                 shownHeld = null;
-                inlineCardLayout.show(inlineActionBar, CARD_API);
-                if (shownGroup != null && shown != null) {
-                    showEntry(shownGroup, shown);
-                } else {
-                    reqLabel.setText(NOTHING);
-                    respLabel.setText(" Response");
-                    syncQuickButtons();
-                }
+                nothing();
             }
         }
 
@@ -841,9 +730,11 @@ final class TreeTab {
         panel.revalidate();
         panel.repaint();
         JCheckBox onTop = new JCheckBox("Luôn nằm trên các cửa sổ khác");
+        onTop.setOpaque(false);
         onTop.addActionListener(Ui.safe(e -> window.setAlwaysOnTop(onTop.isSelected())));
+        BarButton back = PageTools.tool(Icons::window, "Gắn lại vào tab", "đưa trang này về tab Burp", this::closeWindow);
         JPanel rootPanel = new JPanel(new BorderLayout());
-        rootPanel.add(Ui.flow(FlowLayout.LEFT, onTop), BorderLayout.NORTH);
+        rootPanel.add(bar.window(open(), close(), back, onTop), BorderLayout.NORTH);
         rootPanel.add(content, BorderLayout.CENTER);
         window.getContentPane().add(rootPanel);
         Theme.track(rootPanel);
@@ -855,7 +746,7 @@ final class TreeTab {
         window.setSize(new Dimension(980, 900));
         window.setLocationRelativeTo(panel);
         window.setVisible(true);
-        windowBtn.setToolTipText("Gắn lại vào tab: đưa cây về tab Burp");
+        words(windowBtn, "Gắn lại vào tab", "đưa trang này về tab Burp");
     }
 
     void closeWindow() {
@@ -869,7 +760,13 @@ final class TreeTab {
         panel.add(content, BorderLayout.CENTER);
         panel.revalidate();
         panel.repaint();
-        windowBtn.setToolTipText("Mở cửa sổ riêng: tách cây ra một cửa sổ (kéo sang màn hình thứ 2)");
+        bar.windowClosed();
+        words(windowBtn, "Mở cửa sổ riêng", "tách trang này ra một cửa sổ, kéo sang màn hình thứ 2 được");
+    }
+
+    private static void words(BarButton b, String name, String tip) {
+        b.setToolTipText(name + ": " + tip);
+        b.getAccessibleContext().setAccessibleName(name);
     }
 
     void dispose() {
@@ -910,12 +807,13 @@ final class TreeTab {
         setSideVisible(!side.shown());
     }
 
+    /** The line above the APIs: the branch, with or without what is below it, send all of it (Ctrl+Alt+3). */
     boolean toolbarVisible() {
-        return topHeaderStack.isVisible();
+        return head.panel.isVisible();
     }
 
     void setToolbarVisible(boolean on) {
-        topHeaderStack.setVisible(on);
+        head.panel.setVisible(on);
         panel.revalidate();
     }
 

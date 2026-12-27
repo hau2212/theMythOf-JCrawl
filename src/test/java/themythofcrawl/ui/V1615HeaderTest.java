@@ -83,9 +83,13 @@ class V1615HeaderTest {
     /** Everything on at once: capture, sending, the gate with requests that wait, a queue, a round, a child copy, Gửi riêng. */
     private static void crowded(MainPanel ui, boolean on) {
         TopBar b = ui.top;
-        for (Component c : new Component[] {b.queue, b.carry, b.round, b.quiet}) {
+        for (Component c : new Component[] {b.queue, b.gateNow, b.sendNow, b.quiet, b.roundNow}) {
             b.row.want(c, on);
         }
+        for (Component c : new Component[] {b.carry, b.round}) {
+            b.full.want(c, on);
+        }
+        b.gateNow.setText(on ? "Chặn: 12 chờ duyệt" : "Chặn: Tắt");
         b.queue.setText(on ? "Chờ gửi 1234 (12 giây)" : "");
         b.round.setText(on ? "Round 4903: 1280/1300 API" : "");
         b.apis.setText(on ? "12345 API" : "3 API");
@@ -105,9 +109,12 @@ class V1615HeaderTest {
                     for (int w = 620; w <= 2600; w += 20) {
                         String about = (busy ? "busy, " : "") + w + " px, " + branch;
                         oneRow(b.row, w, Theme.BAR_TOP, about);
-                        for (Component always : new Component[] {b.capture, b.sendMode, b.gateSwitch, b.menu}) {
+                        oneRow(b.full, w, Theme.BAR_TOP, about);
+                        for (Component always : new Component[] {b.pill, ui.treeTab.bar.send, b.arrow, b.sendMode, b.gateSwitch, ui.treeTab.bar.more, b.menu}) {
                             assertTrue(always.isVisible() && always.getWidth() > 0, about + ": " + who(always));
                         }
+                        assertTrue(b.full.has(b.capture.getParent()) || w < 760, about + ": the switch has a name and two sides");
+                        assertTrue(b.row.has(b.views) != b.row.has(b.viewList), about + ": one way to change the view");
                         if (w >= 1000 && (!busy || w >= 1280)) {
                             assertTrue(b.row.has(b.targetGroup), about + ": the target branch is on the bar");
                         }
@@ -137,6 +144,7 @@ class V1615HeaderTest {
             crowded(ui, true);
             for (int w : new int[] {620, 700, 860, 1000, 1200, 1400, 1700, 2200}) {
                 oneRow(b.row, w, Theme.BAR_TOP, w + " px");
+                oneRow(b.full, w, Theme.BAR_TOP, w + " px");
                 List<String> lines = new ArrayList<>();
                 for (Component c : b.menu().menu().getComponents()) {
                     if (c instanceof javax.swing.JMenuItem i) {
@@ -147,9 +155,11 @@ class V1615HeaderTest {
                 assertEquals(!b.row.has(b.apis), lines.contains(b.apis.getText()), w + " px: " + lines);
                 assertEquals(!b.row.has(b.todo) && !b.row.has(b.todoShort), lines.contains(b.todo.getText()), w + " px: " + lines);
                 assertEquals(!b.row.has(b.find), lines.contains("Tìm nhanh"), w + " px: " + lines);
+                assertEquals(!b.row.has(b.look), lines.contains("Hiển thị..."), w + " px: " + lines);
+                assertEquals(!b.full.has(b.role) && !b.full.has(b.roleShort), lines.contains("Crawl bằng"), w + " px: " + lines);
                 assertTrue(lines.contains("Dự án và workspace..."));
                 assertFalse(b.row.has(b.todo) && b.row.has(b.todoShort), "the same number twice");
-                assertEquals(b.row.folded("names"), b.capture.getParent().getComponent(0).getPreferredSize().width < 40, w + " px: the names of the switches");
+                assertEquals(b.full.folded("names"), b.capture.getParent().getComponent(0).getPreferredSize().width < 40, w + " px: the names of the switches");
             }
         });
     }
@@ -166,20 +176,47 @@ class V1615HeaderTest {
         });
     }
 
-    /** The bars of the three pages with a tree: the same height, whatever is on them, down to a small window. */
+    /** The three views have the same buttons at the same places; another page has none of them. */
     @Test
     void everyPageHasTheSameBar(@TempDir Path dir) throws Exception {
         V1615MenuTest.withUi(dir, (ui, e) -> {
-            for (PageRow bar : List.of(ui.treeTab.bar, ui.history.bar, ui.api.barRow)) {
+            TopBar b = ui.top;
+            List<PageTools> all = List.of(ui.treeTab.bar, ui.history.bar, ui.api.barRow);
+            for (int w : new int[] {700, 760, 900, 1100, 1300, 1500, 1920}) {
                 for (int n : new int[] {0, 7, 1234}) {
-                    bar.count(n);
-                    for (int w = 760; w <= 2000; w += 40) {
-                        oneRow(bar.row, w, Theme.BAR_PAGE, bar.send.getText() + " at " + w + " px");
-                        assertTrue(bar.send.isVisible(), "Gửi stays at " + w + " px");
-                        assertTrue(bar.more.isVisible(), "Thao tác stays at " + w + " px");
+                    List<List<java.awt.Rectangle>> places = new ArrayList<>();
+                    for (int v = 0; v < 3; v++) {
+                        ui.showView(v);
+                        all.get(v).count(n);
+                        String about = all.get(v).send.getText() + " in view " + v + " at " + w + " px";
+                        oneRow(b.row, w, Theme.BAR_TOP, about);
+                        oneRow(b.full, w, Theme.BAR_TOP, about);
+                        List<java.awt.Rectangle> at = new ArrayList<>();
+                        for (int i = 0; i < 3; i++) {
+                            assertEquals(i == v, all.get(i).send.isVisible(), about);
+                            assertEquals(i == v, all.get(i).more.isVisible(), about);
+                        }
+                        for (Component c : new Component[] {b.pill, b.targetGroup, b.views, b.viewList, b.look, all.get(v).send, b.arrow}) {
+                            at.add(c == b.viewList || !c.isVisible() ? new java.awt.Rectangle() : c.getBounds());
+                        }
+                        for (Component c : new Component[] {b.capture.getParent(), b.sendMode.getParent(), b.gateSwitch.getParent(), all.get(v).more, b.menu}) {
+                            at.add(c.getBounds());
+                        }
+                        places.add(at);
                     }
+                    assertEquals(places.get(0), places.get(1), w + " px, " + n);
+                    assertEquals(places.get(0), places.get(2), w + " px, " + n);
                 }
             }
+            ui.selectTab(ui.matrix.panel);
+            oneRow(b.row, 1500, Theme.BAR_TOP, "another page");
+            oneRow(b.full, 1500, Theme.BAR_TOP, "another page");
+            for (PageTools p : all) {
+                assertFalse(p.send.isVisible() || p.more.isVisible() || p.tools.stream().anyMatch(Component::isVisible));
+            }
+            assertFalse(b.views.isVisible() || b.viewList.isVisible() || b.look.isVisible() || b.role.isVisible());
+            ui.selectTab(ui.roles.panel);
+            assertTrue(b.full.has(b.role), "only the matrix has this button too");
         });
     }
 
@@ -198,7 +235,7 @@ class V1615HeaderTest {
                     ui.top.target.path(TARGETS[2]);
                     for (int w = Theme.current().scaled(620); w <= 3000; w += 60) {
                         oneRow(ui.top.row, w, Theme.BAR_TOP, size + " pt, " + w + " px");
-                        oneRow(ui.treeTab.bar.row, Math.max(w, Theme.current().scaled(700)), Theme.BAR_PAGE, size + " pt, " + w + " px");
+                        oneRow(ui.top.full, w, Theme.BAR_TOP, size + " pt, " + w + " px");
                     }
                 });
             }
@@ -214,7 +251,7 @@ class V1615HeaderTest {
     void everyButtonSaysWhatItDoes(@TempDir Path dir) throws Exception {
         V1615MenuTest.withUi(dir, (ui, e) -> {
             crowded(ui, true);
-            for (OneRow row : List.of(ui.top.row, ui.treeTab.bar.row, ui.history.bar.row, ui.api.barRow.row)) {
+            for (OneRow row : List.of(ui.top.row, ui.top.full)) {
                 for (Component c : row.getComponents()) {
                     if (c instanceof AbstractButton b) {
                         String name = b.getAccessibleContext().getAccessibleName();

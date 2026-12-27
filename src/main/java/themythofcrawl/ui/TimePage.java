@@ -22,6 +22,7 @@ import java.util.SortedMap;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
@@ -29,8 +30,6 @@ import javax.swing.Timer;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.ApiLook;
-import themythofcrawl.core.Audit;
-import themythofcrawl.core.AuditLevel;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.Text;
 import themythofcrawl.core.TimeLog;
@@ -55,7 +54,8 @@ final class TimePage {
             LONG_AGO = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     final JPanel panel = new JPanel(new BorderLayout());
-    final PageRow bar;
+    final PageTools bar;
+    private final JComponent filterBar;
     final OneRow filters = new OneRow(Theme.BAR_PAGE);
     final SearchField search = new SearchField("Tìm số API, path, host", 22);
     final BarButton day = new BarButton("Mọi ngày").glyph(Icons::clock);
@@ -82,16 +82,16 @@ final class TimePage {
         this.ui = ui;
         this.engine = ui.engine;
         typing.setRepeats(false);
-        bar = new PageRow(ui, () -> ui.send(pickedApis()), "Gửi tới site các API đang chọn, bằng mọi vai trò đang bật", this::menu);
-        BarButton open = PageRow.tool(Icons::chevronsDown, "Mở hết", "mở mọi nhóm", () -> table.foldAll(false));
-        BarButton close = PageRow.tool(Icons::chevronsUp, "Thu hết", "thu gọn mọi nhóm", () -> table.foldAll(true));
+        bar = new PageTools(ui, () -> ui.send(pickedApis()), "Gửi tới site các API đang chọn, bằng mọi vai trò đang bật", this::menu);
+        BarButton open = PageTools.tool(Icons::chevronsDown, "Mở hết", "mở mọi nhóm", () -> table.foldAll(false));
+        BarButton close = PageTools.tool(Icons::chevronsUp, "Thu hết", "thu gọn mọi nhóm", () -> table.foldAll(true));
         BarButton export = new BarButton("Xuất").glyph(Icons::export).opens(() -> {
             ClusterMenu m = ClusterMenu.popup();
             exportItems(m);
             return m.menu();
         });
         export.setToolTipText("Xuất Excel, báo cáo hoặc ma trận");
-        bar.row.left(open, close).right(export, bar.send, bar.more).fold("export", export).fold("open", open, close);
+        bar.with(open, close, export);
 
         search.setToolTipText("Tìm số API, đường dẫn, nhánh, STT, nhãn (Ctrl+F)");
         search.setPreferredSize(new Dimension(Theme.current().scaled(230), Theme.current().scaled(Theme.CONTROL)));
@@ -103,11 +103,8 @@ final class TimePage {
         filters.left(search, day);
         chips.put(filters);
 
-        JPanel north = new JPanel(new BorderLayout());
-        north.setOpaque(false);
-        north.add(bar.panel, BorderLayout.NORTH);
-        north.add(ListPage.framed(filters, t -> t.surface), BorderLayout.SOUTH);
-        panel.add(north, BorderLayout.NORTH);
+        filterBar = ListPage.framed(filters, t -> t.surface);
+        panel.add(filterBar, BorderLayout.NORTH);
         JScrollPane s = MainPanel.scroll(table.table);
         s.setBorder(BorderFactory.createEmptyBorder());
         JPanel box = new JPanel(new GridBagLayout());
@@ -418,24 +415,35 @@ final class TimePage {
         chips.choose(null);
     }
 
+    boolean filtersVisible() {
+        return filterBar.isVisible();
+    }
+
+    void setFiltersVisible(boolean on) {
+        filterBar.setVisible(on);
+        panel.revalidate();
+    }
+
     // ------------------------------------------------------------------ menus
     /** "Thao tác": what can be done with what is picked, then what is about the whole page. */
     JPopupMenu menu() {
         ui.useSource(table.table);
         List<ApiGroup> gs = pickedApis();
-        ClusterMenu m = gs.isEmpty() ? ClusterMenu.popup() : ApiMenus.forApis(ui, gs, new ApiMenus.At(bar.more, 16, 16, List.of(), () -> stale = true));
-        if (bar.row.folded("export")) {
+        ClusterMenu m = gs.isEmpty() ? ClusterMenu.popup() : ApiMenus.forApis(ui, gs, new ApiMenus.At(bar.at(), 16, 16, List.of(), () -> stale = true));
+        if (bar.folded()) {
             exportItems(m.cluster(Theme.Cluster.PUSH).sub("Xuất", Icons::export));
         }
         m.cluster(Theme.Cluster.VIEW);
         ClusterMenu page = m.sub("Cả trang", Icons::clock);
         page.item("Mở hết", Icons::chevronsDown, () -> table.foldAll(false));
         page.item("Thu hết", Icons::chevronsUp, () -> table.foldAll(true));
+        page.check("Thanh tìm và lọc", "Ctrl+Alt+3", filtersVisible(), this::setFiltersVisible);
+        ui.top.lines(page);
         page.item("Chép báo cáo dạng chữ", Icons::document, all.size() + " API", this::copyReport);
         page.cluster(Theme.Cluster.MINOR);
-        page.item("Hướng dẫn chọn nhiều...", Icons::info, () -> Ui.popover(bar.more, "Chọn nhiều", Help.SELECT));
+        page.item("Hướng dẫn chọn nhiều...", Icons::info, () -> Ui.popover(bar.at(), "Chọn nhiều", Help.SELECT));
         m.also(Theme.Cluster.ROLE);
-        ActionMenus.general(m.sub("Chặn và gửi lại", Icons::strategyShield), ui, bar.more, () -> stale = true);
+        ActionMenus.general(m.sub("Chặn và gửi lại", Icons::strategyShield), ui, bar.at(), () -> stale = true);
         return m.menu();
     }
 

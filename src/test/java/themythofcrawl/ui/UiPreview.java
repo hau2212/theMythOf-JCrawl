@@ -468,13 +468,13 @@ public final class UiPreview {
         if ("top".equals(only)) {
             SwingUtilities.invokeAndWait(() -> {
                 fr[0].setSize(new Dimension(1500, 130));
-                ui[0].setTopCompact(false);
+                ui[0].top.open(true);
                 fr[0].validate();
             });
             Thread.sleep(700);
             shot(fr[0], out.resolve("only_top_full.png").toFile());
             SwingUtilities.invokeAndWait(() -> {
-                ui[0].setTopCompact(true);
+                ui[0].top.open(false);
                 fr[0].validate();
             });
             Thread.sleep(700);
@@ -507,6 +507,7 @@ public final class UiPreview {
             javax.swing.JPopupMenu.setDefaultLightWeightPopupEnabled(true);
             SwingUtilities.invokeAndWait(() -> {
                 fr[0].setSize(new Dimension(1500, 760));
+                ui[0].top.open(true);
                 fr[0].validate();
                 ui[0].top.menu.doClick();
             });
@@ -726,6 +727,10 @@ public final class UiPreview {
                                 ui[0].treeTab.tree.selectGroup(g);
                                 ui[0].api.select(g, null);
                             });
+                        }
+                        if (Boolean.getBoolean("open")) {                     // V_16.23: -Dopen=true, both rows of buttons that are closed most of the time
+                            ui[0].top.open(true);
+                            ui[0].treeTab.callTabs.bar.open(true);
                         }
                         if (System.getProperty("icons") != null || System.getProperty("spacing") != null) {   // V_16.23: -Dicons=TILE -Dspacing=WIDE
                             ui[0].update(cfg -> {

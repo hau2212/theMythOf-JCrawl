@@ -191,6 +191,11 @@ final class Commands {
         l.add(new Command("Báo lỗi JCrawl...", "Ghi vấn đề vào nhật ký trên máy này, kèm các bước vừa làm", "report bug bao loi", "Ctrl+Alt+E",
                 () -> IssueForm.open(ui, ui.root(), "trang " + ui.selectedTabTitle())));
         l.add(new Command("Ẩn / hiện đầu trang", "Thêm chỗ cho bảng", "header dau trang", "Ctrl+Alt+H", () -> ui.setHeaderVisible(!ui.headerVisible())));
+        l.add(new Command("Mở / đóng hàng nút của thanh trên", "Bắt, gửi vai trò, chặn, crawl bằng, dự án, thao tác, menu", "thanh tren cong tac bat tat mo rong thu gon toolbar",
+                TopBar.KEYS, () -> {
+                    ui.setHeaderVisible(true);
+                    ui.top.open(!ui.top.open());
+                }));
         l.add(new Command("Thu gọn / mở rộng menu trái", "Menu trái chỉ còn icon, thêm chỗ cho bảng", "rail menu sidebar icon thu gon mo rong", "Ctrl+Alt+M",
                 () -> ui.shell.setRailCollapsed(!ui.shell.railCollapsed())));
         for (Inbox.Kind k : ui.inbox.kinds()) {

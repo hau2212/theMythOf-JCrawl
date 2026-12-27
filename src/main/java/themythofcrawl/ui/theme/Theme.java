@@ -43,8 +43,10 @@ public final class Theme {
 
     /** V_16.15: every button, field and switch of a bar is this high, so nothing on a row stands out by its size. */
     public static final int CONTROL = 30;
-    public static final int BAR_TOP = 44;
+    public static final int BAR_TOP = 40;
     public static final int BAR_PAGE = 46;
+    /** V_16.23: the lines above the messages of a call. */
+    public static final int BAR_CALL = 38;
     public static final int BAR_STATUS = 26;
     /** Corners of a control, and of the small labels in rows. */
     public static final int ROUND = 5;

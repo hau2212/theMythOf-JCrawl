@@ -193,9 +193,14 @@ final class SetForm {
         page.designs.keep(set.designs(kinds().stream().filter(k -> on.contains(k.id())).map(ExportPage.Kind::design).toList()));
     }
 
-    /** The files of the set that can be made now. */
+    /** The files of the set that can be made. What went to the client is read again every minute: a file that waits for that is one of them. */
     List<ExportPage.Kind> can() {
-        return set == null ? List.of() : kinds().stream().filter(k -> set.designs().contains(k.design()) && no(k).isEmpty()).toList();
+        return set == null ? List.of() : kinds().stream().filter(k -> set.designs().contains(k.design()) && (no(k).isEmpty() || waits(k))).toList();
+    }
+
+    /** It is not known yet what has gone out before, only for a moment. */
+    private boolean waits(ExportPage.Kind k) {
+        return k.no().get().isEmpty() && page.about(k.design()) == null;
     }
 
     private boolean client(ExportPage.Kind k) {
@@ -253,6 +258,8 @@ final class SetForm {
 
     // ------------------------------------------------------------------ the files
     private boolean running;
+    /** The button was pressed, and the files are made as soon as everything is read. */
+    private boolean asked;
 
     boolean running() {
         return running;
@@ -270,6 +277,18 @@ final class SetForm {
             return;
         }
         ExportSet s = set;
+        if (l.stream().anyMatch(this::waits)) {
+            if (!asked) {
+                asked = true;
+                ui.clientPage.whenReady(() -> {
+                    asked = false;
+                    if (set == s) {
+                        run();
+                    }
+                });
+            }
+            return;
+        }
         String as = s.lang();
         List<Line> team = new ArrayList<>();
         Deque<String> clients = new ArrayDeque<>();

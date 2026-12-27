@@ -33,7 +33,7 @@ final class ApiTabMenus {
             return whole();
         }
         ui.useSource(tab.table);
-        ClusterMenu m = ApiMenus.forApis(ui, gs, new ApiMenus.At(tab.barRow.more, 16, 16, List.of(), tab::afterAction));
+        ClusterMenu m = ApiMenus.forApis(ui, gs, new ApiMenus.At(tab.barRow.at(), 16, 16, List.of(), tab::afterAction));
         m.cluster(Theme.Cluster.MINOR);
         ClusterMenu all = m.sub("Cả trang", Icons::api);
         sending(all);
@@ -60,7 +60,7 @@ final class ApiTabMenus {
         String path = of.size() == 1 ? of.get(0) : engine.activeBranch().name();
         branch(m.sub(of.size() == 1 ? "Nhánh đang xem" : "Nhánh đích", Icons::branch), path, of.size() == 1);
         m.cluster(Theme.Cluster.ROLE);
-        ActionMenus.general(m.sub("Chặn và gửi lại", Icons::strategyShield), ui, tab.barRow.more, tab::afterAction);
+        ActionMenus.general(m.sub("Chặn và gửi lại", Icons::strategyShield), ui, tab.barRow.at(), tab::afterAction);
         kinds(m.sub("Nhãn, mẫu {id}, loại nhánh", Icons::tag));
         folded(m);
         minor(m);
@@ -111,7 +111,7 @@ final class ApiTabMenus {
 
     private void minor(ClusterMenu m) {
         m.cluster(Theme.Cluster.MINOR);
-        m.item("Hướng dẫn chép và chọn nhiều...", Icons::info, () -> Ui.popover(tab.barRow.more, "Chép và chọn nhiều", Help.COPY + "\n\n" + Help.SELECT));
+        m.item("Hướng dẫn chép và chọn nhiều...", Icons::info, () -> Ui.popover(tab.barRow.at(), "Chép và chọn nhiều", Help.COPY + "\n\n" + Help.SELECT));
         m.cluster(Theme.Cluster.DANGER);
         m.item("Xóa toàn bộ API và nhánh...", Icons::clean, () -> {
             if (ui.confirmDialog("Xóa mọi API đã bắt, đưa danh sách nhánh về mặc định và cho phép bắt lại từ đầu?\nVị trí giữ chỗ vẫn được nhớ.")) {
@@ -122,7 +122,7 @@ final class ApiTabMenus {
 
     /** What has no room on the bars now. */
     private void folded(ClusterMenu m) {
-        if (tab.barRow.row.folded("export")) {
+        if (tab.exportFolded()) {
             export(m.cluster(Theme.Cluster.PUSH).sub("Xuất", Icons::export));
         }
         if (tab.isLayoutFolded()) {
@@ -157,10 +157,7 @@ final class ApiTabMenus {
         keyed(m, "Khung chi tiết", "Ctrl+Alt+2", tab.paneVisible(ApiTab.Pane.DETAIL), () -> tab.togglePane(ApiTab.Pane.DETAIL));
         keyed(m, "Thanh tìm và lọc", "Ctrl+Alt+3", tab.paneVisible(ApiTab.Pane.TOOLBAR), () -> tab.togglePane(ApiTab.Pane.TOOLBAR));
         keyed(m, "Menu trái có tên", "Ctrl+Alt+M", !ui.shell.railCollapsed(), () -> ui.shell.setRailCollapsed(!ui.shell.railCollapsed()));
-        keyed(m, "Thanh trên cùng", "Ctrl+Alt+H", ui.headerVisible(), () -> {
-            ui.setHeaderVisible(!ui.headerVisible());
-            tab.saveLayout();
-        });
+        ui.top.lines(m);
         keyed(m, "Hiện từng API trong danh sách nhánh", "", tab.tree.showApis(), () -> tab.setTreeShowsApis(!tab.tree.showApis()));
         m.cluster(Theme.Cluster.VIEW).note("Bố cục có sẵn");
         m.item("Crawl: cây và bảng", Icons::folder, () -> tab.applyPreset("crawl"));

@@ -33,6 +33,8 @@ import themythofcrawl.ui.theme.Theme;
 final class Reachable {
     /** Client property of a button that does the same as a command of the search. */
     static final String NOT_LISTED = "tmoc.search.no";
+    /** V_16.23: a client property of a button in a row that is closed most of the time: a Runnable that opens the row. */
+    static final String OPENER = "jcrawl.opener";
     private final MainPanel ui;
     /** What is in the search already: the name of a command, or "page|button". */
     private final Set<String> seen;
@@ -62,6 +64,7 @@ final class Reachable {
             String name = p.getValue();
             List<AbstractButton> all = buttons(page);
             ui.shell.toolsOf(page).forEach(c -> all.addAll(buttons(c)));         // what stands at the right of the row of pages belongs to it
+            all.addAll(ui.top.buttonsOf(page));                                  // and so do the buttons of the view in the bar at the top
             for (AbstractButton b : all) {
                 if (Boolean.TRUE.equals(b.getClientProperty(NOT_LISTED))) {
                     continue;
@@ -142,7 +145,10 @@ final class Reachable {
         if (page != null) {
             ui.selectTab(page);
         }
-        Component under = at.isShowing() && at.getWidth() > 0 ? at : page != null ? page : ui.top.menu;
+        Component under = at.isShowing() && at.getWidth() > 0 ? at : page == null || ui.top.full.isAncestorOf(at) ? ui.top.at(at) : page;
+        if (under == null || !under.isShowing()) {
+            under = ui.root();
+        }
         if (!under.isShowing()) {
             return;
         }
@@ -184,6 +190,13 @@ final class Reachable {
             if (x.getParent() instanceof JTabbedPane sub) {
                 sub.setSelectedComponent(x);
             }
+        }
+        if (b.getClientProperty(OPENER) instanceof Runnable row) {
+            row.run();
+        }
+        if (ui.top.full.isAncestorOf(b)) {
+            ui.setHeaderVisible(true);
+            ui.top.open(true);
         }
         if (b.isShowing()) {
             b.scrollRectToVisible(new Rectangle(0, 0, b.getWidth(), b.getHeight()));

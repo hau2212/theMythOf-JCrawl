@@ -51,9 +51,11 @@ public class BarButton extends JButton implements OneRow.Slim {
     private boolean slim;
     private double progress = -1;
     private Supplier<JPopupMenu> list;
+    private String[] steady = {};
 
     public BarButton(String text) {
         super(text);
+        FocusRing.on(this);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         setRolloverEnabled(true);
     }
@@ -76,6 +78,13 @@ public class BarButton extends JButton implements OneRow.Slim {
         glyph = g;
         revalidate();
         repaint();
+        return this;
+    }
+
+    /** V_16.23: always wide enough for any of these words, so nothing beside it moves when the words change. */
+    public BarButton steady(String... words) {
+        steady = words.clone();
+        revalidate();
         return this;
     }
 
@@ -157,6 +166,14 @@ public class BarButton extends JButton implements OneRow.Slim {
 
     @Override
     public int fullWidth() {
+        int w = needs();
+        for (String s : steady) {
+            w = Math.max(w, width(before, s));
+        }
+        return w;
+    }
+
+    private int needs() {
         return width(before, getText() == null ? "" : getText());
     }
 
@@ -265,7 +282,7 @@ public class BarButton extends JButton implements OneRow.Slim {
                 g.setColor(edge);
                 g.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
             }
-            if (isFocusOwner()) {
+            if (FocusRing.shows(this)) {
                 g.setColor(look == Look.SOLID ? tok.onSolid() : t.info.base());
                 g.setStroke(new BasicStroke(t.scaled(2)));
                 int in = t.scaled(look == Look.SOLID ? 3 : 1);
@@ -280,7 +297,7 @@ public class BarButton extends JButton implements OneRow.Slim {
     private void paintContent(Graphics2D g, Theme t, int w, int h, Color ink) {
         String text = slim || getText() == null ? "" : getText();
         String before = slim ? "" : this.before;
-        int x = t.scaled(PAD) + (chevron ? 0 : Math.max(0, w - fullWidth()) / 2);    // wider than it needs: in the middle; a list: at the left
+        int x = t.scaled(PAD) + (chevron || slim ? 0 : Math.max(0, w - needs()) / 2);    // wider than it needs: in the middle; a list: at the left
         if (glyph != null) {
             Icon ic = glyph.apply(ink, glyphSize(t));
             if (text.isEmpty() && before.isEmpty() && !chevron) {

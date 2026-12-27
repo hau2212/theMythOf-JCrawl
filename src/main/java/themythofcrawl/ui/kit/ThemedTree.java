@@ -492,6 +492,15 @@ public class ThemedTree extends JTree {
     }
 
     @Override
+    public void addNotify() {
+        super.addNotify();
+        KeepRow.on(this, () -> {
+            int r = getLeadSelectionRow();
+            return r >= 0 && isRowSelected(r) ? getRowBounds(r) : null;
+        });
+    }
+
+    @Override
     public void updateUI() {
         super.updateUI();
         if (!ready || updatingUi) {

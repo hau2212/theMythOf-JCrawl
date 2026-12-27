@@ -241,29 +241,30 @@ final class V22BetaTest {
 
                 // Wide mode -> not compact initially (V_16.15: by the real widths of the buttons)
                 ui.updateResponsiveChrome(1900);
-                assertFalse(ui.isHeaderCompact());
-                assertFalse(ui.api.barRow.row.folded("export"));
+                assertTrue(ui.top.row.has(ui.top.targetGroup));
+                assertFalse(ui.api.exportFolded());
 
-                // Manual collapse works in wide full-screen mode too!
-                ui.setTopCompact(true);
-                assertTrue(ui.isHeaderCompact());
-                ui.setTopCompact(false);
-                assertFalse(ui.isHeaderCompact());
+                // V_16.23: the row with the switches is closed until it is asked for, whatever the width
+                assertEquals(Theme.current().scaled(Theme.BAR_TOP) + 1, ui.headerPanel().getPreferredSize().height);
+                ui.top.open(true);
+                assertEquals(2 * Theme.current().scaled(Theme.BAR_TOP) + 2, ui.headerPanel().getPreferredSize().height);
+                ui.top.open(false);
 
                 // Split-screen mode (760px): the top bar drops words first (V_16.15), so the target branch is still there
                 ui.updateResponsiveChrome(760);
-                assertFalse(ui.isHeaderCompact(), "at 760px only the words go, not the target branch");
+                assertTrue(ui.top.row.has(ui.top.targetGroup), "at 760px only the words go, not the target branch");
                 assertTrue(ui.headerPanel().getMinimumSize().width <= 760);
-                ui.updateResponsiveChrome(600);
-                assertTrue(ui.isHeaderCompact(), "no room at 600px: the target branch is in the menu");
+                ui.updateResponsiveChrome(500);
+                assertFalse(ui.top.row.has(ui.top.targetGroup), "no room at 500px: the target branch is in the menu");
+                ui.showView(MainPanel.VIEW_API);
                 ui.updateResponsiveChrome(760);
-                assertTrue(ui.api.barRow.row.folded("export"), "at 760px Xuất is in Thao tác");
+                assertTrue(ui.api.exportFolded(), "at 760px Xuất is in Thao tác");
 
-                // V_16.15: there is no second row any more; what has no room is in the menu
+                // what has no room is in the menu
                 assertTrue(ui.top.menu().menu().getComponentCount() > 8);
                 assertEquals(Theme.current().scaled(Theme.BAR_TOP) + 1, ui.headerPanel().getPreferredSize().height);
                 ui.updateResponsiveChrome(1900);
-                assertFalse(ui.isHeaderCompact());
+                assertTrue(ui.top.row.has(ui.top.targetGroup));
             } finally {
                 ui.dispose();
             }

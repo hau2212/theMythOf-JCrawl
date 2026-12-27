@@ -113,12 +113,13 @@ public class V1615MenuTest {
         ui.api.setFocusBranch(LONG, true);
         out.put("Bảng API một nhánh", t.whole());
         ui.api.showAll();
-        ui.api.applyResponsiveChrome(700);
+        ui.showView(MainPanel.VIEW_API);
+            ui.updateResponsiveChrome(760);
         ui.api.setPaneVisible(ApiTab.Pane.TOOLBAR, false);
         out.put("Bảng API hẹp", t.whole());
         out.put("Bảng API hẹp có chọn", t.page());
         ui.api.setPaneVisible(ApiTab.Pane.TOOLBAR, true);
-        ui.api.applyResponsiveChrome(1600);
+        ui.updateResponsiveChrome(1600);
         out.put("Xuất", t.export());
         out.put("Bố cục", t.layout());
         out.put("Cột", t.columns());
@@ -288,7 +289,8 @@ public class V1615MenuTest {
             List<String> picked = words(t.page());
             assertTrue(picked.containsAll(List.of("Gửi bằng mọi vai trò", "Cả trang", "Gửi mọi API đã bắt", "Xóa toàn bộ API và nhánh...")), picked.toString());
             assertFalse(picked.contains("Xuất Excel (.xlsx)..."), "that has a button of its own");
-            ui.api.applyResponsiveChrome(700);
+            ui.showView(MainPanel.VIEW_API);
+            ui.updateResponsiveChrome(760);
             ui.api.setPaneVisible(ApiTab.Pane.TOOLBAR, false);
             List<String> narrow = words(t.page());
             assertTrue(narrow.containsAll(words(t.export())), narrow.toString());
@@ -323,7 +325,7 @@ public class V1615MenuTest {
             tree.expandFolders(true);
             tree.selectBranchPath("Trang chủ");
             List<String> right = words(TreeMenus.menu(ui, tree, tree.tree, 0, 0).menu());
-            JPopupMenu button = ((themythofcrawl.ui.kit.BarButton) ui.treeTab.more).lines();
+            JPopupMenu button = ui.treeTab.bar.more.lines();
             assertNotNull(button);
             List<String> all = words(button);
             assertEquals(right, all.subList(0, right.size()));
