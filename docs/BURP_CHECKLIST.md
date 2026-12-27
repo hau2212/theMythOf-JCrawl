@@ -17,14 +17,14 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 3 | Thêm host web thử vào Target > Scope. Chọn nhánh, bật **Bắt request**, mở 2-3 trang | API hiện ở Thu thập, đúng nhánh đã chọn. Đổi 3 cách xem (Theo nhánh / Theo thời gian / Bảng API) đều thấy cùng API | |
 | 4 | Tắt Bắt request, tải lại trang | Không thêm API mới | |
 | 5 | Phân quyền > Vai trò: thêm 1 vai trò với cookie / token của tài khoản test, bật nó. Chọn 1 API GET, `Ctrl+Enter` | Có kết quả theo vai trò (mã HTTP), Ma trận cập nhật. Logger++ thấy các request này (tool Extensions) | |
-| 6 | Bật **Chặn** (Hỏi trước, POST). Trên trình duyệt bấm 1 nút gửi POST | Trình duyệt đợi. Request hiện trong hàng chờ. Tự kiểm tra (mở lại) ghi "1 request đang chờ duyệt" | |
-| 7 | Bấm **Gửi tới site** cho request đó | Trình duyệt nhận phản hồi. Nhật ký ghi "Đã gửi tới site ... qua Burp". **Logger++ thấy đúng request đó** | |
+| 6 | Bật **Chặn** (Cài đặt > Chặn: Method có POST, Khi chặn thì = Hỏi tôi trước). Trên trình duyệt bấm 1 nút gửi POST | Trình duyệt đợi. Request hiện trong Hàng chờ. Tự kiểm tra (mở lại) ghi "1 request đang chờ duyệt" | |
+| 7 | Trong **Hàng chờ** bấm **Gửi 1 request** | Trình duyệt nhận phản hồi. Nhật ký ghi "Đã gửi tới site ... qua Burp". **Logger++ thấy đúng request đó** | |
 | 8 | Bỏ host khỏi Target > Scope. Bật Logger++ "In scope items only". Lặp lại bước 6-7 | Trước khi gửi, JCrawl hỏi: Thêm vào Scope rồi gửi / Gửi luôn / Thôi. Chọn "Thêm vào Scope rồi gửi": host trở lại Scope và Logger++ thấy request | |
-| 9 | Lặp lại bước 6, lần này bấm **Hủy request** | Request không tới site (Logger++ không có, web không đổi) | |
-| 10 | Đặt "Chờ duyệt tối đa" = 1 phút. Lặp lại bước 6 và không bấm gì | Sau 1 phút trình duyệt được trả lời; request được giữ trên cây, không gửi tới site | |
+| 9 | Lặp lại bước 6, lần này bấm **Hủy 1 request** (ở thanh đỏ trên cây là **Hủy request**) | Request không tới site (Logger++ không có, web không đổi) | |
+| 10 | Đặt "Chờ duyệt tối đa" = 1 phút, bật **Tự gửi**. Lặp lại bước 6 và không bấm gì | Sau 1 phút trình duyệt được trả lời; request được giữ trên cây. Site và Logger++ không thấy request nào, cả từ các vai trò khác | |
 | 11 | Proxy > HTTP history: chọn 3 request, chuột phải > Extensions > theMythOf-JCrawl > **Thêm vào Danh sách đẩy** | Menu có 6 dòng của JCrawl, nằm gọn trong một mục, có icon màu. Dự án > Đẩy lên server có 3 dòng đã chọn; xem được request / response; sửa ghi chú, bỏ chọn, xóa 1 dòng được | |
 | 12 | **Xuất file cho Logger++**, nạp file đó vào Logger++ | Logger++ hiện đúng các request trong danh sách. Web thử không nhận thêm request nào (không gửi lại) | |
-| 13 | Cài đặt: tích / bỏ "Hiện tùy chọn nâng cao"; gõ "Repeater" vào ô tìm | Bỏ tích thì chỉ còn tùy chọn cơ bản; gõ tìm thì hiện cả dòng nâng cao khớp. Áp dụng không đổi giá trị nào | |
+| 13 | Cài đặt: bấm "Hiện thêm ... tùy chọn ít dùng" rồi "Ẩn bớt tùy chọn ít dùng"; gõ "Repeater" vào ô tìm | Ẩn bớt thì chỉ còn tùy chọn hay dùng; gõ tìm thì hiện cả dòng ít dùng khớp. Không giá trị nào đổi | |
 | 14 | `Ctrl+1..5`, `Alt+1..9`, `Alt+0`, `Ctrl+K` gõ "tự kiểm tra" | Đúng khu vực / trang như README; lệnh mở được Tự kiểm tra | |
 | 15 | Đóng Burp và mở lại cùng project | Workspace mở lại, API và vai trò còn nguyên | |
 | 16 | Gửi lại một API đang 200 với dữ liệu sai để site trả 400 | API vẫn hiện 200; mở "Bản cũ" thấy lần 400. Đẩy API đó lên server: đẩy bản 200, Logger++ không có thêm request nào tới site | |
@@ -82,7 +82,19 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 68 | Để bản web mở 10 phút không đụng tới, rồi bấm một trang khác | Trang vẫn chạy, không báo mất kết nối | |
 | 69 | Kéo cửa sổ Burp còn khoảng 1000 px, đi qua mọi trang | Không mất nút nào; chỗ thiếu chỗ thì gom vào nút ba chấm hoặc "+n" | |
 | 70 | Tạo hai workspace cùng tên ở hai thư mục, bắt 1 API vào cái thứ hai, rồi vào **Mở dự án** xóa cái thứ nhất | Xóa đúng cái đã chọn; API ở cái thứ hai còn nguyên | |
-| 71 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
+| 71 | Bật **Chặn**, để 3 request đứng lại ở 2 nhánh. Trong **Hàng chờ** sửa nội dung 1 cái (có chữ tiếng Việt), bấm **Chọn hết** rồi **Gửi 3 request** | Site nhận đúng 3 request, cái đã sửa là bản đã sửa, chữ tiếng Việt nguyên vẹn. Trình duyệt nhận đủ phản hồi. Logger++ thấy cả 3 | |
+| 72 | Với 1 request đang chờ, bấm **Giữ 1 request trên cây**. Sau đó chọn nó trên cây rồi gửi | Trước khi gửi, site và Logger++ không thấy gì. Gửi từ cây thì Logger++ thấy đúng 1 request | |
+| 73 | Chuột phải một nhánh > **Vai trò và luật** > **Chờ duyệt**. Bấm nút gửi POST khi đang crawl ở nhánh đó, rồi ở nhánh khác. Nạp lại extension và làm lại | Chỉ nhánh đã chọn bị dừng, cả sau khi nạp lại. `Ctrl+Z` ngay sau khi đặt thì hết dừng | |
+| 74 | Cài đặt > Chặn > **Luật riêng**: thêm luật cho đường dẫn đăng nhập / làm mới token đi thẳng, rồi bật Chặn với mọi POST | Đăng nhập và làm mới token chạy bình thường, POST khác đứng lại | |
+| 75 | Tắt **Chặn** ở thanh trên, bấm nút gửi POST, rồi bật lại | Lúc tắt request đi thẳng. Bật lại thì luật và thiết lập còn nguyên | |
+| 76 | Cài đặt > Chặn > **Thử một request**: dán một địa chỉ thật, đọc câu trả lời, rồi làm đúng request đó trên trình duyệt | Kết quả trên trình duyệt giống câu trả lời. Dòng mới trong **Nhật ký chặn** ghi cùng luật đó | |
+| 77 | Web thử: bắt API danh sách và API DELETE của cùng loại bản ghi, đặt **Cách gửi lại** = Tự động, gửi DELETE bằng 2 vai trò | Logger++ thấy mỗi vai trò xóa một ID khác nhau. **Kho ID** đánh dấu các ID đó đã dùng | |
+| 78 | Web thử: API DELETE, **Cách gửi lại** = Tạo trước, chọn API tạo và chỗ lấy ID mới, rồi **Gọi API tạo trước rồi gửi** | Logger++ thấy POST tạo rồi DELETE với đúng ID vừa tạo, mỗi tài khoản một cặp. Request của API không đổi | |
+| 79 | Web thử: API POST tạo bản ghi có mã hoặc email không được trùng, chọn **Đổi trường không được trùng rồi gửi** bằng 2 tài khoản | Hai bản ghi mới trên site với hai giá trị khác nhau. Request của API không đổi | |
+| 80 | Bật **Trả request về Proxy (cách cũ)** trong Cài đặt > Chặn, làm lại bước 6 và 7, rồi tắt | Trình duyệt vẫn nhận phản hồi. Nếu bước 7 đạt khi công tắc này tắt thì báo lại để bỏ hẳn cách cũ | |
+| 81 | Để 1 request đang chờ rồi bỏ tích *Loaded* của extension | Trình duyệt được trả lời ngay, không treo. Request đó không tới site | |
+| 82 | Đặt "Khi chặn thì" = giữ lại, trả 200 giả. Trên trình duyệt bấm nút Xóa hai lần thật nhanh | Cả hai request ở trên cây, trình duyệt nhận 200 giả, site và Logger++ không thấy cái nào | |
+| 83 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
 
 Ghi chú
 

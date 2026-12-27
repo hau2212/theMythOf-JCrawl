@@ -80,7 +80,7 @@ final class IdsForm {
     private record Read(List<Row> rows, Set<String> kinds, long turn) {
     }
 
-    private static final List<Column> COLUMNS = List.of(new Column("ID", 220, 120, 0), new Column("Loại", 210, 110, 0), new Column("Tình trạng", 124, 112, 140),
+    private static final List<Column> COLUMNS = List.of(new Column("ID", 220, 120, 0), new Column("Loại", 210, 110, 0), new Column("Tình trạng", 140, 128, 160),
             new Column("Lấy từ", 96, 84, 130), new Column("API đã thấy ID này", 230, 120, 0), new Column("Giờ", 104, 80, 130));
     private static final String UNKNOWN = "default", EVERY = "*", ANY_KIND = "Mọi loại";
     private static final int KINDS = 10, STEPS = 20;

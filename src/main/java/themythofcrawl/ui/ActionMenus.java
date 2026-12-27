@@ -33,7 +33,7 @@ final class ActionMenus {
         ids(m, ui, g, rows, after);
         m.cluster(Theme.Cluster.MINOR);
         m.item("Kho ID...", Icons::idPool, () -> IdsForm.open(ui, g));
-        m.item("Hàng chờ duyệt...", Icons::hourglass, () -> ui.queue.show());
+        m.item("Hàng chờ...", Icons::hourglass, () -> ui.queue.show());
         return m;
     }
 
@@ -143,7 +143,7 @@ final class ActionMenus {
         m.cluster(Theme.Cluster.ROLE);
         m.item("Thiết lập chặn...", Icons::strategyShield, engine.gate().on() ? "đang bật" : "đang tắt", () -> ui.settings.go(Setting.Part.GATE));
         m.item("Luật riêng...", Icons::sliders, rules == 0 ? "chưa có" : rules + " đang bật", () -> ui.settings.show(GateList.KEY));
-        m.item("Hàng chờ duyệt...", Icons::hourglass, held > 0 ? held + " request" : "trống", () -> ui.queue.show());
+        m.item("Hàng chờ...", Icons::hourglass, held > 0 ? held + " request" : "trống", () -> ui.queue.show());
         m.item("Nhật ký chặn...", Icons::clock, log + " dòng", () -> GateLogForm.open(ui));
         m.item("Thử luật chặn...", Icons::playTest, () -> GateTryForm.open(ui));
         m.check("Giữ lại mọi API thao tác khi crawl", engine.gate().holdsActions(),

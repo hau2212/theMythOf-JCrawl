@@ -23,12 +23,13 @@ final class SpoofBridge {
     static final long TTL_MS = 60_000L;
 
     private static final class Entry {
-        final String exact, route, response;
+        final String exact, route;
+        final byte[] response;
         final long until;
         /** Another request with the same address took the response: the request itself may still come, and must find it. */
         boolean lent;
 
-        Entry(String exact, String route, String response, long until) {
+        Entry(String exact, String route, byte[] response, long until) {
             this.exact = exact;
             this.route = route;
             this.response = response;
@@ -52,7 +53,7 @@ final class SpoofBridge {
         return empty;
     }
 
-    synchronized void record(Service service, byte[] raw, String spoofResponse) {
+    synchronized void record(Service service, byte[] raw, byte[] spoofResponse) {
         long now = clock.getAsLong();
         waiting.removeIf(e -> now > e.until);
         waiting.add(new Entry(exactFingerprint(service, raw), routeFingerprint(service, raw), spoofResponse, now + TTL_MS));
@@ -60,7 +61,7 @@ final class SpoofBridge {
     }
 
     /** The waiting response for this request (removed), or null. */
-    synchronized String consume(Service service, byte[] raw) {
+    synchronized byte[] consume(Service service, byte[] raw) {
         long now = clock.getAsLong();
         waiting.removeIf(e -> now > e.until);
         String ex = exactFingerprint(service, raw), rt = routeFingerprint(service, raw);

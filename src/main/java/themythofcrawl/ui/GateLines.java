@@ -97,7 +97,7 @@ final class GateLines {
         private static final long serialVersionUID = 1L;
         final ModernToggleSwitch on = new ModernToggleSwitch(false);
         final Sentence says = new Sentence(false);
-        final BarButton queue = new BarButton("Mở hàng chờ").glyph(Icons::hourglass);
+        final BarButton queue = new BarButton("Mở Hàng chờ").glyph(Icons::hourglass);
         private final transient Engine engine;
         private boolean filling;
 
@@ -132,7 +132,7 @@ final class GateLines {
             }
             says.say(w);
             int n = engine.proxyQueue().pendingCount();
-            queue.setText(n == 0 ? "Mở hàng chờ" : "Mở hàng chờ (" + n + ")");
+            queue.setText(n == 0 ? "Mở Hàng chờ" : "Mở Hàng chờ (" + n + ")");
             queue.look(n == 0 ? BarButton.Look.PLAIN : BarButton.Look.TINT, t -> t.warning);
             repaint();
         }

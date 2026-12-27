@@ -29,7 +29,7 @@ Tiêu chí 1, 2, 8, 12: chức năng riêng, tên rõ, không cần mạng ngoà
 
 | Ngoại lệ | Vì sao | Giới hạn |
 |---|---|---|
-| "Hỏi tôi trước": luồng Proxy **đứng chờ** người dùng bấm Gửi / Hủy | Đây chính là chức năng: request hành động không được tới server khi chưa duyệt | Chờ tối đa `Cài đặt > Gửi request > Chờ duyệt tối đa` (mặc định 10 phút). Hết giờ: **không gửi**, request được giữ trên cây (V_12.8, trước đây bị hủy không báo) |
+| "Hỏi tôi trước": luồng Proxy **đứng chờ** người dùng bấm Gửi / Hủy | Đây chính là chức năng: request hành động không được tới server khi chưa duyệt | Chờ tối đa `Cài đặt > Chặn > Chờ duyệt tối đa` (mặc định 10 phút). Hết giờ: **không gửi**, request được giữ trên cây (V_12.8, trước đây bị hủy không báo) |
 | "Gửi riêng" (`DirectHttp`) đi thẳng, không qua Burp | Người dùng chọn để Logger / Logger++ **không** ghi lần gửi đó | Chỉ khi bật "Gửi riêng" hoặc bấm nút "Gửi riêng"; Nhật ký ghi rõ "gửi riêng (Logger++ KHÔNG thấy)" |
 | Gọi server tracking (`TrackingClient`) và Google Sheet không qua Burp | Không để Logger++ ghi lại token; không trộn request quản lý vào dữ liệu đang test | Token chỉ gửi tới đúng host đã cấu hình, không theo chuyển hướng; có ô proxy riêng nếu mạng công ty bắt buộc |
 
@@ -46,9 +46,9 @@ Tiêu chí 1, 2, 8, 12: chức năng riêng, tên rõ, không cần mạng ngoà
 ## 4. Kiểm tra trong Burp thật trước khi phát hành
 
 1. Nạp jar, xem dòng "loaded" trong Output, tab JCrawl hiện ra.
-2. Bật "Hỏi tôi trước" cho 1 API POST, thao tác trên web: request hiện [Chờ duyệt] trên cây.
-3. Bấm "Gửi lên Server": Nhật ký có "ĐANG GỬI ..." rồi "ĐÃ GỬI LÊN SERVER ... qua Burp (Logger++ thấy) -> HTTP xxx";
+2. Bật "Hỏi tôi trước" cho 1 API POST, thao tác trên web: request hiện trên cây và trong Hàng chờ.
+3. Bấm "Gửi": Nhật ký có "Đang gửi ..." rồi "Đã gửi tới site ... qua Burp ...: HTTP xxx";
    Logger++ có dòng tool Extensions; trình duyệt nhận đúng response.
-4. Đặt "Chờ duyệt tối đa" = 1 phút, để 1 request chờ quá giờ: Nhật ký có "HẾT GIỜ CHỜ", request nằm trên cây
-   (chưa gửi); bấm Gửi trên thẻ còn mở: "gửi muộn", Logger++ thấy.
+4. Đặt "Chờ duyệt tối đa" = 1 phút, để 1 request chờ quá giờ: Nhật ký có "Hết giờ chờ", request nằm trên cây
+   (chưa gửi); bấm Gửi trong Hàng chờ còn mở: "gửi muộn", Logger++ thấy.
 5. Gỡ extension (bỏ tích Loaded): không còn luồng `JCrawl-...` (Burp > Extensions > Output không báo lỗi).

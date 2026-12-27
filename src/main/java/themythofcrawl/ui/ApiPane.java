@@ -134,7 +134,7 @@ final class ApiPane {
         BarButton drop = new BarButton("Hủy request").glyph(Icons::stop).look(BarButton.Look.TINT, t -> t.danger);
         drop.addActionListener(Ui.safe(e -> resolve(ResolutionKind.DROP)));
         BarButton queue = new BarButton("Hàng chờ...").glyph(Icons::hourglass);
-        queue.setToolTipText("Mở danh sách mọi request đang chờ duyệt");
+        queue.setToolTipText("Mở cửa sổ Hàng chờ");
         queue.addActionListener(Ui.safe(e -> ui.queue.show()));
         BarButton pretty = new BarButton("Định dạng JSON").glyph(Icons::codeBraces);
         pretty.addActionListener(Ui.safe(e -> pretty()));

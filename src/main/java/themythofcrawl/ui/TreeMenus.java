@@ -227,7 +227,7 @@ final class TreeMenus {
         }
         m.cluster(Theme.Cluster.ROLE);
         m.item("Giữ trên cây", Icons::strategyShield, "không gửi đi", () -> HeldSend.go(ui, List.of(pr), ResolutionKind.HOLD_AND_SPOOF));
-        m.item("Mở hàng chờ duyệt...", Icons::hourglass, all + " request", () -> ui.queue.show());
+        m.item("Hàng chờ...", Icons::hourglass, all + " request", () -> ui.queue.show());
         m.cluster(Theme.Cluster.DANGER);
         m.item("Hủy request này", Icons::stop, "không gửi đi", () -> HeldSend.go(ui, List.of(pr), ResolutionKind.DROP));
     }

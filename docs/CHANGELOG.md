@@ -4,6 +4,67 @@ Mỗi bản có tag và GitHub Release riêng, không sửa bản cũ (xem [`VER
 `docs/V<major>_<minor>_PLAN.md`. Từ V_16.12 README chỉ còn hướng dẫn ngắn; phần "Điểm mới" của các bản trước chép nguyên
 về đây.
 
+## Điểm mới V_16.22_beta
+
+Phần **Chặn** và **gửi lại** làm lại từ lõi tới giao diện: một danh sách luật duy nhất, cửa sổ Hàng chờ mới, và mọi thiết lập nằm trong trang Cài đặt
+([`GIAO_DIEN_PLAN.md`](GIAO_DIEN_PLAN.md) mục S14, [`V16_13_PLAN.md`](V16_13_PLAN.md) mục O3.3, O3.4).
+
+Bản này gồm cả V_16.13 đến V_16.21, xem các mục bên dưới. Nút nào chuyển đi đâu: [`V16_22_CHO_CU_CHO_MOI.md`](V16_22_CHO_CU_CHO_MOI.md).
+
+![Hàng chờ](images/v16_22_hang_cho.png)
+
+**Hàng chờ**
+
+- Danh sách gom theo nhánh, khung sửa request là ô soạn của Burp. Bản đang sửa đi theo request ở mọi nơi: trên cây, trong Hàng chờ, trên trang web.
+- Ba nút: **Gửi**, **Giữ trên cây**, **Hủy**. Mỗi nút nói rõ mấy request. Chọn nhiều thì gửi đúng bản đã sửa của từng cái; trước đây "Gửi tất cả" gửi bản gốc và mất phần sửa.
+- **Từ nay**: hỏi trước, giữ lại hoặc cho đi thẳng với mọi request giống vậy, ghi rõ áp dụng cho đường dẫn nào, hoàn tác được.
+- Nhiều host ngoài Scope thì hỏi một lần, trước khi gửi request đầu tiên. Hết giờ chờ không còn mất phần đang sửa.
+
+**Cài đặt > Chặn**
+
+![Cài đặt Chặn](images/v16_22_chan.png)
+
+- Một câu ở đầu trang nói chặn đang làm gì. Đổi là dùng ngay, thay đổi nào cũng hoàn tác được.
+- **Luật riêng**: một bảng cho mọi luật, kể cả chặn theo nhánh và theo API. Kéo thả để đổi thứ tự, có mẫu sẵn, nhập và xuất ra file, lấy lại luật đã xóa.
+- **Thử một request** và **Thử với mọi API đã bắt**: xem trước request nào bị chặn, vì luật nào, kể cả khi đang crawl ở nhánh khác. Không gửi gì tới site.
+- **Nhật ký chặn**: tạo luật ngay từ một dòng.
+- **Trừ ra** nhận cả đường dẫn và đuôi file.
+
+**Cài đặt > Gửi request > Gửi lại API thao tác**
+
+![Kho ID](images/v16_22_kho_id.png)
+
+- Năm cách: Gửi y nguyên, Tự động, Đổi ID, Tạo trước, Dùng bản 200 cũ. Đặt chung, theo nhánh hoặc theo từng API; mỗi cách nói trước sẽ gửi gì với API đang chọn.
+- **Kho ID**: lọc theo loại, đánh dấu đã dùng, thêm tay, nhập và xuất CSV, hoàn tác. Lưu theo workspace.
+- **Tạo trước**: chọn API tạo và chỗ lấy ID mới (JSON, header, Regex), thử ngay trên response đã lưu.
+
+**Không để lọt request chưa duyệt**
+
+- Hết giờ chờ, request được giữ trên cây: trước đây công tắc **Tự gửi** vẫn đem nó đi gửi với mọi vai trò. Nay chỉ gửi khi bạn bấm Gửi.
+- JCrawl gặp lỗi đúng lúc xét một request có thể đổi dữ liệu: trước đây request đi tiếp tới site. Nay bị dừng, giữ lại trên cây, Nhật ký nói rõ.
+- Hai request giống hệt nhau bị giữ cùng lúc (bấm Xóa hai lần): trước đây cái thứ hai có thể tới site. Nay cả hai đều được trả 200 giả.
+- Cho một API đi thẳng không còn cho qua một số đã biết là API khác, ví dụ `/orders/9000` là báo cáo chứ không phải đơn hàng.
+- Request từng bị giữ mà sau đó tới site thật (bấm Gửi muộn, hoặc lần sau cho qua) thì dòng cũ hiện câu trả lời thật, không sinh dòng trùng.
+
+**Sửa**
+
+- **Tắt Chặn** ở thanh trên trước đây xóa hết luật và thiết lập. Nay luật chỉ nghỉ, bật lại thì còn nguyên.
+- **Chờ duyệt một nhánh hoặc một API** trước đây làm mọi API thao tác bị giữ, không được lưu, và áp dụng cho mọi host. Nay đúng nhánh, đúng API, đúng host đó và được lưu.
+- **Luật của một API** không còn áp nhầm sang API khác có cùng số sau khi đổi workspace; cho một API đi thẳng không còn xóa luật của method khác cùng đường dẫn, không kéo theo tên miền con.
+- **Trừ ra** có cả host và đường dẫn trước đây cho cả host đi thẳng; nay chỉ đúng đường dẫn đó.
+- **Dùng bản 200 cũ** không còn chép bản 200 của tài khoản crawl vào dòng của vai trò khác. Vai trò khác bị 404 không còn làm một ID bị coi là đã dùng.
+- **Đổi trường không được trùng rồi gửi** không còn sửa hẳn request của API; mỗi tài khoản một giá trị khác nhau, không lặp lại giá trị cũ sau khi mở lại Burp.
+- **Gọi API tạo trước rồi gửi**: mỗi tài khoản có bản ghi riêng. Gọi tạo lỗi thì Nhật ký nói rõ, không gọi hai lần cho một request.
+- **ID mới nằm ở** nay được dùng thật. API tạo khác tên (ví dụ `POST /checkout` trả về `orderId`) dùng được.
+- "Thôi" ở câu hỏi Scope cũng rút lại "từ nay cho đi thẳng" vừa chọn.
+- Gửi từ Hàng chờ xong, trình duyệt nhận đúng từng byte site trả về, kể cả chữ tiếng Việt và file ảnh.
+
+**Cần biết**
+
+- Luật và thiết lập cũ tự chuyển sang danh sách mới khi mở workspace; luật cũ gồm cả chặn và gửi lại được tách làm hai.
+- Công tắc "Trả request về Proxy (cách cũ)" còn giữ tới khi cách gửi mới chạy đúng trong Burp thật với Logger++.
+- Bản này chưa chạy thử trong Burp thật, Google Sheet thật và server thật; việc nên thử tay nằm ở [`BURP_CHECKLIST.md`](BURP_CHECKLIST.md), bước 6 đến 10 và 71 đến 82 là của phần Chặn.
+
 ## Điểm mới V_16.21_beta
 
 Mọi trang và hộp thoại còn lại theo cùng một kiểu với phần đã làm; gần như việc gì cũng hoàn tác được; bản web có thêm trang so hai vai trò và trang đặt tên trên server

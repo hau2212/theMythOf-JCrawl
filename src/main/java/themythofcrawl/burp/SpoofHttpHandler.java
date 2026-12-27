@@ -2,6 +2,7 @@ package themythofcrawl.burp;
 
 import java.util.function.Consumer;
 
+import burp.api.montoya.core.ByteArray;
 import burp.api.montoya.core.ToolType;
 import burp.api.montoya.http.handler.HttpHandler;
 import burp.api.montoya.http.handler.HttpRequestToBeSent;
@@ -35,7 +36,8 @@ final class SpoofHttpHandler implements HttpHandler {
 
     /** What Burp is told in place of sending: a seam, the static factories of Montoya need a running Burp. Each is null when it cannot. */
     interface Actions {
-        RequestToBeSentAction answer(String response);
+        /** Byte for byte: a picture or a letter with an accent stays what the site sent. */
+        RequestToBeSentAction answer(byte[] response);
 
         RequestToBeSentAction drop();
 
@@ -44,8 +46,8 @@ final class SpoofHttpHandler implements HttpHandler {
 
     private static final Actions BURP = new Actions() {
         @Override
-        public RequestToBeSentAction answer(String response) {
-            return Extension.invokeSpoof(HttpResponse.httpResponse(response));
+        public RequestToBeSentAction answer(byte[] response) {
+            return Extension.invokeSpoof(HttpResponse.httpResponse(ByteArray.byteArray(response)));
         }
 
         @Override
@@ -67,7 +69,7 @@ final class SpoofHttpHandler implements HttpHandler {
                 stop = ActionEngine.isActionMethod(req.method());
                 var svc = req.httpService();
                 Service service = new Service(svc.host(), svc.port(), svc.secure());
-                String spoof = gate.takeSpoof(service, req.toByteArray().getBytes());
+                byte[] spoof = gate.takeSpoof(service, req.toByteArray().getBytes());
                 stop = spoof != null;
                 if (stop) {
                     RequestToBeSentAction spoofed = actions.answer(spoof);

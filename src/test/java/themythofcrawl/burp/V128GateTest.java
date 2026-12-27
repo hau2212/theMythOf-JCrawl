@@ -42,7 +42,7 @@ class V128GateTest {
 
     // ------------------------------------------------------------------ fakes
 
-    static final class StubBridge implements Bridge {
+    static class StubBridge implements Bridge {
         final AtomicInteger sends = new AtomicInteger();
         final AtomicInteger quiet = new AtomicInteger();
         final List<String> sentOn = new CopyOnWriteArrayList<>();
@@ -235,8 +235,9 @@ class V128GateTest {
             assertTrue(b.sentOn.get(0).startsWith("JCrawl-held-send"), "never on the Proxy thread: " + b.sentOn);
             assertEquals(new String(post, StandardCharsets.ISO_8859_1), b.sentReq.get(0));
             assertTrue(gate.hasPendingSpoof());
-            String spoof = gate.takeSpoof(SVC, post);
-            assertNotNull(spoof);
+            byte[] ready = gate.takeSpoof(SVC, post);
+            assertNotNull(ready);
+            String spoof = new String(ready, StandardCharsets.ISO_8859_1);
             assertTrue(spoof.contains("X-JCrawl-Sent: 1") && spoof.startsWith("HTTP/1.1 201"), spoof);
             assertNull(gate.takeSpoof(SVC, post), "a ready answer is used once");
             assertTrue(b.logged("Đang gửi [POST /api/orders]"), b.log.toString());
@@ -453,15 +454,15 @@ class V128GateTest {
         long[] now = {1_000};
         SpoofBridge sb = new SpoofBridge(() -> now[0]);
         byte[] a = raw("POST", "/api/z?x=1", "{}");
-        sb.record(SVC, a, "R1");
-        assertEquals("R1", sb.consume(SVC, a));
+        sb.record(SVC, a, "R1".getBytes());
+        assertEquals("R1", new String(sb.consume(SVC, a)));
         assertNull(sb.consume(SVC, a));
         // Burp re-encoded a header: the route (host + method + path) still matches
-        sb.record(SVC, a, "R2");
+        sb.record(SVC, a, "R2".getBytes());
         byte[] reencoded = ("POST /api/z?x=1 HTTP/1.1\r\nhost: api.shop.vn\r\nContent-Length: 2\r\n\r\n{}")
                 .getBytes(StandardCharsets.ISO_8859_1);
-        assertEquals("R2", sb.consume(SVC, reencoded));
-        sb.record(SVC, a, "R3");
+        assertEquals("R2", new String(sb.consume(SVC, reencoded)));
+        sb.record(SVC, a, "R3".getBytes());
         now[0] += SpoofBridge.TTL_MS + 1;
         assertNull(sb.consume(SVC, a), "an old answer never answers a later request");
         assertTrue(sb.isEmpty());

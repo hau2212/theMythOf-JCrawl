@@ -1,4 +1,4 @@
-# theMythOf-JCrawl - V_16.21_beta
+# theMythOf-JCrawl - V_16.22_beta
 
 Extension cho Burp Suite (Java 21, Montoya API) để crawl một web app theo chức năng:
 
@@ -27,7 +27,7 @@ Cập nhật: thay file jar mới, trong Burp Ctrl + click ô *Loaded* của ext
 2. Thanh trên cùng: chọn **Nhánh** (request mới sẽ vào đây, ví dụ `Toppage > Orders > Chi tiết`), rồi bật **Bắt request**.
 3. Duyệt web qua Proxy của Burp. API hiện ở trang **Thu thập**.
 4. Chọn API hoặc cả nhánh, bấm `Ctrl+Enter` để gửi lại bằng từng vai trò. Kết quả: màu trên cây và **Phân quyền > Ma trận**.
-5. Nếu bật **Chặn** (thanh trên), request thao tác bị giữ lại, trình duyệt đợi. Bạn chọn **Gửi tới site** hoặc **Hủy request**.
+5. Nếu bật **Chặn** (thanh trên), request thao tác bị giữ lại, trình duyệt đợi. Trong **Hàng chờ** bạn chọn **Gửi**, **Giữ trên cây** hoặc **Hủy**.
 
 ## Năm khu vực
 
@@ -110,10 +110,10 @@ Logger++ chỉ ghi request do extension gửi khi đủ các điều sau:
 
 1. Logger++ > Options > Log From: tích **Extender** (bản mới gọi là **Extensions**).
 2. Nếu Logger++ tích **In scope items only**: URL phải nằm trong **Target > Scope** của Burp. Tự kiểm tra liệt kê host
-   đã bắt nằm ngoài Scope. Khi "Gửi tới site" một request ngoài Scope, JCrawl hỏi trước: thêm vào Scope rồi gửi, gửi luôn, hay thôi.
+   đã bắt nằm ngoài Scope. Khi gửi một request đang chờ mà ngoài Scope, JCrawl hỏi trước: thêm vào Scope rồi gửi, gửi luôn, hay thôi.
 3. **Gửi riêng** đang tắt (Cài đặt > Gửi request). Gửi riêng cố ý đi ngoài Burp nên Logger++ không bao giờ thấy.
-4. Request đang chặn, bấm "Gửi tới site": mặc định JCrawl tự gửi qua Burp, Logger++ thấy. Nếu bật tùy chọn nâng cao
-   "trả về Proxy", Logger++ chỉ thấy khi tích ghi **Proxy**.
+4. Request đang chờ, bấm "Gửi": JCrawl tự gửi qua Burp, Logger++ thấy. Nếu bật "Trả request về Proxy (cách cũ)" trong
+   Cài đặt > Chặn, Logger++ chỉ thấy khi tích ghi **Proxy**.
 
 Thử nhanh: gửi lại một API bất kỳ từ JCrawl rồi tìm path của nó trong Logger++ (cột Tool là Extensions).
 

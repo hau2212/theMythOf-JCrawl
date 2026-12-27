@@ -36,7 +36,7 @@ final class GateLogForm extends GateBoard {
         GateLogForm f = new GateLogForm(ui);
         f.follow();
         f.frame("Nhật ký chặn", "Request bị chặn, request có luật riêng, và request thay đổi dữ liệu đã đi thẳng, từ lúc mở Burp. Giữ " + ActionGateAuditLog.DEFAULT_CAPACITY
-                + " dòng mới nhất.").left(f.clear, Ui.secondaryBtn("Mở hàng chờ", t -> Icons.hourglass(t.fg, 14), ui.queue::show)).show();
+                + " dòng mới nhất.").left(f.clear, Ui.secondaryBtn("Mở Hàng chờ", t -> Icons.hourglass(t.fg, 14), ui.queue::show)).show();
     }
 
     GateLogForm(MainPanel ui) {

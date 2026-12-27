@@ -153,7 +153,7 @@ final class Commands {
                 () -> ui.settings.go(Setting.Part.GATE)));
         l.add(new Command("Kho ID...", "Các ID để thay khi gửi lại một API mà bản ghi cũ không còn", "live id pool id da dung csv", null, () -> IdsForm.open(ui, null)));
         l.add(new Command("Nhật ký chặn...", "Request nào đã bị giữ, bị chặn hay đi thẳng, và vì luật nào", "gate log audit nhat ky cong", null, () -> GateLogForm.open(ui)));
-        l.add(new Command("Hàng chờ duyệt", "Request đang bị giữ ở Proxy", "held cho duyet chan queue", null,
+        l.add(new Command("Hàng chờ...", "Request đang bị giữ ở Proxy", "held cho duyet chan queue", null,
                 () -> ui.queue.show()));
         exports(ui, l);
         // server tracking

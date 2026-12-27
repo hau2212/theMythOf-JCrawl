@@ -19,15 +19,15 @@ final class GateWords {
     /** For a {@link themythofcrawl.ui.kit.Sentence}: plain, bold, plain... */
     static String[] now(Engine e) {
         ProxyGate.Settings s = e.proxyGate();
-        long rules = e.actionPolicyLedger().all().stream().filter(p -> p.stops() && !ProxyGate.ID.equals(p.id())).count();
+        List<ActionPolicy> own = GateList.rules(e).stream().filter(ActionPolicy::enabled).toList();
         if (!e.gate().on()) {
             return new String[] {"", "Chặn đang tắt", ", mọi request đi thẳng tới site."};
         }
         if (!s.on()) {
-            return new String[] {"Đang chặn theo ", rules + " luật riêng", ", thiết lập chung đang tắt."};
+            return new String[] {"Đang chặn theo ", own.stream().filter(ActionPolicy::stops).count() + " luật riêng", ", thiết lập chung đang tắt."};
         }
         return new String[] {"Đang chặn ", methods(s), " " + to(s), where(s), GateScope.of(e.config()).active() ? " (đã thu hẹp)" : "", "", ", " + does(s.effect())
-                + (rules > 0 ? ", thêm " + rules + " luật riêng." : ".")};
+                + (own.isEmpty() ? "." : ", thêm " + own.size() + " luật riêng.")};
     }
 
     private static String methods(ProxyGate.Settings s) {

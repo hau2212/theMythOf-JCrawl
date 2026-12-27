@@ -1,6 +1,6 @@
 # Danh mục giao diện (sinh tự động)
 
-Đi kèm [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md). Sinh bằng `docs/mockups/giao_dien/soi/danh_muc.py` từ code V_16.21_beta, không gõ tay.
+Đi kèm [GIAO_DIEN_PLAN.md](GIAO_DIEN_PLAN.md). Sinh bằng `docs/mockups/giao_dien/soi/danh_muc.py` từ code V_16.22_beta, không gõ tay.
 File giao diện nào chưa xếp vào màn thì script báo lỗi, nên không sót được màn. Số trong bảng là số dòng trong file.
 
 Tổng: 101 hộp thoại, 15 chỗ hỏi hoặc báo, 20 chỗ chọn file, 118 menu, 69 bảng, trong 240 file giao diện.
@@ -274,7 +274,7 @@ Tổng: 101 hộp thoại, 15 chỗ hỏi hoặc báo, 20 chỗ chọn file, 118
 | `ResendForm` | 372 | 100 |  |  | 302 |  |
 | `ResendList` | 275 |  |  |  | 194, 205, 231 |  |
 | `TypedViewer` | 38 |  |  |  |  |  |
-| `burp/ProxyGateHandler` | 388 |  |  |  |  |  |
+| `burp/ProxyGateHandler` | 404 |  |  |  |  |  |
 
 ## S15. Hộp thoại về nhánh
 
@@ -379,7 +379,7 @@ Tổng: 101 hộp thoại, 15 chỗ hỏi hoặc báo, 20 chỗ chọn file, 118
 
 Sinh bằng `docs/mockups/giao_dien/soi/chu.py --list`. Loại nhiều chỗ chỉ ghi số dòng.
 
-11594 chuỗi tiếng Việt trong 343 file
+11592 chuỗi tiếng Việt trong 344 file
 
 ### Lặp từ: 0
 

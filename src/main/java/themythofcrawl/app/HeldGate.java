@@ -127,8 +127,8 @@ final class HeldGate {
         }
         String blind = quietAll ? null : loggerBlindReason(url, false);
         if (blind != null) {
-            e.log("Cảnh báo Logger++ " + label + ": " + blind + ". Thêm host vào Scope (hàng chờ hỏi trước khi gửi)"
-                    + " hoặc bật \"Gửi tới site xong thì đẩy luôn lên server theo dõi\".", null);
+            e.log("Cảnh báo Logger++ " + label + ": " + blind + ". Thêm host vào Scope (Hàng chờ hỏi trước khi gửi)"
+                    + " hoặc bật \"Gửi xong thì đẩy lên server\".", null);
         }
         String result = resp != null ? "HTTP " + st : "Không có phản hồi";
         e.recordGateAuditOutcome(auditSeq, (quietAll ? "Gửi riêng" : "Đã gửi tới site") + why + " " + via + ": " + result);

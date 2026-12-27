@@ -149,7 +149,7 @@ public final class SelfCheck {
         if (f.gatePending() > 0) {
             return new Item(GATE, Level.WARN, f.gatePending() + " request đang chờ duyệt; trình duyệt đợi tối đa "
                     + f.heldWaitMinutes() + " phút rồi JCrawl giữ request lại, không gửi.",
-                    "Mở Hàng chờ duyệt rồi bấm Gửi tới site hoặc Hủy request.");
+                    "Mở Hàng chờ rồi bấm Gửi, Giữ trên cây hoặc Hủy.");
         }
         if (f.gateOn()) {
             return new Item(GATE, Level.OK, f.gateSentence(), "Chờ duyệt tối đa " + f.heldWaitMinutes() + " phút.");

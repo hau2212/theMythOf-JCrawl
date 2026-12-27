@@ -269,7 +269,7 @@ public class V1615MenuTest {
             List<String> whole = words(t.page());
             assertEquals(whole, words(t.whole()));
             for (String want : List.of("Gửi các request chưa gửi", "Gửi mọi API đã bắt", "Hủy hàng đợi gửi", "Chọn vai trò rồi mở...",
-                    "Thiết lập chặn...", "Hàng chờ duyệt...", "Luật riêng...", "Nhật ký chặn...", "Thử luật chặn...", "Cách gửi lại...", "Giữ lại mọi API thao tác khi crawl",
+                    "Thiết lập chặn...", "Hàng chờ...", "Luật riêng...", "Nhật ký chặn...", "Thử luật chặn...", "Cách gửi lại...", "Giữ lại mọi API thao tác khi crawl",
                     "Tắt mọi chặn, đặt lại từ đầu", "Kho ID...", "Hướng dẫn chặn và gửi lại...",
                     "Chỉ xem nhánh này", "Thêm mục con...", "Thêm mục cùng cấp với nhánh đích...", "Đổi tên, chuyển chỗ...", "Đổi loại và icon...", "Chờ duyệt: request vào nhánh này phải đợi bấm Gửi", "Xóa nhánh...", "Cho phép bắt lại API đã bắt", "Nhãn và API tải lại...",
                     "Loại nhánh và icon...", "Các mẫu đã đánh dấu...", "Hướng dẫn chép và chọn nhiều...", "Xóa toàn bộ API và nhánh...")) {

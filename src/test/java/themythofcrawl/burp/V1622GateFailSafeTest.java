@@ -1,5 +1,6 @@
 package themythofcrawl.burp;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -188,7 +189,7 @@ class V1622GateFailSafeTest {
     private static SpoofHttpHandler http(ProxyGateHandler gate, StubBridge b, boolean broken) {
         return new SpoofHttpHandler(gate, b::err, new SpoofHttpHandler.Actions() {
             @Override
-            public RequestToBeSentAction answer(String response) {
+            public RequestToBeSentAction answer(byte[] response) {
                 if (broken) {
                     throw new IllegalStateException("lỗi thử");
                 }
@@ -251,6 +252,39 @@ class V1622GateFailSafeTest {
             }
         }
         e.close();
+    }
+
+    /** What the site answered reaches the browser byte for byte: letters with accents, a picture. */
+    @Test
+    void theRealAnswerIsHandedOnByteForByte() throws Exception {
+        byte[] body = new byte[256 + 12];
+        for (int i = 0; i < 256; i++) {
+            body[i] = (byte) i;
+        }
+        System.arraycopy("đã xóa".getBytes(StandardCharsets.UTF_8), 0, body, 256, "đã xóa".getBytes(StandardCharsets.UTF_8).length);
+        byte[] head = ("HTTP/1.1 200 OK\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1);
+        StubBridge b = new StubBridge() {
+            @Override
+            public Sent send(Service s, byte[] r) {
+                return new Sent(join(head, body), 5, null);
+            }
+        };
+        Engine e = engine(b, ProxyGate.Effect.ASK, false);
+        byte[] del = V128GateTest.raw("DELETE", "/api/orders/9", "");
+        e.proxyQueue().addListener(() -> e.proxyQueue().pending().forEach(p -> e.releaseHeld(p, ResolutionKind.FORWARD, null)));
+        try (ProxyGateHandler gate = new ProxyGateHandler(e, new FakeActions(), b::err)) {
+            assertEquals("doNotIntercept", String.valueOf(gate.handleRequestReceived(request(del))));
+            byte[] got = gate.takeSpoof(SITE, del);
+            assertArrayEquals(body, java.util.Arrays.copyOfRange(got, got.length - body.length, got.length));
+        } finally {
+            e.close();
+        }
+    }
+
+    private static byte[] join(byte[] a, byte[] b) {
+        byte[] all = java.util.Arrays.copyOf(a, a.length + b.length);
+        System.arraycopy(b, 0, all, a.length, b.length);
+        return all;
     }
 
     @Test

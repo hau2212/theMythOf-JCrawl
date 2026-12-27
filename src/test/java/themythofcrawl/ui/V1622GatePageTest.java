@@ -132,6 +132,12 @@ class V1622GatePageTest {
             assertEquals(ProxyEffect.INTERCEPT_WAIT, real("DELETE", ListWorld.SHOP.host(), "/api/x"));
             add(path("a", "/api/x", ProxyEffect.BLOCK_DROP, "DELETE"));
             assertTrue(strip().says.text().endsWith(", thêm 1 luật riêng."), strip().says.text());
+            var passes = path("b", "/api/login", ProxyEffect.ALLOW_EXPLICIT, "POST");
+            add(passes);
+            assertTrue(strip().says.text().endsWith(", thêm 2 luật riêng."), "a rule that lets pass stands in the list as well: " + strip().says.text());
+            e.gate().change(r -> r.bulkDelete(List.of(passes.id()), "thử"), "thử");
+            p.load();
+            assertTrue(e.gate().on());
             strip().on.setOn(false, true);
             assertEquals("Chặn đang tắt, mọi request đi thẳng tới site. 2 luật vẫn còn, bật lại là dùng tiếp.", strip().says.text());
             assertEquals(ProxyEffect.PASS_NONE, real("DELETE", ListWorld.SHOP.host(), "/api/x"));

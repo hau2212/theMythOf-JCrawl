@@ -250,7 +250,7 @@ final class TopBar {
         boolean show = waiting > 0 || on;
         gateState.setText(show ? says : "");
         gateState.look(BarButton.Look.BARE, waiting > 0 ? t -> t.danger : t -> t.warning);
-        gateState.setToolTipText(waiting > 0 ? "Bấm để mở hàng chờ duyệt" : engine.proxyGate().sentence());
+        gateState.setToolTipText(waiting > 0 ? "Bấm để mở Hàng chờ" : engine.proxyGate().sentence());
         if (gateState.isVisible() != show) {
             gateState.setVisible(show);
         }
@@ -318,7 +318,7 @@ final class TopBar {
         }
         m.cluster(Theme.Cluster.ROLE);
         m.item("Thiết lập chặn...", Icons::strategyShield, engine.gate().on() ? "đang bật" : "đang tắt", () -> ui.settings.go(Setting.Part.GATE));
-        m.item("Hàng chờ duyệt...", Icons::hourglass, held > 0 ? held + " request" : "trống", () -> ui.queue.show());
+        m.item("Hàng chờ...", Icons::hourglass, held > 0 ? held + " request" : "trống", () -> ui.queue.show());
         m.item("Cách gửi lại...", Icons::strategySwap, Resend.of(engine.config().actionMode).label, () -> ui.settings.show(ResendList.Ways.KEY));
 
         m.cluster(Theme.Cluster.MINOR);

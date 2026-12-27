@@ -130,7 +130,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
                     return actions.drop();
                 }
                 if (actions.supportsSpoof() && outcome.spoofResponse() != null) {
-                    spoofs.record(service, raw, outcome.spoofResponse());
+                    spoofs.record(service, raw, outcome.spoofResponse().getBytes(StandardCharsets.UTF_8));
                     return actions.doNotIntercept(req);
                 }
                 // Older Burp without RequestToBeSentAction.spoof(): dropping at the Proxy guarantees the server never
@@ -202,7 +202,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
                 keepOnTree(service, finalBytes, url, outcome.rule(), "Proxy-Wait[" + outcome.reason() + "]");
                 stage[0] = Stage.RELEASED;
                 if (actions.supportsSpoof() && res.spoofResponse() != null) {
-                    spoofs.record(service, raw, res.spoofResponse());
+                    spoofs.record(service, raw, res.spoofResponse().getBytes(StandardCharsets.UTF_8));
                     return actions.doNotIntercept(req);
                 }
                 return actions.drop();
@@ -270,7 +270,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
         byte[] resp = done.response();
         if (resp != null && actions.supportsSpoof()) {
             // the browser gets the REAL answer; the Proxy copy is not captured twice (marker header)
-            spoofs.record(service, raw, new String(markSentByJCrawl(resp), StandardCharsets.ISO_8859_1));
+            spoofs.record(service, raw, markSentByJCrawl(resp));
             return actions.doNotIntercept(req);
         }
         return actions.drop();
@@ -324,7 +324,7 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
     }
 
     /** The ready response for this Proxy request (removed), or null. */
-    String takeSpoof(Service service, byte[] raw) {
+    byte[] takeSpoof(Service service, byte[] raw) {
         return spoofs.consume(service, raw);
     }
 

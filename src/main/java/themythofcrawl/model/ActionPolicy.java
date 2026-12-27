@@ -463,7 +463,6 @@ public final class ActionPolicy {
         return String.join(", ", methods);
     }
 
-    /** Where it counts: "shop.vn/api/orders/{id}", "ở nhánh Orders", "ở mọi nơi". */
     /** The branches that count: a rule for everything or for one API is asked whatever is being crawled, even with a branch noted in it. */
     public List<String> onlyIn() {
         return scopeType == ScopeType.BRANCH || scopeType == ScopeType.PATH_PATTERN ? List.copyOf(targetBranches) : List.of();

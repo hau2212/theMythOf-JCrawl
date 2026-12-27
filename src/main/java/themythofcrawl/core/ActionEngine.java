@@ -26,21 +26,19 @@ import java.util.regex.Pattern;
 public final class ActionEngine {
 
     public enum ActionMode {
-        // V_8.2: short noun names (label) + one human sentence (description) shown on hover.
-        NONE("Tắt", "Không can thiệp: request đi thẳng tới site, hiện đúng kết quả thật (200 thành 400 vẫn hiện 400)."),
-        AUTO_SMART("Tự động", "Giữ bằng chứng 200 nếu có; gặp 4xx thì đổi ID cùng họ API hoặc tạo trước rồi gửi."),
-        HOLD_AT_PROXY("Giữ lại", "Không gửi tới site lúc crawl: trình duyệt nhận 200 giả. Chỉ gửi thật khi bạn bấm Gửi."),
-        LOCK_2XX("Bằng chứng 200", "Lưu response 2xx đầu tiên. Gửi lại ra 4xx vẫn còn bằng chứng 200 để báo cáo."),
-        LIVE_ID_POOL("Đổi ID", "Thay ID đã dùng / đã xóa bằng ID còn sống của cùng họ API (lấy từ response 2xx)."),
-        PRODUCER_RECREATE("Tạo trước", "Gọi API tạo (POST cùng họ) để có ID mới, rồi mới gửi DELETE / PUT."),
-        INTERCEPT_WAIT("Chờ duyệt", "Request dừng ở Burp, hiện trong Hàng chặn; bạn xem / sửa rồi bấm Gửi.");
+        // the words of Resend, they stand in the log and in the names of rules
+        NONE("Gửi y nguyên"),
+        AUTO_SMART("Tự động"),
+        HOLD_AT_PROXY("Giữ lại"),
+        LOCK_2XX("Dùng bản 200 cũ"),
+        LIVE_ID_POOL("Đổi ID"),
+        PRODUCER_RECREATE("Tạo trước"),
+        INTERCEPT_WAIT("Chờ duyệt");
 
         public final String label;
-        public final String description;
 
-        ActionMode(String label, String description) {
+        ActionMode(String label) {
             this.label = label;
-            this.description = description;
         }
 
         public String shortTitle() {
