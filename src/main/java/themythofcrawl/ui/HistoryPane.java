@@ -63,7 +63,7 @@ final class HistoryPane extends CallPane<Line> {
     private boolean stale = true;
 
     HistoryPane(MainPanel ui) {
-        super(ui, "Bản chọn", COLS, 2, 4, 5, 0);
+        super(ui, "Bản chọn", COLS, 2, 2);
         history = ui.burpHistory;
         only.setOpaque(false);
         only.setSelected(!"0".equals(ui.uiPrefs.get(KEY_OK)));
@@ -84,7 +84,9 @@ final class HistoryPane extends CallPane<Line> {
             return m.menu();
         });
         kind.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
-        top.left(group, kind, only).right(search, again).squeeze("again", again).foldInto("group", kind, group).fold("only", only);
+        search.least(76);
+        kind.glyph(Icons::filter);
+        top.left(group, kind, only).middle(search).right(again).squeeze("again", again).foldInto("group", kind, group).fold("only", only).squeeze("kind", kind).fold("search", search);
 
         use.setToolTipText("Thay bản đang lưu trong JCrawl bằng bản chọn. Bản cũ vào tab \"Bản cũ\". Không gửi gì tới site");
         repeater.setToolTipText("Mở trong Burp Repeater, chưa gửi gì");
@@ -96,7 +98,7 @@ final class HistoryPane extends CallPane<Line> {
         target.setPrototypeDisplayValue("Bản gốc của");
         Ui.high(target);
         actions.left(instead, target, use, open, add, same, replace, push, repeater)
-                .squeeze("repeater", repeater).squeeze("push", push).squeeze("replace", replace).fold("instead", instead).squeeze("same", same);
+                .squeeze("repeater", repeater).squeeze("push", push).squeeze("replace", replace).fold("instead", instead).squeeze("same", same).squeeze("main", use, open, add);
         target.addActionListener(Ui.safe(e -> compareAgain()));
         group.onChange(i -> arrange());
         only.addActionListener(Ui.safe(e -> {
@@ -133,12 +135,6 @@ final class HistoryPane extends CallPane<Line> {
         if (g != null) {
             ui.jumpToGroup(g);
         }
-    }
-
-    /** All of them have the same method, unless one looks at others. */
-    @Override
-    boolean says(int column) {
-        return column != 1 || model.rows.stream().anyMatch(l -> api == null || !l.call().method().equalsIgnoreCase(api.method()));
     }
 
     /** Another API, or the same one again. EDT. */
@@ -332,18 +328,25 @@ final class HistoryPane extends CallPane<Line> {
     }
 
     @Override
-    boolean bad(Line l, int c) {
-        return c == 3 && l.call().status() >= 400;
+    String tip(Line l) {
+        return l.call().method() + " " + l.call().service().hostLabel() + l.call().path();
     }
 
     @Override
-    boolean notable(Line l) {
-        return l.shown() != null && !l.now() || l.call().held();
+    Card card(Line l) {
+        BurpHistory.Call x = l.call();
+        String note = note(l);
+        note = l.now() ? note.replaceFirst("^Đang dùng(, )?", "") : note;       // a chip says that
+        if (!note.isEmpty()) {
+            note = note.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + note.substring(1);
+        }
+        return new Card(time(x.timeMs()), x.status() == 0 ? null : x.status(), x.status() == 0 ? "" : number(x.length()), x.who(),
+                api == null || x.method().equalsIgnoreCase(api.method()) ? "" : x.method(), note, l.shown() != null && !l.now() || x.held());
     }
 
     @Override
-    String tip(Line l, int c) {
-        return c == 2 ? l.call().service().hostLabel() + l.call().path() : null;
+    boolean comparable(Line l) {
+        return isSame(l);
     }
 
     @Override

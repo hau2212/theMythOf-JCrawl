@@ -1,11 +1,11 @@
 package themythofcrawl.ui;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Rectangle;
 import java.nio.charset.StandardCharsets;
 import java.util.Random;
 
@@ -64,17 +64,21 @@ class V1621CompareTest {
         return p[0];
     }
 
+    /** V_16.23: both sides of a line are one band: the bands follow each other without a gap, and no letter leaves its half. */
     private static void sideBySide(ComparePane p, String what) throws Exception {
-        int[][] at = new int[2][];
         SwingUtilities.invokeAndWait(() -> {
             layout(p);
-            at[0] = p.tops(false);
-            at[1] = p.tops(true);
+            p.view.everything(true);
+            int y = 0;
+            for (int i = 0; i < p.view.bands().size(); i++) {
+                Rectangle b = p.view.band(i);
+                assertEquals(y, b.y, what + " line " + i);
+                assertTrue(b.height > 0, what + " line " + i);
+                y += b.height;
+            }
+            assertTrue(p.view.inside(), what);
+            assertEquals(y, p.view.getPreferredSize().height, what);
         });
-        assertArrayEquals(at[0], at[1], what);
-        for (int i = 1; i < at[0].length; i++) {
-            assertTrue(at[0][i] > at[0][i - 1], what + " line " + i);
-        }
     }
 
     @Test

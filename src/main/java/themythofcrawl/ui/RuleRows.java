@@ -52,7 +52,8 @@ final class RuleRows extends JPanel {
     final WrappedText wrong = new WrappedText("", t -> t.baseFont, t -> t.danger.text(), 300);
     private final transient BiConsumer<List<HeaderRule>, String> kept;
     private final transient List<Row> rows = new ArrayList<>();
-    private boolean plain;
+    /** V_16.23: nothing is hidden, unless the user asks for it while somebody looks on. */
+    private boolean plain = true;
     private boolean building;
 
     /** @param kept the lines as they are now, and what was done to them in words */

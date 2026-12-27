@@ -1,249 +1,186 @@
 package themythofcrawl.ui;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.GridLayout;
-import java.util.BitSet;
-import java.util.List;
+import java.awt.Graphics;
+import java.util.function.Function;
 
 import javax.swing.BorderFactory;
-import javax.swing.JCheckBox;
+import javax.swing.Icon;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
 import javax.swing.SwingWorker;
-import javax.swing.text.BadLocationException;
-import javax.swing.text.DefaultHighlighter;
 
-import themythofcrawl.core.ExchangeDiff;
+import themythofcrawl.app.Prefs;
+import themythofcrawl.core.CallDiff;
 import themythofcrawl.model.Blob;
 import themythofcrawl.model.Exchange;
+import themythofcrawl.ui.kit.BarButton;
+import themythofcrawl.ui.kit.OneRow;
+import themythofcrawl.ui.kit.SegmentedToggle;
 import themythofcrawl.ui.theme.Theme;
 
-/** V_16.14: two exchanges next to each other, what differs in yellow, cookies and tokens hidden. Only text, nothing can be sent here. */
+/**
+ * V_16.14: two exchanges next to each other. V_16.23: drawn by {@link DiffView}: how many places differ, buttons that go from one to the next,
+ * only what differs or everything, and nothing hidden. The same in Burp history, Bản cũ, Khác với lúc crawl and Soạn request. Only text,
+ * nothing can be sent here.
+ */
 final class ComparePane extends JPanel {
     private static final long serialVersionUID = 1L;
+    static final String KEY = "tmoc.ui.compare.all";
 
-    private static final class Column extends JPanel {
+    /** Whose side it is, with the colour its differences have; the whole of it is in the tooltip. */
+    private static final class Side extends JPanel {
         private static final long serialVersionUID = 1L;
-        final JLabel name = Ui.bold("");
-        final JLabel when = Ui.muted("");
-        final JTextArea text = new JTextArea(new SameHeight());
-        final JScrollPane scroll = new JScrollPane(text);
-        private transient List<String> lines = List.of();
-        private transient BitSet marked = new BitSet();
-        private int[] pads = new int[0];
+        final JLabel name;
+        final JLabel when = new JLabel(" ") {
+            private static final long serialVersionUID = 1L;
 
-        Column(String title) {
+            @Override
+            public Dimension getMinimumSize() {
+                return new Dimension(0, super.getMinimumSize().height);
+            }
+
+            @Override
+            public void updateUI() {
+                super.updateUI();
+                setFont(Theme.current().baseFont);
+                setForeground(Theme.current().muted);
+            }
+        };
+
+        Side(String title, Function<Theme, Theme.Token> tone) {
             super(new BorderLayout());
             setOpaque(false);
-            name.setText(title);
-            JPanel top = Ui.flow(java.awt.FlowLayout.LEFT, name, when);
-            top.setBorder(BorderFactory.createEmptyBorder(2, Theme.SPACE_1, 2, Theme.SPACE_1));
-            add(top, BorderLayout.NORTH);
-            text.setEditable(false);
-            text.setLineWrap(true);
-            text.getAccessibleContext().setAccessibleName(title);
-            scroll.setBorder(BorderFactory.createEmptyBorder());
-            Ui.fastScroll(scroll);
-            add(scroll, BorderLayout.CENTER);
-            look();
+            name = Ui.bold(title);
+            JLabel mark = new JLabel(new Mark(tone));
+            OneRow row = new OneRow(28);
+            row.left(mark, name).middle(when);
+            add(row, BorderLayout.CENTER);
         }
 
-        void look() {
+        void say(String s) {
+            when.setText(s == null || s.isEmpty() ? " " : s);
+            when.setToolTipText(s == null || s.isEmpty() ? null : s);
+        }
+    }
+
+    private record Mark(Function<Theme, Theme.Token> tone) implements Icon {
+        @Override
+        public void paintIcon(java.awt.Component c, Graphics g, int x, int y) {
             Theme t = Theme.current();
-            text.setFont(t.monoSmallFont);
-            text.setBackground(t.surface);
-            text.setForeground(t.fg);
-            text.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_1, Theme.SPACE_2, Theme.SPACE_2, Theme.SPACE_2));
-            scroll.getViewport().setBackground(t.surface);
+            Color fill = tone.apply(t).fillStrong(), edge = tone.apply(t).border();
+            int s = getIconWidth() - 1;
+            g.setColor(fill);
+            g.fillRect(x, y, s, s);
+            g.setColor(edge);
+            g.drawRect(x, y, s, s);
         }
 
-        void set(ExchangeDiff.Side s) {
-            lines = s.lines();
-            marked = s.marked();
+        @Override
+        public int getIconWidth() {
+            return Theme.current().scaled(12);
         }
 
-        /** Rows every line takes at this width. The text area says it itself: where it breaks is the business of the look and feel. */
-        int[] rows() {
-            int[] n = new int[lines.size()];
-            java.util.Arrays.fill(n, 1);
-            java.awt.Insets in = text.getInsets();
-            if (n.length == 0 || text.getWidth() - in.left - in.right < 40) {
-                return n;
-            }
-            write(new int[n.length]);
-            double high = text.getFontMetrics(text.getFont()).getHeight();
-            try {
-                double top = text.modelToView2D(0).getY(), end = top + text.getUI().getRootView(text).getPreferredSpan(javax.swing.text.View.Y_AXIS);
-                int at = 0;
-                for (int i = 0; i < n.length; i++) {
-                    at += lines.get(i).length() + 1;
-                    double next = i + 1 < n.length ? text.modelToView2D(at).getY() : end;
-                    n[i] = Math.max(1, (int) Math.round((next - top) / high));
-                    top = next;
-                }
-            } catch (BadLocationException never) {
-                throw new IllegalStateException(never);
-            }
-            return n;
-        }
-
-        private void write(int[] empty) {
-            StringBuilder b = new StringBuilder();
-            for (int i = 0; i < empty.length; i++) {
-                b.append(i == 0 ? "" : "\n").append(lines.get(i)).append("\n".repeat(empty[i]));
-            }
-            String s = b.toString();
-            if (!s.equals(text.getText())) {
-                text.setText(s);
-            }
-        }
-
-        /** The lines, each followed by empty ones where it is longer on the other side. */
-        void put(int[] mine, int[] all) {
-            pads = new int[mine.length];
-            for (int i = 0; i < mine.length; i++) {
-                pads[i] = all[i] - mine[i];
-            }
-            write(pads);
-            paintMarks();
-            text.setCaretPosition(0);
-        }
-
-        void paintMarks() {
-            text.getHighlighter().removeAllHighlights();
-            DefaultHighlighter.DefaultHighlightPainter p = new DefaultHighlighter.DefaultHighlightPainter(Theme.current().warning.fillStrong());
-            int at = 0;
-            for (int i = 0; i < lines.size() && i < pads.length; i++) {
-                int n = lines.get(i).length();
-                if (marked.get(i)) {
-                    try {
-                        text.getHighlighter().addHighlight(at, at + n, p);
-                    } catch (BadLocationException tooFar) {
-                        return;
-                    }
-                }
-                at += n + 1 + pads[i];
-            }
+        @Override
+        public int getIconHeight() {
+            return getIconWidth();
         }
     }
 
-    /**
-     * Every row is as high as the next one. By itself a text area changes to another way of drawing as soon as an emoji or a combining letter
-     * comes in, and there a row is as high as the font that has the letter: the two sides would drift apart. The letters look the same.
-     */
-    private static final class SameHeight extends javax.swing.text.PlainDocument {
-        private static final long serialVersionUID = 1L;
-
-        SameHeight() {
-            java.util.Hashtable<Object, Object> kept = new java.util.Hashtable<>() {
-                private static final long serialVersionUID = 1L;
-
-                @Override
-                public synchronized Object put(Object key, Object value) {
-                    return super.put(key, "i18n".equals(key) ? Boolean.FALSE : value);
-                }
-            };
-            for (Object key : java.util.Collections.list(getDocumentProperties().keys())) {
-                kept.put(key, getProperty(key));
-            }
-            setDocumentProperties(kept);
-        }
-    }
-
-    private final Column left;
-    private final Column right;
-    private final JCheckBox open = new JCheckBox("Hiện cookie, token");
-    private final JLabel count = Ui.muted("");
+    final DiffView view = new DiffView();
+    final OneRow bar = new OneRow(Theme.BAR_CALL);
+    final JScrollPane scroll = new JScrollPane(view);
+    final BarButton up = BarButton.icon(Icons::chevronUp, "Chỗ khác trước đó"), down = BarButton.icon(Icons::chevronDown, "Chỗ khác tiếp theo");
+    final SegmentedToggle much = new SegmentedToggle(new SegmentedToggle.Option("Chỉ chỗ khác", "Gom các dòng giống nhau lại, bấm vào để mở", t -> t.accent, null),
+            new SegmentedToggle.Option("Tất cả", "Hiện mọi dòng", t -> t.accent, null));
+    private final Side left, right;
+    private final JLabel count = Ui.bold(" ");
+    private final JComponent top;
+    private final transient Prefs prefs;
     private transient Exchange a;
     private transient Exchange b;
+    private transient CallDiff.Both now;
+    private boolean broken;
     private int turn;
 
     ComparePane(String leftName, String rightName) {
+        this(null, leftName, rightName);
+    }
+
+    /** @param prefs where "Chỉ chỗ khác" is remembered, for every view of this kind */
+    ComparePane(Prefs prefs, String leftName, String rightName) {
         super(new BorderLayout());
-        left = new Column(leftName);
-        right = new Column(rightName);
-        java.awt.event.ComponentAdapter resized = new java.awt.event.ComponentAdapter() {
-            @Override
-            public void componentResized(java.awt.event.ComponentEvent e) {
-                if (laid != widths()) {
-                    float at = right.scroll.getVerticalScrollBar().getValue() / (float) Math.max(1, right.text.getHeight());
-                    lay();
-                    javax.swing.SwingUtilities.invokeLater(() -> right.scroll.getVerticalScrollBar().setValue(Math.round(at * right.text.getHeight())));
-                }
+        this.prefs = prefs;
+        left = new Side(leftName, t -> t.warning);
+        right = new Side(rightName, t -> t.accent);
+        up.setToolTipText("Chỗ khác trước đó (Shift+F7)");
+        down.setToolTipText("Chỗ khác tiếp theo (F7)");
+        up.addActionListener(Ui.safe(e -> view.go(-1)));
+        down.addActionListener(Ui.safe(e -> view.go(1)));
+        for (BarButton x : new BarButton[] {up, down}) {
+            x.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
+        }
+        much.setFixedHeight(Theme.CONTROL);
+        much.onChange(i -> {
+            if (prefs != null) {
+                prefs.set(KEY, i == 1 ? "1" : "0");
             }
-        };
-        left.scroll.getViewport().addComponentListener(resized);
-        right.scroll.getViewport().addComponentListener(resized);
-        // both sides have the same number of rows, so one bar moves both
-        left.scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
-        right.scroll.getVerticalScrollBar().addAdjustmentListener(e -> {
-            java.awt.Point at = left.scroll.getViewport().getViewPosition();
-            at.y = Math.max(0, Math.min(e.getValue(), left.text.getHeight() - left.scroll.getViewport().getHeight()));
-            left.scroll.getViewport().setViewPosition(at);
+            view.everything(i == 1);
         });
-        left.scroll.addMouseWheelListener(e -> right.scroll.dispatchEvent(javax.swing.SwingUtilities.convertMouseEvent(left.scroll, e, right.scroll)));
-        JPanel two = new JPanel(new GridLayout(1, 2, 1, 0));
-        two.add(left);
-        two.add(right);
-        add(two, BorderLayout.CENTER);
-        JPanel foot = new JPanel(new BorderLayout(Theme.SPACE_2, 0));
-        foot.setOpaque(false);
-        foot.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, Theme.SPACE_2));
-        open.setOpaque(false);
-        open.setToolTipText("Cookie, token, mật khẩu được che để chụp màn hình cho an toàn");
-        foot.add(count, BorderLayout.CENTER);
-        foot.add(open, BorderLayout.EAST);
-        add(foot, BorderLayout.SOUTH);
-        open.addActionListener(Ui.safe(e -> work()));
+        view.onChange(this::count);
+        bar.left(up, down, count).right(much).fold("much", much);
+        JPanel names = new JPanel(new GridLayout(1, 2, 1, 0));
+        names.setOpaque(false);
+        names.add(left);
+        names.add(right);
+        JComponent heads = ListPage.framed(names, t -> t.surface);
+        scroll.setColumnHeaderView(heads);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        look();
+        top = ListPage.framed(bar, t -> t.surfaceAlt);
+        add(top, BorderLayout.NORTH);
+        add(scroll, BorderLayout.CENTER);
+        count();
     }
 
-    private long laid = -1;
-
-    private long widths() {
-        return (long) left.scroll.getViewport().getWidth() << 32 | right.scroll.getViewport().getWidth();
-    }
-
-    /** V_16.21: long lines go on below, and every line still stands next to its counterpart. */
-    private void lay() {
-        laid = widths();
-        for (Column c : List.of(left, right)) {
-            c.text.setSize(c.scroll.getViewport().getWidth(), Math.max(1, c.text.getHeight()));
+    private void look() {
+        Theme t = Theme.current();
+        scroll.getViewport().setBackground(t.surface);
+        if (scroll.getColumnHeader() != null) {
+            scroll.getColumnHeader().setBackground(t.surface);
         }
-        int[] l = left.rows(), r = right.rows(), most = new int[Math.max(l.length, r.length)];
-        for (int i = 0; i < most.length; i++) {
-            most[i] = Math.max(i < l.length ? l[i] : 1, i < r.length ? r[i] : 1);
-        }
-        left.put(l, most);
-        right.put(r, most);
     }
 
     /** V_16.21: the right side is somebody else now. */
     void right(String name) {
         right.name.setText(name);
-        right.text.getAccessibleContext().setAccessibleName(name);
     }
 
-    /** Null = nothing on that side. {@code none}: what to say in place of a missing right side. EDT. */
+    /** Null = nothing on that side. EDT. */
     void show(Exchange l, String leftWhen, Exchange r, String rightWhen) {
         a = l;
         b = r;
-        left.when.setText(leftWhen);
-        right.when.setText(rightWhen);
+        left.say(leftWhen);
+        right.say(rightWhen);
+        much.setSelectedIndex(prefs != null && "1".equals(prefs.get(KEY)) ? 1 : prefs != null ? 0 : much.selectedIndex(), false);
         work();
     }
 
     private void work() {
         int mine = ++turn;
         Exchange l = a, r = b;
-        boolean all = open.isSelected();
-        count.setText("");
-        new SwingWorker<ExchangeDiff.Both, Void>() {
+        now = null;                      // what is seen stays until the new one is there
+        new SwingWorker<CallDiff.Both, Void>() {
             @Override
-            protected ExchangeDiff.Both doInBackground() {
-                return ExchangeDiff.of(l == null ? null : Blob.bytesOf(l.request()), l == null ? null : Blob.bytesOf(l.response()),
-                        r == null ? null : Blob.bytesOf(r.request()), r == null ? null : Blob.bytesOf(r.response()), all);
+            protected CallDiff.Both doInBackground() {
+                return CallDiff.of(l == null ? null : Blob.bytesOf(l.request()), l == null ? null : Blob.bytesOf(l.response()),
+                        r == null ? null : Blob.bytesOf(r.request()), r == null ? null : Blob.bytesOf(r.response()));
             }
 
             @Override
@@ -251,64 +188,65 @@ final class ComparePane extends JPanel {
                 if (mine != turn) {
                     return;
                 }
+                broken = false;
                 try {
-                    ExchangeDiff.Both d = get();
-                    left.set(d.left());
-                    right.set(d.right());
-                    lay();
-                    count.setText(l == null || r == null ? "" : d.different() == 0 ? "Hai bản giống nhau" : "Khác " + d.different() + " dòng");
+                    now = get();
                 } catch (java.util.concurrent.ExecutionException x) {
-                    count.setText("Không so được: " + x.getCause());
+                    broken = true;
+                    count.setToolTipText(String.valueOf(x.getCause()));
                 } catch (InterruptedException x) {
                     Thread.currentThread().interrupt();
                 }
+                view.show(now, much.selectedIndex() == 1);
+                count();
             }
         }.execute();
+    }
+
+    /** How many places differ, and which of them is looked at. */
+    private void count() {
+        boolean some = now != null && now.places() > 0;
+        count.setText(broken ? "Không so được" : now == null || !now.two() ? " " : !some ? "Hai bản giống nhau"
+                : view.place() > 0 ? "Chỗ " + view.place() + " / " + view.places() : now.places() + " chỗ khác" + (now.cut() ? ", chỉ so phần đầu" : ""));
+        if (!broken) {
+            count.setToolTipText(some ? now.places() + " chỗ khác, " + now.lines() + " dòng" + (now.cut() ? ". Nội dung quá dài nên chỉ so phần đầu" : "") : null);
+        }
+        top.setVisible(now != null && now.two() || broken);
+        for (JComponent c : new JComponent[] {up, down, much}) {
+            bar.want(c, some);
+        }
+        view.getAccessibleContext().setAccessibleDescription(said());
+        bar.revalidate();
+        bar.repaint();
     }
 
     @Override
     public void updateUI() {
         super.updateUI();
         if (left != null) {
-            javax.swing.SwingUtilities.invokeLater(() -> {
-                for (Column c : List.of(left, right)) {
-                    c.look();
-                }
-                lay();
-            });
+            look();
         }
     }
 
     // ------------------------------------------------------------------ for tests
     String rightText() {
-        return String.join("\n", right.lines);
+        return view.whole(true);
     }
 
     String leftText() {
-        return String.join("\n", left.lines);
+        return view.whole(false);
     }
 
-    /** Where every line begins, in pixels from the top: the same on both sides. */
-    int[] tops(boolean rightSide) {
-        Column c = rightSide ? right : left;
-        int[] out = new int[c.lines.size()];
-        int at = 0;
-        for (int i = 0; i < out.length; i++) {
-            try {
-                out[i] = (int) c.text.modelToView2D(at).getY();
-            } catch (BadLocationException x) {
-                throw new IllegalStateException(x);
-            }
-            at += c.lines.get(i).length() + 1 + c.pads[i];
-        }
-        return out;
+    CallDiff.Both shown() {
+        return now;
     }
 
+    /** "" while it is compared, and when there is nothing to compare with. */
     String said() {
-        return count.getText();
+        return now == null || !now.two() ? "" : now.places() == 0 ? "Hai bản giống nhau" : "Khác " + now.lines() + " dòng, " + now.places() + " chỗ";
     }
 
     int marks() {
-        return right.text.getHighlighter().getHighlights().length;
+        return now == null ? 0 : now.lines();
     }
 }

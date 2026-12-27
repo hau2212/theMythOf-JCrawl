@@ -173,7 +173,8 @@ class V1623BarsTest {
         });
     }
 
-    private static void whole(OneRow row, int w) {
+    /** Nothing in the line is cut, over something else or out of sight. */
+    static void whole(OneRow row, int w) {
         row.setSize(w, row.getPreferredSize().height);
         lay(row);
         List<Component> on = new ArrayList<>();

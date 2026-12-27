@@ -4,18 +4,29 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.HierarchyEvent;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import javax.accessibility.AccessibleContext;
+import javax.accessibility.AccessibleRole;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -24,14 +35,14 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
-import javax.swing.SwingConstants;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableCellRenderer;
-import javax.swing.table.TableColumn;
 import javax.swing.table.TableColumnModel;
 
-import themythofcrawl.core.ApiMatch;
+import themythofcrawl.core.CallDiff;
+import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
+import themythofcrawl.model.Blob;
 import themythofcrawl.model.Exchange;
 import themythofcrawl.ui.kit.EmptyState;
 import themythofcrawl.ui.kit.OneRow;
@@ -40,12 +51,14 @@ import themythofcrawl.ui.kit.ThemedTree;
 import themythofcrawl.ui.theme.Theme;
 
 /**
- * V_16.14: exchanges of one API in a table, the picked one compared with the one in use, and what can be done with it below. Shared by
- * "Trong Burp history" and "Bản cũ". The table never waits: messages are read on a thread of their own.
+ * V_16.14: exchanges of one API in a list, the picked one compared with the one in use, and what can be done with it below. Shared by
+ * "Trong Burp history" and "Bản cũ". The list never waits: messages are read on a thread of their own. V_16.23: the list is narrow, each
+ * call says where it differs from the one in use, and the two messages have the room.
  */
 abstract class CallPane<R> extends JPanel {
     private static final long serialVersionUID = 1L;
-    private static final String TABLE = "table", EMPTY = "empty";
+    private static final String TABLE = "table", EMPTY = "empty", KEY_WIDTH = "tmoc.ui.calls.w";
+    private static final int USUAL = 350, LEAST = 240, AT_ONCE = 24;
     private static final DateTimeFormatter TODAY = DateTimeFormatter.ofPattern("HH:mm:ss"), DAY = DateTimeFormatter.ofPattern("dd/MM HH:mm");
 
     final transient MainPanel ui;
@@ -60,9 +73,14 @@ abstract class CallPane<R> extends JPanel {
     private final JPanel middle = new JPanel(cards);
     private final transient GroupTable.Column[] columns;
     private final int pathColumn;
-    /** Every column; the table shows those there is room for. */
-    private final transient List<TableColumn> every = new ArrayList<>();
-    private final int[] first;
+    /** Lines of words in one row. */
+    private final int lines;
+    private final JSplitPane split;
+    /** Where a call differs from the one in use, by {@link #id}. */
+    private final transient Map<Object, String> words = new HashMap<>();
+    private volatile int wordsTurn;
+    private boolean reading;
+    private int divided, put;
     transient ApiGroup api;
     /** The messages of the picked row, null while they are read. */
     transient Exchange picked;
@@ -70,31 +88,25 @@ abstract class CallPane<R> extends JPanel {
     private int turn;
     private boolean filling;
 
-    /** {@code first}: the columns that go first when there is no room, in this order. */
-    CallPane(MainPanel ui, String right, GroupTable.Column[] columns, int pathColumn, int... first) {
+    /** {@code columns}: what is known of a call, each of them drawn by {@link #card}. */
+    CallPane(MainPanel ui, String right, GroupTable.Column[] columns, int pathColumn, int lines) {
         super(new BorderLayout());
         this.ui = ui;
         this.columns = columns;
         this.pathColumn = pathColumn;
-        this.first = first;
-        compare = new ComparePane("Đang dùng", right);
+        this.lines = lines;
+        compare = new ComparePane(ui.uiPrefs, "Đang dùng", right);
         model.fireTableStructureChanged();
         Ui.style(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
-        RowSize.follow(table);
-        table.setExtensionHeaderRenderer(new ApiCells.Top(c -> columns[table.convertColumnIndexToModel(c)].name().equals("Độ dài")));
-        Cell cell = new Cell();
-        for (int i = 0; i < columns.length; i++) {
-            TableColumn c = table.getColumnModel().getColumn(i);
-            c.setCellRenderer(cell);
-            c.setMinWidth(Theme.current().scaled(columns[i].least()));
-            if (columns[i].most() > 0) {
-                c.setMaxWidth(Theme.current().scaled(columns[i].most()));
-            }
-            c.setPreferredWidth(Theme.current().scaled(columns[i].width()));
-            every.add(c);
+        RowSize.follow(table, () -> table.rowHeight(RowSize.row() * lines - Theme.current().scaled(4)));
+        TableColumnModel cm = table.getColumnModel();
+        while (cm.getColumnCount() > 1) {
+            cm.removeColumn(cm.getColumn(1));       // one cell draws the whole call
         }
+        cm.getColumn(0).setCellRenderer(new Cell());
+        table.setTableHeader(null);
         AuditRenderer.installHover(table);
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && !filling) {
@@ -106,12 +118,8 @@ abstract class CallPane<R> extends JPanel {
         foot.setBorder(BorderFactory.createEmptyBorder(2, Theme.SPACE_2, 2, Theme.SPACE_2));
         JScrollPane scroll = MainPanel.scroll(table);
         scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.addComponentListener(new ComponentAdapter() {
-            @Override
-            public void componentResized(ComponentEvent e) {
-                room(scroll.getViewport().getWidth());
-            }
-        });
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.getViewport().addChangeListener(e -> readWords());
         middle.add(scroll, TABLE);
         middle.add(empty, EMPTY);
         JPanel left = new JPanel(new BorderLayout());
@@ -119,46 +127,54 @@ abstract class CallPane<R> extends JPanel {
         left.add(bar, BorderLayout.NORTH);
         left.add(middle, BorderLayout.CENTER);
         left.add(foot, BorderLayout.SOUTH);
-        left.setMinimumSize(new Dimension(260, 80));
+        left.setMinimumSize(new Dimension(Theme.current().scaled(160), 80));
         JPanel r = new JPanel(new BorderLayout());
         r.add(compare, BorderLayout.CENTER);
         r.add(ListPage.framed(actions, t -> t.surface), BorderLayout.SOUTH);
-        r.setMinimumSize(new Dimension(260, 80));
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, r);
-        split.setResizeWeight(0.55);
+        r.setMinimumSize(new Dimension(Theme.current().scaled(160), 80));
+        split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, r);
         split.setBorder(BorderFactory.createEmptyBorder());
-        left.setPreferredSize(new Dimension(620, 200));
-        r.setPreferredSize(new Dimension(540, 200));
+        split.setDividerSize(6);
+        split.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                divide();
+            }
+        });
+        left.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                int w = left.getWidth();
+                if (w > 0 && split.isShowing() && split.getWidth() == divided && w != put && split.getDividerLocation() == w) {
+                    put = w;
+                    ui.uiPrefs.set(KEY_WIDTH, String.valueOf(Math.round(w / Theme.current().scale)));
+                }
+            }
+        });
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+                divide();                                     // the other list may have been given another width
+                readWords();
+            }
+        });
         add(split, BorderLayout.CENTER);
     }
 
     /** The line with what narrows the list down. */
     final JComponent bar;
-    private int wide;
 
-    /** Is this column worth its room now? */
-    boolean says(int column) {
-        return true;
-    }
-
-    /** Which columns there is room for; the others are said beside the messages too. */
-    private void room(int w) {
-        wide = w;
+    /** As wide as the user made it, in both lists the same, and never more than what the messages can spare. */
+    private void divide() {
+        int w = split.getWidth();
         if (w <= 0) {
             return;
         }
-        List<TableColumn> show = new ArrayList<>(every);
-        show.removeIf(c -> !says(c.getModelIndex()));
-        for (int i = 0; i < first.length && show.stream().mapToInt(TableColumn::getMinWidth).sum() > w; i++) {
-            show.remove(every.get(first[i]));
-        }
-        TableColumnModel m = table.getColumnModel();
-        if (!show.equals(java.util.Collections.list(m.getColumns()))) {
-            for (TableColumn c : every) {
-                m.removeColumn(c);
-            }
-            show.forEach(m::addColumn);
-        }
+        Theme t = Theme.current();
+        String own = ui.uiPrefs.get(KEY_WIDTH);
+        int wish = t.scaled(own != null && own.matches("\\d{1,5}") ? Integer.parseInt(own) : USUAL);
+        divided = w;
+        put = Math.min(w * 60 / 100, Math.max(t.scaled(LEAST), Math.min(wish, w * (own == null ? 36 : 60) / 100)));
+        split.setDividerLocation(put);
     }
 
     // ------------------------------------------------------------------ what a kind of list fills in
@@ -168,6 +184,22 @@ abstract class CallPane<R> extends JPanel {
 
     /** Pieces of the path in violet. */
     abstract Set<Integer> marked(R r);
+
+    /**
+     * How a call is drawn.
+     *
+     * @param method said in front of the path, "" = the one of the API
+     * @param note   more about it, before where it differs
+     */
+    record Card(String time, Integer code, String size, String who, String method, String note, boolean notable) {
+    }
+
+    abstract Card card(R r);
+
+    /** Is it the API itself, so that it is worth saying where it differs from what is in use? */
+    boolean comparable(R r) {
+        return true;
+    }
 
     /** What makes a row the same row after the list was read again. */
     abstract Object id(R r);
@@ -181,18 +213,8 @@ abstract class CallPane<R> extends JPanel {
         return false;
     }
 
-    /** An error, shown in red. */
-    boolean bad(R r, int column) {
-        return false;
-    }
-
-    /** What the last column says is worth a look. */
-    boolean notable(R r) {
-        return false;
-    }
-
-    String tip(R r, int column) {
-        return null;
+    String tip(R r) {
+        return path(r);
     }
 
     /** What the picked row is compared with. */
@@ -239,7 +261,7 @@ abstract class CallPane<R> extends JPanel {
                 table.scrollRectToVisible(table.getCellRect(at, 0, true));
             }
             cards.show(middle, now.isEmpty() ? EMPTY : TABLE);
-            room(wide);
+            javax.swing.SwingUtilities.invokeLater(this::readWords);
             if (kept && picked != null) {
                 act(selected());
                 compareAgain();
@@ -258,7 +280,7 @@ abstract class CallPane<R> extends JPanel {
         picked = null;
         act(r);
         if (r == null) {
-            against = current();
+            stands(current());
             compare.show(against, use(against), null, "");
             return;
         }
@@ -268,7 +290,7 @@ abstract class CallPane<R> extends JPanel {
             }
             picked = x[0];
             act(r);
-            against = current();
+            stands(current());
             compare.show(against, use(against), picked, picked == null ? when(r) + ", không đọc được nội dung" : when(r));
         });
     }
@@ -278,9 +300,77 @@ abstract class CallPane<R> extends JPanel {
         Exchange now = current();
         R r = selected();
         if (r != null && picked != null && !same(now, against)) {
-            against = now;
+            stands(now);
             compare.show(now, use(now), picked, when(r));
         }
+    }
+
+    /** This one is in use now. What was said about the others was about the one before. */
+    private void stands(Exchange now) {
+        if (!same(now, against)) {
+            words.clear();
+            wordsTurn++;
+        }
+        against = now;
+        readWords();
+    }
+
+    /** Reads the calls that are seen, a few at a time, to say where they differ from the one in use. */
+    private void readWords() {
+        Exchange base = against;
+        if (reading || api == null || base == null || base.response() == null || !isShowing() || model.rows.isEmpty()) {
+            return;
+        }
+        Rectangle seen = table.getVisibleRect();
+        int from = Math.max(0, table.rowAtPoint(new Point(1, seen.y))), to = table.rowAtPoint(new Point(1, seen.y + seen.height));
+        List<R> want = new ArrayList<>();
+        for (int i = from; i < model.rows.size() && (to < 0 || i <= to) && want.size() < AT_ONCE; i++) {
+            R r = model.rows.get(i);
+            if (!inUse(r) && comparable(r) && !words.containsKey(id(r))) {
+                want.add(r);
+            }
+        }
+        if (want.isEmpty()) {
+            return;
+        }
+        int mine = wordsTurn;
+        reading = true;
+        ui.background("history-words", () -> {
+            Map<Object, String> out = new HashMap<>();
+            for (R r : want) {
+                if (mine != wordsTurn) {
+                    break;
+                }
+                out.put(id(r), words(base, r));
+            }
+            return out;
+        }, x -> {
+            reading = false;
+            if (mine == wordsTurn) {
+                words.putAll(x);
+                table.repaint();
+            }
+            readWords();
+        });
+    }
+
+    /** "" = it cannot be read. Not on the EDT. */
+    private String words(Exchange base, R r) {
+        try {
+            Exchange x = read(r);
+            if (x == null) {
+                return "";
+            }
+            String s = CallDiff.words(CallDiff.of(Blob.bytesOf(base.request()), Blob.bytesOf(base.response()), Blob.bytesOf(x.request()), Blob.bytesOf(x.response())));
+            return s.isEmpty() ? "Giống bản đang dùng" : "Khác " + s;
+        } catch (RuntimeException e) {
+            return "";                                  // one that cannot be read must not stop the others
+        }
+    }
+
+    /** What the list says about where this call differs, "" while it is not known. */
+    String differs(R r) {
+        return words.getOrDefault(id(r), "");
     }
 
     private static boolean same(Exchange a, Exchange b) {
@@ -325,37 +415,113 @@ abstract class CallPane<R> extends JPanel {
         }
     }
 
-    private final class Cell implements TableCellRenderer, ThemedTree.ExtensionRenderer {
-        private final MarkField.Line line = new MarkField.Line();
-        private final JLabel text = new JLabel();
-        private final javax.swing.border.Border pad = BorderFactory.createEmptyBorder(0, 7, 0, 7);
+    /** Time, code, length and account; below them the path where it is another one, and where the call differs. */
+    private final class Cell extends JComponent implements TableCellRenderer, ThemedTree.ExtensionRenderer {
+        private static final long serialVersionUID = 1L;
+        private transient R row;
+        private boolean on, over;
+
+        @Override
+        public AccessibleContext getAccessibleContext() {
+            if (accessibleContext == null) {
+                accessibleContext = new AccessibleJComponent() {
+                    private static final long serialVersionUID = 1L;
+
+                    @Override
+                    public AccessibleRole getAccessibleRole() {
+                        return AccessibleRole.LABEL;
+                    }
+                };
+            }
+            return accessibleContext;
+        }
 
         @Override
         public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focused, int r, int c) {
-            R row = r < model.rows.size() ? model.rows.get(r) : null;
-            JComponent out = text;
-            c = t.convertColumnIndexToModel(c);
-            Theme th = Theme.of(t.getBackground(), t.getForeground());
-            String s = v == null ? "" : String.valueOf(v);
-            if (c == pathColumn && row != null) {
-                int q = s.indexOf('?');
-                line.show(ApiMatch.segments(s), marked(row)).tail(q < 0 ? "" : s.substring(q));
-                out = line;
-            } else {
-                text.setText(s);
-                boolean note = c == columns.length - 1 && row != null && notable(row), method = columns[c].name().equals("Method"),
-                        code = columns[c].name().equals("Mã") && v instanceof Integer, size = columns[c].name().equals("Độ dài");
-                text.setFont(note || method ? th.smallBoldFont : code ? th.boldFont : th.baseFont);
-                text.setBorder(pad);
-                text.setHorizontalAlignment(size ? SwingConstants.RIGHT : SwingConstants.LEADING);
-                text.setForeground(code ? th.statusColor((Integer) v) : row != null && bad(row, c) ? th.danger.text() : note ? th.warning.text()
-                        : method && !s.isEmpty() ? CellPaint.methodInk(th, s) : size ? th.muted : th.fg);
+            row = r >= 0 && r < model.rows.size() ? model.rows.get(r) : null;
+            on = sel;
+            over = AuditRenderer.isHovered(t, r);
+            String tip = null;
+            if (row != null) {
+                Card x = card(row);
+                tip = Stream.of(x.time() + (x.code() == null ? "" : ", mã " + x.code()) + ", " + x.who(), tip(row), x.note(), differs(row))
+                        .filter(s -> s != null && !s.isBlank()).map(s -> Text.shortPath(s, 120)).collect(Collectors.joining(". "));     // no HTML: a path is not ours
             }
-            String tip = row == null ? null : tip(row, c);
-            out.setToolTipText(tip != null ? tip : s.isEmpty() ? null : s);
-            out.setOpaque(true);
-            out.setBackground(sel ? th.rowPick : row != null && inUse(row) ? th.warning.fill() : AuditRenderer.isHovered(t, r) ? th.hover : th.surface);
-            return out;
+            setToolTipText(tip);
+            getAccessibleContext().setAccessibleName(tip);
+            return this;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            if (row == null) {
+                return;
+            }
+            Graphics2D g = (Graphics2D) g0.create();
+            try {
+                draw(g, Theme.current());
+            } finally {
+                g.dispose();
+            }
+        }
+
+        private void draw(Graphics2D g, Theme t) {
+            CompareTable.quality(g);
+            int w = getWidth(), h = getHeight(), edge = t.scaled(12), end = w - t.scaled(10), gap = t.scaled(9), in = t.scaled(4), line = (h - 2 * in) / lines;
+            g.setColor(on ? t.rowPick : over ? t.hover : t.surface);
+            g.fillRect(0, 0, w, h);
+            boolean use = inUse(row);
+            if (use) {
+                g.setColor(t.warning.base());
+                g.fillRect(0, 0, CellPaint.LANE, h);
+            }
+            CellPaint.rim(g, t, w, h, on, !use);
+            Card c = card(row);
+            g.translate(0, in);
+            int x = CellPaint.text(g, t.fg, t.boldFont, c.time(), edge, line, end - edge) + gap;
+            if (c.code() != null) {
+                x = CellPaint.text(g, t.statusColor(c.code()), t.boldFont, String.valueOf(c.code()), x, line, end - x) + gap;
+            }
+            int stop = end;
+            if (use) {
+                String say = "Đang dùng";
+                int wide = g.getFontMetrics(t.smallBoldFont).stringWidth(say) + 2 * t.scaled(CompareTable.CHIP_PAD);
+                if (end - wide > x) {
+                    CompareTable.chip(g, t.warning, t.smallBoldFont, say, end - wide, line, wide);
+                    stop = end - wide - gap;
+                }
+            }
+            int size = g.getFontMetrics(t.baseFont).stringWidth(c.size());
+            if (size > 0 && x + size <= stop) {                      // a number that is cut says something else
+                x = CellPaint.text(g, t.muted, t.baseFont, c.size(), x, line, stop - x) + gap;
+            }
+            if (stop - x > t.scaled(30)) {
+                CellPaint.text(g, t.muted, t.baseFont, c.who(), x, line, stop - x);
+            }
+            g.translate(0, line);
+            second(g, t, c, use, edge, line, end, gap);
+            if (lines > 2) {
+                g.translate(0, line);
+                CellPaint.text(g, t.muted, t.baseFont, differs(row), edge, line, end - edge);
+            }
+        }
+
+        /** The path, when it is not the one that is in use, and what is known about the call. */
+        private void second(Graphics2D g, Theme t, Card c, boolean use, int x, int line, int end, int gap) {
+            String path = path(row), note = c.note(), differs = lines > 2 ? "" : differs(row);
+            if (!c.method().isEmpty()) {
+                CellPaint.method(g, CellPaint.methodInk(t, c.method()), t, c.method(), x, line, end - x);
+                x += g.getFontMetrics(t.smallBoldFont).stringWidth(c.method()) + gap;
+            }
+            boolean other = !c.method().isEmpty() || against == null || !path.equals(against.path());
+            String say = note.isEmpty() ? differs : differs.isEmpty() ? note : note + ". " + differs;
+            if (other) {
+                say = say.equals("Khác đường dẫn") ? "" : say.replace("Khác đường dẫn, ", "Khác ");         // it stands right there
+                int words = g.getFontMetrics(t.baseFont).stringWidth(say), all = end - x, need = g.getFontMetrics(t.monoFont).stringWidth(path) + 1;
+                int room = say.isEmpty() ? all : Math.max(all * 45 / 100, Math.min(need, all - gap - words));
+                x = PathPaint.line(g, t, path, marked(row), x, line, Math.min(room, need)) + gap;
+            }
+            CellPaint.text(g, c.notable() ? t.warning.text() : t.muted, t.baseFont, use && say.isEmpty() ? "Bản JCrawl đang giữ" : say, x, line, end - x);
         }
     }
 }

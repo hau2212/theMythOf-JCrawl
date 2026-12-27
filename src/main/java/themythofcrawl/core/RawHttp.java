@@ -144,6 +144,68 @@ public final class RawHttp {
      * written as far as it goes. null = it is not an object or a list, or it is broken.
      */
     static byte[] sorted(byte[] b, int from, int end, boolean cut) {
+        Tree t = tree(b, from, end, cut, true);
+        return t == null ? null : t.lines(t.all);
+    }
+
+    /**
+     * V_16.23: the same for two answers that are read beside each other. The first one keeps the order it came in, the second one has the
+     * fields of the first in that order and its own ones behind the field they came after. null = that one is no object or list.
+     */
+    static byte[][] beside(byte[] a, boolean cutA, byte[] b, boolean cutB) {
+        Tree x = a == null ? null : tree(a, 0, a.length, cutA, false), y = b == null ? null : tree(b, 0, b.length, cutB, false);
+        Part like = y == null ? null : y.all;
+        if (x != null && y != null) {
+            try {
+                like = y.like(x, x.all, y.all);
+            } catch (StackOverflowError e) {
+                like = y.all;                                  // too deep to be put in order: as it came
+            }
+        }
+        return new byte[][] {x == null ? null : x.lines(x.all), y == null ? null : y.lines(like)};
+    }
+
+    /** An object or a list, and the letters it was read from. */
+    private record Tree(byte[] b, Part all, Sorter s) {
+        byte[] lines(Part p) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream(b.length * 5 / 4);
+            s.write(p, 0, out);
+            return out.toByteArray();
+        }
+
+        private String name(Field f) {
+            return latin(b, f.from, f.to);
+        }
+
+        Part like(Tree other, Part model, Part own) {
+            if (own.open == 0 || model.open != own.open || own.in.isEmpty() || model.in.isEmpty()) {
+                return own;
+            }
+            java.util.List<Field> in = new java.util.ArrayList<>(own.in.size());
+            if (own.open == '[') {
+                for (int i = 0; i < own.in.size(); i++) {
+                    Field f = own.in.get(i);
+                    in.add(new Field(f.from, f.to, like(other, model.in.get(Math.min(i, model.in.size() - 1)).value, f.value)));
+                }
+                return new Part(own.open, own.from, own.to, in);
+            }
+            java.util.Map<String, Part> at = new java.util.HashMap<>();
+            java.util.List<String> names = new java.util.ArrayList<>();
+            for (Field f : model.in) {
+                String n = other.name(f);
+                names.add(n);
+                at.putIfAbsent(n, f.value);
+            }
+            for (int i : CallDiff.order(names, own.in.stream().map(this::name).toList())) {
+                Field f = own.in.get(i);
+                Part m = at.get(name(f));
+                in.add(m == null ? f : new Field(f.from, f.to, like(other, m, f.value)));
+            }
+            return new Part(own.open, own.from, own.to, in);
+        }
+    }
+
+    private static Tree tree(byte[] b, int from, int end, boolean cut, boolean byName) {
         int i = from;
         while (i < end && space(b[i])) {
             i++;
@@ -158,14 +220,14 @@ public final class RawHttp {
             if (!cut) {
                 Json.parse(new String(b, i, end - i, StandardCharsets.UTF_8));
             }
-            Sorter s = new Sorter(b, i, end);
+            Sorter s = new Sorter(b, i, end, byName);
             Part all = s.part();
             if (!cut && s.at != end) {
                 return null;
             }
-            ByteArrayOutputStream out = new ByteArrayOutputStream((end - i) * 5 / 4);
-            s.write(all, 0, out);
-            return out.toByteArray();
+            Tree t = new Tree(b, all, s);
+            t.lines(all);                                        // too deep to be written is too deep
+            return t;
         } catch (RuntimeException | StackOverflowError e) {
             return null;
         }
@@ -181,10 +243,12 @@ public final class RawHttp {
     private static final class Sorter {
         private final byte[] b;
         private final int end;
+        private final boolean byName;
         private int at;
 
-        Sorter(byte[] b, int from, int end) {
+        Sorter(byte[] b, int from, int end, boolean byName) {
             this.b = b;
+            this.byName = byName;
             this.end = end;
             at = from;
         }
@@ -242,7 +306,7 @@ public final class RawHttp {
                 }
             }
             at = Math.min(end, at + 1);
-            if (c == '{') {
+            if (c == '{' && byName) {
                 in.sort((x, y) -> java.util.Arrays.compareUnsigned(b, x.from, x.to, b, y.from, y.to));
             }
             return new Part(c, from, at, in);

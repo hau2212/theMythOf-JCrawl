@@ -166,9 +166,4 @@ public final class LoginLook {
         }
         return head + rest.substring(0, rest.offsetByCodePoints(0, KEPT)) + "•".repeat(8) + rest.substring(rest.offsetByCodePoints(rest.length(), -KEPT));
     }
-
-    /** Values that are no secret stand there as they are. */
-    public static String shown(HeaderRule r) {
-        return r.mode().removes() ? "" : r.mode().cookie() || login(r.name()) ? mask(r.value()) : r.value();
-    }
 }

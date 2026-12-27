@@ -259,7 +259,7 @@ final class RoleDialogs {
     static TickTable.Row<HeaderRule> row(LoginScan.Found x) {
         HeaderRule r = x.rule();
         LoginLook.Session s = LoginLook.session(List.of(r), System.currentTimeMillis());
-        return new TickTable.Row<>(r, true, List.of(TickTable.Cell.of(r.mode().cookie() ? "Cookie" : "Header"), TickTable.Cell.of(r.name()), TickTable.Cell.mono(LoginLook.shown(r)),
+        return new TickTable.Row<>(r, true, List.of(TickTable.Cell.of(r.mode().cookie() ? "Cookie" : "Header"), TickTable.Cell.of(r.name()), TickTable.Cell.mono(r.value()),
                 TickTable.Cell.of(LoginForm.who(List.of(r))), s.untilMs() > 0 ? TickTable.Cell.chip(s.words(), RolesPage.tone(s.state())) : TickTable.Cell.of(""), TickTable.Cell.of(x.from())));
     }
 
@@ -328,7 +328,7 @@ final class RoleDialogs {
         GroupTable t = new GroupTable("So sánh hai vai trò", () -> {
             // only to be read
         }).free();
-        DialogFrame f = new DialogFrame(ui, "So sánh hai vai trò", "Khác nhau ở header và cookie nào. Giá trị đăng nhập được che bớt.", 860);
+        DialogFrame f = new DialogFrame(ui, "So sánh hai vai trò", "Khác nhau ở header và cookie nào.", 860);
         Runnable show = () -> {
             Role x = all.get(a.getSelectedIndex()), y = all.get(b.getSelectedIndex());
             t.columns(List.of(new Column("Header hoặc cookie", 190, 100, 0), new Column(x.name(), 230, 100, 0), new Column(y.name(), 230, 100, 0), new Column("So", 160, 120, 220)));
@@ -357,7 +357,7 @@ final class RoleDialogs {
     }
 
     private static Cell side(HeaderRule r) {
-        return r == null ? Cell.in("không có", t -> t.neutral) : r.mode().removes() ? Cell.in(RuleRows.word(r.mode()), t -> t.neutral) : Cell.mono(LoginLook.shown(r));
+        return r == null ? Cell.in("không có", t -> t.neutral) : r.mode().removes() ? Cell.in(RuleRows.word(r.mode()), t -> t.neutral) : Cell.mono(r.value());
     }
 
     // ------------------------------------------------------------------ files

@@ -728,6 +728,9 @@ public final class UiPreview {
                                 ui[0].api.select(g, null);
                             });
                         }
+                        if (System.getProperty("part") != null) {             // V_16.23: -Dview=2 -Dpart=DIFF|HISTORY|OLD, the part of the API that is shown below
+                            ui[0].api.pane.open(ApiPane.View.valueOf(System.getProperty("part")));
+                        }
                         if (Boolean.getBoolean("open")) {                     // V_16.23: -Dopen=true, both rows of buttons that are closed most of the time
                             ui[0].top.open(true);
                             ui[0].treeTab.callTabs.bar.open(true);

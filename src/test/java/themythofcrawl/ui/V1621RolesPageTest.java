@@ -189,40 +189,30 @@ class V1621RolesPageTest {
         }
     }
 
+    /** V_16.23: the user wants to see everything inside Burp; what is written down stays without it. */
     @Test
-    void noLoginIsEverShown() throws Exception {
+    void aLoginIsShownHereAndNeverInTheLog() throws Exception {
         List<Role> l = some();
         try (World w = new World(dir, l, "/api/me")) {
             List<String> secrets = l.stream().flatMap(r -> r.rules().stream()).filter(r -> !r.mode().removes() && !r.name().equals("X-Tenant-ID")).map(r -> r.value().replace("Bearer ", "")).toList();
-            for (int i = -1; i < l.size(); i++) {
+            for (int i = 0; i < l.size(); i++) {
                 int at = i;
                 w.act(() -> {
-                    if (at < 0) {
-                        w.p.selectOriginal();
-                    } else {
-                        w.p.selectRole(at);
-                    }
-                    List<String> all = ListWorld.texts(w.p.panel);
-                    JTable t = w.p.roleTable();
-                    for (int r = 0; r < t.getRowCount(); r++) {
-                        for (int c = 0; c < t.getColumnCount(); c++) {
-                            all.add(String.valueOf(t.getValueAt(r, c)));
-                        }
-                    }
-                    for (String s : secrets) {
-                        assertTrue(all.stream().noneMatch(x -> x != null && x.contains(s)), "" + all.stream().filter(x -> x != null && x.contains(s)).toList());
+                    w.p.selectRole(at);
+                    for (RuleRows.Row r : w.p.form.rows.rows()) {
+                        assertEquals(r.value.value(), r.value.getText());
                     }
                 });
             }
             w.act(() -> {
                 w.p.selectRole(2);
                 RuleRows.Row r = w.p.form.rows.rows().get(0);
-                assertEquals("SUPP••••••••SION", r.value.getText());
+                assertEquals("SUPP7F2A91C04SION", r.value.getText(), "V_16.23: nothing is hidden in Burp");
+                w.p.form.eye.doClick(0);
+                assertEquals("SUPP••••••••SION", r.value.getText(), "unless one asks for it");
                 assertEquals("SUPP7F2A91C04SION", r.value.value());
                 w.p.form.eye.doClick(0);
-                assertEquals("SUPP7F2A91C04SION", r.value.getText(), "when asked it is");
-                w.p.form.eye.doClick(0);
-                assertEquals("SUPP••••••••SION", r.value.getText());
+                assertEquals("SUPP7F2A91C04SION", r.value.getText());
                 assertEquals("SUPP7F2A91C04SION", w.role("Support").rules().get(0).value(), "looking changes nothing");
             });
             for (String s : secrets) {
@@ -813,7 +803,7 @@ class V1621RolesPageTest {
                 TickTable.Row<HeaderRule> r = RoleDialogs.row(l.get(0));
                 assertEquals("lan", r.cells().get(3).text());
                 assertTrue(r.cells().get(4).text().startsWith("Còn "));
-                assertTrue(r.cells().stream().noneMatch(c -> c.text().contains(mine)));
+                assertTrue(r.cells().stream().anyMatch(c -> c.text().contains(mine)), "V_16.23: nothing is hidden in Burp");
             });
         }
     }

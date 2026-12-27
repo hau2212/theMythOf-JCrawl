@@ -118,7 +118,7 @@ class V1614ApiHistoryUiTest {
             assertTrue(p.compare.said().startsWith("Khác "), p.compare.said());
             assertTrue(p.compare.marks() > 0);
             assertTrue(p.compare.leftText().contains("409"));
-            assertFalse(p.compare.rightText().contains("bi-mat"), "cookie được che");
+            assertTrue(p.compare.rightText().contains("bi-mat"), "V_16.23: không che gì trong Burp");
             assertEquals("Quản lý", p.selected().call().who());
             assertEquals("01_Quản lý", String.valueOf(p.target.getSelectedItem()), "của vai trò nào thì thay cho vai trò đó");
             int crawl = java.util.stream.IntStream.range(0, 3).filter(i -> p.model.rows.get(i).call().path().endsWith("1042")).findFirst().orElseThrow();

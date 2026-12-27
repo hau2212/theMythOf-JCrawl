@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.util.Set;
 
 import themythofcrawl.ui.theme.Theme;
 
@@ -58,6 +59,46 @@ final class PathPaint {
             i = j;
         }
         return put(g, f, fm, ink.quiet, s, query, len, x, baseline);
+    }
+
+    /** The same for a path of which it is known which pieces are values ({@code at}, counted from 0); its beginning goes when there is no room. */
+    static int line(Graphics2D g, Theme t, String path, Set<Integer> at, int x, int h, int room) {
+        Font f = t.monoFont;
+        FontMetrics fm = g.getFontMetrics(f);
+        if (room < fm.charWidth('m') * 5) {
+            return x;
+        }
+        Ink ink = Ink.of(t, t.fg);
+        int q = path.indexOf('?'), whole = q < 0 ? path.length() : q;
+        String s = CompareTable.clipLeft(fm.stringWidth(path) > room ? path.substring(0, whole) : path, fm, room);
+        if (s.startsWith("...") && s.indexOf('/') > 0 && s.indexOf('/') + 1 < s.length()) {
+            s = "..." + s.substring(s.indexOf('/'));                   // whole names only
+        }
+        char[] c = s.toCharArray();
+        int baseline = (h - fm.getHeight()) / 2 + fm.getAscent(), last = pieces(path, whole), cut = s.indexOf('?'), end = cut < 0 ? c.length : cut, first = last - pieces(s, end);
+        for (int i = 0, n = -1; i < end; ) {
+            int j = i;
+            if (c[i] == '/') {
+                j++;
+                n++;
+                x = put(g, f, fm, ink.quiet, c, i, j, x, baseline);
+            } else {
+                while (j < end && c[j] != '/') {
+                    j++;
+                }
+                x = put(g, f, fm, at.contains(first + n) || value(c, i, j - i) ? ink.value : dots(c, i, j) ? ink.quiet : ink.name, c, i, j, x, baseline);
+            }
+            i = j;
+        }
+        return put(g, f, fm, ink.quiet, c, end, c.length, x, baseline);
+    }
+
+    private static int pieces(String s, int end) {
+        int n = 0;
+        for (int i = 0; i < end; i++) {
+            n += s.charAt(i) == '/' ? 1 : 0;
+        }
+        return n;
     }
 
     /** Where the last name begins that is not the place of a value; -1 = there is none. */

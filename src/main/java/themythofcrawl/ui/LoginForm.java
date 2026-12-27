@@ -68,7 +68,7 @@ final class LoginForm {
         for (LoginPaste.Item i : read.items()) {
             HeaderRule r = i.rule();
             rows.add(new TickTable.Row<>(r, true, List.of(Cell.of(r.mode().cookie() ? "Cookie" : "Header"), Cell.of(r.name()),
-                    r.mode().removes() ? Cell.of(RuleRows.word(r.mode())) : Cell.mono(LoginLook.shown(r)))));
+                    r.mode().removes() ? Cell.of(RuleRows.word(r.mode())) : Cell.mono(r.value()))));
             if (i.login()) {
                 on.add(r);
             }

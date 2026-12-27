@@ -454,7 +454,7 @@ final class ComposerForm {
     }
 
     private void compare(String a, Exchange x, String b, Exchange y) {
-        ComparePane p = new ComparePane(a, b);
+        ComparePane p = new ComparePane(ui.uiPrefs, a, b);
         p.show(x, "", y, "");
         p.setPreferredSize(new Dimension(Theme.current().scaled(900), Theme.current().scaled(480)));
         DialogFrame f = new DialogFrame(ui, frame, "So hai bản", a + " và " + b.substring(0, 1).toLowerCase(Locale.ROOT) + b.substring(1), 960);

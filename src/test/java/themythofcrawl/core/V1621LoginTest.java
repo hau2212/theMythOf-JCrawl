@@ -263,11 +263,6 @@ class V1621LoginTest {
         assertEquals("", LoginLook.mask(null));
         String odd = "\uD83D\uDE00".repeat(20);
         assertEquals("\uD83D\uDE00".repeat(4) + "••••••••" + "\uD83D\uDE00".repeat(4), LoginLook.mask(odd), "no half characters");
-        assertEquals("vi", LoginLook.shown(set("Accept-Language", "vi")));
-        assertEquals("7", LoginLook.shown(set("X-Tenant-ID", "7")));
-        assertFalse(LoginLook.shown(set("X-Api-Key", "0123456789abcdef")).contains("456789"));
-        assertFalse(LoginLook.shown(cookie("lang", "0123456789abcdef")).contains("456789"));
-        assertEquals("", LoginLook.shown(off("Authorization")));
         Random r = new Random(5);
         for (int i = 0; i < 20_000; i++) {
             StringBuilder b = new StringBuilder();

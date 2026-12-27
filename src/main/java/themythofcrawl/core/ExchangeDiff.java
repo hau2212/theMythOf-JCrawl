@@ -64,13 +64,23 @@ public final class ExchangeDiff {
         }
     }
 
-    private record Line(String shown, String real) {
+    record Line(String shown, String real) {
     }
 
     /** What is read out of a message. */
-    private static final class Text1 {
+    static final class Text1 {
         final List<Line> lines = new ArrayList<>();
+        /** Letters of a line that are kept to be shown. All of them are compared. */
+        final int longest;
         boolean cut;
+
+        Text1() {
+            this(LINE_MAX);
+        }
+
+        Text1(int longest) {
+            this.longest = longest;
+        }
     }
 
     private ExchangeDiff() {
@@ -93,8 +103,9 @@ public final class ExchangeDiff {
             if (part == Part.REQUEST) {
                 message(msg, false, hidden, out);
             } else {
-                List<Line> head = new ArrayList<>();
-                String[] about = head(msg, false, hidden, head);
+                Text1 top = new Text1();
+                String[] about = head(msg, false, hidden, top);
+                List<Line> head = top.lines;
                 if (part == Part.BODY) {
                     body(msg, about, false, out);
                 } else if (!head.isEmpty()) {
@@ -142,7 +153,7 @@ public final class ExchangeDiff {
         if (msg == null || msg.length == 0) {
             return;
         }
-        String[] about = head(msg, open, hidden, out.lines);
+        String[] about = head(msg, open, hidden, out);
         int off = HttpBytes.bodyOffset(msg);
         if (off >= 0 && off < msg.length) {
             out.lines.add(new Line("", ""));
@@ -150,8 +161,47 @@ public final class ExchangeDiff {
         }
     }
 
+    /**
+     * V_16.23: two messages in full, to be read beside each other: the second one has its headers and the fields of its JSON in the order of the
+     * first, for where they stand says nothing.
+     */
+    static void messages(byte[] left, byte[] right, Text1 a, Text1 b) {
+        String[] x = left == null || left.length == 0 ? null : head(left, true, Set.of(), a), y = right == null || right.length == 0 ? null : head(right, true, Set.of(), b);
+        if (!a.lines.isEmpty() && b.lines.size() > 1) {
+            List<Line> own = new ArrayList<>(b.lines);
+            List<Integer> to = CallDiff.order(a.lines.stream().skip(1).map(ExchangeDiff::name).toList(), own.stream().skip(1).map(ExchangeDiff::name).toList());
+            for (int i = 0; i < to.size(); i++) {
+                b.lines.set(i + 1, own.get(to.get(i) + 1));
+            }
+        }
+        byte[] p = x == null ? null : content(left, x, a), q = y == null ? null : content(right, y, b);
+        boolean cutP = p != null && p.length > BODY_MAX, cutQ = q != null && q.length > BODY_MAX;
+        byte[][] json = RawHttp.beside(cutP ? Arrays.copyOf(p, BODY_MAX) : p, cutP, cutQ ? Arrays.copyOf(q, BODY_MAX) : q, cutQ);
+        if (p != null) {
+            text(p, json[0], true, a);
+        }
+        if (q != null) {
+            text(q, json[1], true, b);
+        }
+    }
+
+    private static String name(Line l) {
+        int colon = l.shown.indexOf(':');
+        return colon < 0 ? l.shown : l.shown.substring(0, colon).trim().toLowerCase(Locale.ROOT);
+    }
+
+    /** What is in the body after the empty line, null = there is none or it was said what it is. */
+    private static byte[] content(byte[] msg, String[] about, Text1 out) {
+        int off = HttpBytes.bodyOffset(msg);
+        if (off < 0 || off >= msg.length) {
+            return null;
+        }
+        out.lines.add(new Line("", ""));
+        return unpacked(msg, off, about, out);
+    }
+
     /** @return the type of the body and how it is packed, both in small letters */
-    private static String[] head(byte[] msg, boolean open, Set<String> hidden, List<Line> out) {
+    private static String[] head(byte[] msg, boolean open, Set<String> hidden, Text1 out) {
         int off = HttpBytes.bodyOffset(msg);
         String[] h = new String(msg, 0, off < 0 ? Math.min(msg.length, BODY_MAX) : off, StandardCharsets.UTF_8).split("\r?\n");
         String type = "", coding = "";
@@ -178,19 +228,31 @@ public final class ExchangeDiff {
         if (off < 0 || off >= msg.length) {
             return;
         }
+        byte[] body = unpacked(msg, off, about, out);
+        if (body != null) {
+            text(body, RawHttp.sorted(body, 0, Math.min(body.length, BODY_MAX), body.length > BODY_MAX), open, out);
+        }
+    }
+
+    /** The body as text, null = it is none, and that is said. */
+    private static byte[] unpacked(byte[] msg, int off, String[] about, Text1 out) {
         byte[] body = unpack(msg, off, about[1]);
         if (body == null || binary(body, about[0])) {
             out.lines.add(new Line("(" + (about[0].isEmpty() ? "nội dung nhị phân" : about[0]) + ", " + (msg.length - off) + " byte)",
                     Arrays.hashCode(Arrays.copyOfRange(msg, off, msg.length)) + " " + (msg.length - off)));
-            return;
+            return null;
         }
+        return body;
+    }
+
+    /** {@code json}: the same in lines, null = it is something else. */
+    private static void text(byte[] body, byte[] json, boolean open, Text1 out) {
         boolean cut = body.length > BODY_MAX;
         int end = Math.min(body.length, BODY_MAX);
-        byte[] json = RawHttp.sorted(body, 0, end, cut);
         String text = json != null ? new String(json, StandardCharsets.UTF_8) : new String(body, 0, end, StandardCharsets.UTF_8);
         for (String l : text.split("\r?\n", -1)) {
             // the comma only says that another field follows
-            add(out.lines, open ? l : ActivityLog.redact(l), json != null && l.endsWith(",") ? l.substring(0, l.length() - 1) : l);
+            add(out, open ? l : ActivityLog.redact(l), json != null && l.endsWith(",") ? l.substring(0, l.length() - 1) : l);
         }
         if (cut) {
             out.cut = true;
@@ -198,9 +260,13 @@ public final class ExchangeDiff {
         }
     }
 
-    private static void add(List<Line> out, String shown, String real) {
-        String s = shown.length() > LINE_MAX ? shown.substring(0, LINE_MAX) + "..." : shown;
-        out.add(new Line(s.replace('\t', ' '), real));
+    private static void add(Text1 out, String shown, String real) {
+        String s = shown;
+        if (s.length() > out.longest) {
+            int end = Character.isHighSurrogate(s.charAt(out.longest - 1)) ? out.longest - 1 : out.longest;
+            s = s.substring(0, end) + (out.longest > LINE_MAX ? "... (còn " + (s.length() - end) + " ký tự không hiện)" : "...");
+        }
+        out.lines.add(new Line(s.replace('\t', ' '), real));
     }
 
     private static byte[] unpack(byte[] msg, int off, String coding) {
@@ -268,7 +334,7 @@ public final class ExchangeDiff {
         return new Both(side(x, mx, fx), side(y, my, fy), different, x.size(), cut);
     }
 
-    private static int[] ids(List<Line> l, Map<String, Integer> ids) {
+    static int[] ids(List<Line> l, Map<String, Integer> ids) {
         int[] out = new int[l.size()];
         for (int i = 0; i < out.length; i++) {
             out[i] = ids.computeIfAbsent(l.get(i).real, k -> ids.size());

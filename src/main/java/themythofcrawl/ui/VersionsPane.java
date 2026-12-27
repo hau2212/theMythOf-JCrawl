@@ -23,7 +23,7 @@ final class VersionsPane extends CallPane<ApiVersion> {
     private final BarButton repeater = HistoryPane.button("Mở trong Repeater", Icons::repeater, false, () -> HistoryPane.repeater(ui, api, picked));
 
     VersionsPane(MainPanel ui) {
-        super(ui, "Bản cũ", COLS, 1, 3, 0);
+        super(ui, "Bản cũ", COLS, 1, 3);
         bar.setVisible(false);
         empty.setMessage("Chưa có bản cũ nào", "Mỗi khi một bản bị thay, bản trước nằm ở đây và dùng lại được");
         use.setToolTipText("Đưa bản này về làm bản đang dùng. Bản đang dùng vào danh sách này. Không gửi gì tới site");
@@ -92,8 +92,10 @@ final class VersionsPane extends CallPane<ApiVersion> {
     }
 
     @Override
-    boolean bad(ApiVersion v, int c) {
-        return c == 2 && v.exchange().status() != null && v.exchange().status() >= 400;
+    Card card(ApiVersion v) {
+        Exchange x = v.exchange();
+        return new Card(time(v.replacedMs()), x.status(), x.length() == null ? "" : HistoryPane.number(x.length()), v.row() == null ? Engine.CRAWL_ACCOUNT : v.row(), "",
+                Text.nz(v.why()), false);
     }
 
     @Override

@@ -69,7 +69,7 @@ final class ApiPane {
     final BarButton send;
     final ApiPathLine template;
     final GroupTable roles = new GroupTable("Kết quả của từng vai trò", this::picked).free();
-    final ComparePane diff = new ComparePane("Lúc crawl", "Vai trò");
+    final ComparePane diff;
     HistoryPane history;
     VersionsPane versions;
 
@@ -96,6 +96,7 @@ final class ApiPane {
     ApiPane(MainPanel ui, Runnable close) {
         this.ui = ui;
         this.engine = ui.engine;
+        diff = new ComparePane(ui.uiPrefs, "Lúc crawl", "Vai trò");
         pair = new MessagePair(ui);
         req = pair.req;
         resp = pair.resp;

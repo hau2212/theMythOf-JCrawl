@@ -24,6 +24,7 @@ import themythofcrawl.ui.theme.Theme;
  * rendering on non-FlatLaf Look &amp; Feels.
  */
 public class SearchField extends JTextField implements OneRow.Elastic {
+    private int least = 130;
     private String placeholder = "";
     private boolean flatLaf;
     private boolean customMarginApplied;
@@ -50,7 +51,13 @@ public class SearchField extends JTextField implements OneRow.Elastic {
     /** V_16.17: on a narrow window the field gives way before anything goes from the bar. */
     @Override
     public int leastWidth() {
-        return Math.min(getPreferredSize().width, Theme.current().scaled(130));
+        return Math.min(getPreferredSize().width, Theme.current().scaled(least));
+    }
+
+    /** V_16.23: in a narrow list it may be smaller than usual before anything else goes. */
+    public SearchField least(int width) {
+        least = width;
+        return this;
     }
 
     @Override

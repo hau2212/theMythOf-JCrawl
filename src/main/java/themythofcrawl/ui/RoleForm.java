@@ -95,7 +95,7 @@ final class RoleForm {
     final BarButton paste = new BarButton("Dán đăng nhập...").glyph(Icons::key).look(BarButton.Look.TINT, t -> t.accent);
     final BarButton take = new BarButton("Lấy từ API đã bắt...");
     final BarButton add = new BarButton("Thêm dòng").glyph(Icons::plus);
-    final BarButton eye = BarButton.icon((c, s) -> plain() ? Icons.hide(c, s) : Icons.show(c, s), "Hiện giá trị");
+    final BarButton eye = BarButton.icon((c, s) -> plain() ? Icons.hide(c, s) : Icons.show(c, s), "Che giá trị");
     final RuleRows rows;
     final WrappedText none = WrappedText.muted("", 300);
     final Pill chip = Pill.badge(" ", t -> t.neutral);
