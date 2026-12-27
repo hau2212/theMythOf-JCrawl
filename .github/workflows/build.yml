@@ -48,6 +48,10 @@ jobs:
       - name: Build and test
         run: ./gradlew --no-daemon build
 
+      - name: Say which tests failed
+        if: failure()
+        run: python3 .github/scripts/failed_tests.py build/test-results/test
+
       - name: Keep the test report when a test fails
         if: failure()
         uses: actions/upload-artifact@v4
