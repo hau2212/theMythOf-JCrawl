@@ -36,6 +36,8 @@ test {
     useJUnitPlatform()
     // test classes run side by side, one JVM each (V_16.13); every JVM has its own recent-workspaces file (TestJvm)
     maxParallelForks = Math.max(1, Math.min(4, Runtime.runtime.availableProcessors()))
+    // some tests open projects of thousands of APIs: with the usual 512 MB the JVM died and the report had no name of a test
+    maxHeapSize = '1500m'
     // File names with Vietnamese letters need a UTF-8 file-name encoding on Linux / CI.
     environment 'LC_ALL', 'C.UTF-8'
     systemProperty 'sun.jnu.encoding', 'UTF-8'

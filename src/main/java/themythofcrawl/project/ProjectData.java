@@ -564,6 +564,7 @@ public final class ProjectData {
             }
             out.add(loadAccount(i, letter));
         }
+        forgetFolders(System.currentTimeMillis() - FORGET_MS);
         return out;
     }
 
@@ -581,21 +582,23 @@ public final class ProjectData {
         }
         List<ApiFact> apis = new ArrayList<>();
         java.nio.file.Path apiRoot = i.dir().resolve("apis");
+        Folder was = READ.get(apiRoot);
+        Map<java.nio.file.Path, Cached> files = new java.util.HashMap<>();
         if (java.nio.file.Files.isDirectory(apiRoot)) {
             try (java.nio.file.DirectoryStream<java.nio.file.Path> ds = java.nio.file.Files.newDirectoryStream(apiRoot)) {
                 for (java.nio.file.Path d : ds) {
                     java.nio.file.Path meta = d.resolve("meta.json");
+                    Cached c = was == null ? null : was.files.get(meta);
                     try {
                         if (!java.nio.file.Files.isRegularFile(meta)) {
                             continue;
                         }
                         long mt = java.nio.file.Files.getLastModifiedTime(meta).toMillis();
                         long sz = java.nio.file.Files.size(meta);
-                        Cached c = CACHE.get(meta);
                         if (c == null || c.mtime != mt || c.size != sz) {
                             c = new Cached(mt, sz, parse(java.nio.file.Files.readString(meta, java.nio.charset.StandardCharsets.UTF_8)));
-                            CACHE.put(meta, c);
                         }
+                        files.put(meta, c);
                         if (c.fact != null) {
                             apis.add(c.fact);
                         }
@@ -607,6 +610,7 @@ public final class ProjectData {
                 // no API yet
             }
         }
+        READ.put(apiRoot, new Folder(files, System.currentTimeMillis()));
         apis.sort(Comparator.comparingInt(ApiFact::gid));
         String name = Text.blank(i.account()) ? i.name() : i.account();
         return new LocalAccount(letter, name, i.dir(), st, apis, tl);
@@ -616,7 +620,22 @@ public final class ProjectData {
     private record Cached(long mtime, long size, ApiFact fact) {
     }
 
-    private static final Map<java.nio.file.Path, Cached> CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+    /** What one workspace held when it was last read. V_16.22: the APIs it no longer has are not kept, nor are workspaces of another project. */
+    private record Folder(Map<java.nio.file.Path, Cached> files, long at) {
+    }
+
+    private static final long FORGET_MS = 10 * 60_000L;
+    private static final Map<java.nio.file.Path, Folder> READ = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void forgetFolders(long before) {
+        READ.values().removeIf(f -> f.at < before);
+    }
+
+    /** API files known of this workspace, -1 = nothing is kept of it. */
+    static int remembered(Path workspace) {
+        Folder f = READ.get(workspace.resolve("apis"));
+        return f == null ? -1 : f.files.size();
+    }
 
     static ApiFact parse(String doc) {
         Map<String, Object> g;
