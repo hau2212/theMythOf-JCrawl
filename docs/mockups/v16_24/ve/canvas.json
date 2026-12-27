@@ -1,0 +1,53 @@
+{
+ "boards": {
+  "V24TheoNhanh.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "title": "Theo nhánh, đủ 5 nâng cấp",
+   "page": "v24",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "V24TienDo.dc.html": {
+   "x": 0,
+   "y": 1240,
+   "w": 1320,
+   "h": 540,
+   "title": "Tiến độ 1, 2, 3",
+   "page": "v24",
+   "expand": "fill"
+  },
+  "V24Khung1.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1400,
+   "h": 460,
+   "title": "Khung 1. Nút ở góc khung",
+   "page": "v24k",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "V24Khung2.dc.html": {
+   "x": 0,
+   "y": 580,
+   "w": 1400,
+   "h": 460,
+   "title": "Khung 2. Gộp vào hàng tab",
+   "page": "v24k",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "V24Khung3.dc.html": {
+   "x": 0,
+   "y": 1160,
+   "w": 1400,
+   "h": 460,
+   "title": "Khung 3. Thu thành dải dọc",
+   "page": "v24k",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ }
+}
