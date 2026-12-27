@@ -138,7 +138,7 @@ public final class Engine {
     private final themythofcrawl.collab.InventoryCatalog inventoryCatalog = new themythofcrawl.collab.InventoryCatalog();
     private final themythofcrawl.collab.TeamSyncService teamSync = new themythofcrawl.collab.TeamSyncService(inventoryCatalog);
     private final themythofcrawl.collab.GoogleSheetsBridge googleSheets = new themythofcrawl.collab.GoogleSheetsBridge(inventoryCatalog);
-    final ExecutorService captureExec;
+    final ThreadPoolExecutor captureExec;
     final ThreadPoolExecutor sendExec;
     private final ScheduledExecutorService scheduler;
     private final SendDispatcher<Work> dispatcher;
@@ -257,7 +257,7 @@ public final class Engine {
             googleSheets.markDirty();
         });
         teamSync.addListener(changes::status);
-        captureExec = Executors.newSingleThreadExecutor(daemon("JCrawl-capture"));
+        captureExec = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(), daemon("JCrawl-capture"));
         sendExec = new ThreadPoolExecutor(config.threads, config.threads, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
                 daemon("JCrawl-send"), (r, pool) -> {
                     if (!closed) {            // nothing more is sent once the extension goes away
@@ -1717,12 +1717,30 @@ public final class Engine {
         }
     }
 
-    /** Wait until queued captures are processed (tests, export). */
-    public void awaitCaptures() {
+    /**
+     * Waits until what is queued now is processed, however many there are (V_16.22: it was 30 seconds at most, and thousands of requests take
+     * longer on a slow machine). @return false = they are not: this is closed, or nothing moved for 30 seconds
+     */
+    public boolean awaitCaptures() {
+        return awaitCaptures(30_000);
+    }
+
+    boolean awaitCaptures(long quietMs) {
         try {
-            captureExec.submit(() -> { }).get(30, TimeUnit.SECONDS);
-        } catch (Exception ignored) {
-            // best effort
+            java.util.concurrent.Future<?> mine = captureExec.submit(() -> { });
+            while (true) {
+                long done = captureExec.getCompletedTaskCount();
+                try {
+                    mine.get(quietMs, TimeUnit.MILLISECONDS);
+                    return true;
+                } catch (java.util.concurrent.TimeoutException slow) {
+                    if (captureExec.getCompletedTaskCount() == done) {
+                        return false;
+                    }
+                }
+            }
+        } catch (Exception closing) {
+            return false;
         }
     }
 

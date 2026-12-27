@@ -60,6 +60,8 @@ Bản này gồm cả V_16.13 đến V_16.21, xem các mục bên dưới. Nút 
 - Gửi từ Hàng chờ xong, trình duyệt nhận đúng từng byte site trả về, kể cả chữ tiếng Việt và file ảnh.
 - Số "cần xử lý" ở thanh trên đổi ngay khi có request bắt đầu chờ hoặc vừa được duyệt, luôn bằng số ở menu trái.
 - Đổi qua lại giữa nhiều dự án lớn trong một lần mở Burp không còn giữ mãi trong bộ nhớ những API của dự án đã đóng.
+- Đưa vài nghìn request từ Burp history vào JCrawl: thông báo "thêm N API mới" đếm khi đã xử lý hết, trước đây chỉ chờ 30 giây nên máy chậm
+  báo thiếu (API vẫn được thêm đủ).
 - Dự án vài nghìn API đỡ khựng hơn khi máy đang bận: danh sách nhánh không còn được dò lại theo từng API sau mỗi lần có thay đổi.
 
 **Cần biết**

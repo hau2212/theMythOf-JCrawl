@@ -140,7 +140,7 @@ class V1621MoveFormTest {
         }
         on.set(false);
         browser.join();
-        engine.awaitCaptures();
+        assertTrue(engine.awaitCaptures(), "all are worked off");
         engine.flush();
         FakeTracking.edt(() -> assertTrue(f.size.getText().startsWith("Từ giờ"), f.size.getText()));
         assertTrue(engine.workspaceLocation().startsWith(root.toString()));
