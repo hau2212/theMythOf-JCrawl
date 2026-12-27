@@ -111,7 +111,7 @@ class V128StandardsTest {
     /** V_16.22: measured beside three other JVMs a time says nothing, and the release was not built because of it. */
     @Test
     void whatMeasuresTimeRunsAlone() throws IOException {
-        java.util.regex.Pattern limit = java.util.regex.Pattern.compile("(?m)^.*assert\\w*\\(.*(?:\\bms\\b|nanoTime|currentTimeMillis|took|worst|best).*<=? ?[\\d_]+|ofSeconds\\(\\d\\), \\(\\)");
+        java.util.regex.Pattern limit = java.util.regex.Pattern.compile("(?m)^(?=.*(?:\\bms\\b|nanoTime|currentTimeMillis|took|worst|best)).*assert\\w*\\(.*<=? ?[\\d_]+|ofSeconds\\(\\d\\), \\(\\)");
         java.util.regex.Pattern clock = java.util.regex.Pattern.compile("nanoTime|currentTimeMillis|ThreadCpuTime|Pulse\\.start|ofSeconds\\(\\d\\)");
         List<String> bad = new ArrayList<>();
         int marked = 0;
