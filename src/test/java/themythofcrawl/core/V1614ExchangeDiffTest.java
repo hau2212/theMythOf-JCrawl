@@ -13,6 +13,7 @@ import java.util.zip.GZIPOutputStream;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
 import themythofcrawl.core.ExchangeDiff.Both;
 import themythofcrawl.core.ExchangeDiff.Side;
 
@@ -122,6 +123,7 @@ class V1614ExchangeDiffTest {
     }
 
     @Test
+    @Speed
     void hugeAnswersStayQuick() {
         StringBuilder a = new StringBuilder("["), c = new StringBuilder("[");
         for (int i = 0; i < 60_000; i++) {

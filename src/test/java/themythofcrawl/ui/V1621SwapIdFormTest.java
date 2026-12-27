@@ -18,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import themythofcrawl.NoHiddenErrors;
+import themythofcrawl.Speed;
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.MemoryStorage;
 import themythofcrawl.app.Prefs;
@@ -274,6 +275,7 @@ class V1621SwapIdFormTest {
     }
 
     @Test
+    @Speed
     void everyIdOfABigRequestIsOfferedOnce() throws Exception {
         StringBuilder b = new StringBuilder("{\"orderId\":78,\"rows\":[");
         for (int i = 0; i < 60_000; i++) {

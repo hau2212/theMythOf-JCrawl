@@ -20,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.app.BurpHistory.Found;
 import themythofcrawl.app.BurpHistory.Line;
 import themythofcrawl.app.BurpHistory.State;
@@ -544,6 +545,7 @@ class V1614ApiHistoryTest {
 
     /** 60.000 rows: the first look takes seconds at most, the next ones next to nothing, one API is answered at once. */
     @Test
+    @Speed
     void aBigHistory() throws Exception {
         open(new MemoryStorage());
         Random r = new Random(7);

@@ -20,6 +20,7 @@ import javax.swing.KeyStroke;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.ApiLook;
 import themythofcrawl.core.Config;
@@ -275,6 +276,7 @@ class V1621TimePageTest {
 
     /** 3,000 APIs in 40 branches: filled, drawn and scrolled without a wait. */
     @Test
+    @Speed
     void threeThousandApis() throws Exception {
         ListWorld w = new ListWorld().large(dir, 9000, 1);
         try {

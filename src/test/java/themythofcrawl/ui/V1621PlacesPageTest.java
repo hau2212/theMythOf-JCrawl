@@ -19,6 +19,7 @@ import javax.swing.KeyStroke;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.Text;
@@ -253,6 +254,7 @@ class V1621PlacesPageTest {
 
     /** Three thousand that wait, a third of them there twice: every part is drawn fast enough to type in the search field. */
     @Test
+    @Speed
     void threeThousandThatWait() throws Exception {
         ListWorld w = new ListWorld().bare(dir);
         try {

@@ -12,6 +12,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.app.Engine;
 import themythofcrawl.excel.TargetEntry;
 import themythofcrawl.excel.TargetList;
@@ -70,6 +71,7 @@ class V1613ServerCoverageTest {
     }
 
     @Test
+    @Speed
     void aBigRoundDoesNotStopBurp(@TempDir Path dir) throws Exception {
         try (FakeTracking s = new FakeTracking().open(dir, "100")) {
             s.engine.setTargets(excel(500));

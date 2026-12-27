@@ -13,6 +13,7 @@ import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
 import themythofcrawl.excel.TargetList;
 import themythofcrawl.model.QaItem;
 import themythofcrawl.project.ApiList.Ask;
@@ -232,6 +233,7 @@ public class V1617ApiListViewsTest {
 
     /** 3.000 rows, 5 accounts: a click must not be felt (the goal is 200 ms). */
     @Test
+    @Speed
     void threeThousandRowsAndFiveAccounts() {
         List<List<Object>> file = new ArrayList<>(List.of(List.of("STT", "Method", "Path", "Vị trí")));
         for (int i = 0; i < 3000; i++) {

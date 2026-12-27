@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.model.QaItem;
 import themythofcrawl.project.AccStatus;
 import themythofcrawl.project.HandBook;
@@ -155,6 +156,7 @@ class V1618HandFormTest {
 
     /** Six thousand cells filled down: shown at once. */
     @Test
+    @Speed
     void aWholeColumnFilledDown() throws Exception {
         try (ListWorld w = new ListWorld().large(dir, 3000, 3)) {
             w.t.ui.project.sync().writeExcel();

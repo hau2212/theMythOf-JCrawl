@@ -11,6 +11,8 @@ import java.util.TreeSet;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
+
 /** V_16.21: with a big Excel list every call says something new; that is added to what is known, and must end where reading all again ends. */
 class V1621BigListTest {
     private static final int SEEDS = Integer.getInteger("seeds", 3000);
@@ -90,6 +92,7 @@ class V1621BigListTest {
 
     /** 4,000 rows and a call for each: every one adds a mark. It was 4 ms a call and growing with the list. */
     @Test
+    @Speed
     void aBigListStaysQuick() {
         java.lang.management.ThreadMXBean cpu = java.lang.management.ManagementFactory.getThreadMXBean();
         long[] part = new long[2];

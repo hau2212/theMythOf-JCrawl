@@ -17,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import themythofcrawl.NoHiddenErrors;
+import themythofcrawl.Speed;
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.Prefs;
 import themythofcrawl.model.ApiGroup;
@@ -372,6 +373,7 @@ class V1621SendFormTest {
     }
 
     @Test
+    @Speed
     void threeThousandApisStayQuick() throws Exception {
         String[] many = new String[3000];
         for (int i = 0; i < many.length; i++) {

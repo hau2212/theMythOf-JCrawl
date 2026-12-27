@@ -46,11 +46,11 @@ jobs:
           echo "Loaded release metadata: tag=$TAG version=$VER channel=$CHANNEL jar=$JAR"
 
       - name: Build and test
-        run: ./gradlew --no-daemon build
+        run: ./gradlew --no-daemon build --continue   # every failure is named, also when an earlier group has one
 
       - name: Say which tests failed
         if: failure()
-        run: python3 .github/scripts/failed_tests.py build/test-results/test
+        run: python3 .github/scripts/failed_tests.py build/test-results
 
       - name: Keep the test report when a test fails
         if: failure()
@@ -58,8 +58,8 @@ jobs:
         with:
           name: test-report
           path: |
-            build/reports/tests/test
-            build/test-results/test/*.xml
+            build/reports/tests
+            build/test-results/*/*.xml
 
       - name: Stage versioned JAR
         run: cp build/libs/theMythOf-JCrawl.jar "build/libs/${{ steps.ver.outputs.jar }}"

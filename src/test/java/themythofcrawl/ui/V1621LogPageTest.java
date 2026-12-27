@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.core.ActivityLog;
 import themythofcrawl.core.ActivityLog.Kind;
 import themythofcrawl.core.LogSort;
@@ -294,6 +295,7 @@ class V1621LogPageTest {
 
     // ------------------------------------------------------------------ hard: many lines, narrow windows
     @Test
+    @Speed
     void sixteenThousandLinesAreQuick() throws Exception {
         try (var w = open("/api/a", "/api/b", "/api/c")) {
             Random rnd = new Random(5);

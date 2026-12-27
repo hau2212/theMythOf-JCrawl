@@ -15,6 +15,7 @@ import java.util.zip.GZIPOutputStream;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
 import themythofcrawl.core.ExchangeDiff.Both;
 import themythofcrawl.core.ExchangeDiff.Part;
 import themythofcrawl.core.ExchangeDiff.Side;
@@ -207,6 +208,7 @@ class V1621RoleDiffTest {
     }
 
     @Test
+    @Speed
     void aHundredThousandLinesWithAFewChangesAreFoundExactly() {
         Random r = new Random(5);
         int[] a = new int[120_000];
@@ -236,6 +238,7 @@ class V1621RoleDiffTest {
     }
 
     @Test
+    @Speed
     void aVeryLongAnswerIsComparedUpToTwoMegabytesAndSaysSo() {
         StringBuilder a = new StringBuilder("{\"list\":["), c = new StringBuilder("{\"list\":[");
         for (int i = 0; i < 40_000; i++) {

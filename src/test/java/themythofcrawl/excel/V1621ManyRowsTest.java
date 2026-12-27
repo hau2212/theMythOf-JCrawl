@@ -10,6 +10,7 @@ import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
 import themythofcrawl.core.Text;
 
 /** V_16.21: a request is compared only with the rows whose beginning it has; the row found must be the one that looking at all finds. */
@@ -76,6 +77,7 @@ class V1621ManyRowsTest {
 
     /** 10,000 rows, 20,000 requests: before, each request walked past all rows. */
     @Test
+    @Speed
     void manyRowsStayQuick() {
         List<List<Object>> rows = new ArrayList<>(List.of(List.of("STT", "PROTOCOL", "PATH")));
         for (int i = 0; i < 10_000; i++) {

@@ -8,6 +8,8 @@ import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
+
 /** V_16.18: cells copied from and into Excel. */
 class V1618TsvTest {
     private static void reads(String text, List<List<String>> rows) {
@@ -64,6 +66,7 @@ class V1618TsvTest {
     }
 
     @Test
+    @Speed
     void aWholeSheetAtOnce() {
         List<List<String>> rows = new ArrayList<>();
         for (int i = 0; i < 50_000; i++) {

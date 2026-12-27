@@ -29,6 +29,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.AccessLook;
 import themythofcrawl.core.AccessMatrix;
@@ -649,6 +650,7 @@ class V1621MatrixPageTest {
 
     // ------------------------------------------------------------------ in the background
     @Test
+    @Speed
     void threeThousandApisDoNotHoldUpTheWindow() throws Exception {
         ListWorld w = new ListWorld().large(dir, 9000, 1);
         try {

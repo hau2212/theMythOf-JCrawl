@@ -15,6 +15,7 @@ import themythofcrawl.core.ActivityLog;
 class ActivityLogTest {
     /** V_16.21: every value goes whole, whatever its field or header is called and however it is written. */
     @Test
+    @Speed
     void wholeValuesOfAnySecretFieldOrHeader() {
         for (String one : List.of("{\"token\":\"BIMAT-1\"}", "{\"accessToken\" : \"BIMAT 1, 2} x\"}", "{\"new_password\":\"a\\\"BIMAT\",\"x\":1}", "{\"pwd\":\"BIMAT\\\\\"}",
                 "{\"csrfToken\":\"BIMAT", "{\"sessionId\":987654321}", "{\"body\":\"{\\\"token\\\":\\\"BIMAT\\\",\\\"y\\\":1}\"}", "token=BIMAT&x=1",

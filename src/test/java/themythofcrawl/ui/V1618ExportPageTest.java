@@ -11,6 +11,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.excel.Xlsx;
 import themythofcrawl.export.ExportEdits;
 import themythofcrawl.export.ExportSpec;
@@ -208,6 +209,7 @@ class V1618ExportPageTest {
     }
 
     @Test
+    @Speed
     void aBigProjectNeverHoldsTheScreen() throws Exception {
         try (ListWorld w = new ListWorld().large(dir, 6000, 3)) {
             MainPanel ui = w.t.ui;

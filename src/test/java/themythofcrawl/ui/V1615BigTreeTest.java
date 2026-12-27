@@ -18,11 +18,13 @@ import javax.swing.tree.TreePath;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
 import themythofcrawl.core.WorkScope;
 
 /** V_16.15: the new tree with real public APIs (16 OpenAPI specs, thousands of rows): right, and quick enough to work in. */
 class V1615BigTreeTest {
     @Test
+    @Speed
     void thousandsOfRowsOfRealApis() throws Exception {
         try (TreeSite s = new TreeSite()) {
             int want = 0;

@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.app.Engine;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.Role;
@@ -225,6 +226,7 @@ class V1615FindTest {
     }
 
     @Test
+    @Speed
     void fastWithManyApis(@TempDir Path dir) throws Exception {
         V1615MenuTest.withUi(dir, (ui, e) -> {
             for (int i = 0; i < 3000; i++) {

@@ -27,6 +27,7 @@ import javax.imageio.ImageIO;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
 import themythofcrawl.core.Json;
 import themythofcrawl.project.PictureLook.Kind;
 import themythofcrawl.project.PictureLook.Mark;
@@ -371,6 +372,7 @@ class V1619ImageRedactTest {
     }
 
     @Test
+    @Speed
     void theBiggestPictureOfAScreenIsPaintedInNoTime() {
         BufferedImage i = new BufferedImage(5120, 2880, BufferedImage.TYPE_INT_RGB);
         byte[] b = file(i, "png");

@@ -17,6 +17,7 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.core.AccessLook;
 import themythofcrawl.core.AccessMatrix;
 import themythofcrawl.core.Json;
@@ -257,6 +258,7 @@ class V1621WebCompareTest {
     }
 
     @Test
+    @Speed
     void aBigAnswerIsReadInPiecesAndOnlyOnce() throws Exception {
         try (ServerWorld w = world(dir)) {
             MainPanel ui = w.t.ui;

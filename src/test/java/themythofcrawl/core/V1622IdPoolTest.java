@@ -19,6 +19,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
+
 /** V_16.22: "Kho ID" is saved, quick with many IDs, says the same as before, and every change of it can be taken back. */
 class V1622IdPoolTest {
     private static final String ORDERS = "/api/orders";
@@ -244,6 +246,7 @@ class V1622IdPoolTest {
 
     /** Before, each new ID was looked for in the whole list and the list was copied: 20,000 took minutes. */
     @Test
+    @Speed
     void manyIdsAreQuick() {
         Assertions.assertTimeout(Duration.ofSeconds(8), () -> {
             IdPool p = pool();

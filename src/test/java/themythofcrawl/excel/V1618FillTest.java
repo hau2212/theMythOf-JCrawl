@@ -26,6 +26,8 @@ import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
+
 /** V_16.18 (Q1): words go into chosen cells of a copy of somebody else's workbook, and nothing else changes. */
 class V1618FillTest {
     @TempDir
@@ -306,6 +308,7 @@ class V1618FillTest {
     }
 
     @Test
+    @Speed
     void aBigFileIsQuick() throws Exception {
         StringBuilder sb = new StringBuilder("<sheetData>");
         for (int r = 1; r <= 20_000; r++) {

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import themythofcrawl.Speed;
 import themythofcrawl.model.Blob;
 import themythofcrawl.model.Exchange;
 import themythofcrawl.model.Service;
@@ -127,6 +128,7 @@ class V1621CompareTest {
     }
 
     @Test
+    @Speed
     void aLongJsonWithTabsIsLaidOutQuickly() throws Exception {
         StringBuilder a = new StringBuilder("{\n"), b = new StringBuilder("{\n");
         for (int i = 0; i < 8000; i++) {

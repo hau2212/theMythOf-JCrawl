@@ -12,6 +12,7 @@ The UI and every user-facing string are Vietnamese.
 ```bash
 ./gradlew build          # compile, all tests, jar + verifyJar (no Montoya class bundled)
 ./gradlew test --tests 'themythofcrawl.burp.V128GateTest'   # one test class
+./gradlew speedTest      # the tests marked @Speed (they measure time), alone, one after the other; `build` runs them last
 ./gradlew jar            # build/libs/theMythOf-JCrawl.jar, load it in Burp: Extensions > Add
 ```
 
@@ -49,6 +50,7 @@ themythofcrawl.ui.UiPreview <outDir>`; `-Dlaf=com.formdev.flatlaf.FlatDarkLaf` f
   no banned terms (`V93TermsTest`). Dialogs are owned by the Burp window (`Ui.ownerWindow(root)` /
   `swingUtils().suiteFrame()`).
 - Keep logic unchanged when restructuring; every behaviour change gets a test named after the version (`V128...`).
+- A test with a time limit is marked `@Speed`; one that asks whether the window answers uses `ui/Pulse`.
 - Secrets: the tracking token never goes to files, logs, exports or the Google Sheet. Tests use synthetic data only,
   never a real client round.
 

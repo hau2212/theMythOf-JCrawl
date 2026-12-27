@@ -33,9 +33,25 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 test {
-    useJUnitPlatform()
+    // the tests that measure time come after these, see speedTest
+    useJUnitPlatform { excludeTags 'speed' }
     // test classes run side by side, one JVM each (V_16.13); every JVM has its own recent-workspaces file (TestJvm)
     maxParallelForks = Math.max(1, Math.min(4, Runtime.runtime.availableProcessors()))
+}
+
+// A time measured beside three busy JVMs says nothing about JCrawl: these tests have the machine for themselves, one after the other (V_16.22)
+tasks.register('speedTest', Test) {
+    description = 'The tests that measure how long something takes, alone.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'speed' }
+    maxParallelForks = 1
+    mustRunAfter 'test'
+}
+check.dependsOn 'speedTest'
+
+tasks.withType(Test).configureEach {
     // some tests open projects of thousands of APIs: with the usual 512 MB the JVM died and the report had no name of a test
     maxHeapSize = '1500m'
     // File names with Vietnamese letters need a UTF-8 file-name encoding on Linux / CI.

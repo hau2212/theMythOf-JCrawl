@@ -28,6 +28,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import themythofcrawl.Speed;
 import themythofcrawl.V1621SendWithIdTest;
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.MemoryStorage;
@@ -735,6 +736,7 @@ class V1622ResendPageTest {
     }
 
     @Test
+    @Speed
     void fortyThousand() throws Exception {
         for (int i = 0; i < 40_000; i++) {
             e.actionEngine().addLiveId("/k" + i % 60, "id-" + i, IdPool.LISTED, "GET /k" + i % 60, 200);

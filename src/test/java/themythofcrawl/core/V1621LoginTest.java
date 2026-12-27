@@ -13,6 +13,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
 import themythofcrawl.model.HeaderRule;
 import themythofcrawl.model.RuleMode;
 import themythofcrawl.rolereq.RoleRules;
@@ -143,6 +144,7 @@ class V1621LoginTest {
 
     /** Whatever is pasted: an answer, no error, no line break that would break a request, and quickly. */
     @Test
+    @Speed
     void anythingAtAll() {
         Random r = new Random(1621);
         String[] bits = {"curl ", "-H ", "'", "\"", "\\", "^", "\n", "\r\n", ": ", ":", "=", ";", "Bearer ", T, "Cookie", "Authorization", "{", "}", "\"token\"", "$'", "ă", "\uD83D\uDE00", " ",

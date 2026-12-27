@@ -19,6 +19,8 @@ import java.util.zip.GZIPInputStream;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
+
 /** V_16.21: one place for the words of every setting, and a pattern is tried before it is trusted. */
 class V1621ConfigWordsTest {
     /** Every key of {@link Config} has a name; every value it can have is one of the choices. */
@@ -142,6 +144,7 @@ class V1621ConfigWordsTest {
 
     /** Patterns that never end are stopped in time, deep ones do not break the thread. */
     @Test
+    @Speed
     void aPatternThatNeverEndsIsStopped() {
         List<String> l = new ArrayList<>();
         for (int i = 0; i < 200; i++) {

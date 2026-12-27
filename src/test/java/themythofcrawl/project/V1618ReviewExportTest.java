@@ -17,6 +17,7 @@ import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.excel.Xlsx;
 import themythofcrawl.export.ExportDraft;
 import themythofcrawl.export.ExportEdits;
@@ -111,6 +112,7 @@ class V1618ReviewExportTest {
     }
 
     @Test
+    @Speed
     void aLargeProjectIsQuick(@TempDir Path dir) throws Exception {
         ExportWorld w = ExportWorld.open(dir);
         ProjectData d = large(w, 6000);

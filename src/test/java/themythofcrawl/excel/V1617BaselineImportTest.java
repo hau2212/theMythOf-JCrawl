@@ -16,6 +16,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
+
 /** V_16.17: a customer's Excel file is looked at before it is taken: the sheet, the columns, what is wrong with it. */
 class V1617BaselineImportTest {
     @TempDir
@@ -203,6 +205,7 @@ class V1617BaselineImportTest {
 
     /** 3,000 rows: reading, guessing and checking stay well under three seconds. */
     @Test
+    @Speed
     void aBigFileIsReadyInTime() throws Exception {
         List<List<Object>> rows = new ArrayList<>();
         for (int i = 0; i < 3000; i++) {

@@ -17,6 +17,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.app.Bridge;
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.MemoryStorage;
@@ -387,6 +388,7 @@ class V1621RoleTokenTest {
 
     /** Two thousand APIs follow at once. */
     @Test
+    @Speed
     void manyApis() throws Exception {
         Site site = new Site();
         String[] paths = new String[2000];

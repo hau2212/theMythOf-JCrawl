@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import java.util.*;
 import java.util.stream.IntStream;
 
+import themythofcrawl.Speed;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /** V_16.14: one call after the other must end where all calls at once end, and nothing in between may hide an API. */
@@ -93,6 +95,7 @@ class V1614ApiIndexTest {
     }
 
     @Test
+    @Speed
     void bigHostStaysQuick() {
         ApiIndex x = new ApiIndex();
         java.lang.management.ThreadMXBean cpu = java.lang.management.ManagementFactory.getThreadMXBean();   // other tests run beside this one

@@ -18,6 +18,7 @@ import javax.swing.JComboBox;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.excel.Xlsx;
 import themythofcrawl.export.ClientFill;
 import themythofcrawl.project.AccStatus;
@@ -243,6 +244,7 @@ class V1618FillFormTest {
 
     /** Six thousand rows: the form answers at once, the work is done elsewhere. */
     @Test
+    @Speed
     void aLargeFileDoesNotHoldTheScreen() throws Exception {
         try (ListWorld w = new ListWorld().large(dir, 6000, 2)) {
             Path file = w.file;                              // not loaded as the list: every row is found by what it calls

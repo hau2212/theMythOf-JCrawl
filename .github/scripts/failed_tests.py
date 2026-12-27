@@ -1,10 +1,10 @@
-"""Prints the tests that failed, from the XML files Gradle writes: python3 failed_tests.py build/test-results/test"""
+"""Prints the tests that failed, from the XML files Gradle writes: python3 failed_tests.py build/test-results"""
 import pathlib
 import sys
 import xml.etree.ElementTree as ET
 
 tests, failed = 0, 0
-for f in sorted(pathlib.Path(sys.argv[1]).glob("*.xml")):
+for f in sorted(pathlib.Path(sys.argv[1]).rglob("TEST-*.xml")):
     suite = ET.parse(f).getroot()
     tests += int(suite.get("tests", 0))
     for case in suite.iter("testcase"):

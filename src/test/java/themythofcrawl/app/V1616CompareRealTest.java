@@ -17,6 +17,7 @@ import java.util.zip.GZIPInputStream;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
 import themythofcrawl.app.Compare.Entry;
 import themythofcrawl.app.Compare.Group;
 import themythofcrawl.app.Compare.View;
@@ -96,6 +97,7 @@ class V1616CompareRealTest extends CompareBase {
 
     /** 50,000 rows of the history, 4,000 lines. The numbers are far above what it takes, so that a slow computer passes. */
     @Test
+    @Speed
     void fiftyThousandRows() throws Exception {
         open();
         List<SiteTraffic.Sent> all = real();

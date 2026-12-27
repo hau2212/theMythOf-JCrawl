@@ -14,6 +14,8 @@ import java.util.zip.GZIPInputStream;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
+
 /** V_16.21: which ID a request acts on, where it stands, and the request with another one, byte for byte. */
 class V1621IdSwapTest {
     static byte[] req(String method, String target, String type, String body) {
@@ -231,6 +233,7 @@ class V1621IdSwapTest {
     }
 
     @Test
+    @Speed
     void aLargeBodyIsReadQuickly() {
         StringBuilder b = new StringBuilder("{\"orderId\":78,\"rows\":[");
         for (int i = 0; b.length() < 3_000_000; i++) {

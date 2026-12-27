@@ -20,6 +20,7 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.core.PushList;
 import themythofcrawl.model.Service;
 import themythofcrawl.server.ElasticPush;
@@ -376,6 +377,7 @@ class V1621PushPageTest {
 
     // ------------------------------------------------------------------ size
     @Test
+    @Speed
     void aFullListIsNeitherSlowNorAsksTwice(@TempDir Path dir) throws Exception {
         V1615MenuTest.withUi(dir, (ui, e) -> {
             connect(ui, new Server(), "100");

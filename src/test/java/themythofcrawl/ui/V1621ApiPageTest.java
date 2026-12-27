@@ -25,6 +25,7 @@ import javax.swing.KeyStroke;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.ApiLook;
 import themythofcrawl.core.Config;
@@ -534,6 +535,7 @@ class V1621ApiPageTest {
 
     /** 3,000 APIs: shown, filtered, searched and drawn without a wait. */
     @Test
+    @Speed
     void threeThousandApis() throws Exception {
         ListWorld w = new ListWorld().large(dir, 9000, 1);
         try {

@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import themythofcrawl.NoHiddenErrors;
+import themythofcrawl.Speed;
 import themythofcrawl.V1613KeepOkTest;
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.Prefs;
@@ -287,6 +288,7 @@ class V1621WorkspacesFormTest {
     }
 
     @Test
+    @Speed
     void manyWorkspacesStayQuick() throws Exception {
         for (int p = 0; p < 60; p++) {
             for (int i = 0; i < 25; i++) {

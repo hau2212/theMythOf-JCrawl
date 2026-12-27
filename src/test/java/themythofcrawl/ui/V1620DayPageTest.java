@@ -17,6 +17,7 @@ import javax.swing.JPopupMenu;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.export.DayBook;
 import themythofcrawl.export.ExportRunner;
 import themythofcrawl.export.ExportSpec;
@@ -170,6 +171,7 @@ class V1620DayPageTest {
     }
 
     @Test
+    @Speed
     void manyRowsDoNotMakeItSlow() throws Exception {
         try (ListWorld w = new ListWorld().large(dir, 3000, 6)) {
             ProjectData d = w.t.ui.project.buildNow();

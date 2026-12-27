@@ -16,6 +16,7 @@ import java.util.zip.GZIPInputStream;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
 import themythofcrawl.excel.PlaceholderCatalog.MatchKind;
 import themythofcrawl.excel.PlaceholderCatalog.PlaceholderDef;
 
@@ -132,6 +133,7 @@ class V1621PathTryTest {
     }
 
     @Test
+    @Speed
     void aRegexIsCheckedBeforeItIsKept() {
         for (String good : List.of("\\d+", "[a-z]{2}", "org-[0-9]{4}", "a|b", "(?:x|y)+", "[^/]+", "\\w+(-\\w+)*", PlaceholderCatalog.ID_LIKE_REGEX, MatchKind.UUID.defaultRegex, MatchKind.RANDOM_TOKEN.defaultRegex)) {
             assertNull(PathTry.wrong(good), good);

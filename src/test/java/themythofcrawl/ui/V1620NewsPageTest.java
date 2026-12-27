@@ -13,6 +13,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.export.ExportDraft;
 import themythofcrawl.export.ExportNews;
 import themythofcrawl.export.ExportRunner;
@@ -142,6 +143,7 @@ class V1620NewsPageTest {
 
     /** 1,500 rows and six accounts: what is worked out after every change must not take longer because of it. */
     @Test
+    @Speed
     void aLargeProjectIsComparedQuickly() throws Exception {
         try (ListWorld w = new ListWorld()) {
             w.large(dir, 1500, 6);

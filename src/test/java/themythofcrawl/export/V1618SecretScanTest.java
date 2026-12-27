@@ -14,6 +14,7 @@ import java.util.zip.GZIPInputStream;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
 import themythofcrawl.export.SecretScan.Kind;
 
 /** V_16.18 Q5: what looks like a secret in a file for the client. All values here are made up. */
@@ -79,6 +80,7 @@ class V1618SecretScanTest {
     }
 
     @Test
+    @Speed
     void aLongTextTakesNoTime() {
         String s = ("Câu hỏi dài với nhiều chữ, đường dẫn /api/v1/orders/{id} và số 123456. ").repeat(4000) + "a".repeat(50_000) + "eyJ".repeat(5000) + "@".repeat(3000) + "10.".repeat(3000);
         long t = System.nanoTime();

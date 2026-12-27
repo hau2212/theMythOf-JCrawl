@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.excel.TargetList;
 import themythofcrawl.project.ApiList;
 
@@ -18,6 +19,7 @@ class V1617ListBigTest {
 
     /** 3,000 rows, five accounts: a filter, a search or another view within 200 ms on the EDT. */
     @Test
+    @Speed
     void aBigListAnswersAtOnce() throws Exception {
         try (ListWorld w = new ListWorld().large(dir, 3000, 5)) {
             var x = themythofcrawl.excel.ListFile.open(w.file, null);

@@ -107,4 +107,34 @@ class V128StandardsTest {
         assertTrue(Files.isRegularFile(Path.of("CLAUDE.md")));
         assertTrue(Files.isRegularFile(Path.of("docs/STANDARDS.md")));
     }
+
+    /** V_16.22: measured beside three other JVMs a time says nothing, and the release was not built because of it. */
+    @Test
+    void whatMeasuresTimeRunsAlone() throws IOException {
+        java.util.regex.Pattern limit = java.util.regex.Pattern.compile("(?m)^.*assert\\w*\\(.*(?:\\bms\\b|nanoTime|currentTimeMillis|took|worst|best).*<=? ?[\\d_]+|ofSeconds\\(\\d\\), \\(\\)");
+        java.util.regex.Pattern clock = java.util.regex.Pattern.compile("nanoTime|currentTimeMillis|ThreadCpuTime|Pulse\\.start|ofSeconds\\(\\d\\)");
+        List<String> bad = new ArrayList<>();
+        int marked = 0;
+        for (Path p : javaFiles("src/test/java")) {
+            String s = read(p);
+            if (p.getFileName().toString().equals("V128StandardsTest.java") || !clock.matcher(s).find()) {
+                continue;
+            }
+            for (String m : s.split("\n    }\n")) {                                  // one method each, with what stands above it
+                int at = m.indexOf("    @Test\n");
+                if (at < 0) {
+                    continue;
+                }
+                boolean alone = m.contains("    @Speed\n");
+                marked += alone ? 1 : 0;
+                if (!alone && clock.matcher(m).find() && limit.matcher(m).find()) {
+                    bad.add(p.getFileName() + ": " + m.substring(at + 10).lines().filter(l -> l.contains("(")).findFirst().orElse("").trim());
+                }
+            }
+        }
+        assertEquals(List.of(), bad, "mark these with @Speed");
+        assertTrue(marked >= 50, "" + marked);
+        String build = Files.readString(Path.of("build.gradle"));
+        assertTrue(build.contains("excludeTags 'speed'") && build.contains("includeTags 'speed'") && build.contains("check.dependsOn 'speedTest'"), "and all of them run in a build");
+    }
 }

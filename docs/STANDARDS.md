@@ -41,6 +41,8 @@ Tiêu chí 1, 2, 8, 12: chức năng riêng, tên rõ, không cần mạng ngoà
 - Không bao giờ dùng `burp.api.montoya.internal` (kể cả trong test).
 - 4 tầng test: luật thuần (`core`, ví dụ `BranchColors`), hợp đồng adapter (`V128GateTest`), khói lắp ráp
   (`ExtensionLoadTest` nạp `Extension` với MontoyaApi giả), khói trong Burp thật (làm tay trước khi phát hành).
+- Test có giới hạn thời gian mang dấu `@Speed`: `./gradlew build` chạy chúng sau cùng, một mình, lần lượt (`speedTest`). Đo khi 3 JVM khác
+  đang chạy là đo cả những JVM đó: máy của GitHub từng báo lỗi 3 test như vậy (V_16.22).
 - UI: chỉ dùng token màu của `Theme`, không ký hiệu / emoji trong mã nguồn, chữ tiếng Việt theo `Terms`.
 
 ## 4. Kiểm tra trong Burp thật trước khi phát hành

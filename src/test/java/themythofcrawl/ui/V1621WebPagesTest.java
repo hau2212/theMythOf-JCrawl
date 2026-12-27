@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.AccessLook;
 import themythofcrawl.core.AccessMatrix;
@@ -211,6 +212,7 @@ class V1621WebPagesTest {
     // ------------------------------------------------------------------------------------------ cost
     /** 3,000 APIs and 8 roles read again and again: the window of Burp goes on, and what did not change is not sent again. */
     @Test
+    @Speed
     void readingNeverHoldsTheWindowOfBurp() throws Exception {
         try (ListWorld w = new ListWorld().large(dir, 9000, 8)) {
             MainPanel ui = w.t.ui;

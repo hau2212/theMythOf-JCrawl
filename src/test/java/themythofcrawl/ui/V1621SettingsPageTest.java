@@ -35,6 +35,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.Prefs;
 import themythofcrawl.core.ProxyGate;
@@ -754,6 +755,7 @@ class V1621SettingsPageTest {
 
     /** What a pattern lets through is counted off the EDT; one that never ends is stopped and said. */
     @Test
+    @Speed
     void aPatternThatNeverEndsDoesNotHoldTheWindow() throws Exception {
         String[] paths = new String[60];
         for (int i = 0; i < paths.length; i++) {

@@ -14,6 +14,8 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
+
 /** V_16.15 (M): a branch is found by a few words without accents, and a slip is said to be only near. */
 class V1615BranchSearchTest {
     private static final List<String> SHOP = List.of("Cửa hàng", "Cửa hàng > icon \"Giỏ hàng\"", "Cửa hàng > icon \"Giỏ hàng\" > button \"Thanh toán\"",
@@ -124,6 +126,7 @@ class V1615BranchSearchTest {
 
     /** Ten thousand branches at every key typed. */
     @Test
+    @Speed
     void manyBranchesAreSearchedAtOnce() {
         List<String> many = new ArrayList<>();
         for (int i = 0; i < 10_000; i++) {

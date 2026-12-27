@@ -12,6 +12,8 @@ import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
+
 /** V_16.22: "ID mới nằm ở" reads what it says, never something else, and never hangs. */
 class V1622ValueAtTest {
     private static byte[] resp(String head, String body) {
@@ -64,6 +66,7 @@ class V1622ValueAtTest {
     }
 
     @Test
+    @Speed
     void aPatternNeverHangs() {
         byte[] r = resp("", "a".repeat(60_000) + "!");
         assertTimeoutPreemptively(Duration.ofSeconds(8), () -> {

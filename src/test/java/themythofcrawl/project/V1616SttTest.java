@@ -18,6 +18,7 @@ import java.util.TreeMap;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
 import themythofcrawl.app.Engine;
 import themythofcrawl.project.Numbers.Api;
 import themythofcrawl.project.Numbers.Given;
@@ -281,6 +282,7 @@ class V1616SttTest {
     }
 
     @Test
+    @Speed
     void fiveThousandApisAreNumberedAtOnce() {
         List<Api> l = new ArrayList<>();
         for (int i = 0; i < 5000; i++) {

@@ -19,6 +19,7 @@ import burp.api.montoya.http.message.requests.HttpRequest;
 import burp.api.montoya.proxy.http.InterceptedRequest;
 import burp.api.montoya.proxy.http.ProxyRequestReceivedAction;
 import burp.api.montoya.proxy.http.ProxyRequestToBeSentAction;
+import themythofcrawl.Speed;
 import themythofcrawl.app.Bridge;
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.MemoryStorage;
@@ -358,6 +359,7 @@ class V128GateTest {
     }
 
     @Test
+    @Speed
     void slowServerFreesTheProxyThreadAndStillCapturesTheAnswer() throws Exception {
         StubBridge b = new StubBridge();
         b.delayMs = 700;

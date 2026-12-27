@@ -18,6 +18,7 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.excel.Xlsx;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.BugMark;
@@ -59,6 +60,7 @@ class V1618BackgroundTest {
     }
 
     @Test
+    @Speed
     void theWindowAnswersWhileFilesAreMade() throws Exception {
         try (ListWorld w = new ListWorld().large(dir, 9000, 3)) {
             MainPanel ui = w.t.ui;

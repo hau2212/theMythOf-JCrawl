@@ -28,6 +28,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.Prefs;
 import themythofcrawl.core.LoginLook;
@@ -977,6 +978,7 @@ class V1621RolesPageTest {
 
     // ------------------------------------------------------------------ large, narrow, dark
     @Test
+    @Speed
     void manyRolesAndLongNames() throws Exception {
         List<Role> l = new ArrayList<>();
         for (int i = 0; i < 400; i++) {

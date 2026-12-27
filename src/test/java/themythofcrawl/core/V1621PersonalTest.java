@@ -9,6 +9,8 @@ import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
 
+import themythofcrawl.Speed;
+
 /** V_16.21 (W2): what is personal is hidden, what one compares by is not. All data is made up. */
 class V1621PersonalTest {
     @Test
@@ -56,6 +58,7 @@ class V1621PersonalTest {
     }
 
     @Test
+    @Speed
     void aLongLineTakesNoTime() {
         assertTimeoutPreemptively(Duration.ofSeconds(4), () -> {
             for (String part : new String[] {"a", "\"", "\"a\":\"", "0912", "0 9 ", "a@", "a.", "a=", "\\\"", "aB", "_phone", "\"phone\":", "+84 ", "a-"}) {

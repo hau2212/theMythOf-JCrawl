@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.core.Json;
 import themythofcrawl.server.NameStyle;
 import themythofcrawl.server.WriteLog.Want;
@@ -421,6 +422,7 @@ class V1621WebNamesTest {
     }
 
     @Test
+    @Speed
     void aWholeColumnIsPastedAtOnce() throws Exception {
         try (ServerWorld w = new ServerWorld().open(dir)) {
             w.large(4000);

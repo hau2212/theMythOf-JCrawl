@@ -16,6 +16,7 @@ import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.Prefs;
 import themythofcrawl.model.ApiGroup;
@@ -397,6 +398,7 @@ class V1621RoleScopeTest {
 
     /** 3,000 APIs in 400 branches, every branch ticked: a click answers at once. */
     @Test
+    @Speed
     void aLargeTreeAnswersAtOnce() {
         List<ApiGroup> all = new ArrayList<>();
         List<String> branches = new ArrayList<>();

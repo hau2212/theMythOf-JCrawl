@@ -23,6 +23,7 @@ import javax.swing.JPopupMenu;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import themythofcrawl.Speed;
 import themythofcrawl.server.WriteLog.Want;
 import themythofcrawl.ui.ServerFacts.Kind;
 import themythofcrawl.ui.ServerPage.By;
@@ -499,6 +500,7 @@ class V1617ServerPageTest {
     }
 
     @Test
+    @Speed
     void aBigRoundStaysQuick(@TempDir Path dir) throws Exception {
         try (ServerWorld w = new ServerWorld().open(dir).large(3_000)) {
             ServerPage p = w.page();
