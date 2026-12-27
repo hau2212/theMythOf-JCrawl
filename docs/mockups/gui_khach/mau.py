@@ -290,9 +290,9 @@ def guide(ws, r, on_line):
 HOW = 'Đọc câu hỏi và xem ảnh.\nGhi câu trả lời vào ô vàng. Muốn xuống dòng thì bấm Alt+Enter.\nLưu file. Nếu nhận file qua mail thì gửi lại chính file này.'
 
 
-def count(answers, sheet=None):
-    at = [f"'{s}'!{a}" if s else a for s, a in answers]
-    return '="Đã trả lời "&(' + '+'.join(f'(LEN(TRIM({a}))>0)' for a in at) + f')&" trong {len(at)} câu"'
+def count(cells, n):
+    """Đếm trên một vùng, không cộng từng ô: 300 câu mà cộng từng ô thì công thức dài hơn 8.192 chữ, Excel không nhận."""
+    return f'="Đã trả lời "&SUMPRODUCT(--({cells}="Đã trả lời"))&" trong {n} câu"'
 
 
 # ------------------------------------------------------------------ mẫu A: một trang
@@ -323,7 +323,7 @@ def one_page(wb):
         spots.append((q, 'Hỏi đáp', f'$G${a}', f'C{top}'))
         ws.row_breaks.append(Break(id=end))
         r = end + 1
-    put(ws, 'G1', count([(None, s[2]) for s in spots]), F(11, True, 'FFFFFF'), INK, al(i=1))
+    put(ws, 'G1', count(f"'Danh sách'!$G$4:$G${3 + len(spots)}", len(spots)), F(11, True, 'FFFFFF'), INK, al(i=1))
     button(ws, 'H1', 'Danh sách', 'C1', 'Xem danh sách', 'Mọi câu hỏi trong một bảng')
     ws.freeze_panes = 'A2'
     ws.print_title_rows = '1:1'
@@ -379,7 +379,7 @@ LIST = dict(B=20, C=52, D=112, E=430, F=348, G=112, H=116, I=20)
 def fill_list(ws, spots, back, guided=False):
     band(ws, 1)
     put(ws, 'C1', f'{PROJECT}, câu hỏi cần trả lời', F(14, True, 'FFFFFF'), INK, al(i=1))
-    put(ws, 'F1', count([(s[1], s[2]) for s in spots]), F(11, True, 'FFFFFF'), INK, al(i=1))
+    put(ws, 'F1', count(f'$G${8 if guided else 4}:$G${(7 if guided else 3) + len(spots)}', len(spots)), F(11, True, 'FFFFFF'), INK, al(i=1))
     if back:
         button(ws, 'H1', back, 'C1', 'Về trang hỏi đáp')
     ws.freeze_panes = 'A2'
@@ -497,7 +497,7 @@ def table(wb):
             put(ws, f'F{r}', 'Không có ảnh', F(10.5, False, MUTE), None, al(v='top', i=1))
         px(ws, r, min(h, 545))
         r += 1
-    put(ws, 'G1', count(answers), F(11, True, 'FFFFFF'), INK, al(i=1))
+    put(ws, 'G1', f'="Đã trả lời "&SUMPRODUCT(--(LEN(TRIM($G$4:$G${r - 1}))>0))&" trong {len(answers)} câu"', F(11, True, 'FFFFFF'), INK, al(i=1))
     ws.auto_filter.ref = f'C2:H{r - 1}'
     ws.print_title_rows = '1:2'
     return 'Hỏi đáp'

@@ -159,7 +159,7 @@ FILES = {
     "GKVong.dc.html": (vong(), "Vòng là gì, và một file chung", 0, 0, 1120, 440, True),
     "GKLanDau.dc.html": (lan_dau(), "Lần đầu: online hay gửi file", 1200, 0, 1120, 430, True),
     "GKTrang.dc.html": (khach_hang(), "Trang Khách hàng mới", 0, 560, 1600, 820, True),
-    "GKMauB.dc.html": (mau("B", "Mẫu B. Mỗi câu một trang", "Mở file là thấy danh sách, bấm Mở câu để tới trang của câu đó. Đề xuất dùng mẫu này."), "Mẫu B. Mỗi câu một trang", 0, 1720, 1540, 928, False),
+    "GKMauB.dc.html": (mau("B", "Mẫu B. Mỗi câu một trang", "Mở file là thấy danh sách, bấm Mở câu để tới trang của câu đó. Bạn đã chọn mẫu này."), "Mẫu B. Mỗi câu một trang (đã chọn)", 0, 1720, 1540, 928, False),
     "GKMauBcuon.dc.html": (mau("B_cuon", "Mẫu B, câu có 8 ảnh", "Đang xem ảnh thứ 5, câu hỏi và ô vàng vẫn đứng yên ở trên."), "Mẫu B, câu có 8 ảnh", 1620, 1720, 1540, 928, False),
     "GKMauBdienthoai.dc.html": (mau("B_dien_thoai", "Mẫu B, ảnh điện thoại", "Hai ảnh dọc đứng cạnh nhau, dễ so trước và sau."), "Mẫu B, ảnh điện thoại", 3240, 1720, 1540, 928, False),
     "GKMauA.dc.html": (mau("A", "Mẫu A. Một trang", "Mọi câu nối nhau từ trên xuống, trên cùng có cách trả lời và một ví dụ."), "Mẫu A. Một trang", 0, 2740, 1540, 928, False),

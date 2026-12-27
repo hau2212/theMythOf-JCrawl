@@ -1,6 +1,6 @@
 # V_16.25: gửi câu hỏi cho khách bằng một file dùng mãi, ảnh to nét, ô trả lời rõ ràng
 
-**Trạng thái: mới là kế hoạch, chưa viết dòng code nào.** Viết ngày 27/12/2026, chờ bạn xem và chọn ở mục 13. Ba file mẫu đã làm lại từ đầu vì bản đầu chưa đạt.
+**Trạng thái: mới là kế hoạch, chưa viết dòng code nào.** Viết ngày 27/12/2026, **bạn đã chọn Mẫu B** (mỗi câu một trang). Còn vài câu cần bạn chọn ở mục 13. Ba file mẫu đã làm lại từ đầu vì bản đầu chưa đạt.
 
 | Xem gì | Ở đâu |
 |---|---|
@@ -94,9 +94,9 @@ Luật cao nhất: **không bao giờ làm mất chữ khách đã ghi.** Không
 
 Không mất gì. Lần đầu bấm Cập nhật, JCrawl hỏi có gom câu chưa trả lời của các vòng cũ vào file chung không. File cũ giữ nguyên, khách lỡ trả lời vào file cũ vẫn nhận được. Ai muốn mỗi lần một file riêng thì vẫn chọn được trong **Cách gửi khách...**
 
-## 5. Sắp xếp trong file: ba cách
+## 5. Sắp xếp trong file: đã chọn Mẫu B
 
-| | Mẫu A. Một trang | Mẫu B. Mỗi câu một trang (đề xuất) | Mẫu C. Bảng |
+| | Mẫu A. Một trang | Mẫu B. Mỗi câu một trang (**đã chọn**, đặt sẵn) | Mẫu C. Bảng |
 |---|---|---|---|
 | Hình dung | Mọi câu nối nhau từ trên xuống. Mỗi câu một khối: câu hỏi bên trái, ô vàng bên phải, ảnh rộng hết khối ở dưới | Mở file là thấy danh sách câu hỏi. Bấm **Mở câu 7** thì tới trang riêng của câu đó | Mỗi câu một dòng, như hiện nay |
 | Câu có 8 ảnh | Cuộn một mạch. Ở mỗi ảnh có nút **Trả lời câu 7** để về ô vàng | **Câu hỏi và ô vàng đứng yên ở trên**, chỉ ảnh cuộn ở dưới | Trong dòng là ảnh đầu, nhỏ. Bấm **Xem 8 ảnh cỡ lớn** thì sang sheet Ảnh |
@@ -114,6 +114,21 @@ Giống nhau ở cả ba mẫu:
 - Vừa bề ngang màn laptop 1366 và màn 1920 đặt cỡ chữ 150%, không phải kéo ngang. In ra vừa khổ A4 nằm.
 
 Chọn một lần, dự án nhớ. Đổi mẫu lúc nào cũng được, câu trả lời của khách đi theo.
+
+### Mẫu B chạy thế nào khi dùng thật
+
+| Chuyện | Cách làm |
+|---|---|
+| Thứ tự trang | Danh sách, các câu đang hỏi (câu mới đứng trước), Đã xong, Ảnh gốc |
+| Tên trang | Là số câu, ví dụ **Câu 7**. Số không đổi qua các lần cập nhật, nên nói "câu 7" thì hai bên hiểu giống nhau |
+| Câu đã nhận | Trang của câu rời khỏi file, câu trở thành một dòng trong Đã xong. Vì vậy số trang chỉ bằng số câu đang hỏi, không dài mãi |
+| Hỏi qua hỏi lại | Các lượt trước nằm ngay dưới ô vàng, trên ảnh |
+| Khách ghi dài | Ô vàng thấy được chừng 6 dòng, khách kéo cao thêm được. Lần cập nhật sau JCrawl tự nới, tối đa 260 điểm để vẫn còn chỗ xem ảnh |
+| Khách đổi tên, đổi chỗ trang | Vẫn nhận ra, nhờ dấu ẩn |
+| Khách lỡ xóa một trang | Chữ đã đọc về vẫn còn trong JCrawl. Lần cập nhật sau trang đó có lại |
+| Rất nhiều câu | Đã thử 300 câu, 250 ảnh: file mở được trong LibreOffice, JCrawl đọc xong trong khoảng một giây, đủ 300 câu |
+
+Thử 300 câu cũng lộ ra một điều phải tránh: dòng đếm mà cộng từng câu thì công thức dài hơn [8.192 chữ, mức tối đa của Excel](https://support.microsoft.com/en-us/excel/excel-specifications-and-limits). File mẫu đã đổi sang đếm theo cột Tình trạng.
 
 ### Bản mẫu đầu sai ở đâu, bản này sửa gì
 
@@ -242,7 +257,7 @@ Mục 3 và 4 quyết định cách làm bước 4, nên tôi sẽ đưa bạn m
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
-| 1 | Sắp xếp trong file: Mẫu A, B hay C? | **Mẫu B**, hai mẫu kia vẫn chọn được |
+| 1 | Sắp xếp trong file: Mẫu A, B hay C? | **Bạn đã chọn B** (27/12/2026). Hai mẫu kia vẫn chọn được trong hộp Cập nhật file |
 | 2 | Một file dùng mãi có phải là cách đặt sẵn không? | **Có**, cách mỗi lần một file để làm lựa chọn phụ |
 | 3 | Khách của bạn thường làm online hay nhận file? | Làm cả hai, câu trả lời chỉ để biết thử kỹ bên nào trước |
 | 4 | Sửa lỗi danh sách (bước 1) trước, không đợi phần còn lại? | **Có** |
