@@ -302,9 +302,10 @@ final class WebSheetRun implements AutoCloseable {
         return themythofcrawl.project.PictureBytes.png(i);
     }
 
+    /** The file that was exported last. "File tổng" is none: JCrawl writes it again by itself, at any moment. */
     Path newest() throws Exception {
         try (var l = Files.walk(ui.project.store().dir())) {
-            return l.filter(f -> f.toString().endsWith(".xlsx") && !f.toString().contains("goc")).max(java.util.Comparator.comparingLong(f -> f.toFile().lastModified())).orElseThrow();
+            return l.filter(f -> f.toString().endsWith(".xlsx") && !f.toString().contains("goc") && !f.equals(ui.project.store().mirrorFile())).max(java.util.Comparator.comparingLong(f -> f.toFile().lastModified())).orElseThrow();
         }
     }
 

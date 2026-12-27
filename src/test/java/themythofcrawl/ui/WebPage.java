@@ -307,7 +307,10 @@ final class WebPage {
             }
             int off = heads ? 1 : 0;
             if (heads) {
-                assertEquals(heads(), at.stream().map(i -> i < in.get(0).size() ? ExportRunner.text(in.get(0).get(i)) : "").toList(), where + "headings");
+                // "Trước (10:39)": once the file is made, the page goes on from that one, and by then it may be 10:40
+                String clock = "\\(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d\\)$";
+                assertEquals(heads().stream().map(h -> h.replaceFirst(clock, "(lúc)")).toList(),
+                        at.stream().map(i -> i < in.get(0).size() ? ExportRunner.text(in.get(0).get(i)).replaceFirst(clock, "(lúc)") : "").toList(), where + "headings");
             }
             List<String> live = live();
             for (int r = 0; r < live.size(); r++) {
