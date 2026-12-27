@@ -1,0 +1,70 @@
+{
+ "boards": {
+  "GKVong.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1120,
+   "h": 440,
+   "title": "Vòng là gì, và một file chung",
+   "page": "khach",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GKLanDau.dc.html": {
+   "x": 1200,
+   "y": 0,
+   "w": 1120,
+   "h": 430,
+   "title": "Lần đầu: online hay gửi file",
+   "page": "khach",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GKTrang.dc.html": {
+   "x": 0,
+   "y": 560,
+   "w": 1600,
+   "h": 820,
+   "title": "Trang Khách hàng mới",
+   "page": "khach",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GKMau1.dc.html": {
+   "x": 0,
+   "y": 1720,
+   "w": 1540,
+   "h": 780,
+   "title": "Mẫu file 1. Hai bên",
+   "page": "khach",
+   "expand": "fill"
+  },
+  "GKMau1b.dc.html": {
+   "x": 1620,
+   "y": 1720,
+   "w": 1540,
+   "h": 780,
+   "title": "Mẫu file 1, câu có 8 ảnh",
+   "page": "khach",
+   "expand": "fill"
+  },
+  "GKMau2.dc.html": {
+   "x": 0,
+   "y": 2620,
+   "w": 1540,
+   "h": 780,
+   "title": "Mẫu file 2. Từng khối",
+   "page": "khach",
+   "expand": "fill"
+  },
+  "GKMau3.dc.html": {
+   "x": 1620,
+   "y": 2620,
+   "w": 1540,
+   "h": 780,
+   "title": "Mẫu file 3. Bảng ngang",
+   "page": "khach",
+   "expand": "fill"
+  }
+ }
+}
