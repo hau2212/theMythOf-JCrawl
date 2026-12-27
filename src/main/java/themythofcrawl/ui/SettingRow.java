@@ -345,7 +345,9 @@ final class SettingRow extends JPanel {
             return high + 1;
         }
         int right = width - pad - bw - gap;                       // the button back to the usual value stands beyond it
-        boolean slim = right < pad + nameW + gap + ctl;
+        Dimension best = control.getPreferredSize();
+        int list = of.kind == Setting.Kind.CHOICE ? Math.max(ctl, best.width) : ctl;       // V_16.23: as wide as its longest word, whatever the font
+        boolean slim = right < pad + nameW + gap + list;
         int x = slim ? pad : pad + nameW + gap, y = v;
         if (slim) {
             y = at.apply(name, new int[] {pad, v, Math.max(1, right - pad), nh}) + t.scaled(Theme.SPACE_1);
@@ -353,13 +355,12 @@ final class SettingRow extends JPanel {
             at.apply(name, new int[] {pad, v + (ch - nh) / 2, nameW, nh});
         }
         int room = Math.max(t.scaled(80), right - x);
-        Dimension best = control.getPreferredSize();
         int cw = switch (of.kind) {
             case SWITCH -> best.width;
             case NUMBER -> t.scaled(90);
             case DO -> Math.min(room, Math.max(best.width, 1));
             case OWN -> room;
-            default -> of.wide ? Math.min(room, t.scaled(620)) : Math.min(room, ctl);
+            default -> of.wide ? Math.min(room, t.scaled(620)) : Math.min(room, list);
         };
         int h = of.kind == Setting.Kind.SWITCH ? best.height : ch;
         if (control instanceof Setting.Own o) {

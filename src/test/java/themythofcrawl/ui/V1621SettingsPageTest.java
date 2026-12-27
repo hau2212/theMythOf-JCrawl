@@ -632,6 +632,35 @@ class V1621SettingsPageTest {
         }
     }
 
+    /** V_16.23: on another machine the letters are wider: a list to choose from is as wide as its longest word, below the name when it does not fit beside it. */
+    @Test
+    void aListIsAsWideAsItsLongestWordWithAnyFont() throws Exception {
+        try (World w = new World(dir, "/api/a")) {
+            w.act(() -> w.p.rare(true));
+            for (float more : new float[] {0, 3, 6}) {
+                for (int width : new int[] {620, 700, 800, 900, 1100, 1440}) {
+                    w.act(() -> {
+                        w.p.panel.setSize(width, 700);
+                        for (Setting.Part part : Setting.Part.values()) {
+                            if (part.support()) {
+                                continue;
+                            }
+                            w.p.open(part);
+                            for (SettingRow r : w.p.rows()) {
+                                if (r.control instanceof JComboBox<?> b) {
+                                    b.setFont(Theme.current().baseFont.deriveFont(Theme.current().baseFont.getSize2D() + more));
+                                }
+                            }
+                            lay(w.p.panel);
+                            lay(w.p.panel);
+                            check(w.p, "+" + more + " " + width + " px " + part);
+                        }
+                    });
+                }
+            }
+        }
+    }
+
     private static void lay(java.awt.Container c) {
         c.invalidate();
         for (Component x : c.getComponents()) {
