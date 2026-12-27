@@ -675,7 +675,7 @@ final class FillForm {
             });
             getAccessibleContext().setAccessibleName("Các dòng của file sau khi điền");
             setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-            setRowHeight(Theme.current().scaled(Theme.CONTROL));
+            rowHeight(Theme.current().scaled(Theme.CONTROL));
             getTableHeader().setReorderingAllowed(false);
             setAutoResizeMode(AUTO_RESIZE_LAST_COLUMN);
         }

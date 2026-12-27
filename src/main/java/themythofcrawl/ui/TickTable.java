@@ -104,7 +104,7 @@ final class TickTable<K> {
         };
         model.fireTableStructureChanged();
         Ui.style(table);
-        table.setRowHeight(Theme.current().scaled(28));
+        table.rowHeight(Theme.current().scaled(28));
         table.setExtensionHeaderRenderer(new Head());
         table.getTableHeader().setReorderingAllowed(false);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
@@ -235,7 +235,7 @@ final class TickTable<K> {
     /** V_16.21: for a page: a click picks rows and shows them ({@code picked} hears of it), the box ticks, what is typed in needs a double click or F2. */
     TickTable<K> page(Runnable picked) {
         page = true;
-        table.setRowHeight(Theme.current().scaled(30));
+        table.rowHeight(Theme.current().scaled(30));
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && !filling) {
                 picked.run();
@@ -280,7 +280,7 @@ final class TickTable<K> {
                 }
             }
             if (table.getRowHeight(r) != h) {
-                table.setRowHeight(r, h);
+                table.rowHeight(r, h);
             }
         }
     }

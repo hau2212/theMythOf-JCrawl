@@ -1,6 +1,15 @@
 # V_16.23: làm lại trang Theo nhánh
 
-**Trạng thái: chờ bạn chọn kiểu.** Chưa sửa dòng code nào của extension. Bản này nối tiếp V_16.22_beta.
+**Trạng thái: đang làm.** Bạn đã chọn ngày 27/12/2026: cây **C. Hai khung**, **Icon 2. Nét**, **Thanh 1**, **Gửi 1**. Phần đối chiếu bạn chưa nhắc nên làm theo đề xuất **So 1**.
+Bản này nối tiếp V_16.22_beta.
+
+| Bước | Trạng thái |
+|---|---|
+| 1. Sửa gốc lỗi vẽ cây và bảng | Xong, có bộ thử `V1623ForeignThemeTest` |
+| 2. Kiểu C, icon Nét, bảng Hiển thị, gom file tĩnh | Đang làm |
+| 3. Thanh 1 và Gửi 1 | Chưa |
+| 4. So 1 và bỏ che | Chưa |
+| 5. Giấy tờ, ảnh, build đầy đủ | Chưa |
 
 Bản vẽ bấm thử được: thư mục `docs/mockups/v16_23/ve/` (mở file `.dc.html` bằng trình duyệt). Ảnh chụp: `docs/mockups/v16_23/anh/`. Mọi tên, đường dẫn và
 giá trị trong bản vẽ là dữ liệu giả.
@@ -17,6 +26,7 @@ giá trị trong bản vẽ là dữ liệu giả.
 | 6 | Hàng có nút Bật / Tắt phía trên cũng thu gọn, cần thì bấm mở xuống | 6 |
 | 7 | Thiết kế lại cả phần Theo nhánh: dễ nhìn, dễ hiểu, đồng nhất, không lỗi, tiện thao tác | 2, 3 |
 | 8 | Tạm thời chỉ plan và nhiều bản vẽ để chọn | cả tài liệu này |
+| 9 | Chọn C, icon 2, thanh 1, gửi 1; phải đồng nhất với các trang bên cạnh, thử liên tục, không lỗi | 9, 10 |
 
 Câu gốc của mục 4 là "ko cho cookie ko cho bất cứ thứ gì cả". Tôi hiểu là **không che**, vì hiện giờ hai khung so sánh đang ghi `Cookie: (đang ẩn)`. Nếu bạn
 muốn ngược lại, là bỏ hẳn cookie khỏi phần so sánh, thì nói để đổi mục 8.
@@ -35,7 +45,7 @@ Cách sửa bên dưới không phụ thuộc vào chuyện đó.
 
 **Cách sửa, áp dụng cho mọi kiểu A, B, C, D:**
 
-1. Một nguồn kích thước duy nhất (`TreeMeasures`): độ cao dòng, độ thụt, khoảng hở, cỡ icon. Cả nơi đặt dòng lẫn nơi vẽ đều đọc từ đây.
+1. Một nguồn kích thước duy nhất: `ThemedTree.nodeX` cho độ thụt, bộ vẽ dòng cho độ cao. Cả nơi đặt dòng lẫn nơi vẽ đều đọc từ đây.
 2. Số của extension đặt qua hàm riêng. Lời gọi từ bên ngoài (giao diện Burp, Look & Feel) bị bỏ qua.
 3. Cây dùng bộ vẽ riêng, Burp không thay được. Đổi giao diện sáng / tối chỉ đổi màu.
 4. Làm y như vậy cho cây nhỏ ở Bảng API và cho mọi bảng (`ThemedTable` đang có cùng kiểu nhớ lần gọi cuối).
@@ -106,7 +116,7 @@ Không chức năng nào của V_16.22 bị bỏ. Trước khi làm tôi lập b
 Toàn bộ loại nhánh trong danh mục được vẽ lại theo cùng một cỡ khung và cùng độ dày nét, không chỉ 14 loại trong hình. Icon riêng bạn đã đặt vẫn giữ. Ba kiểu nằm trong
 nút **Hiển thị**, nên kiểu bạn chọn là mặc định và đổi được lúc nào cũng được.
 
-**Đề xuất: Icon 1.**
+**Đề xuất: Icon 1. Bạn chọn: Icon 2.**
 
 ## 5. Tự chỉnh khoảng cách
 

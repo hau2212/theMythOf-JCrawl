@@ -496,7 +496,7 @@ final class BaselineDialog {
             });
             getAccessibleContext().setAccessibleName("Các dòng của file cần xem");
             setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-            setRowHeight(Theme.current().scaled(Theme.CONTROL));
+            rowHeight(Theme.current().scaled(Theme.CONTROL));
             setAutoResizeMode(AUTO_RESIZE_LAST_COLUMN);
             int[] w = {58, 78, 280, 400};
             for (int i = 0; i < w.length; i++) {

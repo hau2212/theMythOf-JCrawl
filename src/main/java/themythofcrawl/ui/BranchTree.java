@@ -95,7 +95,7 @@ public final class BranchTree {
         Node root = new Node(Node.Kind.ROOT, "", "Tất cả nhánh & API", AuditLevel.NONE, "ROOT", 0);
         model = new DefaultTreeModel(root);
         tree = new Rows(model, new TreeRenderer(engine));
-        tree.setRowHeight(themythofcrawl.ui.theme.Theme.ROW_TREE);
+        ((ThemedTree) tree).rowHeight(themythofcrawl.ui.theme.Theme.ROW_TREE);
         tree.setLargeModel(true);
         look = engine == null ? null : new BranchColorPainter(engine);
         if (look != null) {

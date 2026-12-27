@@ -81,7 +81,7 @@ abstract class CallPane<R> extends JPanel {
         Ui.style(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
-        table.setRowHeight(Theme.current().scaled(30));
+        table.rowHeight(Theme.current().scaled(30));
         table.setExtensionHeaderRenderer(new ApiCells.Top());
         Cell cell = new Cell();
         for (int i = 0; i < columns.length; i++) {

@@ -16,6 +16,10 @@ import javax.swing.tree.TreePath;
  * {@link JTree} that retains the extension's cell renderer, row height and interaction settings when
  * Burp (or a Swing Look &amp; Feel pass such as {@code applyThemeToComponent} / {@code updateUI})
  * attempts to replace them with a default renderer.
+ *
+ * <p>V_16.23: a tree with {@link Lanes} has one source for where its rows are: {@link #nodeX} and the renderer. It keeps a
+ * UI delegate of its own ({@link LaneUI}); another delegate, row height or indentation put on it from outside changes nothing.
+ * Before that, a fixed row height set by Burp's theme left the lanes where they were and cut the rows (V_16.15 to V_16.22).
  */
 public class ThemedTree extends JTree {
     /** Marker interface for custom tree/table renderers owned by this extension. */
@@ -60,6 +64,7 @@ public class ThemedTree extends JTree {
      */
     public void setLanes(java.util.function.Supplier<Lanes> measures) {
         lanes = measures;
+        setUI(new LaneUI());
         if (cells == null) {
             cells = new javax.swing.CellRendererPane();
             add(cells);
@@ -79,7 +84,7 @@ public class ThemedTree extends JTree {
         }
         putClientProperty("JTree.paintLines", Boolean.FALSE);
         putClientProperty("JTree.lineStyle", "None");
-        setRowHeight(0);
+        super.setRowHeight(0);
         applyLanes();
     }
 
@@ -106,16 +111,88 @@ public class ThemedTree extends JTree {
     }
 
     private void applyLanes() {
-        if (lanes == null || !(ui instanceof javax.swing.plaf.basic.BasicTreeUI b)) {
-            return;
+        if (ui instanceof LaneUI u) {
+            u.measure();
         }
-        Lanes l = lanes.get();
-        // the theme never paints these; their width is the area where a click opens or closes a branch
-        javax.swing.Icon hit = new HitArea(l.arrowWidth());
-        b.setExpandedIcon(hit);
-        b.setCollapsedIcon(hit);
-        b.setLeftChildIndent(l.laneToArrow());
-        b.setRightChildIndent(l.arrowToCell());
+    }
+
+    /**
+     * x of the cell of a node at {@code level} ({@code TreeNode#getLevel}): what the rows are laid out with, and what everything that
+     * is painted beside or behind them must ask.
+     */
+    public int nodeX(int level) {
+        int offset = isRootVisible() ? getShowsRootHandles() ? 1 : 0 : getShowsRootHandles() ? 0 : -1;
+        java.awt.Insets in = getInsets();
+        int step = lanes != null ? lanes.get().step()
+                : ui instanceof javax.swing.plaf.basic.BasicTreeUI b ? b.getLeftChildIndent() + b.getRightChildIndent() : 20;
+        return (in == null ? 0 : in.left) + step * (level + offset);
+    }
+
+    /** With lanes the delegate is always the extension's own: a theme changes colours, never where the rows are. */
+    @Override
+    public void setUI(javax.swing.plaf.TreeUI other) {
+        super.setUI(lanes == null || other == null || other instanceof LaneUI ? other : new LaneUI());
+    }
+
+    /**
+     * Lays the rows out by {@link Lanes} and by the sizes the renderer gives. What a theme sets on a delegate (indentation, icons,
+     * row height) has no effect here, whoever sets it and whenever.
+     */
+    private final class LaneUI extends javax.swing.plaf.basic.BasicTreeUI {
+        /** Every row is asked for its size again. */
+        void measure() {
+            if (treeState != null) {
+                treeState.invalidateSizes();
+                updateSize();
+            }
+        }
+
+        @Override
+        protected int getRowX(int row, int depth) {
+            java.awt.Insets in = ThemedTree.this.getInsets();
+            return nodeX(depth) - (in == null ? 0 : in.left);
+        }
+
+        @Override
+        public int getLeftChildIndent() {
+            return lanes.get().laneToArrow();
+        }
+
+        @Override
+        public int getRightChildIndent() {
+            return lanes.get().arrowToCell();
+        }
+
+        @Override
+        public javax.swing.Icon getExpandedIcon() {
+            // never painted; its width is the area where a click opens or closes a branch
+            return new HitArea(lanes.get().arrowWidth());
+        }
+
+        @Override
+        public javax.swing.Icon getCollapsedIcon() {
+            return getExpandedIcon();
+        }
+
+        @Override
+        protected void setRowHeight(int height) {
+            super.setRowHeight(0);
+        }
+
+        @Override
+        protected int getRowHeight() {
+            return 0;
+        }
+
+        @Override
+        protected void setLargeModel(boolean large) {
+            super.setLargeModel(false);
+        }
+
+        @Override
+        protected boolean isLargeModel() {
+            return false;
+        }
     }
 
     /** Asks every row for its size again (a column was resized, the spacing or the text size changed). */
@@ -377,12 +454,17 @@ public class ThemedTree extends JTree {
         }
     }
 
+    /** The height of the rows of a tree without lanes. {@link #setRowHeight} is what a theme calls: it is ignored once this is set. */
+    public void rowHeight(int height) {
+        desiredRowHeight = height;
+        super.setRowHeight(lanes == null ? height : 0);
+    }
+
     @Override
     public void setRowHeight(int rowHeight) {
-        if (ready) {
-            this.desiredRowHeight = rowHeight;
+        if (!ready || lanes == null && desiredRowHeight < 0) {
+            super.setRowHeight(rowHeight);
         }
-        super.setRowHeight(rowHeight);
     }
 
     @Override
@@ -420,7 +502,7 @@ public class ThemedTree extends JTree {
                 super.setCellRenderer(extensionRenderer);
             }
             if (desiredRowHeight > 0 || lanes != null) {
-                super.setRowHeight(Math.max(0, desiredRowHeight));
+                super.setRowHeight(lanes != null ? 0 : desiredRowHeight);
             }
             applyLanes();
             if (hasDesiredLargeModel) {

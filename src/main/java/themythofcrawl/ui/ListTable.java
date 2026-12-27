@@ -98,9 +98,7 @@ final class ListTable {
         ListPaint paint = new ListPaint(this);
         for (Half h : new Half[] {fixed, table}) {
             Ui.style(h);
-            h.setShowGrid(false);
-            h.setShowHorizontalLines(true);
-            h.setRowHeight(Theme.current().scaled(30));
+            h.rowHeight(Theme.current().scaled(30));
             h.setDefaultRenderer(Object.class, paint.new Cell());
             h.setExtensionHeaderRenderer(paint.new Head());
             h.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
@@ -184,10 +182,10 @@ final class ListTable {
             for (Half h : new Half[] {fixed, table}) {
                 ((AbstractTableModel) h.getModel()).fireTableDataChanged();
                 int line = Theme.current().scaled(30), head = Theme.current().scaled(34), gap = Theme.current().scaled(ListPaint.GAP);
-                h.setRowHeight(line);
+                h.rowHeight(line);
                 for (int i = 0; i < now.size(); i++) {
                     if (now.get(i) instanceof ApiList.Group) {
-                        h.setRowHeight(i, i == 0 ? head : head + gap);
+                        h.rowHeight(i, i == 0 ? head : head + gap);
                     }
                 }
             }

@@ -76,7 +76,7 @@ final class ApiTab {
     final LinkButton everything = new LinkButton("Xem cả 0 API", this::showAll);
     final BranchTree tree;
     final GroupTableModel groupModel;
-    final JTable table;
+    final ThemedTable table;
     final ApiPane pane;
     final ApiTabMenus menus;
     final MarkDialogs.Strip markStrip;
@@ -259,7 +259,7 @@ final class ApiTab {
     // =================================================================== the table
     private ColumnMemory columns() {
         Ui.style(table);
-        table.setRowHeight(Theme.current().scaled(30));
+        table.rowHeight(Theme.current().scaled(30));
         table.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         table.setFillsViewportHeight(true);
         table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);

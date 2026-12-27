@@ -26,7 +26,7 @@ import themythofcrawl.ui.theme.Theme;
 final class ApiPick {
     private static final String[] COLS = {"STT", "Method", "Đường dẫn", "Nhánh"};
     final DialogFrame frame;
-    final JTable table;
+    final ThemedTable table;
     final SearchField search = new SearchField("Đường dẫn, tên nhánh hoặc STT", 18);
     final JButton use;
     private final List<ProjectData.Row> all;

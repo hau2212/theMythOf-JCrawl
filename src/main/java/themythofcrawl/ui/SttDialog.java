@@ -56,7 +56,7 @@ final class SttDialog {
             new SegmentedToggle.Option("Dán danh sách", "Lấy số từ danh sách của khách hay file khác", t -> t.accent, null));
     final JComboBox<String> order = new JComboBox<>(ORDERS);
     final JTextArea pasted = new JTextArea(5, 40);
-    final JTable table;
+    final ThemedTable table;
     final Rows model = new Rows();
     final JButton go;
     final JButton match;

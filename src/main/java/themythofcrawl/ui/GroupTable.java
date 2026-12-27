@@ -198,7 +198,7 @@ final class GroupTable {
     GroupTable(String name, Runnable picked) {
         this.picked = picked;
         Ui.style(table);
-        table.setRowHeight(Theme.current().scaled(30));
+        table.rowHeight(Theme.current().scaled(30));
         table.setExtensionHeaderRenderer(new Top());
         table.getTableHeader().setReorderingAllowed(false);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
@@ -340,7 +340,7 @@ final class GroupTable {
             }
         };
         Ui.style(still);
-        still.setRowHeight(table.getRowHeight());
+        still.rowHeight(table.getRowHeight());
         still.setExtensionHeaderRenderer(new Top());
         still.getTableHeader().setReorderingAllowed(false);
         still.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
@@ -694,7 +694,7 @@ final class GroupTable {
                 int high = Theme.current().scaled(36);
                 for (int r = 0; r < now.size(); r++) {
                     if (now.get(r) instanceof Head) {
-                        table.setRowHeight(r, high);
+                        table.rowHeight(r, high);
                     }
                 }
             }

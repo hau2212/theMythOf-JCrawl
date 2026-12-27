@@ -124,9 +124,8 @@ final class ReviewTable {
         thumbs = new Thumbs(ui, 2 * t.scaled(THUMB_W), 2 * t.scaled(THUMB_H), table::repaint);
         Ui.style(table);
         table.setAutoCreateColumnsFromModel(false);
-        table.setShowHorizontalLines(false);
-        table.setIntercellSpacing(new Dimension(0, 0));
-        table.setRowHeight(t.scaled(30));
+        table.gridLines(false, false, new Dimension(0, 0));
+        table.rowHeight(t.scaled(30));
         table.setExtensionHeaderRenderer(new Head());
         table.setDefaultRenderer(Object.class, new Cell());
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
@@ -1115,7 +1114,7 @@ final class ReviewTable {
         int base = t.scaled(blocks() ? 24 : 30);
         if (fixed()) {
             if (table.getRowHeight() != base || edited) {
-                table.setRowHeight(base);
+                table.rowHeight(base);
                 edited = false;
             }
             return;
@@ -1131,7 +1130,7 @@ final class ReviewTable {
                 }
             }
             if (table.getRowHeight(r) != h) {
-                table.setRowHeight(r, h);
+                table.rowHeight(r, h);
             }
         }
     }
@@ -1146,7 +1145,7 @@ final class ReviewTable {
             a.setSize(w, Short.MAX_VALUE);
             int h = Math.min(a.getPreferredSize().height, Theme.current().scaled(260));
             if (h > table.getRowHeight(r)) {
-                table.setRowHeight(r, h);
+                table.rowHeight(r, h);
                 edited = true;
             }
             a.setBounds(table.getCellRect(r, table.getEditingColumn(), false));

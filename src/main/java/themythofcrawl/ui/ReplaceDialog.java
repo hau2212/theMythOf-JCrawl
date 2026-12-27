@@ -47,7 +47,7 @@ final class ReplaceDialog {
     private static final int FAR = 9;
 
     final DialogFrame frame;
-    final JTable table;
+    final ThemedTable table;
     final SegmentedToggle which = new SegmentedToggle(new SegmentedToggle.Option("Đang lỗi", "API đang trả 4xx, 5xx, và API của request này", t -> t.danger, null),
             new SegmentedToggle.Option("Mọi API", "Mọi API trong workspace", t -> t.info, null));
     final SearchField search = new SearchField("Số API, đường dẫn hoặc tên nhánh", 18);

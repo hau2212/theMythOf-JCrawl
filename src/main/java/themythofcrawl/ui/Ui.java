@@ -611,12 +611,10 @@ public final class Ui {
     }
 
     /** Taller rows, hairline row separators, no vertical grid, bold left header with sort glyph, row hover. */
-    public static void style(JTable t) {
+    public static void style(themythofcrawl.ui.kit.ThemedTable t) {
         Theme th = Theme.current();
-        t.setRowHeight(Theme.ROW_TABLE);
-        t.setShowGrid(false);
-        t.setShowHorizontalLines(true);
-        t.setIntercellSpacing(new Dimension(0, 1));
+        t.rowHeight(Theme.ROW_TABLE);
+        t.gridLines(true, false, new Dimension(0, 1));
         t.setFillsViewportHeight(true);
         t.setGridColor(Theme.of(t.getBackground(), t.getForeground()).grid);
         AuditRenderer.installHover(t);
@@ -625,10 +623,8 @@ public final class Ui {
             t.getTableHeader().setFont(th.boldFont);
             t.getTableHeader().setDefaultRenderer(hdr);
         }
-        if (t instanceof themythofcrawl.ui.kit.ThemedTable tt) {
-            tt.setExtensionHeaderRenderer(hdr);
-            tt.markStyled();
-        }
+        t.setExtensionHeaderRenderer(hdr);
+        t.markStyled();
     }
 
     public static void widths(JTable t, int... w) {

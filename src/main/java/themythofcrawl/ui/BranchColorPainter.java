@@ -112,6 +112,11 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         return compact ? new ThemedTree.Lanes(th.scaled(11), th.scaled(6), th.scaled(12)) : new ThemedTree.Lanes(th.scaled(14), th.scaled(8), th.scaled(14));
     }
 
+    /** How far before the cell the middle of the arrow is. */
+    int arrowBack(Theme th) {
+        return lanes(th, compact).arrowToCell() - 1;
+    }
+
     // ------------------------------------------------------------------ data
     /** Every branch of the workspace, in the order of the tree. */
     void colours(Collection<String> paths) {
@@ -452,7 +457,7 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
             }
         }
         if (at > 0 && !n.isLeaf()) {
-            arrow(g, th, b.x - lanes(th).arrowToCell() + 1, (top + bottom) / 2, tree.isExpanded(row),
+            arrow(g, th, b.x - arrowBack(th), (top + bottom) / 2, tree.isExpanded(row),
                     grey ? readable(th, th.muted, branch && !picked ? tint(th, n, true) : th.bg) : Theme.mix(th.bg, th.fg, 0.72));
         }
     }

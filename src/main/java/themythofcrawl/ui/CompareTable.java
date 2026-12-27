@@ -88,7 +88,7 @@ final class CompareTable {
         this.changed = changed;
         this.picked = picked;
         Ui.style(table);
-        table.setRowHeight(Theme.current().scaled(29));
+        table.rowHeight(Theme.current().scaled(29));
         table.setExtensionHeaderRenderer(new Head());
         table.getTableHeader().setReorderingAllowed(false);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);

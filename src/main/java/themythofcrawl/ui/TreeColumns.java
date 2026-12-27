@@ -5,14 +5,12 @@ import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.Insets;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.swing.JScrollPane;
 import javax.swing.JTree;
-import javax.swing.plaf.basic.BasicTreeUI;
 
 import themythofcrawl.app.Prefs;
 import themythofcrawl.ui.theme.Theme;
@@ -274,44 +272,16 @@ public final class TreeColumns {
         }
     }
 
-    /**
-     * Absolute x of the renderer of a node at {@code level} (= TreeNode#getLevel), mirroring
-     * {@code BasicTreeUI.getRowX}: insets + totalChildIndent * (depth + depthOffset).
-     */
+    /** Absolute x of the renderer of a node at {@code level} (= TreeNode#getLevel): the tree itself says it, for the rows and for this. */
     public static int nodeX(JTree tree, int level) {
-        if (tree == null) {
-            return 0;
-        }
-        int total = 20;
-        if (tree.getUI() instanceof BasicTreeUI ui) {
-            total = ui.getLeftChildIndent() + ui.getRightChildIndent();
-        }
-        int offset;
-        if (tree.isRootVisible()) {
-            offset = tree.getShowsRootHandles() ? 1 : 0;
-        } else {
-            offset = tree.getShowsRootHandles() ? 0 : -1;
-        }
-        Insets in = tree.getInsets();
-        return (in != null ? in.left : 0) + total * (level + offset);
+        return tree instanceof themythofcrawl.ui.kit.ThemedTree t ? t.nodeX(level) : 0;
     }
 
     /** Forces the tree to recompute row widths after a column change. */
     public static void refresh(JTree tree) {
-        if (tree == null) {
-            return;
-        }
         if (tree instanceof themythofcrawl.ui.kit.ThemedTree t) {
             t.remeasure();
-            return;
         }
-        int h = tree.getRowHeight();
-        if (h > 0) {
-            tree.setRowHeight(h + 1);
-            tree.setRowHeight(h);
-        }
-        tree.revalidate();
-        tree.repaint();
     }
 
     /** Installs the column header strip above {@code tree} inside {@code scroll}. */

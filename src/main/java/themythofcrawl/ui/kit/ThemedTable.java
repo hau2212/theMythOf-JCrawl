@@ -25,6 +25,9 @@ import javax.swing.table.TableModel;
  * {@link JTable} that retains extension cell renderers (both {@link #setDefaultRenderer} and
  * per-column {@link TableColumn#setCellRenderer}), row height, resize mode and grid styling across
  * {@link #updateUI()} and Burp theme passes.
+ *
+ * <p>V_16.23: the extension says how high rows are with {@link #rowHeight(int)} and which lines there are with {@link #gridLines}.
+ * {@code setRowHeight}, {@code setShowGrid}... are what a theme calls: they do nothing once the extension has said it.
  */
 public class ThemedTable extends JTable {
     private boolean ready;
@@ -35,7 +38,10 @@ public class ThemedTable extends JTable {
     private boolean guardingRenderer;
     private boolean updatingUi;
 
-    private int desiredRowHeight = -1;
+    private int ownRowHeight = -1;
+    /** Now is the extension setting something, not a theme. */
+    private boolean own;
+    private boolean ownLines;
     private boolean hasDesiredAutoResize;
     private int desiredAutoResizeMode = AUTO_RESIZE_SUBSEQUENT_COLUMNS;
     private boolean hasDesiredShowH;
@@ -197,12 +203,48 @@ public class ThemedTable extends JTable {
         }
     }
 
+    /** How high every row is; rows that were made higher one by one are as high as the others again. */
+    public void rowHeight(int height) {
+        ownRowHeight = height;
+        super.setRowHeight(height);
+    }
+
+    /** One row of another height. */
+    public void rowHeight(int row, int height) {
+        super.setRowHeight(row, height);
+    }
+
+    /** The lines between rows and columns, and the pixels kept free for them (null = as they are). */
+    public void gridLines(boolean horizontal, boolean vertical, Dimension spacing) {
+        own = true;
+        try {
+            setShowHorizontalLines(horizontal);
+            setShowVerticalLines(vertical);
+            if (spacing != null) {
+                setIntercellSpacing(spacing);
+            }
+        } finally {
+            own = false;
+        }
+        ownLines = true;
+    }
+
     @Override
     public void setRowHeight(int rowHeight) {
-        if (ready) {
-            this.desiredRowHeight = rowHeight;
+        if (!ready || ownRowHeight < 0) {
+            super.setRowHeight(rowHeight);
         }
-        super.setRowHeight(rowHeight);
+    }
+
+    @Override
+    public void setRowHeight(int row, int rowHeight) {
+        if (!ready || ownRowHeight < 0) {
+            super.setRowHeight(row, rowHeight);
+        }
+    }
+
+    private boolean foreignLines() {
+        return ready && ownLines && !own;
     }
 
     @Override
@@ -216,6 +258,9 @@ public class ThemedTable extends JTable {
 
     @Override
     public void setShowHorizontalLines(boolean showHorizontalLines) {
+        if (foreignLines()) {
+            return;
+        }
         if (ready) {
             this.hasDesiredShowH = true;
             this.desiredShowH = showHorizontalLines;
@@ -225,6 +270,9 @@ public class ThemedTable extends JTable {
 
     @Override
     public void setShowVerticalLines(boolean showVerticalLines) {
+        if (foreignLines()) {
+            return;
+        }
         if (ready) {
             this.hasDesiredShowV = true;
             this.desiredShowV = showVerticalLines;
@@ -234,6 +282,9 @@ public class ThemedTable extends JTable {
 
     @Override
     public void setIntercellSpacing(Dimension intercellSpacing) {
+        if (foreignLines()) {
+            return;
+        }
         if (ready && intercellSpacing != null) {
             this.desiredSpacing = new Dimension(intercellSpacing);
         }
@@ -277,8 +328,8 @@ public class ThemedTable extends JTable {
             } finally {
                 guardingRenderer = false;
             }
-            if (desiredRowHeight > 0) {
-                super.setRowHeight(desiredRowHeight);
+            if (ownRowHeight > 0 && getRowHeight() != ownRowHeight) {        // the same height again would forget the rows that are higher
+                super.setRowHeight(ownRowHeight);
             }
             if (hasDesiredAutoResize) {
                 super.setAutoResizeMode(desiredAutoResizeMode);
