@@ -19,8 +19,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
 
 import javax.swing.SwingUtilities;
 
@@ -221,29 +219,14 @@ class V1621WebPagesTest {
             for (String what : List.of("summary", "apis", "matrix", "server")) {
                 ui.web.read(what, Map.of());                               // warm
             }
-            AtomicBoolean on = new AtomicBoolean(true);
-            AtomicLong worst = new AtomicLong();
-            Thread t = new Thread(() -> {
-                while (on.get()) {
-                    long at = System.nanoTime();
-                    try {
-                        SwingUtilities.invokeAndWait(() -> { });
-                        worst.accumulateAndGet((System.nanoTime() - at) / 1_000_000, Math::max);
-                        Thread.sleep(2);
-                    } catch (Exception e) {
-                        return;
-                    }
-                }
-            }, "JCrawl-test-ping");
-            t.start();
+            Pulse pulse = Pulse.start();
             for (int i = 0; i < 4; i++) {
                 for (String what : List.of("summary", "apis", "matrix", "server", "branches", "inbox", "bugs")) {
                     ui.web.read(what, Map.of());
                 }
             }
-            on.set(false);
-            t.join(5000);
-            assertTrue(worst.get() < 400, "the window waited " + worst.get() + " ms");
+            long worst = pulse.worst();
+            assertTrue(worst < 400, "the window waited " + worst + " ms");
 
             HttpClient c = HttpClient.newBuilder().cookieHandler(new CookieManager()).followRedirects(HttpClient.Redirect.ALWAYS).build();
             URI page = URI.create(ui.web.ensureStarted()), api = page.resolve("/api/apis");

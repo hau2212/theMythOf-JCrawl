@@ -11,8 +11,6 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
 import javax.swing.SwingUtilities;
@@ -31,28 +29,22 @@ class V1618BackgroundTest {
 
     /** How long the window did not answer while something ran, at worst, in ms. */
     private static long blocked(ListWorld w, Runnable click) throws Exception {
-        AtomicBoolean stop = new AtomicBoolean();
-        AtomicLong worst = new AtomicLong();
-        Thread t = new Thread(() -> {
-            while (!stop.get()) {
-                long a = System.nanoTime();
-                try {
-                    SwingUtilities.invokeAndWait(() -> { });
-                    worst.accumulateAndGet((System.nanoTime() - a) / 1_000_000, Math::max);
-                    Thread.sleep(2);
-                } catch (Exception e) {
-                    return;
-                }
-            }
-        }, "test-pulse");
-        t.start();
-        Thread.sleep(20);
-        SwingUtilities.invokeLater(click);
-        Thread.sleep(20);
-        w.idle();
-        stop.set(true);
-        t.join();
-        return worst.get();
+        try (Pulse p = Pulse.start()) {
+            Thread.sleep(20);
+            SwingUtilities.invokeLater(click);
+            Thread.sleep(20);
+            w.idle();
+            return p.worst();
+        }
+    }
+
+    /** What the other tests here rely on: work on the window is seen, Java cleaning its memory is not. */
+    @Test
+    void aWindowThatIsHeldIsSeen() throws Exception {
+        try (ListWorld w = new ListWorld().open(dir)) {
+            long held = blocked(w, () -> java.util.concurrent.locks.LockSupport.parkNanos(400_000_000L));
+            assertTrue(held >= 300, held + " ms");
+        }
     }
 
     /** With -Dso=file the numbers are kept there. */

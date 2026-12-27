@@ -45,7 +45,8 @@ public final class IdSwap {
             "\\d+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9a-fA-F]{16,32}");
     private static final Pattern JSON = Pattern.compile("\"([\\w$.\\-]{1,64})\"\\s*:\\s*(?:\"([^\"\\\\\\s]{1,128})\"|(\\d{1,40})(?![\\d.eE]))");
     private static final Pattern PARAM = Pattern.compile("(?<=^|&)([\\w.%\\[\\]\\-]{1,64})=([^&#\\s]{1,128})(?=&|#|\\s|$)");
-    private static final Pattern PART = Pattern.compile("(?i)content-disposition:[^\\r\\n]{0,200}?\\bname=\"([^\"\\r\\n]{1,64})\"([^\\r\\n]{0,400})\\r?\\n(?:[^\\r\\n]{1,400}\\r?\\n){0,8}\\r?\\n([^\\r\\n]{1,128})(?=\\r?\\n--)");
+    /** What was read up to the end of a line is never given back ("+"): a long line of nothing else took seconds before. */
+    private static final Pattern PART = Pattern.compile("(?i)content-disposition:[^\\r\\n]{0,200}?\\bname=\"([^\"\\r\\n]{1,64}+)\"([^\\r\\n]{0,400}+)\\r?\\n(?:[^\\r\\n]{1,400}+\\r?\\n){0,8}+\\r?\\n([^\\r\\n]{1,128}+)(?=\\r?\\n--)");
     private static final Pattern XML = Pattern.compile("<(?:[\\w.\\-]{1,40}:)?([\\w.\\-]{1,64})>([^<>\\s]{1,128})</");
     /** Fields of these names say nothing about whose ID it is: it is the one of the object the path speaks of. */
     private static final Set<String> ANY = Set.of("", "target", "object", "resource", "entity", "record", "ref", "item", "selected", "current", "model", "row");

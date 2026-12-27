@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -213,27 +212,13 @@ class V1618ExportPageTest {
         try (ListWorld w = new ListWorld().large(dir, 6000, 3)) {
             MainPanel ui = w.t.ui;
             ExportPage p = ui.exportPage;
-            AtomicLong worst = new AtomicLong();
-            boolean[] stop = {false};
-            Thread watch = new Thread(() -> {
-                while (!stop[0]) {
-                    long at = System.nanoTime();
-                    try {
-                        javax.swing.SwingUtilities.invokeAndWait(() -> { });
-                        worst.accumulateAndGet((System.nanoTime() - at) / 1_000_000, Math::max);
-                        Thread.sleep(3);
-                    } catch (InterruptedException | java.lang.reflect.InvocationTargetException e) {
-                        return;
-                    }
-                }
-            }, "watch");
             w.act(p::reload);
             w.act(() -> {
                 p.open("project");                                  // everything is loaded once
                 p.form.read(false);
             });
             until(w, p.form.desk);
-            watch.start();
+            Pulse pulse = Pulse.start();
             for (int i = 0; i < 6; i++) {
                 int k = i;
                 FakeTracking.edt(() -> {
@@ -248,9 +233,8 @@ class V1618ExportPageTest {
                 });
                 until(w, p.form.desk);
             }
-            stop[0] = true;
-            watch.join();
-            assertTrue(worst.get() < 400, "the screen stood still for " + worst.get() + " ms");
+            long worst = pulse.worst();
+            assertTrue(worst < 400, "the screen stood still for " + worst + " ms");
             assertTrue(ExportEdits.NONE.none());
         }
     }

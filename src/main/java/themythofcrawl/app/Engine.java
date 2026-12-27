@@ -699,7 +699,8 @@ public final class Engine {
                 raw.add(r.place);
             }
         }
-        for (String p : raw) {
+        // thousands of APIs are in a few branches: each branch is compared with the others once
+        for (String p : new java.util.LinkedHashSet<>(raw)) {
             paths.addAll(Hierarchy.levels(p));
         }
         return paths;
