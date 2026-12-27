@@ -86,7 +86,7 @@ jobs:
           ## theMythOf-JCrawl \`${TAG}\` (${CHANNEL})
 
           > Phát hành **bất biến (immutable)** từ commit \`${GITHUB_SHA:0:7}\`. Mọi bản phát hành trước đó được giữ nguyên tuyệt đối, không chỉnh sửa hay ghi đè.
-          $(awk -v h="## Điểm mới ${TAG}" 'index($0,h)==1{p=1;next} /^## /{p=0} p' docs/CHANGELOG.md | sed -E "s#\]\(([^)h#][^)]*)\)#](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/\1)#g")
+          $(awk -v h="## Điểm mới ${TAG}" 'index($0,h)==1{p=1;next} /^## /{p=0} p' docs/CHANGELOG.md | sed -E "s#!\[([^]]*)\]\(([^)h#][^)]*)\)#![\1](https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/docs/\2)#g; s#\]\(([^)h#][^)]*)\)#](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/\1)#g")
 
           Tải file \`${JAR}\` rồi nạp vào Burp (\`Extensions > Installed > Add > Java\`). Sau khi nạp: Cài đặt > **Tự kiểm tra**.
           EOF
