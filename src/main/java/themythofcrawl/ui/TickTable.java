@@ -573,7 +573,7 @@ final class TickTable<K> {
                 } else if (most > 1 && !c.mono()) {
                     FontMetrics fm = g.getFontMetrics(f);
                     g.setFont(f);
-                    g.setColor(k != null ? k == t.neutral ? t.muted : k.text() : t.fg);
+                    g.setColor(k != null ? t.words(k) : t.fg);
                     List<String> l = lines(c.text, fm, w - 2 * PAD, most);
                     int y = (h - l.size() * fm.getHeight()) / 2 + fm.getAscent();
                     for (String s : l) {
@@ -583,7 +583,7 @@ final class TickTable<K> {
                 } else {
                     FontMetrics fm = g.getFontMetrics(f);
                     g.setFont(f);
-                    g.setColor(k != null ? k == t.neutral ? t.muted : k.text() : r.can ? t.fg : t.muted);
+                    g.setColor(k != null ? t.words(k) : r.can ? t.fg : t.muted);
                     String s = c.mono() ? CompareTable.clipLeft(c.text, fm, w - 12) : BarButton.clip(c.text, fm, w - 12);
                     g.drawString(s, 6, (h - fm.getHeight()) / 2 + fm.getAscent());
                 }

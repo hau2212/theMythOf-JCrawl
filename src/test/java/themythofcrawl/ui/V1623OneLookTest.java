@@ -285,6 +285,28 @@ class V1623OneLookTest {
         });
     }
 
+    /** "Chưa gửi" was black in the tree and grey in the tables: the pages ask the theme now, nobody decides alone. */
+    @Test
+    void wordsWithNothingToSayAreGreyOnEveryPage(@TempDir Path dir) throws Exception {
+        V1615MenuTest.withUi(dir, (ui, e) -> {
+            Theme t = Theme.current();
+            assertEquals(t.muted, t.words(t.neutral));
+            assertEquals(t.danger.text(), t.words(t.danger));
+            themythofcrawl.model.ApiGroup g = e.groups().stream().filter(x -> x.results().stream().allMatch(r -> r.status() == null)).findFirst().orElseThrow();
+            assertEquals(t.muted, t.words(ApiCells.ink(t, g)));
+        });
+        try (var all = java.nio.file.Files.walk(Path.of("src/main/java/themythofcrawl/ui"))) {
+            List<String> own = all.filter(p -> p.toString().endsWith(".java") && !p.endsWith("Theme.java")).filter(p -> {
+                try {
+                    return java.util.regex.Pattern.compile("== t[h]?\\.neutral \\? t[h]?\\.muted").matcher(java.nio.file.Files.readString(p)).find();
+                } catch (java.io.IOException x) {
+                    throw new java.io.UncheckedIOException(x);
+                }
+            }).map(p -> p.getFileName().toString()).toList();
+            assertEquals(List.of(), own, "Theme.words says it");
+        }
+    }
+
     // =================================================================== the same branch on both pages
     @Test
     void theChosenBranchAndWhatIsOpenFollowFromPageToPage(@TempDir Path dir) throws Exception {

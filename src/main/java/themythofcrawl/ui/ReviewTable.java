@@ -1331,7 +1331,7 @@ final class ReviewTable {
                 Font f = Boolean.TRUE.equals(own.bold()) ? t.boldFont : col.equals(Columns.PATH) ? t.monoFont : t.baseFont;
                 FontMetrics fm = g.getFontMetrics(f);
                 g.setFont(f);
-                java.awt.Color ink = out ? t.muted : tone == null ? t.fg : tone == t.neutral ? t.muted : tone.text();
+                java.awt.Color ink = out ? t.muted : tone == null ? t.fg : t.words(tone);
                 g.setColor(mark == null || picked || out || bad ? ink : Theme.ensureContrast(ink, mark == Xlsx.CellTone.CHANGED ? t.changed : t.fresh, 4.5, !t.dark));
                 List<String> lines = fixed() || col.equals(Columns.PATH) ? List.of(col.equals(Columns.PATH) ? CompareTable.clipLeft(s, fm, w - 2 * PAD) : BarButton.clip(s.replace('\n', ' '), fm, w - 2 * PAD))
                         : TickTable.lines(s, fm, w - 2 * PAD, TALL);
@@ -1413,7 +1413,7 @@ final class ReviewTable {
             FontMetrics fm = g.getFontMetrics(f);
             g.setFont(f);
             Theme.Token tone = tone(t, raw);
-            Color ink = look == Xlsx.CellTone.HINT ? t.muted : tone == null ? t.fg : tone == t.neutral ? t.muted : tone.text();
+            Color ink = look == Xlsx.CellTone.HINT ? t.muted : tone == null ? t.fg : t.words(tone);
             g.setColor(ink);
             g.drawString(s, PAD - shift, (h - fm.getHeight()) / 2 + fm.getAscent());
             g.setColor(t.grid);

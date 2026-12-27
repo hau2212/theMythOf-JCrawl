@@ -1,15 +1,15 @@
 # V_16.23: làm lại trang Theo nhánh
 
-**Trạng thái: đang làm.** Bạn đã chọn ngày 27/12/2026: cây **C. Hai khung**, **Icon 2. Nét**, **Thanh 1**, **Gửi 1**. Phần đối chiếu bạn chưa nhắc nên làm theo đề xuất **So 1**.
+**Trạng thái: đã làm xong, chờ thử trong Burp thật.** Bạn đã chọn ngày 27/12/2026: cây **C. Hai khung**, **Icon 2. Nét**, **Thanh 1**, **Gửi 1**. Phần đối chiếu bạn chưa nhắc nên làm theo đề xuất **So 1**.
 Bản này nối tiếp V_16.22_beta.
 
 | Bước | Trạng thái |
 |---|---|
 | 1. Sửa gốc lỗi vẽ cây và bảng | Xong, có bộ thử `V1623ForeignThemeTest` |
 | 2. Kiểu C, icon Nét, bảng Hiển thị, một cách vẽ cho mọi trang | Xong, có bộ thử `V1623OneLookTest` |
-| 3. Thanh 1 và Gửi 1 | Đang làm |
-| 4. So 1 và bỏ che | Chưa |
-| 5. Giấy tờ, ảnh, build đầy đủ | Chưa |
+| 3. Thanh 1 và Gửi 1 | Xong, có bộ thử `V1623BarsTest` |
+| 4. So 1 và bỏ che | Xong, có bộ thử `V1623CallDiffTest`, `V1623CompareTest`, `V1623CallListTest` |
+| 5. Giấy tờ, ảnh, build đầy đủ | Xong. Nút nào chuyển đi đâu: [`V16_23_CHO_CU_CHO_MOI.md`](V16_23_CHO_CU_CHO_MOI.md) |
 
 Bản vẽ bấm thử được: thư mục `docs/mockups/v16_23/ve/` (mở file `.dc.html` bằng trình duyệt). Ảnh chụp: `docs/mockups/v16_23/anh/`. Mọi tên, đường dẫn và
 giá trị trong bản vẽ là dữ liệu giả.
@@ -103,7 +103,7 @@ sách API. Nếu bạn quen nhìn mọi nhánh trong một danh sách dài thì 
 | Kéo thả API sang nhánh khác, chọn nhiều, Ctrl+F, đổi độ rộng cột | Giữ nguyên như hiện tại |
 | Gom file tĩnh | Ảnh, font, css, js trong một nhánh gộp thành một dòng "12 file tĩnh", bấm thì mở. Mới, tắt được trong Hiển thị |
 
-Không chức năng nào của V_16.22 bị bỏ. Trước khi làm tôi lập bảng "nút cũ, chỗ mới" như các bản trước.
+Không chức năng nào của V_16.22 bị bỏ. Bảng "nút cũ, chỗ mới": [`V16_23_CHO_CU_CHO_MOI.md`](V16_23_CHO_CU_CHO_MOI.md).
 
 ## 4. Chọn icon
 

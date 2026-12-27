@@ -35,9 +35,9 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 21 | Dự án > Server: Lấy round, sửa tên một dòng rồi Hoàn tác | Tên đổi rồi trở lại. Đổi sang round khác rồi bấm Hoàn tác thì JCrawl từ chối và nói round nào | |
 | 22 | Trình duyệt mở cùng một chức năng với 3 mã khác nhau (ví dụ 3 đơn hàng) | Thu thập còn 1 API với đường dẫn có `{id}`, cột "Số lần" là 3 (đợi vài giây). Chưa chắc thì có câu hỏi ở Hộp việc | |
 | 23 | Mở một API có phần thay đổi là chữ, bấm **Đánh dấu {id}**, bôi đen phần đó, lưu, rồi Hoàn tác | Xem trước ghi đúng số dòng gộp; hoàn tác trả về đúng như cũ | |
-| 24 | Mở một API, tab **Trong Burp history** | Số dòng bằng số lần gọi API đó trong Proxy > HTTP history. Bấm từng dòng thấy đúng request và response | |
+| 24 | Mở một API, phần **Burp history** | Số dòng bằng số lần gọi API đó trong Proxy > HTTP history. Bấm từng dòng thấy đúng request và response | |
 | 25 | Chọn một lần gọi khác, bấm **Dùng bản này**, rồi mở **Bản cũ**, bấm **Dùng lại** | Bản đang dùng đổi rồi trở về. Logger của Burp không có thêm request nào tới site | |
-| 26 | Mở một project Burp thật lớn (từ 50.000 dòng history), mở tab **Trong Burp history** | Burp vẫn thao tác bình thường trong lúc đọc. Ghi lại lần đọc đầu mất bao lâu | |
+| 26 | Mở một project Burp thật lớn (từ 50.000 dòng history), mở phần **Burp history** | Burp vẫn thao tác bình thường trong lúc đọc. Ghi lại lần đọc đầu mất bao lâu | |
 | 27 | Mở một workspace tạo bằng V_16.12 hoặc cũ hơn | Số API giữ nguyên. Hộp việc mời xem trước cách đếm mới; bấm xem trước chưa đổi gì; đồng ý rồi thì hoàn tác được | |
 | 28 | Thu nhỏ rồi phóng to cửa sổ Burp, đổi sáng và tối (Settings > User interface) | Thanh trên không mất nút nào, chữ đọc được ở cả hai giao diện; nhánh đích hiện đủ đường dẫn khi đủ chỗ | |
 | 29 | Trong Danh sách đẩy bỏ chọn 1 dòng, Đường đi là **Đẩy thẳng lên server**, bấm **Đẩy N request...** (server thử, round thử) | Hộp hỏi có đủ các dòng được chọn. Đẩy xong các dòng đó tự bỏ chọn, cột "Tình trạng" ghi Đã đẩy; dòng kia không lên server; web thử không nhận thêm request nào | |
@@ -94,7 +94,12 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 80 | Bật **Trả request về Proxy (cách cũ)** trong Cài đặt > Chặn, làm lại bước 6 và 7, rồi tắt | Trình duyệt vẫn nhận phản hồi. Nếu bước 7 đạt khi công tắc này tắt thì báo lại để bỏ hẳn cách cũ | |
 | 81 | Để 1 request đang chờ rồi bỏ tích *Loaded* của extension | Trình duyệt được trả lời ngay, không treo. Request đó không tới site | |
 | 82 | Đặt "Khi chặn thì" = giữ lại, trả 200 giả. Trên trình duyệt bấm nút Xóa hai lần thật nhanh | Cả hai request ở trên cây, trình duyệt nhận 200 giả, site và Logger++ không thấy cái nào | |
-| 83 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
+| 83 | Mở trang Thu thập trong Burp, xem **Theo nhánh**. Đổi giao diện Burp (Settings > User interface > Theme) sáng sang tối rồi ngược lại, đổi cỡ chữ Burp, chuyển qua lại vài tab | Danh sách nhánh giữ đúng độ cao dòng và độ thụt, vạch màu không cắt ngang chữ, không dòng nào bị xén. Mọi bảng cũng vậy, cả sau khi nạp lại extension | |
+| 84 | **Hiển thị**: kéo ba thanh Cao mỗi dòng, Thụt mỗi cấp, Cách giữa các tên; giữ Ctrl rồi lăn chuột trên danh sách. Đóng và mở lại Burp | Mọi danh sách và bảng đổi theo ngay, mở lại Burp vẫn như đã chỉnh | |
+| 85 | Bấm một nhánh bên trái, kéo một API từ bên phải thả vào nhánh khác bên trái, rồi **Hoàn tác** | Bên phải chỉ có API của nhánh đã bấm. API sang đúng nhánh, hoàn tác thì về chỗ cũ | |
+| 86 | Đóng, mở hàng nút của thanh trên (`Ctrl+Alt+B`) và nút **Thao tác** của khung request; nạp lại extension | Mỗi hàng giữ đúng trạng thái đóng hay mở. Khung Request / Response của Burp vừa chỗ, không bị cắt mất dòng nào. `Ctrl+Enter` vẫn gửi khi hàng nút đang đóng | |
+| 87 | Mở một API > **Burp history**, chọn một lần gọi khác, bấm nút xuống vài lần, đổi **Chỉ chỗ khác / Tất cả** | Mỗi dòng bên trái nói đúng chỗ khác. Hai bản nằm ngang hàng, chỗ khác được tô. Cookie và token hiện đủ. Không có request nào tới site | |
+| 88 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
 
 Ghi chú
 

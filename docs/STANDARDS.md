@@ -44,6 +44,10 @@ Tiêu chí 1, 2, 8, 12: chức năng riêng, tên rõ, không cần mạng ngoà
 - Test có giới hạn thời gian mang dấu `@Speed`: `./gradlew build` chạy chúng sau cùng, một mình, lần lượt (`speedTest`). Đo khi 3 JVM khác
   đang chạy là đo cả những JVM đó: máy của GitHub từng báo lỗi 3 test như vậy (V_16.22).
 - UI: chỉ dùng token màu của `Theme`, không ký hiệu / emoji trong mã nguồn, chữ tiếng Việt theo `Terms`.
+- Độ cao dòng, độ thụt, đường kẻ của cây và bảng đặt qua `RowSize`, `ThemedTree.rowHeight`, `ThemedTable.rowHeight`, `gridLines`. Các hàm `set...` của Swing là
+  của bên ngoài (giao diện Burp) và bị bỏ qua: V_16.22 vỡ cây trong Burp thật vì hai bên dùng chung một hàm. `V1623ForeignThemeTest` ép mọi thứ một giao diện lạ
+  làm được lên mọi cây và mọi bảng.
+- Hai trang có cùng một phần thì dùng cùng một class (`BranchSide`, `BranchHead`, `CallBar`, `HeldBar`, `MessagePair`, `ComparePane`, `HeadPaint`), không chép lại.
 
 ## 4. Kiểm tra trong Burp thật trước khi phát hành
 

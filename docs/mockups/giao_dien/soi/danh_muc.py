@@ -13,10 +13,10 @@ SCREEN = {
  'S14': 'Chặn: hàng chờ, thiết lập, luật', 'S15': 'Hộp thoại về nhánh', 'S16': 'Gửi và soạn request',
  'S17': 'Chuột phải trong Burp', 'S18': 'Bản web WCrawl (beta)', 'K': 'Linh kiện dùng chung, không phải màn'}
 FILES = {
- 'S1': 'Shell TopBar TopMenus MainPanel Commands Reachable SpotlightDialog Help Resume WorkBar CrawlRoleButton CompareLine',
- 'S2': 'TreeTab BranchTree TreeRenderer TreeColumns TreeMenus Node BranchColorPainter ApiMenus ReplaceDialog MarkField MarkDialog MarkDialogs VersionsPane HistoryPane CallTabs CallPane',
+ 'S1': 'Shell TopBar TopMenus MainPanel Commands Reachable SpotlightDialog Help Resume PageTools LookPanel CrawlRoleButton CompareLine',
+ 'S2': 'TreeTab BranchSide BranchHead BranchTree TreeRenderer TreeColumns TreeMenus Node BranchColorPainter ApiMenus ReplaceDialog MarkField MarkDialog MarkDialogs VersionsPane HistoryPane CallTabs CallPane CallBar DiffView MessagePair ApiBlank',
  'S3': 'TimePage', 'S4': 'ApiTab ApiTabMenus ApiPane ApiCells ApiChips ApiPathLine GroupTableModel RoleStrip',
- 'S5': 'MatrixPage MatrixFoot ExpectedForm ComparePane', 'S6': 'RolesPage RoleForm RuleRows LoginForm LoginScan RoleDialogs RoleCheck ScopeForm', 'S7': 'Inbox InboxRow AutoPushQueue',
+ 'S5': 'MatrixPage MatrixFoot ExpectedForm ComparePane', 'S6': 'RolesPage RoleForm RuleRows LoginForm LoginScan RoleDialogs RoleCheck ScopeForm', 'S7': 'Inbox InboxRow HeldBar AutoPushQueue',
  'S8': 'PlacesPage PlacesSide PlaceForm ApiChoose AuditRenderer AuditRows', 'S9': 'BugsPage BugSide BugForm',
  'E1': 'OverviewPage ProjectService HandDialog HandForm',
  'E2': 'ListPage ListTable ListCells ListFacts ListPaint ListSide ListColumnsDialog SttDialog BaselineDialog PathRuleForm ExcelJump',
@@ -31,9 +31,9 @@ FILES = {
  'S14': 'QueueWindow QueuePane QueueList HeldSend GateLines GateList ListLine GateRuleForm GateBoard GateTryForm GateLogForm GateWords ResendList ResendForm IdsForm ActionMenus TypedViewer burp/ProxyGateHandler',
  'S15': 'BranchForm BranchDelete BranchPicker BranchTicks KindsForm IconForm TagForm CopiesForm MoveForm PathBox ApiPick',
  'S16': 'SiteSend SendForm ComposerForm SendMenus SwapIdForm RestoreOkForm', 'S17': 'burp/CloneMenuProvider BurpMenu', 'S18': 'WebBridge WebReads WebCompare WebNameDesk NameDraft WebSheet WebSheets',
- 'K': 'Ask DialogFrame WindowHabits OneEnter Ui UiHost Icons Notes BackSteps ColumnMemory RowsModel GroupTable TickTable TickLine CardStack CellPaint ClusterMenu DayPicker PageRow SideLine SidePane SideSplit WrapLayout '
-      'kit/BarButton kit/BarGroup kit/Card kit/Drawn kit/EdgeCard kit/EmptyState kit/FilterChip kit/LinkButton kit/ModernToggleSwitch kit/OneRow kit/PathLine kit/PickGrid kit/Pill kit/RichHoverCard '
-      'kit/SearchField kit/SectionHeader kit/SegmentedToggle kit/Sentence kit/ThemedTable kit/ThemedTree kit/ToastPane kit/ToolbarGroup kit/WrappedText theme/FontManager theme/Theme'}
+ 'K': 'Ask DialogFrame WindowHabits OneEnter Ui UiHost Icons Notes BackSteps ColumnMemory RowsModel GroupTable TickTable TickLine CardStack CellPaint ClusterMenu DayPicker RowSize HeadPaint PathPaint Glyphs SideLine SidePane SideSplit WrapLayout '
+      'kit/BarButton kit/BarGroup kit/Card kit/Drawn kit/EdgeCard kit/EmptyState kit/FilterChip kit/FocusRing kit/KeepRow kit/LinkButton kit/ModernToggleSwitch kit/OneRow kit/PathLine kit/PickGrid kit/Pill kit/RichHoverCard '
+      'kit/SearchField kit/SectionHeader kit/SegmentedToggle kit/Sentence kit/Slide kit/ThemedTable kit/ThemedTree kit/ToastPane kit/ToolbarGroup kit/WrappedText theme/FontManager theme/Theme'}
 KIND = [('Hộp thoại', r'new JDialog\(|new DialogFrame\('), ('Hỏi, báo', r'(?:JOptionPane|Ask)\.show\w+'), ('Chọn file', r'new JFileChooser\(|Ask\.fileChooser\('),
         ('Menu', r'new (?:javax\.swing\.)?JPopupMenu\(|ClusterMenu\.(?:popup|loose)\('), ('Bảng', r'new (?:javax\.swing\.)?JTable\(|new (?:ThemedTable|GroupTable|TickTable)(?:<[^>]*>)?\(')]
 NOUI = {'Extension', 'MontoyaBridge', 'MontoyaGateActions', 'MontoyaPrefs', 'MontoyaUiHost', 'ProxyCaptureHandler', 'SpoofBridge', 'SpoofHttpHandler'}

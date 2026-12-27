@@ -1,4 +1,4 @@
-# theMythOf-JCrawl - V_16.22_beta
+# theMythOf-JCrawl - V_16.23_beta
 
 Extension cho Burp Suite (Java 21, Montoya API) để crawl một web app theo chức năng:
 
@@ -45,25 +45,25 @@ Thanh bên trái, `Ctrl+1..5`. Mỗi trang có phím `Alt+số` riêng. `Ctrl+K`
 |---|---|
 | ![Cài đặt](docs/images/v16_12_cai_dat.png) | ![Tự kiểm tra](docs/images/v16_12_tu_kiem_tra.png) |
 
-![Thu thập](docs/images/v16_15_thu_thap.png)
+![Theo nhánh](docs/images/v16_23_theo_nhanh.png)
 
-Menu trái thu gọn thành icon bằng `Ctrl+Alt+M` hoặc nút "Thu gọn" ở cuối menu. Trên cây, mỗi nhánh cấp 1 có một màu; vạch dọc bên trái cho biết đang ở trong nhánh nào. Làm việc ở nhánh nào thì phần còn lại của
-cây xám đi (tắt được ở menu của cây). Nhánh đích ở thanh trên hiện đủ đường dẫn, bấm vào từng phần để đổi, bấm `+` để thêm nhánh con.
+Nhánh nằm bên trái, bấm một nhánh thì bên phải là API của nhánh đó; mỗi nhánh cấp 1 có một màu. **Hiển thị** chỉnh khoảng cách dòng, độ thụt, kiểu icon; giữ Ctrl rồi lăn chuột cũng đổi độ cao dòng.
+Hàng nút đủ của thanh trên mở bằng mũi tên hoặc `Ctrl+Alt+B`, nút của một API nằm trong **Thao tác**. Menu trái thu gọn bằng `Ctrl+Alt+M`.
 
 ## Hai đường dẫn, một API
 
 `/api/orders/1041` và `/api/orders/1042` là một API. JCrawl tự gộp khi **trả lời chứng minh** hai giá trị là cùng loại; chưa chắc thì
-để riêng và hỏi ở Hộp việc. Muốn tự nói: mở API, bấm **Đánh dấu {id}**, bôi đen phần thay đổi (số hay chữ đều được), xem trước rồi lưu.
+để riêng và hỏi ở Hộp việc. Muốn tự nói: mở API, bấm **Thao tác > Đánh dấu {id}**, bôi đen phần thay đổi (số hay chữ đều được), xem trước rồi lưu.
 Mẫu đã đánh dấu chia sẻ cho cả nhóm và tách lại được bất cứ lúc nào.
 
 ![Bôi đen phần thay đổi](docs/images/v16_14_danh_dau.png)
 
 ## Burp history của từng API
 
-Mở một API, chọn tab **Trong Burp history**: mọi lần trình duyệt đã gọi API đó, so từng lần với bản đang dùng. **Dùng bản này** thay
-bản đang dùng, bản trước nằm ở tab **Bản cũ**. Xem hay thay đều không gửi gì tới site đang test.
+Mở một API, chọn **Burp history**: mọi lần trình duyệt đã gọi API đó, mỗi dòng nói sẵn khác bản đang dùng ở đâu; hai bản nằm ngang hàng, chỗ khác được tô (`F7` tới chỗ tiếp theo).
+**Dùng bản này** thay bản đang dùng, bản trước nằm ở **Bản cũ**. Xem hay thay đều không gửi gì tới site đang test. Cookie và token hiện đủ, nhớ che khi chụp màn hình gửi người khác.
 
-![Burp history của một API](docs/images/v16_14_history.png)
+![Burp history của một API](docs/images/v16_23_doi_chieu.png)
 
 ## Đối chiếu Burp history, extension và server
 

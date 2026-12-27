@@ -48,6 +48,11 @@ class V1623TwoPaneTest {
         return l;
     }
 
+    private static int apis(BranchTree t) {
+        t.expandFolders(true);
+        return (int) shown(t).stream().filter(x -> x.startsWith("/")).count();
+    }
+
     /** An API is picked on the right and dropped on a branch on the left: one step back brings it home. */
     @Test
     void anApiIsDraggedFromTheRightToABranchOnTheLeft(@TempDir Path dir) throws Exception {
@@ -92,6 +97,35 @@ class V1623TwoPaneTest {
             assertEquals(List.of(), shown(s.tree));
             s.find("");
             assertEquals(all, shown(s.tree), "everything is there again, open as before");
+        });
+    }
+
+    /** Another page asks for a branch that is not there any more, or that is newer than the list: both sides show the same. */
+    @Test
+    void bothSidesAgreeOnABranchThatIsGoneOrNew(@TempDir Path dir) throws Exception {
+        V1615MenuTest.withUi(dir, (ui, e) -> {
+            for (int page : new int[] {MainPanel.VIEW_BRANCH, MainPanel.VIEW_API}) {
+                ui.showView(page);
+                BranchSide s = page == MainPanel.VIEW_API ? ui.api.side : ui.treeTab.side;
+                java.util.function.Consumer<List<String>> look = l -> {
+                    if (page == MainPanel.VIEW_API) {
+                        ui.api.look(l, true);
+                    } else {
+                        ui.treeTab.look(l, true);
+                    }
+                };
+                look.accept(List.of("Trang chủ", "Không có nhánh này"));
+                assertEquals(List.of("Trang chủ"), s.chosen());
+                look.accept(List.of("Không có nhánh này"));
+                assertEquals(List.of(), s.chosen(), "there is no such branch: every branch is shown");
+                assertEquals(e.groups().size(), page == MainPanel.VIEW_API ? ui.api.table.getRowCount() : apis(ui.treeTab.tree));
+                String made = "Trang chủ > Mới lúc nãy " + page;
+                e.findOrCreateBranch(made, false);
+                look.accept(List.of(made));
+                assertEquals(List.of(made), s.chosen());
+                assertEquals(List.of(made), s.tree.selectedBranches());
+                look.accept(List.of());
+            }
         });
     }
 

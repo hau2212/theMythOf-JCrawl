@@ -465,6 +465,11 @@ public final class Theme {
         return levels[(Math.max(depth, 1) - 1) % levels.length];
     }
 
+    /** V_16.23, the one rule for plain words with a tone, in the tree, the tables and the lists: grey when it has nothing to say. */
+    public Color words(Token k) {
+        return k == neutral ? muted : k.text();
+    }
+
     public Token audit(AuditLevel lvl) {
         return lvl == null ? neutral : auditTokens.getOrDefault(lvl, neutral);
     }

@@ -7,7 +7,6 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.Rectangle;
 import java.util.List;
 import java.util.function.Function;
 
@@ -202,7 +201,7 @@ final class ListPaint {
 
         private void icon(Graphics2D g, Theme t, java.util.function.BiFunction<Color, Integer, Icon> glyph, Theme.Token k, String s, int room) {
             int size = t.scaled(14);
-            Color c = k == t.neutral ? t.muted : k.text();
+            Color c = t.words(k);
             Icon i = glyph.apply(c, size);
             i.paintIcon(this, g, PAD, (getHeight() - i.getIconHeight()) / 2);
             words(g, k == t.danger ? c : t.fg, t.baseFont, s, PAD + size + 6, getHeight(), room - size - 6);

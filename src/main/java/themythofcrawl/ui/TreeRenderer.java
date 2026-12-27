@@ -629,7 +629,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             int wide = fm.stringWidth(said) + th.scaled(10);
             int next = chips.isEmpty() ? 0 : chipWidth(th, chips.get(0)) + (chips.size() == 1 ? 0 : th.scaled(5) + plus(th, getFontMetrics(th.smallBoldFont), chips.size() - 1));
             if (r.room == 0 || chips.isEmpty() || x + wide + next <= limit) {
-                r.words.add(new Word(r.room == 0 ? said : BarButton.clip(said, fm, limit - x), th.baseFont, ApiCells.ink(th, g).text(), x));
+                r.words.add(new Word(r.room == 0 ? said : BarButton.clip(said, fm, limit - x), th.baseFont, th.words(ApiCells.ink(th, g)), x));
                 x += wide;
             } else {
                 r.also(said);                            // what was said about it matters more than that all is well

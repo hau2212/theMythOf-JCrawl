@@ -27,7 +27,7 @@ final class SidePane {
     }
 
     static WrappedText text(String s, Function<Theme, Font> font, Function<Theme, Theme.Token> tone) {
-        return new WrappedText(s, font, tone == null ? null : t -> tone.apply(t) == t.neutral ? t.muted : tone.apply(t).text(), 150);
+        return new WrappedText(s, font, tone == null ? null : t -> t.words(tone.apply(t)), 150);
     }
 
     static JComponent row(Component c) {

@@ -120,7 +120,12 @@ final class HistoryPreview {
 
     private static void shot(JFrame f, Path out, String name) throws Exception {
         Thread.sleep(1300);
-        SwingUtilities.invokeAndWait(() -> { });
+        SwingUtilities.invokeAndWait(() -> {
+            themythofcrawl.ui.kit.ToastPane t = UiPreview.find(f.getRootPane(), themythofcrawl.ui.kit.ToastPane.class);
+            if (t != null && Boolean.getBoolean("quiet")) {          // V_16.23: -Dquiet=true, no message in the corner
+                t.hideToast();
+            }
+        });
         UiPreview.shot(f, out.resolve(name + ".png").toFile());
     }
 }

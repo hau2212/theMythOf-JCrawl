@@ -4,6 +4,55 @@ Mỗi bản có tag và GitHub Release riêng, không sửa bản cũ (xem [`VER
 `docs/V<major>_<minor>_PLAN.md`. Từ V_16.12 README chỉ còn hướng dẫn ngắn; phần "Điểm mới" của các bản trước chép nguyên
 về đây.
 
+## Điểm mới V_16.23_beta
+
+Trang **Theo nhánh** làm lại: nhánh bên trái, API bên phải, hai hàng nút đóng gọn, và một khung mới để đối chiếu request, response
+([`V16_23_PLAN.md`](V16_23_PLAN.md)). Bản này gồm cả V_16.13 đến V_16.22, xem các mục bên dưới. Nút nào chuyển đi đâu: [`V16_23_CHO_CU_CHO_MOI.md`](V16_23_CHO_CU_CHO_MOI.md).
+
+![Theo nhánh](images/v16_23_theo_nhanh.png)
+
+**Theo nhánh**
+
+- Bấm một nhánh bên trái, bên phải chỉ có API của nhánh đó, xếp dưới tên nhánh, cột thẳng hàng. "Tất cả nhánh" để xem hết. Theo nhánh và Bảng API dùng chung danh sách nhánh, đổi
+  kiểu xem vẫn giữ nhánh đang chọn.
+- Ô tìm nhánh không cần gõ dấu. Kéo API từ bên phải thả vào một nhánh bên trái để chuyển.
+- Đường dẫn: phần đầu mờ, tên API đậm, `{id}` màu cam. Icon của mọi loại nhánh vẽ lại theo nét; icon riêng bạn đã đặt vẫn giữ.
+- File tĩnh trong một nhánh gộp thành một dòng, ví dụ "12 file tĩnh".
+
+**Hiển thị**
+
+![Hiển thị](images/v16_23_hien_thi.png)
+
+- Kéo độ cao dòng, độ thụt, khoảng cách giữa các tên, hoặc chọn Khít / Vừa / Thoáng. Giữ Ctrl rồi lăn chuột cũng đổi độ cao dòng. Áp dụng cho danh sách nhánh và mọi bảng.
+- Ba kiểu icon, làm xám nhánh không chọn, gộp file tĩnh.
+
+**Hai hàng nút đóng gọn**
+
+- Thanh trên còn một hàng: đang bắt hay không, nhánh đích, kiểu xem, việc cần xử lý, nút Gửi. Mũi tên hoặc `Ctrl+Alt+B` mở hàng đủ nút.
+- Các nút Gửi ngay, Lưu request, Đánh dấu {id}, Soạn request... nằm trong **Thao tác**, bấm mới mở. JCrawl nhớ bạn để mở hay đóng. Phím tắt vẫn chạy khi hàng nút đang đóng.
+- Request đang chờ duyệt thì nút Gửi tới site, Giữ trên cây, Hủy luôn thấy, vì trình duyệt đang đợi.
+
+**Đối chiếu request, response**
+
+![Đối chiếu](images/v16_23_doi_chieu.png)
+
+- Hai bản nằm cạnh nhau, dòng giống nhau ngang hàng, đúng chữ khác được tô: bên đang dùng màu vàng, bên chọn màu xanh. Nút lên, xuống hoặc F7 tới từng chỗ khác.
+- **Chỉ chỗ khác** gập phần giống nhau. JSON tự xuống dòng, giữ thứ tự của bản đang dùng; chỉ khác thứ tự thì không tính là khác.
+- Danh sách lần gọi nói sẵn mỗi lần khác bản đang dùng ở đâu, ví dụ "Khác mã 200, cookie".
+- Dùng ở mọi chỗ so sánh trong Burp: Burp history, Bản cũ, Khác với lúc crawl, Soạn request.
+
+**Không che nữa**
+
+- Cookie, token trong các khung so sánh và trang Vai trò hiện đủ. Khi chụp màn hình gửi người khác thì bấm con mắt ở trang Vai trò để che.
+- Vẫn che như trước: token server theo dõi, mật khẩu Elastic, trang web WCrawl, nhật ký, file gửi khách, dữ liệu đồng bộ với nhóm.
+
+**Sửa**
+
+- Cây và bảng không còn vỡ khi Burp áp giao diện của nó: dòng bị ép thấp, vạch màu cắt ngang chữ, mất độ thụt.
+- Mục đang chọn ở trang khác không còn bị gửi hay xóa nhầm khi bấm Gửi, Delete ở trang đang xem.
+- **Xuất 3 file** khi round của khách đang được đọc lại: trước đây thiếu file Hỏi đáp mà không báo. Nay đợi đọc xong rồi xuất đủ.
+- Dòng đang chọn không còn trôi khỏi tầm nhìn khi mở khung chi tiết.
+
 ## Điểm mới V_16.22_beta
 
 Phần **Chặn** và **gửi lại** làm lại từ lõi tới giao diện: một danh sách luật duy nhất, cửa sổ Hàng chờ mới, và mọi thiết lập nằm trong trang Cài đặt

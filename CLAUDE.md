@@ -49,6 +49,8 @@ themythofcrawl.ui.UiPreview <outDir>`; `-Dlaf=com.formdev.flatlaf.FlatDarkLaf` f
 - UI sources: no `new Color(`, no `Palette.`, no FlatLaf imports, no literal symbols/emoji (`ThemeContrastTest`),
   no banned terms (`V93TermsTest`). Dialogs are owned by the Burp window (`Ui.ownerWindow(root)` /
   `swingUtils().suiteFrame()`).
+- Heights, indents and lines of trees and tables: `RowSize`, `ThemedTree.rowHeight`, `ThemedTable.rowHeight` / `gridLines` only. Swing's own setters
+  are the theme's (Burp calls them) and are ignored (`V1623ForeignThemeTest`). Parts two pages share are one class (`BranchSide`, `CallBar`...).
 - Keep logic unchanged when restructuring; every behaviour change gets a test named after the version (`V128...`).
 - A test with a time limit is marked `@Speed`; one that asks whether the window answers uses `ui/Pulse`.
 - Secrets: the tracking token never goes to files, logs, exports or the Google Sheet. Tests use synthetic data only,

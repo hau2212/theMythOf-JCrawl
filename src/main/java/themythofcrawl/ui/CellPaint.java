@@ -40,7 +40,7 @@ final class CellPaint {
         g.setColor(on ? t.rowPick : AuditRenderer.isHovered(of, row) ? t.hover : t.surface);
         g.fillRect(0, 0, w, h);
         Theme.Token k = x.tone() == null ? null : faint ? t.neutral : x.tone().apply(t);
-        Color ink = k == null ? faint ? t.muted : t.fg : k == t.neutral ? t.muted : k.text();
+        Color ink = k == null ? faint ? t.muted : t.fg : t.words(k);
         if (column == 0 && lane != null) {
             g.setColor((faint ? t.neutral : lane.apply(t)).base());
             g.fillRect(0, 0, LANE, h);

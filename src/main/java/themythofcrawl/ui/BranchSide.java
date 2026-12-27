@@ -246,6 +246,9 @@ final class BranchSide {
     /** The page shows these branches now, for another reason: their rows are picked. None = every branch. */
     void choose(List<String> branches) {
         shows(branches);
+        if (!chosen.stream().allMatch(tree::knows)) {
+            rebuild();                                // made since the list was drawn; one that does not exist is dropped by rebuilt()
+        }
         if (!Text.blank(find.getText()) && chosen.stream().anyMatch(b -> tree.rowOfBranch(Hierarchy.key(b)) == null)) {
             find.setText("");                         // it would not be in the list
             type();
