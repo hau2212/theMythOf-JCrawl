@@ -9,6 +9,7 @@ import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.ApiVersion;
 import themythofcrawl.model.Blob;
+import themythofcrawl.model.CallSeen;
 import themythofcrawl.model.Exchange;
 import themythofcrawl.model.ResultState;
 import themythofcrawl.model.RoleResult;
@@ -88,6 +89,32 @@ final class ExchangeKeeper {
             any |= o.bare() && !o.hidden() && (!good || x.ok()) && use(o, null, x, NOTE_FILLED);
         }
         return any;
+    }
+
+    /**
+     * A request kept at the Proxy did reach the site after all (sent late from the queue, or let pass the next time): its line shows what
+     * the site answered instead of a second line for the same request.
+     */
+    boolean wentThrough(List<ApiGroup> copies, CallSeen c, Service svc, Engine.Message m) {
+        if (c == null || m.response() == null) {
+            return false;
+        }
+        for (ApiGroup g : copies) {
+            if (!g.heldAtProxy() || g.hidden() || g.origResponse() != null || g.callOf(c.id()) == null) {
+                continue;
+            }
+            Exchange x = new Exchange(svc, g.method(), Text.requestLine(m.request())[1], Blob.of(m.request()), Blob.of(m.response()), c.status(),
+                    HttpBytes.bodyLength(m.response()), c.lastMs(), null);
+            if (use(g, null, x, "Request đã tới site")) {
+                g.setHeldAtProxy(false);
+                g.setActiveIdNote("Đã gửi thật (" + c.status() + ")");
+                g.addCall(c);
+                e.known(g);
+                e.log(Text.apiLabel(g.gid()) + " từng bị giữ ở Proxy, nay đã tới site: HTTP " + c.status() + ".", g.gid());
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Gives the first 2xx its own files. */

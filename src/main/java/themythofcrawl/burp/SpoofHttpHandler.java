@@ -9,6 +9,7 @@ import burp.api.montoya.http.handler.HttpResponseReceived;
 import burp.api.montoya.http.handler.RequestToBeSentAction;
 import burp.api.montoya.http.handler.ResponseReceivedAction;
 import burp.api.montoya.http.message.responses.HttpResponse;
+import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.Text;
 import themythofcrawl.model.Service;
 
@@ -20,34 +21,72 @@ import themythofcrawl.model.Service;
 final class SpoofHttpHandler implements HttpHandler {
     private final ProxyGateHandler gate;
     private final Consumer<String> errorLog;
+    private final Actions actions;
 
     SpoofHttpHandler(ProxyGateHandler gate, Consumer<String> errorLog) {
+        this(gate, errorLog, BURP);
+    }
+
+    SpoofHttpHandler(ProxyGateHandler gate, Consumer<String> errorLog, Actions actions) {
         this.gate = gate;
         this.errorLog = errorLog;
+        this.actions = actions;
     }
+
+    /** What Burp is told in place of sending: a seam, the static factories of Montoya need a running Burp. Each is null when it cannot. */
+    interface Actions {
+        RequestToBeSentAction answer(String response);
+
+        RequestToBeSentAction drop();
+
+        RequestToBeSentAction send(HttpRequestToBeSent req);
+    }
+
+    private static final Actions BURP = new Actions() {
+        @Override
+        public RequestToBeSentAction answer(String response) {
+            return Extension.invokeSpoof(HttpResponse.httpResponse(response));
+        }
+
+        @Override
+        public RequestToBeSentAction drop() {
+            return Extension.invokeDrop();
+        }
+
+        @Override
+        public RequestToBeSentAction send(HttpRequestToBeSent req) {
+            return RequestToBeSentAction.continueWith(req);
+        }
+    };
 
     @Override
     public RequestToBeSentAction handleHttpRequestToBeSent(HttpRequestToBeSent req) {
+        boolean stop = false;       // V_16.22: from here on an error does not send it
         try {
             if (gate.hasPendingSpoof() && req.toolSource() != null && req.toolSource().isFromTool(ToolType.PROXY)) {
+                stop = ActionEngine.isActionMethod(req.method());
                 var svc = req.httpService();
                 Service service = new Service(svc.host(), svc.port(), svc.secure());
                 String spoof = gate.takeSpoof(service, req.toByteArray().getBytes());
-                if (spoof != null) {
-                    RequestToBeSentAction spoofed = Extension.invokeSpoof(HttpResponse.httpResponse(spoof));
+                stop = spoof != null;
+                if (stop) {
+                    RequestToBeSentAction spoofed = actions.answer(spoof);
                     if (spoofed != null) {
                         return spoofed;
-                    }
-                    RequestToBeSentAction dropped = Extension.invokeDrop();
-                    if (dropped != null) {
-                        return dropped;
                     }
                 }
             }
         } catch (Throwable e) {
             errorLog.accept(Text.EXT_NAME + " proxy-spoof: " + e);
         }
-        return RequestToBeSentAction.continueWith(req);
+        if (stop) {
+            RequestToBeSentAction dropped = actions.drop();
+            if (dropped != null) {
+                return dropped;
+            }
+            errorLog.accept(Text.EXT_NAME + " proxy-spoof: Burp này không cho dừng request ở đây, request đã đi tiếp");
+        }
+        return actions.send(req);
     }
 
     @Override

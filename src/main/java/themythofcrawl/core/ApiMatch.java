@@ -1087,8 +1087,8 @@ public final class ApiMatch {
      *
      * @param template the path with its variables; a value nobody could tell stays as it is
      * @param unseen the template in front of the first value never seen before, null = every piece was seen
-     * @param names  where a number or a code (0 = the first piece) is known to be the name of something: marked so by the user, or several
-     *               of them were seen there and each one is an API of its own
+     * @param names  where a number or a code (0 = the first piece) is known to be the name of something: marked so by the user, or it was
+     *               seen there and is an API of its own next to values or to others like it
      * @param risky  where one may be the name of something by the word in front of it (/step/1)
      */
     public record Place(String host, String template, String unseen, Set<Integer> names, Set<Integer> risky) {
@@ -1106,7 +1106,9 @@ public final class ApiMatch {
                 seg = guess(n, h, at, parent, it, d);
             }
             if (seg.indexOf('{') < 0 && ActionEngine.idLike(v)) {
-                if (n.to.entrySet().stream().filter(x -> x.getValue().indexOf('{') < 0 && ActionEngine.idLike(x.getKey())).limit(2).count() > 1
+                // seen and kept apart from the values next to it: an API of its own
+                boolean apart = n.to.containsKey(v) && n.to.entrySet().stream().anyMatch(x -> x.getValue().indexOf('{') >= 0 && ActionEngine.idLike(x.getKey()));
+                if (apart || n.to.entrySet().stream().filter(x -> x.getValue().indexOf('{') < 0 && ActionEngine.idLike(x.getKey())).limit(2).count() > 1
                         || rulesAt(h, at).stream().anyMatch(r -> r.keep.contains(v))) {
                     names.add(d);
                 } else if (doubtful(at, parent, v)) {

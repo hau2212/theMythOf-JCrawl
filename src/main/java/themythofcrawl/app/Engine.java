@@ -1691,7 +1691,8 @@ public final class Engine {
             return;
         }
         int dest = activeBranch().id();
-        String source = !Text.blank(named) ? named : rule != null ? "Proxy-Rule[" + rule.name() + "]" : "Proxy-Held";
+        String name = !Text.blank(named) ? named : rule != null ? "Proxy-Rule[" + rule.name() + "]" : "Proxy-Held";
+        String source = heldSource(name) ? name : "Proxy-Wait[" + name + "]";      // whatever it is called, it never reached the site
         Message m = new Message(svc, request, null, url);
         captureExec.execute(() -> safely(() -> process(m, source, false, dest)));
     }
@@ -1748,11 +1749,14 @@ public final class Engine {
         return null;
     }
 
+    private static boolean heldSource(String source) {
+        return source != null && (source.equals("Proxy-Held") || source.startsWith("Proxy-Rule[") || source.startsWith("Proxy-Wait[")
+                || source.startsWith("Hết giờ chờ[") || source.equals("Lỗi cổng chặn"));
+    }
+
     /** It never reached the site: what the browser got is no answer of the site. */
     private static boolean held(Message m, String source) {
-        return "Proxy-Held".equals(source)
-                || (source != null && (source.startsWith("Proxy-Rule[") || source.startsWith("Proxy-Wait[") || source.contains("Chặn")))
-                || (m.response() != null && "true".equalsIgnoreCase(HttpBytes.header(m.response(), "X-JCrawl-Held")));
+        return heldSource(source) || (m.response() != null && "true".equalsIgnoreCase(HttpBytes.header(m.response(), "X-JCrawl-Held")));
     }
 
     /** V_16.22: an API that is there already called again: its answer may name new IDs, and what a DELETE deleted is gone. */
@@ -1810,6 +1814,11 @@ public final class Engine {
         String key = null;
         String pkey = reason == null ? arrival.key() : null;
         ApiGroup waiting = reason != null ? null : once ? Adopt.shown(copiesOf(pkey)) : past || m.response() == null ? null : Adopt.waiting(copiesOf(pkey));
+        if (waiting == null && reason == null && !past && !held(m, source) && exchanges.wentThrough(copiesOf(pkey), arrival.seen(), svc, m)) {
+            learn(m, source, method, path, 0);
+            book.seen(pkey, standing, true);
+            return null;
+        }
         if (waiting != null) {
             same.keep(waiting, arrival.seen(), m.request(), m.response());
             learn(m, source, method, path, waiting.gid());
@@ -2009,16 +2018,8 @@ public final class Engine {
             synchronized (this) {
                 seenGid.put(key, gid);
             }
-        } else if (c.dedup && ("Manual".equals(source) || past)) {
-            // V_16.15: added by hand, and known from now on: the browser asking for it again is no new API
-            String k = c.dedupPerBranch ? "F" + feat.id() + "|" + pkey : pkey;
-            synchronized (this) {
-                if (seenKeys.add(k)) {
-                    seenGid.put(k, gid);
-                    g.setDedupKey(k);
-                    stateDirty = true;
-                }
-            }
+        } else if ("Manual".equals(source) || past) {
+            known(g);
         }
         hit.accept(HitLog.Result.NEW, new Object[] {gid, cps.isEmpty() ? "" : "bản trùng #" + g.dupNo()});
         g.origResult().setTabName(Text.repeaterTabName(gid, method, path, "00_Original_Crawl", c.shortPathLen, feat.id(),
@@ -2090,6 +2091,22 @@ public final class Engine {
             }
         }
         return g;
+    }
+
+    /** V_16.15: this line came without the browser asking for it, and is known from now on: the browser asking for it is no new API. */
+    void known(ApiGroup g) {
+        Config c = config;
+        if (!c.dedup) {
+            return;
+        }
+        String k = c.dedupPerBranch ? "F" + g.branchId() + "|" + g.bookKey() : g.bookKey();
+        synchronized (this) {
+            if (seenKeys.add(k)) {
+                seenGid.put(k, g.gid());
+                g.setDedupKey(k);
+                stateDirty = true;
+            }
+        }
     }
 
     private synchronized void recordRecentAction(long nowMs, String method, String path) {

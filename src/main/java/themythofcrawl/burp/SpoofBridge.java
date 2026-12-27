@@ -1,8 +1,9 @@
 package themythofcrawl.burp;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 
 import themythofcrawl.core.Text;
@@ -14,21 +15,30 @@ import themythofcrawl.model.Service;
  * {@code RequestToBeSentAction.spoof}). Pure Java, no Montoya types: the matching is unit-tested on its own.
  * <p>
  * A request is matched by its exact bytes first, then by host + method + path (Burp may re-encode headers on the
- * way). Entries live {@link #TTL_MS} so a request that never reaches the HTTP handler cannot answer a later one.
+ * way). V_16.22: every request has an entry of its own, so the second of two equal ones (Delete pressed twice) is answered as well
+ * and does not reach the site. Entries live {@link #TTL_MS}, so that a request that never comes to the HTTP handler does not answer a
+ * later one.
  */
 final class SpoofBridge {
-    static final long TTL_MS = 15_000L;
-    private static final int SWEEP_ABOVE = 64;
+    static final long TTL_MS = 60_000L;
 
-    private record Timed(String rawResponse, long expiresAtMs) {
-        boolean alive(long now) {
-            return now <= expiresAtMs;
+    private static final class Entry {
+        final String exact, route, response;
+        final long until;
+        /** Another request with the same address took the response: the request itself may still come, and must find it. */
+        boolean lent;
+
+        Entry(String exact, String route, String response, long until) {
+            this.exact = exact;
+            this.route = route;
+            this.response = response;
+            this.until = until;
         }
     }
 
-    private final ConcurrentHashMap<String, Timed> exact = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, Timed> route = new ConcurrentHashMap<>();
+    private final List<Entry> waiting = new ArrayList<>();     // guarded by this
     private final LongSupplier clock;
+    private volatile boolean empty = true;                     // asked for every request Burp sends
 
     SpoofBridge() {
         this(System::currentTimeMillis);
@@ -39,48 +49,41 @@ final class SpoofBridge {
     }
 
     boolean isEmpty() {
-        return exact.isEmpty() && route.isEmpty();
+        return empty;
     }
 
-    void record(Service service, byte[] raw, String spoofResponse) {
+    synchronized void record(Service service, byte[] raw, String spoofResponse) {
         long now = clock.getAsLong();
-        if (exact.size() > SWEEP_ABOVE) {
-            exact.entrySet().removeIf(e -> !e.getValue().alive(now));
-            route.entrySet().removeIf(e -> !e.getValue().alive(now));
-        }
-        Timed entry = new Timed(spoofResponse, now + TTL_MS);
-        String ex = exactFingerprint(service, raw);
-        if (!ex.isEmpty()) {
-            exact.put(ex, entry);
-        }
-        String rt = routeFingerprint(service, raw);
-        if (!rt.isEmpty()) {
-            route.put(rt, entry);
-        }
+        waiting.removeIf(e -> now > e.until);
+        waiting.add(new Entry(exactFingerprint(service, raw), routeFingerprint(service, raw), spoofResponse, now + TTL_MS));
+        empty = false;
     }
 
     /** The waiting response for this request (removed), or null. */
-    String consume(Service service, byte[] raw) {
+    synchronized String consume(Service service, byte[] raw) {
         long now = clock.getAsLong();
-        String ex = exactFingerprint(service, raw);
-        String rt = routeFingerprint(service, raw);
-        Timed hit = !ex.isEmpty() ? exact.remove(ex) : null;
+        waiting.removeIf(e -> now > e.until);
+        String ex = exactFingerprint(service, raw), rt = routeFingerprint(service, raw);
+        Entry hit = first(e -> !ex.isEmpty() && e.exact.equals(ex));
         if (hit != null) {
-            if (!rt.isEmpty()) {
-                route.remove(rt);
+            waiting.remove(hit);
+        } else {
+            hit = first(e -> !rt.isEmpty() && !e.lent && e.route.equals(rt));
+            if (hit != null) {
+                hit.lent = true;
             }
-            return hit.alive(now) ? hit.rawResponse() : null;
         }
-        Timed routeHit = !rt.isEmpty() ? route.remove(rt) : null;
-        if (routeHit != null && routeHit.alive(now)) {
-            return routeHit.rawResponse();
-        }
-        return null;
+        empty = waiting.isEmpty();
+        return hit == null ? null : hit.response;
     }
 
-    void clear() {
-        exact.clear();
-        route.clear();
+    private Entry first(java.util.function.Predicate<Entry> fits) {
+        return waiting.stream().filter(fits).min(java.util.Comparator.comparing(e -> e.lent)).orElse(null);
+    }
+
+    synchronized void clear() {
+        waiting.clear();
+        empty = true;
     }
 
     static String exactFingerprint(Service svc, byte[] raw) {

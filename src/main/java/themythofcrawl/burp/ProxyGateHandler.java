@@ -18,6 +18,7 @@ import burp.api.montoya.proxy.http.ProxyRequestHandler;
 import burp.api.montoya.proxy.http.ProxyRequestReceivedAction;
 import burp.api.montoya.proxy.http.ProxyRequestToBeSentAction;
 import themythofcrawl.app.Engine;
+import themythofcrawl.core.ActionEngine;
 import themythofcrawl.core.ForwardDeliveryGuard;
 import themythofcrawl.core.ProxyInterceptQueue;
 import themythofcrawl.core.Text;
@@ -138,17 +139,32 @@ public final class ProxyGateHandler implements ProxyRequestHandler, AutoCloseabl
             }
         } catch (Throwable e) {
             errorLog.accept(Text.EXT_NAME + " proxy-request-handler: " + e);
-            if (stage[0] != Stage.EVALUATING) {
-                // V_12.8 fail-safe: a gated (action) request never reaches the server because of a JCrawl error
-                if (stage[0] == Stage.GATED && service != null && raw != null) {
+            // V_12.8 fail-safe: a gated (action) request never reaches the server because of a JCrawl error. V_16.22: nor does one that
+            // might have been gated, had the error not come first.
+            if (stage[0] != Stage.EVALUATING || mightBeStopped(req, raw)) {
+                boolean keep = stage[0] != Stage.RELEASED && service != null && raw != null;
+                if (keep) {
                     keepOnTree(service, raw, url, null, "Lỗi cổng chặn");
                 }
-                safeLog("Lỗi cổng chặn (" + e + "): request không được gửi tới site"
-                        + (stage[0] == Stage.GATED ? ", đã giữ lại trên cây." : "."));
+                safeLog("Lỗi cổng chặn (" + e + "): request không được gửi tới site" + (keep ? ", đã giữ lại trên cây." : "."));
                 return actions.drop();
             }
         }
         return actions.continueWith(req);
+    }
+
+    /** Nobody could decide about this request: true = Chặn is on and it could change data, or cannot even be read. */
+    private boolean mightBeStopped(InterceptedRequest req, byte[] raw) {
+        try {
+            if (!engine.gate().on()) {
+                return false;
+            }
+            String[] rl = raw == null ? null : Text.requestLine(raw);
+            String method = rl != null ? rl[0] : req.method();
+            return method == null || ActionEngine.isDestructiveOrMutating(method, rl != null ? rl[1] : null);
+        } catch (Throwable e) {
+            return true;
+        }
     }
 
     private ProxyRequestReceivedAction allow(InterceptedRequest req) {
