@@ -1,0 +1,151 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-27T06:32:47Z"
+ },
+ "title": "Trang Theo nhánh, các bản vẽ để chọn",
+ "launch": {
+  "view": "canvas",
+  "page": "cay"
+ },
+ "pages": [
+  {
+   "id": "cay",
+   "name": "1. Kiểu cây"
+  },
+  {
+   "id": "icon",
+   "name": "2. Icon"
+  },
+  {
+   "id": "thanh",
+   "name": "3. Thanh thu gọn"
+  },
+  {
+   "id": "so",
+   "name": "4. So request, response"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "title": "A. Mục lục",
+   "page": "cay",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "KieuB.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "title": "B. Cây mảnh",
+   "page": "cay",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "KieuC.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1600,
+   "h": 900,
+   "title": "C. Hai khung",
+   "page": "cay",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "KieuD.dc.html": {
+   "x": 1680,
+   "y": 1020,
+   "w": 1600,
+   "h": 900,
+   "title": "D. Khối màu",
+   "page": "cay",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BangIcon.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1320,
+   "h": 720,
+   "title": "Bộ icon nhánh",
+   "page": "icon",
+   "expand": "fill"
+  },
+  "ThanhThuGon.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 1040,
+   "title": "Thanh thu gọn",
+   "page": "thanh",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "So1.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 760,
+   "title": "So 1. Hai cột",
+   "page": "so",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "So2.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 1600,
+   "h": 760,
+   "title": "So 2. Bảng theo tên",
+   "page": "so",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "So3.dc.html": {
+   "x": 0,
+   "y": 880,
+   "w": 1600,
+   "h": 760,
+   "title": "So 3. Một cột",
+   "page": "so",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "KieuB.dc.html",
+  "KieuC.dc.html",
+  "KieuD.dc.html",
+  "BangIcon.dc.html",
+  "ThanhThuGon.dc.html",
+  "So1.dc.html",
+  "So2.dc.html",
+  "So3.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "Chọn kiểu cây: A, B, C hoặc D",
+   "kind": "title1",
+   "maxW": 3280,
+   "page": "cay"
+  },
+  "t4": {
+   "x": 0,
+   "y": -300,
+   "text": "Chọn cách so request, response: 1, 2 hoặc 3",
+   "kind": "title1",
+   "maxW": 3280,
+   "page": "so"
+  }
+ },
+ "designSystems": []
+}
