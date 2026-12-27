@@ -48,6 +48,15 @@ jobs:
       - name: Build and test
         run: ./gradlew --no-daemon build
 
+      - name: Keep the test report when a test fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: |
+            build/reports/tests/test
+            build/test-results/test/*.xml
+
       - name: Stage versioned JAR
         run: cp build/libs/theMythOf-JCrawl.jar "build/libs/${{ steps.ver.outputs.jar }}"
 
