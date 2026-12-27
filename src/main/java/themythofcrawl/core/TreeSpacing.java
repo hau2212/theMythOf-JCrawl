@@ -1,48 +1,51 @@
 package themythofcrawl.core;
 
 /**
- * V_16.15 "Khoảng cách dòng": how tall each kind of tree row is and how much air it has above it, so a branch, a
- * sub-branch and an API are told apart before reading a word. Pixels at text size 13; the UI scales them.
+ * V_16.23 "Khoảng cách": how tall a row is, how far a branch is pushed in for each level, and how much air there is between the
+ * names. One set of measures for the list of branches and for the tables beside it. Pixels at text size 13; the UI scales them.
  */
 public enum TreeSpacing {
-    COMPACT("Gọn", new int[] {24, 28, 28, 25, 22}, new int[] {0, 4, 4, 2, 0}),
-    NORMAL("Vừa", new int[] {26, 32, 32, 29, 25}, new int[] {0, 8, 8, 4, 0}),
-    WIDE("Thoáng", new int[] {30, 38, 38, 34, 30}, new int[] {0, 12, 12, 6, 0});
+    COMPACT("Khít", new Size(26, 18, 5)),
+    NORMAL("Vừa", new Size(32, 24, 8)),
+    WIDE("Thoáng", new Size(40, 32, 12)),
+    /** The three numbers the user dragged ({@link Config#treeRow}, {@link Config#treeIndent}, {@link Config#treeGap}). */
+    CUSTOM("Tự chỉnh", new Size(32, 24, 8));
 
-    /** What a row is, as far as its height goes. */
-    public enum Row {
-        /** "Tất cả nhánh & API". */
-        ROOT,
-        /** A branch at the first level: the one with the thick frame. */
-        TOP,
-        /** A feature cluster ("cụm chức năng"). */
-        CLUSTER,
-        /** Any branch below a cluster. */
-        BRANCH,
-        /** An API, a role, a held request and every other row. */
-        ITEM
+    public static final int ROW_LEAST = 24;
+    public static final int ROW_MOST = 46;
+    public static final int INDENT_LEAST = 12;
+    public static final int INDENT_MOST = 44;
+    public static final int GAP_LEAST = 2;
+    public static final int GAP_MOST = 20;
+
+    /** Height of a row, indentation of one level, space between two names. Always inside the limits above. */
+    public record Size(int row, int indent, int gap) {
+        public Size {
+            row = Math.max(ROW_LEAST, Math.min(ROW_MOST, row));
+            indent = Math.max(INDENT_LEAST, Math.min(INDENT_MOST, indent));
+            gap = Math.max(GAP_LEAST, Math.min(GAP_MOST, gap));
+        }
+
+        /** The ready made choice with exactly these numbers, else {@link TreeSpacing#CUSTOM}. */
+        public TreeSpacing preset() {
+            for (TreeSpacing s : values()) {
+                if (s != CUSTOM && s.size.equals(this)) {
+                    return s;
+                }
+            }
+            return CUSTOM;
+        }
     }
 
     public final String label;
-    private final int[] height;
-    private final int[] gap;
+    public final Size size;
 
-    TreeSpacing(String label, int[] height, int[] gap) {
+    TreeSpacing(String label, Size size) {
         this.label = label;
-        this.height = height;
-        this.gap = gap;
+        this.size = size;
     }
 
-    /** Height of the row itself, without the space above it. */
-    public int height(Row r) {
-        return height[r.ordinal()];
-    }
-
-    /** Space above the row. */
-    public int gap(Row r) {
-        return gap[r.ordinal()];
-    }
-
+    /** Also reads what a version before V_16.23 wrote: its three choices have the same names. */
     public static TreeSpacing of(String name) {
         for (TreeSpacing s : values()) {
             if (s.name().equalsIgnoreCase(Text.nz(name).trim())) {

@@ -20,62 +20,82 @@ import themythofcrawl.core.BranchColors;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.ui.theme.Theme;
 
-/** V_16.15: one vertical lane per branch above a row, colours per feature cluster, white API rows. */
+/** V_16.15: colours per feature cluster, white API rows. V_16.23: no stripes; a level is a step to the right, a branch a heading. */
 class V1615TreeLanesTest {
-    @Test
-    void aRowHasOneLanePerBranchItIsIn() throws Exception {
-        try (TreeSite s = new TreeSite().shop()) {
-            for (float scale : new float[] {1f, 1.15f, 1.4f, 0.9f}) {
-                for (Color[] look : new Color[][] {{Color.WHITE, new Color(30, 30, 30)}, {new Color(43, 45, 48), new Color(223, 225, 229)}}) {
-                    TreeSite.onEdt(() -> {
-                        Theme.setFontScaleMultiplier(scale);
-                        try {
-                            s.build();
-                            s.tree.setBackground(look[0]);
-                            s.tree.setForeground(look[1]);
-                            s.tree.remeasure();
-                            s.size();
-                            check(s, "scale " + scale + (s.th().dark ? " dark" : " light"));
-                        } finally {
-                            Theme.setFontScaleMultiplier(1f);
-                        }
-                    });
-                }
+    private static void everyLook(TreeSite s, Runnable build, java.util.function.Consumer<String> check) throws Exception {
+        for (float scale : new float[] {1f, 1.15f, 1.4f, 0.9f}) {
+            for (Color[] look : new Color[][] {{Color.WHITE, new Color(30, 30, 30)}, {new Color(43, 45, 48), new Color(223, 225, 229)}}) {
+                TreeSite.onEdt(() -> {
+                    Theme.setFontScaleMultiplier(scale);
+                    try {
+                        build.run();
+                        s.tree.setBackground(look[0]);
+                        s.tree.setForeground(look[1]);
+                        s.tree.remeasure();
+                        s.size();
+                        check.accept("scale " + scale + (s.th().dark ? " dark" : " light"));
+                    } finally {
+                        Theme.setFontScaleMultiplier(1f);
+                    }
+                });
             }
         }
     }
 
-    private static void check(TreeSite s, String at) {
-        Theme th = s.th();
-        BufferedImage img = s.paint();
-        int bg = TreeSite.rgb(th.bg);
-        int apis = 0;
-        for (int r = 1; r < s.tree.getRowCount(); r++) {
-            Node n = s.node(r);
-            int level = n.getLevel();
-            String what = at + ", row " + r + " " + n.label;
-            for (int i = 1; i < level; i++) {
-                Node branch = (Node) n.getPath()[i];
-                assertEquals(TreeSite.rgb(s.bt.look().lane(th, branch)), s.lane(img, r, i), what + ": lane " + i);
-                assertNotEquals(bg, s.lane(img, r, i), what);
-            }
-            Rectangle b = s.tree.getRowBounds(r);
-            if (n.kind == Node.Kind.FOLDER) {
-                assertEquals(TreeSite.rgb(s.bt.look().lane(th, n)), s.lane(img, r, level), what + ": its own lane");
-                assertEquals(TreeSite.rgb(s.bt.look().tint(th, n, false)), img.getRGB(img.getWidth() - 3, b.y + b.height - 4) & 0xffffff, what + ": tinted to the end");
-            } else {
-                apis++;
-                assertEquals(bg, s.lane(img, r, level), what + ": no lane of its own");
-                assertEquals(bg, img.getRGB(img.getWidth() - 3, b.y + b.height / 2) & 0xffffff, what + ": white, no band");
-            }
-            // nothing coloured where the arrow is drawn, next to the lanes
-            int arrow = b.x - BranchColorPainter.lanes(th).arrowToCell() + 1 - th.scaled(4);
-            for (int i = 1; i <= level; i++) {
-                int right = BranchColorPainter.laneX(s.tree, th, i) + th.scaled(BranchColorPainter.FRAME_LEFT);
-                assertTrue(right <= arrow, what + ": lane " + i + " ends at " + right + ", arrow at " + arrow);
-            }
+    @Test
+    void aBranchIsOneStepToTheRightOfTheOneItIsIn() throws Exception {
+        try (TreeSite s = new TreeSite().shop()) {
+            everyLook(s, s::build, at -> {
+                Theme th = s.th();
+                BufferedImage img = s.paint();
+                int bg = TreeSite.rgb(th.bg), step = th.scaled(s.e.config().treeSize().indent());
+                for (int r = 0; r < s.tree.getRowCount(); r++) {
+                    Node n = s.node(r);
+                    Rectangle b = s.tree.getRowBounds(r);
+                    String what = at + ", row " + r + " " + n.label;
+                    if (n.getLevel() > 1) {
+                        assertEquals(s.bounds((Node) n.getParent()).x + step, b.x, what);
+                    }
+                    // left of the arrow there is nothing but the ground: no stripe, no line
+                    int arrow = b.x - s.bt.look().arrowBack(th) - th.scaled(5);
+                    for (int x = 0; x < arrow; x++) {
+                        for (int y = b.y; y < b.y + b.height; y++) {
+                            assertEquals(bg, img.getRGB(x, y) & 0xffffff, what + ": something at " + x + "," + y);
+                        }
+                    }
+                    assertEquals(bg, s.ground(img, r), what + ": no band");
+                }
+            });
         }
-        assertEquals(9, apis, at);
+    }
+
+    @Test
+    void aBranchIsAHeadingAndItsApisLieFlatBelowIt() throws Exception {
+        try (TreeSite s = new TreeSite().shop()) {
+            everyLook(s, s::page, at -> {
+                Theme th = s.th();
+                BufferedImage img = s.paint();
+                int bg = TreeSite.rgb(th.bg), apis = 0, heads = 0, x = s.tree.getRowBounds(0).x;
+                for (int r = 0; r < s.tree.getRowCount(); r++) {
+                    Node n = s.node(r);
+                    String what = at + ", row " + r + " " + n.label;
+                    assertEquals(x, s.tree.getRowBounds(r).x, what + ": all start at the same place");
+                    if (n.kind == Node.Kind.FOLDER) {
+                        heads++;
+                        assertEquals(TreeSite.rgb(s.bt.look().iconToken(th, (String) n.payload).base()), s.strip(img, r), what + ": the colour of its cluster");
+                        assertEquals(TreeSite.rgb(s.bt.look().tint(th, n, false)), s.ground(img, r), what + ": the band to the edge");
+                        assertNotEquals(bg, s.ground(img, r), what);
+                        assertEquals(n.payload, String.join(Hierarchy.SEP, n.way), what + ": the whole way is written");
+                    } else {
+                        apis++;
+                        assertEquals(bg, s.strip(img, r), what + ": white");
+                        assertEquals(bg, s.ground(img, r), what + ": white, no band");
+                    }
+                }
+                assertEquals(9, apis, at);
+                assertEquals(9, heads, at + ": a branch without an API of its own has no heading");
+            });
+        }
     }
 
     @Test
@@ -111,13 +131,11 @@ class V1615TreeLanesTest {
                 Theme th = s.th();
                 BranchColorPainter look = s.bt.look();
                 Theme.Token own = BranchColorPainter.token(th, "#a1206b", 1);
-                assertEquals(own.base(), look.lane(th, s.row("Toppage > Orders > List")));
+                assertEquals(own, look.iconToken(th, "Toppage > Orders > List"));
                 assertEquals(own, look.tokenOf(th, "Toppage > Orders > List > Row"), "the table shows the same colour");
                 assertEquals(own, look.tokenOf(th, "Toppage > Orders > List"));
                 assertNotEquals(own, look.tokenOf(th, "Toppage > Orders"));
-                assertEquals(Theme.mix(th.bg, th.frame, BranchColorPainter.SOFT_LANE), look.lane(th, s.row("Toppage > Cart > Button > Pay")),
-                        "'Không tô': no colour of its own, the slate of the frame");
-                assertEquals(th.slate, look.tokenOf(th, "Toppage > Cart > Button > Pay"));
+                assertEquals(th.slate, look.tokenOf(th, "Toppage > Cart > Button > Pay"), "'Không tô': grey, no colour of its own");
                 assertEquals(look.tokenOf(th, "Toppage > Users"), look.tokenOf(th, "Toppage > Users > Detail > Tab > Save"));
             });
         }
@@ -129,23 +147,20 @@ class V1615TreeLanesTest {
             TreeSite.onEdt(() -> {
                 s.build();
                 Theme th = s.th();
-                Color users = s.bt.look().lane(th, s.row("Toppage > Users"));
-                Color orders = s.bt.look().lane(th, s.row("Toppage > Orders"));
+                Theme.Token users = s.bt.look().iconToken(th, "Toppage > Users"), orders = s.bt.look().iconToken(th, "Toppage > Orders");
                 assertNotEquals(users, orders);
                 s.bt.setFocus("Toppage > Orders", true);
-                assertEquals(orders, s.bt.look().lane(th, s.row("Toppage > Orders")), "only one branch shown: same colour");
+                assertEquals(orders, s.bt.look().iconToken(th, "Toppage > Orders"), "only one branch shown: same colour");
             });
             Set<String> tones = new HashSet<>();
             TreeSite.onEdt(() -> {
-                s.bt.clearFocus();
                 for (String style : List.of("RAIL_TINT", "RAIL", "OFF")) {
                     s.set(c -> c.treeColorStyle = style);
-                    s.bt.rebuild(false);
-                    s.size();
+                    s.page();
                     BufferedImage img = s.paint();
-                    Rectangle b = s.bounds(s.row("Toppage > Orders"));
-                    tones.add(style + (img.getRGB(img.getWidth() - 3, b.y + b.height - 4) & 0xffffff));
-                    assertNotEquals(TreeSite.rgb(Color.WHITE), s.lane(img, s.rowNo(s.row("Toppage > Orders")), 2), style + ": the lane is there in every style");
+                    int head = s.rowNo(s.row("Toppage > Orders"));
+                    tones.add(s.strip(img, head) + " " + s.ground(img, head));
+                    assertNotEquals(TreeSite.rgb(Color.WHITE), s.ground(img, head), style + ": a heading is a heading in every style");
                 }
             });
             assertEquals(3, tones.size());

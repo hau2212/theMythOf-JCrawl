@@ -43,17 +43,33 @@ import themythofcrawl.place.PlacementBook;
 import themythofcrawl.ui.kit.ThemedTree;
 
 /**
- * The branch tree (Toppage > menu > button "Search" > API > API gốc / roles). Rebuilt from the engine
- * when something changed, keeping what was open and selected; API rows load their children only when
- * opened. Several rows can be selected (Ctrl / Shift + click).
+ * The branches of the workspace. Rebuilt from the engine when something changed, keeping what was open and selected.
+ * Several rows can be selected (Ctrl / Shift + click).
+ *
+ * <p>V_16.23: the same class shows the list of branches ({@link #side}: left on "Theo nhánh" and "Bảng API", and {@link #forPicking})
+ * and the APIs under headings ({@link #sections}: one heading for each branch that holds something of its own, its APIs flat below it,
+ * the accounts of an API below the API, read when it is opened).
  */
 public final class BranchTree {
-    public enum Chip { COPY, EXCEL, DUP, QA, BUG, VERDICT, SERVER, MORE }
+    public enum Chip {
+        COPY, EXCEL, DUP, QA, BUG, VERDICT, SERVER, MORE,
+        /** V_16.23: at the end of the row the mouse is on, or of the one that is picked. */
+        SEND, MOVE, MENU,
+        /** The squares of the roles: only words about them, nothing happens on a click. */
+        ROLES;
+
+        /** Shown only on the row the mouse is on: a click counts when the user could see it. */
+        boolean hidden() {
+            return this == COPY || this == SEND || this == MOVE || this == MENU;
+        }
+    }
 
     /** Clicks on the copy glyph / [Excel #STT] / duplicate badge [#n/m] of an API row. */
     public interface ChipHandler {
         void chip(Chip chip, ApiGroup g, JTree tree, int x, int y);
     }
+
+    static final String ALL = "Tất cả nhánh";
 
     private final Engine engine;
     /** V_16.15: how the rows look (lanes, tints, greys); null only for a tree without an engine. */
@@ -61,18 +77,31 @@ public final class BranchTree {
     public final JTree tree;
     public final DefaultTreeModel model;
     /** Rows whose key is made of the key of a branch: the branch, its APIs, the deleted ones, the missing ones, those only on the server. */
-    private static final List<String> BRANCH_KEYS = List.of("F", "A", "GH", "MS", "SV");
+    private static final List<String> BRANCH_KEYS = List.of("F", "A", "GH", "MS", "SV", "ST");
 
-    private final Set<Object> collapsed = new HashSet<>();
-    private final Set<Object> expanded = new HashSet<>();
+    private Set<Object> collapsed = new HashSet<>();
+    private Set<Object> expanded = new HashSet<>();
+    /** V_16.23: the two sets above are those of another tree, which looks after them. */
+    private boolean borrowed;
     private boolean restoring;
     private ChipHandler chips;
     private BiConsumer<List<ApiGroup>, String> moveHandler;
-    private String focusPath;
+    /** Only these branches; empty = all of them. */
+    private List<String> focus = List.of();
     /** Branches that got another name since the last {@link #rebuild}: old and new, one after the other. */
     private final List<String[]> renames = new ArrayList<>();
     private boolean focusRecursive;
     private boolean showApis = true;
+    /** V_16.23: rows for the requests that wait at the proxy; without them the number of the branch says so. */
+    private boolean showHeld = true;
+    /** V_16.23: only branches with these letters in their name, "" = all; without accents, in lower case. */
+    private String wanted = "";
+    /** What the user opened (true) and closed while letters are looked for: forgotten together with them. */
+    private final Map<Object, Boolean> meanwhile = new HashMap<>();
+    /** Every branch there is, also the ones that are not shown now. */
+    private Set<String> known = Set.of();
+    /** Branches that hold nothing but one other branch stand on the row of that one. */
+    private boolean chains = true;
     /** V_16.15: only branches, to pick one of them: their number of APIs, and what {@link #said} says about some. */
     private boolean picking;
     private Map<String, String> said = Map.of();
@@ -92,7 +121,7 @@ public final class BranchTree {
 
     public BranchTree(Engine engine) {
         this.engine = engine;
-        Node root = new Node(Node.Kind.ROOT, "", "Tất cả nhánh & API", AuditLevel.NONE, "ROOT", 0);
+        Node root = new Node(Node.Kind.ROOT, "", ALL, AuditLevel.NONE, "ROOT", 0);
         model = new DefaultTreeModel(root);
         tree = new Rows(model, new TreeRenderer(engine));
         ((ThemedTree) tree).rowHeight(themythofcrawl.ui.theme.Theme.ROW_TREE);
@@ -139,7 +168,9 @@ public final class BranchTree {
         tree.addTreeExpansionListener(new TreeExpansionListener() {
             @Override
             public void treeExpanded(TreeExpansionEvent e) {
-                if (!restoring) {
+                if (!restoring && wants()) {
+                    meanwhile.put(((Node) e.getPath().getLastPathComponent()).key, true);
+                } else if (!restoring) {
                     Node n = (Node) e.getPath().getLastPathComponent();
                     collapsed.remove(n.key);
                     for (String part : n.chain()) {
@@ -149,7 +180,7 @@ public final class BranchTree {
                     if (n.kind == Node.Kind.CLUSTER && n.payload instanceof themythofcrawl.model.GroupCluster cl && cl.collapsed()) {
                         cl.setCollapsed(false);
                     }
-                    if (engine != null && engine.config().treeAccordion && n.kind == Node.Kind.FOLDER) {
+                    if (engine != null && engine.config().treeAccordion && n.kind == Node.Kind.FOLDER && !look.sections()) {
                         TreePath opened = e.getPath();
                         SwingUtilities.invokeLater(() -> collapseSiblings(opened));
                     }
@@ -158,7 +189,9 @@ public final class BranchTree {
 
             @Override
             public void treeCollapsed(TreeExpansionEvent e) {
-                if (!restoring) {
+                if (!restoring && wants()) {
+                    meanwhile.put(((Node) e.getPath().getLastPathComponent()).key, false);
+                } else if (!restoring) {
                     Node n = (Node) e.getPath().getLastPathComponent();
                     expanded.remove(n.key);
                     collapsed.add(n.key);
@@ -175,19 +208,54 @@ public final class BranchTree {
                     return;
                 }
                 Object[] z = chipAt(e.getX(), e.getY());
-                if (z != null) {
+                if (z != null && (seen || !((Chip) z[0]).hidden())) {
                     chips.chip((Chip) z[0], (ApiGroup) z[1], tree, e.getX(), e.getY());
                 }
             }
 
             @Override
             public void mouseMoved(MouseEvent e) {
+                hover(e.getX(), e.getY());
                 tree.setCursor(Cursor.getPredefinedCursor(chipAt(e.getX(), e.getY()) != null ? Cursor.HAND_CURSOR
                         : Cursor.DEFAULT_CURSOR));
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                hover(-1, -1);
             }
         };
         tree.addMouseListener(chipMouse);
         tree.addMouseMotionListener(chipMouse);
+        // the wheel moves the rows under a mouse that stands still
+        tree.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentMoved(java.awt.event.ComponentEvent e) {
+                hover(-1, -1);
+            }
+        });
+    }
+
+    /** True when what stands at the end of the row could be seen before the button of the mouse went down. */
+    private boolean seen;
+
+    /** The row at this place is the one under the mouse from now on; outside every row = none is. */
+    private void hover(int x, int y) {
+        int row = y < 0 ? -1 : rowAt(y), was = look == null ? row : look.hovered();
+        if (look == null || !look.hover(row)) {
+            return;
+        }
+        for (int r : new int[] {was, row}) {
+            if (r >= 0) {
+                ((ThemedTree) tree).repaintRow(tree.getPathForRow(r));
+            }
+        }
+    }
+
+    private int rowAt(int y) {
+        int row = tree.getClosestRowForLocation(0, y);
+        Rectangle b = row < 0 ? null : tree.getRowBounds(row);
+        return b != null && y >= b.y && y < b.y + b.height ? row : -1;
     }
 
     /** A tree of nothing but branches, every known one, to pick one. {@code said}: {@link Hierarchy#key} to the words at the end of its row. */
@@ -206,25 +274,83 @@ public final class BranchTree {
     }
 
     /**
-     * V_16.21: the tree beside the API table, which only says what the table shows: every branch on a low row of its own with its number
-     * of APIs at the right, nothing to scroll sideways. {@code apis}: every API on one row of its own too. The caller rebuilds.
+     * The list of branches beside the APIs: every branch on a row of its own with its number of APIs at the right, "Tất cả nhánh" on top,
+     * nothing to scroll sideways. {@code apis}: every API on one row of its own too; {@code held}: every request that waits. The caller
+     * rebuilds.
      */
-    void filterLook(boolean apis) {
-        look.compact(true);
+    void side(boolean apis, boolean held) {
         showApis = apis;
-        tree.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 8, 0));
-        tree.setRootVisible(false);
-        tree.setShowsRootHandles(true);
+        showHeld = held;
+        look.whole(true);
+        chains = false;
+        tree.setBorder(javax.swing.BorderFactory.createEmptyBorder(6, 0, 8, 0));
+        tree.setRootVisible(true);
         ((ThemedTree) tree).setFits(true);
         ((ThemedTree) tree).remeasure();
     }
 
-    /** The accounts of an API are read when it is opened; beside the API table they stand below the table instead. */
+    /** V_16.23: what is open here is open in the other list too: the two pages show the same list. */
+    void opensWith(BranchTree other) {
+        collapsed = other.collapsed;
+        expanded = other.expanded;
+        borrowed = true;
+    }
+
+    /** V_16.23: only the branches with this in their name, and the way to them. */
+    void want(String letters) {
+        String now = Commands.fold(Text.nz(letters).trim());
+        if (!now.equals(wanted)) {
+            wanted = now;
+            meanwhile.clear();
+            rebuild(engine.config().showGhosts);
+        }
+    }
+
+    boolean wants() {
+        return !wanted.isEmpty();
+    }
+
+    /** V_16.23: there is such a branch, whether it has a row now or not. */
+    boolean knows(String path) {
+        return known.contains(Hierarchy.key(path));
+    }
+
+    /** The first branch with the letters that are looked for in its name; null = none. */
+    String firstWanted() {
+        for (int i = 0; wants() && i < tree.getRowCount(); i++) {
+            if (tree.getPathForRow(i).getLastPathComponent() instanceof Node n && n.kind == Node.Kind.FOLDER && isWanted(Hierarchy.leaf(n.branch()))) {
+                return n.branch();
+            }
+        }
+        return null;
+    }
+
+    private boolean isWanted(String name) {
+        return Commands.fold(name).contains(wanted);
+    }
+
+    /** V_16.23: the heading of this branch is open from now on. The caller rebuilds. */
+    void openHeading(String path) {
+        collapsed.remove("F" + Hierarchy.key(path));
+    }
+
+    /** The APIs under headings, on the columns of {@link TreeColumns}. The caller rebuilds. */
+    void sections() {
+        look.sections(true);
+        chains = false;
+        tree.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 8, 0));
+        tree.setRootVisible(false);
+        ((ThemedTree) tree).setFits(true);
+        TreeColumns.enable(tree);
+        ((ThemedTree) tree).remeasure();
+    }
+
+    /** The accounts of an API are read when it is opened; in the list of branches they are not shown, they stand beside it. */
     private void later(Node api) {
-        if (look.compact()) {
-            api.loaded = true;
-        } else {
+        if (look.sections()) {
             api.lazy();
+        } else {
+            api.loaded = true;
         }
     }
 
@@ -240,6 +366,9 @@ public final class BranchTree {
                 super.processMouseEvent(e);
                 return;
             }
+            int row = rowAt(e.getY());
+            seen = look == null || row >= 0 && (look.hovered() == row || getSelectionCount() == 1 && isRowSelected(row));
+            hover(e.getX(), e.getY());
             TreePath p = getPathForLocation(e.getX(), e.getY());
             Node n = p != null && p.getLastPathComponent() instanceof Node x && x.chain().size() > 1 ? x : null;
             boolean was = n != null && isPathSelected(p);
@@ -294,36 +423,43 @@ public final class BranchTree {
         return restoring;
     }
 
-    /** Isolates the tree on a single branch (exact or including sub-folders). Pass null to exit Focus Mode. */
+    /** Only this branch, with the ones below it or without; null = every branch. */
     public void setFocus(String path, boolean recursive) {
-        this.focusPath = path == null || path.isBlank() ? null : Hierarchy.normalize(path);
-        this.focusRecursive = recursive;
+        setFocus(path == null || path.isBlank() ? List.of() : List.of(path), recursive);
+    }
+
+    /** V_16.23: only these branches; none = all of them. */
+    void setFocus(List<String> paths, boolean recursive) {
+        focus = paths.stream().map(Hierarchy::normalize).distinct().toList();
+        focusRecursive = recursive;
         rebuild(engine.config().showGhosts);
     }
 
     public void clearFocus() {
-        if (this.focusPath != null) {
-            this.focusPath = null;
-            this.focusRecursive = false;
-            rebuild(engine.config().showGhosts);
+        if (!focus.isEmpty()) {
+            focusRecursive = false;
+            setFocus(List.of(), false);
         }
     }
 
+    /** The one branch that is shown; null when it is all of them, or several. */
     public String focusPath() {
-        return focusPath;
+        return focus.size() == 1 ? focus.get(0) : null;
+    }
+
+    List<String> focus() {
+        return focus;
     }
 
     /** V_16.21: a branch has another name now: what is open, picked or looked at in it stays so when the tree is built again. */
     void renamed(String from, String to) {
         String[] r = {Hierarchy.key(from), Hierarchy.key(to)};
-        for (Set<Object> keys : List.of(collapsed, expanded)) {
+        for (Set<Object> keys : borrowed ? List.<Set<Object>>of() : List.of(collapsed, expanded)) {
             List<Object> was = List.copyOf(keys);
             keys.clear();
             was.forEach(k -> keys.add(renamedKey(k, r)));
         }
-        if (focusPath != null) {
-            focusPath = Hierarchy.replacePrefix(focusPath, from, to);
-        }
+        focus = focus.stream().map(p -> Hierarchy.replacePrefix(p, from, to)).toList();
         renames.add(r);
     }
 
@@ -513,7 +649,7 @@ public final class BranchTree {
             if (path == null || !(path.getLastPathComponent() instanceof Node n)) {
                 return null;
             }
-            if ((n.kind == Node.Kind.FOLDER || n.kind == Node.Kind.APIS) && n.payload instanceof String s) {
+            if ((n.kind == Node.Kind.FOLDER || n.kind == Node.Kind.APIS || n.kind == Node.Kind.STATICS) && n.payload instanceof String s) {
                 return part != null ? part : support.isDrop() || n.branch() == null ? s : n.branch();
             }
             if (n.kind == Node.Kind.CLUSTER && n.payload instanceof themythofcrawl.model.GroupCluster cl) {
@@ -536,10 +672,22 @@ public final class BranchTree {
     }
 
     private boolean matchesFocus(String branchPath) {
-        if (focusPath == null) {
-            return true;
+        return Hierarchy.within(focus, focusRecursive, branchPath);
+    }
+
+    /** True when a name of this path is looked for; {@code ways} gets the branches above that name. */
+    private boolean leadsToWanted(String path, Set<String> ways) {
+        List<String> parts = Hierarchy.split(path);
+        boolean any = false;
+        for (int i = 0; i < parts.size(); i++) {
+            if (isWanted(parts.get(i))) {
+                any = true;
+                for (int up = 1; up <= i; up++) {
+                    ways.add(Hierarchy.key(parts.subList(0, up)));
+                }
+            }
         }
-        return focusRecursive ? Hierarchy.matchesPrefix(branchPath, focusPath) : Hierarchy.same(branchPath, focusPath);
+        return any;
     }
 
     // ------------------------------------------------------------------ build
@@ -576,21 +724,28 @@ public final class BranchTree {
         }
         renames.clear();
         List<ApiGroup> allGroups = engine.groups();
-        List<ApiGroup> groups = focusPath == null ? allGroups
+        List<ApiGroup> groups = focus.isEmpty() ? allGroups
                 : allGroups.stream().filter(g -> matchesFocus(g.branch())).toList();
         List<Branch> branches = engine.branches();
         Map<String, int[]> counts = Audit.prefixCounts(groups);
-        Map<String, Integer> pend = new HashMap<>();
+        Map<String, Integer> pend = new HashMap<>(), needsAll = new HashMap<>(), needsOwn = new HashMap<>();
         for (ApiGroup g : groups) {
-            if (g.pending()) {
-                List<String> parts = Hierarchy.split(g.branch());
-                for (int i = 1; i <= parts.size(); i++) {
-                    pend.merge(Hierarchy.key(parts.subList(0, i)), 1, Integer::sum);
+            boolean needs = g.pending() || Audit.level(g).flagged();
+            if (!needs) {
+                continue;
+            }
+            List<String> parts = Hierarchy.split(g.branch());
+            for (int i = 1; i <= parts.size(); i++) {
+                String k = Hierarchy.key(parts.subList(0, i));
+                needsAll.merge(k, 1, Integer::sum);
+                if (g.pending()) {
+                    pend.merge(k, 1, Integer::sum);
                 }
             }
+            needsOwn.merge(Hierarchy.key(g.branch()), 1, Integer::sum);
         }
         List<themythofcrawl.core.ProxyInterceptQueue.PendingRequest> heldPending = picking ? List.of() : engine.proxyQueue().pending();
-        Set<String> heldFolderKeys = new HashSet<>();
+        Set<String> heldFolderKeys = new HashSet<>(), waitsHere = new HashSet<>();
         for (themythofcrawl.core.ProxyInterceptQueue.PendingRequest pr : heldPending) {
             String bPath = Hierarchy.normalize(pr.branchName());
             if (!matchesFocus(bPath)) {
@@ -600,12 +755,15 @@ public final class BranchTree {
             for (int i = 1; i <= parts.size(); i++) {
                 String k = Hierarchy.key(parts.subList(0, i));
                 pend.merge(k, 1, Integer::sum);
+                needsAll.merge(k, 1, Integer::sum);
                 heldFolderKeys.add("F" + k);
             }
+            needsOwn.merge(Hierarchy.key(bPath), 1, Integer::sum);
+            waitsHere.add(Hierarchy.key(bPath));
         }
         Map<String, List<PlacementBook.Record>> ghosts = new LinkedHashMap<>();
         Map<String, Integer> ghostCount = new HashMap<>();
-        if (showGhosts) {
+        if (showGhosts && showHeld) {          // beside the headings they stand there
             for (PlacementBook.Record r : engine.book().records()) {
                 if (r.gid == null && r.place != null && matchesFocus(r.place)) {
                     ghosts.computeIfAbsent(Hierarchy.key(r.place), k -> new ArrayList<>()).add(r);
@@ -616,18 +774,8 @@ public final class BranchTree {
                 }
             }
         }
-        String heldNote = heldPending.isEmpty() ? "" : " · " + heldPending.size() + " chờ duyệt";
-        Node.FolderMeta rootMeta = focusPath == null
-                ? new Node.FolderMeta("Tất cả nhánh & API", null,
-                        branches.size() + " nhánh · " + groups.size() + " API" + heldNote, null, null, null)
-                : new Node.FolderMeta("Chỉ hiện: " + focusPath, null,
-                        groups.size() + " API" + heldNote + (focusRecursive ? " (kèm nhánh con)" : " (chỉ nhánh này)"),
-                        null, null, null);
-        Node root = new Node(Node.Kind.ROOT, focusPath == null ? "" : focusPath,
-                focusPath == null
-                        ? "Tất cả nhánh & API (" + branches.size() + " Nhánh | " + groups.size() + " API" + heldNote + ")"
-                        : "Chỉ hiện: " + focusPath + " (" + groups.size() + " API" + heldNote + ")",
-                AuditLevel.NONE, "ROOT", 0, rootMeta);
+        Node root = new Node(Node.Kind.ROOT, "", ALL, AuditLevel.NONE, "ROOT", 0,
+                new Node.FolderMeta(ALL, null, String.valueOf(groups.size()), null, null, null));
         Map<Object, Node> nodes = new HashMap<>();
         nodes.put(root.key, root);
         List<Node> expand = new ArrayList<>();
@@ -637,6 +785,9 @@ public final class BranchTree {
         if (picking) {
             all.addAll(engine.knownPaths());
         }
+        Set<String> there = new HashSet<>();
+        all.forEach(p -> Hierarchy.levels(p).forEach(l -> there.add(Hierarchy.key(l))));
+        known = there;
         // branches that hold something of their own (an API, a held request...): never written on the row of another one
         Set<String> own = new HashSet<>();
         for (ApiGroup g : allGroups) {
@@ -646,14 +797,13 @@ public final class BranchTree {
             own.add(Hierarchy.key(pr.branchName()));
         }
         Set<String> paths = new LinkedHashSet<>();
-        if (focusPath != null) {
-            paths.add(focusPath);
-        }
+        Set<String> ways = new HashSet<>();                  // the branches above the ones that are looked for
         for (String p : all) {
-            if (matchesFocus(p)) {
+            if (matchesFocus(p) && (wanted.isEmpty() || leadsToWanted(p, ways))) {
                 paths.add(p);
             }
         }
+        paths.addAll(focus);
         own.addAll(said.keySet());
         for (String p : paths) {
             ensureFolder(root, Hierarchy.split(p), nodes, counts, pend, ghostCount);
@@ -661,7 +811,7 @@ public final class BranchTree {
         // A folder's own live HELD_PENDING items come FIRST, then regular APIs (and Visual Clusters), then ghosts, then sub-folders.
         Map<Node, List<Node>> ownApis = new LinkedHashMap<>();
         Map<Node, Node> ghostRows = new HashMap<>();
-        for (themythofcrawl.core.ProxyInterceptQueue.PendingRequest pr : heldPending) {
+        for (themythofcrawl.core.ProxyInterceptQueue.PendingRequest pr : showHeld ? heldPending : List.<themythofcrawl.core.ProxyInterceptQueue.PendingRequest>of()) {
             String bPath = Hierarchy.normalize(pr.branchName());
             if (!matchesFocus(bPath)) {
                 continue;
@@ -755,16 +905,24 @@ public final class BranchTree {
                 serverRows.put(folder, sn);
             });
         }
-        if (picking) {
-            for (Map.Entry<Object, Node> en : nodes.entrySet()) {
-                Node n = en.getValue();
-                if (n.kind == Node.Kind.FOLDER) {
-                    String word = said.get(String.valueOf(en.getKey()).substring(1));
-                    n.folderMeta = new Node.FolderMeta(n.folderMeta.name(), null, word != null ? word : n.folderMeta.countChip(), null, null, null);
+        for (Map.Entry<Object, Node> en : nodes.entrySet()) {
+            Node n = en.getValue();
+            if (n.kind == Node.Kind.FOLDER) {
+                String k = String.valueOf(en.getKey()).substring(1), word = picking ? said.get(k) : null;
+                n.needsOwn = picking ? 0 : needsOwn.getOrDefault(k, 0);
+                n.needsAll = picking ? 0 : needsAll.getOrDefault(k, 0);
+                n.waitsOwn = waitsHere.contains(k);
+                n.waitsAll = heldFolderKeys.contains("F" + k);
+                if (picking || !chains) {
+                    // beside the APIs a number is enough: it is the same for every row
+                    n.folderMeta = new Node.FolderMeta(n.folderMeta.name(), null, word != null ? word : picking ? n.folderMeta.countChip() : String.valueOf(counts.getOrDefault(k, new int[3])[0]),
+                            null, null, null);
                 }
             }
         }
-        if (engine.config().treeChains && !(look != null && look.compact())) {
+        if (look != null && look.sections()) {
+            flat(root, nodes, ownApis, ghostRows);
+        } else if (chains && engine.config().treeChains) {
             for (Map<Node, ?> rows : List.of(ghostRows, missingRows, serverRows)) {
                 rows.keySet().forEach(n -> own.add(String.valueOf(n.key).substring(1)));
             }
@@ -773,14 +931,14 @@ public final class BranchTree {
             }
         }
         for (int i = 0; i < root.getChildCount(); i++) {
-            layoutFolder((Node) root.getChildAt(i), true, nodes, ownApis, ghostRows, heldFolderKeys, expand);
+            layoutFolder((Node) root.getChildAt(i), true, nodes, ownApis, ghostRows, showHeld ? heldFolderKeys : Set.of(), expand, wanted.isEmpty() ? null : ways);
         }
         branchRows = nodes;
         if (look != null) {
             look.colours(all);
-            look.rows(this::rowOfBranch);
         }
         if (TreeColumns.enabled(tree)) {
+            TreeColumns.listed(tree, engine.targets() != null && engine.targets().size() > 0);
             int deep = 0;
             for (Node n : nodes.values()) {
                 deep = n.kind == Node.Kind.GROUP ? Math.max(deep, n.getLevel()) : deep;
@@ -828,6 +986,15 @@ public final class BranchTree {
             tree.expandPath(path.getParentPath());
         }
         tree.scrollPathToVisible(path);
+        return true;
+    }
+
+    /** V_16.23: as if its row was clicked. */
+    boolean selectHeld(long heldId) {
+        if (!revealHeldNode(heldId)) {
+            return false;
+        }
+        tree.setSelectionPath(new TreePath(findByKey((Node) model.getRoot(), "H" + heldId).getPath()));
         return true;
     }
 
@@ -923,10 +1090,13 @@ public final class BranchTree {
      * deleted APIs, then the sub-branches. Collects the rows to open.
      */
     private void layoutFolder(Node folder, boolean parentOpen, Map<Object, Node> nodes, Map<Node, List<Node>> ownApis,
-                              Map<Node, Node> ghostRows, Set<String> heldFolderKeys, List<Node> expand) {
+                              Map<Node, Node> ghostRows, Set<String> heldFolderKeys, List<Node> expand, Set<String> ways) {
         boolean closed = collapsed.contains(folder.key);
         for (String part : folder.chain()) {
             closed |= collapsed.contains("F" + Hierarchy.key(part));
+        }
+        if (ways != null) {                                   // something is looked for: open as far as it is, and no further
+            closed = !meanwhile.getOrDefault(folder.key, ways.contains(String.valueOf(folder.key).substring(1)));
         }
         if (closed && heldFolderKeys.contains(folder.key)) {
             // a browser is waiting for an answer in here
@@ -934,7 +1104,7 @@ public final class BranchTree {
             collapsed.remove(folder.key);
             folder.chain().forEach(part -> collapsed.remove("F" + Hierarchy.key(part)));
         }
-        boolean folderOpen = parentOpen && (focusPath != null || !closed);
+        boolean folderOpen = parentOpen && !closed;
         if (folderOpen) {
             expand.add(folder);
         }
@@ -947,7 +1117,7 @@ public final class BranchTree {
         folder.removeAllChildren();
         Node apiParent = folder;
         boolean apisOpen = folderOpen;
-        if (engine.config().treeApiRow && !apis.isEmpty() && !subfolders.isEmpty()) {
+        if (engine.config().treeApiRow && !apis.isEmpty() && !subfolders.isEmpty() && !look.sections()) {
             Node bucket = apisBucket(folder, apis);
             nodes.put(bucket.key, bucket);
             folder.add(bucket);
@@ -990,7 +1160,7 @@ public final class BranchTree {
                         expand.add(clNode);
                     }
                     for (Node m : members) {
-                        if (clOpen && expanded.contains(m.key) && !look.compact()) {
+                        if (clOpen && expanded.contains(m.key) && look.sections()) {
                             fillGroup(m, nodes);
                             expand.add(m);
                         } else {
@@ -1002,19 +1172,30 @@ public final class BranchTree {
             }
         }
 
+        List<Node> files = statics(apis, clusteredGids);
+        Node bundle = files.isEmpty() ? null : staticsNode(folder, files);
+        boolean filesOpen = bundle != null && apisOpen && expanded.contains(bundle.key);
         for (Node n : apis) {
             if (n.payload instanceof ApiGroup g && clusteredGids.contains(g.gid())) {
                 continue;
             }
+            boolean file = files.contains(n);
             if (n.kind == Node.Kind.GROUP) {
-                if (apisOpen && expanded.contains(n.key) && !look.compact()) {
+                if ((file ? filesOpen : apisOpen) && expanded.contains(n.key) && look.sections()) {
                     fillGroup(n, nodes);
                     expand.add(n);
                 } else {
                     later(n);
                 }
             }
-            apiParent.add(n);
+            (file ? bundle : apiParent).add(n);
+        }
+        if (bundle != null) {
+            nodes.put(bundle.key, bundle);
+            apiParent.add(bundle);
+            if (filesOpen) {
+                expand.add(bundle);
+            }
         }
         for (Node missRow : new Node[] {missingRows.get(folder), serverRows.get(folder)}) {
             if (missRow == null) {
@@ -1039,8 +1220,71 @@ public final class BranchTree {
         }
         for (Node sub : subfolders) {
             folder.add(sub);
-            layoutFolder(sub, folderOpen, nodes, ownApis, ghostRows, heldFolderKeys, expand);
+            layoutFolder(sub, folderOpen, nodes, ownApis, ghostRows, heldFolderKeys, expand, ways);
         }
+    }
+
+    /** V_16.23: under a heading the static files stand on one row, when there are several of them and none of them asks for something. */
+    private List<Node> statics(List<Node> apis, Set<Integer> clustered) {
+        if (!look.sections() || !engine.config().treeStatics) {
+            return List.of();
+        }
+        List<Node> out = new ArrayList<>();
+        for (Node n : apis) {
+            if (n.payload instanceof ApiGroup g && !clustered.contains(g.gid()) && !g.pending() && !g.heldAtProxy() && !Audit.level(g).flagged()
+                    && g.tags().isEmpty() && g.qa().isEmpty() && g.openBugCount() == 0 && "GET".equalsIgnoreCase(g.method()) && engine.isStaticPath(g.path())) {
+                out.add(n);
+            }
+        }
+        return out.size() < 2 ? List.of() : out;
+    }
+
+    private static Node staticsNode(Node folder, List<Node> files) {
+        String name = files.size() + " file tĩnh";
+        return new Node(Node.Kind.STATICS, folder.payload, name, AuditLevel.NONE, "ST" + String.valueOf(folder.key).substring(1), folder.depth,
+                new Node.FolderMeta(name, null, "", null, null, null));
+    }
+
+    /** V_16.23: every branch with something of its own becomes a heading of the page, in the order of the list; the others are not shown. */
+    private void flat(Node root, Map<Object, Node> nodes, Map<Node, List<Node>> ownApis, Map<Node, Node> ghostRows) {
+        List<Node> all = new ArrayList<>();
+        for (var walk = root.preorderEnumeration(); walk.hasMoreElements();) {
+            if (walk.nextElement() instanceof Node n && n.kind == Node.Kind.FOLDER) {
+                all.add(n);
+            }
+        }
+        for (Node n : all) {
+            n.removeFromParent();
+        }
+        for (Node n : all) {
+            List<Node> has = ownApis.getOrDefault(n, List.of());
+            if (has.isEmpty() && !ghostRows.containsKey(n) && !missingRows.containsKey(n) && !serverRows.containsKey(n)) {
+                nodes.remove(n.key);
+                continue;
+            }
+            root.add(heading(n, has));
+            Node h = (Node) root.getLastChild();
+            nodes.put(h.key, h);
+            for (Map<Node, Node> rows : List.of(ghostRows, missingRows, serverRows)) {
+                Node row = rows.remove(n);
+                if (row != null) {
+                    rows.put(h, row);
+                }
+            }
+            ownApis.put(h, has);
+        }
+    }
+
+    /** What stands in a heading is about the APIs right below it. */
+    private Node heading(Node folder, List<Node> has) {
+        Node about = apisBucket(folder, has);
+        String path = (String) folder.payload;
+        Node h = new Node(Node.Kind.FOLDER, path, folder.label, about.level, folder.key, folder.depth, new Node.FolderMeta(folder.folderMeta.name(), null,
+                about.folderMeta.countChip(), about.folderMeta.verdictChip(), about.folderMeta.pendingChip(), null));
+        List<String> parts = Hierarchy.split(path);
+        int above = focus.size() == 1 && Hierarchy.matchesPrefix(path, focus.get(0)) ? Hierarchy.depth(focus.get(0)) : 0;
+        h.way = List.copyOf(parts.subList(Math.min(above, parts.size() - 1), parts.size()));
+        return h;
     }
 
     private static Node clusterNode(Node folder, themythofcrawl.model.GroupCluster cl, List<Node> members) {
@@ -1084,7 +1328,7 @@ public final class BranchTree {
                 bucketKey(folder.key), folder.depth, meta);
     }
 
-    /** The APIs held by an {@link Node.Kind#APIS} bucket or {@link Node.Kind#CLUSTER} node. */
+    /** The APIs held by an {@link Node.Kind#APIS} bucket, a {@link Node.Kind#CLUSTER}, the static files or a heading. */
     public static List<ApiGroup> directGroups(Node bucket) {
         List<ApiGroup> out = new ArrayList<>();
         if (bucket != null) {
@@ -1092,7 +1336,7 @@ public final class BranchTree {
                 if (bucket.getChildAt(i) instanceof Node c) {
                     if (c.payload instanceof ApiGroup g) {
                         out.add(g);
-                    } else if (c.kind == Node.Kind.CLUSTER) {
+                    } else if (c.kind == Node.Kind.CLUSTER || c.kind == Node.Kind.STATICS) {
                         out.addAll(directGroups(c));
                     }
                 }
@@ -1178,6 +1422,11 @@ public final class BranchTree {
         return p == null ? null : (Node) p.getLastPathComponent();
     }
 
+    /** V_16.23: there is not a single row below the first one. */
+    boolean empty() {
+        return ((Node) model.getRoot()).isLeaf();
+    }
+
     public int selectionCount() {
         return tree.getSelectionCount();
     }
@@ -1203,7 +1452,7 @@ public final class BranchTree {
         return null;
     }
 
-    /** APIs of every selected row (a folder brings all its APIs; a cluster brings its member APIs). */
+    /** APIs of every selected row: a branch of the list brings everything in it, a heading what stands below it, a cluster its members. */
     public List<ApiGroup> selectedGroups() {
         Set<ApiGroup> out = new LinkedHashSet<>();
         TreePath[] paths = tree.getSelectionPaths();
@@ -1211,18 +1460,14 @@ public final class BranchTree {
             for (TreePath p : paths) {
                 Node n = (Node) p.getLastPathComponent();
                 if (n.kind == Node.Kind.ROOT) {
-                    if (focusPath == null) {
-                        out.addAll(engine.groups());
-                    } else {
-                        for (ApiGroup g : engine.groups()) {
-                            if (matchesFocus(g.branch())) {
-                                out.add(g);
-                            }
+                    for (ApiGroup g : engine.groups()) {
+                        if (matchesFocus(g.branch())) {
+                            out.add(g);
                         }
                     }
-                } else if (n.kind == Node.Kind.FOLDER) {
+                } else if (n.kind == Node.Kind.FOLDER && !look.sections()) {
                     out.addAll(engine.groupsUnder(n.branch()));
-                } else if (n.kind == Node.Kind.APIS || n.kind == Node.Kind.CLUSTER) {
+                } else if (n.kind == Node.Kind.FOLDER || n.kind == Node.Kind.APIS || n.kind == Node.Kind.CLUSTER || n.kind == Node.Kind.STATICS) {
                     out.addAll(directGroups(n));
                 } else {
                     ApiGroup g = groupOf(n);
@@ -1266,7 +1511,7 @@ public final class BranchTree {
                 String normPref = Hierarchy.normalize(n.branch());
                 for (var pr : allPending) {
                     String bn = Hierarchy.normalize(pr.branchName());
-                    if (Hierarchy.matchesPrefix(bn, normPref)) {
+                    if (look.sections() ? Hierarchy.same(bn, normPref) : Hierarchy.matchesPrefix(bn, normPref)) {
                         out.put(pr.id(), pr);
                     }
                 }
@@ -1296,7 +1541,7 @@ public final class BranchTree {
         if (n.kind == Node.Kind.FOLDER) {
             return n.branch();
         }
-        if (n.kind == Node.Kind.APIS) {
+        if (n.kind == Node.Kind.APIS || n.kind == Node.Kind.STATICS) {
             return (String) n.payload;
         }
         if (n.kind == Node.Kind.HELD_PENDING) {
@@ -1371,7 +1616,7 @@ public final class BranchTree {
         return null;
     }
 
-    /** Open (true) or close every folder (and every "API của nhánh" bucket and cluster). */
+    /** Open (true) or close every branch, and every group in it. */
     public void expandFolders(boolean open) {
         if (open) {
             collapsed.clear();
@@ -1384,10 +1629,22 @@ public final class BranchTree {
             }
         } else {
             expanded.clear();
-            for (int i = tree.getRowCount() - 1; i > 0; i--) {
-                tree.collapseRow(i);
+            for (int i = tree.getRowCount() - 1; i >= 0; i--) {
+                if (((Node) tree.getPathForRow(i).getLastPathComponent()).kind != Node.Kind.ROOT) {
+                    tree.collapseRow(i);
+                }
             }
         }
+    }
+
+    /** True when at least one branch is open. */
+    boolean anyOpen() {
+        for (int i = 0; i < tree.getRowCount(); i++) {
+            if (tree.isExpanded(i) && ((Node) tree.getPathForRow(i).getLastPathComponent()).kind == Node.Kind.FOLDER) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ chips
@@ -1409,8 +1666,8 @@ public final class BranchTree {
             return null;
         }
         if (tree.getCellRenderer() instanceof TreeRenderer r) {
-            Chip c = r.hitTestChip(tree, n, tree.getRowForPath(path), x - b.x);
-            return c != null ? new Object[] {c, g} : null;
+            Chip c = r.hitTestChip(tree, n, x - b.x);
+            return c != null && c != Chip.ROLES ? new Object[] {c, g} : null;
         }
         return null;
     }

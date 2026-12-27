@@ -282,6 +282,7 @@ public final class MainPanel {
         roles = new RolesPage(this);
         settings = new SettingsPage(this);
         treeTab = new TreeTab(this);
+        treeTab.side.like(api.side);
         places = new PlacesPage(this);
         matrix = new MatrixPage(this);
         bugs = new BugsPage(this);
@@ -513,6 +514,12 @@ public final class MainPanel {
         if (collectView != v) {
             themythofcrawl.core.ActivityLog.add(themythofcrawl.core.ActivityLog.Kind.TAB,
                     "Thu thập: xem " + (v == VIEW_TIME ? "theo thời gian" : v == VIEW_API ? "bảng API" : "theo nhánh"), "");
+        }
+        boolean list = collectView != v && treeTab != null && api != null;
+        if (list && v == VIEW_API && collectView == VIEW_BRANCH) {        // V_16.23: both have the same list, and the same branch is chosen in it
+            api.look(treeTab.side.chosen(), treeTab.head.deep());
+        } else if (list && v == VIEW_BRANCH && collectView == VIEW_API) {
+            treeTab.look(api.branches(), api.head.deep());
         }
         collectView = v;
         ((java.awt.CardLayout) treeViews.getLayout()).show(treeViews, VIEW_CARDS[v]);
@@ -880,7 +887,7 @@ public final class MainPanel {
             showPicked(gs.isEmpty() ? null : gs.size() == 1 ? "API " + gs.get(0).gid() : gs.size() + " API", gs.stream().map(ApiGroup::branch).toList());
             return;
         }
-        BranchTree t = treeTab.tree;
+        BranchTree t = treeTab.used();
         int n = t.selectionCount();
         Node one = n == 1 ? t.selectedNode() : null;
         ApiGroup g = BranchTree.groupOf(one);
@@ -894,7 +901,7 @@ public final class MainPanel {
             shell.picked("Chưa chọn mục nào", "");
             return;
         }
-        String at = branches.isEmpty() ? null : WorkBar.common(branches);
+        String at = branches.isEmpty() ? null : Hierarchy.common(branches);
         shell.picked(what.isEmpty() ? "Đang chọn:" : at == null ? "Đang chọn " + what : "Đang chọn " + what + " trong:",
                 at == null ? "" : at);
     }
@@ -1220,6 +1227,12 @@ public final class MainPanel {
         source = src;
     }
 
+    /** The tree that "selected" is about: the one used last; on "Theo nhánh" the APIs, or the list of branches while no API is picked. */
+    private BranchTree sourceTree() {
+        BranchTree t = source instanceof BranchTree bt ? bt : api.tree;
+        return t == treeTab.tree || t == treeTab.side.tree ? treeTab.used() : t;
+    }
+
     Scope scope() {
         List<ApiGroup> fromTable = api.selectedGroups();
         if (!fromTable.isEmpty() && source == api.table) {
@@ -1229,7 +1242,7 @@ public final class MainPanel {
             List<ApiGroup> gs = history.pickedApis();
             return new Scope(gs, gs.isEmpty() ? "" : gs.size() > 1 ? gs.size() + " API đang chọn" : Text.apiLabel(gs.get(0).gid()));
         }
-        BranchTree t = source instanceof BranchTree bt ? bt : api.tree;
+        BranchTree t = sourceTree();
         if (t.selectionCount() > 1) {
             List<ApiGroup> many = t.selectedGroups();
             return new Scope(many, t.selectionCount() + " mục chọn trong cây (" + many.size() + " API)");
@@ -1240,7 +1253,9 @@ public final class MainPanel {
                 case ROOT:
                     return new Scope(engine.groups(), "Tất cả API");
                 case FOLDER:
-                    return new Scope(engine.groupsUnder(n.branch()), "Nhánh \"" + n.branch() + "\"");
+                    return new Scope(t.selectedGroups(), "Nhánh \"" + n.branch() + "\"");
+                case STATICS:
+                    return new Scope(t.selectedGroups(), "File tĩnh của nhánh \"" + n.payload + "\"");
                 case APIS:
                     return new Scope(BranchTree.directGroups(n), "API trực tiếp của nhánh \"" + n.payload + "\"");
                 case CLUSTER: {
@@ -1254,7 +1269,7 @@ public final class MainPanel {
                     }
             }
         }
-        if (!fromTable.isEmpty()) {
+        if (!fromTable.isEmpty() && (t == api.tree || source == null)) {           // V_16.23: what is picked on another page is not on screen
             return new Scope(fromTable, fromTable.size() + " API đang chọn");
         }
         return new Scope(List.of(), "");
@@ -1265,7 +1280,7 @@ public final class MainPanel {
             List<String> of = history.pickedApis().stream().map(ApiGroup::branch).distinct().limit(2).toList();
             return of.size() == 1 ? of.get(0) : null;
         }
-        BranchTree t = source instanceof BranchTree bt ? bt : api.tree;
+        BranchTree t = sourceTree();
         String b = t.selectedBranch();
         if (b == null && t == api.tree) {
             List<String> of = api.selectedGroups().stream().map(ApiGroup::branch).distinct().limit(2).toList();
@@ -1588,7 +1603,7 @@ public final class MainPanel {
 
     /** What is open, picked or looked at in a branch stays so under its new name. Before the trees are built again. */
     void branchRenamed(String from, String to) {
-        treeTab.tree.renamed(from, to);
+        treeTab.renamed(from, to);
         api.renamed(from, to);
         List<String> picked = pickedBranches.stream().map(p -> Hierarchy.matchesPrefix(p, from) ? Hierarchy.replacePrefix(p, from, to) : p).distinct().toList();
         pickedBranches.clear();
@@ -1597,8 +1612,9 @@ public final class MainPanel {
 
     /** Only this branch was looked at, and it is no more. */
     void branchGone(String path) {
-        if (treeTab.tree.focusPath() != null && Hierarchy.matchesPrefix(treeTab.tree.focusPath(), path)) {
-            treeTab.clearFocusBranch();
+        List<String> of = treeTab.side.chosen(), left = of.stream().filter(b -> !Hierarchy.matchesPrefix(b, path)).toList();
+        if (left.size() < of.size()) {
+            treeTab.look(left, treeTab.head.deep());
         }
     }
 
@@ -1791,7 +1807,13 @@ public final class MainPanel {
             }
         });
         // V_7.0 hideable layout
-        registerRootShortcut("ctrl alt 1", "tmoc.layout.tree", () -> api.togglePane(ApiTab.Pane.TREE));
+        registerRootShortcut("ctrl alt 1", "tmoc.layout.tree", () -> {
+            if (isTreeTabActive()) {
+                treeTab.toggleSide();
+            } else {
+                api.togglePane(ApiTab.Pane.TREE);
+            }
+        });
         registerRootShortcut("ctrl alt 2", "tmoc.layout.detail", () -> {
             if (isTreeTabActive()) {
                 treeTab.toggleDetail();
@@ -1903,7 +1925,7 @@ public final class MainPanel {
             return history.pickedApis();
         }
         if (sel == treeTab.panel) {
-            useSource(treeTab.tree);
+            useSource(treeTab.used());
             return scope().groups();
         }
         return scope().groups();
@@ -1972,6 +1994,9 @@ public final class MainPanel {
                 selectTab(api.panel);
                 api.select(g, null);
             }
+            case SEND -> send(List.of(g));
+            case MOVE -> moveDialog(List.of(g));
+            case MENU -> TreeMenus.show(this, treeTab.tree, anchor, x, y);
             case MORE -> {
                 ClusterMenu m = ClusterMenu.popup();
                 m.head("Còn lại trên dòng này");

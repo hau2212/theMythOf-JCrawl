@@ -725,7 +725,6 @@ public final class UiPreview {
                             gs.stream().filter(g -> g.path().equals(System.getProperty("pick"))).findFirst().ifPresent(g -> {
                                 ui[0].treeTab.tree.selectGroup(g);
                                 ui[0].api.select(g, null);
-                                ui[0].treeTab.work.selectionChanged();
                             });
                         }
                     });

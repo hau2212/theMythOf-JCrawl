@@ -418,7 +418,7 @@ class ThemedComponentTest {
             BranchTree bt = panel.treeTab.tree;
             bt.rebuild(false);
             bt.expandFolders(true);
-            bt.tree.setSize(720, 480);
+            bt.tree.setSize(1100, 480);
             bt.tree.doLayout();
             boolean hitCopy = false;
             boolean hitExcel = false;
@@ -428,6 +428,7 @@ class ThemedComponentTest {
                 javax.swing.tree.TreePath tp = bt.tree.getPathForRow(row);
                 Node node = (Node) tp.getLastPathComponent();
                 if (node.kind == Node.Kind.GROUP && node.payload == gDupOk) {
+                    bt.tree.setSelectionPath(tp);
                     java.awt.Rectangle bounds = bt.tree.getPathBounds(tp);
                     assertNotNull(bounds);
                     tr.getTreeCellRendererComponent(bt.tree, node, false, false, false, row, false);

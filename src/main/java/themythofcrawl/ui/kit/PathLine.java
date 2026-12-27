@@ -41,6 +41,9 @@ public final class PathLine extends JComponent implements OneRow.Elastic {
     private List<String> parts = List.of();
     private String path = "";
     private String before = "";
+    private String after = "";
+    /** There is room for {@link #after} at this width. */
+    private boolean tail;
     private boolean small;
     private boolean whole;
     private Consumer<String> onBranch;
@@ -119,6 +122,19 @@ public final class PathLine extends JComponent implements OneRow.Elastic {
         return this;
     }
 
+    /** V_16.23: grey words behind the path ("6 API"); the first to go when there is no room. */
+    public PathLine after(String s) {
+        if (!s.equals(after)) {
+            after = s;
+            changed();
+        }
+        return this;
+    }
+
+    public String after() {
+        return after;
+    }
+
     /** The size of a status bar. */
     public PathLine small() {
         small = true;
@@ -168,6 +184,10 @@ public final class PathLine extends JComponent implements OneRow.Elastic {
         return onOpen == null ? 0 : t.scaled(6) + t.scaled(10);
     }
 
+    private int afterWidth(Theme t) {
+        return after.isEmpty() ? 0 : t.scaled(parts.isEmpty() ? 0 : 10) + getFontMetrics(plain(t)).stringWidth(after);
+    }
+
     private int widthOf(Theme t, List<Integer> shown) {
         FontMetrics p = getFontMetrics(plain(t));
         int w = 2 * pad(t) + arrow(t) + (before.isEmpty() ? 0 : p.stringWidth(before + " "));
@@ -201,12 +221,22 @@ public final class PathLine extends JComponent implements OneRow.Elastic {
         return out;
     }
 
+    /** The most names that fit in this width; null when not even the last one does. */
+    private List<Integer> widest(Theme t, int width) {
+        for (List<Integer> w : ways()) {
+            if (widthOf(t, w) <= width) {
+                return w;
+            }
+        }
+        return null;
+    }
+
     @Override
     public int leastWidth() {
         Theme t = Theme.current();
         int n = parts.size();
         if (n == 0 || whole) {
-            return Math.min(bestWidth(), t.scaled(900));
+            return Math.min(bestWidth(), t.scaled(n == 0 && !after.isEmpty() ? 120 : 900));
         }
         int name = widthOf(t, List.of(n));
         return Math.min(name, t.scaled(300));      // a longer name than this may get dots, the other things stay
@@ -215,7 +245,7 @@ public final class PathLine extends JComponent implements OneRow.Elastic {
     @Override
     public int bestWidth() {
         Theme t = Theme.current();
-        return widthOf(t, parts.isEmpty() ? List.of() : ways().get(0));
+        return widthOf(t, parts.isEmpty() ? List.of() : ways().get(0)) + afterWidth(t);
     }
 
     @Override
@@ -248,12 +278,13 @@ public final class PathLine extends JComponent implements OneRow.Elastic {
         if (laidFor == width && laidIn == t) {
             return bits;
         }
-        List<Integer> way = List.of();
-        for (List<Integer> w : ways()) {
-            way = w;
-            if (parts.isEmpty() || widthOf(t, w) <= width) {
-                break;
-            }
+        List<Integer> way = parts.isEmpty() ? List.of() : widest(t, width - afterWidth(t));
+        tail = way != null;
+        if (way == null) {
+            way = widest(t, width);                          // the names count more than what is said about them
+        }
+        if (way == null) {
+            way = List.of(parts.size());
         }
         List<Bit> out = new ArrayList<>();
         if (!parts.isEmpty()) {
@@ -343,6 +374,12 @@ public final class PathLine extends JComponent implements OneRow.Elastic {
                     g.drawLine(b.x(), y + 2, b.x() + b.w(), y + 2);
                 }
                 end = b.x() + b.w();
+            }
+            if (tail && !after.isEmpty()) {
+                g.setFont(plain(t));
+                g.setColor(t.muted);
+                int x = bs.isEmpty() ? pad(t) + (before.isEmpty() ? 0 : p.stringWidth(before + " ")) : end + t.scaled(10);
+                g.drawString(BarButton.clip(after, p, Math.max(0, getWidth() - pad(t) - x)), x, y);
             }
             if (onOpen != null) {
                 Icon ic = Icons.chevronDown(t.muted, t.scaled(10));

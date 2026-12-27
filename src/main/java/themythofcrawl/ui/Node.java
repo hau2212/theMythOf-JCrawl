@@ -9,8 +9,9 @@ public final class Node extends DefaultMutableTreeNode {
     /**
      * {@code APIS}: collapsible bucket holding the APIs that sit directly in a folder which also has
      * sub-folders (payload = the folder path). Keeps APIs on top and sub-folders below instead of mixing them.
+     * {@code STATICS} (V_16.23): the static files of a branch on one row (payload = the folder path).
      */
-    public enum Kind { ROOT, FOLDER, APIS, CLUSTER, HELD_PENDING, GROUP, ORIG, ROLE, PLACE, GHOSTS, GHOST, MISSINGS, MISSING, LOADING }
+    public enum Kind { ROOT, FOLDER, APIS, CLUSTER, STATICS, HELD_PENDING, GROUP, ORIG, ROLE, PLACE, GHOSTS, GHOST, MISSINGS, MISSING, LOADING }
 
     /** Precomputed chip labels for folder / root rows so TreeRenderer allocates nothing while painting. */
     public record FolderMeta(String name, String levelChip, String countChip, String verdictChip, String pendingChip,
@@ -24,6 +25,14 @@ public final class Node extends DefaultMutableTreeNode {
     public final Object key;
     public final int depth;
     public FolderMeta folderMeta;
+    /** V_16.23: how many APIs and held requests need a look, right in this branch and with everything below it. */
+    int needsOwn;
+    int needsAll;
+    /** V_16.23: a browser waits for an answer, right in this branch or somewhere below it. */
+    boolean waitsOwn;
+    boolean waitsAll;
+    /** V_16.23: the names written in a heading: the way from what is chosen in the list, the branch itself last. */
+    java.util.List<String> way = java.util.List.of();
     public Object renderCache;
     public int renderStamp;
     public boolean loaded = true;

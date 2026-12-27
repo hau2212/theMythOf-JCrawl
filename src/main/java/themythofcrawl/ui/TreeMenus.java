@@ -59,6 +59,10 @@ final class TreeMenus {
                 ApiMenus.head(m, ui.engine, many);
                 ApiMenus.fill(m, ui, many, new ApiMenus.At(c, x, y, List.of(), () -> ui.tick(true)));
             }
+            case STATICS -> {
+                ApiMenus.head(m, ui.engine, many);
+                ApiMenus.fill(m, ui, many, new ApiMenus.At(c, x, y, List.of(), () -> ui.tick(true)));
+            }
             case CLUSTER -> cluster(m, ui, (GroupCluster) n.payload, many);
             case GROUP, ORIG, ROLE -> {
                 ApiGroup g = BranchTree.groupOf(n);
@@ -97,15 +101,13 @@ final class TreeMenus {
         }
 
         m.cluster(Theme.Cluster.VIEW);
-        boolean only = tree.focusPath() != null && (!folder || Hierarchy.same(tree.focusPath(), path));
-        if (tree == ui.api.tree) {                                   // a click on a branch there is the filter already
-            if (!ui.api.branches().isEmpty()) {
-                m.item("Xem lại mọi nhánh", Icons::focus, ui.api::showAll);
-            }
-        } else if (only) {
-            m.item("Hiện lại mọi nhánh", Icons::focus, ui.treeTab::clearFocusBranch);
-        } else if (folder) {
-            m.item("Chỉ hiện nhánh này", Icons::focus, () -> ui.treeTab.setFocusBranch(path, true));
+        boolean table = tree == ui.api.tree;                          // a click on a branch of the list is the filter already
+        List<String> of = table ? ui.api.branches() : ui.treeTab.side.chosen();
+        if (folder && tree == ui.treeTab.tree && !(of.size() == 1 && Hierarchy.same(of.get(0), path))) {
+            m.item("Chỉ xem nhánh này", Icons::focus, () -> ui.treeTab.setFocusBranch(path, true));
+        }
+        if (!of.isEmpty()) {
+            m.item("Xem lại mọi nhánh", Icons::focus, table ? ui.api::showAll : ui.treeTab::clearFocusBranch);
         }
         if (folder) {
             boolean now = Hierarchy.same(engine.activeBranch().name(), path);
@@ -114,7 +116,8 @@ final class TreeMenus {
 
         List<PendingRequest> held = tree.selectedHeld();
         m.cluster(Theme.Cluster.SEND);
-        m.item(folder ? "Gửi cả nhánh" : "Gửi tất cả API", Icons::send, many.size() + " API" + (held.isEmpty() ? "" : ", " + held.size() + " chờ duyệt"),
+        boolean part = folder && tree == ui.treeTab.tree && ui.engine.groupsUnder(path).size() > many.size();
+        m.item(part ? "Gửi các API ngay trong nhánh" : folder ? "Gửi cả nhánh" : "Gửi tất cả API", Icons::send, many.size() + " API" + (held.isEmpty() ? "" : ", " + held.size() + " chờ duyệt"),
                 !many.isEmpty() || !held.isEmpty(), () -> sendBranch(ui, many, held));
         ClusterMenu other = m.sub("Gửi cách khác", Icons::sliders);
         SendMenus.fill(other, ui, many, null);
@@ -159,7 +162,7 @@ final class TreeMenus {
                 : "Đã tắt chờ duyệt cho nhánh " + Hierarchy.leaf(branch), ui.engine.gate().branch(branch, on ? ActionPolicy.ProxyEffect.INTERCEPT_WAIT : null), null);
     }
 
-    private static void sendBranch(MainPanel ui, List<ApiGroup> many, List<PendingRequest> held) {
+    static void sendBranch(MainPanel ui, List<ApiGroup> many, List<PendingRequest> held) {
         if (!held.isEmpty() && HeldSend.go(ui, held, ResolutionKind.FORWARD).stopped()) {
             return;
         }

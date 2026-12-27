@@ -16,27 +16,28 @@ import themythofcrawl.app.Prefs;
 import themythofcrawl.ui.theme.Theme;
 
 /**
- * V_7.0 tree-table grid: API, role and held rows of a branch tree paint Method / Path / Status /
- * Length / Kết quả Role at the same x whatever their depth, so every API row of the Cây tab lines up
- * like Burp's HTTP history while the branch hierarchy keeps its indentation in the first column.
+ * The columns of the APIs under headings: API, role and held rows show the same thing at the same x, whatever they lie in.
  * A header strip ({@link Header}) shows the titles and lets the user drag column edges.
  * V_16.21: in a tree that fits its view ({@code ThemedTree.setFits}) the columns share the width that is seen.
+ * V_16.23: the words and the order are those of "Bảng API"; the branch stands in the heading, so the first column is only the number.
  */
 public final class TreeColumns {
     public static final String CLIENT_KEY = "tmoc.tree.columns";
-    /** V_15.12: new key (the Excel column changed the order, old saved widths would land on the wrong columns). */
-    public static final String PREF_KEY = "tmoc.ui.treeColumns.v1512";
+    /** V_16.23: a new key: the columns have another order, old saved widths would land on the wrong ones. */
+    public static final String PREF_KEY = "tmoc.ui.treeColumns.v1623";
+    /** Between the edge of a column and what stands in it. */
+    static final int PAD = 7;
 
     public enum Col {
-        TREE("Nhánh / API", 300, 140),
-        METHOD("Method", 74, 50),
-        PATH("Path", 380, 120),
-        STATUS("Status", 60, 44),
-        LENGTH("Length", 70, 44),
-        /** V_16.16: the number (STT) of the API; that of an Excel row has the icon, a click opens the row. */
+        TREE("API", 84, 70),
+        /** The number in the list of the client; only there while the project has a list. */
         EXCEL("STT", 66, 44),
-        ROLES("Kết quả vai trò", 150, 60),
-        VERDICT("Đánh giá · Nhãn", 260, 80);
+        METHOD("Method", 76, 56),
+        PATH("Đường dẫn", 380, 120),
+        STATUS("Mã", 56, 44),
+        LENGTH("Độ dài", 76, 50),
+        ROLES("Từng vai trò", 180, 60),
+        VERDICT("Đánh giá", 320, 80);
 
         public final String title;
         final int defaultWidth;
@@ -148,9 +149,11 @@ public final class TreeColumns {
         private final int gen;
         private final int deep;
         private final int unit;
+        private final boolean list;
         private final int[] from;
 
-        private Fit(int room, int gen, int deep, int unit, int[] wide) {
+        private Fit(int room, int gen, int deep, int unit, boolean list, int[] wide) {
+            this.list = list;
             this.room = room;
             this.gen = gen;
             this.deep = deep;
@@ -175,14 +178,24 @@ public final class TreeColumns {
     }
 
     private static final String FIT_KEY = "tmoc.tree.columns.fit";
+    private static final String LIST_KEY = "tmoc.tree.columns.list";
     private static final String DEEP_KEY = "tmoc.tree.columns.deep";
-    /** Who gives way first, and down to what, when there is not room for everybody; then all of them down to the least. */
-    private static final Col[] GIVES = {Col.PATH, Col.VERDICT, Col.TREE, Col.ROLES, Col.LENGTH, Col.EXCEL, Col.STATUS, Col.METHOD};
-    private static final int[] FIRST = {200, 160, 220, 110, 60, 60, 56, 66};
+    /** Who gives way first, and down to what, when there is not room for everybody; the path keeps its letters the longest. */
+    private static final Col[] GIVES = {Col.VERDICT, Col.PATH, Col.ROLES, Col.LENGTH, Col.EXCEL, Col.STATUS, Col.METHOD, Col.TREE};
+    private static final int[][] DOWN_TO = {{230, 300, 90, 60, 60, 50, 66, 78}, {150, 200, 90, 60, 60, 50, 66, 78}};
 
     /** How many levels down the deepest API of the tree is: the first column keeps room for its name. */
     static void deepest(JTree tree, int level) {
         tree.putClientProperty(DEEP_KEY, level);
+    }
+
+    /** Whether the project has a list of APIs of the client: without one their numbers need no column. */
+    static void listed(JTree tree, boolean on) {
+        tree.putClientProperty(LIST_KEY, on);
+    }
+
+    private static boolean gone(JTree tree, Col c) {
+        return c == Col.EXCEL && tree != null && Boolean.FALSE.equals(tree.getClientProperty(LIST_KEY));
     }
 
     static Fit fit(JTree tree, Theme th) {
@@ -192,23 +205,18 @@ public final class TreeColumns {
         int gen = generation();
         int unit = th.scaled(100);
         Object was = tree == null ? null : tree.getClientProperty(FIT_KEY);
-        if (was instanceof Fit f && f.room == room && f.gen == gen && f.deep == deep && f.unit == unit) {
+        if (was instanceof Fit f && f.room == room && f.gen == gen && f.deep == deep && f.unit == unit && f.list != gone(tree, Col.EXCEL)) {
             return f;
         }
         int[] wide = new int[COLS.length];
         for (int i = 0; i < wide.length; i++) {
-            wide[i] = th.scaled(width(COLS[i]));
+            wide[i] = gone(tree, COLS[i]) ? 0 : th.scaled(width(COLS[i]));
         }
         if (room > 0) {
-            int need = deep == 0 ? 0 : nodeX(tree, deep) + th.scaled(110);
-            int others = 0;
-            for (Col c : COLS) {
-                others += c == Col.TREE ? 0 : c.minWidth * unit / 100;
-            }
-            // deep names give way before the last column leaves the page
-            share(wide, room, Math.min(need, Math.min(room * 45 / 100, Math.max(Col.TREE.minWidth * unit / 100, room - others))), unit);
+            // the dot and a number of four digits, however deep the API lies
+            share(wide, room, deep == 0 ? 0 : nodeX(tree, deep) + th.scaled(50), unit);
         }
-        Fit f = new Fit(room, gen, deep, unit, wide);
+        Fit f = new Fit(room, gen, deep, unit, !gone(tree, Col.EXCEL), wide);
         if (tree != null) {
             tree.putClientProperty(FIT_KEY, f);
         }
@@ -231,11 +239,11 @@ public final class TreeColumns {
             wide[last] += over / 2;
             return;
         }
-        for (int round = 0; round < 2; round++) {
+        for (int round = 0; round <= DOWN_TO.length; round++) {
             for (int i = 0; i < GIVES.length && over < 0; i++) {
                 int c = GIVES[i].ordinal();
-                int least = (round == 0 ? FIRST[i] : GIVES[i].minWidth) * unit / 100;
-                int gives = Math.min(-over, wide[c] - (c == tree ? Math.max(least, first) : least));
+                int least = (round < DOWN_TO.length ? DOWN_TO[round][i] : GIVES[i].minWidth) * unit / 100;
+                int gives = Math.min(-over, wide[c] - (c == tree ? Math.max(least, first) : least));   // a column that is not there has nothing to give
                 if (gives > 0) {
                     wide[c] -= gives;
                     over += gives;
@@ -263,6 +271,9 @@ public final class TreeColumns {
     static synchronized void keep(int[] wide, int unit) {
         boolean changed = false;
         for (int i = 0; i < wide.length; i++) {
+            if (wide[i] == 0) {
+                continue;          // not shown now, it keeps the width it had
+            }
             int w = Math.max(COLS[i].minWidth, (int) Math.round(wide[i] * 100.0 / unit));
             changed |= WIDTHS[i] != w;
             WIDTHS[i] = w;
@@ -366,7 +377,7 @@ public final class TreeColumns {
             Fit f = fit(tree, th);
             int grab = th.scaled(4);
             for (Col c : COLS) {
-                if (c != Col.VERDICT && Math.abs(x - f.end(c)) <= grab) {
+                if (c != Col.VERDICT && f.width(c) > 0 && Math.abs(x - f.end(c)) <= grab) {
                     return c;
                 }
             }
@@ -375,7 +386,7 @@ public final class TreeColumns {
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(1, Theme.current().scaled(24));     // the view makes it as wide as the tree
+            return new Dimension(1, Theme.current().scaled(28));     // the view makes it as wide as the tree
         }
 
         @Override
@@ -390,19 +401,24 @@ public final class TreeColumns {
                 g2.fillRect(0, 0, w, h);
                 g2.setColor(th.border);
                 g2.drawLine(0, h - 1, w, h - 1);
-                g2.setFont(th.smallBoldFont);
+                g2.setFont(th.boldFont);
                 FontMetrics fm = g2.getFontMetrics();
                 int ty = (h - fm.getHeight()) / 2 + fm.getAscent();
-                int pad = th.scaled(7);
+                int pad = th.scaled(PAD);
                 Fit f = fit(tree, th);
                 for (Col c : COLS) {
                     int x = f.start(c);
                     int cw = f.width(c);
-                    g2.setColor(th.fg);
-                    g2.drawString(themythofcrawl.ui.kit.BarButton.clip(c.title, fm, cw - pad * 2), x + pad, ty);
-                    g2.setColor(th.border);
+                    if (cw <= 0) {
+                        continue;
+                    }
+                    String name = themythofcrawl.ui.kit.BarButton.clip(c.title, fm, cw - pad * 2);
+                    g2.setColor(th.muted);
+                    // numbers end at the right edge of their column, and so does its name
+                    g2.drawString(name, c == Col.TREE || c == Col.LENGTH ? x + cw - pad - fm.stringWidth(name) : x + pad, ty);
                     if (c != Col.VERDICT) {
-                        g2.drawLine(x + cw - 1, th.scaled(4), x + cw - 1, h - th.scaled(4));
+                        g2.setColor(th.grid);
+                        g2.drawLine(x + cw - 1, th.scaled(6), x + cw - 1, h - th.scaled(7));
                     }
                 }
             } finally {

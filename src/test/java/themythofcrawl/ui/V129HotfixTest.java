@@ -28,8 +28,8 @@ class V129HotfixTest {
     }
 
     /**
-     * V_12.9 fixed colours drawn over the expand arrows by painting only at the left edge. V_16.15 paints one lane per
-     * level inside the indentation again, but the tree sets the indentation itself, so the arrow has a place of its own.
+     * V_12.9 fixed colours drawn over the expand arrows by painting only at the left edge. V_16.15 painted lanes in the
+     * indentation; V_16.23 paints nothing there again, and the arrow of a level lies before the name of that level.
      */
     @Test
     void coloursNeverReachTheExpandArrows() {
@@ -46,14 +46,20 @@ class V129HotfixTest {
             tree.setBackground(java.awt.Color.WHITE);
             tree.setForeground(java.awt.Color.BLACK);
             tree.setShowsRootHandles(false);
-            new BranchColorPainter(e).install(tree);
-            ThemedTree.Lanes l = BranchColorPainter.lanes(th);
-            for (int level = 1; level < 6; level++) {
-                int cell = TreeColumns.nodeX(tree, level);
-                int arrowLeft = cell - l.arrowToCell() + 1 - th.scaled(4);
-                int laneRight = BranchColorPainter.laneX(tree, th, level) + th.scaled(BranchColorPainter.FRAME_LEFT);
-                assertTrue(laneRight <= arrowLeft, "level " + level + ": lane ends at " + laneRight + ", arrow starts at " + arrowLeft);
-                assertEquals(cell, BranchColorPainter.laneX(tree, th, level + 1), "the next level's lane starts where this level's cell does");
+            BranchColorPainter look = new BranchColorPainter(e);
+            look.install(tree);
+            for (boolean page : new boolean[] {false, true}) {
+                look.sections(page);
+                ThemedTree.Lanes l = look.lanes(th);
+                for (int level = 1; level < 6; level++) {
+                    int arrow = tree.nodeX(level) - look.arrowBack(th), half = th.scaled(4);
+                    assertTrue(arrow - half > (page ? th.scaled(BranchColorPainter.STRIP) : 0), "level " + level + ": the arrow is not under the colour, x=" + arrow);
+                    assertTrue(arrow + half <= tree.nodeX(level), "level " + level + ": the arrow does not touch the name");
+                    assertTrue(l.arrowWidth() >= 2 * half, "it can be hit");
+                    if (!page) {
+                        assertTrue(level < 2 || arrow - half > tree.nodeX(level - 1) - look.arrowBack(th), "one step to the right for each level");
+                    }
+                }
             }
         } finally {
             e.close();

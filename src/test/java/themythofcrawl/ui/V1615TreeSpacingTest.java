@@ -3,30 +3,45 @@ package themythofcrawl.ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Rectangle;
 import java.util.Arrays;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
 import themythofcrawl.core.TreeSpacing;
 import themythofcrawl.ui.theme.Theme;
 
-/** V_16.15: rows are as high as their kind says, in all three spacings; the columns stay in line. */
+/** V_16.15: rows are as high as the setting says, in all spacings and both shapes of the tree; the columns stay in line. */
 class V1615TreeSpacingTest {
     @Test
-    void heightsByKindOfRow() throws Exception {
+    void heightsAreWhatTheSettingSays() throws Exception {
         try (TreeSite s = new TreeSite().shop()) {
             for (TreeSpacing sp : TreeSpacing.values()) {
-                s.set(c -> c.treeSpacing = sp.name());
-                TreeSite.onEdt(() -> {
-                    s.build();
-                    rows(s, sp);
-                    int[] before = heights(s);
-                    s.tree.updateUI();          // a new look and feel puts its own renderer sizes and indents back
-                    s.tree.remeasure();
-                    s.size();
-                    rows(s, sp);
-                    assertEquals(Arrays.toString(before), Arrays.toString(heights(s)), "same after the look and feel changed");
+                s.set(c -> {
+                    c.treeSpacing = sp.name();
+                    c.treeRow = 37;
+                    c.treeIndent = 21;
+                    c.treeGap = 14;
                 });
+                TreeSpacing.Size size = sp == TreeSpacing.CUSTOM ? new TreeSpacing.Size(37, 21, 14) : sp.size;
+                assertEquals(size, s.e.config().treeSize());
+                for (boolean page : new boolean[] {false, true}) {
+                    TreeSite.onEdt(() -> {
+                        if (page) {
+                            s.page();
+                        } else {
+                            s.build();
+                        }
+                        rows(s, size, sp + (page ? " page" : " list"));
+                        int[] before = heights(s);
+                        s.tree.updateUI();          // a new look and feel puts its own renderer sizes and indents back
+                        s.tree.remeasure();
+                        s.size();
+                        rows(s, size, sp + " again");
+                        assertEquals(Arrays.toString(before), Arrays.toString(heights(s)), "same after the look and feel changed");
+                    });
+                }
             }
         }
     }
@@ -39,42 +54,35 @@ class V1615TreeSpacingTest {
         return h;
     }
 
-    private static void rows(TreeSite s, TreeSpacing sp) {
+    private static void rows(TreeSite s, TreeSpacing.Size size, String at) {
         Theme th = s.th();
         int y = s.tree.getInsets().top;
-        int x = -1;
         for (int r = 0; r < s.tree.getRowCount(); r++) {
             Node n = s.node(r);
-            TreeSpacing.Row kind = switch (n.kind) {
-                case ROOT -> TreeSpacing.Row.ROOT;
-                case FOLDER -> n.firstLevel() == 1 ? TreeSpacing.Row.TOP : n.firstLevel() == 2 ? TreeSpacing.Row.CLUSTER : TreeSpacing.Row.BRANCH;
-                default -> TreeSpacing.Row.ITEM;
-            };
-            int gap = sp.gap(kind) == 0 ? 0 : th.scaled(sp.gap(kind));
-            assertEquals(th.scaled(sp.height(kind)) + gap, s.tree.getRowBounds(r).height, sp + " " + n.label);
-            assertEquals(y, s.tree.getRowBounds(r).y, "no holes, no overlap");
-            y += s.tree.getRowBounds(r).height;
-            if (n.kind == Node.Kind.GROUP) {
-                int col = TreeColumns.nodeX(s.tree, n.getLevel());
-                assertEquals(col, s.tree.getRowBounds(r).x, "content starts at the indentation of its level");
-                x = Math.max(x, col);
+            Rectangle b = s.tree.getRowBounds(r);
+            boolean head = s.bt.look().heading(n);
+            int gap = head && r > 0 ? th.scaled(size.gap()) : 0;
+            assertEquals(gap, s.bt.look().gap(th, n), at + " " + n.label);
+            assertEquals(gap + th.scaled(size.row() + (head ? BranchColorPainter.HEAD_MORE : 0)), b.height, at + " " + n.label);
+            assertEquals(y, b.y, "no holes, no overlap");
+            y += b.height;
+            assertEquals(TreeColumns.nodeX(s.tree, n.getLevel()), b.x, "content starts at the indentation of its level");
+            if (!s.bt.look().sections() && n.getLevel() > 1) {
+                assertEquals(s.bounds((Node) n.getParent()).x + th.scaled(size.indent()), b.x, at + " " + n.label);
             }
         }
-        assertTrue(x > 0);
     }
 
     @Test
-    void widerIsWiderAndBranchesStandOutFromApis() {
-        for (TreeSpacing.Row row : TreeSpacing.Row.values()) {
-            assertTrue(TreeSpacing.COMPACT.height(row) < TreeSpacing.NORMAL.height(row));
-            assertTrue(TreeSpacing.NORMAL.height(row) < TreeSpacing.WIDE.height(row));
-        }
-        for (TreeSpacing sp : TreeSpacing.values()) {
-            assertTrue(sp.height(TreeSpacing.Row.CLUSTER) > sp.height(TreeSpacing.Row.BRANCH));
-            assertTrue(sp.height(TreeSpacing.Row.BRANCH) > sp.height(TreeSpacing.Row.ITEM));
-            assertTrue(sp.gap(TreeSpacing.Row.CLUSTER) > sp.gap(TreeSpacing.Row.BRANCH));
-            assertEquals(0, sp.gap(TreeSpacing.Row.ITEM));
-        }
+    void widerIsWiderAndNothingIsOutOfItsLimits() {
+        TreeSpacing.Size a = TreeSpacing.COMPACT.size, b = TreeSpacing.NORMAL.size, c = TreeSpacing.WIDE.size;
+        assertTrue(a.row() < b.row() && b.row() < c.row());
+        assertTrue(a.indent() < b.indent() && b.indent() < c.indent());
+        assertTrue(a.gap() < b.gap() && b.gap() < c.gap());
+        assertEquals(new TreeSpacing.Size(TreeSpacing.ROW_LEAST, TreeSpacing.INDENT_LEAST, TreeSpacing.GAP_LEAST), new TreeSpacing.Size(-5, 0, 0));
+        assertEquals(new TreeSpacing.Size(TreeSpacing.ROW_MOST, TreeSpacing.INDENT_MOST, TreeSpacing.GAP_MOST), new TreeSpacing.Size(900, 900, 900));
+        assertEquals(TreeSpacing.WIDE, c.preset());
+        assertEquals(TreeSpacing.CUSTOM, new TreeSpacing.Size(33, 24, 8).preset());
         assertEquals(TreeSpacing.NORMAL, TreeSpacing.of("something old"));
         assertEquals(TreeSpacing.NORMAL, TreeSpacing.of(null));
     }
@@ -88,6 +96,11 @@ class V1615TreeSpacingTest {
                 c.treeWorkMode = "HIDE";
                 c.treeChains = false;
                 c.treeApiRow = true;
+                c.treeRow = 41;
+                c.treeIndent = 13;
+                c.treeGap = 19;
+                c.treeIcons = "WORD";
+                c.treeStatics = !c.treeStatics;
             });
             themythofcrawl.core.Config back = themythofcrawl.core.Config.fromMap(s.e.config().toMap());
             assertEquals("WIDE", back.treeSpacing);
@@ -95,6 +108,9 @@ class V1615TreeSpacingTest {
             assertEquals("HIDE", back.treeWorkMode);
             assertEquals(false, back.treeChains);
             assertEquals(true, back.treeApiRow);
+            assertEquals(List.of(41, 13, 19), List.of(back.treeRow, back.treeIndent, back.treeGap));
+            assertEquals("WORD", back.treeIcons);
+            assertEquals(!new themythofcrawl.core.Config().treeStatics, back.treeStatics);
         }
     }
 }

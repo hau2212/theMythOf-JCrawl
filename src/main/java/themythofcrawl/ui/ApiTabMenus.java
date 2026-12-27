@@ -153,7 +153,7 @@ final class ApiTabMenus {
 
     private void layout(ClusterMenu m) {
         m.cluster(Theme.Cluster.VIEW);
-        keyed(m, "Cây nhánh bên trái", "Ctrl+Alt+1", tab.paneVisible(ApiTab.Pane.TREE), () -> tab.togglePane(ApiTab.Pane.TREE));
+        keyed(m, "Danh sách nhánh bên trái", "Ctrl+Alt+1", tab.paneVisible(ApiTab.Pane.TREE), () -> tab.togglePane(ApiTab.Pane.TREE));
         keyed(m, "Khung chi tiết", "Ctrl+Alt+2", tab.paneVisible(ApiTab.Pane.DETAIL), () -> tab.togglePane(ApiTab.Pane.DETAIL));
         keyed(m, "Thanh tìm và lọc", "Ctrl+Alt+3", tab.paneVisible(ApiTab.Pane.TOOLBAR), () -> tab.togglePane(ApiTab.Pane.TOOLBAR));
         keyed(m, "Menu trái có tên", "Ctrl+Alt+M", !ui.shell.railCollapsed(), () -> ui.shell.setRailCollapsed(!ui.shell.railCollapsed()));
@@ -161,7 +161,7 @@ final class ApiTabMenus {
             ui.setHeaderVisible(!ui.headerVisible());
             tab.saveLayout();
         });
-        keyed(m, "Hiện từng API trong cây", "", tab.tree.showApis(), () -> tab.setTreeShowsApis(!tab.tree.showApis()));
+        keyed(m, "Hiện từng API trong danh sách nhánh", "", tab.tree.showApis(), () -> tab.setTreeShowsApis(!tab.tree.showApis()));
         m.cluster(Theme.Cluster.VIEW).note("Bố cục có sẵn");
         m.item("Crawl: cây và bảng", Icons::folder, () -> tab.applyPreset("crawl"));
         m.item("Phân tích: bảng và chi tiết", Icons::sliders, () -> tab.applyPreset("analyze"));

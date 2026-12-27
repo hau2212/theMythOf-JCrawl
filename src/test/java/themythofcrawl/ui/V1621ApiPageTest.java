@@ -160,19 +160,24 @@ class V1621ApiPageTest {
             assertTrue(own < cart, "a branch below it has an API too");
             w.act(() -> assertTrue(p.tree.selectBranchPath(ListWorld.CART)));
             assertEquals(cart, ListWorld.get(() -> p.table.getRowCount()).longValue());
-            List<String> said = ListWorld.get(() -> ListWorld.texts(p.where));
-            assertTrue(said.contains("Đang xem nhánh") && said.contains("Xem cả " + all + " API") && said.contains("Kèm nhánh con"), said.toString());
-            w.act(() -> p.subs.doClick(0));
+            assertEquals(ListWorld.CART, ListWorld.get(p.head.path::path));
+            assertEquals(cart + " API", ListWorld.get(p.head.path::after));
+            assertTrue(ListWorld.get(() -> ListWorld.texts(p.head.panel)).containsAll(List.of("Xem tất cả", "Gửi cả nhánh")));
+            assertEquals(true, ListWorld.get(p.head::deep), "with the branches below it");
+            w.act(() -> p.head.deep.setSelectedIndex(0, true));
             assertEquals(own, ListWorld.get(() -> p.table.getRowCount()).longValue());
-            w.act(() -> p.subs.doClick(0));
+            assertEquals(own + " API", ListWorld.get(p.head.path::after));
+            w.act(() -> p.head.deep.setSelectedIndex(1, true));
             // two branches at once
             w.act(() -> {
                 p.tree.tree.setSelectionRows(new int[] {row(p, ListWorld.CART), row(p, ListWorld.USER)});
             });
             long two = cart + w.t.engine.groups().stream().filter(g -> g.branch().startsWith(ListWorld.USER)).count();
             assertEquals(two, ListWorld.get(() -> p.table.getRowCount()).longValue());
-            assertTrue(ListWorld.get(() -> ListWorld.texts(p.where)).contains("Đang xem 2 nhánh:"));
-            w.act(() -> p.everything.doClick(0));
+            assertTrue(ListWorld.get(p.head.path::after).endsWith(two + " API"));
+            assertEquals(2, ListWorld.get(p.head::branches).size());
+            w.act(() -> p.head.all.doClick(0));
+            assertEquals("Tất cả nhánh", ListWorld.get(p.head.path::path));
             assertEquals(all, ListWorld.get(() -> p.table.getRowCount()));
             assertEquals(0, ListWorld.get(() -> p.tree.tree.getSelectionCount()), "the tree does not say something else than the table");
             w.act(() -> {
@@ -262,10 +267,10 @@ class V1621ApiPageTest {
                 p.tree.selectBranchPath(ListWorld.CART);
             });
             assertEquals(0, ListWorld.get(() -> p.table.getRowCount()));
-            assertEquals("Không có API nào khớp", ListWorld.get(p.empty::title));
-            String said = String.join(" ", ListWorld.get(() -> ListWorld.texts(p.empty)));
+            assertEquals("Không có API nào khớp", ListWorld.get(p.blank.empty::title));
+            String said = String.join(" ", ListWorld.get(() -> ListWorld.texts(p.blank.empty)));
             assertTrue(said.contains("Đúng hết") && said.contains("\"khong co\"") && said.contains("nhánh"), said);
-            w.act(() -> p.emptyMain.doClick(0));
+            w.act(() -> p.blank.main.doClick(0));
             assertEquals(all.size(), ListWorld.get(() -> p.table.getRowCount()));
             assertEquals("", ListWorld.get(p.search::getText));
             assertNull(ListWorld.get(p.chips::on));
@@ -475,14 +480,16 @@ class V1621ApiPageTest {
             w.act(() -> {
                 p.setTreeShowsApis(true);
                 p.tree.expandFolders(true);
-                p.tree.tree.setSize(300, 2000);
-                p.tree.tree.doLayout();
                 p.tree.selectGroup(g);
+                p.side.split.setSize(1200, 700);
+                p.side.split.doLayout();
+                p.side.panel.doLayout();
             });
             assertSame(g, ListWorld.get(p::currentGroup));
             Node n = ListWorld.get(() -> p.tree.selectedNode());
             assertEquals(0, n.getChildCount());
-            assertTrue(ListWorld.get(() -> p.tree.tree.getPathBounds(p.tree.tree.getSelectionPath())).getMaxX() <= 300, "nothing to scroll sideways");
+            assertEquals(true, ListWorld.get(() -> p.tree.tree.getScrollableTracksViewportWidth()), "nothing to scroll sideways");
+            assertEquals(true, ListWorld.get(() -> p.tree.tree.getPreferredSize().height > 20 * p.tree.tree.getRowCount()), "one line for each");
             w.act(() -> p.setTreeShowsApis(false));
             assertFalse(ListWorld.get(() -> p.tree.showApis()));
         } finally {
@@ -502,7 +509,7 @@ class V1621ApiPageTest {
                 c.captureEnabled = on;
                 t.engine.applyConfig(c);
                 FakeTracking.edt(p::reloadAll);
-                assertEquals(on ? "Chọn nhánh đích..." : "Bật bắt request", ListWorld.get(p.emptyMain::getText));
+                assertEquals(on ? "Chọn nhánh đích..." : "Bật bắt request", ListWorld.get(p.blank.main::getText));
             }
         } finally {
             t.close();
@@ -520,8 +527,8 @@ class V1621ApiPageTest {
                 p.reloadAll();
                 p.setFocusBranch(none, true);
             });
-            assertEquals("Nhánh này chưa có API", ListWorld.get(p.empty::title));
-            assertEquals("Xem cả " + w.t.engine.groups().size() + " API", ListWorld.get(p.emptyMain::getText));
+            assertEquals("Nhánh này chưa có API", ListWorld.get(p.blank.empty::title));
+            assertEquals("Xem cả " + w.t.engine.groups().size() + " API", ListWorld.get(p.blank.main::getText));
             w.act(() -> {
                 w.t.engine.deletePrefix(none, false);
                 p.reloadAll();

@@ -65,6 +65,7 @@ public class V1615MenuTest {
                 try {
                     ui.tick(true);
                     ui.treeTab.tree.rebuild(true);     // built only when on screen; here nothing is
+                    ui.treeTab.side.rebuild();
                     ui.history.reload();
                     body.run(ui, e);
                 } catch (Throwable x) {
@@ -84,8 +85,9 @@ public class V1615MenuTest {
     /** Every list of the crawl pages and the top bar. */
     static Map<String, JPopupMenu> all(MainPanel ui, Engine e) {
         Map<String, JPopupMenu> out = new LinkedHashMap<>();
-        for (BranchTree tree : List.of(ui.treeTab.tree)) {
-            String of = "Cây: ";
+        for (BranchTree tree : List.of(ui.treeTab.side.tree, ui.treeTab.tree)) {
+            String of = tree == ui.treeTab.tree ? "Cây: " : "Cây, danh sách nhánh: ";
+            ui.treeTab.look(List.of(), true);            // a row that was picked in the list shows only its branch beside it
             tree.expandFolders(true);
             for (int r = 0; r < tree.tree.getRowCount(); r++) {
                 tree.tree.expandRow(r);
@@ -229,7 +231,7 @@ public class V1615MenuTest {
             List<String> outer = java.util.Arrays.stream(m.getComponents()).filter(c -> c instanceof JMenuItem).map(c -> ((JMenuItem) c).getText()).toList();
             assertTrue(outer.size() <= 10, outer.toString());
             List<String> all = words(m);
-            for (String want : List.of("Chỉ hiện nhánh này", "Đặt làm nhánh đích", "Gửi cả nhánh", "Chọn vai trò...", "Mở trong Repeater",
+            for (String want : List.of("Chỉ xem nhánh này", "Đặt làm nhánh đích", "Gửi cả nhánh", "Chọn vai trò...", "Mở trong Repeater",
                     "Thêm mục con...", "Đổi tên, chuyển chỗ...", "Đổi loại và icon...", "Đổi màu...", "Chuyển API sang nhánh khác...", "Đưa API về vị trí trước",
                     "Bật, tắt vai trò...", "Chờ duyệt: request vào nhánh này phải đợi bấm Gửi", "Luật cho nhánh này...", "Đường dẫn nhánh",
                     "STT và đường dẫn của các API", "Xóa nhánh...")) {
@@ -325,7 +327,7 @@ public class V1615MenuTest {
             assertNotNull(button);
             List<String> all = words(button);
             assertEquals(right, all.subList(0, right.size()));
-            assertTrue(all.containsAll(List.of("Cả cây", "Mở hết", "Thu hết")), all.toString());
+            assertTrue(all.containsAll(List.of("Cả trang", "Mở hết", "Thu hết", "Danh sách nhánh bên trái", "Khung chi tiết")), all.toString());
         });
     }
 

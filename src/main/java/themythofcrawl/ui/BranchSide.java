@@ -1,0 +1,379 @@
+package themythofcrawl.ui;
+
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.HierarchyEvent;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import javax.swing.BorderFactory;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
+import javax.swing.Timer;
+import javax.swing.tree.TreePath;
+
+import themythofcrawl.app.Engine;
+import themythofcrawl.core.Hierarchy;
+import themythofcrawl.core.Text;
+import themythofcrawl.ui.kit.BarButton;
+import themythofcrawl.ui.kit.OneRow;
+import themythofcrawl.ui.kit.SearchField;
+import themythofcrawl.ui.kit.ThemedTree;
+import themythofcrawl.ui.theme.Theme;
+
+/**
+ * V_16.23: the branches beside the APIs. "Theo nhánh" and "Bảng API" have the same list: the same rows, the same width, the same branches
+ * open and the same one chosen, so that nothing moves when the view is changed. A field to look for a branch on top, what can be done with
+ * the list below it. The page says what a click means.
+ */
+final class BranchSide {
+    static final String KEY_WIDTH = "tmoc.ui.api.tree.w";
+    private static final int USUAL = 290, LEAST = 180;
+
+    final JPanel panel = new JPanel(new BorderLayout());
+    final JSplitPane split;
+    final BranchTree tree;
+    final SearchField find = new SearchField("Tìm nhánh", 10);
+    final BarButton add = new BarButton("Thêm nhánh").glyph(Icons::plus);
+    final BarButton fold = BarButton.icon(Icons::chevronsUp, "Thu hết");
+    final BarButton more = BarButton.icon(Icons::more, "Việc với danh sách nhánh");
+    private final MainPanel ui;
+    private final Engine engine;
+    private final JLabel none = Ui.muted("Không có nhánh nào có tên như vậy");
+    private final Timer typing = new Timer(140, Ui.safe(e -> type()));
+    private Runnable picked = () -> { };
+    private Runnable everything = () -> { };
+    private Consumer<List<String>> gone = l -> { };
+    private Consumer<ClusterMenu> lines = m -> { };
+    /** The branches the page shows; none = all of them. */
+    private List<String> chosen = List.of();
+    private boolean arranging, built;
+    /** The same list on the other page. */
+    private BranchSide twin;
+    /** The width when the list was given its part of it, and how much that was. */
+    private int divided, put;
+
+    BranchSide(MainPanel ui, boolean apis, boolean held, Component beside) {
+        this.ui = ui;
+        this.engine = ui.engine;
+        typing.setRepeats(false);
+        tree = new BranchTree(engine);
+        tree.side(apis, held);
+        tree.onMove(ui::moveViaDragDrop);
+        tree.onChip((c, g, t, x, y) -> ui.chip(c, g, t, x, y));
+        tree.onRebuilt(this::rebuilt);
+        tree.tree.getAccessibleContext().setAccessibleName("Các nhánh");
+        tree.tree.addTreeSelectionListener(e -> {
+            ((ThemedTree) tree.tree).repaintRow(tree.tree.getPathForRow(0));          // "Tất cả nhánh" is the one when no other is
+            if (!tree.restoring() && !arranging) {
+                picked.run();
+            }
+        });
+        tree.tree.addTreeExpansionListener(new javax.swing.event.TreeExpansionListener() {
+            @Override
+            public void treeExpanded(javax.swing.event.TreeExpansionEvent e) {
+                folds();
+            }
+
+            @Override
+            public void treeCollapsed(javax.swing.event.TreeExpansionEvent e) {
+                folds();
+            }
+        });
+        tree.tree.addMouseListener(ApiTab.treePopup(tree.tree, e -> {
+            ui.useSource(tree);
+            TreeMenus.show(ui, tree, e.getComponent(), e.getX(), e.getY());
+        }));
+        Ui.key(tree.tree, "ctrl shift C", () -> {
+            ui.useSource(tree);
+            ui.copy(ui.scope().groups());
+        });
+        Ui.key(tree.tree, "ESCAPE", () -> everything.run());
+
+        find.setToolTipText("Chỉ hiện nhánh có tên như vậy, không cần gõ dấu. Enter để xem nhánh đầu tiên");
+        find.getAccessibleContext().setAccessibleName("Tìm nhánh");
+        find.onChange(q -> typing.restart());
+        Ui.key(find, "ENTER", this::first);
+        Ui.key(find, "DOWN", () -> tree.tree.requestFocusInWindow());
+        Ui.key(find, "ESCAPE", () -> find.setText(""));
+        OneRow top = new OneRow(BranchHead.HEIGHT).middle(new Wide());
+        top.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, Theme.SPACE_2));
+        none.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_3, 0, Theme.SPACE_2));
+        none.setVisible(false);
+        JPanel north = new JPanel(new BorderLayout());
+        north.setOpaque(false);
+        north.add(ListPage.framed(top, t -> t.surface), BorderLayout.NORTH);
+        north.add(none, BorderLayout.CENTER);
+
+        add.setToolTipText("Thêm nhánh vào trong nhánh đang xem");
+        add.addActionListener(Ui.safe(e -> ui.addSubfolder(chosen.size() == 1 ? chosen.get(0) : null)));
+        fold.addActionListener(Ui.safe(e -> {
+            tree.expandFolders(!tree.anyOpen());
+            folds();
+        }));
+        more.setToolTipText("Mở hết, thu hết và cách hiện danh sách nhánh");
+        more.opens(this::menu);
+        OneRow bottom = new OneRow(BranchHead.HEIGHT);
+        bottom.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, Theme.SPACE_2));
+        bottom.left(add).right(fold, more).squeeze("add", add).fold("fold", fold);
+        JScrollPane scroll = MainPanel.scroll(tree.tree);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        panel.add(north, BorderLayout.NORTH);
+        panel.add(scroll, BorderLayout.CENTER);
+        panel.add(new Foot(bottom), BorderLayout.SOUTH);
+        panel.setMinimumSize(new Dimension(Theme.current().scaled(LEAST), 0));
+
+        split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, panel, beside);
+        split.setBorder(BorderFactory.createEmptyBorder());
+        split.setDividerSize(6);
+        split.setResizeWeight(0);
+        split.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                divide();
+            }
+        });
+        split.addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && split.isShowing()) {
+                divide();                             // the other page may have given it another width
+            }
+        });
+        panel.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                int w = panel.getWidth();
+                if (shown() && w > 0 && split.isShowing() && split.getWidth() == divided && w != put && split.getDividerLocation() == w) {
+                    put = w;
+                    ui.uiPrefs.set(KEY_WIDTH, String.valueOf(Math.round(w / Theme.current().scale)));
+                }
+            }
+        });
+        folds();
+    }
+
+    /** The field is as wide as the list. */
+    private final class Wide extends JPanel implements OneRow.Elastic {
+        private static final long serialVersionUID = 1L;
+
+        Wide() {
+            super(new BorderLayout());
+            setOpaque(false);
+            add(find);
+        }
+
+        @Override
+        public int leastWidth() {
+            return Theme.current().scaled(80);
+        }
+
+        @Override
+        public int bestWidth() {
+            return Theme.current().scaled(2000);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(leastWidth(), Theme.current().scaled(Theme.CONTROL));
+        }
+    }
+
+    private static final class Foot extends JPanel {
+        private static final long serialVersionUID = 1L;
+
+        Foot(OneRow row) {
+            super(new BorderLayout());
+            add(row);
+        }
+
+        @Override
+        public void updateUI() {
+            super.updateUI();
+            Theme t = Theme.current();
+            setBackground(t.surface);
+            setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, t.border));
+        }
+    }
+
+    /** The list of the other page: what is opened in one of them is open in both. */
+    void like(BranchSide other) {
+        twin = other;
+        other.twin = this;
+        tree.opensWith(other.tree);
+    }
+
+    // =================================================================== what the page asks for
+    /** The user clicked a row; the page reads the tree and says with {@link #shows} what it shows now. */
+    BranchSide onPick(Runnable r) {
+        picked = r;
+        return this;
+    }
+
+    /** Esc in the list. */
+    BranchSide onEverything(Runnable r) {
+        everything = r;
+        return this;
+    }
+
+    /** A branch that was shown is no more: what is left of them. */
+    BranchSide onGone(Consumer<List<String>> r) {
+        gone = r;
+        return this;
+    }
+
+    /** More lines for the menu of the list. */
+    BranchSide lines(Consumer<ClusterMenu> more) {
+        lines = more;
+        return this;
+    }
+
+    List<String> chosen() {
+        return chosen;
+    }
+
+    /** The page shows these branches now, because of a row the user picked. */
+    void shows(List<String> branches) {
+        chosen = branches.stream().map(Hierarchy::normalize).distinct().toList();
+        add.setToolTipText(chosen.size() == 1 ? "Thêm nhánh vào trong " + Hierarchy.leaf(chosen.get(0)) : "Thêm nhánh, chọn chỗ nằm ở hộp hiện ra");
+    }
+
+    /** The page shows these branches now, for another reason: their rows are picked. None = every branch. */
+    void choose(List<String> branches) {
+        shows(branches);
+        if (!Text.blank(find.getText()) && chosen.stream().anyMatch(b -> tree.rowOfBranch(Hierarchy.key(b)) == null)) {
+            find.setText("");                         // it would not be in the list
+            type();
+        }
+        pick(true);
+    }
+
+    private void pick(boolean scroll) {
+        List<TreePath> rows = new ArrayList<>();
+        for (String b : chosen) {
+            Node n = tree.rowOfBranch(Hierarchy.key(b));
+            if (n != null) {
+                rows.add(new TreePath(n.getPath()));
+            }
+        }
+        arranging = true;
+        try {
+            if (rows.isEmpty()) {
+                tree.tree.clearSelection();
+            } else {
+                tree.tree.setSelectionPaths(rows.toArray(new TreePath[0]));
+                if (scroll) {
+                    tree.tree.scrollPathToVisible(rows.get(0));
+                }
+            }
+        } finally {
+            arranging = false;
+        }
+    }
+
+    void renamed(String from, String to) {
+        tree.renamed(from, to);
+        shows(chosen.stream().map(b -> Hierarchy.replacePrefix(b, from, to)).toList());
+    }
+
+    void rebuild() {
+        tree.rebuild(engine.config().showGhosts);
+        if (!built) {
+            built = true;
+            if ((twin == null || !twin.built) && UiPrefs.treeStartCollapsed(ui.uiPrefs)) {
+                tree.expandFolders(false);
+            }
+        }
+        folds();
+    }
+
+    private void rebuilt() {
+        none.setVisible(tree.wants() && tree.tree.getRowCount() <= 1);
+        List<String> there = chosen.stream().filter(tree::knows).toList();
+        if (there.size() < chosen.size()) {
+            shows(there);
+            pick(false);
+            gone.accept(there);
+        } else if (tree.tree.isSelectionEmpty() && !chosen.isEmpty()) {
+            pick(false);
+        }
+    }
+
+    // =================================================================== looking for a branch
+    private void type() {
+        typing.stop();
+        tree.want(find.getText());
+        folds();
+    }
+
+    /** Tests: without waiting for the user to stop typing. */
+    void find(String letters) {
+        find.setText(letters);
+        type();
+    }
+
+    private void first() {
+        type();
+        String b = tree.firstWanted();
+        if (b != null) {
+            tree.selectBranchPath(b);
+        }
+    }
+
+    // =================================================================== the row below
+    private void folds() {
+        boolean open = tree.anyOpen();
+        fold.glyph(open ? Icons::chevronsUp : Icons::chevronsDown);
+        fold.setToolTipText(open ? "Thu hết: chỉ còn các nhánh ngoài cùng" : "Mở hết: thấy mọi nhánh con");
+        fold.getAccessibleContext().setAccessibleName(open ? "Thu hết" : "Mở hết");
+    }
+
+    private JPopupMenu menu() {
+        ClusterMenu m = ClusterMenu.popup();
+        lines(m);
+        return m.menu();
+    }
+
+    /** What can be done with the list, also for a menu of the page. */
+    void lines(ClusterMenu m) {
+        m.cluster(Theme.Cluster.VIEW);
+        m.item("Mở hết", Icons::chevronsDown, () -> tree.expandFolders(true));
+        m.item("Thu hết", Icons::chevronsUp, () -> tree.expandFolders(false));
+        m.cluster(Theme.Cluster.ARRANGE);
+        m.item("Thêm mục cùng cấp với nhánh đích...", Icons::plus, ui::nextSibling);
+        m.cluster(Theme.Cluster.MINOR);
+        lines.accept(m);
+        m.check("Khi mở JCrawl: thu hết danh sách nhánh", UiPrefs.treeStartCollapsed(ui.uiPrefs), on -> UiPrefs.setTreeStartCollapsed(ui.uiPrefs, on));
+    }
+
+    // =================================================================== its room
+    boolean shown() {
+        return panel.isVisible();
+    }
+
+    void show(boolean on) {
+        panel.setVisible(on);
+        split.setDividerSize(on ? 6 : 0);
+        divide();
+        split.revalidate();
+    }
+
+    /** As wide as the user made it, at first about a quarter; what stands beside it always keeps the larger part. */
+    private void divide() {
+        int w = split.getWidth();
+        if (w <= 0 || !shown()) {
+            return;
+        }
+        Theme t = Theme.current();
+        String own = ui.uiPrefs.get(KEY_WIDTH);
+        boolean has = own != null && own.matches("\\d{2,4}");
+        divided = w;
+        put = Math.max(t.scaled(LEAST), Math.min(t.scaled(has ? Integer.parseInt(own) : USUAL), w * (has ? 50 : 24) / 100));
+        split.setDividerLocation(put);
+    }
+}

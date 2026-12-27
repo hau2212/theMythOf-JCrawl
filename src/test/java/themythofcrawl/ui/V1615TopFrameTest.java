@@ -9,48 +9,43 @@ import java.awt.image.BufferedImage;
 
 import org.junit.jupiter.api.Test;
 
-import themythofcrawl.core.BranchColors;
 import themythofcrawl.ui.theme.Theme;
 
-/** V_16.15: every top branch has one thick frame on top and on the left, unbroken down to its last row. */
+/** V_16.15 had a frame around a top branch. V_16.23: a heading has room above it and is as wide as the page, also beside a picked row. */
 class V1615TopFrameTest {
     @Test
-    void theFrameIsUnbrokenAndHasAColourOfItsOwn() throws Exception {
+    void aHeadingIsOneBandFromEdgeToEdge() throws Exception {
         try (TreeSite s = new TreeSite().shop()) {
             for (boolean picked : new boolean[] {false, true}) {
                 TreeSite.onEdt(() -> {
-                    s.build();
+                    s.page();
                     if (picked) {
-                        s.pick(s.api("/api/orders"));   // a picked row does not cut the frame of the branches it is in
+                        s.pick(s.api("/api/orders"));   // a picked row does not cut the band of the headings around it
                     }
                     Theme th = s.th();
                     BufferedImage img = s.paint();
-                    int frame = TreeSite.rgb(th.frame);
-                    for (String name : new String[] {"Toppage", "Admin"}) {
-                        Node top = s.row(name);
-                        int first = s.rowNo(top);
-                        int last = first;
-                        while (last + 1 < s.tree.getRowCount() && s.node(last + 1).isNodeAncestor(top)) {
-                            last++;
+                    for (int r = 0; r < s.tree.getRowCount(); r++) {
+                        Node n = s.node(r);
+                        Rectangle b = s.tree.getRowBounds(r);
+                        int gap = s.bt.look().gap(th, n);
+                        if (n.kind != Node.Kind.FOLDER) {
+                            assertEquals(0, gap, "rows of APIs lie close together");
+                            continue;
                         }
-                        assertTrue(last > first);
-                        int x = BranchColorPainter.laneX(s.tree, th, 1);
-                        int y0 = s.tree.getRowBounds(first).y + s.bt.look().gap(th, top);
-                        Rectangle end = s.tree.getRowBounds(last);
-                        for (int y = y0; y < end.y + end.height; y++) {
-                            for (int dx = 0; dx < th.scaled(BranchColorPainter.FRAME_LEFT); dx++) {
-                                assertEquals(frame, img.getRGB(x + dx, y) & 0xffffff, name + ": left side at y=" + y + ", picked=" + picked);
-                            }
+                        assertEquals(r == 0 ? 0 : th.scaled(s.e.config().treeSize().gap()), gap, n.label);
+                        int band = TreeSite.rgb(s.bt.look().tint(th, n, false)), y = b.y + gap + 2;
+                        for (int x = th.scaled(BranchColorPainter.STRIP); x < img.getWidth(); x++) {
+                            assertEquals(band, img.getRGB(x, y) & 0xffffff, n.label + ": a hole at x=" + x + ", picked=" + picked);
                         }
-                        for (int px = x; px < img.getWidth(); px++) {
-                            for (int dy = 0; dy < th.scaled(BranchColorPainter.FRAME_TOP); dy++) {
-                                assertEquals(frame, img.getRGB(px, y0 + dy) & 0xffffff, name + ": top side at x=" + px);
-                            }
+                        if (gap > 0) {
+                            assertEquals(TreeSite.rgb(th.bg), img.getRGB(2, b.y + gap / 2) & 0xffffff, n.label + ": air above the heading");
                         }
-                        assertEquals(TreeSite.rgb(th.bg), img.getRGB(x + 2, y0 - 2) & 0xffffff, name + ": a gap above the frame");
+                        assertTrue(b.height - gap > s.bounds(s.api("/api/orders")).height, "taller than a row");
                     }
-                    for (String c : BranchColors.CLUSTER_PALETTE) {
-                        assertNotEquals(th.frame, BranchColorPainter.token(th, c, 2).base(), "the frame looks like no cluster");
+                    if (picked) {
+                        int row = s.rowNo(s.api("/api/orders"));
+                        assertEquals(TreeSite.rgb(th.rowPick), s.ground(img, row));
+                        assertNotEquals(TreeSite.rgb(th.bg), s.strip(img, row), "the whole row is painted, not only its words");
                     }
                 });
             }

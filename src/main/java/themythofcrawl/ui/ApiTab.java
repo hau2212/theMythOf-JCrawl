@@ -4,8 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.GridBagLayout;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
@@ -16,15 +14,11 @@ import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultCellEditor;
-import javax.swing.JButton;
-import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
-import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
@@ -45,8 +39,6 @@ import themythofcrawl.core.WorkScope;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.RoleResult;
 import themythofcrawl.ui.kit.BarButton;
-import themythofcrawl.ui.kit.EmptyState;
-import themythofcrawl.ui.kit.LinkButton;
 import themythofcrawl.ui.kit.OneRow;
 import themythofcrawl.ui.kit.SearchField;
 import themythofcrawl.ui.kit.ThemedTable;
@@ -61,49 +53,38 @@ final class ApiTab {
     static final String API_COLUMNS_ID = "api.v21";
     static final String KEY_LAYOUT = "tmoc.ui.layout.v7";
     static final String KEY_TREE_SHOW_APIS = "tmoc.ui.tree.showApis.v7";
-    private static final String KEY_TREE_WIDTH = "tmoc.ui.api.tree.w";
 
     enum Pane { TREE, DETAIL, TOOLBAR }
 
     final JPanel panel = new JPanel(new BorderLayout());
     final PageRow barRow;
-    final OneRow filters = new OneRow(Theme.BAR_PAGE), where = new OneRow(36);
+    final OneRow filters = new OneRow(Theme.BAR_PAGE);
     final SearchField search = new SearchField("Tìm số API, path, host", 22);
     final ApiChips chips = new ApiChips(() -> setKind(this.chips.on()));
     final BarButton filter = new BarButton("Lọc").glyph(Icons::filter), layout = new BarButton("Bố cục").glyph(Icons::window),
             columns = new BarButton("Cột").glyph(Icons::sliders);
-    final JCheckBox subs = new JCheckBox("Kèm nhánh con", true);
-    final LinkButton everything = new LinkButton("Xem cả 0 API", this::showAll);
+    final BranchHead head;
+    /** V_16.23: the branches on the left, the same list as on "Theo nhánh". */
+    final BranchSide side;
     final BranchTree tree;
     final GroupTableModel groupModel;
     final ThemedTable table;
     final ApiPane pane;
     final ApiTabMenus menus;
     final MarkDialogs.Strip markStrip;
-    final EmptyState empty = new EmptyState(t -> Icons.api(t.muted, 28), " ", " ");
-    final JButton emptyMain = Ui.solidPrimary("Bỏ lọc", null, () -> this.emptyRun.run());
+    final ApiBlank blank;
 
     private final MainPanel ui;
     private final Engine engine;
     private final ColumnMemory memory;
     private final SideSplit lower;
-    private final JSplitPane topSplit;
-    private final JPanel leftPane = new JPanel(new BorderLayout());
-    private final JComponent toolbarPane, wherePane;
-    private final JScrollPane treeScroll;
-    private final JLabel whereName;
-    private final JLabel whereWord = new JLabel("Đang xem nhánh");
+    private final JComponent toolbarPane;
     private final CardLayout cards = new CardLayout();
     private final JPanel middle = new JPanel(cards);
     private final JComboBox<String> pathEditor = new JComboBox<>();
     private final Timer typing = new Timer(140, e -> type());
-    private Runnable emptyRun = () -> { };
-    /** The width when the tree was given its part of it, and how much that was. */
-    private int divided, put;
     private int heldBefore;
     private boolean treeStale = true, wordsStale = true, selecting;
-    /** Set while the filter changes the tree, so that the tree does not change the filter. */
-    private boolean arranging;
 
     ApiTab(MainPanel ui) {
         this.ui = ui;
@@ -111,7 +92,15 @@ final class ApiTab {
         menus = new ApiTabMenus(this, ui);
         markStrip = new MarkDialogs.Strip(ui);
         typing.setRepeats(false);
-        tree = new BranchTree(engine);
+        blank = new ApiBlank(ui);
+        head = new BranchHead(ui, this::look).reveal(this::reveal);
+        JPanel main = new JPanel(new BorderLayout());
+        pane = new ApiPane(ui, () -> setPaneVisible(Pane.DETAIL, false));
+        lower = new SideSplit(ui.uiPrefs, "tmoc.ui.api.", main, pane.panel, true);
+        // held requests are in the list here: the table shows only what was captured
+        side = new BranchSide(ui, "1".equals(ui.uiPrefs.get(KEY_TREE_SHOW_APIS)), true, lower.split).onPick(this::onTreeSelected).onEverything(this::showAll)
+                .onGone(this::left);
+        tree = side.tree;
         groupModel = new GroupTableModel(engine, g -> engine.hits().count(g.target()));
         groupModel.setLook(tree.look());
         groupModel.times(ui.burpHistory::times);
@@ -138,23 +127,7 @@ final class ApiTab {
         filters.left(filter).right(layout, columns).squeeze("filter", filter);
         toolbarPane = ListPage.framed(filters, t -> t.surface);
 
-        // the tree on the left: which branch the table shows
-        tree.onMove(ui::moveViaDragDrop);
-        tree.onChip((c, g, t, x, y) -> ui.chip(c, g, t, x, y));
-        tree.tree.addTreeSelectionListener(e -> onTreeSelected());
-        tree.tree.addMouseListener(treePopup(tree.tree, e -> {
-            ui.useSource(tree);
-            TreeMenus.show(ui, tree, e.getComponent(), e.getX(), e.getY());
-        }));
-        Ui.key(tree.tree, "ctrl shift C", () -> {
-            ui.useSource(tree);
-            ui.copy(ui.scope().groups());
-        });
-        Ui.key(tree.tree, "ESCAPE", this::showAll);
-        treeScroll = MainPanel.scroll(tree.tree);
-        treeScroll.setBorder(BorderFactory.createEmptyBorder());
-        leftPane.add(treeScroll);
-        leftPane.setMinimumSize(new Dimension(Theme.current().scaled(150), 0));
+        side.lines(m -> m.check("Hiện từng API trong danh sách nhánh", tree.showApis(), this::setTreeShowsApis));
 
         // the table
         table = new ThemedTable(groupModel) {
@@ -173,88 +146,25 @@ final class ApiTab {
         editors();
         listen();
 
-        whereName = new Name();
-        subs.setOpaque(false);
-        subs.setToolTipText("Hiện cả API của các nhánh nằm dưới nhánh này");
-        subs.addActionListener(Ui.safe(e -> keeping(() -> groupModel.setBranches(groupModel.branches(), !subs.isSelected()))));
-        everything.setToolTipText("Bỏ lọc nhánh (Esc trong cây)");
-        where.left(whereWord).middle(whereName).right(everything, subs).fold("subs", subs);
-        wherePane = ListPage.framed(where, t -> t.surface);
-        wherePane.setVisible(false);
         JScrollPane s = MainPanel.scroll(table);
         s.setBorder(BorderFactory.createEmptyBorder());
-        JPanel box = new JPanel(new GridBagLayout());
-        JPanel stack = new JPanel(new BorderLayout(0, Theme.SPACE_2));
-        stack.setOpaque(false);
-        stack.add(empty, BorderLayout.CENTER);
-        emptyMain.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
-        JPanel cta = Ui.flow(FlowLayout.CENTER, emptyMain);
-        cta.setOpaque(false);
-        stack.add(cta, BorderLayout.SOUTH);
-        box.add(stack);
         middle.add(s, "table");
-        middle.add(box, "empty");
-        JPanel main = new JPanel(new BorderLayout());
-        main.add(wherePane, BorderLayout.NORTH);
+        middle.add(blank.panel, "empty");
+        main.add(head.panel, BorderLayout.NORTH);
         main.add(middle, BorderLayout.CENTER);
         main.setMinimumSize(new Dimension(Theme.current().scaled(200), Theme.current().scaled(90)));
 
-        pane = new ApiPane(ui, () -> setPaneVisible(Pane.DETAIL, false));
-        lower = new SideSplit(ui.uiPrefs, "tmoc.ui.api.", main, pane.panel, true);
-        topSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftPane, lower.split);
-        topSplit.setBorder(BorderFactory.createEmptyBorder());
-        topSplit.setDividerSize(6);
-        topSplit.setResizeWeight(0);
-        topSplit.addComponentListener(new ComponentAdapter() {
-            @Override
-            public void componentResized(ComponentEvent e) {
-                divide();
-            }
-        });
-        leftPane.addComponentListener(new ComponentAdapter() {
-            @Override
-            public void componentResized(ComponentEvent e) {
-                int w = leftPane.getWidth();
-                if (leftPane.isVisible() && w > 0 && topSplit.getWidth() == divided && w != put && topSplit.getDividerLocation() == w) {
-                    put = w;
-                    ui.uiPrefs.set(KEY_TREE_WIDTH, String.valueOf(Math.round(w / Theme.current().scale)));
-                }
-            }
-        });
         JPanel north = new JPanel(new BorderLayout());
         north.add(barRow.panel, BorderLayout.NORTH);
         north.add(toolbarPane, BorderLayout.CENTER);
         north.add(markStrip, BorderLayout.SOUTH);
         panel.add(north, BorderLayout.NORTH);
-        panel.add(topSplit, BorderLayout.CENTER);
-        tree.filterLook("1".equals(ui.uiPrefs.get(KEY_TREE_SHOW_APIS)));
+        panel.add(side.split, BorderLayout.CENTER);
         restoreLayout();
         words();
     }
 
     private final ApiCells cells;
-
-    /** The branch that is looked at; its end is what tells it apart, so it is cut in the middle by the words themselves. */
-    private static final class Name extends JLabel implements OneRow.Elastic {
-        private static final long serialVersionUID = 1L;
-
-        @Override
-        public void updateUI() {
-            super.updateUI();
-            setFont(Theme.current().boldFont);
-            setForeground(Theme.current().fg);
-        }
-
-        @Override
-        public int leastWidth() {
-            return Theme.current().scaled(60);
-        }
-
-        @Override
-        public int bestWidth() {
-            return getPreferredSize().width;
-        }
-    }
 
     // =================================================================== the table
     private ColumnMemory columns() {
@@ -487,7 +397,6 @@ final class ApiTab {
         }
         WorkScope w = of.isEmpty() || WorkScope.Mode.of(engine.config().treeWorkMode) == WorkScope.Mode.NONE ? null : WorkScope.of(of);
         groupModel.setWork(w);
-        tree.setWork(w);
         table.repaint();
     }
 
@@ -607,9 +516,6 @@ final class ApiTab {
     }
 
     private void onTreeSelected() {
-        if (tree.restoring() || arranging) {
-            return;
-        }
         ui.useSource(tree);
         Node n = tree.selectedNode();
         PendingRequest held = n == null ? null : BranchTree.heldOf(n);
@@ -628,7 +534,8 @@ final class ApiTab {
             return;
         }
         List<String> of = tree.selectedBranches();
-        keeping(() -> groupModel.setBranches(of, !subs.isSelected()));
+        side.shows(of);
+        keeping(() -> groupModel.setBranches(of, !head.deep()));
         if (table.getSelectedRow() < 0) {
             table.scrollRectToVisible(new java.awt.Rectangle(0, 0, 1, 1));
         }
@@ -636,27 +543,22 @@ final class ApiTab {
         syncPicked();
     }
 
-    /** Only this branch: the same as a click on it in the tree. */
-    void setFocusBranch(String path, boolean withSubs) {
-        if (Text.blank(path)) {
-            showAll();
-            return;
-        }
-        subs.setSelected(withSubs);
+    /** These branches, none = all, with the ones below them or without: the same as a click on them in the list. */
+    void look(List<String> branches, boolean withSubs) {
+        head.deep(withSubs);
         rebuildTree();
-        arranging = true;
-        try {
-            tree.selectBranchPath(path);
-        } finally {
-            arranging = false;
-        }
-        ui.useSource(tree);
-        keeping(() -> groupModel.setBranches(List.of(Hierarchy.normalize(path)), !withSubs));
+        side.choose(branches);
+        ui.useSource(branches.isEmpty() ? table : tree);
+        keeping(() -> groupModel.setBranches(side.chosen(), !withSubs));
+    }
+
+    void setFocusBranch(String path, boolean withSubs) {
+        look(Text.blank(path) ? List.of() : List.of(path), withSubs);
     }
 
     void selectBranch(String path) {
         if (!Text.blank(path)) {
-            setFocusBranch(path, subs.isSelected());
+            setFocusBranch(path, head.deep());
         }
     }
 
@@ -667,33 +569,30 @@ final class ApiTab {
 
     /** V_16.21: a branch has another name now: the table goes on showing the same rows. */
     void renamed(String from, String to) {
-        tree.renamed(from, to);
-        List<String> now = groupModel.branches().stream().map(b -> Hierarchy.matchesPrefix(b, from) ? Hierarchy.replacePrefix(b, from, to) : b).distinct().toList();
-        keeping(() -> groupModel.setBranches(now, !subs.isSelected()));
+        side.renamed(from, to);
+        keeping(() -> groupModel.setBranches(side.chosen(), !head.deep()));
     }
 
     /** Every branch again; the other filters stay. */
     void showAll() {
-        arranging = true;
-        try {
-            tree.tree.clearSelection();
-        } finally {
-            arranging = false;
-        }
-        ui.useSource(table);
-        keeping(() -> groupModel.setBranches(List.of(), false));
+        look(List.of(), head.deep());
+    }
+
+    /** A branch that was looked at is no more. */
+    private void left(List<String> branches) {
+        keeping(() -> groupModel.setBranches(branches, !head.deep()));
+    }
+
+    /** A request that waits: its row in the list. */
+    private void reveal(PendingRequest p) {
+        tree.selectHeld(p.id());
     }
 
     /** Every filter goes. */
     void clearFilters() {
         search.setText("");
         typing.stop();
-        arranging = true;
-        try {
-            tree.tree.clearSelection();
-        } finally {
-            arranging = false;
-        }
+        side.choose(List.of());
         chips.choose(null);
         keeping(() -> {
             groupModel.setTextFilter("");
@@ -722,16 +621,7 @@ final class ApiTab {
         filter.setText(on.isEmpty() ? "Lọc" : "Lọc: " + Text.cut(String.join(", ", on), 30));
         filter.look(on.isEmpty() ? BarButton.Look.PLAIN : BarButton.Look.TINT, t -> t.accent);
         filters.revalidate();
-        List<String> of = groupModel.branches();
-        wherePane.setVisible(!of.isEmpty());
-        if (!of.isEmpty()) {
-            whereWord.setText(of.size() == 1 ? "Đang xem nhánh" : "Đang xem " + of.size() + " nhánh:");
-            whereName.setText(of.size() == 1 ? ClusterMenu.shortPath(of.get(0), 90) : String.join(", ", of.stream().map(Hierarchy::leaf).toList()));
-            whereName.setToolTipText(String.join("\n", of.subList(0, Math.min(12, of.size()))));
-            everything.setText("Xem cả " + groupModel.size() + " API");
-            where.want(subs, !subs.isSelected() || groupModel.deeper());
-            where.revalidate();
-        }
+        head.show(groupModel.branches());
         boolean none = groupModel.getRowCount() == 0;
         if (none) {
             blank(on);
@@ -752,24 +642,12 @@ final class ApiTab {
         }
         List<String> of = groupModel.branches();
         if (groupModel.size() > 0 && by.isEmpty()) {
-            empty.setMessage(of.size() == 1 ? "Nhánh này chưa có API" : "Các nhánh này chưa có API",
-                    subs.isSelected() || !groupModel.deeper() ? "API bắt được khi nhánh này là nhánh đích sẽ nằm ở đây." : "Các nhánh con có API, đang không hiện vì chưa chọn Kèm nhánh con.");
-            act("Xem cả " + groupModel.size() + " API", this::showAll);
+            blank.branch(of.size(), !head.deep() && groupModel.deeper(), groupModel.size(), this::showAll);
         } else if (groupModel.size() > 0) {
-            empty.setMessage("Không có API nào khớp", "Đang lọc: " + String.join(", ", by) + (of.isEmpty() ? "" : of.size() == 1 ? ", nhánh " + Hierarchy.leaf(of.get(0)) : ", " + of.size() + " nhánh") + ".");
-            act("Bỏ lọc", this::clearFilters);
-        } else if (!engine.config().captureEnabled) {
-            empty.setMessage("Chưa bắt API nào", "Bật bắt rồi duyệt web trong trình duyệt của Burp. API bắt được nằm ở đây.");
-            act("Bật bắt request", () -> ui.update(c -> c.captureEnabled = true));
+            blank.say("Không có API nào khớp", "Đang lọc: " + String.join(", ", by) + (of.isEmpty() ? "" : of.size() == 1 ? ", nhánh " + Hierarchy.leaf(of.get(0)) : ", " + of.size() + " nhánh") + ".", "Bỏ lọc", this::clearFilters);
         } else {
-            empty.setMessage("Đang bắt, chưa có API nào", "Duyệt web trong trình duyệt của Burp. Nếu vẫn trống, xem host đã nằm trong Target > Scope chưa.");
-            act("Chọn nhánh đích...", ui::pickDestination);
+            blank.nothing();
         }
-    }
-
-    private void act(String text, Runnable run) {
-        emptyMain.setText(text);
-        emptyRun = run;
     }
 
     // =================================================================== what comes in
@@ -858,14 +736,7 @@ final class ApiTab {
             return;
         }
         treeStale = false;
-        tree.rebuild(engine.config().showGhosts);
-        // a branch that was renamed or deleted cannot be looked at any more
-        List<String> was = groupModel.branches();
-        List<String> there = was.stream().filter(b -> tree.rowOfBranch(Hierarchy.key(b)) != null).toList();
-        if (there.size() < was.size()) {
-            List<String> now = there.isEmpty() ? tree.selectedBranches() : there;
-            keeping(() -> groupModel.setBranches(now, !subs.isSelected()));
-        }
+        side.rebuild();
     }
 
     void refreshVisible(boolean force) {
@@ -901,7 +772,7 @@ final class ApiTab {
     // =================================================================== layout
     boolean paneVisible(Pane p) {
         return switch (p) {
-            case TREE -> leftPane.isVisible();
+            case TREE -> side.shown();
             case DETAIL -> lower.on();
             case TOOLBAR -> toolbarPane.isVisible();
         };
@@ -923,11 +794,7 @@ final class ApiTab {
             return;
         }
         switch (p) {
-            case TREE -> {
-                leftPane.setVisible(on);
-                topSplit.setDividerSize(on ? 6 : 0);
-                divide();
-            }
+            case TREE -> side.show(on);
             case DETAIL -> {
                 lower.open(on);
                 SwingUtilities.invokeLater(this::seen);
@@ -936,20 +803,6 @@ final class ApiTab {
         }
         panel.revalidate();
         panel.repaint();
-    }
-
-    /** The tree is as wide as the user made it, at first about a quarter; the table always keeps the larger part. */
-    private void divide() {
-        int w = topSplit.getWidth();
-        if (w <= 0 || !leftPane.isVisible()) {
-            return;
-        }
-        Theme t = Theme.current();
-        String own = ui.uiPrefs.get(KEY_TREE_WIDTH);
-        boolean has = own != null && own.matches("\\d{2,4}");
-        divided = w;
-        put = Math.max(t.scaled(150), Math.min(t.scaled(has ? Integer.parseInt(own) : 290), w * (has ? 50 : 24) / 100));
-        topSplit.setDividerLocation(put);
     }
 
     /** Bố cục sẵn: crawl (cây + bảng), analyze (bảng + chi tiết), max (chỉ bảng), all (hiện hết). */
@@ -994,7 +847,7 @@ final class ApiTab {
     }
 
     void setTreeShowsApis(boolean on) {
-        tree.filterLook(on);
+        tree.side(on, true);
         ui.uiPrefs.set(KEY_TREE_SHOW_APIS, on ? "1" : "0");
         treeStale = true;
         rebuildTree();

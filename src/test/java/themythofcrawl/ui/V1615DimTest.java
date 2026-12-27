@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 import themythofcrawl.core.WorkScope;
 import themythofcrawl.ui.theme.Theme;
 
-/** V_16.15 "Đang làm": the branch of the picked row keeps its colours, the rest is grey; nothing moves. */
+/** V_16.15 "Phần còn lại": the branch of the picked row keeps its colours, the rest is grey; nothing moves. */
 class V1615DimTest {
     @BeforeEach
     void later() {
@@ -32,27 +32,23 @@ class V1615DimTest {
         BranchColorPainter.now = System::currentTimeMillis;
     }
 
-    /** A page with only a tree and the bar. */
-    private static final class Page implements WorkBar.Page {
+    /** A tree whose picked branches are the work, as on the page. */
+    private static final class Page {
         final TreeSite s;
-        WorkBar bar;
 
         Page(TreeSite s) {
             this.s = s;
-            bar = new WorkBar(s.e, s.bt, this);
+            s.bt.onRebuilt(this::work);
         }
-
-        @Override public List<String> picked() { return s.bt.selectedBranches(); }
-        @Override public void colours(WorkScope w) { s.bt.setWork(w); }
-        @Override public String only() { return s.bt.focusPath(); }
-        @Override public boolean onlyWithSubs() { return s.bt.focusRecursive(); }
-        @Override public void showOnly(String b, boolean subs) { s.bt.setFocus(b, subs); }
-        @Override public void showEverything() { s.bt.clearFocus(); }
 
         void pick(Node... n) {
             s.pick(n);
-            bar.selectionChanged();
-            bar.apply();
+            work();
+        }
+
+        private void work() {
+            List<String> of = s.bt.selectedBranches();
+            s.bt.setWork(of.isEmpty() ? null : WorkScope.of(of));
         }
 
         /** Rows that are not grey, as names. */
@@ -95,7 +91,7 @@ class V1615DimTest {
     void greyRowsAreGreyOnTheScreenAndTheirTextIsReadable() throws Exception {
         try (TreeSite s = new TreeSite().shop()) {
             TreeSite.onEdt(() -> {
-                s.build();
+                s.page();
                 Page p = new Page(s);
                 p.pick(s.api("/api/orders/list"));
                 Theme th = s.th();
@@ -103,20 +99,20 @@ class V1615DimTest {
                 if (System.getProperty("pic") != null) {
                     javax.imageio.ImageIO.write(img, "png", new java.io.File(System.getProperty("pic")));
                 }
-                for (int r = 1; r < s.tree.getRowCount(); r++) {
+                for (int r = 0; r < s.tree.getRowCount(); r++) {
                     Node n = s.node(r);
                     java.awt.Rectangle b = s.tree.getRowBounds(r);
+                    // the edges of letters are tinted by the screen font, one dot wide; a colour is a line or a patch of one tone
                     String colour = null;
-                    // the lanes of the branches above the work stay in colour down to it, so look at the content only
-                    int from = n.kind == Node.Kind.FOLDER ? BranchColorPainter.laneX(s.tree, th, n.getLevel()) : b.x;
                     for (int y = b.y; y < b.y + b.height; y++) {
-                        for (int x = from; x < img.getWidth(); x++) {
-                            colour = saturated(img.getRGB(x, y)) ? (x - from) + " " + Integer.toHexString(img.getRGB(x, y)) : colour;
+                        for (int x = 2, run = 0; x < img.getWidth(); x++) {
+                            run = saturated(img.getRGB(x, y)) && img.getRGB(x, y) == img.getRGB(x - 1, y) ? run + 1 : 0;
+                            colour = run > 1 ? x + "," + y + " " + Integer.toHexString(img.getRGB(x, y)) : colour;
                         }
                     }
                     if (s.bt.look().dimmed(n)) {
                         assertNull(colour, "grey row with a colour in it: " + n.label);
-                    } else if (n.getLevel() > 1) {   // the frame of a top branch is slate, nearly grey, on purpose
+                    } else if (!n.payload.equals("Toppage")) {   // a top branch is slate, nearly grey, on purpose
                         assertTrue(colour != null, "row in the work without colour: " + n.label);
                     }
                 }
@@ -205,60 +201,6 @@ class V1615DimTest {
     }
 
     @Test
-    void pinShowAllAndModes() throws Exception {
-        try (TreeSite s = new TreeSite().shop()) {
-            TreeSite.onEdt(() -> {
-                s.build();
-                Page p = new Page(s);
-                assertTrue(p.bar.panel.isVisible());
-                p.pick(s.row("Toppage > Users"));
-                button(p, "Ghim").doClick();
-                p.pick(s.row("Admin"));
-                assertTrue(p.lively().contains("/api/users"), "pinned: stays");
-                assertFalse(p.lively().contains("/api/admin"));
-                button(p, "Bỏ ghim").doClick();
-                assertTrue(p.lively().contains("/api/admin"), "follows the picked row again");
-                assertFalse(p.lively().contains("/api/users"));
-                p.bar.showAll();
-                assertEquals(s.tree.getRowCount() - 1, p.lively().size());
-                s.bt.rebuild(false);
-                assertEquals(s.tree.getRowCount() - 1, p.lively().size(), "a rebuild does not bring the grey back");
-                p.pick(s.row("Toppage > Orders"));
-                assertFalse(p.lively().contains("/api/users"), "the next picked row does");
-
-                // hide instead of grey
-                s.set(c -> c.treeWorkMode = "HIDE");
-                p.pick(s.api("/api/cart/pay"));
-                assertEquals("Toppage > Cart > Button > Pay", s.bt.focusPath());
-                assertNull(s.bt.look().work(), "hidden, so nothing left to grey out");
-                p.bar.showAll();
-                assertNull(s.bt.focusPath());
-                s.set(c -> c.treeWorkMode = "NONE");
-                p.pick(s.row("Toppage > Users"));
-                assertFalse(p.bar.panel.isVisible());
-                assertEquals(s.tree.getRowCount() - 1, p.lively().size());
-            });
-        }
-    }
-
-    private static javax.swing.JButton button(Page p, String text) {
-        return find(p.bar.panel, text);
-    }
-
-    private static javax.swing.JButton find(java.awt.Container in, String text) {
-        for (java.awt.Component c : in.getComponents()) {
-            if (c instanceof javax.swing.JButton b && text.equals(b.getText())) {
-                return b;
-            }
-            javax.swing.JButton found = c instanceof java.awt.Container k ? find(k, text) : null;
-            if (found != null) {
-                return found;
-            }
-        }
-        return null;
-    }
-
-    @Test
     void nothingIsRebuiltOrMovedAndADeletedBranchDoesNotLeaveEverythingGrey() throws Exception {
         try (TreeSite s = new TreeSite().shop()) {
             TreeSite.onEdt(() -> {
@@ -277,7 +219,6 @@ class V1615DimTest {
                     assertEquals(new java.awt.Point(40, 90), v.getViewPosition(), "no scrolling");
                 }
                 p.pick(s.row("Admin"));
-                button(p, "Ghim").doClick();
             });
             s.e.renamePrefix("Admin", "Quản trị");
             TreeSite.onEdt(() -> {
@@ -285,7 +226,7 @@ class V1615DimTest {
                 Set<String> names = new TreeSet<>();
                 for (int r = 1; r < s.tree.getRowCount(); r++) {
                     names.add(s.node(r).label);
-                    assertFalse(s.bt.look().dimmed(s.node(r)), "the pinned branch has another name now: nothing stays grey");
+                    assertFalse(s.bt.look().dimmed(s.node(r)), "the branch has another name now: nothing stays grey");
                 }
                 assertTrue(names.stream().anyMatch(x -> x.startsWith("Quản trị")), names.toString());
             });

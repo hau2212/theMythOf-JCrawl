@@ -126,8 +126,8 @@ class V1621TreeFitTest {
             assertNotNull(longOne);
             grid(s, 1500);
             TreeSite.onEdt(() -> {
-                String all = said(s, g, 1900), some = said(s, g, 700);
-                assertTrue(some != null && some.contains("·"), "at 700 the chips do not fit: " + some);
+                String all = said(s, g, 1900), some = said(s, g, 560);
+                assertTrue(some != null && !some.isBlank(), "at 560 the chips do not fit: " + some);
                 assertTrue(all == null || all.length() < some.length(), "less is hidden in a wide window: " + all);
                 String path = said(s, longOne, 700);
                 assertTrue(path != null && path.contains(longOne.shownPath()), "the full path is said: " + path);
@@ -173,7 +173,7 @@ class V1621TreeFitTest {
                     int y = b.y + b.height / 2;
                     Object[] first = s.bt.chipAt(f.start(Col.VERDICT) + 8, y);
                     assertNotNull(first, "the first chip of the last column at " + wide);
-                    assertEquals(BranchTree.Chip.VERDICT, first[0], "what the calls say stands first, at " + wide);
+                    assertEquals(BranchTree.Chip.DUP, first[0], "all is well with it, so what is known about it stands first, at " + wide);
                     boolean origin = false;
                     for (int x = f.start(Col.VERDICT); x < wide; x += 3) {
                         Object[] c = s.bt.chipAt(x, y);
@@ -189,7 +189,7 @@ class V1621TreeFitTest {
     }
 
     @Test
-    void theNameOfADeepApiIsReadAndItsColumnsStayInLine() throws Exception {
+    void theNumberOfADeepApiIsReadAndItsColumnsStayInLine() throws Exception {
         String deep = "Toppage";
         try (TreeSite s = new TreeSite().shop()) {
             for (int i = 1; i <= 11; i++) {
@@ -199,19 +199,21 @@ class V1621TreeFitTest {
             grid(s, 1300);
             TreeSite.onEdt(() -> {
                 TreeColumns.Fit f = TreeColumns.fit(s.tree, s.th());
-                int cell = 0;
+                int cell = 0, heads = 0;
                 for (int r = 0; r < s.tree.getRowCount(); r++) {
                     Node n = s.node(r);
-                    if (n.kind != Node.Kind.GROUP) {
+                    TreeRenderer c = (TreeRenderer) s.tree.getCellRenderer().getTreeCellRendererComponent(s.tree, n, false, false, true, r, false);
+                    if (n.kind == Node.Kind.FOLDER) {
+                        heads++;
+                        assertTrue(c.getText().endsWith(themythofcrawl.core.Hierarchy.leaf((String) n.payload)), "the last name is whole: " + c.getText());
                         continue;
                     }
-                    TreeRenderer c = (TreeRenderer) s.tree.getCellRenderer().getTreeCellRendererComponent(s.tree, n, false, false, true, r, false);
-                    assertEquals("API " + ((ApiGroup) n.payload).gid(), c.getText(), "the name is whole at level " + n.getLevel());
+                    assertEquals(String.valueOf(((ApiGroup) n.payload).gid()), c.getText(), "the number is whole under " + n.folder().payload);
                     cell = Math.max(cell, s.tree.getRowBounds(r).x);
                 }
-                assertTrue(cell > 220, "there is a deep one: " + cell);
-                assertTrue(f.start(Col.METHOD) > cell + 60, "the first column has room for it");
-                assertTrue(f.start(Col.METHOD) <= 1300 * 45 / 100 + 1, "but never takes more than half");
+                assertTrue(heads > 11, "every branch is a heading: " + heads);
+                assertTrue(cell < 40, "however deep the branch is, its APIs begin at the edge: " + cell);
+                assertTrue(f.width(Col.TREE) <= s.th().scaled(160), "so the first column stays small: " + f.width(Col.TREE));
                 assertEquals(1300, f.end(Col.VERDICT));
             });
         }
@@ -229,16 +231,27 @@ class V1621TreeFitTest {
             }
             g.setResults(all);
             int roles = g.results().size();
-            grid(s, 1100);
+            grid(s, 2600);
             TreeSite.onEdt(() -> {
+                int[] wide = new int[COLS.length];
+                Arrays.setAll(wide, i -> TreeColumns.fit(s.tree, s.th()).width(COLS[i]));
+                TreeColumns.pull(wide, Col.ROLES, 600, s.th().scaled(100));
+                TreeColumns.keep(wide, s.th().scaled(100));
+                s.tree.remeasure();
                 BufferedImage img = s.paint();
                 Rectangle b = s.tree.getRowBounds(row(s, g));
                 TreeColumns.Fit f = TreeColumns.fit(s.tree, s.th());
-                int y = b.y + b.height / 2, squares = 0, bg = img.getRGB(f.end(Col.ROLES) - 3, y);
-                for (int x = f.start(Col.ROLES) + 1, was = bg; x < f.end(Col.ROLES) - 2; was = img.getRGB(x++, y)) {
+                int y = b.y + b.height / 2, squares = 0, drawn = f.start(Col.ROLES) + TreeColumns.PAD + 13 * roles, bg = img.getRGB(f.end(Col.ROLES) - 3, y);
+                for (int x = f.start(Col.ROLES) + 1, was = bg; x < drawn; was = img.getRGB(x++, y)) {
                     squares += was == bg && img.getRGB(x, y) != bg ? 1 : 0;
                 }
                 assertEquals(roles, squares);
+                TreeColumns.reset();                       // in the usual width the rest is a number, and the mouse says every role
+                String said = s.tree.getToolTipText(new MouseEvent(s.tree, MouseEvent.MOUSE_MOVED, 0, 0, TreeColumns.fit(s.tree, s.th()).start(Col.ROLES) + 12, y, 0, false));
+                for (RoleResult r : g.results().subList(0, 14)) {
+                    assertTrue(said.contains(r.roleName()), r.roleName() + " in " + said);
+                }
+                assertTrue(said.contains("và " + (roles - 14) + " vai trò nữa"), said);
             });
         }
     }
@@ -255,7 +268,7 @@ class V1621TreeFitTest {
                     if (s.node(r).kind == Node.Kind.FOLDER) {
                         n = s.node(r);
                         TreeRenderer c = (TreeRenderer) s.tree.getCellRenderer().getTreeCellRendererComponent(s.tree, n, false, true, false, r, false);
-                        assertTrue(s.tree.getRowBounds(r).x + c.getPreferredSize().width * 20 / 21 - 8 <= 620, "row " + r + " fits: " + c.getText());
+                        assertTrue(s.tree.getRowBounds(r).x + c.written(s.tree, n) <= 620, "row " + r + " fits: " + c.getText());
                         assertEquals(n.payload, c.getToolTipText(), "and says the whole path on hover");
                         assertTrue(c.getText().length() > 15 || c.getText().equals(n.payload), "something of the name is left: " + c.getText());
                     }
@@ -264,6 +277,10 @@ class V1621TreeFitTest {
             });
         }
     }
+
+    /** The chips that say something; the icons of a row only show under the mouse, and what they do is in the menu too. */
+    private static final java.util.Set<BranchTree.Chip> SAYS = java.util.Set.of(BranchTree.Chip.VERDICT, BranchTree.Chip.BUG, BranchTree.Chip.QA, BranchTree.Chip.DUP,
+            BranchTree.Chip.SERVER, BranchTree.Chip.MORE);
 
     /** What finds no room stands behind "+n": a click there names it all and does the same as the chip would. */
     @Test
@@ -277,7 +294,7 @@ class V1621TreeFitTest {
             s.e.setApiTag(List.of(g), s.e.tagCatalog().all().get(0).id(), true);
             grid(s, 1500);
             List<BranchTree.Chip> wide = new java.util.ArrayList<>(), folded = new java.util.ArrayList<>();
-            for (int w : new int[] {1500, 760, 640, 600, 585}) {
+            for (int w : new int[] {1500, 760, 640, 560, 510}) {
                 TreeSite.onEdt(() -> {
                     s.tree.setSize(w, s.tree.getHeight());
                     s.tree.doLayout();
@@ -285,7 +302,7 @@ class V1621TreeFitTest {
                     java.util.Set<BranchTree.Chip> can = new java.util.LinkedHashSet<>();
                     for (int x = 0; x < w; x += 2) {
                         Object[] hit = s.bt.chipAt(x, b.y + b.height / 2);
-                        if (hit == null || hit[0] == BranchTree.Chip.COPY || hit[0] == BranchTree.Chip.EXCEL) {
+                        if (hit == null || !SAYS.contains(hit[0])) {
                             continue;
                         }
                         if (hit[0] != BranchTree.Chip.MORE) {
@@ -314,10 +331,7 @@ class V1621TreeFitTest {
 
     private static TreeSite grid(TreeSite s, int wide) throws Exception {
         TreeSite.onEdt(() -> {
-            s.build();
-            TreeColumns.enable(s.tree);
-            s.tree.setFits(true);
-            s.bt.rebuild(false);
+            s.page();
             s.bt.expandFolders(true);
             s.tree.remeasure();
             s.tree.setSize(wide, s.tree.getPreferredSize().height);

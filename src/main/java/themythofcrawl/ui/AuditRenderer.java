@@ -580,9 +580,8 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
             return;
         }
         int ty = (h - fm.getHeight()) / 2 + fm.getAscent();
-        Color baseCol = cellFg != null ? cellFg : th.fg;
-        Color mutedCol = cellSelected ? th.selectionFg : th.muted;
-        drawPathBuffer(g2, fm, buf, drawLen, pathTruncFrom, x, ty, baseCol, mutedCol);
+        PathPaint.draw(g2, th, f, buf, drawLen, pathTruncFrom, x, ty,
+                cellSelected ? PathPaint.Ink.one(th.selectionFg) : PathPaint.Ink.of(th, cellFg != null ? cellFg : th.fg));
     }
 
     private void paintPlain(Graphics2D g2, Theme th, int x, int h, int avail) {
@@ -639,73 +638,6 @@ public class AuditRenderer extends JComponent implements TableCellRenderer, Them
         buf[lo + 2] = '.';
         pathTruncFrom = lo;
         return lo + 3;
-    }
-
-    /** Draws a path/endpoint buffer with query string, {@code {id}}, {@code :param}, and numeric IDs dimmed. */
-    static void drawPathBuffer(Graphics2D g2, FontMetrics fm, char[] buf, int len, int truncAt, int startX, int baselineY,
-                               Color baseCol, Color mutedCol) {
-        int endMain = truncAt >= 0 ? Math.min(len, truncAt) : len;
-        int cx = startX;
-        int i = 0;
-        while (i < endMain) {
-            char c = buf[i];
-            if (c == '?') {
-                int qLen = endMain - i;
-                g2.setColor(mutedCol);
-                g2.drawChars(buf, i, qLen, cx, baselineY);
-                cx += fm.charsWidth(buf, i, qLen);
-                i = endMain;
-                break;
-            }
-            if (c == '/') {
-                g2.setColor(baseCol);
-                g2.drawChars(buf, i, 1, cx, baselineY);
-                cx += fm.charWidth('/');
-                i++;
-                continue;
-            }
-            if (c == ' ') {
-                g2.setColor(baseCol);
-                g2.drawChars(buf, i, 1, cx, baselineY);
-                cx += fm.charWidth(' ');
-                i++;
-                continue;
-            }
-            int j = i + 1;
-            while (j < endMain && buf[j] != '/' && buf[j] != '?' && buf[j] != ' ') {
-                j++;
-            }
-            int segLen = j - i;
-            boolean dim = isParamSegment(buf, i, segLen);
-            g2.setColor(dim ? mutedCol : baseCol);
-            g2.drawChars(buf, i, segLen, cx, baselineY);
-            cx += fm.charsWidth(buf, i, segLen);
-            i = j;
-        }
-        if (truncAt >= 0 && truncAt < len) {
-            int rem = len - truncAt;
-            g2.setColor(mutedCol);
-            g2.drawChars(buf, truncAt, rem, cx, baselineY);
-        }
-    }
-
-    static boolean isParamSegment(char[] buf, int start, int len) {
-        if (len <= 0) {
-            return false;
-        }
-        char first = buf[start];
-        char last = buf[start + len - 1];
-        if ((first == '{' && last == '}') || (first == '[' && last == ']') || (first == '<' && last == '>')
-                || (first == '(' && last == ')') || first == ':' || (first == '*' && len == 1)) {
-            return true;
-        }
-        for (int k = 0; k < len; k++) {
-            char ch = buf[start + k];
-            if (ch < '0' || ch > '9') {
-                return false;
-            }
-        }
-        return true;
     }
 
     private static int parseAsciiInt(String s) {

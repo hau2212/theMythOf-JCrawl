@@ -424,18 +424,22 @@ final class CompareTable {
         g.setStroke(was);
     }
 
-    /** A small label with an edge; returns where the next thing starts. */
+    /** Between the edge of a label and its words. */
+    static final int CHIP_PAD = 7;
+
+    /** A small label with an edge; returns where the next thing starts. V_16.23: the same everywhere, in the trees too. */
     static int chip(Graphics2D g, Theme.Token k, Font f, String s, int x, int h, int room) {
         FontMetrics fm = g.getFontMetrics(f);
-        String say = BarButton.clip(s, fm, room - 12);
-        int w = fm.stringWidth(say) + 12, ch = fm.getHeight() + 2, y = (h - ch) / 2;
+        int pad = Theme.current().scaled(CHIP_PAD);
+        String say = BarButton.clip(s, fm, room - 2 * pad);
+        int w = fm.stringWidth(say) + 2 * pad, ch = fm.getHeight() + 2, y = (h - ch) / 2;
         g.setColor(k.fill());
-        g.fillRoundRect(x, y, w, ch, Theme.ROUND_CHIP * 2, Theme.ROUND_CHIP * 2);
+        g.fillRoundRect(x, y, w, ch, ch, ch);
         g.setColor(k.border());
-        g.drawRoundRect(x, y, w - 1, ch - 1, Theme.ROUND_CHIP * 2, Theme.ROUND_CHIP * 2);
+        g.drawRoundRect(x, y, w - 1, ch - 1, ch, ch);
         g.setFont(f);
         g.setColor(k.text());
-        g.drawString(say, x + 6, y + 1 + fm.getAscent());
+        g.drawString(say, x + pad, y + 1 + fm.getAscent());
         return x + w + 6;
     }
 
@@ -529,30 +533,14 @@ final class CompareTable {
             text(g, t.muted, t.baseFont, h.of.size() + " API", x + 10, Integer.MAX_VALUE);
         }
 
-        /** The path with its variables in violet, then the first note. */
+        /** The path, then the first note. */
         private void path(Graphics2D g, Theme t, CompareLine l) {
             Font small = t.smallFont;
             String note = l.notes().isEmpty() ? null : l.notes().get(0) + (l.notes().size() > 1 ? " +" + (l.notes().size() - 1) : "");
             int need = note == null ? 0 : Math.min(g.getFontMetrics(small).stringWidth(note) + 20, getWidth() / 2);
             FontMetrics fm = g.getFontMetrics(t.monoFont);
             String s = clipLeft(l.path(), fm, getWidth() - 12 - need);
-            int x = 6, y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
-            g.setFont(t.monoFont);
-            for (int i = 0; i < s.length();) {
-                boolean var = s.charAt(i) == '{';
-                int z = var ? s.indexOf('}', i) + 1 : s.indexOf('{', i);
-                z = z <= i ? s.length() : z;
-                String part = s.substring(i, z);
-                int w = fm.stringWidth(part);
-                if (var) {
-                    g.setColor(t.dup.fill());
-                    g.fillRoundRect(x - 1, y - fm.getAscent() + 1, w + 2, fm.getHeight() - 2, 4, 4);
-                }
-                g.setColor(var ? t.dup.text() : t.fg);
-                g.drawString(part, x, y);
-                x += w;
-                i = z;
-            }
+            int x = PathPaint.draw(g, t, t.monoFont, s.toCharArray(), s.length(), -1, 6, (getHeight() - fm.getHeight()) / 2 + fm.getAscent(), PathPaint.Ink.of(t, t.fg));
             if (note != null) {
                 chip(g, l.api().group() == Group.IGNORED ? t.neutral : t.warning, small, note, x + 10, getHeight(), getWidth() - x - 14);
             }

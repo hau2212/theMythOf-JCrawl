@@ -58,8 +58,22 @@ final class TreeSite implements AutoCloseable {
         return this;
     }
 
+    /** The list of branches with chains on one row: where a branch is picked. */
     void build() {
+        build(b -> { });
+    }
+
+    /** V_16.23: the APIs under headings, as on the right of "Theo nhánh". */
+    void page() {
+        build(b -> {
+            b.sections();
+            BranchColorPainter.of(b.tree).colours(BranchTree.allBranches(e, e.groups()));
+        });
+    }
+
+    void build(java.util.function.Consumer<BranchTree> shape) {
         bt = new BranchTree(e);
+        shape.accept(bt);
         tree = (ThemedTree) bt.tree;
         tree.setBackground(Color.WHITE);
         tree.setForeground(new Color(30, 30, 30));
@@ -114,11 +128,18 @@ final class TreeSite implements AutoCloseable {
         tree.setSelectionPaths(java.util.Arrays.stream(rows).map(n -> new TreePath(n.getPath())).toArray(TreePath[]::new));
     }
 
-    /** Colour of the lane of tree level {@code i} at the middle of the content of a row. */
-    int lane(BufferedImage img, int row, int i) {
+    /** What is behind the words at the right edge of a row. */
+    int ground(BufferedImage img, int row) {
         Rectangle b = tree.getRowBounds(row);
-        int mid = b.y + bt.look().gap(th(), node(row)) + (b.height - bt.look().gap(th(), node(row))) / 2;
-        return img.getRGB(BranchColorPainter.laneX(tree, th(), i) + 1, mid) & 0xffffff;
+        int gap = bt.look().gap(th(), node(row));
+        return img.getRGB(img.getWidth() - 3, b.y + gap + (b.height - gap) / 2) & 0xffffff;
+    }
+
+    /** The strip at the left edge of a row. */
+    int strip(BufferedImage img, int row) {
+        Rectangle b = tree.getRowBounds(row);
+        int gap = bt.look().gap(th(), node(row));
+        return img.getRGB(1, b.y + gap + (b.height - gap) / 2) & 0xffffff;
     }
 
     static int rgb(Color c) {

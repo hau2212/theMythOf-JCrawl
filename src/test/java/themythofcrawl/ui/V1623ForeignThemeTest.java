@@ -147,12 +147,11 @@ class V1623ForeignThemeTest {
     private static List<ThemedTree> trees(TreeSite s) {
         List<ThemedTree> l = new ArrayList<>();
         BranchTree page = new BranchTree(s.e);
-        TreeColumns.enable(page.tree);
-        ((ThemedTree) page.tree).setFits(true);
+        page.sections();
         BranchTree filter = new BranchTree(s.e);
-        filter.filterLook(false);
+        filter.side(false, false);
         BranchTree all = new BranchTree(s.e);
-        all.filterLook(true);
+        all.side(true, true);
         BranchTree pick = BranchTree.forPicking(s.e, Map.of());
         for (BranchTree b : List.of(page, filter, all, pick)) {
             ThemedTree t = (ThemedTree) b.tree;

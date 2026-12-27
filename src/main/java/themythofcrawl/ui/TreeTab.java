@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Rectangle;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
@@ -15,16 +16,19 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.SwingUtilities;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.ActionEngine;
+import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.ProxyInterceptQueue;
 import themythofcrawl.core.ProxyInterceptQueue.PendingRequest;
 import themythofcrawl.core.ProxyInterceptQueue.ResolutionKind;
 import themythofcrawl.core.RawHttp;
 import themythofcrawl.core.Text;
+import themythofcrawl.core.WorkScope;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.RoleResult;
 import themythofcrawl.ui.kit.BarButton;
@@ -32,14 +36,12 @@ import themythofcrawl.ui.kit.Pill;
 import themythofcrawl.ui.theme.Theme;
 
 /**
- * 'Cây' tab (V_3.5_beta Tree-First Workspace):
- * - Full branch tree showing captured APIs AND live Proxy-held {@code [CHỜ DUYỆT]} requests right inside
- *   their exact target Branch/Path.
- * - Inline editable Request editor right below the tree with a contextual 1-click Quick Action Bar:
- *   - For live {@code [CHỜ DUYỆT]} requests: Forward to Server (with any inline edits), Save Draft, Drop,
- *     Format JSON, Restore, or open the Detailed Queue.
- *   - For normal APIs / Roles: Send Now (with inline edits), Save Edit to API, Format JSON, Restore,
- *     Quick Action menu, or open full Request Composer / Action Workbench only when needed.
+ * "Theo nhánh". V_16.23: the branches on the left ({@link BranchSide}), the APIs of the chosen branch on the right under the heading of
+ * their branch, with the columns every table has; below them the request and the response of the row that is picked.
+ * <ul>
+ *   <li>A held request stands under the heading of the branch it goes to, and is answered below the list.</li>
+ *   <li>The request can be edited and sent right there; the full form is only for more than that.</li>
+ * </ul>
  */
 final class TreeTab {
     private static final String CARD_API = "api";
@@ -50,14 +52,20 @@ final class TreeTab {
     private final JPanel placeholder = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 40));
     private final MainPanel ui;
     private final Engine engine;
+    /** The APIs under the headings of their branches. */
     final BranchTree tree;
+    /** V_16.23: the branches on the left, the same list as on "Bảng API". */
+    final BranchSide side;
+    final BranchHead head;
+    final ApiBlank blank;
     final PageRow bar;
     private final JButton windowBtn;
     final JButton more;
     private final JPanel topHeaderStack;
-    final WorkBar work;
+    private final CardLayout cards = new CardLayout();
+    private final JPanel middle = new JPanel(cards);
 
-    private static final String NOTHING = " Request: chọn một API, một vai trò hoặc một request đang chờ duyệt trong cây";
+    private static final String NOTHING = " Request: chọn một API, một vai trò hoặc một request đang chờ duyệt ở trên";
     private final JLabel reqLabel = Ui.bold(NOTHING);
     private final JLabel respLabel = Ui.bold(" Response");
     private final TypedViewer req;
@@ -76,9 +84,7 @@ final class TreeTab {
     final MarkDialogs.Strip markStrip;
     final CallTabs callTabs;
     private JFrame window;
-    private JSplitPane treeSplit;
-    private JPanel bottomDetail;
-    private int lastTreeDivider = -1;
+    private final SideSplit lower;
     boolean stale = true;
     private ApiGroup shownGroup;
     private RoleResult shown;
@@ -101,56 +107,28 @@ final class TreeTab {
             ui.useSource(tree);
             ui.copy(ui.scope().groups());
         });
+        Ui.key(tree.tree, "ESCAPE", this::less);
+        tree.tree.getAccessibleContext().setAccessibleName("Các API theo nhánh");
+        blank = new ApiBlank(ui);
+        head = new BranchHead(ui, this::look).reveal(p -> tree.selectHeld(p.id()));
 
         bar = new PageRow(ui, this::sendSelectedItems,
                 "Gửi tới site các mục đang chọn, bằng mọi vai trò đang bật (gồm cả request chờ duyệt)", this::menu);
         more = bar.more;
         // V_16.15: the view tools are icons (their names are in the tooltips); the picked path is in the status bar
-        BarButton open = PageRow.tool(Icons::chevronsDown, "Mở hết", "mở mọi nhánh, nhóm và API", () -> tree.expandFolders(true));
-        BarButton close = PageRow.tool(Icons::chevronsUp, "Thu hết", "thu gọn mọi nhánh", () -> tree.expandFolders(false));
-        windowBtn = PageRow.tool(Icons::window, "Mở cửa sổ riêng", "tách cây ra một cửa sổ, kéo sang màn hình thứ 2 được", this::toggleWindow);
+        BarButton open = PageRow.tool(Icons::chevronsDown, "Mở hết", "mở mọi nhánh và nhóm ở bên phải", () -> tree.expandFolders(true));
+        BarButton close = PageRow.tool(Icons::chevronsUp, "Thu hết", "thu gọn mọi nhánh ở bên phải", () -> tree.expandFolders(false));
+        windowBtn = PageRow.tool(Icons::window, "Mở cửa sổ riêng", "tách trang này ra một cửa sổ, kéo sang màn hình thứ 2 được", this::toggleWindow);
         CrawlRoleButton role = new CrawlRoleButton(ui, true);
         CrawlRoleButton roleShort = new CrawlRoleButton(ui, false);
         bar.row.left(open, close, windowBtn).right(role, roleShort, bar.send, more)
                 .foldInto("role", roleShort, role).fold("window", windowBtn).fold("roleShort", roleShort).fold("open", open, close);
 
-        work = new WorkBar(engine, tree, new WorkBar.Page() {
-            @Override
-            public List<String> picked() {
-                return tree.selectedBranches();
-            }
-
-            @Override
-            public void colours(themythofcrawl.core.WorkScope scope) {
-                tree.setWork(scope);
-            }
-
-            @Override
-            public String only() {
-                return tree.focusPath();
-            }
-
-            @Override
-            public boolean onlyWithSubs() {
-                return tree.focusRecursive();
-            }
-
-            @Override
-            public void showOnly(String branch, boolean withSubs) {
-                setFocusBranch(branch, withSubs);
-            }
-
-            @Override
-            public void showEverything() {
-                clearFocusBranch();
-            }
-        });
         JPanel topStack = new JPanel(new BorderLayout());
         topStack.setOpaque(false);
         topStack.add(bar.panel, BorderLayout.NORTH);
         markStrip = new MarkDialogs.Strip(ui);
         topStack.add(markStrip, BorderLayout.CENTER);
-        topStack.add(work.panel, BorderLayout.SOUTH);
         this.topHeaderStack = topStack;
 
         // Editable Request viewer right inside TreeTab (Tree-First inline quick edit!)
@@ -290,25 +268,30 @@ final class TreeTab {
         callTabs = new CallTabs(ui, viewers);
         bottomPane.add(callTabs, BorderLayout.CENTER);
 
-        // V_7.0: tree-table — API / role rows line up in fixed columns under a header, whatever their depth
-        TreeColumns.enable(tree.tree);
-        ((themythofcrawl.ui.kit.ThemedTree) tree.tree).setFits(true);     // V_16.21: nothing to scroll sideways
-        javax.swing.JScrollPane treeScroll = MainPanel.scroll(tree.tree);
-        TreeColumns.installHeader(tree.tree, treeScroll);
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, treeScroll, bottomPane);
-        split.setResizeWeight(0.72);
-        treeSplit = split;
-        bottomDetail = bottomPane;
-        // The tree is where most of the work happens: give it ~70% of the height by default
+        tree.sections();
+        tree.onRebuilt(this::work);                 // a branch that is worked on may have another name now
+        JScrollPane scroll = MainPanel.scroll(tree.tree);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        TreeColumns.installHeader(tree.tree, scroll);
+        middle.add(scroll, "apis");
+        middle.add(blank.panel, "empty");
+        JPanel main = new JPanel(new BorderLayout());
+        main.add(head.panel, BorderLayout.NORTH);
+        main.add(middle, BorderLayout.CENTER);
+        main.setMinimumSize(new Dimension(Theme.current().scaled(200), Theme.current().scaled(90)));
         bottomPane.setMinimumSize(new Dimension(0, 120));
         viewers.setPreferredSize(new Dimension(600, 200));
-        split.setOneTouchExpandable(true);
-        content.add(topHeaderStack, BorderLayout.NORTH);
-        content.add(split, BorderLayout.CENTER);
-        if ("0".equals(ui.uiPrefs.get(KEY_TREE_DETAIL))) {
-            bottomPane.setVisible(false);
+        lower = new SideSplit(ui.uiPrefs, KEY_DETAIL, main, bottomPane, true);
+        side = new BranchSide(ui, false, false, lower.split).onPick(this::picked).onEverything(() -> look(List.of(), head.deep())).onGone(left -> look(left, head.deep()));
+        if ("0".equals(ui.uiPrefs.get(KEY_DETAIL_BEFORE)) && ui.uiPrefs.get(KEY_DETAIL + "side") == null) {
+            lower.open(false);                       // closed in an older version
         }
-        placeholder.add(new JLabel("Cây nhánh đang mở ở cửa sổ riêng."));
+        if ("0".equals(ui.uiPrefs.get(KEY_SIDE))) {
+            side.show(false);
+        }
+        content.add(topHeaderStack, BorderLayout.NORTH);
+        content.add(side.split, BorderLayout.CENTER);
+        placeholder.add(new JLabel("Trang này đang mở ở cửa sổ riêng."));
         placeholder.add(Ui.secondaryBtn("Gắn lại vào tab", null));
         ((JButton) placeholder.getComponent(1)).addActionListener(Ui.safe(e -> closeWindow()));
         panel.add(content, BorderLayout.CENTER);
@@ -316,44 +299,110 @@ final class TreeTab {
         syncQuickButtons();
     }
 
-    /** Shows only this branch ("Ẩn phần còn lại"). */
-    void setFocusBranch(String path, boolean recursive) {
-        if (path == null || path.isBlank()) {
-            clearFocusBranch();
-            return;
+    // =================================================================== which branch is shown
+    /** The user clicked a branch in the list. */
+    private void picked() {
+        ui.useSource(side.tree);
+        side.shows(side.tree.selectedBranches());
+        focus(side.chosen(), head.deep());
+    }
+
+    /** These branches, none = all, with the ones below them or without: the same as a click on them in the list. */
+    void look(List<String> branches, boolean deep) {
+        head.deep(deep);
+        side.choose(branches);
+        ui.useSource(branches.isEmpty() ? tree : side.tree);
+        focus(side.chosen(), deep);
+    }
+
+    private void focus(List<String> of, boolean deep) {
+        boolean same = of.equals(tree.focus()) && (of.isEmpty() || deep == tree.focusRecursive());
+        of.forEach(tree::openHeading);
+        tree.setFocus(of, deep);
+        if (!same) {
+            tree.tree.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
         }
-        String clean = themythofcrawl.core.Hierarchy.normalize(path);
-        tree.setFocus(clean, recursive);
-        tree.expandFolders(true);
+        words();
         syncPicked();
-        ui.flash("Chỉ hiện nhánh: " + clean + (recursive ? " (kèm nhánh con)" : " (không kèm nhánh con)"));
+    }
+
+    void setFocusBranch(String path, boolean deep) {
+        look(Text.blank(path) ? List.of() : List.of(path), deep);
     }
 
     void clearFocusBranch() {
-        tree.clearFocus();
-        syncPicked();
+        look(List.of(), head.deep());
     }
 
-    /** Jumps directly to a specific API or Branch from the Excel / Inventory tab. */
-    void jumpTo(ApiGroup targetGroup, String branchPath, boolean focusOnBranch) {
-        String targetBranch = targetGroup != null && !Text.blank(targetGroup.branch())
-                ? targetGroup.branch()
-                : branchPath;
-        if (focusOnBranch && !Text.blank(targetBranch)) {
-            setFocusBranch(targetBranch, true);
-        } else {
-            if (tree.focusPath() != null && !Text.blank(targetBranch)
-                    && !themythofcrawl.core.Hierarchy.matchesPrefix(targetBranch, tree.focusPath())) {
-                clearFocusBranch();
-            } else {
-                tree.rebuild(engine.config().showGhosts);
-            }
+    /** This branch and nothing else, as if it was clicked in the list. */
+    void selectBranch(String path) {
+        if (!Text.blank(path)) {
+            setFocusBranch(path, head.deep());
         }
-        if (targetGroup != null) {
-            tree.selectGroup(targetGroup);
-            showEntry(targetGroup, targetGroup.origResult());
-        } else if (!Text.blank(targetBranch)) {
-            tree.selectBranchPath(targetBranch);
+    }
+
+    /** Esc: first nothing is picked any more, then every branch is shown again. */
+    private void less() {
+        if (tree.selectionCount() > 0) {
+            tree.tree.clearSelection();
+        } else {
+            clearFocusBranch();
+        }
+    }
+
+    /** V_16.21: a branch has another name now: what is open, picked and looked at in it stays so. */
+    void renamed(String from, String to) {
+        tree.renamed(from, to);
+        side.renamed(from, to);
+    }
+
+    /** Where what is picked stands: the APIs, or the list when none of them is picked. */
+    BranchTree used() {
+        return tree.selectionCount() > 0 ? tree : side.tree;
+    }
+
+    /** Both sides again, after something changed. */
+    private void build() {
+        stale = false;
+        side.rebuild();
+        tree.rebuild(engine.config().showGhosts);
+        words();
+    }
+
+    /** The line above the APIs, and what stands there when there are none. */
+    private void words() {
+        head.show(side.chosen());
+        boolean none = tree.empty();
+        int all = engine.groups().size();
+        if (none && all > 0) {
+            blank.branch(side.chosen().size(), !head.deep() && head.deeper(), all, this::clearFocusBranch);
+        } else if (none) {
+            blank.nothing();
+        }
+        cards.show(middle, none ? "empty" : "apis");
+        lower.filled(all > 0 || engine.proxyQueue().pendingCount() > 0);
+    }
+
+    /** Like on "Bảng API": while an API is picked, the other branches step back. */
+    private void work() {
+        List<String> of = tree.selectedBranches();
+        tree.setWork(of.isEmpty() || WorkScope.Mode.of(engine.config().treeWorkMode) == WorkScope.Mode.NONE ? null : WorkScope.of(of));
+    }
+
+    /** Goes to an API, or to a branch, from another page. */
+    void jumpTo(ApiGroup g, String branchPath, boolean only) {
+        String to = g != null && !Text.blank(g.branch()) ? g.branch() : branchPath;
+        if (!Text.blank(to) && (only || g == null)) {
+            look(List.of(to), true);
+        } else if (!Text.blank(to) && !Hierarchy.within(side.chosen(), head.deep(), to)) {
+            clearFocusBranch();
+        }
+        build();
+        if (g != null) {
+            tree.openHeading(g.branch());
+            tree.rebuild(engine.config().showGhosts);
+            tree.selectGroup(g);
+            showEntry(g, g.origResult());
         }
         syncPicked();
     }
@@ -374,7 +423,7 @@ final class TreeTab {
     }
 
     /**
-     * Unified Send handler for the TreeTab header "Gửi mục chọn" button and menu item:
+     * Unified Send handler for the "Theo nhánh" header "Gửi mục chọn" button and menu item:
      * forwards any selected {@code [CHỜ DUYỆT]} requests (preserving inline edits for the currently shown item)
      * AND replays any selected saved API groups.
      */
@@ -390,12 +439,12 @@ final class TreeTab {
             if (shownHeld != null && heldSel.contains(shownHeld)) {
                 heldGone(r.done() > 0);
             }
-            tree.rebuild(engine.config().showGhosts);
+            build();
         }
         if (!groupSel.isEmpty()) {
             ui.send(groupSel);
         } else if (heldSel.isEmpty()) {
-            ui.flash("Chọn ít nhất một API, một nhánh hoặc một request đang chờ duyệt trong cây rồi bấm Gửi.");
+            ui.flash("Chọn ít nhất một API hoặc một request đang chờ duyệt rồi bấm Gửi. Gửi hết nhánh đang xem: bấm Gửi cả nhánh");
         }
     }
 
@@ -407,7 +456,7 @@ final class TreeTab {
         HeldSend.Result r = HeldSend.go(ui, List.of(pr), kind, this::keepHeld);
         if (!r.stopped()) {
             heldGone(r.done() > 0 && HeldSend.sends(kind));
-            tree.rebuild(engine.config().showGhosts);
+            build();
         }
     }
 
@@ -503,7 +552,7 @@ final class TreeTab {
             byte[] cur = currentEditorBytes(base);
             pretty(shownGroup.service(), cur);
         } else {
-            ui.flash("Chọn một API, một vai trò hoặc một request đang chờ duyệt trong cây trước.");
+            ui.flash("Chọn một API, một vai trò hoặc một request đang chờ duyệt trước.");
         }
     }
 
@@ -532,29 +581,31 @@ final class TreeTab {
             req.show(shownGroup.service(), engine.editedRequestOf(shownGroup, r));
             ui.flash("Đã bỏ thay đổi chưa lưu.");
         } else {
-            ui.flash("Chọn một API hoặc một vai trò trong cây trước.");
+            ui.flash("Chọn một API hoặc một vai trò trước.");
         }
     }
 
     /** "Thao tác": the right-click menu of what is picked, then what is about the whole tree. */
     private JPopupMenu menu() {
-        ui.useSource(tree);
-        ClusterMenu m = TreeMenus.menu(ui, tree, more, 16, 16);
+        BranchTree of = used();
+        ui.useSource(of);
+        ClusterMenu m = TreeMenus.menu(ui, of, more, 16, 16);
         if (m == null) {
             m = ClusterMenu.popup();
         }
         m.cluster(Theme.Cluster.VIEW);
-        ClusterMenu all = m.sub("Cả cây", Icons::branch);
-        all.item("Mở hết", Icons::chevronsDown, () -> tree.expandFolders(true));
-        all.item("Thu hết", Icons::chevronsUp, () -> tree.expandFolders(false));
-        all.item(window == null ? "Mở cây ở cửa sổ riêng" : "Gắn cây lại vào trang", Icons::window, this::toggleWindow);
-        all.item("Thêm mục cùng cấp với nhánh đích...", Icons::plus, ui::nextSibling);
+        ClusterMenu all = m.sub("Cả trang", Icons::branch);
+        all.item("Mở hết", Icons::chevronsDown, "bên phải", () -> tree.expandFolders(true));
+        all.item("Thu hết", Icons::chevronsUp, "bên phải", () -> tree.expandFolders(false));
+        all.check("Danh sách nhánh bên trái", "Ctrl+Alt+1", side.shown(), on -> toggleSide());
+        all.check("Khung chi tiết", "Ctrl+Alt+2", detailVisible(), on -> toggleDetail());
+        all.item(window == null ? "Mở trang này ở cửa sổ riêng" : "Gắn lại vào tab", Icons::window, this::toggleWindow);
+        side.lines(all.sub("Danh sách nhánh", Icons::layers));
         all.cluster(Theme.Cluster.MINOR);
-        all.check("Khi mở JCrawl: thu hết cây", UiPrefs.treeStartCollapsed(ui.uiPrefs), on -> UiPrefs.setTreeStartCollapsed(ui.uiPrefs, on));
         all.check("Hiện API tài khoản này chưa gọi", ui.project.showMissing(), on -> {
             ui.project.setShowMissing(on);
             ui.project.syncSoon();
-            tree.rebuild(engine.config().showGhosts);
+            build();
         }).setToolTipText("Mỗi nhánh có thêm 1 dòng mờ: API trong danh sách chuẩn mà tài khoản đang mở chưa gọi");
         all.cluster(Theme.Cluster.MINOR);
         all.item("Hướng dẫn chặn và gửi lại...", Icons::info,
@@ -567,10 +618,10 @@ final class TreeTab {
         if (tree.restoring()) {
             return;
         }
-        ui.useSource(tree);
-        work.selectionChanged();
+        ui.useSource(tree.selectionCount() > 0 ? tree : side.tree);
+        work();
         if (tree.selectionCount() > 1) {
-            ui.flash("Đang chọn " + tree.selectionCount() + " mục trong cây = " + tree.selectedGroups().size() + " API");
+            ui.flash("Đang chọn " + tree.selectionCount() + " mục = " + tree.selectedGroups().size() + " API");
         }
         Node n = tree.selectedNode();
         syncPicked();
@@ -681,7 +732,7 @@ final class TreeTab {
     }
 
     String currentBreadcrumbPath() {
-        Node n = tree.selectedNode();
+        Node n = used().selectedNode();
         if (n != null) {
             if (n.kind == Node.Kind.FOLDER || n.kind == Node.Kind.APIS) {
                 return BranchTree.branchOf(n);
@@ -754,15 +805,8 @@ final class TreeTab {
         }
 
         stale = true;
-        if (tree.tree.isShowing() || activeTab || window != null) {
-            stale = false;
-            tree.rebuild(engine.config().showGhosts);
-            if (!firstBuildDone) {
-                firstBuildDone = true;
-                if (UiPrefs.treeStartCollapsed(ui.uiPrefs)) {
-                    tree.expandFolders(false);
-                }
-            }
+        if (side.split.isShowing() || activeTab || window != null) {
+            build();
             if (grew && shownHeld == null && !pending.isEmpty()) {
                 tree.revealHeldNode(pending.get(pending.size() - 1).id());
             }
@@ -772,12 +816,9 @@ final class TreeTab {
         }
     }
 
-    private boolean firstBuildDone;
-
     void refreshIfVisible() {
-        if (stale && tree.tree.isShowing()) {
-            stale = false;
-            tree.rebuild(engine.config().showGhosts);
+        if (stale && side.split.isShowing()) {
+            build();
             syncPicked();
         }
     }
@@ -845,32 +886,28 @@ final class TreeTab {
 
     // =================================================================== V_7.0 hideable layout
     boolean detailVisible() {
-        return bottomDetail != null && bottomDetail.isVisible();
+        return lower.on();
     }
 
-    /** Hide / show the Request / Response pane under the tree (Ctrl+Alt+2 while the Cây tab is open). */
+    /** Hide / show the Request / Response pane under the APIs (Ctrl+Alt+2 while this view is open). */
     void setDetailVisible(boolean on) {
-        if (bottomDetail == null || bottomDetail.isVisible() == on) {
-            return;
+        if (lower.on() != on) {
+            lower.open(on);
         }
-        if (!on && treeSplit.getDividerLocation() > 0) {
-            lastTreeDivider = treeSplit.getDividerLocation();
-        }
-        bottomDetail.setVisible(on);
-        if (on) {
-            if (lastTreeDivider > 0) {
-                treeSplit.setDividerLocation(lastTreeDivider);
-            } else {
-                treeSplit.resetToPreferredSizes();
-            }
-        }
-        ui.uiPrefs.set(KEY_TREE_DETAIL, on ? "1" : "0");
-        panel.revalidate();
-        panel.repaint();
     }
 
     void toggleDetail() {
         setDetailVisible(!detailVisible());
+    }
+
+    /** V_16.23: the list of branches (Ctrl+Alt+1). */
+    void setSideVisible(boolean on) {
+        side.show(on);
+        ui.uiPrefs.set(KEY_SIDE, on ? "1" : "0");
+    }
+
+    void toggleSide() {
+        setSideVisible(!side.shown());
     }
 
     boolean toolbarVisible() {
@@ -883,16 +920,17 @@ final class TreeTab {
     }
 
     boolean maximized() {
-        return !detailVisible() && !toolbarVisible() && !ui.headerVisible();
+        return !side.shown() && !detailVisible() && !toolbarVisible() && !ui.headerVisible();
     }
 
-    /** Ctrl+Alt+0 on the Cây tab: only the tree (with its column header) stays on screen. */
+    /** Ctrl+Alt+0: only the APIs (with their column header) stay on screen. */
     void toggleMaximized() {
         boolean max = !maximized();
+        setSideVisible(!max);
         setDetailVisible(!max);
         setToolbarVisible(!max);
         ui.setHeaderVisible(!max);
     }
 
-    static final String KEY_TREE_DETAIL = "tmoc.ui.tree.detail.v7";
+    static final String KEY_DETAIL = "tmoc.ui.tree.", KEY_SIDE = "tmoc.ui.tree.branches", KEY_DETAIL_BEFORE = "tmoc.ui.tree.detail.v7";
 }

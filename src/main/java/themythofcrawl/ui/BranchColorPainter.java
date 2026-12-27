@@ -2,15 +2,17 @@ package themythofcrawl.ui;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.awt.RenderingHints;
 import java.awt.Stroke;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 import javax.swing.JTree;
@@ -20,6 +22,7 @@ import themythofcrawl.app.Engine;
 import themythofcrawl.core.BranchColors;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.Hierarchy;
+import themythofcrawl.core.IconStyle;
 import themythofcrawl.core.TreeSpacing;
 import themythofcrawl.core.WorkScope;
 import themythofcrawl.model.ApiGroup;
@@ -29,53 +32,48 @@ import themythofcrawl.ui.kit.ThemedTree;
 import themythofcrawl.ui.theme.Theme;
 
 /**
- * V_16.15: how a branch tree looks. One vertical lane per branch a row is in, at the start of that branch's
- * indentation; a horizontal tint only on branch rows, lighter the deeper they are; a thick frame around each top branch
- * and a thin one around each feature cluster; API rows stay white. While a branch is being worked on
- * ({@link WorkScope}) the rest of the tree is grey. {@link TreeRenderer} asks here for heights, colours and greys, so
- * the rows and what is painted behind them always agree.
+ * V_16.23: how a tree of branches looks, in its two shapes.
+ * <ul>
+ *   <li>The list of branches (left on "Theo nhánh" and "Bảng API", and where a branch is picked): one row for each branch, pushed in
+ *       one step for each level, the colour of its cluster in its icon, the number of APIs at the right edge.</li>
+ *   <li>The APIs under headings (right on "Theo nhánh"): each branch is a heading as wide as the page, its APIs lie flat below it.</li>
+ * </ul>
+ * {@link TreeRenderer} asks here for heights, colours and greys, so the rows and what is painted behind them always agree; all measures
+ * come from {@link Config#treeSize()}. Colours of branches also outside the trees: {@link #tokenOf}.
  */
 final class BranchColorPainter implements ThemedTree.RowDecorator {
     private static final String KEY = "tmoc.tree.look";
     /** The time, a seam for tests. */
     static java.util.function.LongSupplier now = System::currentTimeMillis;
 
-    /** How strongly a branch row is tinted: a cluster (or top branch), a branch in it, anything deeper. */
-    static final double BRANCH_ROW = 0.20;
-    static final double SUB_BRANCH_ROW = 0.12;
-    static final double DEEP_ROW = 0.075;
-    /** The lighter of the two lane colours that take turns inside a cluster. */
-    static final double SOFT_LANE = 0.60;
-    private static final double GREY_LANE = 0.24;
-    private static final double GREY_ROW = 0.05;
-    private static final double GREY_TOP = 0.09;
-
-    static final int FRAME_LEFT = 6;
-    /** Height of a row of the tree beside a table. */
-    private static final int COMPACT = 28;
-    static final int FRAME_TOP = 4;
-    static final int CLUSTER_LEFT = 5;
-    static final int CLUSTER_TOP = 2;
-    static final int LANE = 4;
+    /** How much of the colour of its cluster the ground of a heading has. */
+    static final double HEAD_TINT = 0.09;
+    /** The strip at the left edge of a heading. */
+    static final int STRIP = 3;
+    /** Room at both sides of a picked row in the list of branches. */
+    static final int SIDE = 6;
+    /** How much taller a heading is than a row. */
+    static final int HEAD_MORE = 6;
+    /** How far a role is pushed in below its API; the same whatever the step of the branches is. */
+    static final int ROLE_STEP = 18;
+    private static final double GREY_LINE = 0.24;
 
     private final Engine engine;
     /** Colours of the clusters, by path key; from every branch of the workspace, not only the shown ones. */
     private Map<String, String> clusters = Map.of();
-    private Function<String, Node> rowsByBranch = k -> null;
     private WorkScope work;
-    private int lastWorkRow = -1;
-    private final Map<Node, Owner> owners = new IdentityHashMap<>();
     private final Map<Long, Color> readable = new HashMap<>();
     private int readableGen = -1;
-    private final Map<String, java.util.Optional<Theme.Token>> tokens = new HashMap<>();
+    private final Map<String, Optional<Theme.Token>> tokens = new HashMap<>();
     private Theme tokensTheme;
-
-    /** The branch row a colour comes from; {@code key} null = no colour of its own (grey-blue like the frame). */
-    private record Owner(String key, Node node, boolean picked) {
-    }
-
-    private java.util.Set<String> quiet = java.util.Set.of();
-    private boolean compact;
+    private Set<String> quiet = Set.of();
+    private boolean sections;
+    private int hovered = -1;
+    private boolean whole;
+    /** The branch new requests go to, and the row that says so now (the branch itself, or the closed one it is in). */
+    private java.util.function.Supplier<String> capturing = () -> null;
+    private java.util.function.BooleanSupplier catches = () -> false;
+    private Object marked;
 
     BranchColorPainter(Engine engine) {
         this.engine = engine;
@@ -84,19 +82,16 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     void install(ThemedTree tree) {
         tree.putClientProperty(KEY, this);
         tree.setRowDecorator(this);
-        tree.setLanes(() -> lanes(Theme.of(tree.getBackground(), tree.getForeground()), compact));
+        tree.setLanes(() -> lanes(Theme.of(tree.getBackground(), tree.getForeground())));
     }
 
-    /**
-     * V_16.21: the tree beside a table, which only says what the table shows: low rows without a space between them, the name, and the
-     * number of APIs at the right edge.
-     */
-    void compact(boolean on) {
-        compact = on;
+    /** The APIs under headings instead of the list of branches. */
+    void sections(boolean on) {
+        sections = on;
     }
 
-    boolean compact() {
-        return compact;
+    boolean sections() {
+        return sections;
     }
 
     /** The look of this tree, or null for a tree that is not a branch tree. */
@@ -104,35 +99,26 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         return tree != null && tree.getClientProperty(KEY) instanceof BranchColorPainter p ? p : null;
     }
 
-    static ThemedTree.Lanes lanes(Theme th) {
-        return lanes(th, false);
-    }
-
-    private static ThemedTree.Lanes lanes(Theme th, boolean compact) {
-        return compact ? new ThemedTree.Lanes(th.scaled(11), th.scaled(6), th.scaled(12)) : new ThemedTree.Lanes(th.scaled(14), th.scaled(8), th.scaled(14));
+    ThemedTree.Lanes lanes(Theme th) {
+        return sections ? new ThemedTree.Lanes(th.scaled(24), th.scaled(ROLE_STEP), th.scaled(10), th.scaled(14), 1)
+                : new ThemedTree.Lanes(th.scaled(SIDE + 20), th.scaled(size().indent()), th.scaled(10), th.scaled(14), 0);
     }
 
     /** How far before the cell the middle of the arrow is. */
     int arrowBack(Theme th) {
-        return lanes(th, compact).arrowToCell() - 1;
+        return lanes(th).arrowToCell() - 1;
     }
 
     // ------------------------------------------------------------------ data
     /** Every branch of the workspace, in the order of the tree. */
     void colours(Collection<String> paths) {
-        clusters = BranchColors.clusterColors(paths, level());
-        owners.clear();
+        clusters = BranchColors.clusterColors(paths, config().treeClusterLevel);
         tokens.clear();
-    }
-
-    /** How to find the row of a branch, by its {@link Hierarchy#key}. */
-    void rows(Function<String, Node> find) {
-        rowsByBranch = find;
     }
 
     /** Branches (by {@link Hierarchy#key}) that are always grey: the one to pick is another one. */
     void quiet(Collection<String> keys) {
-        quiet = java.util.Set.copyOf(keys);
+        quiet = Set.copyOf(keys);
     }
 
     void setWork(WorkScope scope) {
@@ -143,94 +129,77 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         return work;
     }
 
+    /** Marks the branch new requests go to: a red dot while requests are captured, a hollow one while they are not. */
+    void capturing(java.util.function.Supplier<String> branch, java.util.function.BooleanSupplier on) {
+        capturing = branch;
+        catches = on;
+    }
+
+    /** The row under the mouse, -1 = none; true when that changed. */
+    boolean hover(int row) {
+        boolean other = hovered != row;
+        hovered = row;
+        return other;
+    }
+
+    int hovered() {
+        return hovered;
+    }
+
+    /** V_16.23: with nothing picked, every branch is shown beside the list: the first row says so. */
+    void whole(boolean on) {
+        whole = on;
+    }
+
     private Config config() {
         return engine.config();
     }
 
-    private int level() {
-        return config().treeClusterLevel;
+    TreeSpacing.Size size() {
+        return config().treeSize();
     }
 
-    TreeSpacing spacing() {
-        return TreeSpacing.of(config().treeSpacing);
+    IconStyle icons() {
+        return IconStyle.of(config().treeIcons);
     }
 
     // ------------------------------------------------------------------ rows
-    TreeSpacing.Row rowOf(Node n) {
-        return switch (n.kind) {
-            case ROOT -> TreeSpacing.Row.ROOT;
-            case FOLDER -> n.firstLevel() <= 1 ? TreeSpacing.Row.TOP
-                    : n.firstLevel() <= level() ? TreeSpacing.Row.CLUSTER : TreeSpacing.Row.BRANCH;
-            case CLUSTER -> TreeSpacing.Row.BRANCH;
-            default -> TreeSpacing.Row.ITEM;
-        };
+    /** The heading of a branch above its APIs. */
+    boolean heading(Node n) {
+        return sections && n.kind == Node.Kind.FOLDER;
     }
 
+    /** Room above the row: a heading stands apart from what is before it. */
     int gap(Theme th, Node n) {
-        int g = compact ? 0 : spacing().gap(rowOf(n));
-        return g == 0 ? 0 : th.scaled(g);
+        return heading(n) && n.getParent() != null && n.getPreviousSibling() != null ? th.scaled(size().gap()) : 0;
     }
 
-    /** Height of the row including the space above it. */
+    /** Height of the row including the space above it; never less than its words need. */
     int height(Theme th, Node n) {
-        return compact ? th.scaled(COMPACT) : gap(th, n) + th.scaled(spacing().height(rowOf(n)));
+        int words = Fonts.height(heading(n) ? th.branchFont : th.boldFont) + th.scaled(6);
+        return gap(th, n) + Math.max(th.scaled(size().row() + (heading(n) ? HEAD_MORE : 0)), words);
+    }
+
+    /** Heights of the fonts, asked for with every row. */
+    private static final class Fonts {
+        private static final Map<java.awt.Font, Integer> HEIGHTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+        static int height(java.awt.Font f) {
+            if (HEIGHTS.size() > 200) {
+                HEIGHTS.clear();
+            }
+            return HEIGHTS.computeIfAbsent(f, x -> new javax.swing.JLabel().getFontMetrics(x).getHeight());
+        }
     }
 
     // ------------------------------------------------------------------ colours
-    private Owner owner(Node folder) {
-        Owner known = owners.get(folder);
-        if (known != null) {
-            return known;
-        }
-        BranchColors.Source source = BranchColors.Source.of(config().treeColorSource);
-        Owner found = null;
-        Node last = folder;
-        for (Node f = folder; f != null && found == null; f = f.getParent() instanceof Node p ? p.folder() : null) {
-            last = f;
-            List<String> parts = f.chain();
-            for (int i = parts.size() - 1; i >= 0 && found == null; i--) {
-                String own = engine.explicitBranchColor(parts.get(i));
-                if (own != null && !BranchColors.NONE.equals(own)) {
-                    found = new Owner(own, f, true);
-                }
-            }
-            for (int i = 0; i < parts.size() && found == null; i++) {
-                String key = automatic(f, i, source);
-                if (key != null) {
-                    found = new Owner(key, f, false);
-                }
-            }
-        }
-        if (found == null) {
-            found = new Owner(null, last, false);
-        }
-        owners.put(folder, found);
-        return found;
+    /** Colour for the icon of a branch: that of its cluster, so the tree, the tables and the lists agree; grey when colours are off. */
+    Theme.Token iconToken(Theme th, String branch) {
+        Theme.Token t = tokenOf(th, branch);
+        return t == null ? th.slate : t;
     }
 
-    /** Colour a branch gets by itself; a branch whose colour was switched off ("Không tô") gets none. */
-    private String automatic(Node f, int part, BranchColors.Source source) {
-        String path = f.chain().get(part);
-        // the icon on the row is the first branch's; the frame of a top branch keeps its own colour
-        boolean icon = source == BranchColors.Source.ICON && part == 0 && f.firstLevel() > 1;
-        boolean cluster = source == BranchColors.Source.CLUSTER && f.firstLevel() + part == level();
-        if (!icon && !cluster) {
-            return null;
-        }
-        return BranchColors.ownColor(path, source, engine::explicitBranchColor, engine::iconColorKey,
-                p -> clusters.get(Hierarchy.key(p)));
-    }
-
-    /** Colour for the icon of a branch: its cluster's; null = the icon keeps the colour of its own type. */
-    Theme.Token iconToken(Theme th, Node folder) {
-        if (off() || BranchColors.Source.of(config().treeColorSource) != BranchColors.Source.CLUSTER) {
-            return null;
-        }
-        Owner o = owner(folder);
-        return o.key() == null ? th.slate : token(th, o.key(), folder.depth);
-    }
-
-    /** The colour of the cluster of a branch path, for a row outside the tree (the API table); null = none. */
+    /** The colour of the cluster of a branch path, also for a row outside the tree (the API table); null = none. */
     Theme.Token tokenOf(Theme th, String branch) {
         if (off() || branch == null) {
             return null;
@@ -239,7 +208,7 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
             tokensTheme = th;
             tokens.clear();
         }
-        return tokens.computeIfAbsent(branch, b -> java.util.Optional.ofNullable(findToken(th, b))).orElse(null);
+        return tokens.computeIfAbsent(branch, b -> Optional.ofNullable(findToken(th, b))).orElse(null);
     }
 
     private Theme.Token findToken(Theme th, String branch) {
@@ -248,7 +217,7 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         for (int i = levels.size() - 1; i >= 0; i--) {
             int lv = i + 1;
             String key = BranchColors.ownColor(levels.get(i), source, engine::explicitBranchColor,
-                    p -> lv == 1 ? null : engine.iconColorKey(p), p -> lv == level() ? clusters.get(Hierarchy.key(p)) : null);
+                    p -> lv == 1 ? null : engine.iconColorKey(p), p -> lv == config().treeClusterLevel ? clusters.get(Hierarchy.key(p)) : null);
             if (key != null) {
                 return token(th, key, lv);
             }
@@ -260,52 +229,19 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         return BranchColors.Style.of(config().treeColorStyle) == BranchColors.Style.OFF;
     }
 
-    private Color strong(Theme th, Owner o, int depth) {
-        if (off() || o.key() == null) {
-            return th.frame;
-        }
-        Color base = token(th, o.key(), depth).base();
-        return th.dark ? Theme.mix(base, th.fg, 0.22) : base;
-    }
-
-    /** Colour of the lane of a branch: strong for the branch the colour belongs to, then soft and strong in turn. */
-    Color lane(Theme th, Node folder) {
-        Owner o = owner(folder);
-        if (folder.firstLevel() <= 1) {
-            return o.picked() ? strong(th, o, folder.depth) : off() ? Theme.mix(th.bg, th.fg, 0.45) : th.frame;
-        }
-        int steps = 0;
-        for (Node f = folder; f != null && f != o.node(); f = f.getParent() instanceof Node p ? p.folder() : null) {
-            steps++;
-        }
-        if (off()) {
-            return Theme.mix(th.bg, th.fg, (steps & 1) == 0 ? 0.30 : 0.20);
-        }
-        Color c = strong(th, o, folder.depth);
-        return (steps & 1) == 0 ? c : Theme.mix(th.bg, c, SOFT_LANE);
-    }
-
-    /** The one grey of lanes, outlines and marks outside the work. */
+    /** The one grey of outlines and marks outside the work. */
     static Color greyLane(Theme th) {
-        return Theme.mix(th.bg, th.fg, GREY_LANE);
+        return Theme.mix(th.bg, th.fg, GREY_LINE);
     }
 
-    /** What is behind the text of a branch row. */
-    Color tint(Theme th, Node folder, boolean grey) {
-        boolean top = folder.firstLevel() <= 1;
-        if (grey) {
-            return Theme.mix(th.bg, th.fg, GREY_ROW);
-        }
-        if (BranchColors.Style.of(config().treeColorStyle) != BranchColors.Style.RAIL_TINT) {
+    /** What is behind the text of a row. */
+    Color tint(Theme th, Node n, boolean grey) {
+        if (!heading(n)) {
             return th.bg;
         }
-        Owner o = owner(folder);
-        if (o.key() == null) {
-            return Theme.mix(th.bg, th.frame, top ? 0.18 : 0.10);
-        }
-        int below = Math.max(0, folder.firstLevel() - Math.max(o.node().firstLevel(), 1));
-        double k = below == 0 ? BRANCH_ROW : below == 1 ? SUB_BRANCH_ROW : DEEP_ROW;
-        return Theme.mix(th.bg, token(th, o.key(), folder.depth).base(), th.dark ? k * 1.35 : k);
+        Color ground = Theme.mix(th.bg, th.fg, th.dark ? 0.07 : 0.045);
+        Theme.Token t = grey || BranchColors.Style.of(config().treeColorStyle) != BranchColors.Style.RAIL_TINT ? null : tokenOf(th, (String) n.payload);
+        return t == null || t == th.slate ? ground : Theme.mix(ground, t.base(), th.dark ? HEAD_TINT * 1.5 : HEAD_TINT);
     }
 
     /** {@code ink}, moved just enough to be readable (4.5:1) on this row. */
@@ -331,15 +267,11 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         if (f == null) {
             return false;
         }
-        WorkScope.Place p = placeOf(f);
+        WorkScope.Place p = work.placeOfKey(String.valueOf(f.key).substring(1));
         if (n == f) {
             return p == WorkScope.Place.OUTSIDE;
         }
         return p != WorkScope.Place.INSIDE && !lively(BranchTree.groupOf(n));
-    }
-
-    private WorkScope.Place placeOf(Node folder) {
-        return work.placeOfKey(String.valueOf(folder.key).substring(1));
     }
 
     /** Never grey, wherever it is: a browser is waiting for it, it is being sent, or it was captured just now. */
@@ -363,43 +295,30 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         return ResultState.SENDING.equals(s) || ResultState.QUEUED.equals(s) || ResultState.RETRY.equals(s);
     }
 
-    /** Row of the last thing in the work: the lanes of the branches above it stay in colour down to there. */
-    private int lastWorkRow(ThemedTree tree) {
-        int last = -1;
-        for (String path : work.paths()) {
-            Node n = rowsByBranch.apply(Hierarchy.key(path));
-            if (n == null) {
-                continue;
-            }
-            TreePath p = new TreePath(n.getPath());
-            int row = tree.getRowForPath(p);
-            while (row < 0 && p.getParentPath() != null) {
-                p = p.getParentPath();
-                row = tree.getRowForPath(p);
-            }
-            while (tree.isExpanded(p) && ((Node) p.getLastPathComponent()).getChildCount() > 0) {
-                p = p.pathByAddingChild(((Node) p.getLastPathComponent()).getLastChild());
-            }
-            last = Math.max(last, tree.getRowForPath(p));
-        }
-        return last;
-    }
-
     // ------------------------------------------------------------------ painting
     @Override
     public void beginPaint(ThemedTree tree) {
-        owners.clear();
-        lastWorkRow = work == null ? -1 : lastWorkRow(tree);
-    }
-
-    /** x of the lane of a branch at this tree level (1 = right below the root row). */
-    static int laneX(JTree tree, Theme th, int level) {
-        BranchColorPainter look = of(tree);
-        return TreeColumns.nodeX(tree, level) - lanes(th, look != null && look.compact).step();
-    }
-
-    private int laneWidth(Theme th, TreeSpacing.Row row) {
-        return compact ? th.scaled(CellPaint.LANE) : th.scaled(row == TreeSpacing.Row.TOP ? FRAME_LEFT : row == TreeSpacing.Row.CLUSTER ? CLUSTER_LEFT : LANE);
+        marked = null;
+        String b = sections ? null : capturing.get();
+        if (b == null || !(tree.getModel().getRoot() instanceof Node root)) {
+            return;
+        }
+        // the branch itself, or the closest branch above it that can be seen
+        Set<String> keys = new HashSet<>();
+        Hierarchy.levels(b).forEach(p -> keys.add(Hierarchy.key(p)));
+        Node at = root;
+        while (at != null && (at == root || tree.isExpanded(new TreePath(at.getPath())))) {
+            Node next = null;
+            for (int i = 0; i < at.getChildCount() && next == null; i++) {
+                if (at.getChildAt(i) instanceof Node c && c.kind == Node.Kind.FOLDER && c.chain().stream().anyMatch(p -> keys.contains(Hierarchy.key(p)))) {
+                    next = c;
+                }
+            }
+            if (next != null) {
+                marked = next;
+            }
+            at = next;
+        }
     }
 
     @Override
@@ -408,86 +327,127 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
             return;
         }
         Theme th = Theme.of(tree.getBackground(), tree.getForeground());
-        Object[] nodes = path.getPath();
-        int at = nodes.length - 1;
-        int w = tree.getWidth();
-        TreeSpacing.Row kind = rowOf(n);
-        int top = b.y + gap(th, n);
-        int bottom = b.y + b.height;
-        boolean picked = tree.isRowSelected(row) || dropsOn(tree, path);
-        boolean grey = dimmed(n);
-        boolean branch = n.kind == Node.Kind.FOLDER;
-        int own = branch ? laneX(tree, th, at) : 0;
-
-        if (picked) {
-            // below the lanes: the frames stay in one piece
-            g.setColor(th.rowPick);
-            g.fillRect(0, top, w, bottom - top);
-            g.setColor(th.rowPickEdge);
-            g.drawRect(0, top, w - 1, bottom - top - 1);
-        } else if (branch) {
-            g.setColor(tint(th, n, grey));
-            if (grey && kind == TreeSpacing.Row.TOP) {
-                g.setColor(Theme.mix(th.bg, th.fg, GREY_TOP));
-            }
-            g.fillRect(own, top, w - own, bottom - top);
+        CompareTable.quality(g);
+        int w = tree.getWidth(), top = b.y + gap(th, n), h = b.y + b.height - top;
+        boolean over = dropsOn(tree, path), picked = tree.isRowSelected(row) || over || whole && n.kind == Node.Kind.ROOT && tree.isSelectionEmpty(), grey = dimmed(n);
+        Color under = picked ? th.rowPick : row == hovered && !heading(n) ? th.hover : tint(th, n, grey);
+        if (sections) {
+            wide(g, th, n, under, picked, grey, w, top, h);
         } else {
-            g.setColor(Theme.mix(th.bg, th.fg, 0.10));
-            g.fillRect(0, bottom - 1, w, 1);
+            boxed(g, th, under, picked, w, top, h);
         }
-        for (int i = 1; i < at; i++) {
-            if (nodes[i] instanceof Node f && f.kind == Node.Kind.FOLDER) {
-                boolean out = work != null && (row > lastWorkRow || placeOf(f) == WorkScope.Place.OUTSIDE);
-                g.setColor(out ? greyLane(th) : lane(th, f));
-                g.fillRect(laneX(tree, th, i), b.y, laneWidth(th, rowOf(f)), b.height);
-            }
+        if (!n.isLeaf() && n.getLevel() > 0) {
+            arrow(g, th, b.x - arrowBack(th), top + h / 2, tree.isExpanded(row), readable(th, grey ? th.muted : Theme.mix(th.bg, th.fg, 0.72), under));
         }
-        if (branch) {
-            g.setColor(grey ? greyLane(th) : lane(th, n));
-            g.fillRect(own, top, laneWidth(th, kind), bottom - top);
-            if (compact) {
-                if (!picked) {
-                    g.setColor(th.bg);
-                    g.fillRect(own, bottom - 1, w - own, 1);
-                }
-                count(g, tree, th, n, top, bottom, picked, grey);
-            } else if (kind != TreeSpacing.Row.BRANCH) {
-                int edge = th.scaled(kind == TreeSpacing.Row.TOP ? FRAME_TOP : CLUSTER_TOP);
-                g.fillRect(own, top, w - own, edge);
-            }
-        }
-        if (at > 0 && !n.isLeaf()) {
-            arrow(g, th, b.x - arrowBack(th), (top + bottom) / 2, tree.isExpanded(row),
-                    grey ? readable(th, th.muted, branch && !picked ? tint(th, n, true) : th.bg) : Theme.mix(th.bg, th.fg, 0.72));
+        if (!sections) {
+            ends(g, tree, th, n, tree.isExpanded(row), under, top, h, grey);
         }
     }
 
-    /** "18 API" at the right edge, where the eye can run down over all branches. */
-    private void count(Graphics2D g, JTree tree, Theme th, Node n, int top, int bottom, boolean picked, boolean grey) {
-        String s = countOf(n);
-        if (s.isEmpty()) {
+    /** A row of the page: from edge to edge, with a line below it like in every table. */
+    private void wide(Graphics2D g, Theme th, Node n, Color under, boolean picked, boolean grey, int w, int top, int h) {
+        g.setColor(under);
+        g.fillRect(0, top, w, h);
+        if (picked) {
+            g.setColor(th.rowPickEdge);
+            g.drawLine(0, top, w, top);
+            g.drawLine(0, top + h - 1, w, top + h - 1);
+        } else {
+            g.setColor(th.grid);
+            g.drawLine(0, top + h - 1, w, top + h - 1);
+            if (heading(n) && top > 0) {
+                g.drawLine(0, top, w, top);
+            }
+        }
+        if (heading(n) && !off()) {
+            g.setColor(grey ? greyLane(th) : iconToken(th, (String) n.payload).base());
+            g.fillRect(0, top, th.scaled(STRIP), h);
+        }
+    }
+
+    /** A row of the list: the picked one is a box of its own, like a button that is pressed. */
+    private static void boxed(Graphics2D g, Theme th, Color under, boolean picked, int w, int top, int h) {
+        if (under.equals(th.bg)) {
             return;
         }
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g.setFont(th.smallFont);
-        java.awt.FontMetrics fm = g.getFontMetrics();
-        g.setColor(readable(th, th.muted, picked ? th.rowPick : tint(th, n, grey)));
-        g.drawString(s, tree.getWidth() - fm.stringWidth(s) - th.scaled(10), top + (bottom - top - fm.getHeight()) / 2 + fm.getAscent());
+        int x = th.scaled(SIDE), arc = th.scaled(Theme.ROUND) * 2;
+        g.setColor(under);
+        g.fillRoundRect(x, top + 1, w - 2 * x, h - 2, arc, arc);
+        if (picked) {
+            g.setColor(th.rowPickEdge);
+            g.drawRoundRect(x, top + 1, w - 2 * x - 1, h - 3, arc, arc);
+        }
     }
 
+    /** At the right edge, where the eye can run down over all branches: how many APIs, how many of them need a look, where requests go. */
+    private void ends(Graphics2D g, JTree tree, Theme th, Node n, boolean open, Color under, int top, int h, boolean grey) {
+        int x = tree.getWidth() - th.scaled(SIDE + 8);
+        String s = countOf(n);
+        if (!s.isEmpty()) {
+            g.setFont(th.smallFont);
+            FontMetrics fm = g.getFontMetrics();
+            g.setColor(readable(th, th.muted, under));
+            g.drawString(s, x - fm.stringWidth(s), top + (h - fm.getHeight()) / 2 + fm.getAscent());
+            x -= Math.max(fm.stringWidth(s), s.matches("\\d*") ? fm.stringWidth("00") : 0) + th.scaled(8);
+        }
+        int needs = needsOf(n, open);
+        if (needs > 0) {
+            g.setFont(th.smallBoldFont);
+            FontMetrics fm = g.getFontMetrics();
+            String say = String.valueOf(needs);
+            int ph = fm.getHeight() + th.scaled(2), pw = Math.max(ph, fm.stringWidth(say) + th.scaled(10)), y = top + (h - ph) / 2;
+            boolean waits = open && !n.isLeaf() ? n.waitsOwn : n.waitsAll;          // a browser stands still until it is answered
+            Color ink = waits ? th.danger.onSolid() : grey ? readable(th, th.muted, under) : readable(th, th.warning.text(), under);
+            if (waits) {
+                g.setColor(th.danger.solidFill());
+                g.fillRoundRect(x - pw, y, pw, ph, ph, ph);
+            } else {
+                g.setColor(grey ? greyLane(th) : th.warning.base());
+                g.drawRoundRect(x - pw, y, pw - 1, ph - 1, ph, ph);
+            }
+            g.setColor(ink);
+            g.drawString(say, x - pw + (pw - fm.stringWidth(say)) / 2, y + (ph - fm.getHeight()) / 2 + fm.getAscent());
+            x -= pw + th.scaled(8);
+        }
+        if (n == marked) {
+            int d = th.scaled(7);
+            g.setColor(catches.getAsBoolean() ? th.danger.base() : th.muted);
+            if (catches.getAsBoolean()) {
+                g.fillOval(x - d, top + (h - d) / 2, d, d);
+            } else {
+                g.drawOval(x - d, top + (h - d) / 2, d - 1, d - 1);
+            }
+        }
+    }
+
+    /** "18" while the list stands beside the APIs, a few words where a branch is picked. */
     private static String countOf(Node n) {
-        return n.kind != Node.Kind.FOLDER || n.folderMeta == null || n.folderMeta.countChip() == null ? "" : n.folderMeta.countChip();
+        return (n.kind != Node.Kind.FOLDER && n.kind != Node.Kind.ROOT) || n.folderMeta == null || n.folderMeta.countChip() == null ? "" : n.folderMeta.countChip();
+    }
+
+    /** A closed branch speaks for the ones in it too. */
+    private static int needsOf(Node n, boolean open) {
+        return n.kind != Node.Kind.FOLDER ? 0 : open && !n.isLeaf() ? n.needsOwn : n.needsAll;
     }
 
     @Override
     public int room(ThemedTree tree, TreePath path, Rectangle b) {
-        if (!compact || !(path.getLastPathComponent() instanceof Node n)) {
+        if (sections || !(path.getLastPathComponent() instanceof Node n)) {
             return tree.fits() ? tree.getWidth() - b.x : b.width;
         }
         Theme th = Theme.of(tree.getBackground(), tree.getForeground());
         String s = countOf(n);
-        int taken = s.isEmpty() ? th.scaled(4) : tree.getFontMetrics(th.smallFont).stringWidth(s) + th.scaled(18);
-        return Math.min(b.width, tree.getWidth() - b.x - taken);
+        int taken = th.scaled(SIDE + 8);
+        if (!s.isEmpty()) {
+            FontMetrics fm = tree.getFontMetrics(th.smallFont);
+            taken += Math.max(fm.stringWidth(s), s.matches("\\d*") ? fm.stringWidth("00") : 0) + th.scaled(8);
+        }
+        int needs = needsOf(n, tree.isExpanded(path));
+        if (needs > 0) {
+            FontMetrics fm = tree.getFontMetrics(th.smallBoldFont);
+            taken += Math.max(fm.getHeight() + th.scaled(2), fm.stringWidth(String.valueOf(needs)) + th.scaled(10)) + th.scaled(8);
+        }
+        return Math.max(0, tree.getWidth() - b.x - taken - (n == marked ? th.scaled(12) : 0));
     }
 
     private static boolean dropsOn(JTree tree, TreePath path) {
@@ -495,14 +455,12 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         return d != null && d.getChildIndex() == -1 && path.equals(d.getPath());
     }
 
-    private static final Stroke[] ARROW = {new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND),
-        new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)};
+    private static final Stroke[] ARROW = {new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND),
+        new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)};
 
     private static void arrow(Graphics2D g, Theme th, int cx, int cy, boolean open, Color c) {
         int r = th.scaled(3);
-        Object aa = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
         Stroke s = g.getStroke();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setStroke(ARROW[th.scale > 1.2f ? 1 : 0]);
         g.setColor(c);
         if (open) {
@@ -511,7 +469,6 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
             g.drawPolyline(new int[] {cx - r / 2 - 1, cx + r / 2 + 1, cx - r / 2 - 1}, new int[] {cy - r - 1, cy, cy + r + 1}, 3);
         }
         g.setStroke(s);
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, aa == null ? RenderingHints.VALUE_ANTIALIAS_DEFAULT : aa);
     }
 
     static Theme.Token token(Theme th, String key, int depth) {

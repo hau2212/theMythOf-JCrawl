@@ -617,6 +617,15 @@ public final class Icons {
         });
     }
 
+    /** Three dots: "more of it". */
+    public static Icon more(Color color, int size) {
+        return grid16("more", color, size, (g, col) -> {
+            fillOval(g, 2, 6.8, 2.6, 2.6);
+            fillOval(g, 6.7, 6.8, 2.6, 2.6);
+            fillOval(g, 11.4, 6.8, 2.6, 2.6);
+        });
+    }
+
     public static Icon move(Color color) { return move(color, 14); }
 
     public static Icon move(Color color, int size) {

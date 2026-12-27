@@ -79,6 +79,33 @@ public final class Hierarchy {
         return true;
     }
 
+    /** V_16.23: true when a branch is one of these, or below one of them when {@code deep}. None = every branch. */
+    public static boolean within(List<String> of, boolean deep, String path) {
+        if (of.isEmpty()) {
+            return true;
+        }
+        for (String p : of) {
+            if (deep ? matchesPrefix(path, p) : same(path, p)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The deepest branch that contains all of these; null when they have none in common. */
+    public static String common(List<String> paths) {
+        List<String> parts = split(paths.get(0));
+        for (String p : paths) {
+            List<String> other = split(p);
+            int n = 0;
+            while (n < parts.size() && n < other.size() && parts.get(n).equalsIgnoreCase(other.get(n))) {
+                n++;
+            }
+            parts = parts.subList(0, n);
+        }
+        return parts.isEmpty() ? null : join(parts);
+    }
+
     public static boolean same(String a, String b) {
         return normalize(a).equalsIgnoreCase(normalize(b));
     }

@@ -44,12 +44,17 @@ public class ThemedTree extends JTree {
     }
 
     /**
-     * V_16.15: the measures of a tree that draws one vertical lane per branch level instead of the theme's own lines.
-     * Pixels, already scaled. The lane sits at the start of a level's indentation, the arrow after it, then the cell.
+     * V_16.15: the measures of a tree that lays its rows out itself. Pixels, already scaled.
+     *
+     * @param first       x of the cells of the root and of the first level
+     * @param step        how far each level is pushed in after that
+     * @param arrowToCell the middle of the arrow is so far before the cell
+     * @param arrowWidth  the area where a click opens or closes a row
+     * @param flat        so many levels below the first one are not pushed in
      */
-    public record Lanes(int laneToArrow, int arrowToCell, int arrowWidth) {
-        public int step() {
-            return laneToArrow + arrowToCell;
+    public record Lanes(int first, int step, int arrowToCell, int arrowWidth, int flat) {
+        int x(int level) {
+            return first + step * Math.max(0, level - 1 - flat);
         }
     }
 
@@ -59,8 +64,8 @@ public class ThemedTree extends JTree {
     private boolean fits;
 
     /**
-     * Turns lanes on. The tree then paints its rows itself (decoration, then the cells), so a theme's lines, arrows and
-     * selection can never sit on top of a lane; rows may differ in height (the renderer says how tall).
+     * Turns this on. The tree then paints its rows itself (decoration, then the cells), so a theme's lines, arrows and
+     * selection can never sit on top of them; rows may differ in height (the renderer says how tall).
      */
     public void setLanes(java.util.function.Supplier<Lanes> measures) {
         lanes = measures;
@@ -121,11 +126,13 @@ public class ThemedTree extends JTree {
      * is painted beside or behind them must ask.
      */
     public int nodeX(int level) {
-        int offset = isRootVisible() ? getShowsRootHandles() ? 1 : 0 : getShowsRootHandles() ? 0 : -1;
         java.awt.Insets in = getInsets();
-        int step = lanes != null ? lanes.get().step()
-                : ui instanceof javax.swing.plaf.basic.BasicTreeUI b ? b.getLeftChildIndent() + b.getRightChildIndent() : 20;
-        return (in == null ? 0 : in.left) + step * (level + offset);
+        int left = in == null ? 0 : in.left;
+        if (lanes != null) {
+            return left + lanes.get().x(level);
+        }
+        int offset = isRootVisible() ? getShowsRootHandles() ? 1 : 0 : getShowsRootHandles() ? 0 : -1;
+        return left + (ui instanceof javax.swing.plaf.basic.BasicTreeUI b ? b.getLeftChildIndent() + b.getRightChildIndent() : 20) * (level + offset);
     }
 
     /** With lanes the delegate is always the extension's own: a theme changes colours, never where the rows are. */
@@ -155,7 +162,7 @@ public class ThemedTree extends JTree {
 
         @Override
         public int getLeftChildIndent() {
-            return lanes.get().laneToArrow();
+            return Math.max(0, lanes.get().step() - lanes.get().arrowToCell());
         }
 
         @Override

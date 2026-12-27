@@ -313,7 +313,7 @@ final class TimePage {
         m.item("Chọn " + gs.size() + " API này", Icons::check, () -> pick(gs));
         m.item("Xem nhánh trong cây", Icons::branch, () -> {
             ui.selectTab(ui.treeTab.panel);
-            ui.treeTab.tree.selectBranchPath(b);
+            ui.treeTab.selectBranch(b);
         });
         m.item(table.folded(r.id()) ? "Mở nhóm này" : "Thu gọn nhóm này", Icons::chevronsUp, () -> table.fold(r.id()));
         m.cluster(Theme.Cluster.ARRANGE);

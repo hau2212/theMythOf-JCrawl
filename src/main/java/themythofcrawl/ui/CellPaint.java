@@ -56,7 +56,7 @@ final class CellPaint {
                     text(g, t.muted, t.baseFont, x.more(), end, h, room);
                 }
             }
-            case PATH -> path(g, ink, t.muted, f, x.text(), h, w - 14);
+            case PATH -> path(g, t, faint ? PathPaint.Ink.one(t.muted) : PathPaint.Ink.of(t, ink), f, x.text(), h, w - 14);
             case MONO -> text(g, ink, f, CompareTable.clipLeft(x.text(), g.getFontMetrics(f), w - 14), 7, h, w);
             case DOT -> {
                 int d = t.scaled(8);
@@ -102,7 +102,7 @@ final class CellPaint {
     }
 
     /** Without room the query goes first, then the beginning: the end tells the APIs apart. */
-    private static void path(Graphics2D g, Color ink, Color soft, Font f, String s, int h, int room) {
+    private static void path(Graphics2D g, Theme t, PathPaint.Ink ink, Font f, String s, int h, int room) {
         FontMetrics fm = g.getFontMetrics(f);
         int q = s.indexOf('?');
         if (q >= 0 && fm.stringWidth(s) > room) {
@@ -110,8 +110,7 @@ final class CellPaint {
             s = cut.length() > q + 1 ? cut : s.substring(0, q);
         }
         char[] c = CompareTable.clipLeft(s, fm, room).toCharArray();
-        g.setFont(f);
-        AuditRenderer.drawPathBuffer(g, fm, c, c.length, -1, 7, (h - fm.getHeight()) / 2 + fm.getAscent(), ink, soft);
+        PathPaint.draw(g, t, f, c, c.length, -1, 7, (h - fm.getHeight()) / 2 + fm.getAscent(), ink);
     }
 
     static int text(Graphics2D g, Color c, Font f, String s, int x, int h, int room) {

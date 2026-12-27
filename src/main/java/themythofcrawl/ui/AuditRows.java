@@ -15,7 +15,7 @@ public interface AuditRows {
         return null;
     }
 
-    /** V_16.15: true for a row that is not part of the work right now ({@link WorkBar}): shown in grey, works as usual. */
+    /** V_16.15: true for a row that is not part of the work right now (see {@link TreeTab}): shown in grey, works as usual. */
     default boolean dimmedAt(int modelRow) {
         return false;
     }
