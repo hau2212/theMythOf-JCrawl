@@ -212,6 +212,11 @@ final class Inbox {
         return t;
     }
 
+    /** The counts are old: the next tick counts again, once, however many requests came in between. */
+    void soon() {
+        countedAt = 0;
+    }
+
     void recount(boolean force) {
         long now = System.currentTimeMillis();
         if (!force && now - countedAt < RECOUNT_MS && counts.length == kinds.size()) {

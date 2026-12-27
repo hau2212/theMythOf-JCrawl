@@ -420,6 +420,8 @@ public final class MainPanel {
             api.onProxyQueueChanged(apiActive);
             queue.changed();
             settings.gateChanged();
+            inbox.soon();
+            statusBarAt = 0;
         });
         engine.proxyQueue().addListener(proxyQueueListener);
 
@@ -648,6 +650,7 @@ public final class MainPanel {
         if (shell != null && inbox != null) {
             inbox.recount(true);
             shell.sync();
+            top.syncTodo();
             statusBarAt = 0;
         }
     }
@@ -663,6 +666,7 @@ public final class MainPanel {
         statusBarAt = now;
         inbox.recount(false);
         shell.sync();
+        top.syncTodo();
         syncStatusBar();
     }
 

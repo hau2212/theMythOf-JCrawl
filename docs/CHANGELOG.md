@@ -58,6 +58,7 @@ Bản này gồm cả V_16.13 đến V_16.21, xem các mục bên dưới. Nút 
 - **ID mới nằm ở** nay được dùng thật. API tạo khác tên (ví dụ `POST /checkout` trả về `orderId`) dùng được.
 - "Thôi" ở câu hỏi Scope cũng rút lại "từ nay cho đi thẳng" vừa chọn.
 - Gửi từ Hàng chờ xong, trình duyệt nhận đúng từng byte site trả về, kể cả chữ tiếng Việt và file ảnh.
+- Số "cần xử lý" ở thanh trên đổi ngay khi có request bắt đầu chờ hoặc vừa được duyệt, luôn bằng số ở menu trái.
 
 **Cần biết**
 

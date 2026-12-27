@@ -130,6 +130,35 @@ class V1622QueueTest {
         return hold(SHOP, branch, method, path, body, 600_000);
     }
 
+    /** The number on the top bar follows the requests that wait at the very next look, with nothing else going on. */
+    @Test
+    void theNumberOnTheTopBarFollowsTheQueue() throws Exception {
+        act(() -> ui.tick(true));
+        assertEquals("0 cần xử lý", todo());
+        List<PendingRequest> all = new ArrayList<>();
+        for (int i = 1; i <= 3; i++) {
+            all.add(hold("Đơn hàng", "DELETE", "/api/orders/" + i, ""));
+            assertEquals(i + " cần xử lý", todo());
+            assertEquals(String.valueOf(i), ui.top.todoShort.getText());
+        }
+        e.proxyQueue().resolve(all.get(0).id(), ResolutionKind.DROP, null);
+        settle();
+        assertEquals("2 cần xử lý", todo());
+        e.proxyQueue().releaseAll(ResolutionKind.DROP);
+        settle();
+        assertEquals("0 cần xử lý", todo());
+    }
+
+    private String todo() throws Exception {
+        String[] said = {""};
+        act(() -> {
+            ui.tick(false);
+            said[0] = ui.top.todo.getText();
+            assertEquals(ui.inbox.total() + " cần xử lý", said[0], "the same as on the rail");
+        });
+        return said[0];
+    }
+
     /** What was posted to the event thread has run. */
     void settle() throws Exception {
         act(() -> { });

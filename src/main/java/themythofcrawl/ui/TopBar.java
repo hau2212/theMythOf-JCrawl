@@ -201,6 +201,21 @@ final class TopBar {
     }
 
     // =================================================================== what is on the bar
+    /** V_16.22: the same number as on the rail, and at the same moment: a request that starts to wait changes nothing else. */
+    void syncTodo() {
+        int n = ui.inbox == null ? engine.stats().pending() : ui.inbox.total();
+        String said = n + " cần xử lý";
+        if (said.equals(todo.getText())) {
+            return;
+        }
+        todo.setText(said);
+        todoShort.setText(String.valueOf(n));
+        for (BarButton b : new BarButton[] {todo, todoShort}) {
+            b.look(n > 0 ? BarButton.Look.TINT : BarButton.Look.PLAIN, n > 0 ? t -> t.warning : null);
+            b.setToolTipText(n > 0 ? "Tổng số việc trong Hộp việc. Bấm để xem từng loại" : "Hộp việc đang trống");
+        }
+    }
+
     void sync() {
         Config c = engine.config();
         capture.setSelectedIndex(c.captureEnabled ? 1 : 0);
@@ -214,13 +229,7 @@ final class TopBar {
         Engine.Stats st = engine.stats();
         apis.setText(st.apis() + " API");
         apis.setToolTipText(st.apis() + " API trong " + st.branches() + " nhánh. Bấm để xem thống kê");
-        int n = ui.inbox == null ? st.pending() : ui.inbox.total();
-        todo.setText(n + " cần xử lý");
-        todoShort.setText(String.valueOf(n));
-        for (BarButton b : new BarButton[] {todo, todoShort}) {
-            b.look(n > 0 ? BarButton.Look.TINT : BarButton.Look.PLAIN, n > 0 ? t -> t.warning : null);
-            b.setToolTipText(n > 0 ? "Tổng số việc trong Hộp việc. Bấm để xem từng loại" : "Hộp việc đang trống");
-        }
+        syncTodo();
         syncQueue();
 
         row.want(quiet, c.quietSend);
