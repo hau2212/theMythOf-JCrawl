@@ -36,6 +36,7 @@ import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.LinkButton;
 import themythofcrawl.ui.kit.ModernToggleSwitch;
 import themythofcrawl.ui.kit.Sentence;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
@@ -193,8 +194,8 @@ final class GateLines {
 
     static final class Wheres extends Line {
         private static final long serialVersionUID = 1L;
-        final JComboBox<ProxyGate.Scope> scope = new JComboBox<>(ProxyGate.Scope.values());
-        final JComboBox<String> host = new JComboBox<>();
+        final JComboBox<ProxyGate.Scope> scope = new ThemedCombo<>(ProxyGate.Scope.values());
+        final JComboBox<String> host = new ThemedCombo<>();
         final JTextField path = new JTextField();
         final BarButton branch = new BarButton("Chọn nhánh...").glyph(Icons::folder);
         private final transient MainPanel ui;
@@ -668,7 +669,7 @@ final class GateLines {
     /** One request that is not sent: what would become of it, and because of which rule. */
     static final class Trial extends Line {
         private static final long serialVersionUID = 1L;
-        final JComboBox<String> method = new JComboBox<>(ActionPolicy.ALL_METHODS.toArray(new String[0]));
+        final JComboBox<String> method = new ThemedCombo<>(ActionPolicy.ALL_METHODS.toArray(new String[0]));
         final JTextField path = new JTextField();
         final BarButton branch = new BarButton("Nhánh đang crawl").glyph(Icons::folder);
         final Sentence says = new Sentence(false);

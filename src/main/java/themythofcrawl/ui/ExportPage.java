@@ -50,6 +50,7 @@ import themythofcrawl.ui.kit.Drawn;
 import themythofcrawl.ui.kit.EdgeCard;
 import themythofcrawl.ui.kit.LinkButton;
 import themythofcrawl.ui.kit.OneRow;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -91,7 +92,7 @@ final class ExportPage {
     /** Those of JCrawl itself; the user's own designs come behind them, see {@link #all}. */
     final List<Kind> kinds;
     final DefaultListModel<Object> model = new DefaultListModel<>();
-    final JList<Object> list = new JList<>(model);
+    final ThemedList<Object> list = new ThemedList<>(model);
     final EdgeCard card = new EdgeCard("", t -> t.accent);
     private final CardLayout cards = new CardLayout();
     private final JPanel right = new JPanel(cards);

@@ -31,6 +31,7 @@ import themythofcrawl.model.ApiGroup;
 import themythofcrawl.project.Numbers;
 import themythofcrawl.project.ProjectData;
 import themythofcrawl.ui.kit.SegmentedToggle;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.ThemedTable;
 import themythofcrawl.ui.theme.Theme;
 
@@ -54,14 +55,14 @@ final class SttDialog {
     final SegmentedToggle way = new SegmentedToggle(new SegmentedToggle.Option("Đánh lại", "Mọi API có số mới từ 1", t -> t.accent, null),
             new SegmentedToggle.Option("Dồn số", "Bỏ các số trống, giữ thứ tự", t -> t.accent, null),
             new SegmentedToggle.Option("Dán danh sách", "Lấy số từ danh sách của khách hay file khác", t -> t.accent, null));
-    final JComboBox<String> order = new JComboBox<>(ORDERS);
+    final JComboBox<String> order = new ThemedCombo<>(ORDERS);
     final JTextArea pasted = new JTextArea(5, 40);
     final ThemedTable table;
     final Rows model = new Rows();
     final JButton go;
     final JButton match;
     final JButton lock;
-    final JComboBox<String> fresh = new JComboBox<>(new String[] {"Tự lấy số kế tiếp", "Chờ nhập tay"});
+    final JComboBox<String> fresh = new ThemedCombo<>(new String[] {"Tự lấy số kế tiếp", "Chờ nhập tay"});
     private int inList;
     private final CardLayout cards = new CardLayout();
     private final JPanel options = new JPanel(cards);

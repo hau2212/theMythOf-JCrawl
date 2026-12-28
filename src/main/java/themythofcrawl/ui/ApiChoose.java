@@ -18,6 +18,7 @@ import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.ui.kit.Pill;
 import themythofcrawl.ui.kit.SearchField;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.theme.Theme;
 
 /** V_16.17: picks one API of the open workspace. EDT. */
@@ -26,7 +27,7 @@ final class ApiChoose {
     private final Consumer<ApiGroup> done;
     private final List<ApiGroup> all;
     final DefaultListModel<ApiGroup> model = new DefaultListModel<>();
-    final JList<ApiGroup> list = new JList<>(model);
+    final ThemedList<ApiGroup> list = new ThemedList<>(model);
     final SearchField search = new SearchField("Tìm path, nhánh, STT", 30);
     final DialogFrame frame;
     final JButton ok;

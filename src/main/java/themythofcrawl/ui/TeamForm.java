@@ -49,6 +49,8 @@ import themythofcrawl.ui.GroupTable.Line;
 import themythofcrawl.ui.kit.EdgeCard;
 import themythofcrawl.ui.kit.ModernToggleSwitch;
 import themythofcrawl.ui.kit.Pill;
+import themythofcrawl.ui.kit.ThemedCombo;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
@@ -97,7 +99,7 @@ final class TeamForm {
     final JButton copy = Ui.solidPrimary("Chép mã mời", null, () -> copy()), join = Ui.solidPrimary("Tham gia", null, () -> join());
     // the steps
     final DefaultListModel<Step> model = new DefaultListModel<>();
-    final JList<Step> list = new JList<>(model);
+    final ThemedList<Step> list = new ThemedList<>(model);
     final JTextField project = new JTextField(30), mine = new JTextField(30), url = new JTextField(30), pass = new JTextField(22);
     final JButton off = Ui.secondaryBtn("Tắt đồng bộ", t -> Icons.stop(t.fg), () -> disconnect());
     final JRadioButton[] modes = {new JRadioButton("Theo file Excel chuẩn"), new JRadioButton("Theo API tài khoản A đã crawl"),
@@ -105,14 +107,14 @@ final class TeamForm {
     final ModernToggleSwitch share = new ModernToggleSwitch(false);
     final GroupTable people = new GroupTable("Người trong nhóm", this::picked);
     final JTextField name = new JTextField(16), note = new JTextField(16);
-    final JComboBox<Role> role = new JComboBox<>(Role.values());
+    final JComboBox<Role> role = new ThemedCombo<>(Role.values());
     final TickLine accounts = new TickLine((l, on) -> give(l, on));
     final JButton add = Ui.secondaryBtn("Người mới", t -> Icons.plus(t.fg), () -> fresh());
     final JButton remove = Ui.secondaryBtn("Bỏ khỏi nhóm", t -> Icons.minus(t.fg), () -> remove());
     final JButton undo = Ui.secondaryBtn("Hoàn tác", t -> Icons.undo(t.fg), () -> undo());
     final JButton take = Ui.secondaryBtn("Nhận quyền PIC", t -> Icons.shield(t.fg, 14), () -> takeOver());
     final JButton person = Ui.secondaryBtn("Thêm người này", null, () -> person());
-    final JComboBox<String> to = new JComboBox<>();
+    final JComboBox<String> to = new ThemedCombo<>();
     final JTextArea invite = code("Mã mời"), pasted = code("Dán mã mời");
     // joining
     final JTextField folder = new JTextField(30);

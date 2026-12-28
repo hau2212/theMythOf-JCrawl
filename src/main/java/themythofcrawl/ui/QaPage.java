@@ -46,6 +46,7 @@ import themythofcrawl.ui.kit.EmptyState;
 import themythofcrawl.ui.kit.FilterChip;
 import themythofcrawl.ui.kit.OneRow;
 import themythofcrawl.ui.kit.SearchField;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -68,7 +69,7 @@ final class QaPage {
     final SearchField search = new SearchField("Tìm câu hỏi, path, câu trả lời", 16);
     final BarButton add = new BarButton("Câu mới").glyph((c, s) -> Icons.plus(c, s));
     final DefaultListModel<Questions.Ask> model = new DefaultListModel<>();
-    final JList<Questions.Ask> list = new JList<>(model);
+    final ThemedList<Questions.Ask> list = new ThemedList<>(model);
     final QaForm form;
     final EmptyState empty = new EmptyState(t -> Icons.chat(t.muted, 28), " ", " ");
     final JButton emptyMain = Ui.secondaryBtn("Câu mới", null, this::emptyAction);
@@ -128,7 +129,7 @@ final class QaPage {
 
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setCellRenderer(new Line());
-        list.setFixedCellHeight(Theme.current().scaled(58));
+        list.rowHeight(Theme.current().scaled(58));
         list.getAccessibleContext().setAccessibleName("Danh sách câu hỏi");
         list.addListSelectionListener(e -> {
             Questions.Ask a = list.getSelectedValue();

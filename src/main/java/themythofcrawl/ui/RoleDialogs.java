@@ -32,6 +32,7 @@ import themythofcrawl.model.RuleMode;
 import themythofcrawl.ui.GroupTable.Cell;
 import themythofcrawl.ui.GroupTable.Column;
 import themythofcrawl.ui.GroupTable.Line;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
@@ -61,7 +62,7 @@ final class RoleDialogs {
     static final class Add {
         final SidePane.Stack panel = new SidePane.Stack(Theme.SPACE_3);
         final JTextField name = Ui.high(new JTextField(24));
-        final JComboBox<Role.Tier> tier = Ui.high(new JComboBox<>(Role.Tier.values()));
+        final JComboBox<Role.Tier> tier = Ui.high(new ThemedCombo<>(Role.Tier.values()));
         final LoginForm login = new LoginForm(() -> told());
         final JCheckBox captured = new JCheckBox("", true);
         final WrappedText bare = WrappedText.muted("Vai trò này gửi request không có token và cookie, như người chưa đăng nhập.", 420);
@@ -313,7 +314,7 @@ final class RoleDialogs {
             return;
         }
         String[] names = all.stream().map(Role::name).toArray(String[]::new);
-        JComboBox<String> a = new JComboBox<>(names), b = new JComboBox<>(names);
+        JComboBox<String> a = new ThemedCombo<>(names), b = new ThemedCombo<>(names);
         for (JComboBox<String> c : List.of(a, b)) {
             c.setPreferredSize(new java.awt.Dimension(Theme.current().scaled(260), Theme.current().scaled(Theme.CONTROL)));
         }

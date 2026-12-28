@@ -7,6 +7,7 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 
 import themythofcrawl.core.ActivityLog;
+import themythofcrawl.ui.kit.ThemedCombo;
 
 /**
  * V_10.4, V_16.21 "Báo lỗi": the user writes what went wrong in their own words; it is kept in the Nhật ký with the place it came from and the last
@@ -19,7 +20,7 @@ final class IssueForm {
     private static final int STEPS = 15;
 
     final SidePane.Stack panel = new SidePane.Stack(10);
-    final JComboBox<String> kind = new JComboBox<>(KINDS.toArray(new String[0]));
+    final JComboBox<String> kind = new ThemedCombo<>(KINDS.toArray(new String[0]));
     final SidePane.Area text = new SidePane.Area(5);
 
     /** {@code draft}: what is typed and not kept is there again in the next one. */

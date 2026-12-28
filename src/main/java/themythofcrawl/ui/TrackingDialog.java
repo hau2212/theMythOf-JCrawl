@@ -16,6 +16,7 @@ import javax.swing.SpinnerNumberModel;
 
 import themythofcrawl.server.TokenStore;
 import themythofcrawl.server.TrackingConfig;
+import themythofcrawl.ui.kit.ThemedCombo;
 
 /** V_11.7 "Cài đặt server tracking": address, token (this machine only), round (= Logger++ Elastic "Index"), guard. */
 final class TrackingDialog {
@@ -117,7 +118,7 @@ final class TrackingDialog {
         JTextField hValue = new JTextField(c.headerValue(), 14);
         JPasswordField token = new JPasswordField(28);
         JCheckBox sessionOnly = new JCheckBox("Chỉ giữ token đến khi tắt Burp", svc.tokens.sessionOnly());
-        JComboBox<String> round = new JComboBox<>();
+        JComboBox<String> round = new ThemedCombo<>();
         round.setEditable(true);
         for (String r : TrackingConfig.recentRounds(ui.workspaces == null ? null : ui.workspaces.prefs())) {
             round.addItem(r);

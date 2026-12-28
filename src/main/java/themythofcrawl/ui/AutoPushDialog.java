@@ -14,6 +14,7 @@ import javax.swing.SpinnerNumberModel;
 
 import themythofcrawl.server.AutoPush;
 import themythofcrawl.server.ElasticPush;
+import themythofcrawl.ui.kit.ThemedCombo;
 
 /** V_14.10 settings of "Tự đẩy lên server": the switch, the rules, the Elastic connection (as in Logger++). */
 final class AutoPushDialog {
@@ -32,7 +33,7 @@ final class AutoPushDialog {
         JTextArea paths = area(s.paths());
         JCheckBox excel = new JCheckBox("Chỉ API có trong file chuẩn", s.excelOnly());
         JComboBox<String> notInExcel = choices(s.notInExcel());
-        JComboBox<String> status = new JComboBox<>();
+        JComboBox<String> status = new ThemedCombo<>();
         for (AutoPush.StatusRule r : AutoPush.StatusRule.values()) {
             status.addItem(r.label);
         }
@@ -44,11 +45,11 @@ final class AutoPushDialog {
         JTextArea never = area(List.copyOf(svc.always(false)));
         JCheckBox capturing = new JCheckBox("Chỉ khi JCrawl đang Bắt", s.onlyWhenCapturing());
 
-        JComboBox<String> proto = new JComboBox<>(new String[] {"https", "http"});
+        JComboBox<String> proto = new ThemedCombo<>(new String[] {"https", "http"});
         proto.setSelectedItem(e.protocol());
         JTextField host = new JTextField(e.host(), 28);
         JSpinner port = new JSpinner(new SpinnerNumberModel(e.port(), 1, 65535, 1));
-        JComboBox<String> auth = new JComboBox<>(new String[] {"BASIC", "APIKEY"});
+        JComboBox<String> auth = new ThemedCombo<>(new String[] {"BASIC", "APIKEY"});
         auth.setSelectedItem(e.auth());
         JTextField user = new JTextField(e.username(), 18);
         JTextField keyId = new JTextField(e.apiKeyId(), 18);
@@ -119,7 +120,7 @@ final class AutoPushDialog {
     }
 
     private static JComboBox<String> choices(AutoPush.Choice sel) {
-        JComboBox<String> b = new JComboBox<>();
+        JComboBox<String> b = new ThemedCombo<>();
         for (AutoPush.Choice c : AutoPush.Choice.values()) {
             b.addItem(c.label);
         }

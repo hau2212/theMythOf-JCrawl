@@ -43,6 +43,7 @@ import themythofcrawl.app.Engine;
 import themythofcrawl.model.NodeTypeCatalog;
 import themythofcrawl.model.NodeTypeCatalog.NodeType;
 import themythofcrawl.ui.kit.Drawn;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.theme.FontManager;
 import themythofcrawl.ui.theme.Theme;
 
@@ -59,7 +60,7 @@ final class KindsForm {
 
     final JPanel panel = new JPanel(new BorderLayout(Theme.SPACE_4, 0));
     final DefaultListModel<NodeType> model = new DefaultListModel<>();
-    final JList<NodeType> list = new JList<>(model);
+    final ThemedList<NodeType> list = new ThemedList<>(model);
     final JTextField name = new JTextField(20);
     final IconForm look;
     final JButton undo = Ui.secondaryBtn("Hoàn tác", t -> Icons.undo(t.fg), this::undo);

@@ -28,6 +28,7 @@ import themythofcrawl.ui.ServerFacts.Kind;
 import themythofcrawl.ui.ServerFacts.Row;
 import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.Pill;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
@@ -255,7 +256,7 @@ final class ServerSide {
 
     /** Somebody of the round, or a name that is typed. */
     private static JComboBox<String> who(List<String> people) {
-        JComboBox<String> b = new JComboBox<>(people.toArray(new String[0]));
+        JComboBox<String> b = new ThemedCombo<>(people.toArray(new String[0]));
         b.setEditable(true);
         b.setMaximumRowCount(14);
         b.setPreferredSize(new Dimension(10, Theme.current().scaled(Theme.CONTROL)));

@@ -36,6 +36,7 @@ import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.LinkButton;
 import themythofcrawl.ui.kit.OneRow;
 import themythofcrawl.ui.kit.Pill;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
@@ -90,7 +91,7 @@ final class RoleForm {
     final BarButton act = new BarButton("Thao tác");
     final JTextField name = new JTextField(12);
     final WrappedText wrongName = new WrappedText("", t -> t.baseFont, t -> t.danger.text(), 260);
-    final JComboBox<Role.Tier> tier = new JComboBox<>(Role.Tier.values());
+    final JComboBox<Role.Tier> tier = new ThemedCombo<>(Role.Tier.values());
     final JTextField tenant = new JTextField(12);
     final BarButton paste = new BarButton("Dán đăng nhập...").glyph(Icons::key).look(BarButton.Look.TINT, t -> t.accent);
     final BarButton take = new BarButton("Lấy từ API đã bắt...");

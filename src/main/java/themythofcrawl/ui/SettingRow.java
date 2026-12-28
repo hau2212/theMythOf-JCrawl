@@ -22,6 +22,7 @@ import javax.swing.JTextField;
 import themythofcrawl.core.ConfigWords;
 import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.ModernToggleSwitch;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
@@ -101,7 +102,7 @@ final class SettingRow extends JPanel {
     }
 
     private JComponent pick() {
-        JComboBox<ConfigWords.Choice> b = new JComboBox<>(of.choices.toArray(new ConfigWords.Choice[0]));
+        JComboBox<ConfigWords.Choice> b = new ThemedCombo<>(of.choices.toArray(new ConfigWords.Choice[0]));
         b.setMaximumRowCount(12);
         b.setRenderer(new DefaultListCellRenderer() {
             private static final long serialVersionUID = 1L;

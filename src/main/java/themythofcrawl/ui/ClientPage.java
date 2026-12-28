@@ -62,6 +62,7 @@ import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.EmptyState;
 import themythofcrawl.ui.kit.OneRow;
 import themythofcrawl.ui.kit.PathLine;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -95,7 +96,7 @@ final class ClientPage {
     final BarButton choose = new BarButton("Chọn file khách gửi lại...").glyph((c, s) -> Icons.folder(c, s));
     final BarButton folder = new BarButton("Mở thư mục").glyph((c, s) -> Icons.folder(c, s));
     final DefaultListModel<Item> model = new DefaultListModel<>();
-    final JList<Item> list = new JList<>(model);
+    final ThemedList<Item> list = new ThemedList<>(model);
     final Steps steps = new Steps();
     final TickTable<Object> table;
     final EmptyState empty = new EmptyState(t -> Icons.chat(t.muted, 28), " ", " ");
@@ -143,7 +144,7 @@ final class ClientPage {
         folder.addActionListener(Ui.safe(e -> openFolder()));
 
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        list.setFixedCellHeight(Theme.current().scaled(58));
+        list.rowHeight(Theme.current().scaled(58));
         list.setCellRenderer(new RoundLine());
         list.getAccessibleContext().setAccessibleName("Các vòng gửi khách");
         list.addListSelectionListener(e -> {

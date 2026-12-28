@@ -40,6 +40,7 @@ import themythofcrawl.ui.GroupTable.Column;
 import themythofcrawl.ui.GroupTable.Line;
 import themythofcrawl.ui.kit.LinkButton;
 import themythofcrawl.ui.kit.SegmentedToggle;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
@@ -52,7 +53,7 @@ final class SwapIdForm {
     private static final int MOST = 40;
 
     final JPanel panel = new JPanel(new BorderLayout(0, Theme.SPACE_3));
-    final JComboBox<Place> old = new JComboBox<>();
+    final JComboBox<Place> old = new ThemedCombo<>();
     final JTextField fresh = new JTextField(24);
     final GroupTable pool = new GroupTable("Kho ID", this::taken).free();
     final TickLine also = new TickLine(this::along);

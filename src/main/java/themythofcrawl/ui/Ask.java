@@ -32,6 +32,7 @@ import javax.swing.text.JTextComponent;
 
 import themythofcrawl.core.Text;
 import themythofcrawl.ui.kit.SectionHeader;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
@@ -333,7 +334,7 @@ public final class Ask {
     static Sheet input(Object message, String title, Object[] values, Object first) {
         JComponent field;
         if (values != null) {
-            JComboBox<Object> c = new JComboBox<>(values);
+            JComboBox<Object> c = new ThemedCombo<>(values);
             c.setSelectedItem(first);
             c.setMaximumRowCount(14);
             field = c;

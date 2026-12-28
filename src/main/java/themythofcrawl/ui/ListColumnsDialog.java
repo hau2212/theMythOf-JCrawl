@@ -28,6 +28,7 @@ import themythofcrawl.project.Columns;
 import themythofcrawl.project.ProjectConfig;
 import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.SearchField;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.theme.Theme;
 
 /** V_16.17 "Cột của bảng": which columns a view of Danh sách API shows and in what order; a set can be kept as a template of the project. */
@@ -43,7 +44,7 @@ final class ListColumnsDialog {
     final SearchField search = new SearchField("Tìm cột", 20);
     final BarButton template = new BarButton("Mẫu");
     private final Model model = new Model();
-    final JList<String> list = new JList<>(model);
+    final ThemedList<String> list = new ThemedList<>(model);
     /** Rows of the list: a title starts with a space. */
     private static final String SHOWN = " Đang hiện, kéo để đổi chỗ", HIDDEN = " Đang ẩn";
     private String dragged;
@@ -75,7 +76,7 @@ final class ListColumnsDialog {
         list.getAccessibleContext().setAccessibleName("Các cột");
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setCellRenderer(new Paint());
-        list.setFixedCellHeight(t.scaled(Theme.CONTROL));
+        list.rowHeight(t.scaled(Theme.CONTROL));
         Mouse m = new Mouse();
         list.addMouseListener(m);
         list.addMouseMotionListener(m);

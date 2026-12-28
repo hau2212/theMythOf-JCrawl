@@ -51,6 +51,7 @@ import themythofcrawl.ui.kit.EmptyState;
 import themythofcrawl.ui.kit.FilterChip;
 import themythofcrawl.ui.kit.OneRow;
 import themythofcrawl.ui.kit.SearchField;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -96,7 +97,7 @@ final class IdsForm {
     final BarButton use = new BarButton("Đánh dấu đã dùng").glyph(Icons::check);
     final BarButton del = new BarButton("Xóa khỏi kho").glyph(Icons::trash);
     final JTextField ids = new JTextField();
-    final JComboBox<String> kindOf = new JComboBox<>();
+    final JComboBox<String> kindOf = new ThemedCombo<>();
     final JButton add = Ui.secondaryBtn("Thêm ID", t -> Icons.plus(t.fg, 14), this::add);
     final JButton undo = Ui.secondaryBtn("Hoàn tác", t -> Icons.undo(t.fg), this::undo);
     final JButton unfilter = Ui.secondaryBtn("Bỏ lọc", null, this::unfilter);

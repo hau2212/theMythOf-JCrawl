@@ -12,15 +12,16 @@ import javax.swing.JTextField;
 
 import themythofcrawl.core.Text;
 import themythofcrawl.model.Service;
+import themythofcrawl.ui.kit.ThemedCombo;
 
 /** V_16.21: which API a place is kept for before anyone has captured it. The branch is chosen in the next step. */
 final class PlaceForm {
-    final JComboBox<String> method = new JComboBox<>(new String[] {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"});
+    final JComboBox<String> method = new ThemedCombo<>(new String[] {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"});
     final JComboBox<String> host;
     final JTextField path = new JTextField("/");
 
     PlaceForm(Collection<String> hosts) {
-        host = new JComboBox<>(hosts.toArray(new String[0]));
+        host = new ThemedCombo<>(hosts.toArray(new String[0]));
         host.setEditable(true);
         method.setEditable(true);
     }

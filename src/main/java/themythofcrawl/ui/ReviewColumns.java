@@ -29,6 +29,7 @@ import themythofcrawl.export.ExportSpec.Stand;
 import themythofcrawl.project.Columns;
 import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.Drawn;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -55,7 +56,7 @@ final class ReviewColumns {
     private static final Set<String> FILLED = Set.of(Columns.Q_ANSWER, Columns.Q_STATE, Columns.Q_ANSWERED_BY, Columns.Q_ANSWERED_AT);
 
     final DefaultListModel<Object> model = new DefaultListModel<>();
-    final JList<Object> list = new JList<>(model) {
+    final ThemedList<Object> list = new ThemedList<>(model) {
         private static final long serialVersionUID = 1L;
 
         @Override

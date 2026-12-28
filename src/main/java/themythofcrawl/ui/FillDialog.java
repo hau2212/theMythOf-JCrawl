@@ -15,6 +15,7 @@ import javax.swing.JPanel;
 
 import themythofcrawl.export.ClientFill;
 import themythofcrawl.project.AccStatus;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.theme.Theme;
 
 /** V_16.18 (Q1): fills the results into a copy of the client's own file: which columns, every row before it is written, then the copy. EDT. */
@@ -108,7 +109,7 @@ final class FillDialog {
             g.fill = java.awt.GridBagConstraints.HORIZONTAL;
             g.gridy = 0;
             for (AccStatus s : AccStatus.values()) {
-                JComboBox<String> c = new JComboBox<>();
+                JComboBox<String> c = new ThemedCombo<>();
                 Set<String> l = new LinkedHashSet<>(allowed);
                 l.add(ClientFill.words(form.design.labels()).get(s));
                 l.forEach(c::addItem);

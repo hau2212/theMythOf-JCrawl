@@ -41,6 +41,7 @@ import themythofcrawl.project.Questions;
 import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.OneRow;
 import themythofcrawl.ui.kit.Pill;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
@@ -244,7 +245,7 @@ final class QaForm {
 
     // ------------------------------------------------------------------ building
     private static <T> JComboBox<T> combo(String name, T[] of) {
-        JComboBox<T> c = new JComboBox<>(of);
+        JComboBox<T> c = new ThemedCombo<>(of);
         c.getAccessibleContext().setAccessibleName(name);
         return Ui.high(c);
     }

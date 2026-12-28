@@ -29,6 +29,7 @@ import themythofcrawl.ui.ServerFacts.Row;
 import themythofcrawl.ui.TickTable.Cell;
 import themythofcrawl.ui.kit.SearchField;
 import themythofcrawl.ui.kit.SegmentedToggle;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.theme.Theme;
 
 /** V_16.17: what the page "Server" asks before it writes, and its numbers. Every line that will be written is shown, with a box to leave it out. */
@@ -109,7 +110,7 @@ final class ServerDialogs {
         final TickTable<String> table;
         final SegmentedToggle which = new SegmentedToggle("", "", "");
         final SearchField search = new SearchField("Tìm path, tên, người làm", 18);
-        final JComboBox<String> style = new JComboBox<>();
+        final JComboBox<String> style = new ThemedCombo<>();
         final JButton ok;
         private final JButton usual;
         private final JLabel count = Ui.muted("");

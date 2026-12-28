@@ -46,6 +46,7 @@ import themythofcrawl.excel.TargetEntry;
 import themythofcrawl.excel.TargetList;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.ui.kit.SegmentedToggle;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.ThemedTable;
 import themythofcrawl.ui.kit.ThemedTree;
 import themythofcrawl.ui.theme.Theme;
@@ -77,7 +78,7 @@ final class BaselineDialog {
     private final Engine engine;
     private final TargetList was;
     final JTextField name = new JTextField();
-    final JComboBox<String> sheet = new JComboBox<>();
+    final JComboBox<String> sheet = new ThemedCombo<>();
     final Map<String, JComboBox<String>> cols = new LinkedHashMap<>();
     private final Map<String, JLabel> examples = new LinkedHashMap<>();
     final SegmentedToggle parts = new SegmentedToggle("Cần xem lại", "Dòng mới", "Không còn", "Có đổi");
@@ -217,7 +218,7 @@ final class BaselineDialog {
         }
         for (String f : ListFile.FIELDS) {
             g.gridy++;
-            JComboBox<String> c = new JComboBox<>();
+            JComboBox<String> c = new ThemedCombo<>();
             JLabel l = new JLabel(ASKED.get(f)), ex = Ui.muted("");
             l.setLabelFor(c);
             c.setPrototypeDisplayValue("A: tên cột trong file này");

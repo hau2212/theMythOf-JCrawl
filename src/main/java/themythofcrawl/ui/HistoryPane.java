@@ -25,6 +25,7 @@ import themythofcrawl.model.RoleResult;
 import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.SearchField;
 import themythofcrawl.ui.kit.SegmentedToggle;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -46,7 +47,7 @@ final class HistoryPane extends CallPane<Line> {
             new SegmentedToggle.Option("Gần giống", "Cùng method, đường dẫn khác một hai đoạn", t -> t.warning, null));
     final JCheckBox only = new JCheckBox("Chỉ 2xx");
     final SearchField search = new SearchField("Tìm trong cả history", 12);
-    final JComboBox<Object> target = new JComboBox<>();
+    final JComboBox<Object> target = new ThemedCombo<>();
     final BarButton kind = new BarButton("Đúng API này");
     final BarButton use = button("Dùng bản này", Icons::check, true, () -> replace(false));
     final BarButton push = button("Đẩy bản này", Icons::arrowUp, false, () -> push(ui, selected() == null ? null : picked, "Burp history"));

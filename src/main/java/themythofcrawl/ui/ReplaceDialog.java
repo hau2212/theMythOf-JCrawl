@@ -31,6 +31,7 @@ import themythofcrawl.model.Exchange;
 import themythofcrawl.model.RoleResult;
 import themythofcrawl.ui.kit.SearchField;
 import themythofcrawl.ui.kit.SegmentedToggle;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.ThemedTable;
 import themythofcrawl.ui.theme.Theme;
 
@@ -51,7 +52,7 @@ final class ReplaceDialog {
     final SegmentedToggle which = new SegmentedToggle(new SegmentedToggle.Option("Đang lỗi", "API đang trả 4xx, 5xx, và API của request này", t -> t.danger, null),
             new SegmentedToggle.Option("Mọi API", "Mọi API trong workspace", t -> t.info, null));
     final SearchField search = new SearchField("Số API, đường dẫn hoặc tên nhánh", 18);
-    final JComboBox<Object> target = new JComboBox<>();
+    final JComboBox<Object> target = new ThemedCombo<>();
     final JButton use;
     final Rows model = new Rows();
     private final MainPanel ui;

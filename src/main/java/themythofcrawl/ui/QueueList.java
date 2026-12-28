@@ -21,6 +21,7 @@ import javax.swing.SwingUtilities;
 import themythofcrawl.core.ProxyInterceptQueue.PendingRequest;
 import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.Drawn;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.theme.FontManager;
 import themythofcrawl.ui.theme.Theme;
 
@@ -28,7 +29,7 @@ import themythofcrawl.ui.theme.Theme;
  * V_16.22: the requests that wait, two lines each. A row that is chosen has a tick: what the buttons do, they do to these. A click on a row chooses
  * just that one, a click on its box puts it to the others; a click on one of several that are chosen only shows it. EDT.
  */
-final class QueueList extends JList<QueueList.Row> {
+final class QueueList extends ThemedList<QueueList.Row> {
     private static final long serialVersionUID = 1L;
     /** Room for the box at the left. */
     private static final int BOX = 34;
@@ -70,7 +71,7 @@ final class QueueList extends JList<QueueList.Row> {
     private void looks() {
         Theme t = Theme.current();
         setBackground(t.surface);
-        setFixedCellHeight(t.scaled(50));
+        rowHeight(t.scaled(50));
     }
 
     @Override

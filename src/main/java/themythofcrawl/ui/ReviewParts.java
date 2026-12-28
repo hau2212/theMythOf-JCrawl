@@ -36,6 +36,7 @@ import themythofcrawl.project.ProjectData;
 import themythofcrawl.project.SheetDef;
 import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.Drawn;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.theme.Theme;
 
 /** V_16.18: the small windows of the review: a column, the sheets, what looks like a secret, the pictures of a question. What is done there can be taken back in the review. EDT. */
@@ -144,9 +145,9 @@ final class ReviewParts {
         ProjectConfig cfg = ExportFiles.config(ui);
         boolean of = type == SheetDef.Type.ACCOUNT;
         DialogFrame f = new DialogFrame(ui, over, of ? "Sheet theo tài khoản" : "Sheet theo bộ lọc", of ? "Mỗi API một dòng, chỉ kết quả của tài khoản này." : "Các dòng của danh sách API đúng với bộ lọc.", 460);
-        JComboBox<What> which = new JComboBox<>(WHAT.toArray(What[]::new));
+        JComboBox<What> which = new ThemedCombo<>(WHAT.toArray(What[]::new));
         which.setMaximumRowCount(WHAT.size());
-        JComboBox<String> who = new JComboBox<>();
+        JComboBox<String> who = new ThemedCombo<>();
         if (of) {
             who.addItem("*");
         }

@@ -51,6 +51,7 @@ import themythofcrawl.ui.kit.Drawn;
 import themythofcrawl.ui.kit.LinkButton;
 import themythofcrawl.ui.kit.OneRow;
 import themythofcrawl.ui.kit.SegmentedToggle;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.ThemedTable;
 import themythofcrawl.ui.kit.ThemedTree;
 import themythofcrawl.ui.theme.Theme;
@@ -92,8 +93,8 @@ final class FillForm {
     /** One line: this goes there. */
     final class Row extends JPanel {
         private static final long serialVersionUID = 1L;
-        final JComboBox<Pick<String>> what = new JComboBox<>();
-        final JComboBox<Pick<Integer>> to = new JComboBox<>();
+        final JComboBox<Pick<String>> what = new ThemedCombo<>();
+        final JComboBox<Pick<Integer>> to = new ThemedCombo<>();
         final JTextField name = new JTextField(16);
         final JButton away = Ui.secondaryBtn("Bỏ", null, () -> drop(this));
 
@@ -177,8 +178,8 @@ final class FillForm {
 
     final JPanel panel = new JPanel(new BorderLayout());
     final JTextField name = new JTextField();
-    final JComboBox<String> sheet = new JComboBox<>();
-    final JComboBox<Pick<Integer>> path = new JComboBox<>(), method = new JComboBox<>();
+    final JComboBox<String> sheet = new ThemedCombo<>();
+    final JComboBox<Pick<Integer>> path = new ThemedCombo<>(), method = new ThemedCombo<>();
     final JButton other = Ui.secondaryBtn("Chọn file khác...", null, this::choose);
     final JButton more = Ui.secondaryBtn("Thêm một cột", null, this::add);
     final SegmentedToggle over = new SegmentedToggle("Giữ nguyên", "Ghi thay"), lang = new SegmentedToggle("Tiếng Việt", "Tiếng Anh"),

@@ -38,6 +38,7 @@ import themythofcrawl.ui.kit.EmptyState;
 import themythofcrawl.ui.kit.Pill;
 import themythofcrawl.ui.kit.SearchField;
 import themythofcrawl.ui.kit.SegmentedToggle;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -51,7 +52,7 @@ final class TheirsForm {
 
     private static final String TABLE = "table", NONE = "none";
     final JPanel panel = new JPanel(new BorderLayout(0, Theme.SPACE_2));
-    final JComboBox<String> who = new JComboBox<>();
+    final JComboBox<String> who = new ThemedCombo<>();
     final SearchField search = new SearchField("Tìm path, nhánh, số API", 24);
     final GroupTable table = new GroupTable("API của người khác", this::picked);
     final SegmentedToggle part = new SegmentedToggle(new SegmentedToggle.Option("Thông tin", "Nhánh, vai trò, lỗi, nhãn, hỏi đáp", t -> t.accent, null),

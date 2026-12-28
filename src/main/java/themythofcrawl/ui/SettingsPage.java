@@ -53,6 +53,7 @@ import themythofcrawl.ui.kit.EmptyState;
 import themythofcrawl.ui.kit.LinkButton;
 import themythofcrawl.ui.kit.OneRow;
 import themythofcrawl.ui.kit.SearchField;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
@@ -738,14 +739,14 @@ final class SettingsPage {
         if (list.slim != on) {
             list.slim = on;
             searchPlace.setVisible(!on || !search.getText().isEmpty());
-            list.setFixedCellHeight(list.getFixedCellHeight());      // forgets the old width
+            list.remeasure();                    // forgets the old width
             side.revalidate();
             side.repaint();
         }
     }
 
     /** The parts, then the pages of Hỗ trợ below their caption. The caption cannot be picked. */
-    final class Parts extends JList<Object> {
+    final class Parts extends ThemedList<Object> {
         private static final long serialVersionUID = 1L;
         private transient Map<Part, List<Setting>> hits;
         private boolean slim, filling;
@@ -773,7 +774,7 @@ final class SettingsPage {
         private void fonts() {
             Theme t = Theme.current();
             setBackground(t.surfaceAlt);
-            setFixedCellHeight(t.scaled(34));
+            rowHeight(t.scaled(34));
         }
 
         @Override

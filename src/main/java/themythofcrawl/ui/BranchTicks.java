@@ -33,6 +33,7 @@ import themythofcrawl.core.BranchSearch;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.ui.kit.SearchField;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -53,7 +54,7 @@ final class BranchTicks extends JPanel {
     /** Keys of the branches that have APIs of their own, and of those with nothing in them. */
     private final Set<String> counts = new HashSet<>();
     private final DefaultListModel<Row> shown = new DefaultListModel<>();
-    final JList<Row> list = new JList<>(shown);
+    final ThemedList<Row> list = new ThemedList<>(shown);
     final SearchField search = new SearchField("Tìm nhánh: gõ vài chữ, không cần dấu", 30);
     private final JLabel sum = Ui.muted(" ");
     private final transient Runnable changed;

@@ -39,6 +39,7 @@ import themythofcrawl.ui.TickTable.Cell;
 import themythofcrawl.ui.TickTable.Row;
 import themythofcrawl.ui.kit.SearchField;
 import themythofcrawl.ui.kit.SegmentedToggle;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
@@ -69,7 +70,7 @@ final class CompareDialogs {
         final JCheckBox noFiles = new JCheckBox("Bỏ ảnh, css, js, font");
         final JCheckBox noOptions = new JCheckBox("Bỏ OPTIONS, HEAD");
         final JCheckBox answered = new JCheckBox("Bỏ request không có trả lời");
-        final JComboBox<String> since = new JComboBox<>(new String[] {"Toàn bộ history", "Hôm nay", "Từ lần đối chiếu trước"});
+        final JComboBox<String> since = new ThemedCombo<>(new String[] {"Toàn bộ history", "Hôm nay", "Từ lần đối chiếu trước"});
         final JButton ok;
         private final JLabel count = Ui.muted("");
         private final WrappedText mode = WrappedText.muted("", 600);

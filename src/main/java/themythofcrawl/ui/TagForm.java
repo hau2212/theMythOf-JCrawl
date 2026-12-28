@@ -51,6 +51,8 @@ import themythofcrawl.ui.GroupTable.Column;
 import themythofcrawl.ui.GroupTable.Line;
 import themythofcrawl.ui.kit.ModernToggleSwitch;
 import themythofcrawl.ui.kit.PickGrid;
+import themythofcrawl.ui.kit.ThemedCombo;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
@@ -88,10 +90,10 @@ final class TagForm {
         }
     };
     final DefaultListModel<Kind> model = new DefaultListModel<>();
-    final JList<Kind> list = new JList<>(model);
+    final ThemedList<Kind> list = new ThemedList<>(model);
     final JTextField name = new JTextField(16), about = new JTextField(30);
     final PickGrid<String> colours = new PickGrid<>("Màu", 30, 30, false, IconForm::colourName, IconForm::drawColour);
-    final JComboBox<RefreshPolicy> policy = new JComboBox<>(RefreshPolicy.values());
+    final JComboBox<RefreshPolicy> policy = new ThemedCombo<>(RefreshPolicy.values());
     final ModernToggleSwitch notice = new ModernToggleSwitch(true);
     final GroupTable table = new GroupTable("API có nhãn", this::picked);
     final JButton undo = Ui.secondaryBtn("Hoàn tác", t -> Icons.undo(t.fg), this::undo);

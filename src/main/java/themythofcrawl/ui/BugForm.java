@@ -11,6 +11,7 @@ import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.BugMark;
 import themythofcrawl.model.Role;
 import themythofcrawl.ui.kit.SegmentedToggle;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.WrappedText;
 
 /**
@@ -19,11 +20,11 @@ import themythofcrawl.ui.kit.WrappedText;
  */
 final class BugForm {
     final SidePane.Stack panel = new SidePane.Stack(10);
-    final JComboBox<BugMark.Type> type = new JComboBox<>(BugMark.Type.values());
+    final JComboBox<BugMark.Type> type = new ThemedCombo<>(BugMark.Type.values());
     final WrappedText explain = SidePane.text(" ", t -> t.smallFont, t -> t.neutral);
     final SegmentedToggle severity = new SegmentedToggle(Arrays.stream(BugMark.Severity.values()).map(s -> s.label).toArray(String[]::new));
     final SegmentedToggle status = new SegmentedToggle(Arrays.stream(BugMark.Status.values()).map(s -> s.label).toArray(String[]::new));
-    final JComboBox<String> role = new JComboBox<>();
+    final JComboBox<String> role = new ThemedCombo<>();
     final SidePane.Area note = new SidePane.Area(4);
     private final BugMark was;
 

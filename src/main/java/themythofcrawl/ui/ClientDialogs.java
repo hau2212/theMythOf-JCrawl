@@ -11,6 +11,7 @@ import javax.swing.JLabel;
 import themythofcrawl.project.ClientRound;
 import themythofcrawl.project.ProjectWorkbook;
 import themythofcrawl.project.RoundAnswers;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.theme.Theme;
 
 /** V_16.17: the dialogs of the page Khách hàng. EDT. */
@@ -67,10 +68,10 @@ final class ClientDialogs {
         f.add(SidePane.titled("Khách viết", SidePane.text(l.answer(), t -> t.baseFont, null)), Theme.SPACE_3);
         javax.swing.DefaultListModel<RoundAnswers.Line> m = new javax.swing.DefaultListModel<>();
         r.lines.stream().sorted(java.util.Comparator.comparingInt((RoundAnswers.Line x) -> x.id().equals(l.near()) ? 0 : x.waits() || x.taken() ? 2 : 1)).forEach(m::addElement);
-        javax.swing.JList<RoundAnswers.Line> list = new javax.swing.JList<>(m);
+        ThemedList<RoundAnswers.Line> list = new ThemedList<>(m);
         list.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         list.setVisibleRowCount(8);
-        list.setFixedCellHeight(Theme.current().scaled(30));
+        list.rowHeight(Theme.current().scaled(30));
         list.setCellRenderer(new javax.swing.DefaultListCellRenderer() {
             private static final long serialVersionUID = 1L;
 

@@ -47,6 +47,8 @@ import themythofcrawl.model.ApiGroup;
 import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.ModernToggleSwitch;
 import themythofcrawl.ui.kit.Pill;
+import themythofcrawl.ui.kit.ThemedCombo;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.kit.WrappedText;
 import themythofcrawl.ui.theme.Theme;
 
@@ -75,8 +77,8 @@ final class PathRuleForm {
     final JLabel said = Ui.muted(" "), found = Ui.muted(" ");
     final ModernToggleSwitch longer = new ModernToggleSwitch(false, true), ids = new ModernToggleSwitch(true, true);
     final DefaultListModel<PlaceholderDef> model = new DefaultListModel<>();
-    final JList<PlaceholderDef> list = new JList<>(model);
-    final JComboBox<MatchKind> kind = new JComboBox<>(MatchKind.values());
+    final ThemedList<PlaceholderDef> list = new ThemedList<>(model);
+    final JComboBox<MatchKind> kind = new ThemedCombo<>(MatchKind.values());
     final BarButton insert = new BarButton("Chèn {...}").opens(() -> insertMenu().menu());
     final JButton sample = Ui.secondaryBtn("Tạo path thử", t -> Icons.edit(t.fg), this::sample);
     final JButton add = Ui.secondaryBtn("Thêm chỗ thay đổi...", t -> Icons.plus(t.fg), this::add);

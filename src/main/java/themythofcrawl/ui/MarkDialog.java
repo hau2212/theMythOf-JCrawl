@@ -51,6 +51,7 @@ import themythofcrawl.core.MarkDraft.Look;
 import themythofcrawl.core.MarkDraft.Part;
 import themythofcrawl.core.MarkDraft.Row;
 import themythofcrawl.model.ApiGroup;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.ThemedTable;
 import themythofcrawl.ui.kit.ThemedTree;
 import themythofcrawl.ui.kit.WrappedText;
@@ -76,7 +77,7 @@ final class MarkDialog {
     final Note note = new Note();
     private final JRadioButton asking = new JRadioButton("Tự gộp khi có bằng chứng, chưa chắc thì hỏi", true);
     final JRadioButton always = new JRadioButton("Luôn gộp");
-    final JComboBox<String> scope = new JComboBox<>();
+    final JComboBox<String> scope = new ThemedCombo<>();
     private final WrappedText hint = WrappedText.body("", 600);
     final JButton save;
     private final JButton refuse;

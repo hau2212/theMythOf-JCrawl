@@ -46,6 +46,7 @@ import themythofcrawl.ui.kit.Card;
 import themythofcrawl.ui.kit.Pill;
 import themythofcrawl.ui.kit.SearchField;
 import themythofcrawl.ui.kit.EmptyState;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -70,7 +71,7 @@ public final class SpotlightDialog extends JPanel {
     private final SearchField search = new SearchField("Tìm API, nhánh, vai trò hoặc lệnh (ví dụ: xuất, tự đẩy, cổng chặn)", 32);
     private final Pill shortcutPill = new Pill("Ctrl+K", t -> t.accent);
     private final DefaultListModel<Match> model = new DefaultListModel<>();
-    private final JList<Match> list = new JList<>(model);
+    private final ThemedList<Match> list = new ThemedList<>(model);
     private final JLabel countLabel = Ui.muted("0 kết quả");
     private static final String NOTHING = "Thử ít chữ hơn, số API hoặc tên nhánh. Không cần gõ dấu.";
     private final EmptyState nothing = new EmptyState(t -> Icons.search(t.muted, 28), "", NOTHING);
@@ -94,7 +95,7 @@ public final class SpotlightDialog extends JPanel {
 
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setCellRenderer(new MatchRenderer());
-        list.setFixedCellHeight(Theme.current().scaled(36));
+        list.rowHeight(Theme.current().scaled(36));
         list.setFocusable(false);
         list.addMouseListener(new MouseAdapter() {
             @Override
@@ -398,7 +399,7 @@ public final class SpotlightDialog extends JPanel {
     public void updateUI() {
         super.updateUI();
         if (list != null) {
-            list.setFixedCellHeight(Theme.current().scaled(36));
+            list.rowHeight(Theme.current().scaled(36));
         }
     }
 

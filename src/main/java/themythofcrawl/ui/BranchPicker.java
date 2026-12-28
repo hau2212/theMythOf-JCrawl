@@ -44,6 +44,8 @@ import themythofcrawl.core.Text;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.NodeTypeCatalog.NodeType;
 import themythofcrawl.ui.kit.SearchField;
+import themythofcrawl.ui.kit.ThemedCombo;
+import themythofcrawl.ui.kit.ThemedList;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -98,11 +100,11 @@ final class BranchPicker {
     final SearchField search = new SearchField("Tìm nhánh: gõ vài chữ, không cần dấu", 30);
     final BranchTree tree;
     final DefaultListModel<BranchSearch.Hit> hits = new DefaultListModel<>();
-    final JList<BranchSearch.Hit> list = new JList<>(hits);
+    final ThemedList<BranchSearch.Hit> list = new ThemedList<>(hits);
     final JButton ok;
     final JButton addNew;
     final JTextField newName = new JTextField(24);
-    final JComboBox<Object> newType = new JComboBox<>();
+    final JComboBox<Object> newType = new ThemedCombo<>();
     private final JPanel newRow = new JPanel(new BorderLayout(Theme.SPACE_2, 0));
     private final JLabel newLabel = new JLabel();
     private final JLabel found = Ui.muted(" ");
@@ -180,8 +182,7 @@ final class BranchPicker {
         list.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override
             public void componentResized(java.awt.event.ComponentEvent e) {
-                list.setFixedCellHeight(10);                    // rows are as high as their name needs at this width
-                list.setFixedCellHeight(-1);
+                list.remeasure();                               // rows are as high as their name needs at this width
             }
         });
         middle.add(trees, "tree");

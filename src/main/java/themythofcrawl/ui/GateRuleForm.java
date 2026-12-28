@@ -38,6 +38,7 @@ import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.ModernToggleSwitch;
 import themythofcrawl.ui.kit.SegmentedToggle;
 import themythofcrawl.ui.kit.Sentence;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -55,8 +56,8 @@ final class GateRuleForm {
     final JPanel branches = Ui.flow(FlowLayout.LEFT);
     final BarButton addBranch = new BarButton("Thêm nhánh...").glyph(Icons::plus);
     final ModernToggleSwitch below = new ModernToggleSwitch(true, true);
-    final JComboBox<String> host = new JComboBox<>();
-    final JComboBox<PathMatchType> how = new JComboBox<>(PathMatchType.values());
+    final JComboBox<String> host = new ThemedCombo<>();
+    final JComboBox<PathMatchType> how = new ThemedCombo<>(PathMatchType.values());
     final JTextField path = new JTextField(), name = new JTextField();
     final BarButton api = new BarButton("Chọn API...").glyph(Icons::api);
     final GateLines.Ticks methods = new GateLines.Ticks(this::changed);
