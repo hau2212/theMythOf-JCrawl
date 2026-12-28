@@ -18,7 +18,9 @@ import themythofcrawl.excel.Book;
  */
 public record Quest(String id, int no, String topic, String question, String due, Flag flag, List<Shot> pics, List<Turn> talk, String answer, String by, List<Shot> theirs) {
     public enum Flag {
-        NONE, NEW, CHANGED
+        NONE, NEW, CHANGED,
+        /** What the client had asked back was answered. */
+        TOLD
     }
 
     /**

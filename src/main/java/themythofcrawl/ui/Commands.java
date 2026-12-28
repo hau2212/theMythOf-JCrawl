@@ -114,7 +114,7 @@ final class Commands {
         l.add(new Command("Tổng quan", "Dự án > Tổng quan: tài khoản web, file chuẩn, nhóm, máy khác", "tong quan du an project nhom team excel so du an", null,
                 () -> ui.selectTab(ui.overviewPage.panel)));
         l.add(new Command("Hỏi đáp", "Dự án > Hỏi đáp: câu hỏi, ghi chú, ảnh, câu trả lời", "hoi dap q&a cau hoi ghi chu info tra loi", null, () -> ui.selectTab(ui.qaPage.panel)));
-        l.add(new Command("Khách hàng", "Dự án > Khách hàng: các vòng gửi câu hỏi, nhận câu trả lời", "khach hang vong gui nhap phan hoi client round", null,
+        l.add(new Command("Khách hàng", "Dự án > Khách hàng: file hỏi đáp dùng chung với khách, câu trả lời mới, các vòng đã gửi", "khach hang file chung hoi dap cap nhat vong gui nhap phan hoi client round", null,
                 () -> ui.selectTab(ui.clientPage.panel)));
         l.add(new Command("Xuất file", "Dự án > Xuất file: mọi loại file, các file đã xuất", "xuat file bao cao excel export mo excel cua toi", null,
                 () -> ui.selectTab(ui.exportPage.panel)));
@@ -240,7 +240,7 @@ final class Commands {
         l.add(new Command("Xuất ma trận phân quyền ra JSON...", "Test case BAC cho server quản lý", w + "bac test case matrix json", null, ui.matrix::exportJson));
         l.add(new Command("Xuất danh sách lỗi ra Excel...", "Lỗi đã đánh dấu và thống kê", w + "bug vuln", null, ui.bugs::exportExcel));
         l.add(new Command("Xuất danh sách lỗi ra JSON...", "Lỗi đã đánh dấu, cho server quản lý", w + "bug vuln json", null, ui.bugs::exportJson));
-        l.add(new Command("Xuất câu hỏi cho khách...", "Chọn câu, tạo file để khách trả lời", w + "khach hang gui customer hoi dap", null, ui.clientPage::prepare));
+        l.add(new Command("Cập nhật file gửi khách...", "Đưa câu hỏi mới vào file dùng chung với khách", w + "xuat cau hoi cho khach hang gui customer hoi dap file chung", null, ui.clientPage::prepare));
         l.add(new Command("Xuất báo cáo cho khách...", "Duyệt từng cột, từng dòng rồi tạo file", w + "khach hang gui customer bao cao report", null, () -> ui.exportPage.openReview("client")));
         l.add(new Command("Điền kết quả vào file của khách...", "Đúng cột của file khách đưa, xuất một bản sao", w + "khach hang customer dien ket qua file goc fill result", null, () -> FillDialog.open(ui)));
         l.add(new Command("Xem chỗ sửa tay trong file tổng...", "Bạn gõ thẳng vào file Excel tổng, chọn chỗ lấy vào dự án", "excel cua toi file tong sua tay go tay lay vao du an ghi de", null, () -> HandDialog.open(ui)));

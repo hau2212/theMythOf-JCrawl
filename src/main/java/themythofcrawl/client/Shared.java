@@ -51,8 +51,10 @@ public final class Shared {
         public String sign = "";
         /** It is in the file now. */
         public boolean in;
-        /** The update it came with, and the one that changed it last. */
-        public int since, changed;
+        /** It should be in the file, but the client has taken it out: the next update puts it back. */
+        public boolean gone;
+        /** The update it came with, the one that changed it last, and the one that brought our last words in the conversation. */
+        public int since, changed, told;
         /** What stands in the yellow cell of the file as far as is known. */
         public String cell = "";
         /** What the client says. It differs from {@link #cell} when it was read in a copy, or was moved into the conversation. */
@@ -168,10 +170,14 @@ public final class Shared {
     /** Of the bytes that were written last, and when. */
     public String sha = "";
     public long wroteAt, readAt;
+    /** When the client has written last, 0 = never. */
+    public long clientAt;
     public final Map<String, Talk> talks = new LinkedHashMap<>();
     public final List<Stray> strays = new ArrayList<>();
     public final List<Gift> gifts = new ArrayList<>();
     public final List<Update> updates = new ArrayList<>();
+    /** Questions the user does not want in the file yet. */
+    public final Set<String> held = new LinkedHashSet<>();
     /** Copies that were read already. */
     public final Set<String> copies = new LinkedHashSet<>();
     /** Every word JCrawl has ever put into the file, as marks. */
@@ -242,6 +248,10 @@ public final class Shared {
      *
      * @param store keeps the bytes of a new picture
      */
+    private static String place(String sheet, String cell) {
+        return "ô " + cell + ", sheet " + sheet;
+    }
+
     public Found learn(ClientRead r, From from, String where, long now, java.util.function.BiConsumer<String, byte[]> store) {
         Set<String> news = new LinkedHashSet<>(), missing = new LinkedHashSet<>();
         for (ClientRead.Answer a : r.answers.values()) {
@@ -256,7 +266,13 @@ public final class Shared {
         }
         if (from == From.FILE) {
             readAt = now;
-            talks.values().stream().filter(t -> t.in && !r.answers.containsKey(t.id)).forEach(t -> missing.add(t.id));
+            for (Talk t : talks.values()) {
+                boolean gone = t.in && !r.answers.containsKey(t.id);
+                if (gone && !t.gone) {
+                    missing.add(t.id);
+                }
+                t.gone = gone;
+            }
         }
         List<Stray> outside = new ArrayList<>();
         for (ClientRead.Stray s : r.strays) {
@@ -269,7 +285,7 @@ public final class Shared {
             if (strays.stream().anyMatch(x -> x.key.equals(key)) || t != null && t.knows(text)) {
                 continue;
             }
-            Stray n = new Stray(key, text, s.sheet() + " " + s.cell(), s.near(), now);
+            Stray n = new Stray(key, text, place(s.sheet(), s.cell()), s.near(), now);
             strays.add(n);
             outside.add(n);
         }
@@ -279,7 +295,7 @@ public final class Shared {
             if (gifts.stream().anyMatch(x -> x.sha.equals(sha))) {
                 continue;
             }
-            Gift n = new Gift(sha, g.ext(), g.sheet() + " " + g.cell(), g.near(), now);
+            Gift n = new Gift(sha, g.ext(), place(g.sheet(), g.cell()), g.near(), now);
             store.accept(n.file(), g.data());
             gifts.add(n);
             pics.add(n);
@@ -381,10 +397,28 @@ public final class Shared {
     // ------------------------------------------------------------------ what the user does
     /** The user has taken what the client says now. */
     public void take(String id) {
-        Talk t = talk(id);
-        t.taken = t.answer;
-        t.erased = "";
+        take(id, talk(id).answer);
         gifts.stream().filter(g -> g.id.equals(id) && g.state == State.WAITS).forEach(g -> g.state = State.TAKEN);
+    }
+
+    /** The user has taken what he saw. When the client has written something else in the meantime, that is new again. */
+    public void take(String id, String text) {
+        Talk t = talk(id);
+        t.taken = text;
+        t.erased = "";
+    }
+
+    /** What becomes of pictures the client has put in, by {@link Gift#sha}; {@code id}: the question they are for, null = as it is. */
+    public void gifts(Collection<String> shas, State to, String id) {
+        gifts.stream().filter(g -> shas.contains(g.sha)).forEach(g -> {
+            g.state = to;
+            g.id = id == null ? g.id : id;
+        });
+    }
+
+    /** Words outside the cells the user wants to hear no more of. */
+    public void drop(String key) {
+        strays.stream().filter(x -> x.key.equals(key)).forEach(x -> x.state = State.DROPPED);
     }
 
     /** Of two answers this one counts; the others are kept as answers from before. */
@@ -403,14 +437,21 @@ public final class Shared {
 
     /** What the client says went into the conversation: the cell is empty when the file is written again, unless the client writes something else. */
     public void moved(String id) {
+        moved(id, talk(id).answer);
+    }
+
+    /** {@code text}: what the user saw. Something else the client has written in the meantime stays where it is. */
+    public void moved(String id, String text) {
         Talk t = talk(id);
-        t.old(t.answer);
-        t.moved = t.answer;
+        t.old(text);
+        t.moved = text;
         t.taken = "";
-        t.answer = "";
-        t.by = "";
-        t.at = 0;
         t.erased = "";
+        if (ClientRead.same(t.answer, text)) {
+            t.answer = "";
+            t.by = "";
+            t.at = 0;
+        }
     }
 
     public void known(String id) {
@@ -418,7 +459,11 @@ public final class Shared {
     }
 
     /** The user says which question words outside the cells belong to: they are its answer, after what is there already. */
-    public void belongs(Stray s, String id, long now) {
+    public void belongs(String key, String id, long now) {
+        Stray s = strays.stream().filter(x -> x.key.equals(key)).findFirst().orElse(null);
+        if (s == null) {
+            return;
+        }
         Talk t = talk(id);
         s.id = id;
         s.state = State.TAKEN;
@@ -429,7 +474,10 @@ public final class Shared {
     /** It was written: these questions are in it with what the client had said. */
     void written(Map<String, String> cells) {
         cells.forEach((id, text) -> talk(id).cell = text);
-        talks.values().forEach(t -> t.in = cells.containsKey(t.id));
+        talks.values().forEach(t -> {
+            t.in = cells.containsKey(t.id);
+            t.gone = false;
+        });
         talks.values().stream().filter(t -> !t.in).forEach(t -> t.cell = "");
     }
 
@@ -479,6 +527,10 @@ public final class Shared {
         m.put("sha", sha);
         m.put("wrote", wroteAt);
         m.put("read", readAt);
+        m.put("client", clientAt);
+        if (!held.isEmpty()) {
+            m.put("held", List.copyOf(held));
+        }
         List<Object> l = new ArrayList<>();
         for (Talk t : talks.values()) {
             Map<String, Object> o = new LinkedHashMap<>();
@@ -489,6 +541,10 @@ public final class Shared {
             o.put("in", t.in);
             put(o, "since", t.since);
             put(o, "changed", t.changed);
+            if (t.gone) {
+                o.put("gone", true);
+            }
+            put(o, "told", t.told);
             put(o, "cell", t.cell);
             put(o, "answer", t.answer);
             put(o, "by", t.by);
@@ -553,6 +609,8 @@ public final class Shared {
         s.sha = Json.str(m, "sha", "");
         s.wroteAt = Json.num(m, "wrote", 0);
         s.readAt = Json.num(m, "read", 0);
+        s.clientAt = Json.num(m, "client", 0);
+        Json.list(m, "held").forEach(x -> s.held.add(String.valueOf(x)));
         for (Map<String, Object> o : maps(m, "asks")) {
             Talk t = s.talk(Json.str(o, "id", ""));
             t.no = (int) Json.num(o, "no", 0);
@@ -561,6 +619,8 @@ public final class Shared {
             t.in = Json.bool(o, "in", false);
             t.since = (int) Json.num(o, "since", 0);
             t.changed = (int) Json.num(o, "changed", 0);
+            t.told = (int) Json.num(o, "told", 0);
+            t.gone = Json.bool(o, "gone", false);
             t.cell = Json.str(o, "cell", "");
             t.answer = Json.str(o, "answer", "");
             t.by = Json.str(o, "by", "");

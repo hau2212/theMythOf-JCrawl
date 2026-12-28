@@ -54,11 +54,11 @@ class V1617ClientStepsTest {
         return w;
     }
 
-    private static ClientPage page(ListWorld w) {
-        return w.t.ui.clientPage;
+    private static RoundsPage page(ListWorld w) {
+        return w.t.ui.clientPage.rounds;
     }
 
-    private static <T> T get(ListWorld w, Function<ClientPage, T> f) throws Exception {
+    private static <T> T get(ListWorld w, Function<RoundsPage, T> f) throws Exception {
         return ListWorld.get(() -> f.apply(page(w)));
     }
 
@@ -320,6 +320,8 @@ class V1617ClientStepsTest {
             assertEquals(QaItem.Status.SENT, item(w, ASKED[0]).status());
             assertEquals("", w.t.ui.project.buildNow().allQa().stream().filter(q -> q.item().question().equals(ASKED[0])).findFirst().orElseThrow().item().answer(),
                     "the record is taken back as well");
+            assertTrue(w.t.ui.project.store().records().values().stream().filter(r -> r.type().equals(themythofcrawl.project.SyncRecord.QANS)).allMatch(themythofcrawl.project.SyncRecord::deleted),
+                    "for the others of the team too");
             assertEquals("Nhận 2 câu đã chọn", get(w, p -> p.main.getText()), "as before, to take again");
             w.act(() -> page(w).main.doClick(0));
             assertEquals("30 ngày", item(w, ASKED[1]).answer());
@@ -389,7 +391,7 @@ class V1617ClientStepsTest {
 
     private static void click(ListWorld w, String text) throws Exception {
         w.act(() -> page(w).open(page(w).shown().key()));
-        javax.swing.JPopupMenu m = get(w, ClientPage::menu);
+        javax.swing.JPopupMenu m = get(w, RoundsPage::menu);
         javax.swing.JMenuItem i = java.util.Arrays.stream(m.getComponents()).filter(javax.swing.JMenuItem.class::isInstance).map(javax.swing.JMenuItem.class::cast)
                 .filter(x -> String.valueOf(x.getText()).startsWith(text)).findFirst().orElseThrow(() -> new AssertionError(text));
         w.act(() -> i.doClick(0));

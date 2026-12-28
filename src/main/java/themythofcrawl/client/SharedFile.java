@@ -160,6 +160,11 @@ public final class SharedFile {
         return of(store.dir().resolve("bao-cao").resolve("khach-hang").resolve(FOLDER), new Disk());
     }
 
+    /** Whether that project has ever had one, without reading it. */
+    public static boolean any(ProjectStore store) {
+        return Files.exists(store.dir().resolve("bao-cao").resolve("khach-hang").resolve(FOLDER).resolve(STATE));
+    }
+
     static SharedFile of(Path dir, Disk disk) {
         SharedFile f = new SharedFile(dir, disk);
         f.load();
@@ -293,7 +298,7 @@ public final class SharedFile {
             int turn = now.turn;
             Shared.Found found;
             try {
-                found = learn(local, sha(local));
+                found = learn(local, sha(local), changed);
             } catch (Stranger e) {
                 return new Seen(At.BROKEN, late(others), changed, open, false, e.getMessage());
             } catch (IOException e) {                                                      // half of it has arrived
@@ -341,7 +346,7 @@ public final class SharedFile {
     }
 
     /** The file itself, already copied here. Null = it is as JCrawl left it. */
-    private Shared.Found learn(Path local, String sha) throws IOException {
+    private Shared.Found learn(Path local, String sha, long changed) throws IOException {
         if (sha.equals(now.sha)) {
             return null;
         }
@@ -362,6 +367,7 @@ public final class SharedFile {
         }
         Shared.Found f = s.learn(r, turn < s.turn ? Shared.From.COPY : Shared.From.FILE, "", System.currentTimeMillis(), this::keep);
         s.seen = team ? s.seen : Math.max(s.seen, turn);
+        s.clientAt = team || f.nothing() ? s.clientAt : changed;
         s.sha = sha;                                                                      // read as far as this
         save(s);
         return f;
@@ -420,6 +426,7 @@ public final class SharedFile {
             }
             Shared.Found f = s.learn(r, Shared.From.COPY, p.getFileName().toString(), System.currentTimeMillis(), this::keep);
             s.seen = tag == null ? s.seen : Math.max(s.seen, Math.min(s.turn, Integer.parseInt(tag[1])));
+            s.clientAt = f.nothing() ? s.clientAt : System.currentTimeMillis();
             s.copies.add(sha);
             save(s);
             return f;
@@ -489,8 +496,8 @@ public final class SharedFile {
         if (who != null && !anyway) {
             throw new Busy((who.isEmpty() ? "Có người" : who) + " đang mở file", who, false);
         }
-        long since = System.currentTimeMillis() - disk.changed(f);
-        if (!anyway && !stamp(f).equals(wroteStamp) && since >= 0 && since < QUIET && disk.changed(f) > now.wroteAt + 2_000) {
+        long since = System.currentTimeMillis() - disk.changed(f);                           // below 0: the clock of the other machine is ahead
+        if (!anyway && !stamp(f).equals(wroteStamp) && Math.abs(since) < QUIET && disk.changed(f) > now.wroteAt + 2_000) {
             throw new Busy("File vừa đổi " + (since < 90_000 ? "một phút trước" : since / 60_000 + " phút trước") + ", khách có thể đang ghi", "", false);
         }
     }
@@ -539,7 +546,7 @@ public final class SharedFile {
                     quiet(f, anyway);
                     disk.get(f, old);
                     was = sha(old);
-                    found = both(found, learn(old, was));
+                    found = both(found, learn(old, was, disk.changed(f)));
                     strangers = new HashSet<>(now.talks.values().stream().filter(t -> t.in && t.question.isEmpty()).map(t -> t.id).toList());
                 }
                 stop(stop);
@@ -661,7 +668,8 @@ public final class SharedFile {
             if (t.since == 0) {
                 t.since = s.turn;
             } else if (!t.sign.equals(sign) && !sign.isEmpty()) {
-                t.changed = s.turn;
+                t.changed = Asks.asked(t.sign).equals(Asks.asked(sign)) ? t.changed : s.turn;
+                t.told = Asks.told(t.sign).equals(Asks.told(sign)) ? t.told : s.turn;
             }
             t.no = q.no();
             t.question = q.question();

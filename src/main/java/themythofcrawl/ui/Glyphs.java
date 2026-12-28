@@ -57,6 +57,9 @@ final class Glyphs {
         add("bell", "M4.2 11V7.1a3.8 3.8 0 0 1 7.6 0V11l1.3 .9H2.9zM7 14h2");
         add("mail", "M2 3.8h12v8.4H2zM2.4 4.3 8 8.8l5.6-4.5");
         add("chat", "M2.5 3h11v7.6H7.6l-3 2.9v-2.9H2.5z");
+        add("cloud", "M4.6 12.5a2.9 2.9 0 0 1-.4-5.8 3.9 3.9 0 0 1 7.5-.6 3.2 3.2 0 0 1-.1 6.4z");
+        add("crop", "M4.5 1.5v10h10M1.5 4.5h10v10");
+        add("picture", "M2 3h12v10H2zM2.4 11.6l3.5-3.8 2.4 2.5 1.8-1.7 3.4 3.2M10.9 5.9h.01");
         add("calendar", "M2.5 3.8h11v9.4h-11zM2.5 6.9h11M5.5 2.2v2.8M10.5 2.2v2.8");
         add("chart", "M2.5 2.5v11h11M5.8 11V8.2M8.8 11V4.8M11.8 11V6.6");
         // what stands behind it

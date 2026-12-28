@@ -1089,6 +1089,22 @@ public final class Icons {
         return line("chat", color, size);
     }
 
+    public static Icon cloud(Color color, int size) {
+        return line("cloud", color, size);
+    }
+
+    public static Icon mail(Color color, int size) {
+        return line("mail", color, size);
+    }
+
+    public static Icon crop(Color color, int size) {
+        return line("crop", color, size);
+    }
+
+    public static Icon picture(Color color, int size) {
+        return line("picture", color, size);
+    }
+
     public static Icon calendar(Color color, int size) {
         return line("calendar", color, size);
     }

@@ -622,7 +622,7 @@ final class ProjectService {
                 for (ApiGroup g : ui.engine.groups()) {
                     for (QaItem q : g.qa()) {
                         if (q.id().equals(qaId)) {
-                            if (!msg.text().equals(q.answer())) {
+                            if (!msg.text().equals(q.answer()) || q.status().waiting() && msg.atMs() > q.updatedAtMs()) {
                                 ui.engine.putQa(g, q.withMessage(msg));
                                 ui.flash("Khách hàng trả lời " + q.code() + ": " + Text.shortPath(msg.text(), 60));
                             }

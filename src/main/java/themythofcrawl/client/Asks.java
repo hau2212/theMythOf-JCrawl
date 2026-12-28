@@ -124,8 +124,9 @@ public final class Asks {
                 signs.put(i.id(), sign);
                 boolean other = was && !t.sign.equals(sign);
                 (!was ? fresh : other ? changed : kept).add(q);
-                int since = was ? t.since : s.turn + 1, edited = other ? s.turn + 1 : was ? t.changed : 0;
-                Flag f = since > s.seen ? Flag.NEW : edited > s.seen ? Flag.CHANGED : Flag.NONE;
+                int since = was ? t.since : s.turn + 1, edited = other && !asked(t.sign).equals(asked(sign)) ? s.turn + 1 : was ? t.changed : 0;
+                int told = other && !told(t.sign).equals(told(sign)) ? s.turn + 1 : was ? t.told : 0;
+                Flag f = since > s.seen ? Flag.NEW : told > s.seen ? Flag.TOLD : edited > s.seen ? Flag.CHANGED : Flag.NONE;
                 if (a.english && i.english().isBlank()) {
                     noEnglish.add(q);
                 }
@@ -143,9 +144,22 @@ public final class Asks {
                 }
             }
         }
-        asks.sort(Comparator.comparing((Quest x) -> x.flag() != Flag.NEW));
+        asks.sort(Comparator.comparingInt((Quest x) -> x.flag() == Flag.NEW ? 0 : x.flag() == Flag.TOLD ? 1 : 2));
         over.sort(Comparator.comparingLong(Over::at).reversed().thenComparingInt(Over::no));
         return new Plan(new ClientBook.Content(project, layout, lang, asks, over), fresh, kept, changed, leaving, a.small, a.lost, hits, noEnglish, signs, a.gifts, a.bytes);
+    }
+
+    /** Questions in the file that say something else now. Reads no picture of ours. */
+    public static Set<String> edited(Shared s, List<Ask> all, Album album) {
+        Asks a = new Asks(s, album, s.lang);
+        Set<String> out = new HashSet<>();
+        for (Ask q : all) {
+            Shared.Talk t = s.talks.get(q.item.id());
+            if (t != null && t.in && !t.sign.isEmpty() && open(q.item) && !t.sign.equals(a.sign(q))) {
+                out.add(q.item.id());
+            }
+        }
+        return out;
     }
 
     // ------------------------------------------------------------------ to go back to an older one
@@ -211,13 +225,44 @@ public final class Asks {
         return english && !q.english().isBlank() ? q.english() : q.question();
     }
 
+    /** The pictures of the question. One the client has put in himself was kept with it when it was taken; it stands in the file as his. */
+    private List<QaItem.QaImage> own(QaItem q) {
+        List<Shared.Gift> his = s.gifts.stream().filter(g -> g.id.equals(q.id())).toList();
+        return q.orderedImages().stream().filter(i -> i.role() != QaItem.QaImage.Role.CUSTOMER || his.isEmpty() || !his(q.id(), i.name(), his)).toList();
+    }
+
+    private boolean his(String id, String name, List<Shared.Gift> his) {
+        byte[] b = album.picture(id, name);
+        if (b == null) {
+            return false;
+        }
+        String sha = Shared.sha(b).substring(0, 24);
+        if (his.stream().anyMatch(g -> g.sha.equals(sha))) {
+            return true;
+        }
+        String look = ClientPicture.look(b);                                           // a kind the project does not keep was made a PNG
+        return his.stream().map(g -> album.gift(g.file())).anyMatch(x -> x != null && ClientPicture.alike(ClientPicture.look(x), look));
+    }
+
     private String sign(Ask q) {
         StringBuilder t = new StringBuilder(words(q.item)).append('\n').append(q.item.due());
-        for (QaItem.QaImage i : q.item.orderedImages()) {
+        for (QaItem.QaImage i : own(q.item)) {
             PictureLook look = album.look(q.item.id(), i.name());
             t.append('\n').append(i.name()).append(' ').append(i.caption()).append(' ').append(look == null ? "" : look.sign());
         }
-        return Shared.mark(t.toString());
+        String told = String.join("\n", q.item.thread().stream().filter(m -> m.shown() && !m.fromCustomer() && !ClientRead.same(m.text(), q.item.question())).map(QaItem.Msg::text).toList());
+        return Shared.mark(t.toString()) + (told.isBlank() ? "" : "." + Shared.mark(told));
+    }
+
+    /** Of a sign, the part that is the question with its date and its pictures. */
+    static String asked(String sign) {
+        return sign.split("\\.", 2)[0];
+    }
+
+    /** Of a sign, the part that is what we have said in the conversation. */
+    static String told(String sign) {
+        int i = sign.indexOf('.');
+        return i < 0 ? "" : sign.substring(i + 1);
     }
 
     private Quest quest(Ask q, Shared.Talk t, Flag f) {
@@ -232,7 +277,7 @@ public final class Asks {
         for (Shared.Stray x : s.strays(i.id())) {
             talk.add(new Turn(l.t("ask.them"), x.text));                       // written outside the yellow cell: it stays in the file where everybody sees it
         }
-        List<QaItem.QaImage> images = i.orderedImages();
+        List<QaItem.QaImage> images = own(i);
         List<Shot> pics = new ArrayList<>();
         for (int k = 0; k < images.size(); k++) {
             String name = images.get(k).name();

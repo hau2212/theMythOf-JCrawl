@@ -31,18 +31,20 @@ public final class RoundTake {
     }
 
     /** Two states of a question. */
-    private record Was(QaItem before, QaItem after) {
+    record Was(QaItem before, QaItem after) {
     }
 
     /** What was done, and all that is needed to take it back. */
     public static final class Done {
         public final String what;
         public final int count;
-        private final List<Was> items = new ArrayList<>();
-        private RowEdits.Step records;
+        final List<Was> items = new ArrayList<>();
+        RowEdits.Step records;
         private final Map<Path, byte[]> files = new LinkedHashMap<>();
+        /** V_16.25: what else has to go back, see {@link SharedTake}. */
+        Runnable also = () -> { };
 
-        private Done(String what, int count) {
+        Done(String what, int count) {
             this.what = what;
             this.count = count;
         }
@@ -67,7 +69,7 @@ public final class RoundTake {
         return d;
     }
 
-    private static void change(Local local, Done d, String id, UnaryOperator<QaItem> f) {
+    static void change(Local local, Done d, String id, UnaryOperator<QaItem> f) {
         QaItem q = local.get(id);
         QaItem now = q == null ? null : f.apply(q);
         if (now != null && now != q) {
@@ -175,6 +177,7 @@ public final class RoundTake {
             left += RowEdits.undo(store, d.records, by);
             store.saveRecords();
         }
+        d.also.run();
         d.files.forEach((f, b) -> {
             try {
                 if (b == null) {

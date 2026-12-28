@@ -159,7 +159,7 @@ class V1625SharedFileTest {
             SharedFile.Written x = w.write();
             assertTrue(x.plan().content().asks().stream().anyMatch(q -> q.talk().stream().anyMatch(t -> t.text().equals("Ghi nhầm ra đây"))), "it stays in the file, where it belongs");
             assertTrue(w.shared.look(true).found() == null, "and is not found a second time");
-            w.shared.change(k -> k.belongs(k.strays.stream().filter(y -> y.text.equals("Ghi nhầm ra đây")).findFirst().orElseThrow(), b, 9));
+            w.shared.change(k -> k.belongs(k.strays.stream().filter(y -> y.text.equals("Ghi nhầm ra đây")).findFirst().orElseThrow().key, b, 9));
             assertEquals("Ghi nhầm ra đây", w.shared.state().talks.get(b).answer);
         }
     }

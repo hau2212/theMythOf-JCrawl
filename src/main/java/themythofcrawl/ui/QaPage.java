@@ -745,7 +745,8 @@ final class QaPage {
         });
     }
 
-    private byte[] picture(Questions.Ask a, String name) {
+    /** Not for the EDT when it is a question of somebody else. */
+    byte[] picture(Questions.Ask a, String name) {
         if (a.mine()) {
             return engine.qaImage(engine.group(a.gid()), name);
         }

@@ -273,6 +273,43 @@ final class TickTable<K> {
         return this;
     }
 
+    /** V_16.25: a list to pick from, nothing to tick. */
+    TickTable<K> plain(Runnable picked) {
+        want(-1, false);
+        return page(picked);
+    }
+
+    /** What the columns are when they are shown: least, most, usual. */
+    private final java.util.Map<Integer, int[]> sizes = new java.util.HashMap<>();
+
+    /** V_16.25: column {@code c} goes when there is no room for it, and comes back; -1 = the box. */
+    TickTable<K> want(int c, boolean on) {
+        var col = table.getColumnModel().getColumn(c + 1);
+        int[] was = sizes.get(c);
+        if (on == (was == null)) {
+            return this;
+        }
+        if (on) {
+            sizes.remove(c);
+            col.setMaxWidth(was[1]);
+            col.setPreferredWidth(was[2]);
+            col.setMinWidth(was[0]);
+        } else {
+            sizes.put(c, new int[] {col.getMinWidth(), col.getMaxWidth(), col.getPreferredWidth()});
+            col.setMinWidth(0);
+            col.setPreferredWidth(0);
+            col.setMaxWidth(0);
+        }
+        return this;
+    }
+
+    /** Column {@code c} is never narrower than it usually is: its words are the ones that count. */
+    TickTable<K> keep(int c) {
+        var col = table.getColumnModel().getColumn(c + 1);
+        col.setMinWidth(col.getPreferredWidth());
+        return this;
+    }
+
     private boolean filling;
 
     /** The rows that are picked, as they stand. */

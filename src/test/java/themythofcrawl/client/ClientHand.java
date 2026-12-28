@@ -16,11 +16,11 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 /** Does to a workbook what somebody with Excel does: writes into cells, pastes pictures, throws pages away, saves it. */
-final class ClientHand {
+public final class ClientHand {
     private static final String REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     private final Map<String, byte[]> parts = new LinkedHashMap<>();
 
-    ClientHand(Path f) throws IOException {
+    public ClientHand(Path f) throws IOException {
         try (ZipInputStream z = new ZipInputStream(Files.newInputStream(f))) {
             for (ZipEntry e; (e = z.getNextEntry()) != null;) {
                 parts.put(e.getName(), z.readAllBytes());
@@ -39,7 +39,7 @@ final class ClientHand {
         }
     }
 
-    void save(Path f) throws IOException {
+    public void save(Path f) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         try (ZipOutputStream z = new ZipOutputStream(b)) {
             for (Map.Entry<String, byte[]> e : parts.entrySet()) {
@@ -78,7 +78,7 @@ final class ClientHand {
         return null;
     }
 
-    boolean has(String id) {
+    public boolean has(String id) {
         return place(id) != null;
     }
 
@@ -103,23 +103,23 @@ final class ClientHand {
         }
     }
 
-    void answer(String id, String text, String by) {
+    public void answer(String id, String text, String by) {
         String[] p = place(id);
         cell(p[0], "G" + p[1], text);
         cell(p[0], "H" + p[1], by);
     }
 
     /** Beside the yellow cell: far to the right, in the row of the question. */
-    void outside(String id, String text) {
+    public void outside(String id, String text) {
         String[] p = place(id);
         cell(p[0], "L" + p[1], text);
     }
 
-    void at(int sheet, String ref, String text) {
+    public void at(int sheet, String ref, String text) {
         cell("xl/worksheets/sheet" + sheet + ".xml", ref, text);
     }
 
-    void paste(String id, byte[] png, String name) {
+    public void paste(String id, byte[] png, String name) {
         String[] p = place(id);
         String rels = p[0].replace("sheets/", "sheets/_rels/") + ".rels", media = "xl/media/khach" + parts.size() + ".png";
         parts.put(media, png);
@@ -155,7 +155,7 @@ final class ClientHand {
         }
     }
 
-    void takeOut(String picture) {
+    public void takeOut(String picture) {
         for (String k : List.copyOf(parts.keySet())) {
             if (k.matches("xl/drawings/drawing\\d+\\.xml")) {
                 part(k, Pattern.compile("<xdr:oneCellAnchor>(?:(?!</xdr:oneCellAnchor>).)*name=\"" + Pattern.quote(picture) + "\"(?:(?!</xdr:oneCellAnchor>).)*</xdr:oneCellAnchor>", Pattern.DOTALL)
@@ -164,7 +164,7 @@ final class ClientHand {
         }
     }
 
-    void nameless() {
+    public void nameless() {
         for (String k : List.copyOf(parts.keySet())) {
             if (k.matches("xl/drawings/drawing\\d+\\.xml")) {
                 part(k, part(k).replaceAll("name=\"[^\"]*\"", "name=\"Image\""));
@@ -181,24 +181,24 @@ final class ClientHand {
         return new String[] {w.group(), w.group(1)};
     }
 
-    void rename(String id, String name) {
+    public void rename(String id, String name) {
         String[] e = entry(id);
         part("xl/workbook.xml", part("xl/workbook.xml").replace(e[0], e[0].replace("name=\"" + e[1] + "\"", "name=\"" + name + "\"")));
     }
 
-    void delete(String id) {
+    public void delete(String id) {
         String sheet = place(id)[0];
         part("xl/workbook.xml", part("xl/workbook.xml").replace(entry(id)[0], ""));
         parts.remove(sheet);
     }
 
     /** So many empty rows above everything. */
-    void down(String id, int by) {
+    public void down(String id, int by) {
         String p = place(id)[0];
         part(p, Pattern.compile("(<(?:row|c) r=\"[A-Z]*)(\\d+)\"").matcher(part(p)).replaceAll(m -> m.group(1) + (Integer.parseInt(m.group(2)) + by) + "\""));
     }
 
-    void note(String id, String text) {
+    public void note(String id, String text) {
         String[] p = place(id);
         String rels = p[0].replace("sheets/", "sheets/_rels/") + ".rels", c = "xl/comments9.xml";
         String r = parts.containsKey(rels) ? part(rels) : "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"></Relationships>";

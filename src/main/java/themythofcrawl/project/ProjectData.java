@@ -1197,7 +1197,8 @@ public final class ProjectData {
             Row r = of.size() == 1 ? of.get(0) : asked(q, of, obs);
             QaItem it = q.item();
             SyncRecord ans = answers.get(it.id());
-            if (ans != null && ans.at() > it.updatedAtMs() && !ans.str("answer").equals(it.answer())) {
+            // the same words again are an answer too when it was asked again since
+            if (ans != null && ans.at() > it.updatedAtMs() && (!ans.str("answer").equals(it.answer()) || it.kind() == QaItem.Kind.QA && it.status().waiting())) {
                 it = it.withMessage(new QaItem.Msg(!ans.str("who").isEmpty() ? ans.str("who") : ans.by().isEmpty() ? "Khách hàng" : ans.by(), ans.at(), ans.str("answer"), true));
             }
             QaRef ref = new QaRef(r.id, q.letter(), q.member(), it, q.images(), q.local(), q.gid(), q.raw());

@@ -264,7 +264,7 @@ final class OverviewPage {
     static Facts look(ProjectStore store, ProjectData d, String me, long since) {
         TargetList l = d == null ? null : d.list();
         return new Facts(d, d == null ? null : CoverageStats.of(d), l, l == null ? 0 : ListCheck.of(l).size(), store.snapshots(),
-                Lately.of(store.records(), store.logTail(LOG_LINES), d, store.config(), me, since), !store.rounds().isEmpty());
+                Lately.of(store.records(), store.logTail(LOG_LINES), d, store.config(), me, since), !store.rounds().isEmpty() || themythofcrawl.client.SharedFile.any(store));
     }
 
     // ------------------------------------------------------------------ showing

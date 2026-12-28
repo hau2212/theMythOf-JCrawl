@@ -55,6 +55,17 @@ public final class ClientBook {
 
     private static final String PAGE = "EEF1F5", CARD = "FFFFFF", LINE = "CBD5E1", INK = "1E293B", TEXT = "0F172A", MUTE = "475569", BLUE = "1D4ED8", WHITE = "FFFFFF", HEAD = "E2E8F0";
     private static final String ASK = "FEF3C7", ASK2 = "FCD34D", ASKT = "713F12", ASKL = "F59E0B", BUTTON = "DBEAFE", FLAG = "B45309";
+    /** For a drawing of the file: "paper", "ink", "line", "soft", "answer". */
+    public static java.awt.Color colour(String what) {
+        return java.awt.Color.decode("#" + switch (what) {
+            case "paper" -> CARD;
+            case "ink" -> INK;
+            case "line" -> LINE;
+            case "answer" -> ASK2;
+            default -> HEAD;
+        });
+    }
+
     private static final String OK = "DCFCE7", OK2 = "86EFAC", OKT = "14532D", OKD = "15803D";
     private static final String THIN = "thin " + LINE;
 
@@ -157,7 +168,7 @@ public final class ClientBook {
             r.add(new Run(q.topic(), 10.5, gap.isBlank() && !gap.contains("\n"), MUTE));
         }
         if (q.flag() != Flag.NONE) {
-            r.add(new Run((r.isEmpty() ? "" : gap) + l.t(q.flag() == Flag.NEW ? "ask.new" : "ask.changed"), 9, true, FLAG));
+            r.add(new Run((r.isEmpty() ? "" : gap) + l.t(q.flag() == Flag.NEW ? "ask.new" : q.flag() == Flag.TOLD ? "ask.told" : "ask.changed"), 9, true, FLAG));
         }
         if (!q.due().isEmpty()) {
             r.add(new Run((r.isEmpty() ? "" : gap) + l.t("ask.due", q.due()), 9, true, MUTE));

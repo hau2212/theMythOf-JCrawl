@@ -327,7 +327,7 @@ public final class MainPanel {
                 "Request đã gom từ Burp history: đẩy thẳng lên server hoặc tạo file cho Logger++, và Tự đẩy đang hỏi (Alt+9)"},
             {"Đối chiếu", comparePage.panel, "API nào chỉ có trong Burp history, chỉ có ở JCrawl hoặc chỉ có trên server, và xử lý từng nhóm (Alt+0)"},
             {"Hỏi đáp", qaPage.panel, "Câu hỏi và ghi chú của từng API: viết, đính ảnh, xem như khách sẽ thấy"},
-            {"Khách hàng", clientPage.panel, "Các vòng gửi khách hỏi: tạo file, đánh dấu đã gửi, nhận câu trả lời"},
+            {"Khách hàng", clientPage.panel, "File dùng chung với khách: đưa câu hỏi vào, đọc câu trả lời; các vòng gửi file riêng"},
             {"Cài đặt", settings.panel, "Mọi tùy chọn của JCrawl, và Hỗ trợ: Tự kiểm tra, Nhật ký, Báo lỗi (Ctrl+5)"},
             {"Tổng quan", overviewPage.panel, "Cả dự án trên một trang: tài khoản web, file chuẩn, nhóm, máy khác, vừa thay đổi"},
             {"Xuất file", exportPage.panel, "Mọi loại file: gửi khách, nội bộ, cho công cụ khác; các file đã xuất gần đây"}};

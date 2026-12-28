@@ -13,8 +13,17 @@ public final class RowEdits {
     /** On a deleted record: nobody ever said this, it is only the way back to nothing. */
     static final String NEVER = "never";
 
-    /** What was done, and the records to put back. */
-    public record Step(String what, List<SyncRecord> back) {
+    /** What was done, and the records to put back. {@code wrote}: what the step wrote, when it signed with another name than the user's ("Khách hàng"). */
+    public record Step(String what, List<SyncRecord> back, Map<String, SyncRecord> wrote) {
+        Step(String what, List<SyncRecord> back) {
+            this(what, back, Map.of());
+        }
+
+        /** Nobody has written over it since. */
+        private boolean mine(SyncRecord is, String by) {
+            SyncRecord w = wrote.get(is.id());
+            return is.by().equalsIgnoreCase(by) || w != null && w.by().equals(is.by()) && w.deleted() == is.deleted() && w.data().equals(is.data());
+        }
     }
 
     private RowEdits() {
@@ -63,13 +72,15 @@ public final class RowEdits {
     /** The way back from {@code now} to {@code was}, for records written by something else. */
     static Step back(String what, Map<String, SyncRecord> was, Map<String, SyncRecord> now, String by) {
         List<SyncRecord> back = new ArrayList<>();
+        Map<String, SyncRecord> wrote = new LinkedHashMap<>();
         now.forEach((id, r) -> {
             SyncRecord b = was.get(id);
             if (!r.equals(b)) {
+                wrote.put(id, r);
                 back.add(b != null ? b : new SyncRecord(id, r.type(), r.owner(), r.account(), Map.of("row", r.str("row"), NEVER, "true"), r.at(), by, true, 0L));
             }
         });
-        return new Step(what, back);
+        return new Step(what, back, wrote);
     }
 
     /** Takes a step back, but not over what somebody else wrote in the meantime. @return how many were left as they are */
@@ -79,7 +90,7 @@ public final class RowEdits {
         Map<String, SyncRecord> all = store.records();
         for (SyncRecord r : s.back()) {
             SyncRecord is = all.get(r.id());
-            if (is != null && !is.by().equalsIgnoreCase(by)) {
+            if (is != null && !s.mine(is, by)) {
                 left++;
                 continue;
             }

@@ -230,6 +230,11 @@ final class Shell {
         }
     }
 
+    /** Whether it is of use for what its page shows now, see {@link #tool}. */
+    boolean wanted(Component c) {
+        return !idle.contains(c);
+    }
+
     List<Component> toolsOf(Component page) {
         return tools.getOrDefault(page, List.of());
     }

@@ -58,7 +58,7 @@ class V1615FindTest {
             }
             assertTrue(search(ui, "json lỗi").contains("Xuất danh sách lỗi ra JSON..."), "words in any order");
             List<String> client = search(ui, "khach hang");
-            assertTrue(client.containsAll(List.of("Xuất câu hỏi cho khách...", "Khách hàng")), "" + client);
+            assertTrue(client.containsAll(List.of("Cập nhật file gửi khách...", "Khách hàng")), "" + client);
         });
     }
 

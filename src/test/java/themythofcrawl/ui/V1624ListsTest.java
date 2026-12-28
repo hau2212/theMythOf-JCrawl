@@ -231,17 +231,17 @@ class V1624ListsTest {
             w.act(() -> {
                 w.t.ui.qaPage.refresh();
                 w.t.ui.qaPage.read();
-                w.t.ui.clientPage.read();
+                w.t.ui.clientPage.rounds.read();
             });
             ClientRound.send(w.t.ui.project.store(), new byte[] {'P', 'K'}, "HoiDap.xlsx", "An", Map.of("qa", ListWorld.get(() ->
                     w.t.ui.clientPage.candidates().stream().limit(2).map(a -> a.item().id()).toList())));
-            w.act(() -> w.t.ui.clientPage.read());
+            w.act(() -> w.t.ui.clientPage.rounds.read());
             FakeTracking.edt(() -> {
                 List<JList<Object>> lists = new ArrayList<>();
                 List<JComboBox<Object>> combos = new ArrayList<>();
                 find(w.t.ui.root(), lists, combos);
                 assertTrue(lists.size() >= 4, "lists on the pages: " + lists.size());
-                for (JList<?> l : List.of(w.t.ui.qaPage.list, w.t.ui.clientPage.list)) {
+                for (JList<?> l : List.of(w.t.ui.qaPage.list, w.t.ui.clientPage.rounds.list)) {
                     assertTrue(lists.contains(l) && l.getModel().getSize() > 1, l.getAccessibleContext().getAccessibleName() + " has rows: " + l.getModel().getSize());
                 }
                 int rows = 0;
