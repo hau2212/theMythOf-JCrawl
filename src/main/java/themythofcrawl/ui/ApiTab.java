@@ -86,6 +86,8 @@ final class ApiTab {
     private final Timer typing = new Timer(140, e -> type());
     private int heldBefore;
     private boolean treeStale = true, wordsStale = true, selecting;
+    /** V_16.24: the table went to another branch by itself: what is open below it stays, though its row is not in the table. */
+    private boolean apart;
 
     ApiTab(MainPanel ui) {
         this.ui = ui;
@@ -144,7 +146,8 @@ final class ApiTab {
         cells = new ApiCells(groupModel, g -> t -> {
             Theme.Token k = tree.look().tokenOf(t, g.branch());
             return k == null ? t.slate : k;
-        });
+        }).lights(ui::justCalled);
+        tree.look().lights(ui::justCalled);
         memory = columns();
         editors();
         listen();
@@ -165,7 +168,7 @@ final class ApiTab {
         words();
     }
 
-    private final ApiCells cells;
+    final ApiCells cells;
 
     // =================================================================== the table
     private ColumnMemory columns() {
@@ -377,6 +380,12 @@ final class ApiTab {
 
     private void picked() {
         ApiGroup g = current();
+        if (g == null && apart && pane.shown() != null && engine.group(pane.shown().gid()) == pane.shown()) {
+            work();
+            syncPicked();
+            return;
+        }
+        apart = false;
         if (g != null && g != pane.shown()) {
             ui.project.setDoing(g);
         }
@@ -415,6 +424,9 @@ final class ApiTab {
         ListSelectionModel sel = table.getSelectionModel();
         try {
             change.run();
+            if (lead == null && apart) {
+                lead = pane.shown();                    // the table came back to where it stands
+            }
             sel.setValueIsAdjusting(true);
             sel.clearSelection();
             for (ApiGroup g : was) {
@@ -537,6 +549,7 @@ final class ApiTab {
         List<String> of = tree.selectedBranches();
         side.shows(of);
         keeping(() -> groupModel.setBranches(of, !head.deep()));
+        settled();
         if (table.getSelectedRow() < 0) {
             table.scrollRectToVisible(new java.awt.Rectangle(0, 0, 1, 1));
         }
@@ -551,6 +564,78 @@ final class ApiTab {
         side.choose(branches);
         ui.useSource(branches.isEmpty() ? table : tree);
         keeping(() -> groupModel.setBranches(side.chosen(), !withSubs));
+        settled();
+    }
+
+    /** The user went somewhere himself: what stands below the table is about the table again. */
+    private void settled() {
+        if (apart) {
+            apart = false;
+            picked();
+        }
+    }
+
+    /** V_16.24, see {@link Follow}. */
+    Follow.Page following() {
+        return new Follow.Page() {
+            @Override
+            public boolean showing() {
+                return table.isShowing() || blank.panel.isShowing();
+            }
+
+            @Override
+            public BranchHead head() {
+                return head;
+            }
+
+            @Override
+            public List<String> branches() {
+                return groupModel.branches();
+            }
+
+            @Override
+            public boolean passes(ApiGroup g) {
+                return groupModel.passes(g);
+            }
+
+            @Override
+            public void unfilter() {
+                clear(false);
+            }
+
+            @Override
+            public void follow(String branch) {
+                apart = pane.shown() != null;
+                rebuildTree();
+                side.follow(branch);
+                keeping(() -> groupModel.setBranches(side.chosen(), !head.deep()));
+            }
+
+            @Override
+            public void reveal(ApiGroup g) {
+                int r = groupModel.rowOf(g);
+                if (r >= 0) {
+                    table.scrollRectToVisible(table.getCellRect(table.convertRowIndexToView(r), 0, true));
+                }
+            }
+
+            @Override
+            public boolean seen(ApiGroup g) {
+                int r = table.isShowing() ? groupModel.rowOf(g) : -1;
+                return r >= 0 && table.getVisibleRect().intersects(table.getCellRect(table.convertRowIndexToView(r), 0, true));
+            }
+
+            @Override
+            public boolean typing() {
+                return table.isEditing() || pane.typing() || tree.wants();
+            }
+
+            @Override
+            public void repaintRows() {
+                table.repaint();
+                tree.tree.repaint();
+            }
+        };
     }
 
     void setFocusBranch(String path, boolean withSubs) {
@@ -591,15 +676,23 @@ final class ApiTab {
 
     /** Every filter goes. */
     void clearFilters() {
+        clear(true);
+    }
+
+    private void clear(boolean branches) {
         search.setText("");
         typing.stop();
-        side.choose(List.of());
+        if (branches) {
+            side.choose(List.of());
+        }
         chips.choose(null);
         keeping(() -> {
             groupModel.setTextFilter("");
             groupModel.setTagFilter(null);
             groupModel.setMachineFilter(null);
-            groupModel.setBranches(List.of(), false);
+            if (branches) {
+                groupModel.setBranches(List.of(), false);
+            }
         });
     }
 

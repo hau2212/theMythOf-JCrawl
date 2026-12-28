@@ -108,6 +108,15 @@ Các luật khác:
 - Request nạp từ Burp history hay từ file không làm danh sách nhảy.
 - Đang lọc mà API mới không khớp: hiện "1 API mới đang bị lọc", không tự bỏ lọc.
 
+Các chỗ chốt khi làm, plan ban đầu chưa nói rõ:
+
+- API mới mang nhãn **Vừa bắt**, API đã có được gọi lại mang nhãn **Vừa gọi**. Cả hai sáng 6 giây, nền nhạt hơn dòng đang chọn để không nhầm.
+- Danh sách nhảy sau khi trình duyệt im 0,6 giây, muộn nhất là 10 giây sau lần gọi đầu tiên.
+- Có trang tự gọi lại cùng một API vài giây một lần (kiểm thông báo, giữ phiên). API gọi 3 lần trong một phút, hoặc 5 lần trong 10 phút, vẫn sáng nhưng không kéo danh sách nữa. API mới thì luôn kéo.
+- Không tự nhảy muộn: đã hiện nút thì chỉ đi khi bạn bấm. Dòng mới đã nằm trong màn hình thì nút tự mất.
+- Nhánh do danh sách tự mở không được tính là nhánh bạn chọn: phím `Delete`, `Ctrl+Enter`, `Ctrl+R` không làm gì với nó cho tới khi bạn bấm vào.
+- Ở dải hẹp cũng có nút tâm ngắm, nằm dưới cùng.
+
 Việc trong lõi: lần gọi lại một API đã có hiện không báo cho giao diện, nên cần thêm một tín hiệu "vừa gặp API này" từ `Engine` qua `Changes`. Tín hiệu này chỉ là một dòng ghi nhận trong bộ nhớ,
 không thêm việc nặng vào đường đi của Proxy.
 

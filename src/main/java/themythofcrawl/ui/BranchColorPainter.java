@@ -69,6 +69,7 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     private boolean whole;
     /** The branch new requests go to, and the row that says so now (the branch itself, or the closed one it is in). */
     private java.util.function.Supplier<String> capturing = () -> null;
+    private java.util.function.Function<themythofcrawl.model.ApiGroup, String> lights = g -> null;
     private java.util.function.BooleanSupplier catches = () -> false;
     private Object marked;
     /** V_16.24: how far each branch is; nothing in a tree where that is not said. */
@@ -239,10 +240,28 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         return Theme.mix(th.bg, th.fg, GREY_LINE);
     }
 
+    /** V_16.24: what an API says that the browser called just now ({@link Follow#word}); null = nothing. */
+    void lights(java.util.function.Function<themythofcrawl.model.ApiGroup, String> w) {
+        lights = w;
+    }
+
+    String word(themythofcrawl.model.ApiGroup g) {
+        return lights.apply(g);
+    }
+
+    private boolean lit(Node n) {
+        return n.kind == Node.Kind.GROUP && n.payload instanceof themythofcrawl.model.ApiGroup g && word(g) != null;
+    }
+
+    /** Lighter than a row that is picked: only the edge and the word are strong. */
+    static Color litGround(Theme th, Color under) {
+        return Theme.mix(under, th.accent.base(), th.dark ? 0.13 : 0.07);
+    }
+
     /** What is behind the text of a row. */
     Color tint(Theme th, Node n, boolean grey) {
         if (!heading(n)) {
-            return th.bg;
+            return lit(n) ? litGround(th, th.bg) : th.bg;
         }
         return HeadPaint.ground(th, grey ? null : tokenOf(th, (String) n.payload), BranchColors.Style.of(config().treeColorStyle));
     }
@@ -359,6 +378,9 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
             if (picked) {
                 g.drawLine(0, top, w, top);
             }
+        }
+        if (lit(n)) {
+            HeadPaint.strip(g, th, th.accent.base(), top, h);
         }
         if (heading(n) && !off()) {
             HeadPaint.strip(g, th, grey ? greyLane(th) : iconToken(th, (String) n.payload).base(), top, h);

@@ -1615,6 +1615,28 @@ public final class BranchTree {
         }
     }
 
+    /** V_16.24: the row of an API is in sight, in an open branch; what is picked stays picked. */
+    void reveal(ApiGroup g) {
+        TreePath p = pathOf(g);
+        if (p != null) {
+            if (p.getParentPath() != null && !tree.isExpanded(p.getParentPath())) {
+                tree.expandPath(p.getParentPath());
+            }
+            tree.scrollPathToVisible(p);
+        }
+    }
+
+    /** The row of an API is on the screen, all of it or a part. */
+    boolean seen(ApiGroup g) {
+        TreePath p = tree.isShowing() ? pathOf(g) : null;
+        java.awt.Rectangle b = p == null ? null : tree.getPathBounds(p);          // null = in a closed branch
+        return b != null && tree.getVisibleRect().intersects(b);
+    }
+
+    private TreePath pathOf(ApiGroup g) {
+        return branchRows.get("G" + g.gid()) instanceof Node n && n.payload == g && n.getRoot() == model.getRoot() ? new TreePath(n.getPath()) : null;
+    }
+
     /** Selects and scrolls to a folder node matching {@code branchPath}, returning true if found. */
     public boolean selectBranchPath(String branchPath) {
         if (branchPath == null || branchPath.isBlank()) {

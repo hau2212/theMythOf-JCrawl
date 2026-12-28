@@ -150,6 +150,8 @@ public final class MainPanel {
     final SpotlightDialog spotlight;
     final ApiTab api;
     final TreeTab treeTab;
+    /** V_16.24: "Đi theo nhánh đang bắt". */
+    final Follow follow;
     final TimePage history;
     final RolesPage roles;
     final SettingsPage settings;
@@ -284,6 +286,8 @@ public final class MainPanel {
         settings = new SettingsPage(this);
         treeTab = new TreeTab(this);
         treeTab.side.like(api.side);
+        follow = new Follow(this, System::currentTimeMillis, treeTab.following(), api.following());
+        follow.install();
         places = new PlacesPage(this);
         matrix = new MatrixPage(this);
         top.pages(treeTab.bar, history.bar, api.barRow);
@@ -519,12 +523,16 @@ public final class MainPanel {
         }
         boolean list = collectView != v && treeTab != null && api != null;
         if (list && v == VIEW_API && collectView == VIEW_BRANCH) {        // V_16.23: both have the same list, and the same branch is chosen in it
+            boolean itself = treeTab.side.itself();
             api.look(treeTab.side.chosen(), treeTab.head.deep());
+            api.side.itself(itself);
             if (treeTab.filters()) {
                 api.setKind(treeTab.chips.on());
             }
         } else if (list && v == VIEW_BRANCH && collectView == VIEW_API) {
+            boolean itself = api.side.itself();
             treeTab.look(api.branches(), api.head.deep(), api.chips.on());
+            treeTab.side.itself(itself);
         }
         collectView = v;
         ((java.awt.CardLayout) treeViews.getLayout()).show(treeViews, VIEW_CARDS[v]);
@@ -784,6 +792,7 @@ public final class MainPanel {
         tracking.close();
         timer.stop();
         burpHistory.close();
+        follow.dispose();
         if (clickLog != null) {
             try {
                 java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(clickLog);
@@ -1160,6 +1169,32 @@ public final class MainPanel {
         return window != null;
     }
 
+    /** V_16.24: what the row of an API says because the browser called it just now; null = nothing. */
+    String justCalled(ApiGroup g) {
+        return follow == null ? null : follow.word(g);
+    }
+
+    /** This stands on our page, in a menu that was opened there, in one of our dialogs or in the window the page was put in. */
+    boolean ours(Component of) {
+        Component at = of;
+        while (at != null && at != root) {
+            at = at instanceof javax.swing.JPopupMenu pm ? pm.getInvoker() : at.getParent();
+        }
+        java.awt.Window mine = javax.swing.SwingUtilities.getWindowAncestor(root), w = at == root ? null : javax.swing.SwingUtilities.getWindowAncestor(of);
+        return at == root || w != null && (w == treeTab.detachedWindow() || w instanceof javax.swing.JDialog d && w != mine && mine != null && d.getOwner() == mine);
+    }
+
+    /** A dialog asks for something. */
+    boolean dialogOpen() {
+        java.awt.Window mine = javax.swing.SwingUtilities.getWindowAncestor(root);
+        for (java.awt.Window w : mine == null ? new java.awt.Window[0] : mine.getOwnedWindows()) {
+            if (w instanceof java.awt.Dialog d && d.isShowing() && d.isModal()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // =================================================================== the UI tick
     void tick(boolean force) {
         Changes.Batch b = engine.changes().drain();
@@ -1212,6 +1247,7 @@ public final class MainPanel {
         settings.log.refreshIfVisible();
         matrix.refreshIfVisible();
         bugs.refreshIfVisible();
+        follow.tick(b.met());
         if (api.table.isShowing() || treeTab.callTabs.isShowing()) {
             burpHistory.poke();             // reads only what is new, and not more often than every few seconds
         }
@@ -2000,12 +2036,18 @@ public final class MainPanel {
             if (!fromTable.isEmpty()) {
                 return fromTable;
             }
+            if (api.side.itself()) {
+                return List.of();                // V_16.24: nobody picked this branch, the list went there by itself
+            }
             return scope().groups();
         }
         if (sel == history.panel) {
             return history.pickedApis();
         }
         if (sel == treeTab.panel) {
+            if (treeTab.tree.selectionCount() == 0 && treeTab.side.itself()) {
+                return List.of();
+            }
             useSource(treeTab.used());
             return scope().groups();
         }

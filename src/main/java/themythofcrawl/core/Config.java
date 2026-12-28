@@ -115,6 +115,8 @@ public final class Config {
     public boolean treeStatics = true;
     /** V_16.24: the row of filters above the APIs on "Theo nhánh". */
     public boolean treeChips = true;
+    /** V_16.24: the lists of branches go to the branch where the browser is at work, see {@code ui.Follow}. */
+    public boolean treeFollow = true;
     public String treeWorkMode = WorkScope.Mode.DIM.name();
     public boolean treeChains = true;
     public boolean treeApiRow = false;
@@ -229,6 +231,7 @@ public final class Config {
         m.put("tree_icons", treeIcons);
         m.put("tree_statics", treeStatics);
         m.put("tree_chips", treeChips);
+        m.put("tree_follow", treeFollow);
         m.put("tree_work_mode", treeWorkMode);
         m.put("tree_chains", treeChains);
         m.put("tree_api_row", treeApiRow);
@@ -308,6 +311,7 @@ public final class Config {
         c.treeIcons = IconStyle.of(s(m, "tree_icons", c.treeIcons)).name();
         c.treeStatics = b(m, "tree_statics", c.treeStatics);
         c.treeChips = b(m, "tree_chips", c.treeChips);
+        c.treeFollow = b(m, "tree_follow", c.treeFollow);
         c.treeWorkMode = WorkScope.Mode.of(s(m, "tree_work_mode", c.treeWorkMode)).name();
         c.treeChains = b(m, "tree_chains", c.treeChains);
         c.treeApiRow = b(m, "tree_api_row", c.treeApiRow);

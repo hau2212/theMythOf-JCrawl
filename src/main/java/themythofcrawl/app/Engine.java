@@ -1656,7 +1656,7 @@ public final class Engine {
         }
         int dest = activeBranch().id();
         Message mm = m;
-        captureExec.execute(() -> safely(() -> process(mm, "Proxy", true, dest)));
+        captureExec.execute(() -> safely(() -> process(mm, "Proxy", true, dest, 0, false, true)));
     }
 
     private static final String DEFAULT_HOLD_SPOOF_RESPONSE =
@@ -1703,7 +1703,7 @@ public final class Engine {
         String name = !Text.blank(named) ? named : rule != null ? "Proxy-Rule[" + rule.name() + "]" : "Proxy-Held";
         String source = heldSource(name) ? name : "Proxy-Wait[" + name + "]";      // whatever it is called, it never reached the site
         Message m = new Message(svc, request, null, url);
-        captureExec.execute(() -> safely(() -> process(m, source, false, dest)));
+        captureExec.execute(() -> safely(() -> process(m, source, false, dest, 0, false, true)));
     }
 
     /** Manual capture from the context menu. */
@@ -1804,6 +1804,11 @@ public final class Engine {
      * for it. {@code once}: when its API turns out to have a line, the call goes to that line.
      */
     ApiGroup process(Message m, String source, boolean applyFilters, Integer branchId, long calledAt, boolean once) {
+        return process(m, source, applyFilters, branchId, calledAt, once, false);
+    }
+
+    /** {@code live}: the browser calls it this very moment, so the lists light it up ({@link Changes.Met}). */
+    private ApiGroup process(Message m, String source, boolean applyFilters, Integer branchId, long calledAt, boolean once, boolean live) {
         boolean past = Adopt.past(source);
         Config c = config;
         String[] rl = Text.requestLine(m.request());
@@ -1844,6 +1849,9 @@ public final class Engine {
         if (waiting == null && reason == null && !past && !held(m, source) && exchanges.wentThrough(copiesOf(pkey), arrival.seen(), svc, m)) {
             learn(m, source, method, path, 0);
             book.seen(pkey, standing, true);
+            if (live) {
+                met(pkey, feat.name(), originOf(pkey));
+            }
             return null;
         }
         if (waiting != null) {
@@ -1855,6 +1863,9 @@ public final class Engine {
             log((once ? "Đã có " + Text.apiLabel(waiting.gid()) + ", ghi thêm lần gọi: " : "Đã có request cho " + Text.apiLabel(waiting.gid())
                     + ", dòng tạo từ server: ") + method + " " + Text.shortPath(path, 60), waiting.gid());
             changes.structure();
+            if (live) {
+                changes.met(waiting, false);
+            }
             return null;
         }
         if (applyFilters) {
@@ -1922,6 +1933,9 @@ public final class Engine {
                         if ("Manual".equals(source)) {
                             log("Bỏ qua " + method + " " + url + " (đã có API này)", null);
                         }
+                        if (live) {
+                            met(pkey, feat.name(), known);
+                        }
                         return null;
                     }
                 }
@@ -1953,6 +1967,9 @@ public final class Engine {
                     "Bỏ qua lần tải lại" + (recentAct != null ? " sau " + recentAct.label() : ""));
             hit.accept(HitLog.Result.DUP, new Object[] {origin != null ? origin.gid() : null, "Bỏ qua tải lại"});
             changes.structure();
+            if (live) {
+                met(pkey, feat.name(), origin);
+            }
             return null;
         }
 
@@ -2081,6 +2098,9 @@ public final class Engine {
                 autoClusterRefresh(g);
             }
             changes.added(g);
+            if (live) {
+                changes.met(g, true);
+            }
             if (teamSync.mode() != themythofcrawl.collab.TeamSyncService.Mode.OFFLINE || googleSheets.isAutoSync()) {      // else nobody reads it
                 teamSync.broadcastEndpoint(inventoryCatalog.recordLocalCapture(g));
             }
@@ -2118,6 +2138,15 @@ public final class Engine {
             }
         }
         return g;
+    }
+
+    /** V_16.24: an API that is there already was called again: the copy in the branch the call belongs to, else this one. */
+    private void met(String pkey, String branch, ApiGroup or) {
+        List<ApiGroup> all = copiesOf(pkey);
+        ApiGroup at = all.stream().filter(g -> Hierarchy.same(g.branch(), branch)).findFirst().orElse(or != null ? or : all.isEmpty() ? null : all.get(0));
+        if (at != null) {
+            changes.met(at, false);
+        }
     }
 
     /** V_16.15: this line came without the browser asking for it, and is known from now on: the browser asking for it is no new API. */

@@ -56,10 +56,17 @@ final class ApiCells {
     private final GroupTableModel model;
     /** The colour of the branch of an API. */
     private final Function<ApiGroup, Function<Theme, Theme.Token>> lane;
+    private Function<ApiGroup, String> lights = g -> null;
 
     ApiCells(GroupTableModel model, Function<ApiGroup, Function<Theme, Theme.Token>> lane) {
         this.model = model;
         this.lane = lane;
+    }
+
+    /** V_16.24: what an API says that the browser called just now, see {@link Follow#word}. */
+    ApiCells lights(Function<ApiGroup, String> w) {
+        lights = w;
+        return this;
     }
 
     Cell cell(int r, int c) {
@@ -77,7 +84,8 @@ final class ApiCells {
             case GroupTableModel.URL_COL -> Cell.path(g.shownPath());
             case GroupTableModel.STATUS_COL -> Cell.status(g.origStatus());
             case GroupTableModel.TIME_COL -> Cell.of(when(g));
-            case GroupTableModel.AUDIT_COL -> verdict(g);
+            case GroupTableModel.AUDIT_COL -> lights.apply(g) == null ? verdict(g)
+                    : new Cell(lights.apply(g), t -> t.accent, GroupTable.Look.CHIP, ApiLook.words(g), null, roles(g));
             case GroupTableModel.EXCEL_COL -> Cell.in(s, model.ofList(g) ? t -> t.success : t -> t.neutral);
             case GroupTableModel.DUP_COL -> Cell.in(s, t -> t.dup);
             case GroupTableModel.ROLES_COL -> Cell.of("");
@@ -184,7 +192,7 @@ final class ApiCells {
                 CompareTable.quality(g2);
                 Theme t = Theme.of(of.getBackground(), of.getForeground());
                 int h = getHeight();
-                CellPaint.cell(g2, of, t, getWidth(), h, cell(r, c), row, column, lane.apply(g), on, !on && model.dimmedAt(r));
+                CellPaint.cell(g2, of, t, getWidth(), h, cell(r, c), row, column, lane.apply(g), on, !on && model.dimmedAt(r), lights.apply(g) != null);
                 if (c == GroupTableModel.COPY_COL) {
                     var i = Icons.copy(t.muted);
                     i.paintIcon(this, g2, 8, (h - i.getIconHeight()) / 2);

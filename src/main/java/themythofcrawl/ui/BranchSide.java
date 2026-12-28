@@ -61,6 +61,8 @@ final class BranchSide {
     final BarButton add = new BarButton("Thêm nhánh").glyph(Icons::plus);
     final BarButton fold = BarButton.icon(Icons::chevronsUp, "Thu hết");
     final BarButton more = BarButton.icon(Icons::more, "Việc với danh sách nhánh");
+    /** V_16.24: "Đi theo nhánh đang bắt", see {@link Follow}. */
+    final BarButton aim = BarButton.icon(Icons::aim, "Đi theo nhánh đang bắt");
     final BarButton less = BarButton.icon(Icons::sidebarLess, "Thu thành dải hẹp");
     /** V_16.24: "Đã ghim" above the list, and the strip that takes its place. */
     final BranchShort pins, strip;
@@ -79,6 +81,8 @@ final class BranchSide {
     /** The branches the page shows; none = all of them. */
     private List<String> chosen = List.of();
     private boolean arranging, built;
+    /** No user picked the branch that is shown: the list went there by itself. */
+    private boolean itself;
     /** The same list on the other page. */
     private BranchSide twin;
     /** The width when the list was given its part of it, and how much that was. */
@@ -155,7 +159,9 @@ final class BranchSide {
         more.opens(this::menu);
         OneRow bottom = new OneRow(BranchHead.HEIGHT);
         bottom.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, Theme.SPACE_2));
-        bottom.left(add).right(fold, more).squeeze("add", add).fold("fold", fold);
+        bottom.left(add).right(aim, fold, more).squeeze("add", add).fold("fold", fold);
+        aim.addActionListener(Ui.safe(e -> ui.follow.on(!ui.follow.on())));
+        follows();
         JScrollPane scroll = MainPanel.scroll(tree.tree);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         javax.swing.JScrollBar bar = scroll.getVerticalScrollBar();
@@ -294,6 +300,7 @@ final class BranchSide {
         private static final long serialVersionUID = 1L;
         final BarButton open = BarButton.icon(Icons::sidebarMore, "Mở danh sách nhánh"), up = BarButton.icon(Icons::chevronUp, "Lên"),
                 down = BarButton.icon(Icons::chevronDown, "Xuống");
+        final BarButton aim = BarButton.icon(Icons::aim, "Đi theo nhánh đang bắt");
         private final JScrollPane scroll = MainPanel.scroll(strip);
 
         StripBox() {
@@ -322,8 +329,12 @@ final class BranchSide {
             middle.add(up, BorderLayout.NORTH);
             middle.add(scroll, BorderLayout.CENTER);
             middle.add(down, BorderLayout.SOUTH);
+            aim.addActionListener(Ui.safe(e -> BranchSide.this.aim.doClick(0)));
+            OneRow bottom = new OneRow(BranchHead.HEIGHT).left(aim);
+            bottom.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, Theme.SPACE_2));
             add(ListPage.framed(top, t -> t.surface), BorderLayout.NORTH);
             add(middle, BorderLayout.CENTER);
+            add(new Foot(bottom), BorderLayout.SOUTH);
         }
 
         /** So many pictures up or down. */
@@ -453,14 +464,42 @@ final class BranchSide {
 
     /** Another branch takes the new requests, or none does; or something was counted: the same rows say something else. */
     void repaint() {
+        follows();
         if (narrow) {
             atHand();
         }
         panel.repaint();
     }
 
+    /** V_16.24: the two buttons with the sight say whether the list follows. */
+    private void follows() {
+        boolean on = engine.config().treeFollow;
+        for (BarButton b : List.of(aim, stripBox.aim)) {
+            b.look(on ? BarButton.Look.TINT : BarButton.Look.PLAIN, on ? t -> t.accent : null);
+            b.setToolTipText(on ? "Đi theo nhánh đang bắt: đang bật\nBắt được API ở nhánh nào thì danh sách mở nhánh đó. Bấm để tắt"
+                    : "Đi theo nhánh đang bắt: đang tắt\nBấm để danh sách tự mở nhánh vừa bắt được API");
+            b.getAccessibleContext().setAccessibleName("Đi theo nhánh đang bắt: " + (on ? "đang bật" : "đang tắt"));
+        }
+    }
+
+    /** V_16.24: goes to this branch because the browser is at work there. */
+    void follow(String branch) {
+        choose(List.of(branch));
+        itself = true;
+    }
+
+    /** The user did not pick the branch that is shown: a key that deletes or sends must not take it for what he means. */
+    boolean itself() {
+        return itself;
+    }
+
+    void itself(boolean on) {
+        itself = on;
+    }
+
     /** The page shows these branches now, because of a row the user picked. */
     void shows(List<String> branches) {
+        itself = false;
         chosen = branches.stream().map(Hierarchy::normalize).distinct().toList();
         add.setToolTipText(chosen.size() == 1 ? "Thêm nhánh vào trong " + Hierarchy.leaf(chosen.get(0)) : "Thêm nhánh, chọn chỗ nằm ở hộp hiện ra");
         atHand();
@@ -571,6 +610,7 @@ final class BranchSide {
         m.cluster(Theme.Cluster.VIEW);
         m.item("Mở hết", Icons::chevronsDown, () -> tree.expandFolders(true));
         m.item("Thu hết", Icons::chevronsUp, () -> tree.expandFolders(false));
+        m.check("Đi theo nhánh đang bắt", ui.follow.on(), on -> ui.follow.on(on));
         m.cluster(Theme.Cluster.ARRANGE);
         m.item("Thêm mục cùng cấp với nhánh đích...", Icons::plus, ui::nextSibling);
         m.cluster(Theme.Cluster.MINOR);

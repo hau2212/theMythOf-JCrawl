@@ -95,9 +95,15 @@ public final class GroupTableModel extends AbstractTableModel implements AuditRo
 
     /** Everything but the chip. */
     private boolean matches(ApiGroup g) {
-        if (inside != null && !(exactBranchOnly ? exactly.contains(Hierarchy.key(g.branch())) : inside.contains(g.branch()))) {
-            return false;
-        }
+        return (inside == null || (exactBranchOnly ? exactly.contains(Hierarchy.key(g.branch())) : inside.contains(g.branch()))) && found(g);
+    }
+
+    /** V_16.24: no filter keeps this API away, wherever it stands. */
+    boolean passes(ApiGroup g) {
+        return (kind == null || kind.is(g)) && found(g);
+    }
+
+    private boolean found(ApiGroup g) {
         if (tagFilter != null) {
             if (TAG_FILTER_SUSPECTED.equals(tagFilter)) {
                 if (!g.suspectedRefresh() && !g.hasTag(themythofcrawl.model.ApiTagCatalog.TAG_REFRESH)) {

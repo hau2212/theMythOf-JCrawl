@@ -116,6 +116,7 @@ final class TreeTab {
         tree.sections();
         tree.progress(() -> ui.progress.now());
         chips.put(filters);
+        tree.look().lights(ui::justCalled);
         tree.onRebuilt(this::work);                 // a branch that is worked on may have another name now
         JScrollPane scroll = MainPanel.scroll(tree.tree);
         scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -229,6 +230,62 @@ final class TreeTab {
         }
         words();
         syncPicked();
+    }
+
+    /** V_16.24, see {@link Follow}. */
+    Follow.Page following() {
+        return new Follow.Page() {
+            @Override
+            public boolean showing() {
+                return side.split.isShowing();
+            }
+
+            @Override
+            public BranchHead head() {
+                return head;
+            }
+
+            @Override
+            public List<String> branches() {
+                return side.chosen();
+            }
+
+            @Override
+            public boolean passes(ApiGroup g) {
+                return tree.kind() == null || tree.kind().is(g);
+            }
+
+            @Override
+            public void unfilter() {
+                setKind(null);
+            }
+
+            @Override
+            public void follow(String branch) {
+                side.follow(branch);
+                focus(side.chosen(), head.deep());
+            }
+
+            @Override
+            public void reveal(ApiGroup g) {
+                tree.reveal(g);
+            }
+
+            @Override
+            public boolean seen(ApiGroup g) {
+                return tree.seen(g);
+            }
+
+            @Override
+            public boolean typing() {
+                return req.edited() != null || side.tree.wants();
+            }
+
+            @Override
+            public void repaintRows() {
+                tree.tree.repaint();
+            }
+        };
     }
 
     void setFocusBranch(String path, boolean deep) {

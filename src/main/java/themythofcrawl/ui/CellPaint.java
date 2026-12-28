@@ -37,12 +37,18 @@ final class CellPaint {
     /** {@code lane}: the colour at the left edge of the row, null = none; {@code on} = picked; {@code faint} = not part of what is being worked on. */
     static void cell(Graphics2D g, JTable of, Theme t, int w, int h, GroupTable.Cell x, int row, int column, Function<Theme, Theme.Token> lane,
                      boolean on, boolean faint) {
-        g.setColor(on ? t.rowPick : AuditRenderer.isHovered(of, row) ? t.hover : t.surface);
+        cell(g, of, t, w, h, x, row, column, lane, on, faint, false);
+    }
+
+    /** {@code lit}: the browser called it just now. */
+    static void cell(Graphics2D g, JTable of, Theme t, int w, int h, GroupTable.Cell x, int row, int column, Function<Theme, Theme.Token> lane,
+                     boolean on, boolean faint, boolean lit) {
+        g.setColor(on ? t.rowPick : AuditRenderer.isHovered(of, row) ? t.hover : lit ? BranchColorPainter.litGround(t, t.surface) : t.surface);
         g.fillRect(0, 0, w, h);
         Theme.Token k = x.tone() == null ? null : faint ? t.neutral : x.tone().apply(t);
         Color ink = k == null ? faint ? t.muted : t.fg : t.words(k);
         if (column == 0 && lane != null) {
-            g.setColor((faint ? t.neutral : lane.apply(t)).base());
+            g.setColor((lit ? t.accent : faint ? t.neutral : lane.apply(t)).base());
             g.fillRect(0, 0, LANE, h);
             g.translate(LANE, 0);
             w -= LANE;

@@ -549,6 +549,11 @@ final class ApiPane {
         return b == null || b.length == 0 ? null : RawHttp.wire(b);
     }
 
+    /** Something in the request is not sent or saved yet. */
+    boolean typing() {
+        return req.edited() != null;
+    }
+
     private void keep() {
         byte[] wire = typed();
         if (wire == null) {

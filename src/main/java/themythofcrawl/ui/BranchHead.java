@@ -35,6 +35,8 @@ final class BranchHead {
             new SegmentedToggle.Option("Cả nhánh con", "Cả API của các nhánh nằm dưới nhánh này", t -> t.accent, null)).setFixedHeight(28);
     final BarButton send = new BarButton("Gửi cả nhánh").look(BarButton.Look.TINT, t -> t.send).glyph(Icons::send);
     final BarButton waits = new BarButton("").look(BarButton.Look.TINT, t -> t.danger).glyph(Icons::strategyShield);
+    /** V_16.24: new APIs the lists did not go to because the user was at work, see {@link Follow}. */
+    final BarButton fresh = new BarButton("").look(BarButton.Look.TINT, t -> t.accent).glyph(Icons::aim);
     final LinkButton all = new LinkButton("Xem tất cả", this::everything);
     private final JLabel icon = new JLabel();
     private final MainPanel ui;
@@ -55,11 +57,24 @@ final class BranchHead {
         path.onBranch(p -> show.accept(List.of(p), true));
         send.addActionListener(Ui.safe(e -> sendAll()));
         waits.addActionListener(Ui.safe(e -> toWaiting()));
+        fresh.addActionListener(Ui.safe(e -> ui.follow.show(this)));
         waits.setToolTipText("Trình duyệt đang đợi các request này. Bấm để xem nhánh của request đầu tiên.");
         all.setToolTipText("Xem mọi nhánh (Esc ở danh sách nhánh)");
-        row.left(icon).middle(path).right(waits, all, deep, send)
-                .squeeze("send", send).squeeze("waits", waits).fold("all", all).fold("deep", deep).fold("send", send);
+        row.left(icon).middle(path).right(fresh, waits, all, deep, send)
+                .squeeze("send", send).squeeze("waits", waits).squeeze("fresh", fresh).fold("all", all).fold("deep", deep).fold("send", send);
+        row.want(fresh, false);
         panel = ListPage.framed(row, t -> t.surface);
+    }
+
+    /** The button for new APIs elsewhere; no words = nothing new. */
+    void fresh(String said, String tip) {
+        if (!fresh.getText().equals(said) || !said.isEmpty() && !tip.equals(fresh.getToolTipText())) {
+            fresh.setText(said);
+            fresh.setToolTipText(tip.isEmpty() ? null : tip);
+            row.want(fresh, !said.isEmpty());
+            row.revalidate();
+            row.repaint();
+        }
     }
 
     BranchHead reveal(Consumer<PendingRequest> r) {

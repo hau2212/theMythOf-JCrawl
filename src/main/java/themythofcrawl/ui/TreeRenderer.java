@@ -86,9 +86,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
 
     /** What a row of an API or a branch says; when it is another one the row is laid out again. */
     private record State(Object a, Object b, int results, boolean pending, int dupTotal, int dupNo, boolean origin, boolean held, int tags,
-                         boolean refresh, String note, String stt, int qa, int bugs, boolean lostOk, Object server) {
+                         boolean refresh, String note, String stt, int qa, int bugs, boolean lostOk, Object server, String lit) {
         static State kind(String sig) {
-            return new State(sig, null, 0, false, 0, 0, false, false, 0, false, null, null, 0, 0, false, null);
+            return new State(sig, null, 0, false, 0, 0, false, false, 0, false, null, null, 0, 0, false, null, null);
         }
     }
 
@@ -327,7 +327,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         if (n.payload instanceof ApiGroup g) {
             return new State(g.auditSummary(), g.origStatus(), g.results().size(), g.pending(), g.dupTotal(), g.dupNo(), origin(g), g.heldAtProxy(), g.tags().size(),
                     g.suspectedRefresh(), g.activeIdNote(), engine != null ? engine.numbers().of(g) : g.target() != null ? g.target().sttText() : null,
-                    g.qa().size(), g.openBugCount(), g.recoverableOk(), TrackingService.stateOf(g.gid()));
+                    g.qa().size(), g.openBugCount(), g.recoverableOk(), TrackingService.stateOf(g.gid()), look == null ? null : look.word(g));
         }
         if (n.kind == Node.Kind.FOLDER && engine != null && n.payload instanceof String) {
             NodeTypeCatalog.NodeType nt = engine.nodeTypeOf(n.chain().get(0));
@@ -625,6 +625,9 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
             r.zones.add(new Zone(r.actionsX + i * one + 2, r.actionsX + (i + 1) * one - 3, r.actions[i]));
         }
         List<Chip> chips = new ArrayList<>();
+        if (r.state.lit != null) {
+            chips.add(new Chip(r.state.lit, th.accent, null, null));
+        }
         notes(th, g, chips);
         int x = col(th, r, TreeColumns.Col.VERDICT), limit = r.actionsX - th.scaled(4);
         if (!Audit.level(g).flagged()) {                 // nothing to look at: plain words, not a chip
