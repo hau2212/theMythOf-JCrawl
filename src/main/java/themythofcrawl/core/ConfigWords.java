@@ -123,6 +123,8 @@ public final class ConfigWords {
                 "DIM", "Làm xám", "", "NONE", "Để nguyên", "");
         flip("tree_chains", "Gộp nhánh chỉ có một con", "Ở hộp chọn nhánh: viết A > B > C trên một dòng, đường dẫn thật không đổi", "chung một dòng cây");
         flip("tree_api_row", "Gom API của nhánh vào một dòng", "Khi nhánh đó còn có nhánh con", "dòng riêng cây");
+        flip("tree_chips", "Hàng lọc nhanh", "Tất cả, Cần xem, Chưa gửi... ngay dưới tên nhánh ở trang Theo nhánh", "lọc nhanh chip theo nhánh");
+        flip("tree_follow", "Đi theo nhánh đang bắt", "Danh sách tự mở nhánh trình duyệt đang gọi. Nút tâm ngắm dưới danh sách nhánh cũng bật tắt", "tự nhảy theo dõi");
         flip("tree_accordion", "Chỉ mở một nhánh", "Mở nhánh này thì đóng các nhánh bên cạnh", "cây đóng mở");
     }
 

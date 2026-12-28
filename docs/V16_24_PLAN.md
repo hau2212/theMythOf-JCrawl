@@ -1,7 +1,8 @@
 # V_16.24: khung Request / Response co giãn được và 5 nâng cấp của Theo nhánh
 
-**Trạng thái: mới là kế hoạch, chưa viết dòng code nào.** Bạn đã chọn ngày 27/12/2026: **Khung 1**, **Tiến độ 2**, "đã test" là **gửi đủ mọi vai trò đang bật**,
-đi theo nhánh đang bắt thì **bật sẵn**. Chờ bạn nói bắt đầu làm. Bản này nối tiếp V_16.23_beta.
+**Trạng thái: code xong cả 5 bước, có bản chạy thử, chưa phát hành.** Bạn đã chọn ngày 27/12/2026: **Khung 1**, **Tiến độ 2**, "đã test" là **gửi đủ mọi vai trò đang bật**,
+đi theo nhánh đang bắt thì **bật sẵn**. Bản này nối tiếp V_16.23_beta. Nút nào đổi chỗ: [`V16_24_CHO_CU_CHO_MOI.md`](V16_24_CHO_CU_CHO_MOI.md).
+Chưa kiểm được ngoài Burp thật: các bước 88 đến 97 trong [`BURP_CHECKLIST.md`](BURP_CHECKLIST.md).
 
 Bản vẽ bấm thử được: thư mục `docs/mockups/v16_24/ve/` (mở file `.dc.html` bằng trình duyệt). Ảnh chụp: `docs/mockups/v16_24/anh/`. Mọi tên, đường dẫn và giá trị
 trong bản vẽ là dữ liệu giả.
@@ -168,7 +169,7 @@ Tên nhánh cũng ghi: "6 API, 3 đã test". Nhánh cha cộng cả nhánh con. 
 4. Đi theo nhánh đang bắt. Làm sau cùng vì đụng tới lõi và phụ thuộc cả ba bước trên.
 5. Giấy tờ: changelog, bảng nút cũ và chỗ mới, `BURP_CHECKLIST.md`, ảnh sáng và tối, build đầy đủ.
 
-Sau bước 1 tôi gửi một bản chạy thử để bạn kéo thử trong Burp thật rồi mới làm tiếp.
+Lúc lập plan định gửi bản chạy thử sau bước 1. Bạn bảo làm hết một lượt nên bản chạy thử có đủ cả 5 bước.
 
 ## 10. Kiểm thử
 

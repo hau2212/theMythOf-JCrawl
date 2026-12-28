@@ -4,6 +4,39 @@ Mỗi bản có tag và GitHub Release riêng, không sửa bản cũ (xem [`VER
 `docs/V<major>_<minor>_PLAN.md`. Từ V_16.12 README chỉ còn hướng dẫn ngắn; phần "Điểm mới" của các bản trước chép nguyên
 về đây.
 
+## Điểm mới V_16.24_beta
+
+Khung **Request / Response** kéo giãn được và chọn xem một bên hay cả hai, cùng năm nâng cấp cho trang **Theo nhánh**
+([`V16_24_PLAN.md`](V16_24_PLAN.md)). Bản này gồm cả V_16.13 đến V_16.23, xem các mục bên dưới. Nút nào đổi chỗ: [`V16_24_CHO_CU_CHO_MOI.md`](V16_24_CHO_CU_CHO_MOI.md).
+
+![Theo nhánh](images/v16_24_theo_nhanh.png)
+
+**Khung Request / Response**
+
+- Kéo thanh giữa tới đâu cũng được, mỗi bên nhỏ nhất 120 px; kéo sát mép thì thu hẳn bên đó. JCrawl nhớ chỗ kéo theo tỉ lệ. Bấm hai lần vào thanh giữa thì chia đôi.
+- Ba nút **Request / Cả hai / Response** ở góc khung, hoặc `Ctrl+Alt+R`. Xem một bên vẫn thấy mã trả về của bên kia.
+- **Cạnh nhau** hoặc **Trên dưới**. **Phóng to** (`Ctrl+Alt+4`) cho khung chiếm hết phần bảng API.
+- Cả năm trang có khung này dùng chung một cụm nút: Theo nhánh, Bảng API, Lỗi, Đẩy lên server, Soạn request. Đổi kiểu xem không mất chữ đang gõ dở.
+
+![Request và Response](images/v16_24_request_response.png)
+
+**Theo nhánh**
+
+- **Lọc nhanh trong nhánh**: Cần xem, Nghi sai phân quyền, Lỗi server, Chưa gửi, Chờ xác nhận, Trùng, Đúng hết, kèm số lượng. Cùng tên và cùng cách đếm với Bảng API.
+- **Tiến độ từng nhánh**: số và vạch mỏng, ví dụ 3/6. Một API là "đã test" khi đã gửi đủ mọi vai trò đang bật; phần đang dở màu vàng.
+- **Ghim nhánh**: chuột phải vào nhánh > **Ghim lên đầu**. Nhánh vẫn ở chỗ cũ trong cây, phần ghim là lối tắt; thả API vào nhánh ghim cũng được.
+- **Dải hẹp**: nút ở góc danh sách nhánh hoặc `Ctrl+Alt+1` thu danh sách còn 48 px, vẫn thấy nhánh ghim, nhánh đang bắt và số cần xử lý.
+- **Đi theo nhánh đang bắt** (nút tâm ngắm, bật sẵn): bấm gì trên trình duyệt thì danh sách mở đúng nhánh đó và dòng API sáng lên với nhãn "Vừa bắt" hoặc "Vừa gọi".
+  Bạn đang bấm, cuộn, gõ hay mở menu thì danh sách đứng yên và chỉ hiện nút như "2 API mới ở Giỏ hàng". API đang mở ở khung dưới không bao giờ bị đổi.
+
+![Dải hẹp](images/v16_24_dai_hep.png)
+
+**Sửa**
+
+- Danh sách trong hộp thoại và ô chọn không còn hiện chữ thô như `Section[id=...]` khi Burp áp lại giao diện.
+- Khung ở trang **Đẩy lên server** không kéo hẹp hơn 500 px được khi ô soạn của Burp đòi rộng.
+- `Delete`, `Ctrl+Enter`, `Ctrl+R` không còn tác dụng lên một nhánh mà danh sách tự mở, chỉ với nhánh bạn đã bấm.
+
 ## Điểm mới V_16.23_beta
 
 Trang **Theo nhánh** làm lại: nhánh bên trái, API bên phải, hai hàng nút đóng gọn, và một khung mới để đối chiếu request, response

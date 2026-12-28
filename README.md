@@ -1,4 +1,4 @@
-# theMythOf-JCrawl - V_16.23_beta
+# theMythOf-JCrawl - V_16.24_beta
 
 Extension cho Burp Suite (Java 21, Montoya API) để crawl một web app theo chức năng:
 
@@ -45,10 +45,10 @@ Thanh bên trái, `Ctrl+1..5`. Mỗi trang có phím `Alt+số` riêng. `Ctrl+K`
 |---|---|
 | ![Cài đặt](docs/images/v16_12_cai_dat.png) | ![Tự kiểm tra](docs/images/v16_12_tu_kiem_tra.png) |
 
-![Theo nhánh](docs/images/v16_23_theo_nhanh.png)
+![Theo nhánh](docs/images/v16_24_theo_nhanh.png)
 
 Nhánh nằm bên trái, bấm một nhánh thì bên phải là API của nhánh đó; mỗi nhánh cấp 1 có một màu. **Hiển thị** chỉnh khoảng cách dòng, độ thụt, kiểu icon; giữ Ctrl rồi lăn chuột cũng đổi độ cao dòng.
-Hàng nút đủ của thanh trên mở bằng mũi tên hoặc `Ctrl+Alt+B`, nút của một API nằm trong **Thao tác**. Menu trái thu gọn bằng `Ctrl+Alt+M`.
+Hàng nút đủ của thanh trên mở bằng mũi tên hoặc `Ctrl+Alt+B`, nút của một API nằm trong **Thao tác**. Menu trái thu gọn bằng `Ctrl+Alt+M`. Hàng **lọc nhanh** nằm dưới tên nhánh; số như 3/6 là số API đã gửi đủ mọi vai trò. Chuột phải > **Ghim lên đầu**; `Ctrl+Alt+1` thu danh sách thành **dải hẹp**; nút tâm ngắm cho danh sách **đi theo nhánh đang bắt**. Khung dưới chọn **Request / Cả hai / Response** (`Ctrl+Alt+R`), kéo thanh giữa để giãn, **Phóng to** bằng `Ctrl+Alt+4`.
 
 ## Hai đường dẫn, một API
 

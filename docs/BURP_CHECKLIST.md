@@ -99,7 +99,17 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 85 | Bấm một nhánh bên trái, kéo một API từ bên phải thả vào nhánh khác bên trái, rồi **Hoàn tác** | Bên phải chỉ có API của nhánh đã bấm. API sang đúng nhánh, hoàn tác thì về chỗ cũ | |
 | 86 | Đóng, mở hàng nút của thanh trên (`Ctrl+Alt+B`) và nút **Thao tác** của khung request; nạp lại extension | Mỗi hàng giữ đúng trạng thái đóng hay mở. Khung Request / Response của Burp vừa chỗ, không bị cắt mất dòng nào. `Ctrl+Enter` vẫn gửi khi hàng nút đang đóng | |
 | 87 | Mở một API > **Burp history**, chọn một lần gọi khác, bấm nút xuống vài lần, đổi **Chỉ chỗ khác / Tất cả** | Mỗi dòng bên trái nói đúng chỗ khác. Hai bản nằm ngang hàng, chỗ khác được tô. Cookie và token hiện đủ. Không có request nào tới site | |
-| 88 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
+| 88 | Mở một API, kéo thanh giữa Request và Response sát từng mép, bấm **Request / Cả hai / Response**, đổi **Trên dưới**, bấm hai lần vào thanh giữa. Gõ dở vài chữ vào Request rồi làm lại | Kéo hẹp tới đâu cũng được, bên bị thu mở lại đúng chỗ cũ. Chữ đang gõ, chỗ cuộn và tab Pretty / Raw của Burp còn nguyên | |
+| 89 | `Ctrl+Alt+R` vài lần, `Ctrl+Alt+4`, `Ctrl+Alt+1`, `Ctrl+Alt+B` khi đang ở tab theMythOf-JCrawl và khi con trỏ nằm trong ô Request của Burp | JCrawl nhận phím, Burp không làm gì khác. Phím nào Burp giữ thì ghi lại | |
+| 90 | Làm bước 88 ở **Lỗi**, **Đẩy lên server** và **Soạn request**; đóng rồi mở lại Burp | Mỗi trang nhớ kiểu xem của nó. Theo nhánh và Bảng API dùng chung một kiểu | |
+| 91 | Bấm từng nút lọc ở một nhánh, đếm số dòng, rồi sang **Bảng API**. Gửi một API chưa gửi trong lúc đang lọc **Chưa gửi** | Số trên nút bằng số dòng, sang Bảng API vẫn lọc như vậy. API vừa gửi còn ở đó cho tới khi bạn chọn cái khác | |
+| 92 | Gửi một nhánh 5 API bằng 2 trong 3 vai trò, xem số ở nhánh, gửi nốt vai trò còn lại, rồi tắt một vai trò | Lúc đầu 0/5 với vạch vàng, sau đó 5/5 màu xanh. Tắt một vai trò thì vẫn 5/5 | |
+| 93 | Ghim 3 nhánh, kéo đổi thứ tự trong nhóm **Đã ghim**, kéo một API thả vào nhánh ghim, đổi tên một nhánh ghim, nạp lại extension | Thứ tự và tên đúng sau khi nạp lại, API sang đúng nhánh thật, `Ctrl+Z` trả về | |
+| 94 | `Ctrl+Alt+1` để có dải hẹp, rê chuột lên từng ô, bấm một ô, kéo một API thả vào một ô | Hiện tên đầy đủ và tiến độ, bên phải đổi theo, API sang đúng nhánh. Bảng API rộng hơn | |
+| 95 | Đang bật bắt request, bấm trên trình duyệt ở hai chức năng thuộc hai nhánh, chờ 1 giây sau mỗi lần. Không đụng vào Burp | Danh sách mở đúng nhánh vừa bấm, dòng API sáng khoảng 6 giây. API đang mở ở khung dưới không đổi. Trình duyệt không chậm đi | |
+| 96 | Vừa cuộn bảng API vừa để trang tải thêm request; rồi mở menu chuột phải và làm lại; rồi bấm nút **... API mới ở ...** | Danh sách đứng yên trong lúc bạn đang làm. Bấm nút thì tới đúng dòng mới | |
+| 97 | Mở một trang tự gọi lại API mỗi vài giây (kiểm thông báo) và ngồi yên xem nhánh khác | Dòng đó có sáng nhưng danh sách không bị kéo về | |
+| 98 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
 
 Ghi chú
 

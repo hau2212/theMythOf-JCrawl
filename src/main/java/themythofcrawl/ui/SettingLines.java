@@ -331,6 +331,8 @@ final class SettingLines {
         of(p, "tree_cluster_level").seldom();
         of(p, "tree_work_mode");
         of(p, "tree_statics");
+        of(p, "tree_chips");
+        of(p, "tree_follow");
         of(p, "tree_chains").seldom();
         of(p, "tree_accordion").seldom();
         mine(Setting.flip(p, "look:start_closed", "Mở JCrawl thì thu hết cây", "Tắt thì cây mở như lần trước", "cây thu gọn đóng"),

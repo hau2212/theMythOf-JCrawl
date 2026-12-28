@@ -31,6 +31,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import themythofcrawl.NoHiddenErrors;
+import themythofcrawl.Speed;
 import themythofcrawl.V1613KeepOkTest;
 import themythofcrawl.app.Changes;
 import themythofcrawl.app.Engine;
@@ -720,7 +721,7 @@ class V1624FollowTest {
 
     /** 5,000 APIs in 300 branches, and the browser calls 500 more within five seconds: the window answers, and the list goes there once. */
     @Test
-    @themythofcrawl.Speed
+    @Speed
     void aBigWorkspaceWhileTheBrowserIsBusy(@TempDir Path dir) throws Exception {
         Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless(), "needs a window");
         Engine e = new Engine(new V1613KeepOkTest.Site(), Prefs.memory(), null);
