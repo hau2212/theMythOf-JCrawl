@@ -30,7 +30,7 @@ import org.xml.sax.SAXException;
 public final class Xlsx {
     private static final long MAX_PART = 40L * 1024 * 1024;
     private static final String NS_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-    private static final String NS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    static final String NS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     private static final String NS_PKG = "http://schemas.openxmlformats.org/package/2006/relationships";
 
     private Xlsx() {
@@ -165,7 +165,7 @@ public final class Xlsx {
         return e;
     }
 
-    private static Element part(ZipFile z, String name) throws IOException {
+    static Element part(ZipFile z, String name) throws IOException {
         ZipEntry e = entry(z, name);
         if (e == null) {
             throw new IOException("Thiếu phần " + name + " - đây có đúng là file .xlsx không?");
@@ -185,7 +185,7 @@ public final class Xlsx {
         return n.getLocalName() != null ? n.getLocalName() : n.getNodeName();
     }
 
-    private static List<Element> descendants(Element root, String localName) {
+    static List<Element> descendants(Element root, String localName) {
         List<Element> out = new ArrayList<>();
         collect(root, localName, out);
         return out;
@@ -202,7 +202,7 @@ public final class Xlsx {
         }
     }
 
-    private static List<Element> children(Element e, String localName) {
+    static List<Element> children(Element e, String localName) {
         List<Element> out = new ArrayList<>();
         for (Node c = e.getFirstChild(); c != null; c = c.getNextSibling()) {
             if (c.getNodeType() == Node.ELEMENT_NODE && localName.equals(local(c))) {
@@ -212,10 +212,12 @@ public final class Xlsx {
         return out;
     }
 
-    private static String allText(Element e, String localName) {
+    static String allText(Element e, String localName) {
         StringBuilder sb = new StringBuilder();
         for (Element t : descendants(e, localName)) {
-            sb.append(t.getTextContent());
+            if (!"rPh".equals(local(t.getParentNode()))) {               // V_16.25: how a Japanese word is read, beside the word itself
+                sb.append(t.getTextContent());
+            }
         }
         return sb.toString();
     }
@@ -248,77 +250,94 @@ public final class Xlsx {
 
     /** {@code sheetIndex} beyond the last sheet means the last one. */
     static Part partOf(ZipFile z, int sheetIndex) throws IOException {
-        List<Element> sheets = descendants(part(z, "xl/workbook.xml"), "sheet");
-        if (sheets.isEmpty()) {
+        List<Part> all = parts(z);
+        if (all.isEmpty()) {
             throw new IOException("File không có sheet nào");
         }
-        int i = Math.max(0, Math.min(sheetIndex, sheets.size() - 1));
-        Element sheet = sheets.get(i);
-        String relId = sheet.getAttributeNS(NS_REL, "id");
-        if (relId.isEmpty()) {
-            relId = sheet.getAttributeNS("http://purl.oclc.org/ooxml/officeDocument/relationships", "id");
-        }
-        String target = "worksheets/sheet" + (i + 1) + ".xml";
-        if (!relId.isEmpty() && entry(z, "xl/_rels/workbook.xml.rels") != null) {
+        return all.get(Math.max(0, Math.min(sheetIndex, all.size() - 1)));
+    }
+
+    static List<Part> parts(ZipFile z) throws IOException {
+        Map<String, String> targets = new java.util.HashMap<>();
+        if (entry(z, "xl/_rels/workbook.xml.rels") != null) {
             for (Element rel : descendants(part(z, "xl/_rels/workbook.xml.rels"), "Relationship")) {
-                if (relId.equals(rel.getAttribute("Id"))) {
-                    target = rel.getAttribute("Target");
-                }
+                targets.put(rel.getAttribute("Id"), rel.getAttribute("Target"));
             }
         }
-        String name = target.startsWith("/") ? target.substring(1) : "xl/" + target;
-        ZipEntry e = entry(z, name);
-        return new Part(i, sheet.getAttribute("name"), e == null ? name : e.getName());
+        List<Part> out = new ArrayList<>();
+        for (Element sheet : descendants(part(z, "xl/workbook.xml"), "sheet")) {
+            String relId = sheet.getAttributeNS(NS_REL, "id");
+            if (relId.isEmpty()) {
+                relId = sheet.getAttributeNS("http://purl.oclc.org/ooxml/officeDocument/relationships", "id");
+            }
+            String target = targets.getOrDefault(relId, "worksheets/sheet" + (out.size() + 1) + ".xml");
+            String name = target.startsWith("/") ? target.substring(1) : "xl/" + target;
+            ZipEntry e = entry(z, name);
+            out.add(new Part(out.size(), sheet.getAttribute("name"), e == null ? name : e.getName()));
+        }
+        return out;
     }
 
     public static Sheet read(Path file, int sheetIndex) throws IOException {
         try (ZipFile z = new ZipFile(file.toFile())) {
             Part at = partOf(z, sheetIndex);
-            List<String> shared = new ArrayList<>();
-            if (entry(z, "xl/sharedStrings.xml") != null) {
-                for (Element si : children(part(z, "xl/sharedStrings.xml"), "si")) {
-                    shared.add(allText(si, "t"));
-                }
-            }
-            List<List<Object>> rows = new ArrayList<>();
-            for (Element row : descendants(part(z, at.name()), "row")) {
-                // V_11.6: rows missing from the XML (blank rows) keep their place, so index + 1 = the Excel row number
-                String rn = row.getAttribute("r");
-                if (rn.matches("\\d+")) {
-                    int want = Integer.parseInt(rn) - 1;
-                    while (rows.size() < want && rows.size() < 1_048_576) {
-                        rows.add(new ArrayList<>());
-                    }
-                }
-                List<Object> cells = new ArrayList<>();
-                int seq = 0;
-                for (Element c : children(row, "c")) {
-                    String ref = c.getAttribute("r");
-                    int col = ref.isEmpty() ? seq : columnIndex(ref);
-                    seq = col + 1;
-                    String kind = c.getAttribute("t");
-                    List<Element> vs = children(c, "v");
-                    String v = vs.isEmpty() ? null : vs.get(0).getTextContent();
-                    Object value;
-                    switch (kind) {
-                        case "s" -> {
-                            int i = v == null || v.isBlank() ? -1 : Integer.parseInt(v.trim());       // <v/> is an empty cell
-                            value = i >= 0 && i < shared.size() ? shared.get(i) : null;
-                        }
-                        case "inlineStr" -> value = allText(c, "t");
-                        case "b" -> value = "1".equals(v);
-                        case "str", "e" -> value = v;
-                        default -> value = number(v);
-                    }
-                    while (cells.size() <= col) {
-                        cells.add(null);
-                    }
-                    cells.set(col, value);
-                }
-                rows.add(cells);
-            }
-            return new Sheet(at.sheet(), rows);
+            return new Sheet(at.sheet(), rows(z, at.name(), shared(z)));
         }
+    }
+
+    static List<String> shared(ZipFile z) throws IOException {
+        List<String> shared = new ArrayList<>();
+        if (entry(z, "xl/sharedStrings.xml") != null) {
+            for (Element si : children(part(z, "xl/sharedStrings.xml"), "si")) {
+                shared.add(allText(si, "t"));
+            }
+        }
+        return shared;
+    }
+
+    static List<List<Object>> rows(ZipFile z, String sheetPart, List<String> shared) throws IOException {
+        return rows(part(z, sheetPart), shared);
+    }
+
+    static List<List<Object>> rows(Element sheet, List<String> shared) {
+        List<List<Object>> rows = new ArrayList<>();
+        for (Element row : descendants(sheet, "row")) {
+            // V_11.6: rows missing from the XML (blank rows) keep their place, so index + 1 = the Excel row number
+            String rn = row.getAttribute("r");
+            if (rn.matches("\\d+")) {
+                int want = Integer.parseInt(rn) - 1;
+                while (rows.size() < want && rows.size() < 1_048_576) {
+                    rows.add(new ArrayList<>());
+                }
+            }
+            List<Object> cells = new ArrayList<>();
+            int seq = 0;
+            for (Element c : children(row, "c")) {
+                String ref = c.getAttribute("r");
+                int col = ref.isEmpty() ? seq : columnIndex(ref);
+                seq = col + 1;
+                String kind = c.getAttribute("t");
+                List<Element> vs = children(c, "v");
+                String v = vs.isEmpty() ? null : vs.get(0).getTextContent();
+                Object value;
+                switch (kind) {
+                    case "s" -> {
+                        int i = v == null || v.isBlank() ? -1 : Integer.parseInt(v.trim());       // <v/> is an empty cell
+                        value = i >= 0 && i < shared.size() ? shared.get(i) : null;
+                    }
+                    case "inlineStr" -> value = allText(c, "t");
+                    case "b" -> value = "1".equals(v);
+                    case "str", "e" -> value = v;
+                    default -> value = number(v);
+                }
+                while (cells.size() <= col) {
+                    cells.add(null);
+                }
+                cells.set(col, value);
+            }
+            rows.add(cells);
+        }
+        return rows;
     }
 
     /**
@@ -488,9 +507,11 @@ public final class Xlsx {
     /** V_11.4: every sheet of a workbook (name + rows). */
     public static List<Sheet> readAll(Path file) throws IOException {
         List<Sheet> out = new ArrayList<>();
-        int n = sheetNames(file).size();
-        for (int i = 0; i < n; i++) {
-            out.add(read(file, i));
+        try (ZipFile z = new ZipFile(file.toFile())) {
+            List<String> shared = shared(z);
+            for (Part at : parts(z)) {
+                out.add(new Sheet(at.sheet(), rows(z, at.name(), shared)));
+            }
         }
         return out;
     }
@@ -565,7 +586,7 @@ public final class Xlsx {
         return out;
     }
 
-    private static int intText(List<Element> es) {
+    static int intText(List<Element> es) {
         try {
             return es.isEmpty() ? 0 : Integer.parseInt(es.get(0).getTextContent().trim());
         } catch (NumberFormatException e) {
@@ -573,7 +594,7 @@ public final class Xlsx {
         }
     }
 
-    private static String relsOf(String part) {
+    static String relsOf(String part) {
         int s = part.lastIndexOf('/');
         return part.substring(0, s + 1) + "_rels/" + part.substring(s + 1) + ".rels";
     }
