@@ -1,6 +1,6 @@
 # V_16.25: gửi câu hỏi cho khách bằng một file dùng mãi, ảnh to nét, ô trả lời rõ ràng
 
-**Trạng thái: mới là kế hoạch, chưa viết dòng code nào.** Viết ngày 27/12/2026, **bạn đã chọn Mẫu B** (mỗi câu một trang). Còn vài câu cần bạn chọn ở mục 13. Ba file mẫu đã làm lại từ đầu vì bản đầu chưa đạt.
+**Trạng thái: đã làm xong phần code (28/12/2026), chờ thử trong Burp, Excel và OneDrive thật** (bước 98 đến 104 của [`BURP_CHECKLIST.md`](BURP_CHECKLIST.md)). Bạn đã chọn **Mẫu B** (mỗi câu một trang). Nút nào đổi chỗ: [`V16_25_CHO_CU_CHO_MOI.md`](V16_25_CHO_CU_CHO_MOI.md). Ba file mẫu đã làm lại từ đầu vì bản đầu chưa đạt.
 
 | Xem gì | Ở đâu |
 |---|---|
@@ -245,7 +245,7 @@ Bước 1 không phụ thuộc gì, có thể làm trước cả V_16.24.
 3. OneDrive thật: ghi đè xong đường dẫn cũ còn mở được. Theo [người dùng báo lại](https://learn.microsoft.com/en-us/answers/questions/5407650/replace-a-file-without-breaking-the-sharepoint-lin) thì ghi đè tại chỗ giữ được đường dẫn, còn xóa rồi tạo lại thì mất. Tôi chưa tự thử được.
 4. OneDrive thật: khách đang mở trên web mà JCrawl ghi thì ra sao.
 
-Mục 3 và 4 quyết định cách làm bước 4, nên tôi sẽ đưa bạn một file thử nhỏ để kiểm **trước** khi viết bước đó.
+Bạn đã bảo làm hết nên bước 4 được viết trước khi thử mục 3 và 4. Nếu OneDrive thật không giữ đường dẫn thì chuyển sang "Mỗi lần một file mới", có sẵn trong **Cách gửi khách...**
 
 ## 12. Không làm trong bản này
 

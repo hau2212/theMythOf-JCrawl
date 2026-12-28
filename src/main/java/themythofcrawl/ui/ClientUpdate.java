@@ -188,7 +188,7 @@ final class ClientUpdate {
         Shared s = desk.file.state();
         lines.removeAll();
         if (!plan.fresh().isEmpty()) {
-            line("+" + plan.fresh().size(), "Thêm " + names(plan.fresh()) + ", đứng đầu file và có chữ MỚI", plan.fresh());
+            line("+" + plan.fresh().size(), "Thêm " + names(plan.fresh()) + ", đứng đầu file và có nhãn Mới", plan.fresh());
         }
         if (!plan.changed().isEmpty()) {
             line(String.valueOf(plan.changed().size()), "Đổi " + names(plan.changed()) + ": câu hỏi, ảnh hoặc lời nhắn đã khác lần trước", plan.changed());

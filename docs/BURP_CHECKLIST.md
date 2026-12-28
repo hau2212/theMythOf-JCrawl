@@ -109,7 +109,13 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 95 | Đang bật bắt request, bấm trên trình duyệt ở hai chức năng thuộc hai nhánh, chờ 1 giây sau mỗi lần. Không đụng vào Burp | Danh sách mở đúng nhánh vừa bấm, dòng API sáng khoảng 6 giây. API đang mở ở khung dưới không đổi. Trình duyệt không chậm đi | |
 | 96 | Vừa cuộn bảng API vừa để trang tải thêm request; rồi mở menu chuột phải và làm lại; rồi bấm nút **... API mới ở ...** | Danh sách đứng yên trong lúc bạn đang làm. Bấm nút thì tới đúng dòng mới | |
 | 97 | Mở một trang tự gọi lại API mỗi vài giây (kiểm thông báo) và ngồi yên xem nhánh khác | Dòng đó có sáng nhưng danh sách không bị kéo về | |
-| 98 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
+| 98 | **Khách hàng** > **Chọn thư mục OneDrive...**, tạo file với 3 câu có ảnh. Mở file bằng Excel trên máy, rồi bằng Excel trên web | Mở không báo lỗi. Phần có ô vàng đứng yên khi cuộn ảnh, ảnh rõ, các nút chuyển sang đúng câu. Ghi vào ô vàng được ở cả hai nơi | |
+| 99 | Trong file đó: ghi một câu trả lời, dán một ảnh chụp màn hình cạnh câu hỏi, ghi vài chữ ra ngoài ô vàng. Đợi khoảng 2 phút | Ô chuyển xanh, số câu chưa trả lời giảm. JCrawl báo có trả lời mới, hiện ảnh và chữ ghi ngoài ô kèm đúng tên ô | |
+| 100 | Chia sẻ file cho một email khác, mở đường dẫn đó, rồi bấm **Cập nhật file** trong JCrawl thêm 1 câu | Đường dẫn cũ vẫn mở được và thấy câu mới. Chữ đã ghi còn nguyên. **Đây là điều chỉ OneDrive thật mới trả lời được** | |
+| 101 | Mở file bằng Excel trên web và để đó, gõ dở một ô, bấm **Cập nhật file**. Làm cả **Đợi rồi tự ghi** và **Vẫn ghi ngay** | Không mất chữ đã ghi xong. Nếu OneDrive tạo bản trùng tên thì JCrawl đọc cả bản đó. Ghi lại điều nhìn thấy trên web | |
+| 102 | Gửi file qua mail cho chính mình, đổi tên, trả lời, kéo file vào trang Khách hàng. Sau đó kéo một file của lần cập nhật trước | Câu trả lời vào đúng câu ở cả hai lần. File của dự án khác thì bị từ chối và nói lý do | |
+| 103 | Nút đồng hồ > **Các lần đã cập nhật file...**, ghi lại như lần trước, rồi đổi **Cách sắp xếp** sang Bảng và cập nhật | File như lần đã chọn, chữ khách vẫn còn. Đổi cách sắp xếp cũng vậy | |
+| 104 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
 
 Ghi chú
 

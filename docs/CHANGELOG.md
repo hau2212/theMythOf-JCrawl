@@ -4,6 +4,40 @@ Mỗi bản có tag và GitHub Release riêng, không sửa bản cũ (xem [`VER
 `docs/V<major>_<minor>_PLAN.md`. Từ V_16.12 README chỉ còn hướng dẫn ngắn; phần "Điểm mới" của các bản trước chép nguyên
 về đây.
 
+## Điểm mới V_16.25_beta
+
+Trang **Dự án > Khách hàng** làm lại: hỏi khách trong **một file dùng mãi**, ảnh to và nét, khách nhìn là biết ghi vào đâu
+([`V16_25_PLAN.md`](V16_25_PLAN.md)). Bản này gồm cả V_16.13 đến V_16.24, xem các mục bên dưới. Nút nào đổi chỗ: [`V16_25_CHO_CU_CHO_MOI.md`](V16_25_CHO_CU_CHO_MOI.md).
+
+![Khách hàng](images/v16_25_khach_hang.png)
+
+**Một file dùng mãi**
+
+- Có câu mới thì bấm **Cập nhật file**: câu mới vào đầu file, câu đang hỏi đứng yên kèm chữ khách đang ghi, câu xong chuyển sang sheet **Đã xong**. Khách chỉ có một file để mở.
+- Khách làm **qua đường dẫn** (file nằm trong thư mục OneDrive của bạn) hay **nhận file qua mail, chat** đều được, đổi lúc nào cũng được. File khách gửi lại thì kéo thả vào trang.
+- Trước mỗi lần ghi JCrawl đọc file và giữ lại mọi chữ, ảnh khách đã để trong đó. Có người vừa ghi thì JCrawl hỏi **Đợi rồi tự ghi** hay **Vẫn ghi ngay**.
+- Nút đồng hồ > **Các lần đã cập nhật file...** để xem lại hoặc quay về một bản trước.
+- Các vòng đã gửi trước đây vẫn còn nguyên ở nút đồng hồ > **Các vòng gửi file riêng**. Câu đang chờ ở đó đưa được vào file chung bằng một ô tích.
+
+**Trong file Excel**
+
+- Ba cách sắp xếp: **Mỗi câu một trang** (đặt sẵn), **Một trang**, **Bảng**. Đổi cách sắp xếp không mất câu trả lời nào.
+- Ảnh rộng hết trang và giữ nguyên bản gốc, không phải kéo giãn. Ảnh quá rộng làm chữ nhỏ thì hộp cập nhật báo trước và cắt giúp phần chính.
+- Ô vàng là chỗ trả lời, ghi xong thì tự chuyển xanh. File đếm sẵn còn bao nhiêu câu chưa trả lời.
+- File tiếng Việt hoặc tiếng Anh. **Xem thử file** mở một bản riêng, file của khách chưa đổi gì.
+
+![Cập nhật file](images/v16_25_cap_nhat.png)
+
+**Nhận câu trả lời**
+
+- JCrawl tự đọc file mỗi phút khi Burp đang mở. Câu có trả lời mới đứng đầu bảng, bấm **Nhận câu trả lời** là vào dự án, **Hoàn tác** được.
+- Khách ghi ngoài ô vàng, dán ảnh, sửa câu trả lời cũ hay hỏi ngược lại đều hiện riêng, kèm chỗ khách đã ghi để bạn chọn.
+
+**Sửa**
+
+- **Hoàn tác** sau khi nhận câu trả lời của khách nay xóa cả bản ghi trong dự án. Trước đây câu trả lời vẫn quay lại ở máy khác trong nhóm.
+- Câu được hỏi lại mà khách trả lời đúng y chữ cũ nay được tính là đã trả lời.
+
 ## Điểm mới V_16.24_beta
 
 Khung **Request / Response** kéo giãn được và chọn xem một bên hay cả hai, cùng năm nâng cấp cho trang **Theo nhánh**
