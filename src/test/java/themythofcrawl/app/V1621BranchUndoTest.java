@@ -98,7 +98,7 @@ class V1621BranchUndoTest {
     @SuppressWarnings("unchecked")
     static String state(Engine e) {
         Map<String, Object> m = Json.parseObject(e.stateJson()), out = new TreeMap<>();
-        for (String k : List.of("branches", "active_branch", "recent_dest", "seen_gid", "path_node_types", "path_colors", "branch_rules", "clusters")) {
+        for (String k : List.of("branches", "active_branch", "recent_dest", "seen_gid", "path_node_types", "path_colors", "branch_rules", "clusters", "pins")) {
             out.put(k, k.startsWith("path") || k.equals("seen_gid") ? new TreeMap<>(Json.obj(m, k)) : m.get(k));
         }
         out.put("seen", Json.list(m, "seen").stream().map(String::valueOf).sorted().toList());
@@ -137,6 +137,7 @@ class V1621BranchUndoTest {
         e.actionPolicyLedger().upsert(named);
         e.createCluster(CART, "Nhóm giỏ", "accent", e.groupsUnder(CART).stream().filter(g -> g.branch().equals(CART)).toList());
         e.hide(List.of(api(e, CART, "/api/cart/old")), "x");
+        List.of(PAY, ORDER, CART).forEach(e.pins()::pin);
     }
 
     @Test

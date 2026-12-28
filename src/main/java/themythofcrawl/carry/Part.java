@@ -200,6 +200,9 @@ public record Part(List<String> branches, List<String> own, boolean messages, bo
                     .orElse(Prints.map(list.get(0))).get("id"));
         }
         s.put("recent_dest", new ArrayList<>(Json.list(was, "recent_dest").stream().filter(o -> known.test(String.valueOf(o))).toList()));
+        if (!Json.list(was, "pins").isEmpty()) {
+            s.put("pins", new ArrayList<>(Json.list(was, "pins").stream().filter(o -> known.test(String.valueOf(o))).toList()));
+        }
         s.put("branch_rules", new ArrayList<>(Json.list(was, "branch_rules").stream().filter(o -> known.test(Json.str(Prints.map(o), "prefix", ""))).toList()));
         for (String k : List.of("path_node_types", "path_colors")) {
             Map<String, Object> m = new LinkedHashMap<>(Json.obj(was, k));

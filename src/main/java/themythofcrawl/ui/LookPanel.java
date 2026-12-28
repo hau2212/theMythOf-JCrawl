@@ -41,6 +41,7 @@ final class LookPanel {
     final SegmentedToggle others = new SegmentedToggle("Làm xám", "Để nguyên");
     final SegmentedToggle statics = new SegmentedToggle("Gộp một dòng", "Từng dòng");
     final SegmentedToggle chips = new SegmentedToggle("Hiện", "Ẩn");
+    final SegmentedToggle branches = new SegmentedToggle(java.util.Arrays.stream(BranchSide.Look.values()).map(l -> l.label).toArray(String[]::new));
     private final MainPanel ui;
     private final JPanel rows = new JPanel(new GridBagLayout());
     private int line;
@@ -58,6 +59,7 @@ final class LookPanel {
         this.ui = ui;
         rows.setOpaque(false);
         rows.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_3, Theme.SPACE_4, Theme.SPACE_3, Theme.SPACE_4));
+        line("Danh sách nhánh", branches, null, "Ở trang Theo nhánh và Bảng API. Ctrl+Alt+1 đổi qua lại giữa Đầy đủ và Dải hẹp");
         line("Khoảng cách", ready, null, "Áp dụng cho danh sách nhánh và mọi bảng");
         slide(row, "Cao mỗi dòng");
         slide(indent, "Thụt mỗi cấp");
@@ -75,6 +77,7 @@ final class LookPanel {
         others.onChange(i -> set(c -> c.treeWorkMode = (i == 0 ? WorkScope.Mode.DIM : WorkScope.Mode.NONE).name()));
         statics.onChange(i -> set(c -> c.treeStatics = i == 0));
         chips.onChange(i -> set(c -> c.treeChips = i == 0));
+        branches.onChange(i -> ui.branchLook(BranchSide.Look.values()[i]));
         Theme t = Theme.current();
         popup.setBackground(t.surface);
         popup.setBorder(BorderFactory.createLineBorder(t.border));
@@ -159,6 +162,7 @@ final class LookPanel {
         others.setSelectedIndex(WorkScope.Mode.of(c.treeWorkMode) == WorkScope.Mode.NONE ? 1 : 0);
         statics.setSelectedIndex(c.treeStatics ? 0 : 1);
         chips.setSelectedIndex(c.treeChips ? 0 : 1);
+        branches.setSelectedIndex(ui.branchLook().ordinal());
     }
 
     /** What the user settled on, into the settings. */

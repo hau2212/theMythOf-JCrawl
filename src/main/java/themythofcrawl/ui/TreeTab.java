@@ -302,7 +302,7 @@ final class TreeTab {
     /** V_16.24: the branches are counted again. */
     void counted() {
         head.sync();
-        side.tree.tree.repaint();
+        side.repaint();
         tree.tree.repaint();
     }
 
@@ -581,7 +581,7 @@ final class TreeTab {
         ClusterMenu all = m.sub("Cả trang", Icons::branch);
         all.item("Mở hết", Icons::chevronsDown, "bên phải", () -> tree.expandFolders(true));
         all.item("Thu hết", Icons::chevronsUp, "bên phải", () -> tree.expandFolders(false));
-        all.check("Danh sách nhánh bên trái", "Ctrl+Alt+1", side.shown(), on -> toggleSide());
+        ui.branchLooks(all);
         all.check("Khung chi tiết", "Ctrl+Alt+2", detailVisible(), on -> toggleDetail());
         ui.top.lines(all);
         all.item(window == null ? "Mở trang này ở cửa sổ riêng" : "Gắn lại vào tab", Icons::window, this::toggleWindow);
@@ -875,14 +875,10 @@ final class TreeTab {
         setDetailVisible(!detailVisible());
     }
 
-    /** V_16.23: the list of branches (Ctrl+Alt+1). */
+    /** V_16.23: the list of branches, on this page. */
     void setSideVisible(boolean on) {
         side.show(on);
         ui.uiPrefs.set(KEY_SIDE, on ? "1" : "0");
-    }
-
-    void toggleSide() {
-        setSideVisible(!side.shown());
     }
 
     /** The line above the APIs: the branch, with or without what is below it, send all of it (Ctrl+Alt+3). */

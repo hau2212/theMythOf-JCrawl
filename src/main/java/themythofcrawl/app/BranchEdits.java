@@ -66,7 +66,7 @@ public final class BranchEdits {
         final Map<String, String> types, colours;
         final Map<String, BranchRule> rules;
         final Map<String, ExpectedAccess.Rule> expected;
-        final List<String> recent;
+        final List<String> recent, pins;
 
         Kept(Engine e) {
             types = new LinkedHashMap<>(e.pathNodeTypes);
@@ -74,6 +74,7 @@ public final class BranchEdits {
             rules = map(e.branchRules().stream().map(BranchRule::copy).toList(), BranchRule::prefix);
             expected = map(e.expectedAccess().rules(), ExpectedAccess.Rule::branchPrefix);
             recent = List.copyOf(e.recentDest);
+            pins = e.pins().all();
         }
 
         private static <V> Map<String, V> map(List<V> l, Function<V, String> key) {
@@ -231,7 +232,7 @@ public final class BranchEdits {
         return d;
     }
 
-    /** Kinds, colours, roles switched off, expected roles, recent targets. What the branch that was there already says is kept. */
+    /** Kinds, colours, roles switched off, expected roles, recent targets, pins. What the branch that was there already says is kept. */
     private void named(Done d, String o, UnaryOperator<String> now) {
         for (Map<String, String> m : List.of(e.pathNodeTypes, e.pathColors)) {
             Map<String, String> out = moved(m, o, now, UnaryOperator.identity(), (a, b) -> a);
@@ -252,6 +253,7 @@ public final class BranchEdits {
         List<String> recent = e.recentDest.stream().map(now).distinct().toList();
         e.recentDest.clear();
         e.recentDest.addAll(recent);
+        e.pins().renamed(now);
     }
 
     private static <V> Map<String, V> moved(Map<String, V> m, String o, UnaryOperator<String> now, UnaryOperator<V> as, java.util.function.BinaryOperator<V> both) {
@@ -301,6 +303,7 @@ public final class BranchEdits {
             e.pathNodeTypes.keySet().removeIf(k -> Hierarchy.matchesPrefix(k, o));
             e.pathColors.keySet().removeIf(k -> Hierarchy.matchesPrefix(k, o));
             e.recentDest.removeIf(p -> Hierarchy.matchesPrefix(p, o));
+            e.pins().gone(o);
             d.after = new Kept(e);
             d.activeNow = e.activeBranchId;
             e.stateDirty = true;
@@ -455,6 +458,7 @@ public final class BranchEdits {
             e.recentDest.clear();
             e.recentDest.addAll(d.before.recent);
         }
+        e.pins().back(d.before.pins, d.after.pins, p -> !d.deleted && !d.merged && inside(d, p) ? home(d, p) : p);
     }
 
     /** {@code now} was {@code before}, became {@code after}, and may have been changed since: the later word counts. */

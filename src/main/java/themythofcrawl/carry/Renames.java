@@ -149,6 +149,9 @@ final class Renames {
             rd.add(apply(String.valueOf(o)));
         }
         state.put("recent_dest", rd);
+        if (!Json.list(state, "pins").isEmpty()) {
+            state.put("pins", new ArrayList<Object>(Json.list(state, "pins").stream().map(o -> apply(String.valueOf(o))).distinct().toList()));
+        }
         for (String k : List.of("path_node_types", "path_colors")) {
             Map<String, Object> m = new LinkedHashMap<>();
             Json.obj(state, k).forEach((p, v) -> m.put(applyKey(p), v));

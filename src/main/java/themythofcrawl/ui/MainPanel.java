@@ -871,6 +871,10 @@ public final class MainPanel {
         top.sync();
         syncPicked();
         queue.changed();
+        if (treeTab != null && api != null) {
+            treeTab.side.repaint();                   // the red dot stands at another branch
+            api.side.repaint();
+        }
     }
 
     /** V_16.15: the full path of what is picked stands in the status bar, not cut in the toolbar. */
@@ -1227,7 +1231,7 @@ public final class MainPanel {
     private void counted() {
         treeTab.counted();
         api.head.sync();
-        api.side.tree.tree.repaint();
+        api.side.repaint();
     }
 
     /** V_16.16: the project gave other numbers. */
@@ -1635,6 +1639,54 @@ public final class MainPanel {
         }
     }
 
+    /** V_16.24 "Ghim lên đầu", "Bỏ ghim": the branch itself stays where it is. */
+    void pin(String path, boolean on) {
+        List<String> was = engine.pins().all();
+        if (on ? engine.pins().pin(path) : engine.pins().unpin(path)) {
+            String leaf = Text.cut(Hierarchy.leaf(path), 50);
+            pinsChanged(on ? "Đã ghim " + leaf + " lên đầu danh sách nhánh" : "Đã bỏ ghim " + leaf, was);
+        }
+    }
+
+    void pinsChanged(String said, List<String> was) {
+        tick(true);
+        undoable(said, () -> {
+            engine.pins().set(was);
+            tick(true);
+            flash("Đã trả lại các nhánh ghim");
+        });
+    }
+
+    /** V_16.24: how much room the branches take, on "Theo nhánh" and on "Bảng API" alike. */
+    void branchLook(BranchSide.Look look) {
+        boolean on = look != BranchSide.Look.HIDDEN;
+        if (on) {
+            treeTab.side.narrow(look == BranchSide.Look.STRIP);
+        }
+        treeTab.setSideVisible(on);
+        api.setPaneVisible(ApiTab.Pane.TREE, on);
+    }
+
+    /** Ctrl+Alt+1: the list or its strip; hidden it comes back as it was. */
+    void nextBranchLook() {
+        BranchSide s = isShowing(api.panel) ? api.side : treeTab.side;
+        branchLook(s.shown() != s.narrow() ? BranchSide.Look.STRIP : BranchSide.Look.FULL);
+    }
+
+    BranchSide.Look branchLook() {
+        BranchSide s = isShowing(api.panel) ? api.side : treeTab.side;
+        return !s.shown() ? BranchSide.Look.HIDDEN : s.narrow() ? BranchSide.Look.STRIP : BranchSide.Look.FULL;
+    }
+
+    void branchLooks(ClusterMenu m) {
+        BranchSide.Look now = branchLook();
+        m.cluster(Theme.Cluster.VIEW).note("Danh sách nhánh bên trái");
+        for (BranchSide.Look l : BranchSide.Look.values()) {
+            m.pick(l.label, l == now || l == BranchSide.Look.HIDDEN ? null : "Ctrl+Alt+1", l == now, () -> branchLook(l));
+        }
+        m.cluster(Theme.Cluster.VIEW);
+    }
+
     /** Says what was done, with the way back; Ctrl+Z takes it back as well. */
     void undoable(String said, Runnable back) {
         steps.did(said, back, null, null);
@@ -1825,11 +1877,7 @@ public final class MainPanel {
         });
         // V_7.0 hideable layout
         registerRootShortcut("ctrl alt 1", "tmoc.layout.tree", () -> {
-            if (isTreeTabActive()) {
-                treeTab.toggleSide();
-            } else {
-                api.togglePane(ApiTab.Pane.TREE);
-            }
+            nextBranchLook();
         });
         registerRootShortcut("ctrl alt 2", "tmoc.layout.detail", () -> {
             if (isTreeTabActive()) {

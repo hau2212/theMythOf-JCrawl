@@ -79,6 +79,7 @@ final class MergeState {
         if (common && Prints.same(main.get("recent_dest"), mainWas.get("recent_dest"))) {
             state.put("recent_dest", new ArrayList<>(Json.list(other, "recent_dest")));
         }
+        pins();
         apis();
         clusters();
         state.put("skipped", Json.num(main, "skipped", 0) + Math.max(0, Json.num(other, "skipped", 0) - Json.num(otherWas, "skipped", 0)));
@@ -107,6 +108,18 @@ final class MergeState {
             state.put("save", Json.num(main, "save", 0) + 1);
         }
         return state;
+    }
+
+    /** V_16.24: what is pinned on either side; the order is the one that was changed, here first. A part that was carried knows only its own pins. */
+    private void pins() {
+        boolean every = Prints.same(mainWas.get("pins"), otherWas.get("pins"));
+        List<Object> all = common && every && Prints.same(main.get("pins"), mainWas.get("pins")) ? Json.list(other, "pins")
+                : Merge.three(Json.list(main, "pins"), Json.list(other, "pins"), Json.list(otherWas, "pins"));
+        if (all.isEmpty()) {
+            state.remove("pins");
+        } else {
+            state.put("pins", new ArrayList<>(all));
+        }
     }
 
     /** V_16.14: how the sides tell APIs apart, and which lines the workspace has to look at when it opens. */

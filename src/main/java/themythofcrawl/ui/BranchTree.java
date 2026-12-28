@@ -323,6 +323,18 @@ public final class BranchTree {
         return known.contains(Hierarchy.key(path));
     }
 
+    /** V_16.24: the branches on the same level as this one, itself among them, in the order of the list; "" = the uppermost ones. */
+    List<String> beside(String path) {
+        Node n = path.isEmpty() ? null : rowOfBranch(Hierarchy.key(path)), in = n == null || !(n.getParent() instanceof Node p) ? (Node) model.getRoot() : p;
+        List<String> l = new ArrayList<>();
+        for (int i = 0; i < in.getChildCount(); i++) {
+            if (in.getChildAt(i) instanceof Node c && c.kind == Node.Kind.FOLDER) {
+                l.add(c.branch());
+            }
+        }
+        return l;
+    }
+
     /** The first branch with the letters that are looked for in its name; null = none. */
     String firstWanted() {
         for (int i = 0; wants() && i < tree.getRowCount(); i++) {
@@ -571,6 +583,30 @@ public final class BranchTree {
         }
     }
 
+    /** The APIs that are being dragged; none = something else is. */
+    static List<ApiGroup> dragged(Transferable t) {
+        try {
+            return t.getTransferData(DragPayload.FLAVOR) instanceof DragPayload dp ? dp.groups : List.of();
+        } catch (UnsupportedFlavorException | java.io.IOException | RuntimeException e) {
+            return List.of();
+        }
+    }
+
+    /** At least one of them is in another branch now. */
+    static boolean moves(List<ApiGroup> groups, String target) {
+        String to = Hierarchy.key(target);
+        return groups.stream().anyMatch(g -> !Hierarchy.key(g.branch()).equals(to));
+    }
+
+    /** Dropped on a branch, in this list or on its pin. */
+    void take(List<ApiGroup> groups, String target) {
+        if (moveHandler != null) {
+            moveHandler.accept(groups, target);
+        } else {
+            engine.moveToPath(groups, target, "kéo thả");
+        }
+    }
+
     private final class BranchTransferHandler extends TransferHandler {
         @Override
         public int getSourceActions(JComponent c) {
@@ -614,17 +650,8 @@ public final class BranchTree {
             if (target == null || target.isBlank()) {
                 return false;
             }
-            List<ApiGroup> groups = extractGroups(support.getTransferable());
-            if (groups.isEmpty()) {
-                return false;
-            }
-            String targetKey = Hierarchy.key(target);
-            for (ApiGroup g : groups) {
-                if (!Hierarchy.key(g.branch()).equals(targetKey)) {
-                    return true;
-                }
-            }
-            return false;
+            List<ApiGroup> groups = dragged(support.getTransferable());
+            return moves(groups, target);
         }
 
         @Override
@@ -633,15 +660,11 @@ public final class BranchTree {
                 return false;
             }
             String target = resolveTargetBranch(support);
-            List<ApiGroup> groups = extractGroups(support.getTransferable());
+            List<ApiGroup> groups = dragged(support.getTransferable());
             if (target == null || groups.isEmpty()) {
                 return false;
             }
-            if (moveHandler != null) {
-                moveHandler.accept(groups, target);
-            } else {
-                engine.moveToPath(groups, target, "kéo thả");
-            }
+            take(groups, target);
             return true;
         }
 
@@ -657,18 +680,6 @@ public final class BranchTree {
                 }
             }
             return new ArrayList<>(out);
-        }
-
-        private List<ApiGroup> extractGroups(Transferable t) {
-            try {
-                Object data = t.getTransferData(DragPayload.FLAVOR);
-                if (data instanceof DragPayload dp) {
-                    return dp.groups;
-                }
-            } catch (Exception ignored) {
-                // Unsupported or unavailable transferable
-            }
-            return List.of();
         }
 
         private String resolveTargetBranch(TransferSupport support) {

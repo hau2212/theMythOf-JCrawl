@@ -30,6 +30,8 @@ final class Glyphs {
         add("page", "M4 2.5h8v11H4zM6 5.5h4M6 8h4M6 10.5h2.5");
         add("tab", "M2 12.5v-6h1.5v-3h4.5v3h6v6zM8 6.5v-3h4v3");
         add("sidebar", "M2.5 3h11v10h-11zM6.3 3v10");
+        add("sidebar-less", "M2.5 3h11v10h-11zM6.3 3v10M10.9 6.2L9.1 8l1.8 1.8");
+        add("sidebar-more", "M2.5 3h11v10h-11zM6.3 3v10M9.1 6.2L10.9 8L9.1 9.8");
         add("menu", "M3 4.5h10M3 8h10M3 11.5h10");
         add("link", "M6.9 9.1a2.5 2.5 0 0 1 0-3.5l1.9-1.9a2.5 2.5 0 0 1 3.5 3.5l-1 1M9.1 6.9a2.5 2.5 0 0 1 0 3.5l-1.9 1.9a2.5 2.5 0 0 1-3.5-3.5l1-1");
         add("home", "M2.5 7.5 8 3l5.5 4.5V13h-4V9.5h-3V13h-4z");

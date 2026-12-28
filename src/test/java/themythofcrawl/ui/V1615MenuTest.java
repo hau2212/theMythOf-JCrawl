@@ -329,7 +329,7 @@ public class V1615MenuTest {
             assertNotNull(button);
             List<String> all = words(button);
             assertEquals(right, all.subList(0, right.size()));
-            assertTrue(all.containsAll(List.of("Cả trang", "Mở hết", "Thu hết", "Danh sách nhánh bên trái", "Khung chi tiết")), all.toString());
+            assertTrue(all.containsAll(List.of("Cả trang", "Mở hết", "Thu hết", "Dải hẹp", "Khung chi tiết")), all.toString());
         });
     }
 

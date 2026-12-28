@@ -171,6 +171,8 @@ public final class Engine {
     final Set<String> seenKeys = new HashSet<>();
     final Map<String, Integer> seenGid = new HashMap<>();
     final List<String> recentDest = new ArrayList<>();
+    /** V_16.24: branches at hand on top of the list. */
+    private final BranchPins pins = new BranchPins(this);
     private volatile List<ApiGroup> snapshot = List.of();
     private int skipped;
     private String lastSkip = "";
@@ -675,6 +677,7 @@ public final class Engine {
         }
         pathNodeTypes.remove(Hierarchy.key(path));
         pathColors.remove(Hierarchy.key(path));
+        pins.gone(path);
         stateDirty = true;
         return true;
     }
@@ -682,6 +685,11 @@ public final class Engine {
     /** V_16.15: moving APIs so that it can be taken back exactly. */
     public PlaceMoves moves() {
         return moves;
+    }
+
+    /** V_16.24 "Ghim lên đầu". */
+    public BranchPins pins() {
+        return pins;
     }
 
     /** Every path that exists: branches, APIs, remembered places (with all their levels). */
@@ -3783,6 +3791,7 @@ public final class Engine {
             nextClusterId = 1;
             pathNodeTypes.clear();
             pathColors.clear();
+            pins.clear();
             recentActions.clear();
             stateDirty = true;
         }
@@ -4064,6 +4073,7 @@ public final class Engine {
         m.put("next_branch", nextBranchId);
         m.put("next_gid", nextGid);
         m.put("recent_dest", new ArrayList<>(recentDest));
+        put(m, BranchPins.STATE, pins.all().isEmpty() ? null : pins.all());
         m.put("seen", new ArrayList<>(seenKeys));
         same.write(m);
         put(m, Removals.STATE, removals.gids().isEmpty() ? null : removals.gids());
@@ -4227,6 +4237,7 @@ public final class Engine {
             for (Object o : Json.list(m, "recent_dest")) {
                 recentDest.add(String.valueOf(o));
             }
+            pins.read(Json.list(m, BranchPins.STATE));
             for (Object o : Json.list(m, "seen")) {
                 seenKeys.add(String.valueOf(o));
             }

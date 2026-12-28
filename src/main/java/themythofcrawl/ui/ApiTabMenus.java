@@ -89,6 +89,7 @@ final class ApiTabMenus {
         } else {
             m.item("Chỉ xem nhánh này", Icons::focus, () -> tab.setFocusBranch(path, true));
         }
+        TreeMenus.pin(m, ui, path);
         m.cluster(Theme.Cluster.ARRANGE);
         m.item("Thêm mục con...", Icons::plus, () -> ui.addSubfolder(path));
         m.item("Thêm mục cùng cấp với nhánh đích...", Icons::plus, ui::nextSibling);
@@ -152,8 +153,7 @@ final class ApiTabMenus {
     }
 
     private void layout(ClusterMenu m) {
-        m.cluster(Theme.Cluster.VIEW);
-        keyed(m, "Danh sách nhánh bên trái", "Ctrl+Alt+1", tab.paneVisible(ApiTab.Pane.TREE), () -> tab.togglePane(ApiTab.Pane.TREE));
+        ui.branchLooks(m);
         keyed(m, "Khung chi tiết", "Ctrl+Alt+2", tab.paneVisible(ApiTab.Pane.DETAIL), () -> tab.togglePane(ApiTab.Pane.DETAIL));
         keyed(m, "Thanh tìm và lọc", "Ctrl+Alt+3", tab.paneVisible(ApiTab.Pane.TOOLBAR), () -> tab.togglePane(ApiTab.Pane.TOOLBAR));
         keyed(m, "Menu trái có tên", "Ctrl+Alt+M", !ui.shell.railCollapsed(), () -> ui.shell.setRailCollapsed(!ui.shell.railCollapsed()));

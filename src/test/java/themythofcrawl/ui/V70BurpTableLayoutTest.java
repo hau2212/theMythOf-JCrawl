@@ -143,6 +143,8 @@ class V70BurpTableLayoutTest {
                 ui.selectTab(ui.api.panel);
                 assertTrue(ui.api.paneVisible(ApiTab.Pane.TREE));
                 assertTrue(ui.dispatchShortcut("ctrl alt 1"));
+                assertTrue(ui.api.paneVisible(ApiTab.Pane.TREE) && ui.api.side.narrow(), "V_16.24: a strip, not nothing");
+                ui.branchLook(BranchSide.Look.HIDDEN);
                 assertFalse(ui.api.paneVisible(ApiTab.Pane.TREE));
                 assertTrue(ui.dispatchShortcut("ctrl alt 2"));
                 assertFalse(ui.api.paneVisible(ApiTab.Pane.DETAIL));
@@ -154,6 +156,7 @@ class V70BurpTableLayoutTest {
                 MainPanel ui2 = new MainPanel(e, ws, new UiSmokeTest.HeadlessHost(), "v70-layout");
                 try {
                     assertFalse(ui2.api.paneVisible(ApiTab.Pane.TREE), "hidden tree restores");
+                    assertTrue(ui2.api.side.narrow() && ui2.treeTab.side.narrow(), "and as it was");
                     assertFalse(ui2.api.paneVisible(ApiTab.Pane.DETAIL), "hidden detail restores");
                     assertFalse(ui2.headerVisible(), "hidden header restores");
                 } finally {

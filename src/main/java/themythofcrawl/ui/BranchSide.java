@@ -1,6 +1,7 @@
 package themythofcrawl.ui;
 
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.event.ComponentAdapter;
@@ -32,18 +33,41 @@ import themythofcrawl.ui.theme.Theme;
  * V_16.23: the branches beside the APIs. "Theo nhánh" and "Bảng API" have the same list: the same rows, the same width, the same branches
  * open and the same one chosen, so that nothing moves when the view is changed. A field to look for a branch on top, what can be done with
  * the list below it. The page says what a click means.
+ *
+ * <p>V_16.24: what the user pinned stands above the list ({@link BranchShort}), and the whole list can become a strip of pictures, on both
+ * pages at once: {@link Look}.
  */
 final class BranchSide {
-    static final String KEY_WIDTH = "tmoc.ui.api.tree.w";
+    static final String KEY_WIDTH = "tmoc.ui.api.tree.w", KEY_NARROW = "tmoc.ui.branches.narrow";
     private static final int USUAL = 290, LEAST = 180;
 
-    final JPanel panel = new JPanel(new BorderLayout());
+    /** How much room the branches take. */
+    enum Look {
+        FULL("Đầy đủ"), STRIP("Dải hẹp"), HIDDEN("Ẩn");
+
+        final String label;
+
+        Look(String label) {
+            this.label = label;
+        }
+    }
+
+    private final CardLayout cards = new CardLayout();
+    /** Both shapes are always in it, so that a theme that is put on the page reaches both. */
+    final JPanel panel = new JPanel(cards);
     final JSplitPane split;
     final BranchTree tree;
     final SearchField find = new SearchField("Tìm nhánh", 10);
     final BarButton add = new BarButton("Thêm nhánh").glyph(Icons::plus);
     final BarButton fold = BarButton.icon(Icons::chevronsUp, "Thu hết");
     final BarButton more = BarButton.icon(Icons::more, "Việc với danh sách nhánh");
+    final BarButton less = BarButton.icon(Icons::sidebarLess, "Thu thành dải hẹp");
+    /** V_16.24: "Đã ghim" above the list, and the strip that takes its place. */
+    final BranchShort pins, strip;
+    final StripBox stripBox;
+    private final PinBox pinBox;
+    private final JPanel list = new JPanel(new BorderLayout());
+    private boolean narrow;
     private final MainPanel ui;
     private final Engine engine;
     private final JLabel none = Ui.muted("Không có nhánh nào có tên như vậy");
@@ -67,6 +91,7 @@ final class BranchSide {
         tree = new BranchTree(engine);
         tree.side(apis, held);
         tree.progress(() -> ui.progress.now());
+        tree.look().capturing(() -> engine.activeBranch().name(), () -> engine.config().captureEnabled);
         tree.onMove(ui::moveViaDragDrop);
         tree.onChip((c, g, t, x, y) -> ui.chip(c, g, t, x, y));
         tree.onRebuilt(this::rebuilt);
@@ -104,14 +129,21 @@ final class BranchSide {
         Ui.key(find, "ENTER", this::first);
         Ui.key(find, "DOWN", () -> tree.tree.requestFocusInWindow());
         Ui.key(find, "ESCAPE", () -> find.setText(""));
-        OneRow top = new OneRow(BranchHead.HEIGHT).middle(new Wide());
+        less.setToolTipText("Thu thành dải hẹp, chỉ còn hình của các nhánh ghim và nhánh gần đây (Ctrl+Alt+1)");
+        less.addActionListener(Ui.safe(e -> ui.branchLook(Look.STRIP)));
+        OneRow top = new OneRow(BranchHead.HEIGHT).middle(new Wide()).right(less);
         top.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, Theme.SPACE_2));
         none.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_3, 0, Theme.SPACE_2));
         none.setVisible(false);
         JPanel north = new JPanel(new BorderLayout());
         north.setOpaque(false);
+        pins = new BranchShort(ui, tree, false).onPick(this::go);
+        strip = new BranchShort(ui, tree, true).onPick(this::go);
+        pinBox = new PinBox();
+        stripBox = new StripBox();
         north.add(ListPage.framed(top, t -> t.surface), BorderLayout.NORTH);
-        north.add(none, BorderLayout.CENTER);
+        north.add(pinBox, BorderLayout.CENTER);
+        north.add(none, BorderLayout.SOUTH);
 
         add.setToolTipText("Thêm nhánh vào trong nhánh đang xem");
         add.addActionListener(Ui.safe(e -> ui.addSubfolder(chosen.size() == 1 ? chosen.get(0) : null)));
@@ -126,14 +158,35 @@ final class BranchSide {
         bottom.left(add).right(fold, more).squeeze("add", add).fold("fold", fold);
         JScrollPane scroll = MainPanel.scroll(tree.tree);
         scroll.setBorder(BorderFactory.createEmptyBorder());
-        panel.add(north, BorderLayout.NORTH);
-        panel.add(scroll, BorderLayout.CENTER);
-        panel.add(new Foot(bottom), BorderLayout.SOUTH);
-        panel.setMinimumSize(new Dimension(Theme.current().scaled(LEAST), 0));
+        javax.swing.JScrollBar bar = scroll.getVerticalScrollBar();
+        bar.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent e) {
+                pins.edge(bar.getWidth());
+            }
+
+            @Override
+            public void componentHidden(ComponentEvent e) {
+                pins.edge(0);
+            }
+
+            @Override
+            public void componentResized(ComponentEvent e) {
+                pins.edge(bar.isVisible() ? bar.getWidth() : 0);
+            }
+        });
+        list.add(north, BorderLayout.NORTH);
+        list.add(scroll, BorderLayout.CENTER);
+        list.add(new Foot(bottom), BorderLayout.SOUTH);
+        narrow = "1".equals(ui.uiPrefs.get(KEY_NARROW));
+        panel.add(list, "list");
+        panel.add(stripBox, "strip");
+        cards.show(panel, narrow ? "strip" : "list");
+        panel.setMinimumSize(new Dimension(least(), 0));
 
         split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, panel, beside);
         split.setBorder(BorderFactory.createEmptyBorder());
-        split.setDividerSize(6);
+        split.setDividerSize(narrow ? 0 : 6);
         split.setResizeWeight(0);
         split.addComponentListener(new ComponentAdapter() {
             @Override
@@ -150,7 +203,8 @@ final class BranchSide {
             @Override
             public void componentResized(ComponentEvent e) {
                 int w = panel.getWidth();
-                if (shown() && w > 0 && split.isShowing() && split.getWidth() == divided && w != put && split.getDividerLocation() == w) {
+                pinBox.revalidate();                  // it takes no more than its part of the height
+                if (shown() && !narrow && w > 0 && split.isShowing() && split.getWidth() == divided && w != put && split.getDividerLocation() == w) {
                     put = w;
                     ui.uiPrefs.set(KEY_WIDTH, String.valueOf(Math.round(w / Theme.current().scale)));
                 }
@@ -182,6 +236,124 @@ final class BranchSide {
         @Override
         public Dimension getPreferredSize() {
             return new Dimension(leastWidth(), Theme.current().scaled(Theme.CONTROL));
+        }
+    }
+
+    /** "Đã ghim" and its rows, then the line that says that every branch follows. Nothing at all while nothing is pinned. */
+    private final class PinBox extends JPanel {
+        private static final long serialVersionUID = 1L;
+        private final JLabel head = title("Đã ghim"), rest = title("Các nhánh");
+        private final JScrollPane scroll = MainPanel.scroll(pins);
+
+        PinBox() {
+            super(new BorderLayout());
+            head.setIcon(Icons.themed(t -> Icons.pin(t.muted, t.scaled(13))));
+            head.setIconTextGap(Theme.SPACE_2);
+            scroll.setBorder(BorderFactory.createEmptyBorder());
+            scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+            add(head, BorderLayout.NORTH);
+            add(scroll, BorderLayout.CENTER);
+            add(rest, BorderLayout.SOUTH);
+            updateUI();
+            setVisible(false);
+        }
+
+        private JLabel title(String s) {
+            JLabel l = Ui.muted(s);
+            l.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_4, Theme.SPACE_1, Theme.SPACE_2));
+            return l;
+        }
+
+        /** The ground of the list itself. */
+        @Override
+        public java.awt.Color getBackground() {
+            return tree == null ? super.getBackground() : tree.tree.getBackground();
+        }
+
+        /** All pins, but never more than two fifths of the list: the branches below are what the list is for. */
+        @Override
+        public Dimension getPreferredSize() {
+            int all = pins.getPreferredSize().height, most = Math.max(3 * RowSize.row(), panel.getHeight() * 2 / 5);
+            return new Dimension(0, head.getPreferredSize().height + rest.getPreferredSize().height + (panel.getHeight() == 0 ? all : Math.min(all, most)));
+        }
+
+        @Override
+        public void updateUI() {
+            super.updateUI();
+            Theme t = Theme.current();
+            if (rest != null) {
+                rest.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(Theme.SPACE_1, 0, 0, 0),
+                        BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, t.grid),
+                                BorderFactory.createEmptyBorder(Theme.SPACE_2, Theme.SPACE_4, Theme.SPACE_1, Theme.SPACE_2))));
+            }
+        }
+    }
+
+    /** The strip: the button that brings the list back, then the branches at hand; two arrows where there are more than fit. */
+    final class StripBox extends JPanel {
+        private static final long serialVersionUID = 1L;
+        final BarButton open = BarButton.icon(Icons::sidebarMore, "Mở danh sách nhánh"), up = BarButton.icon(Icons::chevronUp, "Lên"),
+                down = BarButton.icon(Icons::chevronDown, "Xuống");
+        private final JScrollPane scroll = MainPanel.scroll(strip);
+
+        StripBox() {
+            super(new BorderLayout());
+            open.setToolTipText("Mở lại danh sách nhánh (Ctrl+Alt+1)");
+            open.addActionListener(Ui.safe(e -> BranchSide.this.ui.branchLook(Look.FULL)));
+            OneRow top = new OneRow(BranchHead.HEIGHT).left(open);
+            top.setBorder(BorderFactory.createEmptyBorder(0, Theme.SPACE_2, 0, Theme.SPACE_2));
+            scroll.setBorder(BorderFactory.createEmptyBorder());
+            scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+            scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);           // it would take a third of the width
+            scroll.setWheelScrollingEnabled(false);
+            scroll.addMouseWheelListener(e -> by((int) Math.signum(e.getPreciseWheelRotation())));
+            scroll.getViewport().addChangeListener(e -> arrows());
+            for (BarButton b : List.of(up, down)) {
+                b.look(BarButton.Look.BARE, t -> t.neutral);
+                b.setPreferredSize(new Dimension(0, Theme.current().scaled(18)));
+                b.setVisible(false);
+            }
+            up.setToolTipText("Còn nhánh ở trên");
+            down.setToolTipText("Còn nhánh ở dưới");
+            up.addActionListener(Ui.safe(e -> by(-4)));
+            down.addActionListener(Ui.safe(e -> by(4)));
+            JPanel middle = new JPanel(new BorderLayout());
+            middle.setOpaque(false);
+            middle.add(up, BorderLayout.NORTH);
+            middle.add(scroll, BorderLayout.CENTER);
+            middle.add(down, BorderLayout.SOUTH);
+            add(ListPage.framed(top, t -> t.surface), BorderLayout.NORTH);
+            add(middle, BorderLayout.CENTER);
+        }
+
+        /** So many pictures up or down. */
+        private void by(int n) {
+            java.awt.Rectangle r = strip.getVisibleRect();
+            int step = Theme.current().scaled(BranchShort.TILE + 4);
+            r.y = Math.max(0, Math.min(strip.getHeight() - r.height, r.y + n * step));
+            strip.scrollRectToVisible(r);
+        }
+
+        private void arrows() {
+            java.awt.Rectangle r = scroll.getViewport().getViewRect();
+            boolean over = r.y > 0, under = r.y + r.height < strip.getHeight();
+            if (up.isVisible() != over || down.isVisible() != under) {
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    up.setVisible(over);
+                    down.setVisible(under);
+                });
+            }
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(Theme.current().scaled(BranchShort.STRIP), super.getPreferredSize().height);
+        }
+
+        /** The ground of the list itself. */
+        @Override
+        public java.awt.Color getBackground() {
+            return tree == null ? super.getBackground() : tree.tree.getBackground();
         }
     }
 
@@ -238,10 +410,60 @@ final class BranchSide {
         return chosen;
     }
 
+    /** A click on a pin or on the strip: like one on the branch in the list; null = every branch. */
+    private void go(String branch) {
+        if (branch == null) {
+            everything.run();
+        } else if (tree.selectBranchPath(branch) && chosen.size() == 1 && Hierarchy.same(chosen.get(0), branch)) {
+            atHand();                                 // it was the one already
+        }
+    }
+
+    /** V_16.24: the pins, and what the strip has room for: the pins, where new requests go, and the branches beside the one that is shown. */
+    private void atHand() {
+        List<String> pinned = engine.pins().all().stream().filter(tree::knows).toList();
+        pins.show(pinned.stream().map(BranchShort.Row::of).toList());
+        pinBox.setVisible(!pinned.isEmpty() && !tree.wants());
+        pins.chosen(chosen);
+        pinBox.revalidate();
+        if (!narrow) {
+            return;
+        }
+        List<BranchShort.Row> l = new ArrayList<>();
+        l.add(BranchShort.Row.ALL);
+        java.util.Set<String> have = new java.util.HashSet<>();
+        String to = Hierarchy.normalize(engine.activeBranch().name());
+        List<List<String>> parts = List.of(pinned, tree.knows(to) ? List.of(to) : List.of(), tree.beside(chosen.isEmpty() ? "" : chosen.get(0)));
+        for (int i = 0; i < parts.size(); i++) {
+            boolean any = false;
+            for (String b : parts.get(i)) {
+                // the one new requests go to stands by itself only when it is not among the others
+                if ((i != 1 || parts.get(2).stream().noneMatch(x -> Hierarchy.same(x, b))) && have.add(Hierarchy.key(b))) {
+                    if (!any) {
+                        l.add(BranchShort.Row.LINE);
+                        any = true;
+                    }
+                    l.add(BranchShort.Row.of(b));
+                }
+            }
+        }
+        strip.show(l);
+        strip.chosen(chosen);
+    }
+
+    /** Another branch takes the new requests, or none does; or something was counted: the same rows say something else. */
+    void repaint() {
+        if (narrow) {
+            atHand();
+        }
+        panel.repaint();
+    }
+
     /** The page shows these branches now, because of a row the user picked. */
     void shows(List<String> branches) {
         chosen = branches.stream().map(Hierarchy::normalize).distinct().toList();
         add.setToolTipText(chosen.size() == 1 ? "Thêm nhánh vào trong " + Hierarchy.leaf(chosen.get(0)) : "Thêm nhánh, chọn chỗ nằm ở hộp hiện ra");
+        atHand();
     }
 
     /** The page shows these branches now, for another reason: their rows are picked. None = every branch. */
@@ -306,6 +528,7 @@ final class BranchSide {
         } else if (tree.tree.isSelectionEmpty() && !chosen.isEmpty()) {
             pick(false);
         }
+        atHand();
     }
 
     // =================================================================== looking for a branch
@@ -362,9 +585,43 @@ final class BranchSide {
 
     void show(boolean on) {
         panel.setVisible(on);
-        split.setDividerSize(on ? 6 : 0);
+        split.setDividerSize(on && !narrow ? 6 : 0);
         divide();
         split.revalidate();
+    }
+
+    boolean narrow() {
+        return narrow;
+    }
+
+    /** The list, or only its pictures; the same on the other page. */
+    void narrow(boolean on) {
+        if (on == narrow) {
+            return;
+        }
+        java.awt.Component f = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        boolean here = f != null && javax.swing.SwingUtilities.isDescendingFrom(f, panel);
+        narrow = on;
+        ui.uiPrefs.set(KEY_NARROW, on ? "1" : "0");
+        if (on && !Text.blank(find.getText())) {
+            find.setText("");                         // there is no field in the strip that says why branches are missing
+            type();
+        }
+        cards.show(panel, on ? "strip" : "list");
+        panel.setMinimumSize(new Dimension(least(), 0));
+        atHand();
+        show(shown());
+        panel.repaint();
+        if (here) {
+            (on ? strip : tree.tree).requestFocusInWindow();
+        }
+        if (twin != null) {
+            twin.narrow(on);
+        }
+    }
+
+    private int least() {
+        return Theme.current().scaled(narrow ? BranchShort.STRIP : LEAST);
     }
 
     /** As wide as the user made it, at first about a quarter; what stands beside it always keeps the larger part. */
@@ -374,6 +631,12 @@ final class BranchSide {
             return;
         }
         Theme t = Theme.current();
+        if (narrow) {
+            divided = w;
+            put = t.scaled(BranchShort.STRIP);
+            split.setDividerLocation(put);
+            return;
+        }
         String own = ui.uiPrefs.get(KEY_WIDTH);
         boolean has = own != null && own.matches("\\d{2,4}");
         divided = w;

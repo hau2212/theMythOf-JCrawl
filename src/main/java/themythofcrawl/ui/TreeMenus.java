@@ -29,7 +29,12 @@ final class TreeMenus {
     }
 
     static void show(MainPanel ui, BranchTree tree, Component c, int x, int y) {
-        ClusterMenu m = menu(ui, tree, c, x, y);
+        show(ui, tree, c, x, y, null);
+    }
+
+    /** V_16.24: {@code pins} = on one of them, so what can be done with the pin is there too. */
+    static void show(MainPanel ui, BranchTree tree, Component c, int x, int y, BranchShort pins) {
+        ClusterMenu m = menu(ui, tree, c, x, y, pins);
         if (m != null) {
             m.menu().show(c, x, y);
         }
@@ -37,6 +42,10 @@ final class TreeMenus {
 
     /** The menu for what is picked in the tree now, or null when there is nothing to do with it. */
     static ClusterMenu menu(MainPanel ui, BranchTree tree, Component c, int x, int y) {
+        return menu(ui, tree, c, x, y, null);
+    }
+
+    static ClusterMenu menu(MainPanel ui, BranchTree tree, Component c, int x, int y, BranchShort pins) {
         Node n = tree.selectedNode();
         if (n == null) {
             return null;
@@ -44,7 +53,7 @@ final class TreeMenus {
         List<ApiGroup> many = tree.selectedGroups();
         ClusterMenu m = ClusterMenu.popup();
         switch (n.kind) {
-            case ROOT, FOLDER -> branch(m, ui, tree, n, many, c);
+            case ROOT, FOLDER -> branch(m, ui, tree, n, many, c, pins);
             case HELD_PENDING -> {
                 PendingRequest pr = BranchTree.heldOf(n);
                 if (pr == null) {
@@ -88,7 +97,7 @@ final class TreeMenus {
     }
 
     // =================================================================== nhánh
-    private static void branch(ClusterMenu m, MainPanel ui, BranchTree tree, Node n, List<ApiGroup> many, Component c) {
+    private static void branch(ClusterMenu m, MainPanel ui, BranchTree tree, Node n, List<ApiGroup> many, Component c, BranchShort pins) {
         Engine engine = ui.engine;
         boolean folder = n.kind == Node.Kind.FOLDER;
         String path = folder ? n.branch() : null;
@@ -112,6 +121,11 @@ final class TreeMenus {
         if (folder) {
             boolean now = Hierarchy.same(engine.activeBranch().name(), path);
             m.item("Đặt làm nhánh đích", Icons::aim, now ? "đang là đích" : null, !now, () -> ui.setDestination(path));
+            pin(m, ui, path);
+            if (pins != null) {
+                m.item("Đưa lên trên", Icons::arrowUp, "Alt+Lên", pins.canShift(path, -1), () -> pins.shift(path, -1));
+                m.item("Đưa xuống dưới", Icons::arrowDown, "Alt+Xuống", pins.canShift(path, 1), () -> pins.shift(path, 1));
+            }
         }
 
         List<PendingRequest> held = tree.selectedHeld();
@@ -155,6 +169,11 @@ final class TreeMenus {
             m.cluster(Theme.Cluster.DANGER);
             m.item("Xóa nhánh...", Icons::trash, () -> ui.deleteBranchDialog(path));
         }
+    }
+
+    static void pin(ClusterMenu m, MainPanel ui, String path) {
+        boolean is = ui.engine.pins().has(path);
+        m.item(is ? "Bỏ ghim" : "Ghim lên đầu", Icons::pin, () -> ui.pin(path, !is));
     }
 
     static void waitFor(MainPanel ui, String branch, boolean on) {

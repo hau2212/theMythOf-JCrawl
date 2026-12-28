@@ -343,7 +343,7 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
             arrow(g, th, b.x - arrowBack(th), top + h / 2, tree.isExpanded(row), readable(th, grey ? th.muted : Theme.mix(th.bg, th.fg, 0.72), under));
         }
         if (!sections) {
-            ends(g, tree, th, n, tree.isExpanded(row), under, top, h, grey);
+            ends(g, th, endOf(n, tree.isExpanded(row)), w, under, top, h, tree.isRowSelected(row), grey);
         }
     }
 
@@ -366,7 +366,7 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     }
 
     /** A row of the list: the picked one is a box of its own, like a button that is pressed. */
-    private static void boxed(Graphics2D g, Theme th, Color under, boolean picked, int w, int top, int h) {
+    static void boxed(Graphics2D g, Theme th, Color under, boolean picked, int w, int top, int h) {
         if (under.equals(th.bg)) {
             return;
         }
@@ -379,51 +379,88 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         }
     }
 
+    /** What is said at the right end of a branch: how far it is, or how many APIs, how many of them need a look, a browser that waits. */
+    record End(BranchProgress.Count far, String count, int needs, boolean waits, boolean marked) {
+        String share() {
+            return far.total() > 0 ? far.share() : count;
+        }
+    }
+
+    End endOf(Node n, boolean open) {
+        return new End(progressOf(n), countOf(n), needsOf(n, open), open && !n.isLeaf() ? n.waitsOwn : n.waitsAll, n == marked);
+    }
+
     /** At the right edge, where the eye can run down over all branches: how many APIs, how many of them need a look, where requests go. */
-    private void ends(Graphics2D g, JTree tree, Theme th, Node n, boolean open, Color under, int top, int h, boolean grey) {
-        int x = tree.getWidth() - th.scaled(SIDE + 8);
-        BranchProgress.Count far = progressOf(n);
-        String s = far.total() > 0 ? far.share() : countOf(n);
+    void ends(Graphics2D g, Theme th, End e, int right, Color under, int top, int h, boolean picked, boolean grey) {
+        int x = right - th.scaled(SIDE + 8);
+        BranchProgress.Count far = e.far;
+        String s = e.share();
         if (!s.isEmpty()) {
             Font font = far.done() ? th.smallBoldFont : th.smallFont;
             FontMetrics fm = g.getFontMetrics(font);
             int wide = endWidth(th, fm, s, far), bar = far.total() > 0 ? th.scaled(BAR) : 0, under2 = bar == 0 ? 0 : bar + 1, y = top + (h - fm.getHeight() - under2) / 2;
             g.setFont(font);
-            g.setColor(readable(th, far.done() && !grey ? th.success.text() : tree.isRowSelected(((ThemedTree) tree).getRowForPath(new TreePath(n.getPath()))) ? th.fg : th.muted, under));
+            g.setColor(readable(th, far.done() && !grey ? th.success.text() : picked ? th.fg : th.muted, under));
             g.drawString(s, x - fm.stringWidth(s), y + fm.getAscent());
             if (bar > 0) {
                 line(g, th, far, x - wide, y + fm.getHeight(), wide, bar, under, grey);
             }
             x -= wide + th.scaled(8);
         }
-        int needs = needsOf(n, open);
-        if (needs > 0) {
-            g.setFont(th.smallBoldFont);
-            FontMetrics fm = g.getFontMetrics();
-            String say = String.valueOf(needs);
-            int ph = fm.getHeight() + th.scaled(2), pw = Math.max(ph, fm.stringWidth(say) + th.scaled(10)), y = top + (h - ph) / 2;
-            boolean waits = open && !n.isLeaf() ? n.waitsOwn : n.waitsAll;          // a browser stands still until it is answered
-            Color ink = waits ? th.danger.onSolid() : grey ? readable(th, th.muted, under) : readable(th, th.warning.text(), under);
-            if (waits) {
-                g.setColor(th.danger.solidFill());
-                g.fillRoundRect(x - pw, y, pw, ph, ph, ph);
-            } else {
-                g.setColor(grey ? greyLane(th) : th.warning.base());
-                g.drawRoundRect(x - pw, y, pw - 1, ph - 1, ph, ph);
-            }
-            g.setColor(ink);
-            g.drawString(say, x - pw + (pw - fm.stringWidth(say)) / 2, y + (ph - fm.getHeight()) / 2 + fm.getAscent());
-            x -= pw + th.scaled(8);
+        if (e.needs > 0) {
+            x -= needs(g, th, e, x, top, h, under, grey, th.scaled(2)) + th.scaled(8);
         }
-        if (n == marked) {
+        if (e.marked) {
             int d = th.scaled(7);
-            g.setColor(catches.getAsBoolean() ? th.danger.base() : th.muted);
-            if (catches.getAsBoolean()) {
-                g.fillOval(x - d, top + (h - d) / 2, d, d);
-            } else {
-                g.drawOval(x - d, top + (h - d) / 2, d - 1, d - 1);
-            }
+            here(g, th, x - d, top + (h - d) / 2, d);
         }
+    }
+
+    /** The number of APIs that need a look, in a round box that ends at {@code right}; its width. Full and red while a browser waits for an answer. */
+    int needs(Graphics2D g, Theme th, End e, int right, int top, int h, Color under, boolean grey, int room) {
+        g.setFont(th.smallBoldFont);
+        FontMetrics fm = g.getFontMetrics();
+        String say = e.needs > 999 ? "999+" : String.valueOf(e.needs);
+        int ph = fm.getHeight() + room, pw = Math.max(ph, fm.stringWidth(say) + th.scaled(8) + room), y = top + (h - ph) / 2;
+        Color ink = e.waits ? th.danger.onSolid() : grey ? readable(th, th.muted, under) : readable(th, th.warning.text(), under);
+        g.setColor(e.waits ? th.danger.solidFill() : under);
+        g.fillRoundRect(right - pw, y, pw, ph, ph, ph);
+        if (!e.waits) {
+            g.setColor(grey ? greyLane(th) : th.warning.base());
+            g.drawRoundRect(right - pw, y, pw - 1, ph - 1, ph, ph);
+        }
+        g.setColor(ink);
+        g.drawString(say, right - pw + (pw - fm.stringWidth(say)) / 2, y + (ph - fm.getHeight()) / 2 + fm.getAscent());
+        return pw;
+    }
+
+    /** New requests go here: full while they are captured, only a ring while they are not. */
+    void here(Graphics2D g, Theme th, int x, int y, int d) {
+        g.setColor(catches.getAsBoolean() ? th.danger.base() : th.muted);
+        if (catches.getAsBoolean()) {
+            g.fillOval(x, y, d, d);
+        } else {
+            g.drawOval(x, y, d - 1, d - 1);
+        }
+    }
+
+    /** The branch new requests go to; null = nobody said. */
+    String target() {
+        return capturing.get();
+    }
+
+    /** How much of the right end is taken. */
+    int taken(java.util.function.Function<Font, FontMetrics> fonts, Theme th, End e) {
+        String s = e.share();
+        int taken = th.scaled(SIDE + 8);
+        if (!s.isEmpty()) {
+            taken += endWidth(th, fonts.apply(e.far.done() ? th.smallBoldFont : th.smallFont), s, e.far) + th.scaled(8);
+        }
+        if (e.needs > 0) {
+            FontMetrics fm = fonts.apply(th.smallBoldFont);
+            taken += Math.max(fm.getHeight() + th.scaled(2), fm.stringWidth(e.needs > 999 ? "999+" : String.valueOf(e.needs)) + th.scaled(10)) + th.scaled(8);
+        }
+        return taken + (e.marked ? th.scaled(12) : 0);
     }
 
     /** Green: tested. Yellow right behind it: only some of the roles were sent. The rest is still to do. */
@@ -452,7 +489,7 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     }
 
     /** V_16.24: {@code x} from the left edge of the tree lies on the number or the line of this row. */
-    boolean onProgress(JTree tree, Node n, int x) {
+    boolean onProgress(javax.swing.JComponent tree, Node n, int x) {
         BranchProgress.Count far = sections ? BranchProgress.Count.NONE : progressOf(n);
         Theme th = Theme.of(tree.getBackground(), tree.getForeground());
         return far.total() > 0 && x >= tree.getWidth() - th.scaled(SIDE + 12) - endWidth(th, tree.getFontMetrics(th.smallBoldFont), far.share(), far);
@@ -474,18 +511,7 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
             return tree.fits() ? tree.getWidth() - b.x : b.width;
         }
         Theme th = Theme.of(tree.getBackground(), tree.getForeground());
-        BranchProgress.Count far = progressOf(n);
-        String s = far.total() > 0 ? far.share() : countOf(n);
-        int taken = th.scaled(SIDE + 8);
-        if (!s.isEmpty()) {
-            taken += endWidth(th, tree.getFontMetrics(far.done() ? th.smallBoldFont : th.smallFont), s, far) + th.scaled(8);
-        }
-        int needs = needsOf(n, tree.isExpanded(path));
-        if (needs > 0) {
-            FontMetrics fm = tree.getFontMetrics(th.smallBoldFont);
-            taken += Math.max(fm.getHeight() + th.scaled(2), fm.stringWidth(String.valueOf(needs)) + th.scaled(10)) + th.scaled(8);
-        }
-        return Math.max(0, tree.getWidth() - b.x - taken - (n == marked ? th.scaled(12) : 0));
+        return Math.max(0, tree.getWidth() - b.x - taken(tree::getFontMetrics, th, endOf(n, tree.isExpanded(path))));
     }
 
     private static boolean dropsOn(JTree tree, TreePath path) {

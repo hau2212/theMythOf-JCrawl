@@ -1068,6 +1068,15 @@ public final class Icons {
         return line("sidebar", color, size);
     }
 
+    /** V_16.24: the list beside the page becomes a narrow strip, and a list again. */
+    static Icon sidebarLess(Color color, int size) {
+        return line("sidebar-less", color, size);
+    }
+
+    static Icon sidebarMore(Color color, int size) {
+        return line("sidebar-more", color, size);
+    }
+
     public static Icon menu(Color color, int size) {
         return line("menu", color, size);
     }
@@ -1128,6 +1137,10 @@ public final class Icons {
     /** V_16.23: where the name of the kind stands beside it: a picture, also when the user chose words. */
     static Icon kindIcon(NodeTypeCatalog.NodeType nt, Theme t, int size) {
         return nodeIcon(nt, t, size, null, style == IconStyle.WORD ? IconStyle.LINE : style);
+    }
+
+    static Icon kindIcon(NodeTypeCatalog.NodeType nt, Theme t, int size, Theme.Token colour) {
+        return nodeIcon(nt, t, size, colour, style == IconStyle.WORD ? IconStyle.LINE : style);
     }
 
     private static Icon nodeIcon(NodeTypeCatalog.NodeType nt, Theme t, int size, Theme.Token colour, IconStyle how) {
