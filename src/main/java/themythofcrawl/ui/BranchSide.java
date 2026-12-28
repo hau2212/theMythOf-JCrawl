@@ -66,6 +66,7 @@ final class BranchSide {
         typing.setRepeats(false);
         tree = new BranchTree(engine);
         tree.side(apis, held);
+        tree.progress(() -> ui.progress.now());
         tree.onMove(ui::moveViaDragDrop);
         tree.onChip((c, g, t, x, y) -> ui.chip(c, g, t, x, y));
         tree.onRebuilt(this::rebuilt);

@@ -113,6 +113,8 @@ public final class Config {
     /** V_16.23: how the icon of a branch is drawn (IconStyle), and the static files of a branch in one row ("12 file tĩnh"). */
     public String treeIcons = IconStyle.LINE.name();
     public boolean treeStatics = true;
+    /** V_16.24: the row of filters above the APIs on "Theo nhánh". */
+    public boolean treeChips = true;
     public String treeWorkMode = WorkScope.Mode.DIM.name();
     public boolean treeChains = true;
     public boolean treeApiRow = false;
@@ -161,7 +163,7 @@ public final class Config {
     /** V_16.15: true when the branch trees look the same with both settings (else they are built again). */
     public boolean sameTree(Config o) {
         return showGhosts == o.showGhosts && treeClusterLevel == o.treeClusterLevel && treeChains == o.treeChains
-                && treeApiRow == o.treeApiRow && treeSize().equals(o.treeSize()) && treeStatics == o.treeStatics && treeIcons.equals(o.treeIcons) && treeColorStyle.equals(o.treeColorStyle)
+                && treeApiRow == o.treeApiRow && treeSize().equals(o.treeSize()) && treeStatics == o.treeStatics && treeChips == o.treeChips && treeIcons.equals(o.treeIcons) && treeColorStyle.equals(o.treeColorStyle)
                 && treeColorSource.equals(o.treeColorSource) && treeWorkMode.equals(o.treeWorkMode);
     }
 
@@ -226,6 +228,7 @@ public final class Config {
         m.put("tree_gap", treeGap);
         m.put("tree_icons", treeIcons);
         m.put("tree_statics", treeStatics);
+        m.put("tree_chips", treeChips);
         m.put("tree_work_mode", treeWorkMode);
         m.put("tree_chains", treeChains);
         m.put("tree_api_row", treeApiRow);
@@ -304,6 +307,7 @@ public final class Config {
         c.treeGap = own.gap();
         c.treeIcons = IconStyle.of(s(m, "tree_icons", c.treeIcons)).name();
         c.treeStatics = b(m, "tree_statics", c.treeStatics);
+        c.treeChips = b(m, "tree_chips", c.treeChips);
         c.treeWorkMode = WorkScope.Mode.of(s(m, "tree_work_mode", c.treeWorkMode)).name();
         c.treeChains = b(m, "tree_chains", c.treeChains);
         c.treeApiRow = b(m, "tree_api_row", c.treeApiRow);

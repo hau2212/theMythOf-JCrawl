@@ -88,19 +88,19 @@ final class BranchHead {
     void show(List<String> branches) {
         of = List.copyOf(branches);
         List<ApiGroup> in = groups();
-        String count = in.size() + " API";
+        String count = in.size() + " API", far = count + ui.progress.now().of(of, deep()).after(in.size());
         if (of.isEmpty()) {
-            path.before("").path("Tất cả nhánh").after(count).setToolTipText(null);
+            path.before("").path("Tất cả nhánh").after(far).setToolTipText(null);
             icon.setIcon(Icons.themed(t -> Icons.layers(t.muted, t.scaled(16))));
         } else if (of.size() == 1) {
             String one = of.get(0);
-            path.before("").path(one).after(count).setToolTipText(Hierarchy.normalize(one));
+            path.before("").path(one).after(far).setToolTipText(Hierarchy.normalize(one));
             icon.setIcon(Icons.themed(t -> {
                 Theme.Token k = ui.treeTab == null || ui.treeTab.tree.look() == null ? t.slate : ui.treeTab.tree.look().iconToken(t, one);
                 return Icons.nodeIcon(engine.nodeTypeOf(one), t, t.scaled(16), k);
             }));
         } else {
-            path.before(of.size() + " nhánh:").path("").after(String.join(", ", of.stream().map(Hierarchy::leaf).toList()) + ", " + count)
+            path.before(of.size() + " nhánh:").path("").after(String.join(", ", of.stream().map(Hierarchy::leaf).toList()) + ", " + far)
                     .setToolTipText(String.join("\n", of.subList(0, Math.min(12, of.size()))));
             icon.setIcon(Icons.themed(t -> Icons.layers(t.muted, t.scaled(16))));
         }
@@ -130,7 +130,8 @@ final class BranchHead {
         return false;
     }
 
-    private List<ApiGroup> groups() {
+    /** The APIs of what is shown. */
+    List<ApiGroup> groups() {
         List<ApiGroup> all = engine.groups();
         return of.isEmpty() ? all : all.stream().filter(g -> Hierarchy.within(of, deep(), g.branch())).toList();
     }

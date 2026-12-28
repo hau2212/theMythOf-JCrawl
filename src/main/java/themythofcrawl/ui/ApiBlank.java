@@ -46,6 +46,12 @@ final class ApiBlank {
         }
     }
 
+    /** Something is filtered and none of the APIs is it. {@code by}: what the filters are called. */
+    void filtered(java.util.List<String> by, java.util.List<String> of, Runnable clear) {
+        say("Không có API nào khớp", "Đang lọc: " + String.join(", ", by) + (of.isEmpty() ? "" : of.size() == 1 ? ", nhánh " + themythofcrawl.core.Hierarchy.leaf(of.get(0))
+                : ", " + of.size() + " nhánh") + ".", "Bỏ lọc", clear);
+    }
+
     /** @param below the branches below have some, and are not counted now */
     void branch(int branches, boolean below, int all, Runnable showAll) {
         say(branches == 1 ? "Nhánh này chưa có API" : "Các nhánh này chưa có API", below ? "Các nhánh con có API, đang không hiện vì đang xem Chỉ nhánh này."

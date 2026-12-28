@@ -20,6 +20,7 @@ import javax.swing.tree.TreeCellRenderer;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.app.TagDesk;
+import themythofcrawl.core.BranchProgress;
 import themythofcrawl.core.ApiLook;
 import themythofcrawl.core.Audit;
 import themythofcrawl.core.AuditLevel;
@@ -97,6 +98,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         private State state;
         private boolean dim;
         private boolean columns;
+        private BranchProgress.Count far = BranchProgress.Count.NONE;
         private TreeColumns.Fit fit;
         private themythofcrawl.core.IconStyle icons;
         private TreeSpacing.Size size;
@@ -291,11 +293,12 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         int gen = Theme.generation();
         BranchColorPainter p = BranchColorPainter.of(tree);
         boolean dim = p != null && p.dimmed(n), columns = p != null && p.sections();
+        BranchProgress.Count far = columns ? p.progressOf(n) : BranchProgress.Count.NONE;
         TreeColumns.Fit fit = TreeColumns.fit(tree, th);
         int at = TreeColumns.nodeX(tree, n.getLevel()), room = tree instanceof ThemedTree t && t.fits() && tree.getWidth() > 0 ? tree.getWidth() : 0;
         State s = state(n);
         if (n.renderCache instanceof Row r && r.theme == th && r.gen == gen && r.dim == dim && r.columns == columns && r.icons == Icons.style() && (r.acting == acting || r.api == null) && size(p).equals(r.size) && r.at == at
-                && r.room == room && (!columns || r.fit == fit) && Objects.equals(r.state, s)) {
+                && r.room == room && (!columns || r.fit == fit && r.far.equals(far)) && Objects.equals(r.state, s)) {
             return r;
         }
         Row r = n.renderCache instanceof Row was ? was : new Row();
@@ -303,6 +306,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         r.theme = th;
         r.gen = gen;
         r.state = s;
+        r.far = far;
         r.dim = dim;
         r.columns = columns;
         r.icons = Icons.style();
@@ -498,7 +502,7 @@ public final class TreeRenderer extends JComponent implements TreeCellRenderer, 
         if (m != null && n.level.flagged()) {
             chips.add(new Chip(compactVerdict(m.verdictChip()), th.audit(n.level), null, null));
         }
-        String count = m == null || m.countChip() == null ? "" : m.countChip();
+        String count = m == null || m.countChip() == null ? "" : m.countChip().replaceFirst("^\\d+ API", "$0" + r.far.after(n.lying));
         int after = getFontMetrics(th.baseFont).stringWidth(count) + gap + chips.stream().mapToInt(c -> chipWidth(th, c) + gap).sum();
         int room = r.room == 0 ? Integer.MAX_VALUE : r.room - r.at - x - after - gap;
         r.quiet = all.size() - 1;

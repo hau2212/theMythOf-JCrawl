@@ -2,6 +2,7 @@ package themythofcrawl.ui;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -20,6 +21,7 @@ import javax.swing.tree.TreePath;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.BranchColors;
+import themythofcrawl.core.BranchProgress;
 import themythofcrawl.core.Config;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.TreeSpacing;
@@ -50,6 +52,8 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     /** How far a role is pushed in below its API; the same whatever the step of the branches is. */
     static final int ROLE_STEP = 18;
     private static final double GREY_LINE = 0.24;
+    /** V_16.24: how long and how high the line under "3/6" is. */
+    private static final int LINE = 44, BAR = 3;
 
     private final Engine engine;
     /** Colours of the clusters, by path key; from every branch of the workspace, not only the shown ones. */
@@ -67,6 +71,8 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     private java.util.function.Supplier<String> capturing = () -> null;
     private java.util.function.BooleanSupplier catches = () -> false;
     private Object marked;
+    /** V_16.24: how far each branch is; nothing in a tree where that is not said. */
+    private java.util.function.Supplier<BranchProgress> progress = () -> BranchProgress.NOTHING;
 
     BranchColorPainter(Engine engine) {
         this.engine = engine;
@@ -126,6 +132,16 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     void capturing(java.util.function.Supplier<String> branch, java.util.function.BooleanSupplier on) {
         capturing = branch;
         catches = on;
+    }
+
+    void progress(java.util.function.Supplier<BranchProgress> p) {
+        progress = p;
+    }
+
+    /** How far the branch of this row is: a heading speaks for the APIs right below it, a row of the list for the branches in it too. */
+    BranchProgress.Count progressOf(Node n) {
+        String key = n.kind == Node.Kind.ROOT ? "" : n.kind == Node.Kind.FOLDER ? String.valueOf(n.key).substring(1) : null;
+        return key == null ? BranchProgress.Count.NONE : sections ? progress.get().own(key) : progress.get().with(key);
     }
 
     /** The row under the mouse, -1 = none; true when that changed. */
@@ -366,13 +382,19 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
     /** At the right edge, where the eye can run down over all branches: how many APIs, how many of them need a look, where requests go. */
     private void ends(Graphics2D g, JTree tree, Theme th, Node n, boolean open, Color under, int top, int h, boolean grey) {
         int x = tree.getWidth() - th.scaled(SIDE + 8);
-        String s = countOf(n);
+        BranchProgress.Count far = progressOf(n);
+        String s = far.total() > 0 ? far.share() : countOf(n);
         if (!s.isEmpty()) {
-            g.setFont(th.smallFont);
-            FontMetrics fm = g.getFontMetrics();
-            g.setColor(readable(th, th.muted, under));
-            g.drawString(s, x - fm.stringWidth(s), top + (h - fm.getHeight()) / 2 + fm.getAscent());
-            x -= Math.max(fm.stringWidth(s), s.matches("\\d*") ? fm.stringWidth("00") : 0) + th.scaled(8);
+            Font font = far.done() ? th.smallBoldFont : th.smallFont;
+            FontMetrics fm = g.getFontMetrics(font);
+            int wide = endWidth(th, fm, s, far), bar = far.total() > 0 ? th.scaled(BAR) : 0, under2 = bar == 0 ? 0 : bar + 1, y = top + (h - fm.getHeight() - under2) / 2;
+            g.setFont(font);
+            g.setColor(readable(th, far.done() && !grey ? th.success.text() : tree.isRowSelected(((ThemedTree) tree).getRowForPath(new TreePath(n.getPath()))) ? th.fg : th.muted, under));
+            g.drawString(s, x - fm.stringWidth(s), y + fm.getAscent());
+            if (bar > 0) {
+                line(g, th, far, x - wide, y + fm.getHeight(), wide, bar, under, grey);
+            }
+            x -= wide + th.scaled(8);
         }
         int needs = needsOf(n, open);
         if (needs > 0) {
@@ -404,6 +426,38 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
         }
     }
 
+    /** Green: tested. Yellow right behind it: only some of the roles were sent. The rest is still to do. */
+    private static void line(Graphics2D g, Theme th, BranchProgress.Count far, int x, int y, int w, int h, Color under, boolean grey) {
+        g.setColor(Theme.mix(under, th.fg, 0.18));
+        g.fillRoundRect(x, y, w, h, h, h);
+        int green = part(far.tested(), far.total(), w), yellow = Math.min(w - green, part(far.partly(), far.total(), w));
+        if (yellow > 0) {
+            g.setColor(grey ? greyLane(th) : th.warning.base());
+            g.fillRoundRect(x, y, green + yellow, h, h, h);
+        }
+        if (green > 0) {
+            g.setColor(grey ? greyLane(th) : th.success.base());
+            g.fillRoundRect(x, y, green, h, h, h);
+        }
+    }
+
+    /** Never nothing for something, and never everything while something is missing. */
+    static int part(int n, int of, int w) {
+        return n <= 0 || of <= 0 ? 0 : n >= of ? w : Math.max(3, Math.min(w - 3, Math.round(w * (float) n / of)));
+    }
+
+    /** All lines of a list are equally long, and stand below each other. */
+    private static int endWidth(Theme th, FontMetrics fm, String s, BranchProgress.Count far) {
+        return Math.max(fm.stringWidth(s), far.total() > 0 ? th.scaled(LINE) : s.matches("\\d*") ? fm.stringWidth("00") : 0);
+    }
+
+    /** V_16.24: {@code x} from the left edge of the tree lies on the number or the line of this row. */
+    boolean onProgress(JTree tree, Node n, int x) {
+        BranchProgress.Count far = sections ? BranchProgress.Count.NONE : progressOf(n);
+        Theme th = Theme.of(tree.getBackground(), tree.getForeground());
+        return far.total() > 0 && x >= tree.getWidth() - th.scaled(SIDE + 12) - endWidth(th, tree.getFontMetrics(th.smallBoldFont), far.share(), far);
+    }
+
     /** "18" while the list stands beside the APIs, a few words where a branch is picked. */
     private static String countOf(Node n) {
         return (n.kind != Node.Kind.FOLDER && n.kind != Node.Kind.ROOT) || n.folderMeta == null || n.folderMeta.countChip() == null ? "" : n.folderMeta.countChip();
@@ -420,11 +474,11 @@ final class BranchColorPainter implements ThemedTree.RowDecorator {
             return tree.fits() ? tree.getWidth() - b.x : b.width;
         }
         Theme th = Theme.of(tree.getBackground(), tree.getForeground());
-        String s = countOf(n);
+        BranchProgress.Count far = progressOf(n);
+        String s = far.total() > 0 ? far.share() : countOf(n);
         int taken = th.scaled(SIDE + 8);
         if (!s.isEmpty()) {
-            FontMetrics fm = tree.getFontMetrics(th.smallFont);
-            taken += Math.max(fm.stringWidth(s), s.matches("\\d*") ? fm.stringWidth("00") : 0) + th.scaled(8);
+            taken += endWidth(th, tree.getFontMetrics(far.done() ? th.smallBoldFont : th.smallFont), s, far) + th.scaled(8);
         }
         int needs = needsOf(n, tree.isExpanded(path));
         if (needs > 0) {

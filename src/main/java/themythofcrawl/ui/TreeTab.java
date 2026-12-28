@@ -21,6 +21,7 @@ import javax.swing.SwingUtilities;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.ActionEngine;
+import themythofcrawl.core.ApiLook;
 import themythofcrawl.core.Hierarchy;
 import themythofcrawl.core.ProxyInterceptQueue;
 import themythofcrawl.core.ProxyInterceptQueue.PendingRequest;
@@ -31,6 +32,7 @@ import themythofcrawl.core.WorkScope;
 import themythofcrawl.model.ApiGroup;
 import themythofcrawl.model.RoleResult;
 import themythofcrawl.ui.kit.BarButton;
+import themythofcrawl.ui.kit.OneRow;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -53,6 +55,10 @@ final class TreeTab {
     final BranchSide side;
     final BranchHead head;
     final ApiBlank blank;
+    /** V_16.24: the same filters as on "Bảng API", counted in the branch that is looked at. */
+    final ApiChips chips = new ApiChips(() -> setKind(this.chips.on()));
+    final OneRow filters = new OneRow(34);
+    private final JPanel filterRow = ListPage.framed(filters, t -> t.bg);
     final PageTools bar;
     private final BarButton windowBtn;
     private final JPanel top = new JPanel(new BorderLayout());
@@ -108,6 +114,8 @@ final class TreeTab {
         callTabs = new CallTabs(ui, pair.panel, new Acts(), new HeldBar(ui, this::resolveShownHeld, this::formatCurrentRequestJson, this::closeHeld));
 
         tree.sections();
+        tree.progress(() -> ui.progress.now());
+        chips.put(filters);
         tree.onRebuilt(this::work);                 // a branch that is worked on may have another name now
         JScrollPane scroll = MainPanel.scroll(tree.tree);
         scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -115,8 +123,9 @@ final class TreeTab {
         middle.add(scroll, "apis");
         middle.add(blank.panel, "empty");
         JPanel main = new JPanel(new BorderLayout());
+        main.add(filterRow, BorderLayout.NORTH);
         main.add(middle, BorderLayout.CENTER);
-        main.setMinimumSize(new Dimension(Theme.current().scaled(200), Theme.current().scaled(90)));
+        main.setMinimumSize(new Dimension(Theme.current().scaled(200), Theme.current().scaled(110)));
         callTabs.setMinimumSize(new Dimension(0, Theme.current().scaled(120)));
         pair.panel.setPreferredSize(new Dimension(600, 200));
         lower = new SideSplit(ui.uiPrefs, KEY_DETAIL, main, callTabs, true);
@@ -185,6 +194,32 @@ final class TreeTab {
         focus(side.chosen(), deep);
     }
 
+    /** V_16.24: as on "Bảng API", where the user comes from. */
+    void look(List<String> branches, boolean deep, ApiLook kind) {
+        if (filters()) {
+            chips.set(kind);
+            tree.setKind(kind);
+        }
+        look(branches, deep);
+    }
+
+    /** The row of filters is there: it can be switched off in "Hiển thị". */
+    boolean filters() {
+        return engine.config().treeChips;
+    }
+
+    /** Only the APIs of this kind, null = all of them. */
+    void setKind(ApiLook k) {
+        if (chips.on() != k) {
+            chips.choose(k);                        // comes back here
+            return;
+        }
+        tree.setKind(k);
+        tree.tree.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
+        words();
+        syncPicked();
+    }
+
     private void focus(List<String> of, boolean deep) {
         boolean same = of.equals(tree.focus()) && (of.isEmpty() || deep == tree.focusRecursive());
         of.forEach(tree::openHeading);
@@ -241,16 +276,34 @@ final class TreeTab {
 
     /** The line above the APIs, and what stands there when there are none. */
     private void words() {
+        if (!filters() && chips.on() != null) {
+            chips.set(null);                        // nobody could see why something is missing
+            tree.setKind(null);
+        }
         head.show(side.chosen());
         boolean none = tree.empty();
         int all = engine.groups().size();
-        if (none && all > 0) {
+        filterRow.setVisible(filters() && all > 0);
+        if (filterRow.isVisible()) {
+            chips.show(filters, head.groups());
+            filters.revalidate();
+        }
+        if (none && all > 0 && chips.on() != null) {
+            blank.filtered(List.of(chips.on().label), side.chosen(), () -> setKind(null));
+        } else if (none && all > 0) {
             blank.branch(side.chosen().size(), !head.deep() && head.deeper(), all, this::clearFocusBranch);
         } else if (none) {
             blank.nothing();
         }
         cards.show(middle, none ? "empty" : "apis");
         lower.filled(all > 0 || engine.proxyQueue().pendingCount() > 0);
+    }
+
+    /** V_16.24: the branches are counted again. */
+    void counted() {
+        head.sync();
+        side.tree.tree.repaint();
+        tree.tree.repaint();
     }
 
     /** Like on "Bảng API": while an API is picked, the other branches step back. */
@@ -271,6 +324,9 @@ final class TreeTab {
         if (g != null) {
             tree.openHeading(g.branch());
             tree.rebuild(engine.config().showGhosts);
+            if (!tree.has(g)) {
+                setKind(null);                      // it is asked for, whatever is filtered
+            }
             tree.selectGroup(g);
             showEntry(g, g.origResult());
         }

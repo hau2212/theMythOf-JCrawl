@@ -31,6 +31,7 @@ import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 
 import themythofcrawl.app.Engine;
+import themythofcrawl.core.ApiLook;
 import themythofcrawl.core.Audit;
 import themythofcrawl.core.AuditLevel;
 import themythofcrawl.core.Hierarchy;
@@ -106,6 +107,12 @@ public final class BranchTree {
     private boolean picking;
     private Map<String, String> said = Map.of();
     private Runnable rebuilt = () -> { };
+    /** V_16.24: only APIs of this kind, null = all of them. */
+    private ApiLook kind;
+    /** The next {@link #rebuild} asks the filter anew: what was picked does not stay because of that. */
+    private boolean anew;
+    /** V_16.24: while something is filtered, every API that lies right in a branch; a heading speaks for all of them. */
+    private Map<Object, List<ApiGroup>> lying = Map.of();
     /** Every row of the tree by key; a branch written on the row of a chain is found by its own key too. */
     private Map<Object, Node> branchRows = Map.of();
 
@@ -380,6 +387,13 @@ public final class BranchTree {
             }
         }
 
+        /** V_16.24: on the number at the right, how far the branch is; elsewhere its whole path. */
+        @Override
+        public String getToolTipText(MouseEvent e) {
+            int row = look == null ? -1 : rowAt(e.getY());
+            return row >= 0 && getPathForRow(row).getLastPathComponent() instanceof Node n && look.onProgress(this, n, e.getX()) ? look.progressOf(n).says() : super.getToolTipText(e);
+        }
+
         /** The row was picked already: the selection is the same, the branch it means is not. */
         void otherPart(TreePath p) {
             repaintRow(p);
@@ -433,7 +447,26 @@ public final class BranchTree {
     void setFocus(List<String> paths, boolean recursive) {
         focus = paths.stream().map(Hierarchy::normalize).distinct().toList();
         focusRecursive = recursive;
+        anew = true;
         rebuild(engine.config().showGhosts);
+    }
+
+    /** V_16.24: only the APIs of this kind, null = every one. Requests that wait for an answer always stay: a browser stands still because of them. */
+    void setKind(ApiLook k) {
+        if (kind != k) {
+            kind = k;
+            anew = true;
+            rebuild(engine.config().showGhosts);
+        }
+    }
+
+    ApiLook kind() {
+        return kind;
+    }
+
+    /** There is a row for this API, in an open branch or in a closed one. */
+    boolean has(ApiGroup g) {
+        return branchRows.get("G" + g.gid()) instanceof Node n && n.payload == g;
     }
 
     public void clearFocus() {
@@ -724,9 +757,14 @@ public final class BranchTree {
             }
         }
         renames.clear();
+        // nobody wants a row to go away while he works on it: it was sent, and is no longer "Chưa gửi"
+        Set<ApiGroup> kept = kind == null || anew ? Set.of() : Set.copyOf(selectedGroups());
+        anew = false;
         List<ApiGroup> allGroups = engine.groups();
         List<ApiGroup> groups = focus.isEmpty() ? allGroups
                 : allGroups.stream().filter(g -> matchesFocus(g.branch())).toList();
+        List<ApiGroup> shown = kind == null ? groups : groups.stream().filter(g -> kind.is(g) || kept.contains(g)).toList();
+        lying = kind == null ? Map.of() : groups.stream().collect(java.util.stream.Collectors.groupingBy(g -> "F" + Hierarchy.key(g.branch())));
         List<Branch> branches = engine.branches();
         Map<String, int[]> counts = Audit.prefixCounts(groups);
         Map<String, Integer> pend = new HashMap<>(), needsAll = new HashMap<>(), needsOwn = new HashMap<>();
@@ -764,7 +802,7 @@ public final class BranchTree {
         }
         Map<String, List<PlacementBook.Record>> ghosts = new LinkedHashMap<>();
         Map<String, Integer> ghostCount = new HashMap<>();
-        if (showGhosts && showHeld) {          // beside the headings they stand there
+        if (showGhosts && showHeld && kind == null) {          // beside the headings they stand there
             for (PlacementBook.Record r : engine.book().records()) {
                 if (r.gid == null && r.place != null && matchesFocus(r.place)) {
                     ghosts.computeIfAbsent(Hierarchy.key(r.place), k -> new ArrayList<>()).add(r);
@@ -829,7 +867,7 @@ public final class BranchTree {
             nodes.put(hn.key, hn);
             ownApis.computeIfAbsent(leaf, k -> new ArrayList<>()).add(hn);
         }
-        for (ApiGroup g : showApis ? groups : List.<ApiGroup>of()) {
+        for (ApiGroup g : showApis ? shown : List.<ApiGroup>of()) {
             Node leaf = nodes.get("F" + Hierarchy.key(g.branch()));
             if (leaf == null) {
                 continue;
@@ -852,7 +890,7 @@ public final class BranchTree {
         });
         missingRows.clear();
         var ms = missingSource;
-        Map<String, List<themythofcrawl.project.ProjectData.Row>> missing = ms == null || picking ? Map.of() : ms.get();
+        Map<String, List<themythofcrawl.project.ProjectData.Row>> missing = ms == null || picking || kind != null ? Map.of() : ms.get();
         if (missing != null) {
             missing.forEach((fkey, rows) -> {
                 Node folder = nodes.get("F" + fkey);
@@ -877,7 +915,7 @@ public final class BranchTree {
         }
         serverRows.clear();
         var so = serverOnlySource;
-        Map<String, List<themythofcrawl.project.ProjectData.Row>> srv = so == null || picking ? null : so.get();
+        Map<String, List<themythofcrawl.project.ProjectData.Row>> srv = so == null || picking || kind != null ? null : so.get();
         if (srv != null) {
             srv.forEach((fkey, rows) -> {
                 Node folder = null;
@@ -1119,7 +1157,7 @@ public final class BranchTree {
         Node apiParent = folder;
         boolean apisOpen = folderOpen;
         if (engine.config().treeApiRow && !apis.isEmpty() && !subfolders.isEmpty() && !look.sections()) {
-            Node bucket = apisBucket(folder, apis);
+            Node bucket = apisBucket(folder, apis, null);
             nodes.put(bucket.key, bucket);
             folder.add(bucket);
             boolean hasDirectHeld = apis.stream().anyMatch(x -> x.kind == Node.Kind.HELD_PENDING);
@@ -1153,7 +1191,8 @@ public final class BranchTree {
                     }
                 }
                 if (!members.isEmpty()) {
-                    Node clNode = clusterNode(folder, cl, members);
+                    Node clNode = clusterNode(folder, cl, lying.containsKey(folder.key) ? lying.get(folder.key).stream().filter(g -> cl.gids().contains(g.gid())).toList()
+                            : members.stream().map(n -> (ApiGroup) n.payload).toList());
                     nodes.put(clNode.key, clNode);
                     apiParent.add(clNode);
                     boolean clOpen = apisOpen && !cl.collapsed();
@@ -1278,26 +1317,19 @@ public final class BranchTree {
 
     /** What stands in a heading is about the APIs right below it. */
     private Node heading(Node folder, List<Node> has) {
-        Node about = apisBucket(folder, has);
+        Node about = apisBucket(folder, has, lying.get(folder.key));
         String path = (String) folder.payload;
         Node h = new Node(Node.Kind.FOLDER, path, folder.label, about.level, folder.key, folder.depth, new Node.FolderMeta(folder.folderMeta.name(), null,
                 about.folderMeta.countChip(), about.folderMeta.verdictChip(), about.folderMeta.pendingChip(), null));
+        h.lying = lying.containsKey(folder.key) ? lying.get(folder.key).size() : (int) has.stream().filter(n -> n.kind == Node.Kind.GROUP).count();
         List<String> parts = Hierarchy.split(path);
         int above = focus.size() == 1 && Hierarchy.matchesPrefix(path, focus.get(0)) ? Hierarchy.depth(focus.get(0)) : 0;
         h.way = List.copyOf(parts.subList(Math.min(above, parts.size() - 1), parts.size()));
         return h;
     }
 
-    private static Node clusterNode(Node folder, themythofcrawl.model.GroupCluster cl, List<Node> members) {
-        List<ApiGroup> gs = new ArrayList<>(members.size());
-        int pending = 0;
-        for (Node n : members) {
-            ApiGroup g = (ApiGroup) n.payload;
-            gs.add(g);
-            if (g.pending()) {
-                pending++;
-            }
-        }
+    private static Node clusterNode(Node folder, themythofcrawl.model.GroupCluster cl, List<ApiGroup> gs) {
+        int pending = (int) gs.stream().filter(ApiGroup::pending).count();
         Audit.Verdict v = Audit.branch(gs);
         String count = gs.size() + " API";
         Node.FolderMeta meta = new Node.FolderMeta(cl.name(), "Nhóm", count, v.summary(),
@@ -1306,21 +1338,10 @@ public final class BranchTree {
                 "C" + cl.id(), folder.depth, meta);
     }
 
-    private static Node apisBucket(Node folder, List<Node> apis) {
-        List<ApiGroup> gs = new ArrayList<>(apis.size());
-        int pending = 0;
-        int held = 0;
-        for (Node n : apis) {
-            if (n.payload instanceof ApiGroup g) {
-                gs.add(g);
-                if (g.pending()) {
-                    pending++;
-                }
-            } else if (n.kind == Node.Kind.HELD_PENDING) {
-                held++;
-                pending++;
-            }
-        }
+    /** {@code every}: all that lies there, also what is filtered away; null = {@code apis} is everything. */
+    private static Node apisBucket(Node folder, List<Node> apis, List<ApiGroup> every) {
+        List<ApiGroup> gs = every != null ? every : apis.stream().map(n -> n.payload).filter(ApiGroup.class::isInstance).map(ApiGroup.class::cast).toList();
+        int held = (int) apis.stream().filter(n -> n.kind == Node.Kind.HELD_PENDING).count(), pending = held + (int) gs.stream().filter(ApiGroup::pending).count();
         Audit.Verdict v = Audit.branch(gs);
         String count = gs.size() + " API" + (held > 0 ? " · " + held + " chờ duyệt" : "");
         Node.FolderMeta meta = new Node.FolderMeta("API của nhánh", null, count, v.summary(),
@@ -1649,6 +1670,11 @@ public final class BranchTree {
     }
 
     // ------------------------------------------------------------------ chips
+    /** V_16.24: how far each branch is, see {@link BranchProgress}. */
+    void progress(java.util.function.Supplier<themythofcrawl.core.BranchProgress> p) {
+        look.progress(p);
+    }
+
     /** V_16.21: the chips behind "+n" of the row at this place. */
     List<TreeRenderer.Folded> foldedAt(int x, int y) {
         TreePath path = tree.getPathForLocation(x, y);

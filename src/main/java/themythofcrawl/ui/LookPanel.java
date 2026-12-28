@@ -40,6 +40,7 @@ final class LookPanel {
             .map(s -> new SegmentedToggle.Option(s.label, s.says, null, (java.util.function.Function<Theme, javax.swing.Icon>) null)).toArray(SegmentedToggle.Option[]::new));
     final SegmentedToggle others = new SegmentedToggle("Làm xám", "Để nguyên");
     final SegmentedToggle statics = new SegmentedToggle("Gộp một dòng", "Từng dòng");
+    final SegmentedToggle chips = new SegmentedToggle("Hiện", "Ẩn");
     private final MainPanel ui;
     private final JPanel rows = new JPanel(new GridBagLayout());
     private int line;
@@ -64,6 +65,7 @@ final class LookPanel {
         line("Icon của nhánh", icons, null, null);
         line("Nhánh không chọn", others, null, "Khi đang chọn một nhánh hoặc một API");
         line("File tĩnh", statics, null, "Ảnh, font, css, js trong một nhánh");
+        line("Hàng lọc nhanh", chips, null, "Tất cả, Cần xem, Chưa gửi... ngay dưới tên nhánh ở trang Theo nhánh");
         line("", new LinkButton("Cài đặt giao diện khác", () -> {
             popup.setVisible(false);
             ui.settings.go(Setting.Part.LOOK);
@@ -72,6 +74,7 @@ final class LookPanel {
         icons.onChange(i -> set(c -> c.treeIcons = IconStyle.values()[i].name()));
         others.onChange(i -> set(c -> c.treeWorkMode = (i == 0 ? WorkScope.Mode.DIM : WorkScope.Mode.NONE).name()));
         statics.onChange(i -> set(c -> c.treeStatics = i == 0));
+        chips.onChange(i -> set(c -> c.treeChips = i == 0));
         Theme t = Theme.current();
         popup.setBackground(t.surface);
         popup.setBorder(BorderFactory.createLineBorder(t.border));
@@ -155,6 +158,7 @@ final class LookPanel {
         icons.setSelectedIndex(IconStyle.of(c.treeIcons).ordinal());
         others.setSelectedIndex(WorkScope.Mode.of(c.treeWorkMode) == WorkScope.Mode.NONE ? 1 : 0);
         statics.setSelectedIndex(c.treeStatics ? 0 : 1);
+        chips.setSelectedIndex(c.treeChips ? 0 : 1);
     }
 
     /** What the user settled on, into the settings. */

@@ -145,7 +145,7 @@ class V1623TwoPaneTest {
                 t.tree.expandFolders(true);
                 List<String> want = e.groups().stream().filter(g -> of.isEmpty() || Hierarchy.within(of, deep, g.branch())).map(ApiGroup::path).sorted().toList();
                 assertEquals(want, shown(t.tree).stream().filter(x -> x.startsWith("/")).sorted().toList(), of + " deep " + deep);
-                assertTrue((" " + t.head.path.after()).endsWith(" " + want.size() + " API"), of + ": " + t.head.path.after() + ", " + want.size());
+                assertTrue((" " + t.head.path.after().replaceFirst(", [0-9/]+ đã test$", "")).endsWith(" " + want.size() + " API"), of + ": " + t.head.path.after() + ", " + want.size());
             }
         });
     }

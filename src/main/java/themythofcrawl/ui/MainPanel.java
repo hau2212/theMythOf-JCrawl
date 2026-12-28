@@ -162,6 +162,8 @@ public final class MainPanel {
     private OldTeam oldTeam;
     /** V_11.4: project of the open workspace (list x accounts, team sync, reports). */
     final ProjectService project;
+    /** V_16.24: how far every branch is. */
+    final Progress progress;
     final PlacesPage places;
     final MatrixPage matrix;
     final BugsPage bugs;
@@ -271,6 +273,7 @@ public final class MainPanel {
         spotlight = new SpotlightDialog(this);
         toastPane.setModalOverlay(spotlight);
         project = new ProjectService(this);
+        progress = new Progress(engine, p -> counted());
         api = new ApiTab(this);
         String savedLayout = uiPrefs.get(ApiTab.KEY_LAYOUT);
         if (savedLayout != null && savedLayout.contains("header=0")) {
@@ -517,8 +520,11 @@ public final class MainPanel {
         boolean list = collectView != v && treeTab != null && api != null;
         if (list && v == VIEW_API && collectView == VIEW_BRANCH) {        // V_16.23: both have the same list, and the same branch is chosen in it
             api.look(treeTab.side.chosen(), treeTab.head.deep());
+            if (treeTab.filters()) {
+                api.setKind(treeTab.chips.on());
+            }
         } else if (list && v == VIEW_BRANCH && collectView == VIEW_API) {
-            treeTab.look(api.branches(), api.head.deep());
+            treeTab.look(api.branches(), api.head.deep(), api.chips.on());
         }
         collectView = v;
         ((java.awt.CardLayout) treeViews.getLayout()).show(treeViews, VIEW_CARDS[v]);
@@ -809,6 +815,7 @@ public final class MainPanel {
             window.dispose();
         }
         treeTab.dispose();
+        progress.dispose();
     }
 
     // =================================================================== header
@@ -1178,6 +1185,9 @@ public final class MainPanel {
             matrix.stale = true;
             bugs.stale = true;
         }
+        if (force || b.structure() || b.status() || !b.added().isEmpty() || !b.dirty().isEmpty()) {
+            progress.changed();
+        }
         if (carry.state.child() && (b.structure() || !b.dirty().isEmpty())) {
             carry.refresh(false);
         }
@@ -1211,6 +1221,13 @@ public final class MainPanel {
         } else if (queueActive) {
             syncHeader();
         }
+    }
+
+    /** V_16.24: branches are further than before, or not as far. */
+    private void counted() {
+        treeTab.counted();
+        api.head.sync();
+        api.side.tree.tree.repaint();
     }
 
     /** V_16.16: the project gave other numbers. */

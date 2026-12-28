@@ -61,6 +61,11 @@ final class ApiChips {
         changed.run();
     }
 
+    /** Without asking for anything: the caller shows it. */
+    void set(ApiLook l) {
+        on = l;
+    }
+
     boolean lets(ApiGroup g) {
         return on == null || on.is(g);
     }

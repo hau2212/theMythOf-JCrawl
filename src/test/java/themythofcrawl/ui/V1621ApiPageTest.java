@@ -149,6 +149,11 @@ class V1621ApiPageTest {
         }
     }
 
+    /** V_16.24: "4 API, 1 đã test". The second half is counted in the background, see V1624FilterTest. */
+    private static String count(ApiTab p) throws Exception {
+        return ListWorld.get(p.head.path::after).replaceFirst(", [0-9/]+ đã test$", "");
+    }
+
     @Test
     void aClickInTheTreeChoosesTheBranchAndTheLineAboveSaysSo() throws Exception {
         ListWorld w = world();
@@ -161,12 +166,12 @@ class V1621ApiPageTest {
             w.act(() -> assertTrue(p.tree.selectBranchPath(ListWorld.CART)));
             assertEquals(cart, ListWorld.get(() -> p.table.getRowCount()).longValue());
             assertEquals(ListWorld.CART, ListWorld.get(p.head.path::path));
-            assertEquals(cart + " API", ListWorld.get(p.head.path::after));
+            assertEquals(cart + " API", count(p));
             assertTrue(ListWorld.get(() -> ListWorld.texts(p.head.panel)).containsAll(List.of("Xem tất cả", "Gửi cả nhánh")));
             assertEquals(true, ListWorld.get(p.head::deep), "with the branches below it");
             w.act(() -> p.head.deep.setSelectedIndex(0, true));
             assertEquals(own, ListWorld.get(() -> p.table.getRowCount()).longValue());
-            assertEquals(own + " API", ListWorld.get(p.head.path::after));
+            assertEquals(own + " API", count(p));
             w.act(() -> p.head.deep.setSelectedIndex(1, true));
             // two branches at once
             w.act(() -> {
@@ -174,7 +179,7 @@ class V1621ApiPageTest {
             });
             long two = cart + w.t.engine.groups().stream().filter(g -> g.branch().startsWith(ListWorld.USER)).count();
             assertEquals(two, ListWorld.get(() -> p.table.getRowCount()).longValue());
-            assertTrue(ListWorld.get(p.head.path::after).endsWith(two + " API"));
+            assertTrue(count(p).endsWith(two + " API"));
             assertEquals(2, ListWorld.get(p.head::branches).size());
             w.act(() -> p.head.all.doClick(0));
             assertEquals("Tất cả nhánh", ListWorld.get(p.head.path::path));

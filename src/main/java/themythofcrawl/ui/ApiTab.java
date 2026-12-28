@@ -645,7 +645,7 @@ final class ApiTab {
         if (groupModel.size() > 0 && by.isEmpty()) {
             blank.branch(of.size(), !head.deep() && groupModel.deeper(), groupModel.size(), this::showAll);
         } else if (groupModel.size() > 0) {
-            blank.say("Không có API nào khớp", "Đang lọc: " + String.join(", ", by) + (of.isEmpty() ? "" : of.size() == 1 ? ", nhánh " + Hierarchy.leaf(of.get(0)) : ", " + of.size() + " nhánh") + ".", "Bỏ lọc", this::clearFilters);
+            blank.filtered(by, of, this::clearFilters);
         } else {
             blank.nothing();
         }

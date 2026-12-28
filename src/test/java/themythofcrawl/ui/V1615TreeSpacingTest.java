@@ -101,6 +101,7 @@ class V1615TreeSpacingTest {
                 c.treeGap = 19;
                 c.treeIcons = "WORD";
                 c.treeStatics = !c.treeStatics;
+                c.treeChips = !c.treeChips;
             });
             themythofcrawl.core.Config back = themythofcrawl.core.Config.fromMap(s.e.config().toMap());
             assertEquals("WIDE", back.treeSpacing);
@@ -113,6 +114,7 @@ class V1615TreeSpacingTest {
             assertEquals(List.of(41, 13, 19), List.of(back.treeRow, back.treeIndent, back.treeGap));
             assertEquals("WORD", back.treeIcons);
             assertEquals(!new themythofcrawl.core.Config().treeStatics, back.treeStatics);
+            assertEquals(false, back.treeChips);
         }
     }
 }

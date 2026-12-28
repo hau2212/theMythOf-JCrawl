@@ -31,6 +31,8 @@ public final class Node extends DefaultMutableTreeNode {
     /** V_16.23: a browser waits for an answer, right in this branch or somewhere below it. */
     boolean waitsOwn;
     boolean waitsAll;
+    /** V_16.24: how many APIs lie right in the branch of a heading, also those that are filtered away now. */
+    int lying;
     /** V_16.23: the names written in a heading: the way from what is chosen in the list, the branch itself last. */
     java.util.List<String> way = java.util.List.of();
     public Object renderCache;
