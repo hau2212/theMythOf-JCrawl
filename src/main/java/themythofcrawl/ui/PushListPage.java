@@ -35,7 +35,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
-import javax.swing.JSplitPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
@@ -88,8 +87,7 @@ final class PushListPage {
     final JLabel which = Ui.bold(" "), about = Ui.muted(" ");
     private final MainPanel ui;
     private final PushList list;
-    private final UiHost.Viewer reqView;
-    private final UiHost.Viewer respView;
+    private final MessagePair pair;
     private final SideSplit split;
     private final CardLayout cards = new CardLayout();
     private final JPanel middle = new JPanel(cards);
@@ -117,8 +115,7 @@ final class PushListPage {
     PushListPage(MainPanel ui, PushList list) {
         this.ui = ui;
         this.list = list;
-        reqView = ui.host.requestViewer(false);
-        respView = ui.host.responseViewer();
+        pair = new MessagePair(ui, PairLook.PUSH, false);
         bars();
         panel.add(ListPage.framed(bar, t -> t.surface), BorderLayout.NORTH);
         table.types(NOTE, (id, words) -> list.setNote(id, words)).page(this::showPicked);
@@ -151,6 +148,7 @@ final class PushListPage {
         middle.add(box, "empty");
         middle.setMinimumSize(new Dimension(0, Theme.current().scaled(120)));
         split = new SideSplit(ui.uiPrefs, KEY, middle, detail(), true);
+        pair.panel.grows(split::grown, split::grow);
         panel.add(split.split, BorderLayout.CENTER);
         foot.left(count);
         panel.add(foot, BorderLayout.SOUTH);
@@ -198,19 +196,21 @@ final class PushListPage {
         close.addActionListener(Ui.safe(e -> openBelow(false)));
         close.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
         top.middle(which).right(about, close).fold("about", about);
-        JSplitPane viewers = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, reqView.component(), respView.component());
-        viewers.setResizeWeight(0.5);
-        viewers.setBorder(BorderFactory.createEmptyBorder());
-        viewers.setMinimumSize(new Dimension(0, Theme.current().scaled(110)));   // still readable in a low window
+        pair.panel.setMinimumSize(new Dimension(0, Theme.current().scaled(110)));   // still readable in a low window
         JPanel p = new JPanel(new BorderLayout());
         p.add(ListPage.framed(top, t -> t.surface), BorderLayout.NORTH);
-        p.add(viewers, BorderLayout.CENTER);
+        p.add(pair.panel, BorderLayout.CENTER);
         return p;
     }
 
     /** At the right of the row of pages. */
     Component[] tools() {
         return new Component[] {take, push};
+    }
+
+    /** Null = the lower part is closed. */
+    TwoSides pair() {
+        return split.open() ? pair.panel : null;
     }
 
     private void openBelow(boolean on) {
@@ -224,7 +224,7 @@ final class PushListPage {
         return (int) rows.stream().filter(PushList.Item::included).count();
     }
 
-    private void reload() {
+    void reload() {
         rows = list.items();
         Set<Long> now = new HashSet<>();
         rows.forEach(i -> now.add(i.id()));
@@ -384,18 +384,18 @@ final class PushListPage {
             about.setText("");
             if (shown != -1) {
                 shown = -1;
-                reqView.show(null, new byte[0]);
-                respView.show(null, new byte[0]);
+                pair.clear();
             }
             return;
         }
         which.setText(i.method() + " " + i.pathQuery());
         which.setToolTipText(i.host() + i.pathQuery());
-        about.setText(i.host() + ", lấy từ " + (Text.blank(i.source()) ? "Burp" : i.source()) + ", response " + HistoryPane.number(i.response().length) + " byte");
+        about.setText(i.host() + ", lấy từ " + (Text.blank(i.source()) ? "Burp" : i.source()));
         if (shown != i.id()) {
             shown = i.id();
-            reqView.show(i.service(), i.request());
-            respView.show(i.service(), i.response());
+            pair.say("sẽ đẩy lên server", i.status() > 0 ? i.status() : null, HistoryPane.number(i.response().length) + " byte");
+            pair.req.show(i.service(), i.request());
+            pair.resp.show(i.service(), i.response());
         }
     }
 

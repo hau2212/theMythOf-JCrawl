@@ -97,7 +97,7 @@ final class ApiPane {
         this.ui = ui;
         this.engine = ui.engine;
         diff = new ComparePane(ui.uiPrefs, "Lúc crawl", "Vai trò");
-        pair = new MessagePair(ui);
+        pair = new MessagePair(ui, PairLook.CALLS);
         req = pair.req;
         resp = pair.resp;
         bar = new CallBar(ui, new Acts(close), i -> open(View.values()[i]), java.util.Arrays.stream(View.values()).map(v -> v.part).toArray(CallBar.Part[]::new)).unlisted();
@@ -311,7 +311,32 @@ final class ApiPane {
         ui.burpHistory.poke();
     }
 
+    /** V_16.24: the request and response of this page, for the keys; null = something else is looked at. */
+    TwoSides pair() {
+        return held != null || api != null && view == View.MESSAGES ? pair.panel : null;
+    }
+
+    /** {@code page}: what the messages can take the room of. */
+    void grows(SideSplit page) {
+        lower = page;
+        pair.panel.grows(page::grown, page::grow);
+    }
+
+    /** Without the messages there is no button to take the room back with. */
+    void shrink() {
+        if (lower != null && lower.grown()) {
+            lower.grow(false);
+            pair.panel.follow();
+        }
+    }
+
+    private SideSplit lower;
+
     private void arrange() {
+        if (pair() == null) {
+            shrink();
+        }
+        pair.panel.asking(held != null);
         boolean lone = held != null, two = lone || view == View.MESSAGES || view == View.DIFF;
         bar.panel.setVisible(!lone);
         heldBar.panel.setVisible(lone);

@@ -458,6 +458,34 @@ class V1621MatrixPageTest {
     }
 
     // ------------------------------------------------------------------ rules
+    /** V_16.24: the matrix that is being worked out when a rule changes does not know it, and used to be the last word for up to five seconds. */
+    @Test
+    void aRuleThatChangesMeanwhileCountsToo() throws Exception {
+        ListWorld w = world();
+        try {
+            Engine e = w.t.engine;
+            MatrixPage p = w.t.ui.matrix;
+            w.act(p::rebuild);
+            ApiGroup stats = api(e, "GET", "/api/v1/admin/stats");
+            for (int i = 0; i < 12; i++) {
+                boolean on = i % 2 == 0;
+                w.act(() -> {
+                    p.rules();                                     // begins with the rules as they are now
+                    if (on) {
+                        e.expectedAccess().put(new ExpectedAccess.Rule(stats.branch(), Set.of(ADMIN), ""));
+                    } else {
+                        e.expectedAccess().remove(stats.branch());
+                    }
+                    p.rules();                                     // before that one is ready
+                });
+                assertFalse(ListWorld.get(() -> p.stale), "nothing is left to be done when the page is opened");
+                assertEquals(on ? "Vi phạm 200" : "Cần xem 200", ListWorld.get(() -> cell(p, stats, STAFF)), "time " + i);
+            }
+        } finally {
+            w.close();
+        }
+    }
+
     @Test
     void aRuleCountsAtOnceAndCanBeTakenBack() throws Exception {
         ListWorld w = world();

@@ -250,14 +250,21 @@ final class MatrixPage {
 
     /** Other rules about who may use what: the colours of the tree follow too, so not only when this page is open. */
     void rules() {
+        atOnce();
+    }
+
+    /** V_16.24: one that is being worked out does not know the change yet, so another one follows right behind it, on whatever page the user is. */
+    private void atOnce() {
         nextOk = 0;
+        behind = working;
         work();
     }
 
+    private boolean behind;
+
     /** Tính lại: also when nothing changed. */
     void again() {
-        nextOk = 0;
-        work();
+        atOnce();
         ui.flash("Đang tính lại ma trận");
     }
 
@@ -305,6 +312,11 @@ final class MatrixPage {
                 if (again) {
                     again = false;
                     stale = true;
+                }
+                if (behind) {
+                    behind = false;
+                    nextOk = 0;
+                    work();
                 }
             });
         }, "JCrawl-list-matrix");

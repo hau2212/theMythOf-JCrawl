@@ -264,7 +264,7 @@ class V1623BarsTest {
         V1615MenuTest.withUi(dir, (ui, e) -> {
             ApiGroup g = e.groups().get(0);
             for (RoleResult r : g.entries()) {
-                MessagePair a = new MessagePair(ui), b = new MessagePair(ui);
+                MessagePair a = new MessagePair(ui, PairLook.CALLS), b = new MessagePair(ui, PairLook.BUGS);
                 a.about(g, r);
                 b.about(g, r);
                 assertEquals(a.said(), b.said());

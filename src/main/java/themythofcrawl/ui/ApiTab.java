@@ -41,6 +41,7 @@ import themythofcrawl.model.RoleResult;
 import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.kit.OneRow;
 import themythofcrawl.ui.kit.SearchField;
+import themythofcrawl.ui.kit.ThemedCombo;
 import themythofcrawl.ui.kit.ThemedTable;
 import themythofcrawl.ui.theme.Theme;
 
@@ -81,7 +82,7 @@ final class ApiTab {
     private final JComponent toolbarPane;
     private final CardLayout cards = new CardLayout();
     private final JPanel middle = new JPanel(cards);
-    private final JComboBox<String> pathEditor = new JComboBox<>();
+    private final JComboBox<String> pathEditor = new ThemedCombo<>();
     private final Timer typing = new Timer(140, e -> type());
     private int heldBefore;
     private boolean treeStale = true, wordsStale = true, selecting;
@@ -97,8 +98,12 @@ final class ApiTab {
         JPanel main = new JPanel(new BorderLayout());
         pane = new ApiPane(ui, () -> setPaneVisible(Pane.DETAIL, false));
         lower = new SideSplit(ui.uiPrefs, "tmoc.ui.api.", main, pane.panel, true);
+        pane.grows(lower);
+        JPanel right = new JPanel(new BorderLayout());
+        right.add(head.panel, BorderLayout.NORTH);
+        right.add(lower.split, BorderLayout.CENTER);
         // held requests are in the list here: the table shows only what was captured
-        side = new BranchSide(ui, "1".equals(ui.uiPrefs.get(KEY_TREE_SHOW_APIS)), true, lower.split).onPick(this::onTreeSelected).onEverything(this::showAll)
+        side = new BranchSide(ui, "1".equals(ui.uiPrefs.get(KEY_TREE_SHOW_APIS)), true, right).onPick(this::onTreeSelected).onEverything(this::showAll)
                 .onGone(this::left);
         tree = side.tree;
         groupModel = new GroupTableModel(engine, g -> engine.hits().count(g.target()));
@@ -148,7 +153,6 @@ final class ApiTab {
         s.setBorder(BorderFactory.createEmptyBorder());
         middle.add(s, "table");
         middle.add(blank.panel, "empty");
-        main.add(head.panel, BorderLayout.NORTH);
         main.add(middle, BorderLayout.CENTER);
         main.setMinimumSize(new Dimension(Theme.current().scaled(200), Theme.current().scaled(90)));
 

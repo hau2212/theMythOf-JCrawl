@@ -29,7 +29,7 @@ import themythofcrawl.ui.theme.Theme;
  * Compact segmented switch for 2–4 mutually exclusive options (e.g. CHỈ CRAWL | GỬI, Thẻ | Ma trận | Văn bản).
  * Each segment can specify an active semantic {@link Theme.Token} and dynamic Java2D icon.
  */
-public class SegmentedToggle extends JPanel {
+public class SegmentedToggle extends JPanel implements OneRow.Slim {
     public static final class Option {
         final String label;
         final String tooltip;
@@ -63,6 +63,8 @@ public class SegmentedToggle extends JPanel {
     private int fixedHeight = -1;
     /** V_16.15: it stands inside a {@link BarGroup}, which has the box. */
     private boolean inGroup;
+    /** V_16.24: only the icons, for lack of room. */
+    private boolean slim;
 
     public SegmentedToggle(Option... opts) {
         super(new FlowLayout(FlowLayout.LEFT, 2, 2));
@@ -191,6 +193,41 @@ public class SegmentedToggle extends JPanel {
         return d;
     }
 
+    // ------------------------------------------------------------------ V_16.24: without its words
+    private boolean canSlim() {
+        return options.stream().allMatch(o -> o.stateIconFn != null);
+    }
+
+    private int width(boolean slim) {
+        FlowLayout l = (FlowLayout) getLayout();
+        Insets in = getInsets();
+        int w = in.left + in.right + l.getHgap();
+        for (SegmentButton b : buttons) {
+            w += b.size(slim).width + l.getHgap();
+        }
+        return w;
+    }
+
+    @Override
+    public int fullWidth() {
+        return width(false);
+    }
+
+    @Override
+    public int slimWidth() {
+        return width(canSlim());
+    }
+
+    @Override
+    public void slim(boolean on) {
+        if (slim != (on && canSlim())) {
+            slim = !slim;
+            buttons.forEach(SegmentButton::refreshMetrics);
+            revalidate();
+            repaint();
+        }
+    }
+
     @Override
     public void updateUI() {
         super.updateUI();
@@ -290,11 +327,23 @@ public class SegmentedToggle extends JPanel {
             repaint();
         }
 
+        /** The words that have no room on the button come first. */
+        @Override
+        public String getToolTipText() {
+            String tip = super.getToolTipText();
+            return !slim || label.isEmpty() ? tip : tip == null ? label : label + ". " + tip;
+        }
+
         @Override
         public Dimension getPreferredSize() {
-            if (pref != null) {
-                return new Dimension(pref);
+            if (pref == null) {
+                pref = size(slim);
             }
+            return new Dimension(pref);
+        }
+
+        Dimension size(boolean slim) {
+            String label = slim ? "" : this.label;
             Theme t = Theme.current();
             // as wide as when it is chosen, so that nothing is cut off and nothing jumps when another one is
             FontMetrics fm = getFontMetrics(bold(t)), plain = getFontMetrics(plain(t));
@@ -306,8 +355,7 @@ public class SegmentedToggle extends JPanel {
             int h = fixedHeight > 0
                     ? Math.max(16, t.scaled(fixedHeight) - 6)
                     : Math.max(20, Math.max(ih, fm.getHeight()) + pad.top + pad.bottom);
-            pref = new Dimension(Math.max(22, w), h);
-            return new Dimension(pref);
+            return new Dimension(Math.max(22, w), h);
         }
 
         @Override
@@ -333,13 +381,13 @@ public class SegmentedToggle extends JPanel {
                     g2.setColor(fill);
                     g2.fillRoundRect(0, 0, w, h, arc, arc);
                 }
-                int x = pad(t);
+                int x = pad(t);                                      // the icon alone stands where it does beside its word
                 Icon ic = opt.stateIconFn != null ? opt.stateIconFn.apply(t, selected) : null;
                 if (ic != null) {
                     ic.paintIcon(this, g2, x, (h - ic.getIconHeight()) / 2);
                     x += ic.getIconWidth() + Theme.SPACE_1;
                 }
-                if (!label.isEmpty()) {
+                if (!label.isEmpty() && !slim) {
                     Font f = selected ? bold(t) : plain(t);
                     g2.setFont(f);
                     g2.setColor(fg);

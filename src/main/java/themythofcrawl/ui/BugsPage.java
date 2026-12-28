@@ -124,6 +124,7 @@ final class BugsPage {
         middle.add(box, "empty");
         middle.setMinimumSize(new Dimension(0, Theme.current().scaled(120)));
         split = new SideSplit(ui.uiPrefs, KEY, middle, side.panel, true);
+        side.grows(split);
         panel.add(split.split, BorderLayout.CENTER);
         middle.addComponentListener(new java.awt.event.ComponentAdapter() {
             private boolean was = true;
@@ -200,6 +201,11 @@ final class BugsPage {
 
     private boolean wide() {
         return middle.getWidth() <= 0 || middle.getWidth() >= Theme.current().scaled(1120);
+    }
+
+    /** Null = the lower part is closed or has nothing in it. */
+    TwoSides pair() {
+        return split.open() && side.shown() != null ? side.pair() : null;
     }
 
     void openBelow(boolean on) {

@@ -117,7 +117,10 @@ final class ComposerForm {
     private volatile boolean running, stopping;
     private Runnable after = () -> { };
     private DialogFrame frame;
-    private JSplitPane beside, all;
+    /** V_16.24: the request that is written and what came back. */
+    TwoSides pair;
+    private JSplitPane all;
+    private JScrollPane sent;
 
     ComposerForm(MainPanel ui, ApiGroup api, RoleResult row) {
         this.ui = ui;
@@ -208,7 +211,7 @@ final class ComposerForm {
         top.want(ids, ActionEngine.isActionMethod(api.method()));
         JPanel bar = ListPage.framed(top, t -> t.surfaceAlt);
 
-        OneRow left = new OneRow(40), right = new OneRow(40);
+        OneRow left = new OneRow(TwoSides.ROW), right = new OneRow(TwoSides.ROW);
         left.left(Ui.bold("Request đang soạn")).right(pretty);
         got.setMinimumSize(new Dimension(60, 1));
         part.setFixedHeight(Theme.CONTROL);
@@ -217,21 +220,25 @@ final class ComposerForm {
         JPanel ends = new JPanel(new java.awt.CardLayout());
         ends.add(resp.component(), "0");
         ends.add(was.component(), "1");
-        beside = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, side(left, req.component()), side(right, ends));
-        beside.setResizeWeight(0.5);
-        beside.setBorder(BorderFactory.createEmptyBorder());
+        pair = new TwoSides(ui.pairLook(PairLook.COMPOSER), left, req.component(), right, ends);
+        left.squeeze("tools", pair.which).squeeze("json", pretty).fold("way", pair.turn, pair.zoom);
+        right.squeeze("tools", pair.which).fold("words", got).fold("way", pair.turn, pair.zoom);
+        pair.setMinimumSize(new Dimension(100, Theme.current().scaled(180)));
 
         sends.columns(List.of(new Column("Giờ", 96, 80, 130), new Column("Gửi bằng", 200, 110, 280), new Column("Mã", 56, 48, 70), new Column("Độ dài", 84, 70, 110),
                 new Column("Thời gian", 88, 74, 110), new Column("Ghi chú", 260, 120, 0)));
         sends.table.setSelectionMode(javax.swing.ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         Ui.onPopup(sends.table, e -> menu().menu().show(sends.table, e.getX(), e.getY()));
-        JScrollPane below = MainPanel.scroll(sends.table);
+        JScrollPane below = sent = MainPanel.scroll(sends.table);
         below.setBorder(BorderFactory.createEmptyBorder());
         below.setPreferredSize(new Dimension(200, Theme.current().scaled(134)));
         below.setMinimumSize(new Dimension(100, Theme.current().scaled(64)));
-        all = new JSplitPane(JSplitPane.VERTICAL_SPLIT, beside, below);
+        all = new JSplitPane(JSplitPane.VERTICAL_SPLIT, pair, below);
         all.setResizeWeight(0.8);
+        grip = all.getDividerSize();
         all.setBorder(BorderFactory.createEmptyBorder());
+        pair.grows(() -> !sent.isVisible(), this::large);
+        pair.keys(panel);
         JPanel box = new JPanel(new BorderLayout()) {
             private static final long serialVersionUID = 1L;
 
@@ -256,14 +263,22 @@ final class ComposerForm {
         go.setToolTipText("Gửi tới site (Ctrl+Enter)");
     }
 
-    private static JComponent side(OneRow bar, Component viewer) {
-        JPanel p = new JPanel(new BorderLayout());
-        p.add(ListPage.framed(bar, t -> t.surface), BorderLayout.NORTH);
-        p.add(viewer, BorderLayout.CENTER);
-        p.setMinimumSize(new Dimension(Theme.current().scaled(160), 0));
-        p.setPreferredSize(new Dimension(Theme.current().scaled(440), 0));
-        return p;
+    /** The list of what was sent gives its room to the messages, and gets it back as it was. */
+    private void large(boolean on) {
+        if (on == sent.isVisible()) {
+            if (on) {
+                had = all.getDividerLocation();
+            }
+            sent.setVisible(!on);
+            all.setDividerSize(on ? 0 : grip);
+            if (!on && had > 0) {
+                all.setDividerLocation(had);
+            }
+            all.revalidate();
+        }
     }
+
+    private int had, grip;
 
     // ------------------------------------------------------------------ what is typed
     private void put(byte[] b) {
@@ -870,7 +885,6 @@ final class ComposerForm {
             }
         }), KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, InputEvent.CTRL_DOWN_MASK), JComponent.WHEN_IN_FOCUSED_WINDOW);
         f.begin(c.req.component()).show();
-        c.beside.setDividerLocation(0.5);
         c.all.setDividerLocation(0.72);
     }
 }

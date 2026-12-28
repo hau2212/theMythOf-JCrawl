@@ -1,15 +1,9 @@
 package themythofcrawl.ui;
 
-import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.Dimension;
 import java.util.function.Function;
 
-import javax.swing.BorderFactory;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.JSplitPane;
 
 import themythofcrawl.app.Engine;
 import themythofcrawl.core.ApiLook;
@@ -20,10 +14,8 @@ import themythofcrawl.ui.theme.Theme;
 
 /** V_16.23: a request that can be changed beside its response, each under a line that says whose it is and what came back. The same everywhere. */
 final class MessagePair {
-    private static final int LINE = 28;
-
     /** Gives way when there is no room; the whole of it is in the tooltip. */
-    private static final class Words extends JLabel {
+    private static final class Words extends JLabel implements OneRow.Elastic {
         private static final long serialVersionUID = 1L;
         private transient Function<Theme, java.awt.Color> ink = t -> t.muted;
         private boolean bold;
@@ -49,6 +41,17 @@ final class MessagePair {
             return new Dimension(0, super.getMinimumSize().height);
         }
 
+        /** Enough of it to say something; with less the buttons beside it do without their words. */
+        @Override
+        public int leastWidth() {
+            return Math.min(getPreferredSize().width, Theme.current().scaled(110));
+        }
+
+        @Override
+        public int bestWidth() {
+            return getPreferredSize().width;
+        }
+
         @Override
         public void updateUI() {
             super.updateUI();
@@ -61,29 +64,37 @@ final class MessagePair {
 
     final TypedViewer req;
     final UiHost.Viewer resp;
-    final JSplitPane panel;
-    private final Words asked = new Words(), code = new Words(), got = new Words();
-    private final OneRow answer = new OneRow(LINE);
+    /** V_16.24: which of the two is seen, and how large. */
+    final TwoSides panel;
+    private final Words asked = new Words(), code = new Words(), got = new Words(), back = new Words();
+    private final boolean typed;
+    private final OneRow ask = new OneRow(TwoSides.ROW), answer = new OneRow(TwoSides.ROW);
 
-    MessagePair(MainPanel ui) {
-        req = new TypedViewer(ui.host.requestViewer(true));
+    /** The request can be typed in. */
+    MessagePair(MainPanel ui, String look) {
+        this(ui, look, true);
+    }
+
+    MessagePair(MainPanel ui, String look, boolean typed) {
+        this.typed = typed;
+        req = new TypedViewer(ui.host.requestViewer(typed));
         resp = ui.host.responseViewer();
-        OneRow ask = new OneRow(LINE);
-        ask.left(Ui.bold("Request")).middle(asked);
-        answer.left(Ui.bold("Response"), code).middle(got);
-        panel = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, side(ask, req.component()), side(answer, resp.component()));
-        panel.setResizeWeight(0.5);
-        panel.setBorder(BorderFactory.createEmptyBorder());
+        JLabel request = Ui.bold("Request"), response = Ui.bold("Response");
+        back.ink(t -> t.muted, false);
+        ask.left(request).middle(asked).right(back);
+        answer.left(response, code).middle(got);
+        panel = new TwoSides(ui.pairLook(look), ask, req.component(), answer, resp.component());
+        panel.onSeen(this::code);
+        ask.squeeze("tools", panel.which).fold("words", asked, back).fold("name", request).fold("way", panel.turn, panel.zoom);
+        answer.squeeze("tools", panel.which).fold("words", got).fold("name", response).fold("way", panel.turn, panel.zoom);
         say("", null, "");
     }
 
-    private static JComponent side(OneRow bar, Component viewer) {
-        JPanel p = new JPanel(new BorderLayout());
-        p.add(ListPage.framed(bar, t -> t.surface), BorderLayout.NORTH);
-        p.add(viewer, BorderLayout.CENTER);
-        p.setMinimumSize(new Dimension(Theme.current().scaled(120), 0));
-        p.setPreferredSize(new Dimension(Theme.current().scaled(300), 0));
-        return p;
+    /** What came back is said above the request too while nothing else says it. */
+    private void code() {
+        boolean on = panel.shown() == PairLook.Show.REQUEST && !code.getText().isBlank();
+        back.say(on ? "Response " + code.getText() : "");
+        ask.want(back, on);
     }
 
     void clear() {
@@ -94,7 +105,7 @@ final class MessagePair {
 
     /** What this role sent and got back, as it is kept. */
     void about(ApiGroup g, RoleResult r) {
-        asked.say(g.bare() && r.original() ? Engine.NO_REQUEST : (r.original() ? "lúc crawl" : "của " + r.roleName()) + ", sửa ở đây được");
+        asked.say(g.bare() && r.original() ? Engine.NO_REQUEST : (r.original() ? "lúc crawl" : "của " + r.roleName()) + (typed ? ", sửa ở đây được" : ""));
         answer(r.status(), (r.editedSince() ? "Request vừa sửa, chưa gửi. Lần gửi trước: " : "") + ApiLook.verdict(g, r)
                 + (r.length() == null ? "" : ", " + HistoryPane.number(r.length()) + " byte")
                 + (r.elapsedMs() == null || r.elapsedMs() <= 0 ? "" : ", " + HistoryPane.number((int) Math.min(Integer.MAX_VALUE, r.elapsedMs())) + " ms"));
@@ -110,8 +121,10 @@ final class MessagePair {
         code.setText(status == null ? "" : String.valueOf(status));
         if (status != null) {
             code.ink(t -> t.statusColor(status), true);
+            back.ink(t -> t.statusColor(status), true);
         }
         got.say(response);
+        code();
     }
 
     String said() {

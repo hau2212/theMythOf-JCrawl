@@ -71,6 +71,7 @@ public final class MainPanel {
     final UiHost host;
     final String projectId;
     final Prefs uiPrefs;
+    private final java.util.Map<String, PairLook> pairLooks = new java.util.HashMap<>();
     /** V_16.14: what Burp's history knows of every API. Only read. */
     final themythofcrawl.app.BurpHistory burpHistory;
     /** V_16.15: the first row (Bắt, Gửi vai trò, Chặn, Nhánh đích, counts, menu). */
@@ -462,6 +463,18 @@ public final class MainPanel {
         main.revalidate();
         main.repaint();
         switches();
+    }
+
+    /** V_16.24: how requests and responses are shown, one for the pages that name the same {@code key}. */
+    PairLook pairLook(String key) {
+        return pairLooks.computeIfAbsent(key, k -> new PairLook(uiPrefs, k));
+    }
+
+    /** The request and response on the screen, null = this page shows none now. */
+    TwoSides pair() {
+        TwoSides p = isShowing(treeTab.panel) ? treeTab.pair() : isShowing(api.panel) ? api.pane.pair() : isShowing(bugs.panel) ? bugs.pair()
+                : pushPage != null && isShowing(pushPage.panel) ? pushListPage.pair() : null;
+        return p != null && p.isVisible() ? p : null;
     }
 
     boolean isTreeTabActive() {
@@ -1815,6 +1828,16 @@ public final class MainPanel {
                 history.setFiltersVisible(!history.filtersVisible());
             } else {
                 api.togglePane(ApiTab.Pane.TOOLBAR);
+            }
+        });
+        registerRootShortcut(TwoSides.KEY_NEXT, "tmoc.pair.next", () -> {
+            if (pair() != null) {
+                pair().next();
+            }
+        });
+        registerRootShortcut(TwoSides.KEY_GROW, "tmoc.pair.grow", () -> {
+            if (pair() != null) {
+                pair().grow();
             }
         });
         registerRootShortcut("ctrl alt H", "tmoc.layout.header", () -> {

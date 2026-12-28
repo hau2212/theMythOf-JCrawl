@@ -21,8 +21,11 @@ final class SideSplit {
     private final String key;
     private final JComponent side;
     private final boolean below;
+    private final Component main;
     private boolean on;
     private boolean filled = true;
+    /** V_16.24: the details have the whole room for now. */
+    private boolean grown;
     /** The size of the whole when it was divided last, and where the divider was put then. */
     private int divided, put;
     private int usual = 352, share = 32;
@@ -36,6 +39,7 @@ final class SideSplit {
     SideSplit(Prefs prefs, String key, Component main, JComponent side, boolean below) {
         this.prefs = prefs;
         this.key = key;
+        this.main = main;
         this.side = side;
         this.below = below;
         on = !"off".equals(prefs.get(key + "side"));
@@ -52,7 +56,7 @@ final class SideSplit {
             @Override
             public void componentResized(ComponentEvent e) {
                 int w = size(side), at = split.getDividerLocation();
-                if (open() && w > 0 && size(split) == divided && at != put && at + split.getDividerSize() + w == divided) {
+                if (open() && !grown && w > 0 && size(split) == divided && at != put && at + split.getDividerSize() + w == divided) {
                     put = at;
                     prefs.set(key + "side.w", String.valueOf(Math.round(w / Theme.current().scale)));
                 }
@@ -81,6 +85,7 @@ final class SideSplit {
     void filled(boolean something) {
         if (filled != something) {
             filled = something;
+            grown &= something;
             show();
         }
     }
@@ -92,20 +97,35 @@ final class SideSplit {
 
     void open(boolean open) {
         on = open;
+        grown &= open;
         prefs.set(key + "side", on ? "on" : "off");
         show();
     }
 
+    boolean grown() {
+        return grown;
+    }
+
+    /** V_16.24: the details take the room of the page as well, until this is taken back, they are closed or there is nothing in them. */
+    void grow(boolean all) {
+        boolean g = all && open();
+        if (grown != g) {
+            grown = g;
+            show();
+        }
+    }
+
     private void show() {
         side.setVisible(open());
-        split.setDividerSize(open() ? 6 : 0);
+        main.setVisible(!grown);
+        split.setDividerSize(open() && !grown ? 6 : 0);
         divide();
         split.revalidate();
     }
 
     private void divide() {
         int w = size(split);
-        if (w <= 0 || !open()) {
+        if (w <= 0 || !open() || grown) {
             return;
         }
         Theme t = Theme.current();

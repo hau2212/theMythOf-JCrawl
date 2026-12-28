@@ -55,8 +55,9 @@ final class BugSide {
     private final JLabel got = Ui.muted("");
     private final SidePane.Column column = new SidePane.Column();
     private final JScrollPane facts = MainPanel.scroll(column);
-    private final UiHost.Viewer req, resp;
-    private final JSplitPane messages, parts;
+    private final MessagePair pair;
+    private final JSplitPane parts;
+    private final JComponent said;
     private final MainPanel ui;
     private final Does does;
     private final Thumbs small;
@@ -70,8 +71,7 @@ final class BugSide {
         this.does = does;
         Theme t = Theme.current();
         small = new Thumbs(ui, 2 * t.scaled(150), 2 * t.scaled(90), column::repaint);
-        req = ui.host.requestViewer(false);
-        resp = ui.host.responseViewer();
+        pair = new MessagePair(ui, PairLook.BUGS, false);
         status.setToolTipText("Đổi tình trạng của lỗi này");
         status.opens(() -> statusMenu(row == null ? null : row.bug().status(), does::status).menu());
         role.setToolTipText("Xem request và response của vai trò khác");
@@ -90,14 +90,26 @@ final class BugSide {
         head.left(level).middle(title).right(got, role, status, edit, open, close);
         head.fold("got", got).squeeze("words", edit, open).squeeze("role", role);
         facts.setBorder(BorderFactory.createEmptyBorder());
-        messages = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, small(req.component()), small(resp.component()));
-        messages.setResizeWeight(0.5);
-        messages.setBorder(BorderFactory.createEmptyBorder());
-        parts = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, small(facts), small(messages));
+        said = small(facts);
+        parts = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, said, small(pair.panel));
         parts.setResizeWeight(0.3);
         parts.setBorder(BorderFactory.createEmptyBorder());
         panel.add(ListPage.framed(head, x -> x.surfaceAlt), BorderLayout.NORTH);
         panel.add(parts, BorderLayout.CENTER);
+    }
+
+    /** V_16.24: the messages can take the room of the list of bugs and of the words about this one. */
+    void grows(SideSplit page) {
+        pair.panel.grows(page::grown, on -> {
+            page.grow(on);
+            said.setVisible(!page.grown());
+            parts.setDividerSize(page.grown() ? 0 : 6);
+            parts.resetToPreferredSizes();
+        });
+    }
+
+    TwoSides pair() {
+        return pair.panel;
     }
 
     /** May get as narrow as the window wants. */
@@ -183,8 +195,9 @@ final class BugSide {
             return;
         }
         was = now;
-        req.show(g.service(), ui.engine.shownRequestOf(g, r));
-        resp.show(g.service(), ui.engine.responseOf(g, r));
+        pair.about(g, r);
+        pair.req.show(g.service(), ui.engine.shownRequestOf(g, r));
+        pair.resp.show(g.service(), ui.engine.responseOf(g, r));
     }
 
     // ------------------------------------------------------------------ the words

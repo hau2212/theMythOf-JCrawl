@@ -553,7 +553,7 @@ final class TickTable<K> {
             Theme t = Theme.of(of.getBackground(), of.getForeground());
             Row<K> r = rows.get(row);
             int w = getWidth(), h = getHeight();
-            g.setColor(picked && of.isFocusOwner() ? t.rowPick : AuditRenderer.isHovered(of, row) ? t.hover : t.surface);
+            g.setColor(picked && (page || of.isFocusOwner()) ? t.rowPick : AuditRenderer.isHovered(of, row) ? t.hover : t.surface);
             g.fillRect(0, 0, w, h);
             if (column == 0) {
                 int s = t.scaled(15);

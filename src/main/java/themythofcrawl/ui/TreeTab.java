@@ -102,7 +102,7 @@ final class TreeTab {
         top.setOpaque(false);
         top.add(markStrip, BorderLayout.CENTER);
 
-        pair = new MessagePair(ui);
+        pair = new MessagePair(ui, PairLook.CALLS);
         req = pair.req;
         resp = pair.resp;
         callTabs = new CallTabs(ui, pair.panel, new Acts(), new HeldBar(ui, this::resolveShownHeld, this::formatCurrentRequestJson, this::closeHeld));
@@ -115,13 +115,17 @@ final class TreeTab {
         middle.add(scroll, "apis");
         middle.add(blank.panel, "empty");
         JPanel main = new JPanel(new BorderLayout());
-        main.add(head.panel, BorderLayout.NORTH);
         main.add(middle, BorderLayout.CENTER);
         main.setMinimumSize(new Dimension(Theme.current().scaled(200), Theme.current().scaled(90)));
         callTabs.setMinimumSize(new Dimension(0, Theme.current().scaled(120)));
         pair.panel.setPreferredSize(new Dimension(600, 200));
         lower = new SideSplit(ui.uiPrefs, KEY_DETAIL, main, callTabs, true);
-        side = new BranchSide(ui, false, false, lower.split).onPick(this::picked).onEverything(() -> look(List.of(), head.deep())).onGone(left -> look(left, head.deep()));
+        pair.panel.grows(lower::grown, lower::grow);
+        callTabs.onTab(i -> pairSeen(i == CallTabs.MESSAGES));
+        JPanel right = new JPanel(new BorderLayout());
+        right.add(head.panel, BorderLayout.NORTH);
+        right.add(lower.split, BorderLayout.CENTER);
+        side = new BranchSide(ui, false, false, right).onPick(this::picked).onEverything(() -> look(List.of(), head.deep())).onGone(left -> look(left, head.deep()));
         if ("0".equals(ui.uiPrefs.get(KEY_DETAIL_BEFORE)) && ui.uiPrefs.get(KEY_DETAIL + "side") == null) {
             lower.open(false);                       // closed in an older version
         }
@@ -151,10 +155,24 @@ final class TreeTab {
         return PageTools.tool(Icons::window, "Mở cửa sổ riêng", "tách trang này ra một cửa sổ, kéo sang màn hình thứ 2 được", this::toggleWindow);
     }
 
+    /** V_16.24: the request and response of this page, for the keys; null = they are not on the screen. */
+    TwoSides pair() {
+        return lower.open() && callTabs.toggle.selectedIndex() == CallTabs.MESSAGES ? pair.panel : null;
+    }
+
+    /** Without the messages there is no button to take the room back with. */
+    private void pairSeen(boolean on) {
+        if (!on && lower.grown()) {
+            lower.grow(false);
+            pair.panel.follow();
+        }
+    }
+
     // =================================================================== which branch is shown
     /** The user clicked a branch in the list. */
     private void picked() {
         ui.useSource(side.tree);
+        pairSeen(false);                            // another branch is asked for: its APIs are to be seen
         side.shows(side.tree.selectedBranches());
         focus(side.chosen(), head.deep());
     }
@@ -369,8 +387,10 @@ final class TreeTab {
     private void nothing() {
         shownGroup = null;
         shown = null;
+        pair.panel.asking(false);
         pair.clear();
         callTabs.show(null);
+        pairSeen(false);
     }
 
     /** The user looks away from a held request; it goes on waiting. */
@@ -556,6 +576,7 @@ final class TreeTab {
         shownGroup = null;
         shown = null;
         callTabs.held(pr);
+        pair.panel.asking(true);
         pair.say("đang giữ, sửa ở đây được rồi bấm Gửi tới site", null, "Chưa gửi tới site");
         req.show(pr.service(), pr.originalRequest());
         if (pr.draft() != null) {
@@ -656,6 +677,7 @@ final class TreeTab {
         ui.project.setDoing(g);
         shown = r;
         callTabs.show(g);
+        pair.panel.asking(false);
         pair.about(g, r);
         req.show(g.service(), engine.editedRequestOf(g, r));
         resp.show(g.service(), engine.responseOf(g, r));

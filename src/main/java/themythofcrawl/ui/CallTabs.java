@@ -31,6 +31,7 @@ final class CallTabs extends JPanel {
     HistoryPane history;
     VersionsPane versions;
     private transient ApiGroup api;
+    private transient java.util.function.IntConsumer onTab = i -> { };
 
     CallTabs(MainPanel ui, JComponent messages, CallBar.Acts acts, HeldBar heldBar) {
         super(new BorderLayout());
@@ -51,6 +52,11 @@ final class CallTabs extends JPanel {
         add(north, BorderLayout.NORTH);
         add(body, BorderLayout.CENTER);
         heldBar.panel.setVisible(false);
+    }
+
+    /** V_16.24: told which part is looked at now. */
+    void onTab(java.util.function.IntConsumer c) {
+        onTab = c;
     }
 
     /** Null = nothing is picked. EDT. */
@@ -101,6 +107,7 @@ final class CallTabs extends JPanel {
             body.add(versions, CARDS[OLD]);
         }
         cards.show(body, CARDS[tab]);
+        onTab.accept(tab);
         ui.burpHistory.poke();
     }
 

@@ -748,6 +748,49 @@ public final class Icons {
         });
     }
 
+    /** V_16.24: a request and its response; the one that is looked at has lines in it, both = the window is only divided. */
+    static Icon sides(Color color, int size, boolean request, boolean response) {
+        return grid16("sides" + request + response, color, size, (g, col) -> {
+            rect(g, 1.8, 3, 12.4, 10);
+            line(g, 8, 3, 8, 13);
+            if (request != response) {
+                double x = request ? 3.8 : 10;
+                line(g, x, 5.7, x + 2.2, 5.7);
+                line(g, x, 8, x + 2.2, 8);
+                line(g, x, 10.3, x + 2.2, 10.3);
+            }
+        });
+    }
+
+    static Icon beside(Color color, int size) {
+        return sides(color, size, true, true);
+    }
+
+    static Icon stacked(Color color, int size) {
+        return grid16("stacked", color, size, (g, col) -> {
+            rect(g, 1.8, 3, 12.4, 10);
+            line(g, 1.8, 8, 14.2, 8);
+        });
+    }
+
+    static Icon grow(Color color, int size) {
+        return grid16("grow", color, size, (g, col) -> {
+            g.draw(poly(false, 9.5, 2.5, 13.5, 2.5, 13.5, 6.5));
+            line(g, 13.5, 2.5, 9, 7);
+            g.draw(poly(false, 6.5, 13.5, 2.5, 13.5, 2.5, 9.5));
+            line(g, 2.5, 13.5, 7, 9);
+        });
+    }
+
+    static Icon shrink(Color color, int size) {
+        return grid16("shrink", color, size, (g, col) -> {
+            g.draw(poly(false, 13, 7, 9, 7, 9, 3));
+            line(g, 9, 7, 13.5, 2.5);
+            g.draw(poly(false, 3, 9, 7, 9, 7, 13));
+            line(g, 7, 9, 2.5, 13.5);
+        });
+    }
+
     public static Icon sliders(Color color) { return sliders(color, 14); }
 
     public static Icon sliders(Color color, int size) {
