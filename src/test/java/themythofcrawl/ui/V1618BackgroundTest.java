@@ -93,6 +93,19 @@ class V1618BackgroundTest {
         }
     }
 
+    /** On a machine with a screen the messages do open: the next test class must not find them. */
+    @org.junit.jupiter.api.AfterEach
+    void noMessageStaysOpen() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            for (java.awt.Window w : java.awt.Window.getWindows()) {
+                if (w instanceof javax.swing.JDialog d && d.isShowing()) {
+                    d.dispose();
+                }
+            }
+        });
+    }
+
     /** Here the message box cannot open. */
     @Test
     @themythofcrawl.NoHiddenErrors.Expected

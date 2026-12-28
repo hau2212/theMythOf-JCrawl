@@ -79,8 +79,19 @@ class V1624StripTest {
     private static void click(BranchShort s, String path) {
         sized(s, 260);
         Point p = middle(s, path);
+        java.awt.event.MouseListener swing = null;
+        if (java.awt.GraphicsEnvironment.isHeadless()) {                    // without a screen Swing cannot say which key goes with a click, and gives up: here it is done for it
+            for (java.awt.event.MouseListener l : s.getMouseListeners()) {
+                swing = l.getClass().getName().contains("BasicListUI") ? l : swing;
+            }
+            s.removeMouseListener(swing);
+            s.setSelectedIndex(names(s).indexOf(path));
+        }
         for (int id : new int[] {MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED}) {
             s.dispatchEvent(new MouseEvent(s, id, 1, MouseEvent.BUTTON1_DOWN_MASK, p.x, p.y, 1, false, MouseEvent.BUTTON1));
+        }
+        if (swing != null) {
+            s.addMouseListener(swing);
         }
     }
 
