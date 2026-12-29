@@ -90,7 +90,7 @@ final class CallBar {
         see.opens(this::viewMenu);
         path = new ApiPathLine(ui);
         actions.addActionListener(Ui.safe(e -> open(!open())));
-        x.setToolTipText("Đóng khung chi tiết. Bấm hai lần vào một API để mở lại (Ctrl+Alt+2)");
+        x.setToolTipText("Đóng khung này. Mở lại: bấm thanh mỏng ở đáy trang, bấm hai lần vào một API, hoặc Ctrl+Alt+2");
         x.addActionListener(Ui.safe(e -> acts.close()));
 
         does(send, "Gửi nội dung đang hiện ở khung Request tới site, gồm cả phần vừa sửa", acts::send);

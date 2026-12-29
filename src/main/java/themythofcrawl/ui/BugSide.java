@@ -83,6 +83,7 @@ final class BugSide {
         open.setToolTipText("Mở API của lỗi này ở Bảng API (Enter)");
         open.addActionListener(Ui.safe(e -> does.open()));
         BarButton close = BarButton.icon(ListSide::x, "Đóng khung bằng chứng");
+        close.setToolTipText("Đóng khung này. Mở lại bằng thanh mỏng ở đáy trang");
         close.addActionListener(Ui.safe(e -> does.close()));
         for (JButton b : List.of(status, role, edit, open, close)) {
             b.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);

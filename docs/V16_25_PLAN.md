@@ -1,6 +1,6 @@
 # V_16.25: gửi câu hỏi cho khách bằng một file dùng mãi, ảnh to nét, ô trả lời rõ ràng
 
-**Trạng thái: đã làm xong phần code (28/12/2026), chờ thử trong Burp, Excel và OneDrive thật** (bước 98 đến 104 của [`BURP_CHECKLIST.md`](BURP_CHECKLIST.md)). Bạn đã chọn **Mẫu B** (mỗi câu một trang). Nút nào đổi chỗ: [`V16_25_CHO_CU_CHO_MOI.md`](V16_25_CHO_CU_CHO_MOI.md). Ba file mẫu đã làm lại từ đầu vì bản đầu chưa đạt.
+**Trạng thái: đã làm xong phần code (28/12/2026), chờ thử trong Burp, Excel và OneDrive thật** (bước 98 đến 105 của [`BURP_CHECKLIST.md`](BURP_CHECKLIST.md)). Bạn đã chọn **Mẫu B** (mỗi câu một trang). Nút nào đổi chỗ: [`V16_25_CHO_CU_CHO_MOI.md`](V16_25_CHO_CU_CHO_MOI.md). Ba file mẫu đã làm lại từ đầu vì bản đầu chưa đạt.
 
 | Xem gì | Ở đâu |
 |---|---|

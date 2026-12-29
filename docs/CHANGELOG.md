@@ -37,6 +37,8 @@ Trang **Dự án > Khách hàng** làm lại: hỏi khách trong **một file d�
 
 - **Hoàn tác** sau khi nhận câu trả lời của khách nay xóa cả bản ghi trong dự án. Trước đây câu trả lời vẫn quay lại ở máy khác trong nhóm.
 - Câu được hỏi lại mà khách trả lời đúng y chữ cũ nay được tính là đã trả lời.
+- Đóng khung **Request / Response** thì ở đáy trang còn một thanh mỏng **Mở khung Request / Response**, bấm là mở lại. Có ở Theo nhánh, Bảng API, Lỗi, Đẩy lên server; `Ctrl+Alt+2` nay dùng được ở cả bốn trang.
+- Ở **Theo nhánh**, bấm hai lần (hoặc `Enter`) vào một API nay mở lại khung đó, đúng như lời nhắc ở nút đóng. Trước đây chỉ Bảng API làm được.
 
 ## Điểm mới V_16.24_beta
 

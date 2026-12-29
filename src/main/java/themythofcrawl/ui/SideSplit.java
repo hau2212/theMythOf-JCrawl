@@ -1,14 +1,18 @@
 package themythofcrawl.ui;
 
+import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
+import javax.swing.JPanel;
 import javax.swing.JSplitPane;
 
 import themythofcrawl.app.Prefs;
+import themythofcrawl.ui.kit.BarButton;
 import themythofcrawl.ui.theme.Theme;
 
 /**
@@ -21,7 +25,10 @@ final class SideSplit {
     private final String key;
     private final JComponent side;
     private final boolean below;
-    private final Component main;
+    private Component main;
+    /** V_16.25: a thin line in the place of the details while the user has them closed; null = the page has another way to open them. */
+    private JComponent closed;
+    BarButton again;
     private boolean on;
     private boolean filled = true;
     /** V_16.24: the details have the whole room for now. */
@@ -73,6 +80,43 @@ final class SideSplit {
         return this;
     }
 
+    /**
+     * V_16.25: details that were closed leave a line behind, right where they were. A click on it opens them.
+     *
+     * @param what how the user calls them, e.g. "Request / Response"
+     */
+    SideSplit reopen(String what, String key, Runnable open) {
+        again = new BarButton("Mở khung " + what).glyph(Icons::chevronUp).look(BarButton.Look.BARE, t -> t.neutral);
+        again.setToolTipText("Khung này đang đóng, bấm để mở lại" + (key.isEmpty() ? "" : " (" + key + ")"));
+        again.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
+        again.addActionListener(Ui.safe(e -> open.run()));
+        closed = new JPanel(new BorderLayout()) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public void updateUI() {
+                super.updateUI();
+                Theme t = Theme.current();
+                setBackground(t.surfaceAlt);
+                setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, t.border));
+            }
+
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(super.getPreferredSize().width, Theme.current().scaled(Theme.CONTROL) + 1);
+            }
+        };
+        closed.add(again);
+        JPanel both = new JPanel(new BorderLayout());
+        both.setOpaque(false);
+        split.setTopComponent(both);
+        both.add(main, BorderLayout.CENTER);
+        both.add(closed, BorderLayout.SOUTH);
+        main = both;
+        show();
+        return this;
+    }
+
     private int size(Component c) {
         return below ? c.getHeight() : c.getWidth();
     }
@@ -118,6 +162,9 @@ final class SideSplit {
     private void show() {
         side.setVisible(open());
         main.setVisible(!grown);
+        if (closed != null) {
+            closed.setVisible(!on && filled);
+        }
         split.setDividerSize(open() && !grown ? 6 : 0);
         divide();
         split.revalidate();

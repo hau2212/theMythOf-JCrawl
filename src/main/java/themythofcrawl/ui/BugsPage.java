@@ -67,7 +67,7 @@ final class BugsPage {
 
     private final MainPanel ui;
     private final Engine engine;
-    private final SideSplit split;
+    final SideSplit split;
     private final CardLayout cards = new CardLayout();
     private final JPanel middle = new JPanel(cards);
     private final Timer typing = new Timer(140, e -> fill());
@@ -123,7 +123,7 @@ final class BugsPage {
         middle.add(s, "table");
         middle.add(box, "empty");
         middle.setMinimumSize(new Dimension(0, Theme.current().scaled(120)));
-        split = new SideSplit(ui.uiPrefs, KEY, middle, side.panel, true);
+        split = new SideSplit(ui.uiPrefs, KEY, middle, side.panel, true).reopen("bằng chứng", "Ctrl+Alt+2", () -> openBelow(true));
         side.grows(split);
         panel.add(split.split, BorderLayout.CENTER);
         middle.addComponentListener(new java.awt.event.ComponentAdapter() {
@@ -161,7 +161,7 @@ final class BugsPage {
         search.onChange(q -> typing.restart());
         Ui.key(search, "DOWN", () -> table.table.requestFocusInWindow());
         Ui.key(search, "ESCAPE", () -> search.setText(""));
-        below.setToolTipText("Mở hoặc đóng khung bằng chứng của lỗi đang bôi");
+        below.setToolTipText("Mở hoặc đóng khung bằng chứng của lỗi đang bôi (Ctrl+Alt+2)");
         below.addActionListener(Ui.safe(e -> openBelow(!split.on())));
         mark.setToolTipText("Chọn một API rồi ghi lỗi. Ở Thu thập và Ma trận cũng có, bấm chuột phải vào API");
         mark.addActionListener(Ui.safe(e -> markNew()));
@@ -352,6 +352,7 @@ final class BugsPage {
         table.show(out);
         blank(out.isEmpty());
         boolean low = !out.isEmpty() && wantsBelow();
+        split.filled(!out.isEmpty());
         if (split.on() != low) {
             split.open(low);
         }

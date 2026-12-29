@@ -190,6 +190,7 @@ final class Commands {
         // misc
         l.add(new Command("Báo lỗi JCrawl...", "Ghi vấn đề vào nhật ký trên máy này, kèm các bước vừa làm", "report bug bao loi", "Ctrl+Alt+E",
                 () -> IssueForm.open(ui, ui.root(), "trang " + ui.selectedTabTitle())));
+        l.add(new Command("Đóng / mở khung Request / Response", "Phần dưới của trang đang mở", "khung chi tiet request response an hien tat mo lai", "Ctrl+Alt+2", ui::toggleDetail));
         l.add(new Command("Ẩn / hiện đầu trang", "Thêm chỗ cho bảng", "header dau trang", "Ctrl+Alt+H", () -> ui.setHeaderVisible(!ui.headerVisible())));
         l.add(new Command("Mở / đóng hàng nút của thanh trên", "Bắt, gửi vai trò, chặn, crawl bằng, dự án, thao tác, menu", "thanh tren cong tac bat tat mo rong thu gon toolbar",
                 TopBar.KEYS, () -> {

@@ -115,7 +115,8 @@ Chuẩn bị: Burp 2024 trở lên, trình duyệt đi qua Proxy của Burp, Log
 | 101 | Mở file bằng Excel trên web và để đó, gõ dở một ô, bấm **Cập nhật file**. Làm cả **Đợi rồi tự ghi** và **Vẫn ghi ngay** | Không mất chữ đã ghi xong. Nếu OneDrive tạo bản trùng tên thì JCrawl đọc cả bản đó. Ghi lại điều nhìn thấy trên web | |
 | 102 | Gửi file qua mail cho chính mình, đổi tên, trả lời, kéo file vào trang Khách hàng. Sau đó kéo một file của lần cập nhật trước | Câu trả lời vào đúng câu ở cả hai lần. File của dự án khác thì bị từ chối và nói lý do | |
 | 103 | Nút đồng hồ > **Các lần đã cập nhật file...**, ghi lại như lần trước, rồi đổi **Cách sắp xếp** sang Bảng và cập nhật | File như lần đã chọn, chữ khách vẫn còn. Đổi cách sắp xếp cũng vậy | |
-| 104 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
+| 104 | Ở Theo nhánh bấm dấu X của khung Request / Response, rồi bấm thanh mỏng ở đáy trang. Đóng lại, bấm hai lần vào một API. Đóng lại, bấm `Ctrl+Alt+2`. Làm lại ở Bảng API, Lỗi, Đẩy lên server | Cả ba cách đều mở lại khung, đúng cỡ cũ (Lỗi và Đẩy lên server: thanh mỏng và phím tắt) | |
+| 105 | Extensions > Installed: bỏ tích *Loaded* của theMythOf-JCrawl | Gỡ không lỗi (Errors trống). Burp không còn luồng `JCrawl-...` (nếu có công cụ xem luồng, ví dụ `jstack`) | |
 
 Ghi chú
 

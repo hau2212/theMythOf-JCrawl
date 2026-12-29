@@ -78,7 +78,7 @@ final class ApiTab {
     private final MainPanel ui;
     private final Engine engine;
     private final ColumnMemory memory;
-    private final SideSplit lower;
+    final SideSplit lower;
     private final JComponent toolbarPane;
     private final CardLayout cards = new CardLayout();
     private final JPanel middle = new JPanel(cards);
@@ -99,7 +99,7 @@ final class ApiTab {
         head = new BranchHead(ui, this::look).reveal(this::reveal);
         JPanel main = new JPanel(new BorderLayout());
         pane = new ApiPane(ui, () -> setPaneVisible(Pane.DETAIL, false));
-        lower = new SideSplit(ui.uiPrefs, "tmoc.ui.api.", main, pane.panel, true);
+        lower = new SideSplit(ui.uiPrefs, "tmoc.ui.api.", main, pane.panel, true).reopen("Request / Response", "Ctrl+Alt+2", () -> setPaneVisible(Pane.DETAIL, true));
         pane.grows(lower);
         JPanel right = new JPanel(new BorderLayout());
         right.add(head.panel, BorderLayout.NORTH);

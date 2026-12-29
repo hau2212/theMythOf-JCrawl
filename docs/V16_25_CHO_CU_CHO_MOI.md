@@ -30,6 +30,7 @@ Không chức năng nào bị bỏ: mọi thứ của các vòng cũ vẫn còn 
 | Hộp Cập nhật > **Xem thử file** | Mở một bản riêng để xem, file của khách chưa đổi gì |
 | Hộp Cập nhật > **Cắt lấy phần chính...** | Khi một ảnh quá rộng làm chữ nhỏ. Ảnh gốc trong dự án giữ nguyên |
 | Hộp Cập nhật > **Đưa cả ... câu đang chờ ở Vòng ... vào file này** | Gom câu của các vòng cũ |
+| Thanh mỏng ở đáy trang **Mở khung Request / Response** | Hiện khi khung đang đóng, ở Theo nhánh, Bảng API, Lỗi, Đẩy lên server. Cũng mở được bằng `Ctrl+Alt+2`, hoặc bấm hai lần vào một API |
 
 ## Lệnh trong Ctrl K
 

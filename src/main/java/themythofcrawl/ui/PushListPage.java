@@ -88,7 +88,7 @@ final class PushListPage {
     private final MainPanel ui;
     private final PushList list;
     private final MessagePair pair;
-    private final SideSplit split;
+    final SideSplit split;
     private final CardLayout cards = new CardLayout();
     private final JPanel middle = new JPanel(cards);
     private final Timer saveLater;
@@ -147,7 +147,7 @@ final class PushListPage {
         middle.add(s, "table");
         middle.add(box, "empty");
         middle.setMinimumSize(new Dimension(0, Theme.current().scaled(120)));
-        split = new SideSplit(ui.uiPrefs, KEY, middle, detail(), true);
+        split = new SideSplit(ui.uiPrefs, KEY, middle, detail(), true).reopen("Request / Response", "Ctrl+Alt+2", () -> openBelow(true));
         pair.panel.grows(split::grown, split::grow);
         panel.add(split.split, BorderLayout.CENTER);
         foot.left(count);
@@ -179,7 +179,7 @@ final class PushListPage {
         says.setMinimumSize(new Dimension(60, 1));
         more.setToolTipText("Chọn, đổi thứ tự, bỏ trùng, làm trống, xuất ra Excel");
         more.opens(this::menu);
-        below.setToolTipText("Mở hoặc đóng khung request, response của dòng đang bôi");
+        below.setToolTipText("Mở hoặc đóng khung request, response của dòng đang bôi (Ctrl+Alt+2)");
         below.addActionListener(Ui.safe(e -> openBelow(!split.on())));
         JLabel name = new JLabel("Đường đi");
         bar.left(name, way).middle(says).right(more, below).fold("name", name);
@@ -192,7 +192,7 @@ final class PushListPage {
         OneRow top = new OneRow(Theme.BAR_PAGE);
         which.setMinimumSize(new Dimension(60, 1));
         BarButton close = BarButton.icon(ListSide::x, "Đóng khung request, response");
-        close.setToolTipText("Đóng khung này. Mở lại bằng nút ở góc phải thanh trên");
+        close.setToolTipText("Đóng khung này. Mở lại bằng thanh mỏng ở đáy trang");
         close.addActionListener(Ui.safe(e -> openBelow(false)));
         close.putClientProperty(Reachable.NOT_LISTED, Boolean.TRUE);
         top.middle(which).right(about, close).fold("about", about);
@@ -213,7 +213,7 @@ final class PushListPage {
         return split.open() ? pair.panel : null;
     }
 
-    private void openBelow(boolean on) {
+    void openBelow(boolean on) {
         split.open(on);
         showPicked();
     }

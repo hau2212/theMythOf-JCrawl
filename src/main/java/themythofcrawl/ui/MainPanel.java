@@ -484,6 +484,21 @@ public final class MainPanel {
         return p != null && p.isVisible() ? p : null;
     }
 
+    /** Ctrl+Alt+2: the request and response on the page that is on the screen; V_16.25: never on one that is not. */
+    void toggleDetail() {
+        if (isTreeTabActive()) {
+            treeTab.toggleDetail();
+        } else if (isShowing(api.panel)) {
+            api.togglePane(ApiTab.Pane.DETAIL);
+        } else if (isShowing(bugs.panel)) {
+            bugs.openBelow(!bugs.split.on());
+        } else if (pushPage != null && isShowing(pushPage.panel)) {
+            pushListPage.openBelow(!pushListPage.split.on());
+        } else {
+            flash("Trang này không có khung Request / Response");
+        }
+    }
+
     boolean isTreeTabActive() {
         return treeTab != null && isShowing(treeTab.panel);
     }
@@ -1915,13 +1930,7 @@ public final class MainPanel {
         registerRootShortcut("ctrl alt 1", "tmoc.layout.tree", () -> {
             nextBranchLook();
         });
-        registerRootShortcut("ctrl alt 2", "tmoc.layout.detail", () -> {
-            if (isTreeTabActive()) {
-                treeTab.toggleDetail();
-            } else {
-                api.togglePane(ApiTab.Pane.DETAIL);
-            }
-        });
+        registerRootShortcut("ctrl alt 2", "tmoc.layout.detail", this::toggleDetail);
         registerRootShortcut("ctrl alt 3", "tmoc.layout.toolbar", () -> {
             if (isTreeTabActive()) {
                 treeTab.setToolbarVisible(!treeTab.toolbarVisible());

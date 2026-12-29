@@ -72,7 +72,7 @@ final class TreeTab {
     final MarkDialogs.Strip markStrip;
     final CallTabs callTabs;
     private JFrame window;
-    private final SideSplit lower;
+    final SideSplit lower;
     boolean stale = true;
     private ApiGroup shownGroup;
     private RoleResult shown;
@@ -96,6 +96,15 @@ final class TreeTab {
             ui.copy(ui.scope().groups());
         });
         Ui.key(tree.tree, "ESCAPE", this::less);
+        tree.tree.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e) && tree.tree.getPathForLocation(e.getX(), e.getY()) != null && tree.chipAt(e.getX(), e.getY()) == null) {
+                    Ui.runSafe(tree.tree, () -> openPicked());
+                }
+            }
+        });
+        Ui.key(tree.tree, "ENTER", this::openPicked);
         tree.tree.getAccessibleContext().setAccessibleName("Các API theo nhánh");
         blank = new ApiBlank(ui);
         head = new BranchHead(ui, this::look).reveal(p -> tree.selectHeld(p.id()));
@@ -129,7 +138,7 @@ final class TreeTab {
         main.setMinimumSize(new Dimension(Theme.current().scaled(200), Theme.current().scaled(110)));
         callTabs.setMinimumSize(new Dimension(0, Theme.current().scaled(120)));
         pair.panel.setPreferredSize(new Dimension(600, 200));
-        lower = new SideSplit(ui.uiPrefs, KEY_DETAIL, main, callTabs, true);
+        lower = new SideSplit(ui.uiPrefs, KEY_DETAIL, main, callTabs, true).reopen("Request / Response", "Ctrl+Alt+2", () -> setDetailVisible(true));
         pair.panel.grows(lower::grown, lower::grow);
         callTabs.onTab(i -> pairSeen(i == CallTabs.MESSAGES));
         JPanel right = new JPanel(new BorderLayout());
@@ -925,6 +934,14 @@ final class TreeTab {
     void setDetailVisible(boolean on) {
         if (lower.on() != on) {
             lower.open(on);
+        }
+    }
+
+    /** V_16.25: Enter, a double click on an API, one of its roles or a held request: what is known about it, also when that part is closed. */
+    private void openPicked() {
+        Node n = tree.selectedNode();
+        if (n != null && (BranchTree.heldOf(n) != null || BranchTree.groupOf(n) != null)) {
+            setDetailVisible(true);
         }
     }
 

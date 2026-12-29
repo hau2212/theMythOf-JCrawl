@@ -434,7 +434,7 @@ class V1624PairTest {
             // the whole room, and back again when it would be in the way
             first.grow();
             assertTrue(first.grown());
-            assertFalse(t.tree.tree.getParent().getParent().getParent().getParent().isVisible() && t.tree.tree.getParent().getParent().getParent().isVisible(), "the APIs give way");
+            assertFalse(t.lower.split.getTopComponent().isVisible(), "the APIs give way");
             t.callTabs.open(CallTabs.HISTORY);
             assertFalse(first.grown(), "there is no button to go back with on the other parts");
             assertNull(ui.pair());
