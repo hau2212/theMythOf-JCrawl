@@ -508,7 +508,12 @@ final class ClientPage {
 
     /** What is in the file waits for the client. Not before it is known what lies in files of its own. */
     private void settle() {
-        if (file != null && rounds.ready() && SharedTake.settle(state(), rounds.asked().keySet(), new QaLocal(ui)) > 0) {
+        if (file == null) {
+            return;
+        }
+        if (!rounds.ready()) {
+            rounds.wake();                              // the project was read again meanwhile: this comes back when the rounds are known
+        } else if (SharedTake.settle(state(), rounds.asked().keySet(), new QaLocal(ui)) > 0) {
             ui.qaPage.refresh();
         }
     }

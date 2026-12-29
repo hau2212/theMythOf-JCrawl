@@ -119,6 +119,23 @@ class V1625ClientPageTest {
         }
     }
 
+    /** The project was synchronised in the very moment the file was read: the rounds have to be read again first, and then the state of a question is told. */
+    @Test
+    void aQuestionIsToldItsStateAlsoWhenTheProjectWasJustRead() throws Exception {
+        try (ClientDesk d = new ClientDesk(dir).five().show()) {
+            d.write(Set.of(d.id(1)));
+            assertEquals(QaItem.Status.SENT, d.item(1).status());
+            d.w.act(() -> {
+                QaItem q = d.item(1);
+                new QaLocal(d.w.t.ui).put(q.withStatus(QaItem.Status.OPEN));
+                d.page().rounds.reload();
+                d.page().read();
+            });
+            d.w.idle();
+            assertEquals(QaItem.Status.SENT, d.item(1).status());
+        }
+    }
+
     @Test
     void aQuestionCanBeTakenOutAgain() throws Exception {
         try (ClientDesk d = new ClientDesk(dir).five().show()) {
